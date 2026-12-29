@@ -28,8 +28,7 @@ enum HotTakesLink {
         struct Top: Encodable { let name: String; let city: String? }
         struct Body: Encodable { let title: String; let line: String; let typeKey: String; let stats: Stats; let top: [Top] }
         struct R: Decodable { let url: String }
-        let cal = Calendar.current
-        let countries = Set(store.visits.filter { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == d.year }.map(\.place.country).filter { !$0.isEmpty }).count
+        let countries = store.countryCount(store.openVisits.filter { $0.year == d.year })
         let type = ArchetypeStore.shared.current
         let body = Body(title: String((type?.title ?? d.critic).prefix(80)),
                         line: String(line(d).prefix(200)),
@@ -90,7 +89,7 @@ struct LovedOnChiliRow: View {
         } label: {
             HStack(spacing: 12) {
                 IconTile(icon: "heart.fill", side: 32, glyph: 15)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Tell them they're loved on Chili").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text("\(loved.obsessed) people called it Obsessed. Send the venue their sticker.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

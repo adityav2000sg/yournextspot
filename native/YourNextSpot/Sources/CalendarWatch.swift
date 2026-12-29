@@ -555,44 +555,6 @@ final class CalendarWatch: ObservableObject {
     }
 }
 
-/// Home: the meals your calendar remembers and you haven't logged.
-struct FromCalendarCard: View {
-    @EnvironmentObject var store: Store
-    @ObservedObject private var watch = CalendarWatch.shared
-    @State private var logging: CalendarWatch.Booking?
-    @State private var showAll = false
-
-    var body: some View {
-        // Asking for the calendar is a step in Home's "Get set up" card.
-        if !watch.unlogged.isEmpty {
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                Button { showAll = true } label: {
-                    SectionHeader(title: String(localized: "From your calendar"), action: watch.unlogged.count > 1 ? String(localized: "\(watch.unlogged.count) to log ›") : String(localized: "See all ›"))
-                }
-                .buttonStyle(.plain)
-                VStack(spacing: 0) {
-                    ForEach(watch.unlogged.prefix(4)) { b in
-                        CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(Weight.settle) { watch.hide(b) } })
-                        if b.id != watch.unlogged.prefix(4).last?.id { Hairline().padding(.leading, 72) }
-                    }
-                    if watch.unlogged.count > 4 {
-                        Hairline()
-                        Button { showAll = true } label: {
-                            Text("See all \(watch.unlogged.count)").font(Typo.headline).foregroundStyle(Ember.link)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                    }
-                }
-                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            }
-            .sheet(item: $logging, onDismiss: nil) { b in
-                LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
-            }
-            .sheet(isPresented: $showAll) { CalendarFindsView() }
-        }
-    }
-}
-
 struct CalendarBookingRow: View {
     let booking: CalendarWatch.Booking
     var log: () -> Void
@@ -600,8 +562,8 @@ struct CalendarBookingRow: View {
     var body: some View {
         HStack(spacing: 12) {
             PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer()
@@ -612,7 +574,7 @@ struct CalendarBookingRow: View {
     }
     private var subtitle: String {
         let d = booking.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-        if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { return "\(d) · \(t)" }
+        if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { return "\(d), \(t)" }
         return d
     }
 }
@@ -653,10 +615,10 @@ struct CalendarFindsView: View {
                 if !matching(watch.logged).isEmpty {
                     Section {
                         ForEach(matching(watch.logged)) { b in
-                            HStack(spacing: 10) {
+                            HStack(spacing: 12) {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
@@ -672,13 +634,13 @@ struct CalendarFindsView: View {
                     Section {
                         ForEach(matching(watch.hidden)) { b in
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                                 Button("Restore") { withAnimation(Weight.settle) { watch.restore(b) } }
-                                    .scaledFont(14, .semibold).foregroundStyle(Ember.link).buttonStyle(.plain)
+                                    .scaledFont(15, .semibold).foregroundStyle(Ember.link).buttonStyle(.plain)
                             }
                             .listRowBackground(emberRow)
                         }
@@ -691,9 +653,9 @@ struct CalendarFindsView: View {
                     }
                     .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xF0707C))
-                            Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? " · " + String(localized: "about \(watch.minutesLeft) min left") : ""))
+                        VStack(alignment: .leading, spacing: 8) {
+                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.ember)
+                            Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? ", " + String(localized: "about \(watch.minutesLeft) min left") : ""))
                                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                         .padding(.vertical, 4)
@@ -707,29 +669,12 @@ struct CalendarFindsView: View {
             .searchable(text: $query, prompt: "Search places, dates, event names")
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .task { await watch.scan(store: store) }
             .sheet(item: $logging) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
             }
-        }
-    }
-}
-
-/// Profile: a way back to the calendar finds, including hidden ones, even when Home has none to show.
-struct CalendarFindsRow: View {
-    @ObservedObject private var watch = CalendarWatch.shared
-    @State private var open = false
-    var body: some View {
-        if !watch.unlogged.isEmpty || !watch.hidden.isEmpty || !watch.logged.isEmpty {
-            Button { open = true } label: {
-                HStack {
-                    Label("From your calendar", systemImage: "calendar").foregroundStyle(Theme.ink)
-                    Spacer()
-                    Text("\(watch.unlogged.count) to log").foregroundStyle(Ember.ink2)
-                }
-            }
-            .sheet(isPresented: $open) { CalendarFindsView() }
         }
     }
 }

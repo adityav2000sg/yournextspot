@@ -71,17 +71,17 @@ struct NextUpCard: View {
             let (icon, title, sub) = words(s)
             HStack(spacing: 0) {
                 Button { act(s) } label: {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 16) {
                         Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .frame(width: 42, height: 42).background(Ember.ember.opacity(0.12), in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(title).font(.headline).foregroundStyle(Ember.ink)
                             Text(sub).font(.subheadline).foregroundStyle(Ember.ink2)
                         }
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
-                    .padding(.leading, 14).padding(.vertical, 12).contentShape(Rectangle())
+                    .padding(.leading, 16).padding(.vertical, 12).contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
                 Button { withAnimation(.smooth(duration: 0.35)) { next.close(s) } } label: {
@@ -150,14 +150,14 @@ private struct DietSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Anything you don't eat?").font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Anything you don't eat?").typo(.title).foregroundStyle(Ember.ink)
                     Text("Pick any that apply and picks lean your way. Nothing picked means anything goes.").font(Typo.body).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                     DietaryChips()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.margin).padding(.top, 28)
+                .padding(.horizontal, Theme.margin).padding(.top, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
             PrimaryButton(title: String(localized: "Done")) { dismiss(); done() }.padding(.horizontal, Theme.margin).padding(.bottom, 12)

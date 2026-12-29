@@ -68,7 +68,7 @@ enum SpotlightIndex {
             }
             if let c = p.realCuisine { bits.append(loc(c)) }
             bits.append(p.area.isEmpty ? p.city : p.area)
-            attrs.contentDescription = bits.filter { !$0.isEmpty }.joined(separator: " · ")
+            attrs.contentDescription = bits.filter { !$0.isEmpty }.joined(separator: ", ")
             attrs.keywords = [p.experience.name, p.realCuisine, p.area, p.city, "Chili"].compactMap { $0 }.filter { !$0.isEmpty }
             attrs.latitude = NSNumber(value: p.lat)
             attrs.longitude = NSNumber(value: p.lng)
@@ -79,7 +79,7 @@ enum SpotlightIndex {
             let attrs = CSSearchableItemAttributeSet(contentType: .content)
             attrs.title = l.name
             let names = l.places.prefix(3).map(\.name).joined(separator: ", ")
-            attrs.contentDescription = String(localized: "\(l.places.count) spots") + " · " + names
+            attrs.contentDescription = String(localized: "\(l.places.count) spots") + ", " + names
             attrs.keywords = ["list", "Chili"] + l.places.prefix(20).map(\.name)
             out.append(CSSearchableItem(uniqueIdentifier: listPrefix + l.id, domainIdentifier: listDomain, attributeSet: attrs))
         }

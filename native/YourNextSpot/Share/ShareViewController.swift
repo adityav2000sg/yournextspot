@@ -149,11 +149,6 @@ enum SE {
     static let kicker = d(0xFF9A6E, 0xC2412A)
     static let fill = LinearGradient(colors: [Color(red: 1, green: 138 / 255, blue: 92 / 255), Color(red: 240 / 255, green: 67 / 255, blue: 58 / 255),
                                               Color(red: 163 / 255, green: 23 / 255, blue: 43 / 255)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    private static let registered: Bool = {
-        if let url = Bundle.main.url(forResource: "BricolageDisplay-SemiBold", withExtension: "ttf") {
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-        }
-        return true
-    }()
-    static var display: Font { _ = registered; return .custom("BricolageDisplay-SemiBold", size: 28, relativeTo: .title) }
+    private static let registered: Void = BrandFace.register()
+    static var display: Font { _ = registered; return .custom(BrandFace.name(for: 30), size: 30, relativeTo: .title) }
 }

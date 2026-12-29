@@ -18,10 +18,8 @@ enum WEmber {
     static let kicker = d(0xFF9A9A, 0xA3172B)
     static let ember = LinearGradient(colors: [Color(red: 0.824, green: 0.212, blue: 0.271), Color(red: 0.702, green: 0.125, blue: 0.184), Color(red: 0.494, green: 0.059, blue: 0.125)],
                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    private static let registered: Void = {
-        if let u = Bundle.main.url(forResource: "BricolageDisplay-SemiBold", withExtension: "ttf") { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }
-    }()
-    static func display(_ size: CGFloat) -> Font { _ = registered; return .custom("BricolageDisplay-SemiBold", fixedSize: size) }
+    private static let registered: Void = BrandFace.register()
+    static func display(_ size: CGFloat) -> Font { _ = registered; return BrandFace.fixed(size) }
     static func photo(_ name: String?) -> UIImage? { name.flatMap { ChiliGroup.folder?.appendingPathComponent($0).path }.flatMap(UIImage.init(contentsOfFile:)) }
     static func icon(_ kind: String) -> String { kind == "bar" ? "wineglass.fill" : kind == "coffee" ? "cup.and.saucer.fill" : "fork.knife" }
 }

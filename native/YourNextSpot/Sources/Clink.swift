@@ -186,15 +186,12 @@ struct ClinkView: View {
 
     var body: some View {
         ZStack {
-            Color(uiColor: UIColor(hex: 0x0B0807)).ignoresSafeArea()
+            Ember.night.ignoresSafeArea()
             rings
-            // The ember wave, rising from the top edge where the other phone touched.
+            // Flat chili, rising from the top edge where the other phone touched.
             GeometryReader { g in
-                Ember.band
+                Ember.yes
                     .frame(height: g.size.height * 1.3 * wave)
-                    // Faded on the wave itself, so its leading edge glows out instead of ending in a hard line.
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.45), .init(color: .clear, location: 1)],
-                                         startPoint: .top, endPoint: .bottom))
                     .frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea()
             }
@@ -202,8 +199,8 @@ struct ClinkView: View {
             content
         }
         .alwaysDarkScreen()
-        .overlay(alignment: .topTrailing) {
-            CloseButton { link.stop(); dismiss() }.padding(16)
+        .overlay(alignment: .topLeading) {
+            IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { link.stop(); dismiss() }.padding(.horizontal, Theme.margin).padding(.top, 8)
         }
         .onAppear { link.start(); pulse = !still }
         .onDisappear { link.stop() }
@@ -216,15 +213,15 @@ struct ClinkView: View {
         ZStack {
             ForEach(0..<3, id: \.self) { i in
                 Circle()
-                    .strokeBorder(Ember.fill, lineWidth: 1.5)
+                    .strokeBorder(Ember.yes, lineWidth: 1.5)
                     .frame(width: 180 + CGFloat(i) * 90, height: 180 + CGFloat(i) * 90)
                     .scaleEffect(pulse ? 1.08 - link.closeness * 0.3 : 0.94 - link.closeness * 0.3)
                     .opacity((0.55 - Double(i) * 0.15) * (friend == nil ? 1 : 0))
-                    .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.25), value: pulse)
+                    .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.25), value: pulse)   // design-ok: waiting for the other phone
             }
-            Circle().fill(Ember.fill).frame(width: 120, height: 120)
-                .shadow(color: Ember.glow.opacity(0.4 + link.closeness * 0.5), radius: 30 + link.closeness * 40)
-                .overlay { Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().padding(34).foregroundStyle(Ember.cream) }
+            Circle().fill(Ember.yes).frame(width: 120, height: 120)
+                .scaleEffect(1 + link.closeness * 0.15)
+                .overlay { Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().padding(32).foregroundStyle(Ember.cream) }
                 .opacity(friend == nil ? 1 : 0)
                 .animation(.spring(response: 0.3), value: link.closeness)
         }
@@ -232,21 +229,21 @@ struct ClinkView: View {
     }
 
     @ViewBuilder private var content: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Spacer()
             if let friend {
                 result(friend)
             } else {
                 Text(theirName.map { String(localized: "\($0) is here") } ?? String(localized: "Hold your phones together"))
-                    .font(Typo.display(34)).multilineTextAlignment(.center)
-                    .foregroundStyle(Ember.hotNight)
+                    .typo(.title).multilineTextAlignment(.center)
+                    .foregroundStyle(Ember.cream)
                     .contentTransition(.opacity)
                     .padding(.horizontal, 32)
                 Text(subline).font(.system(.body)).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.7))
                     .padding(.horizontal, 32)
                 if let n = theirName, !link.canMeasure {
                     EmberButton(title: String(localized: "Clink with \(n)"), icon: "hand.wave.fill") { link.clinkNow() }
-                        .padding(.horizontal, 40).padding(.top, 8)
+                        .padding(.horizontal, 48).padding(.top, 8)
                 }
                 if failed {
                     Text("That didn't go through. Try once more.").font(.footnote).foregroundStyle(Ember.saffronText)
@@ -267,40 +264,40 @@ struct ClinkView: View {
     /// Not on Chili yet: your link as a QR, for their camera.
     @ViewBuilder private var noChili: some View {
         if theirName == nil, let s = session.user?.inviteUrl {
-            HStack(spacing: 14) {
-                QRCode(text: s).frame(width: 64, height: 64).padding(6).background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 16) {
+                QRCode(text: s).frame(width: 64, height: 64).padding(8).background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Not on Chili yet?").font(.system(.subheadline, weight: .semibold))
                     Text("Their camera opens your invite.").font(.footnote).foregroundStyle(.white.opacity(0.65))
                 }
                 Spacer()
             }
-            .padding(14)
+            .padding(16)
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(.horizontal, 24).padding(.top, 18)
+            .padding(.horizontal, 24).padding(.top, 16)
         }
     }
 
     private func result(_ f: Friend) -> some View {
         VStack(spacing: 16) {
-            HStack(spacing: -14) {
-                MyFace(size: 84).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
-                Avatar(friend: f, size: 84).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
+            HStack(spacing: -16) {
+                MyFace(size: 84).overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
+                Avatar(friend: f, size: 84).overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
             }
             if let match {
-                Text("\(shown)%").font(.custom("BricolageDisplay-SemiBold", fixedSize: 96)).monospacedDigit()
-                    .foregroundStyle(Ember.hotNight)
+                Text("\(shown)%").typo(.poster).monospacedDigit()
+                    .foregroundStyle(Ember.cream)
                     .contentTransition(.numericText(value: Double(shown)))
-                Text(TasteMatch.verdict(match).name).font(Typo.display(28))
+                Text(TasteMatch.verdict(match).name).typo(.title)
                 Text(TasteMatch.verdict(match).line).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, 32)
             } else {
-                Text("You and \(TasteMatch.first(f.name))").font(Typo.display(36)).multilineTextAlignment(.center)
+                Text("You and \(TasteMatch.first(f.name))").typo(.large).multilineTextAlignment(.center)
                 Text(both.map { $0 > 0 ? String(localized: "Friends now. You've both been to \($0) of the same spots.") : String(localized: "Friends now. Your first shared spot starts tonight.") }
                      ?? String(localized: "Friends now. Your first shared spot starts tonight."))
                     .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, 32)
             }
             EmberButton(title: String(localized: "Done")) { dismiss() }
-                .padding(.horizontal, 40).padding(.top, 10)
+                .padding(.horizontal, 48).padding(.top, 12)
         }
         .transition(.scale(scale: 0.9).combined(with: .opacity))
     }

@@ -86,7 +86,7 @@ struct DishListEditor: View {
         VStack(spacing: 0) {
             ForEach($items) { $item in
                 // Each row hugs its text: a long dish wraps to three lines at most, never a tall empty box.
-                HStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .center, spacing: 12) {
                     TextField("Dish", text: $item.name, axis: .vertical)
                         .lineLimit(1...3)
                         .font(Typo.body).foregroundStyle(Theme.ink)
@@ -97,10 +97,10 @@ struct DishListEditor: View {
                     qtyControl($item).fixedSize()
                 }
                 .frame(minHeight: 44)
-                .padding(.horizontal, 14).padding(.vertical, 6)
-                Hairline().padding(.leading, 14)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                Hairline().padding(.leading, 16)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
                 // UIKit's field, so Return adds the dish and the keyboard stays up for the next one.
                 KeepTypingField(placeholder: items.isEmpty ? placeholder : String(localized: "Add a dish"), text: $draft,
@@ -112,7 +112,7 @@ struct DishListEditor: View {
                         .sensoryFeedback(.selection, trigger: items.count)
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
+            .padding(.horizontal, 16).padding(.vertical, 12)
         }
         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         .animation(Weight.fade, value: items.count)
@@ -138,7 +138,7 @@ struct DishListEditor: View {
     }
 
     private func qtyControl(_ item: Binding<OrderItem>) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {
             Button {
                 if item.wrappedValue.qty > 1 { item.wrappedValue.qty -= 1 }
                 else { let id = item.wrappedValue.id; withAnimation(Weight.fade) { items.removeAll { $0.id == id } } }
@@ -185,7 +185,7 @@ struct AddOwnChip: View {
                     .submitLabel(.done)
                     .onSubmit(commit)
                     .frame(minWidth: 120)
-                    .padding(.horizontal, 14).frame(minHeight: 34)
+                    .padding(.horizontal, 16).frame(minHeight: 34)
                     .background(Capsule().strokeBorder(Ember.ink, lineWidth: 1.5))
                     .onAppear { focused = true }
                     .onChange(of: focused) { _, f in if !f { commit() } }
@@ -193,7 +193,7 @@ struct AddOwnChip: View {
                 Button { withAnimation(Weight.fade) { open = true } } label: {
                     Label("Add your own", systemImage: "plus")
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .padding(.horizontal, 14).frame(minHeight: 34)
+                        .padding(.horizontal, 16).frame(minHeight: 34)
                         .quiet(Capsule())
                 }
                 .buttonStyle(.pressable)

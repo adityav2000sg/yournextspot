@@ -79,7 +79,7 @@ struct SharedListView: View {
                 Group {
                     switch state {
                     case .loading:
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
                     case .gone:
                         message(String(localized: "This list is private now."), String(localized: "Its owner stopped sharing it."))
                     case .failed:
@@ -91,13 +91,14 @@ struct SharedListView: View {
                         content
                     }
                 }
-                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
                 .animation(Weight.fade, value: savedTo)
                 .animation(Weight.fade, value: choosing)
             }
             .background(Theme.ground)
             .navigationTitle(state == .ready ? "\(first)'s list" : "")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sensoryFeedback(.impact(weight: .light), trigger: taps)
             .appDestinations()
@@ -108,7 +109,7 @@ struct SharedListView: View {
 
     private func message(_ title: String, _ line: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Poster(line: title, size: 30)
+            Poster(line: title)
             Text(line).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -116,16 +117,16 @@ struct SharedListView: View {
     }
 
     @ViewBuilder private var content: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
                 if let owner {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Avatar(friend: owner, size: 34)
                         Text("\(first)'s list on Chili").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Text(name).font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
+                Text(name).typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(places.count) spots worth stealing.")
@@ -134,8 +135,7 @@ struct SharedListView: View {
             if !places.isEmpty { saveAll }
             LazyVStack(spacing: 0) {
                 ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
-                    row(p)
-                    if i < places.count - 1 { EmberHairline(inset: 60) }
+                    row(p).lineBelow(i < places.count - 1)
                 }
             }
         }
@@ -159,7 +159,7 @@ struct SharedListView: View {
             .frame(minHeight: 52)
             .transition(.opacity)
         } else if choosing {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Save them where?").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 EmberRowGroup {
                     Button { taps += 1; saveAsList() } label: {
@@ -181,16 +181,16 @@ struct SharedListView: View {
 
     private func row(_ p: Place) -> some View {
         let on = store.isSaved(p) || store.visited(p)
-        return HStack(spacing: 14) {
+        return HStack(spacing: 16) {
             ZoomLink(value: Route.place(p)) {
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     PlaceThumb(place: p, size: CGSize(width: 92, height: 92), corner: 12).frame(width: 46, height: 46)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                         Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading).words()
                 }
                 .contentShape(Rectangle())
             }
@@ -210,7 +210,7 @@ struct SharedListView: View {
             .accessibilityLabel(store.wantToGo.contains(p) ? "Take \(p.name) off your Hit list"
                                 : store.visited(p) ? "You've been to \(p.name)" : "Add \(p.name) to your Hit list")
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
     }
 
     private func saveAsList() {

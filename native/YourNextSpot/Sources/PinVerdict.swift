@@ -23,17 +23,17 @@ struct PinVerdictBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(logged.map { "Logged: \($0.word)" } ?? "How was it?").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
                         .contentTransition(.opacity)
-                    Text(place.name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(place.name).typo(.section).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                 }
                 Spacer()
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 34, action: close)
             }
             VerdictButtons(picked: logged) { log($0) }
         }
-        .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 16)
         // Solid, so the map never shows through and the name always reads.
         .plate(Corner.shape(Corner.hero))
         .padding(.horizontal, 12).padding(.bottom, 8)

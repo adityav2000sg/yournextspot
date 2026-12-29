@@ -47,31 +47,67 @@ enum Theme {
     static let margin: CGFloat = 20
     static let section: CGFloat = 32
     /// Home: room above a titled section. Cards between sections sit `inside` apart.
-    static let homeSection: CGFloat = 26
+    static let homeSection: CGFloat = 24
     static let inside: CGFloat = 12
+    /// Room at the foot of a scrolling page, so its last row clears the floating tab bar.
+    static let clearTabBar: CGFloat = 120
     static let cardPad: CGFloat = 16
     static let radius = Corner.card
 }
 
-/// Type scale. Nothing smaller than 13pt; no letter-spaced capitals.
+/// One of the six title sizes (docs/ember/SYSTEM.md). Each has its own cut of Bricolage, drawn for that size, and its own
+/// tracking (BrandFace): `.typo(.title)` sets both, so nothing is ever squeezed by hand.
+struct TypoStep: Hashable {
+    let size: CGFloat
+    var tracking: CGFloat { BrandFace.tracking(size) }
+    fileprivate let style: Font.TextStyle
+
+    /// A spot's name with no photo, one number on a screen.
+    static let poster = TypoStep(size: 76, style: .largeTitle)
+    /// The after-log line, a full-screen moment.
+    static let hero = TypoStep(size: 56, style: .largeTitle)
+    /// Tab titles, a name over a photo.
+    static let large = TypoStep(size: 40, style: .largeTitle)
+    /// A screen's title, a Passport statement.
+    static let title = TypoStep(size: 30, style: .largeTitle)
+    /// A section's heading.
+    static let section = TypoStep(size: 24, style: .title)
+    /// A group on a form or sheet, a small number.
+    static let group = TypoStep(size: 20, style: .title3)
+
+    /// Biggest first, for a name that steps down until it fits.
+    static let all: [TypoStep] = [.poster, .hero, .large, .title, .section, .group]
+
+    /// The font alone, for places that take a Font. Follows the reader's text size.
+    var font: Font { .custom(BrandFace.name(for: size), size: size, relativeTo: style) }
+}
+
+/// Bricolage for names, titles and big numbers, in six steps; SF for everything else, at 17, 15, 13 and 11.
 enum Typo {
-    /// Brand display face (Bricolage Grotesque) for names, titles and big numbers. SF for everything else.
-    /// Grows with the iPhone's text size (Settings › Display › Text Size), held to the right scale for its size.
-    static func display(_ size: CGFloat = 64) -> Font {
-        .custom("BricolageDisplay-SemiBold", size: size, relativeTo: size >= 30 ? .largeTitle : size >= 22 ? .title : size >= 19 ? .title3 : .headline)
-    }
-    /// For posters and cards drawn at a fixed size (share images, the Wallet card): never scales.
-    static func fixedDisplay(_ size: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: size) }
-    static let largeTitle = display(34)
-    static let title = display(24)
-    static let stat = display(28)
-    // The same sizes as before at the default setting, now following Dynamic Type.
+    static let poster = TypoStep.poster, hero = TypoStep.hero, large = TypoStep.large
+    static let title = TypoStep.title, section = TypoStep.section, group = TypoStep.group
+
+    /// For art drawn at a fixed size (share posters, the Wallet card, Hot Takes, a letter in a disc): never scales, and
+    /// wears the cut nearest its size. Everyday screens use `.typo(_:)`.
+    static func fixedDisplay(_ size: CGFloat) -> Font { BrandFace.fixed(size) }
+
+    /// Only for the Chili card's own parts (MetalCard, the Wallet card, the type cards), which are being redrawn elsewhere.
+    static func display(_ size: CGFloat) -> Font { .custom(BrandFace.name(for: size), size: size, relativeTo: size >= 30 ? .largeTitle : size >= 24 ? .title : .title3) }
+
     static let headline = Font.headline
-    /// The title over a group on a form or a sheet: Bricolage, like every other title.
-    static let section = display(20)
     static let body = Font.body
     static let secondary = Font.subheadline
     static let caption = Font.footnote
+}
+
+extension Text {
+    /// A title step: its font and its tracking together. Stays a Text, so pieces can still be joined.
+    func typo(_ s: TypoStep) -> Text { font(s.font).tracking(s.tracking) }
+}
+
+extension View {
+    /// A title step: its font and its tracking together.
+    func typo(_ s: TypoStep) -> some View { font(s.font).tracking(s.tracking) }
 }
 
 extension UIColor {
@@ -99,7 +135,7 @@ struct SectionHeader: View {
     var action: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(Typo.display(24)).tracking(-0.5).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            Text(title).typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             Spacer()
             if let action { Text(action).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
         }
@@ -145,7 +181,7 @@ struct RatingMark: View {
     var body: some View {
         Image(systemName: rating.symbol)
             .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(inverted ? rating.color : .white)
+            .foregroundStyle(inverted ? rating.markInk : rating.on)
             .frame(width: size, height: size)
             .background(inverted ? Color.white : rating.color, in: Circle())
             .accessibilityHidden(true)
@@ -159,9 +195,9 @@ struct ScoreBadge: View {
     init(score: Double, large: Bool = false) { rating = Rating(score: score); self.large = large }
     init(rating: Rating, large: Bool = false) { self.rating = rating; self.large = large }
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             RatingMark(rating: rating, size: large ? 24 : 18)
-            Text(rating.word).scaledFont(large ? 20 : 15, large ? .semibold : .medium, cap: 1.6)
+            Text(rating.word).scaledFont(large ? 17 : 15, large ? .semibold : .medium, cap: 1.6)
         }
         .accessibilityElement(children: .combine)
     }
@@ -229,6 +265,22 @@ extension View {
     /// For a screen opened from an always-dark one: back to the look chosen in Profile. "nil" doesn't reset a
     /// presented screen, so System is resolved to the phone's own setting.
     func chosenAppearance() -> some View { modifier(ChosenAppearance()) }
+}
+
+/// A poster that is dark whatever look is chosen, shown straight in the app's own window (not over it, where
+/// `alwaysDarkScreen` is enough): the clock and the signal bars go light with it.
+struct PosterUp: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct AppLook: ViewModifier {
+    let chosen: ColorScheme?
+    @State private var poster = false
+    func body(content: Content) -> some View {
+        content.onPreferenceChange(PosterUp.self) { poster = $0 }
+            .preferredColorScheme(poster ? .dark : chosen)
+    }
 }
 
 private struct ChosenAppearance: ViewModifier {
@@ -302,10 +354,12 @@ extension View {
 /// A number that rolls up from zero the first time it shows.
 struct CountUp: View {
     let value: Int
-    var font: Font
+    var step: TypoStep = .poster
+    /// For the Hot Takes pages, drawn at their own size.
+    var fixed: CGFloat? = nil
     @State private var shown = 0
     var body: some View {
-        Text("\(shown)").font(font)
+        Text("\(shown)").font(fixed.map(Typo.fixedDisplay) ?? step.font).tracking(fixed == nil ? step.tracking : 0)
             .contentTransition(.numericText(value: Double(shown)))
             .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.1)) { shown = value } }
             .onChange(of: value) { _, v in withAnimation(Weight.settle) { shown = v } }
@@ -397,5 +451,24 @@ private struct ScaledFont: ViewModifier {
     }
     func body(content: Content) -> some View {
         content.font(.system(size: min(size, base * cap), weight: weight, design: design))
+    }
+}
+
+/// Text set to the narrowest width that keeps its number of lines, so a short last word never sits alone.
+struct Balanced: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let v = subviews.first else { return .zero }
+        let full = v.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        guard let room = proposal.width, room.isFinite, room > 0 else { return full }
+        var low = room / 2, high = min(full.width, room)
+        guard low < high else { return full }
+        while high - low > 2 {
+            let mid = (low + high) / 2, s = v.sizeThatFits(ProposedViewSize(width: mid, height: nil))
+            if s.height <= full.height + 0.5, s.width <= mid + 0.5 { high = mid } else { low = mid }
+        }
+        return CGSize(width: high.rounded(.up), height: full.height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }

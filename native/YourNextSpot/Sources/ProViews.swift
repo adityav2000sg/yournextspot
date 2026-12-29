@@ -105,7 +105,7 @@ struct ChiliProView: View {
                 stack
                 VStack(alignment: .leading, spacing: 8) {
                     (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.hotNight))
-                        .font(Typo.display(44)).tracking(-1.4).accessibilityAddTraits(.isHeader)
+                        .typo(.large).accessibilityAddTraits(.isHeader)
                     Text("Your log, map and friends are always free.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -192,7 +192,7 @@ struct ChiliProView: View {
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(p.yearly ? "Yearly" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
-                Text(p.price).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
                 if let m = p.aMonth { Text("\(m) a month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
                 else { Text("every month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
             }
@@ -271,7 +271,7 @@ struct ProWelcome: View {
         ScrollView {
             VStack(spacing: 0) {
                 CurrentIcon().padding(.top, 72)
-                Text("You're Pro.").font(Typo.display(44)).tracking(-1.4).foregroundStyle(Ember.hotNight)
+                Text("You're Pro.").typo(.large).foregroundStyle(Ember.hotNight)
                     .padding(.top, 24).accessibilityAddTraits(.isHeader)
                 Text("Start with the icon on your Home Screen.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     .multilineTextAlignment(.center).padding(.top, 6)
@@ -313,7 +313,7 @@ struct FinishPicker: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Pick your finish.").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text("Pick your finish.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
                             MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key)
@@ -322,7 +322,7 @@ struct FinishPicker: View {
                     .id(key).transition(.opacity)
                     .frame(maxWidth: 230).frame(maxWidth: .infinity)
                     HStack(spacing: 10) {
-                        Text(CardWear.name(key)).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+                        Text(CardWear.name(key)).typo(.section).foregroundStyle(Ember.ink)
                         if locked(key) { ProPill() }
                         Spacer(minLength: 0)
                     }

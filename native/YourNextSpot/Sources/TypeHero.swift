@@ -143,11 +143,13 @@ struct TypeHero<Accessory: View>: View {
                 // Fade the art itself away: the page shows through, no band drawn over it.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
                                              .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text(eyebrow).scaledFont(15, .semibold, cap: 1.8).opacity(0.75)
-                Text(shownTitle).font(Typo.display(oneLine ? 40 : 50)).tracking(-1.6).lineSpacing(-6)
-                    .lineLimit(oneLine ? 2 : 3).minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Wraps after "The", as before, but set tight and never shrunk.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(shownTitle.split(separator: "\n").map(String.init), id: \.self) { PosterText($0, step: oneLine ? .large : .poster) }
+                }
+                .accessibilityElement(children: .combine)
                 if let line, !line.isEmpty {
                     Text(line).scaledFont(17, cap: 1.8).frame(maxWidth: 270, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -161,7 +163,7 @@ struct TypeHero<Accessory: View>: View {
                 accessory.padding(.top, 8)
             }
             .foregroundStyle(Ember.ink)
-            .padding(.leading, 24).padding(.trailing, 24)
+            .padding(.horizontal, Theme.margin)
             .padding(.top, textTop)
             .environment(\.colorScheme, artDark.map { $0 ? ColorScheme.dark : ColorScheme.light } ?? scheme)
         }
@@ -179,20 +181,12 @@ extension TypeHero where Accessory == EmptyView {
     }
 }
 
-/// "What makes you one >": a glass capsule over the art.
+/// "What makes you one >": the same link as every other, under the type's line.
 struct WhatMakesYouButton: View {
     var body: some View {
-        ZoomLink(value: Route.typePage) {
-            HStack(spacing: 6) {
-                Text("What makes you one")
-                Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
-            }
-            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-            .padding(.horizontal, 16).frame(height: 40)
-            .glass(Capsule())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityHint("Opens your eating type")
+        ZoomLink(value: Route.typePage) { LinkLabel(title: String(localized: "What makes you one")) }
+            .buttonStyle(.textLink)
+            .accessibilityHint("Opens your eating type")
     }
 }
 
@@ -204,7 +198,7 @@ struct CollectingSinceRow: View {
     @State private var added = false
     var body: some View {
         HStack(spacing: 12) {
-            Text(since).scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink.opacity(0.6))
+            Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink.opacity(0.6))
             Spacer(minLength: 0)
             if let pass = card.pass, card.canAdd, !card.inWallet, !card.otherInWallet, !added {
                 // Apple's own button, as Apple requires.
@@ -244,21 +238,21 @@ struct TypePageView: View {
                     TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 240 + min(max(heroText, 200), 360),
                              oneLine: true, textTop: 240)
                     // One gap between sections, all the way down.
-                    VStack(alignment: .leading, spacing: 40) {
+                    VStack(alignment: .leading, spacing: 48) {
                         why(a)
                         let creds = Cred.clean(a.creds)
                         if !creds.isEmpty { credRows(creds) }
                         yourCard(a)
                         allTypes(a)
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, Theme.margin)
                 }
-                .padding(.bottom, 60)
+                .padding(.bottom, 48)
             }
         }
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 240 } action: { _, past in
-            withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+            pastHero = past
         }
         .background(Theme.ground)
         .toolbar(.hidden, for: .tabBar)
@@ -268,7 +262,7 @@ struct TypePageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
-        .solidTopEdge()
+        .solidTopEdge(pastHero)
         .navigationDestination(item: $openList) { GuideBookView(book: $0) }
         .task {
             await types.load()
@@ -280,21 +274,24 @@ struct TypePageView: View {
 
     /// One card, read top to bottom: how much, what kind, then when and where. Every part has the same padding.
     private func why(_ a: ArchetypeStore.Archetype) -> some View {
-        let accent = TypeColours.accent(a.key, a.card, scheme)
-        let areas = Set(store.visits.compactMap { v in v.place.areaName ?? (v.place.area.isEmpty ? nil : v.place.area) }).count
-        let rows: [(String, String)] = [(String(localized: "Usually out"), a.peak ?? ""), (String(localized: "Go-to"), a.goTo ?? ""),
+        let areas = store.stamps.count, mixed = Facts.mix(store.visits)
+        let rows: [(String, String)] = [(String(localized: "Usually out"), Facts.peak(store.visits)?.label ?? ""), (String(localized: "Go-to"), store.goTo?.name ?? ""),
                                         (String(localized: "Your usual"), a.usual ?? "")].filter { !$0.1.isEmpty }
         return section(takesAn(name(a)) ? Text("Why you're an \(name(a))") : Text("Why you're a \(name(a))")) {
             panel {
-                HStack(alignment: .top, spacing: 12) {
-                    stat(store.spotCount, String(localized: "Spots"), accent)
-                    stat(store.cities.count, String(localized: "Cities"), accent)
-                    if areas > 0 { stat(areas, String(localized: "Areas"), accent) }
+                HStack(spacing: 0) {
+                    stat(store.spotCount, countLabel(String(localized: "\(store.spotCount) spots")))
+                    Divider().frame(height: 34)
+                    stat(store.cityCount, countLabel(String(localized: "\(store.cityCount) cities")))
+                    if areas > 0 {
+                        Divider().frame(height: 34)
+                        stat(areas, countLabel(String(localized: "\(areas) areas")))
+                    }
                 }
                 .padding(.vertical, 16)
-                if let m = a.mix, m.restaurant + m.coffee + m.bar > 0 {
+                if !store.visits.isEmpty {
                     line
-                    mix(m).padding(.vertical, 16)
+                    mix(mixed).padding(.vertical, 16)
                 }
                 ForEach(rows, id: \.0) { title, value in
                     line
@@ -318,8 +315,8 @@ struct TypePageView: View {
 
     /// Every section of this page: the same title, the same gap under it.
     private func section<C: View>(_ title: Text, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            title.font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 16) {
+            title.typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -327,46 +324,46 @@ struct TypePageView: View {
 
     private func panel<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 0) { content() }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 16)
             .plate(Corner.shape(Corner.card))
     }
 
     private var line: some View { Rectangle().fill(Ember.line).frame(height: 1) }
 
-    private func stat(_ n: Int, _ label: String, _ accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(n)").font(Typo.display(30)).tracking(-0.8).monospacedDigit().foregroundStyle(accent)
-                .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+    /// As on a friend's page: the number over its word, in the middle of its third.
+    private func stat(_ n: Int, _ label: String) -> some View {
+        VStack(spacing: 4) {
+            Text(n.formatted()).typo(.section).foregroundStyle(Ember.ink)
+            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
     /// Restaurants, cafés and bars as one bar, with what each part is underneath.
-    private func mix(_ m: ArchetypeStore.Archetype.Mix) -> some View {
-        let parts: [(Experience, Double)] = [(.restaurant, m.restaurant), (.coffee, m.coffee), (.bar, m.bar)].filter { $0.1 > 0 }
-        let total = parts.reduce(0) { $0 + $1.1 }
-        let key = ForEach(parts, id: \.0) { e, share in
-            HStack(spacing: 6) {
-                Circle().fill(e.color).frame(width: 8, height: 8)
-                Text("\(e.name) \(Int((share / total * 100).rounded()))%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+    private func mix(_ m: [(kind: Experience, visits: Int)]) -> some View {
+        let parts = zip(m, Facts.percents(m.map(\.visits))).filter { $0.0.visits > 0 }.map { (kind: $0.0.kind, share: $0.1) }
+        let key = ForEach(parts, id: \.kind) { e, share in
+            HStack(spacing: 8) {
+                Circle().fill(e.flat).frame(width: 8, height: 8)
+                Text("\(e.name) \(share)%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .lineLimit(1)
             }
         }
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Share of your visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             GeometryReader { g in
                 let room = g.size.width - 3 * CGFloat(parts.count - 1)
-                HStack(spacing: 3) {
-                    ForEach(parts, id: \.0) { e, share in
-                        Capsule().fill(e.color).frame(width: max(6, room * share / total))
+                HStack(spacing: 4) {
+                    ForEach(parts, id: \.kind) { e, share in
+                        Capsule().fill(e.flat).frame(width: max(6, room * Double(share) / 100))
                     }
                 }
             }
             .frame(height: 10)
             .clipShape(Capsule())
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { key }
+                HStack(spacing: 16) { key }
                 VStack(alignment: .leading, spacing: 4) { key }
             }
         }
@@ -383,7 +380,7 @@ struct TypePageView: View {
                 Spacer(minLength: 0)
                 answer.lineLimit(1)
             }
-            VStack(alignment: .leading, spacing: 2) { label; answer }
+            VStack(alignment: .leading, spacing: 4) { label; answer }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 16)
@@ -404,7 +401,7 @@ struct TypePageView: View {
                     } label: {
                         HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(c.title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                Text(c.title.unbroken).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                                 if !c.fact.isEmpty { Text(c.fact).font(.system(.subheadline)).foregroundStyle(Ember.ink) }
                                 if !c.quip.isEmpty { Text(c.quip).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                             }
@@ -443,9 +440,9 @@ struct TypePageView: View {
             MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount)
                 .frame(width: 260)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            VStack(spacing: 6) {
-                Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                .padding(.vertical, 8)
+            VStack(spacing: 8) {
+                Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).typo(.group).foregroundStyle(Ember.ink)
                 Text(first ? String(localized: "You were here at the start.")
                      : finish != a.key ? String(localized: "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.")
                      : String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
@@ -454,13 +451,13 @@ struct TypePageView: View {
             }
             .frame(maxWidth: .infinity)
             #if !APPCLIP
-            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
+            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard", height: 52, wide: true) { pickingFinish = true }
                 .sheet(isPresented: $pickingFinish) { FinishPicker() }
             #endif
             if let pass = card.pass, card.canAdd {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     if added || card.inWallet {
-                        Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
+                        Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
                         // First Edition and the eating type's card are two passes, so both can be in Wallet.
                         if let other = card.other, !card.otherInWallet {
                             Text(first ? String(localized: "Keep your \(a.title.replacingOccurrences(of: "The ", with: "")) card there too")
@@ -482,18 +479,18 @@ struct TypePageView: View {
     /// Every type as its own little card: its finish, its name, and what earns it. Yours is marked and comes into
     /// view first.
     private func allTypes(_ a: ArchetypeStore.Archetype) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("15 types, one is you").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 16) {
+            Text("15 types, one is you").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             Text("Your type moves as you eat and drink. The strongest fit wins.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 12) {
                         ForEach(CardFinish.typeKeys, id: \.self) { k in typeCard(k, mine: k == a.key).id(k) }
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, Theme.margin)
                     .padding(.vertical, 8)
                 }
-                .padding(.horizontal, -24)
+                .padding(.horizontal, -Theme.margin)
                 .onAppear { proxy.scrollTo(a.key, anchor: .center) }
             }
         }

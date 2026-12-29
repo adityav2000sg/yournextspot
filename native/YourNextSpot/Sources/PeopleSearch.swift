@@ -31,10 +31,11 @@ extension Session {
     private struct Refusal: Decodable { let code: String? }
 
     /// Can you have this one? Asked before the confirm, so nobody confirms a name that's gone.
-    func checkUsername(_ name: String) async -> UsernameAnswer {
+    /// `asking`: yours is set, and this is the one you'd like instead.
+    func checkUsername(_ name: String, asking: Bool = false) async -> UsernameAnswer {
         struct R: Decodable { let ok: Bool; let error: String?; let code: String? }
         do {
-            let r: R = try await API.call("GET", "/username/check", query: ["u": name])
+            let r: R = try await API.call("GET", "/username/check", query: asking ? ["u": name, "ask": "1"] : ["u": name])
             if r.ok { return .fine }
             if r.code == "usernameLocked" { await refresh(); return .locked }
             return r.error?.contains("taken") == true ? .taken : .refused
@@ -66,12 +67,151 @@ extension Session {
     }
 }
 
-/// Picking it: type one, we check it's free, then you confirm. It can't be changed afterwards.
+/// Where you type a username, wherever that is: asks if it's free after a pause in the typing, and says so underneath.
+private struct UsernameField: View {
+    @Binding var text: String
+    /// nil while it's being looked up, or when it's too short to ask.
+    @Binding var answer: UsernameAnswer?
+    var asking = false
+    var submit: () -> Void
+    @EnvironmentObject var session: Session
+    var body: some View {
+        let name = Username.clean(text)
+        HStack(spacing: 4) {
+            Text(verbatim: "@").foregroundStyle(Ember.ink2).accessibilityHidden(true)
+            TextField("yourname", text: $text)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+                .submitLabel(asking ? .done : .continue)
+                .onSubmit(submit)
+                .onChange(of: text) { _, t in
+                    let c = Username.clean(t)
+                    if c != t { text = c }
+                }
+                .accessibilityLabel("Username")
+                .accessibilityIdentifier(asking ? "newUsername" : "username")
+        }
+        .task(id: name) {
+            answer = nil
+            guard Username.valid(name), !(asking && name == session.user?.username) else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            let a = await session.checkUsername(name, asking: asking)
+            if !Task.isCancelled { answer = a }
+        }
+    }
+}
+
+/// "Nobody has this one yet." or "That one's taken. Try another.", under the field.
+private struct UsernameLine: View {
+    let name: String
+    let answer: UsernameAnswer?
+    var body: some View {
+        if !name.isEmpty, Username.valid(name), let answer {
+            Text(answer.problem ?? String(localized: "Nobody has this one yet."))
+                .foregroundStyle(answer == .fine ? Ember.ink2 : Ember.link)
+                .accessibilityIdentifier("usernameLine")
+        }
+    }
+}
+
+/// Yours is set, and you'd like another: say which and why, and Chili answers yes or no. One ask at a time; a new one replaces it.
+private struct UsernameAsk: View {
+    @EnvironmentObject var session: Session
+    private struct Asked: Decodable { let username: String; let status: String }
+    private struct R: Decodable { let request: Asked? }
+    @State private var asked: Asked?
+    @State private var text = ""
+    @State private var reason = ""
+    @State private var answer: UsernameAnswer?
+    @State private var problem: String?
+    @State private var sending = false
+    @FocusState private var writing: Bool
+
+    private var name: String { Username.clean(text) }
+    private var ready: Bool {
+        guard Username.valid(name), name != session.user?.username, !sending else { return false }
+        switch answer {
+        case .taken, .refused: return false
+        default: return true   // not answered yet: sending asks again
+        }
+    }
+
+    var body: some View {
+        Section {
+            if let line {
+                Text(line).fixedSize(horizontal: false, vertical: true).padding(.vertical, 16).accessibilityIdentifier("usernameAsked")
+            }
+            // The answer sits under the name itself: below the section, a small iPhone's keyboard covers it.
+            VStack(alignment: .leading, spacing: 8) {
+                UsernameField(text: $text, answer: $answer, asking: true) { send() }.disabled(sending)
+                UsernameLine(name: name, answer: answer).font(.system(.footnote))
+            }
+            .padding(.vertical, 8)
+            TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
+                .accessibilityIdentifier("whyUsername")
+                // Return closes the keyboard: on a small iPhone it covers the button.
+                .focused($writing).submitLabel(.done)
+                .onChange(of: reason) { _, r in if r.contains("\n") { reason = r.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces); writing = false } }
+            EmberButton(title: sending ? String(localized: "Sending…") : String(localized: "Send request")) { send() }
+            .disabled(!ready)
+            .padding(.vertical, 12)
+            .accessibilityIdentifier("askUsername")
+        } header: { Text("Need a different one?") } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                if let problem { Text(problem).foregroundStyle(Ember.link) }
+                Text("Only Chili can change it. Tell us which one you'd like, and we'll say yes or no.")
+            }
+        }
+        .onChange(of: text) { problem = nil }
+        .task {
+            if let r: R = try? await API.call("GET", "/me/username-request") { asked = r.request }
+            await session.refresh()
+        }
+    }
+
+    private var line: String? {
+        switch asked?.status {
+        case "open": String(localized: "You asked for @\(asked?.username ?? ""). We'll get back to you.")
+        case "declined": String(localized: "We couldn't change it to @\(asked?.username ?? "").")
+        default: nil
+        }
+    }
+
+    private func send() {
+        guard ready else { return }
+        struct Body: Encodable { let username: String; let reason: String }
+        struct Refusal: Decodable { let code: String? }
+        let body = Body(username: name, reason: String(reason.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
+        sending = true
+        problem = nil
+        Task {
+            defer { sending = false }
+            do {
+                let (status, data) = try await API.sendReading("POST", "/me/username-request", body: body)
+                if (200..<300).contains(status) {
+                    asked = Asked(username: body.username, status: "open")
+                    text = ""; reason = ""
+                    Haptics.verdictSaved()
+                    return
+                }
+                switch (try? JSONDecoder.api.decode(Refusal.self, from: data))?.code {
+                case "taken": answer = .taken
+                case "refused": answer = .refused
+                case "reason": problem = String(localized: "Please say why in other words.")
+                default: problem = APIError.busy
+                }
+            } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+/// Picking it: type one, we check it's free, then you confirm. Afterwards only Chili can change it, if you ask.
 struct UsernamePage: View {
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var problem: String?
+    @State private var answer: UsernameAnswer?
     @State private var checking = false
     @State private var confirming: Pick?
     @FocusState private var typing: Bool
@@ -87,29 +227,21 @@ struct UsernamePage: View {
                         Spacer()
                         Image(systemName: "lock.fill").foregroundStyle(Ember.ink2).accessibilityHidden(true)
                     }
-                } footer: { Text("Yours for good. It can't be changed.") }
+                }
+                UsernameAsk()
             } else {
                 Section {
-                    HStack(spacing: 4) {
-                        Text(verbatim: "@").foregroundStyle(Ember.ink2)
-                        TextField("yourname", text: $text)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
-                            .submitLabel(.continue).focused($typing)
-                            .onSubmit { check() }
-                            .onChange(of: text) { _, t in
-                                let c = Username.clean(t)
-                                if c != t { text = c }
-                                problem = nil
-                            }
-                            .disabled(checking)
-                    }
-                    Button { check() } label: {
-                        HStack { Text("Continue"); if checking { Spacer(); ProgressView() } }
-                    }
-                    .disabled(checking || !Username.valid(name))
+                    UsernameField(text: $text, answer: $answer) { check() }
+                        .focused($typing)
+                        .onChange(of: text) { problem = nil }
+                        .disabled(checking)
+                    EmberButton(title: checking ? String(localized: "Checking…") : String(localized: "Continue")) { check() }
+                        .padding(.vertical, 12)
+                    .disabled(checking || !Username.valid(name) || answer == .taken || answer == .refused)
+                    .accessibilityIdentifier("pickUsername")
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let problem { Text(problem).foregroundStyle(Color.red) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let problem { Text(problem).foregroundStyle(Ember.link) } else { UsernameLine(name: name, answer: answer) }
                         if let mine = session.user?.username {
                             Text("You're @\(mine) for now. Keep it or change it, then it's yours for good.").fontWeight(.semibold)
                         } else {
@@ -156,20 +288,20 @@ private struct UsernameConfirm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(verbatim: "@" + name).font(Typo.display(38)).tracking(-1).hotText()
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(verbatim: "@" + name).typo(.large).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.5)
-                    Text("@\(name) is yours for good. You can't change it later.")
+                    Text("@\(name) is yours for good. After this, only Chili can change it, and you'd have to ask.")
                         .font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 }
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     EmberButton(title: saving ? String(localized: "Saving…") : String(localized: "Confirm")) { confirm() }
                     Button { dismiss() } label: { Text("Go back").frame(maxWidth: .infinity) }
                         .buttonStyle(.glass(height: 50))
                 }
                 .disabled(saving)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 36).padding(.bottom, 24)
+            .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -209,15 +341,15 @@ struct UsernameCard: View {
         // Stays while its sheet is open, so saving a username doesn't pull the sheet away mid-close.
         Group {
             if session.signedIn, let u = session.user, wanted || picking, !AppConfig.demo, !resting, !leaving {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(u.username.map { String(localized: "Keep @\($0)?") } ?? String(localized: "Set your username"))
-                            .font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                            .typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         Text(u.username == nil ? "It's how friends find you on Chili. You only pick once, so get yours before someone else does."
                                                : "Your username isn't final yet. Keep it or change it, then it's yours for good.")
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         EmberButton(title: u.username == nil ? String(localized: "Pick yours") : String(localized: "Keep or change"), icon: "at", height: 44, wide: false) { picking = true }
                         Button("Not now") {
                             // A saved setting changes outside the animation, so it's written once the card has gone.
@@ -250,8 +382,8 @@ struct PeopleSearch: View {
     private var long: Bool { Username.clean(q).count >= 2 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
                 TextField("Search name or username", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
@@ -264,7 +396,7 @@ struct PeopleSearch: View {
                     .accessibilityLabel("Clear")
                 }
             }
-            .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2)
+            .padding(.leading, 16).padding(.trailing, query.isEmpty ? 16 : 4)
             .frame(minHeight: 48)
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             if !query.isEmpty { results }

@@ -151,8 +151,8 @@ struct VideoThumb: View {
             .clipped()
             PlayMark(size: 38).frame(maxWidth: .infinity, maxHeight: .infinity)
             if let length {
-                Text(length).font(.system(.caption, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
+                Text(length).font(.system(.footnote, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.black.opacity(0.45), in: Capsule())
                     .padding(8)
             }

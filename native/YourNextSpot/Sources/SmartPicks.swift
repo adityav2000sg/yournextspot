@@ -112,9 +112,11 @@ enum SmartPicks {
                      here: CLLocation? = nil, radius: Double? = nil, includeFound: Bool = false, strict: Bool = false, surprise: Bool = false,
                      alsoLoved: [Place] = []) async -> [Ranked]? {
         guard API.token != nil, !AppConfig.demo, !candidates.isEmpty else { return nil }
-        // Your strongest opinions: the best-rated places you've been (one visit each), and the ones you didn't like.
+        // Your strongest opinions: the places you like best now, and the ones you don't.
         var seen = Set<String>()
-        let byRating = store.visits.sorted { $0.rating.rawValue > $1.rating.rawValue || ($0.rating == $1.rating && $0.visitDate > $1.visitDate) }
+        var brands = Set<String>()
+        let last = store.visits.filter { brands.insert(Outlet.key($0.place)).inserted }   // newest first already
+        let byRating = last.sorted { $0.rating != $1.rating ? $0.rating.rawValue > $1.rating.rawValue : Facts.newer($0, $1) }
         let loved = byRating.filter { $0.rating.rawValue >= Rating.goBack.rawValue && seen.insert($0.place.id).inserted }.prefix(8).map { Cand($0.place) }
         let disliked = byRating.reversed().filter { $0.rating.rawValue <= Rating.meh.rawValue && seen.insert($0.place.id).inserted }.prefix(6).map { Cand($0.place) }
         // Friends coming along: what they loved counts beside what you love, turn about.

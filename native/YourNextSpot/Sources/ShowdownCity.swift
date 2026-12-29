@@ -86,7 +86,7 @@ struct CityPicker: View {
             Button { missed = false; Task { await tap() } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.kicker).frame(width: 24)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(Typo.headline).foregroundStyle(Ember.ink)
                         if let detail { Text(detail).font(Typo.caption).foregroundStyle(Ember.ink2) }
                     }

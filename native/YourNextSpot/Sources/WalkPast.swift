@@ -103,7 +103,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let home = Social.home(store) {
             let centre = CLLocation(latitude: home.lat, longitude: home.lng)
             var seen = Set<String>()
-            for v in store.visits where seen.insert(v.place.id).inserted && v.rating.rawValue >= Rating.goBack.rawValue {
+            for v in store.visits where seen.insert(v.place.id).inserted && store.verdictOrNever(v.place).rawValue >= Rating.goBack.rawValue {
                 if CLLocation(latitude: v.place.lat, longitude: v.place.lng).distance(from: centre) > 50_000 { favourites.append(v.place) }
             }
         }
@@ -178,7 +178,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let history = store.visits(at: p)
         if let latest = history.first {
             // An old favourite: only away from home, only if it's been 60+ days, once a month.
-            guard Notify.mayPost(.favourites), latest.rating.rawValue >= Rating.goBack.rawValue,
+            guard Notify.mayPost(.favourites), store.verdictOrNever(p).rawValue >= Rating.goBack.rawValue,
                   now.timeIntervalSince(latest.visitDate) > 60 * 86400 else { return }
             if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
             if let home = Social.home(store), let here = manager.location,
@@ -302,35 +302,3 @@ struct WalkPastSettings: View {
     }
 }
 
-/// A one-time invitation on Home, once you have a few saved spots.
-struct WalkPastPrimer: View {
-    @EnvironmentObject var store: Store
-    @ObservedObject private var walk = WalkPast.shared
-    @AppStorage("walkPastPrimerDismissed") private var dismissed = false
-    @State private var leaving = false
-    var body: some View {
-        if !walk.enabled && !dismissed && !leaving && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "location.north.circle.fill").scaledFont(26, cap: 1.35).foregroundStyle(Theme.primaryText)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Let Chili do the remembering").font(Typo.headline)
-                    Text("After you've been somewhere, a nudge to rate it. Near a hit-list spot, a heads-up. Your location stays on your phone.")
-                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    HStack(spacing: 10) {
-                        Button { walk.setEnabled(true) } label: {
-                            Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                                .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
-                        }
-                        Button("Not now") { withAnimation(Weight.settle) { leaving = true } completion: { dismissed = true } }
-                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    }
-                    .padding(.top, 4)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(16)
-            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            .transition(.opacity)
-        }
-    }
-}

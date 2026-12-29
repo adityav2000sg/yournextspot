@@ -206,7 +206,7 @@ struct BothWantSection: View {
         // Only spots a friend wants too: a match with nobody else on it isn't "both".
         let shared = social.bothWant.filter { !$0.friends.isEmpty }
         if !shared.isEmpty {
-            VStack(spacing: 28) {
+            VStack(spacing: 24) {
                 ForEach(shared.prefix(3)) { m in BothWantBand(match: m) }
             }
         }
@@ -228,171 +228,28 @@ struct BothWantBand: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             ZoomLink(value: Route.place(match.place.place)) {
-                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true))
+                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true, words: 0.45))
                     .frame(height: 320).clipped()
-                    .overlay(LinearGradient(stops: [.init(color: Theme.ground, location: 0), .init(color: .clear, location: 0.22),
-                                                    .init(color: .clear, location: 0.4), .init(color: Theme.ground.opacity(0.85), location: 0.78),
-                                                    .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom))
             }
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     FaceStack(people: match.friends.map(\.friend))
-                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.paper).lineLimit(2)
                 }
                 HStack(alignment: .bottom, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(match.place.name).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.6)
-                        Text(match.place.place.subtitle).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 4) {
+                        FullName(match.place.name, step: .large).foregroundStyle(Ember.paper)
+                        Text(match.place.place.kindLine).scaledFont(15, cap: 1.5).foregroundStyle(match.place.place.experience.lightText).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
                     ShareLink(item: Social.planMessage(match)) { Text("Make a plan") }
-                        .buttonStyle(EmberButtonStyle(height: 46, wide: false))
+                        .buttonStyle(CreamButtonStyle())
                 }
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.bottom, 4)
+            .padding(.bottom, 20)
         }
-    }
-}
-
-struct BothWantCard: View {
-    let match: Social.Want
-    private var who: String {
-        let names = match.friends.map(\.first)
-        switch names.count {
-        case 0: return String(localized: "You")
-        case 1: return String(localized: "You and \(names[0])")
-        case 2: return String(localized: "You, \(names[0]) and \(names[1])")
-        default: return String(localized: "You, \(names[0]) and \(names.count - 1) others")
-        }
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZoomLink(value: Route.place(match.place.place)) {
-                VStack(alignment: .leading, spacing: 0) {
-                    PlaceThumb(place: match.place.place, size: CGSize(width: 300, height: 200), corner: 0)
-                        .frame(width: 260, height: 140).clipped()
-                        .overlay(alignment: .bottomLeading) { FaceStack(people: match.friends.map(\.friend)).padding(10) }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(who) both want to try").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
-                        Text(match.place.name).font(Typo.display(20)).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(match.place.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                    }
-                    .padding(.horizontal, 14).padding(.top, 12)
-                }
-            }
-            .buttonStyle(.plain)
-            ShareLink(item: Social.planMessage(match)) {
-                Label("Plan it", systemImage: "paperplane.fill")
-                    .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 38)
-                    .emberFill(Capsule())
-            }
-            .padding(14)
-        }
-        .frame(width: 260)
-        .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-    }
-}
-
-/// "You've both been": the places you and friends have both logged, with both verdicts side by side.
-struct BothBeenSection: View {
-    @ObservedObject private var social = Social.shared
-    var body: some View {
-        if !social.bothBeen.isEmpty {
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: String(localized: "You've both been"), action: social.bothBeen.filter(\.bothLoved).count > 1 ? String(localized: "\(social.bothBeen.filter(\.bothLoved).count) shared loves") : nil)
-                VStack(spacing: 0) {
-                    ForEach(Array(social.bothBeen.prefix(6).enumerated()), id: \.element.id) { i, m in
-                        if i > 0 { Hairline().padding(.leading, 66) }
-                        ZoomLink(value: Route.place(m.place.place)) { row(m) }.buttonStyle(.plain)
-                    }
-                }
-                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            }
-        }
-    }
-
-    private func row(_ m: Social.Been) -> some View {
-        HStack(spacing: 12) {
-            PlaceThumb(place: m.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(m.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
-                Text(verdicts(m)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            FaceStack(people: m.friends.map(\.friend), size: 24)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .contentShape(Rectangle())
-    }
-
-    private func verdicts(_ m: Social.Been) -> String {
-        let mine = Rating(rawValue: m.mine)?.word ?? ""
-        let theirs = m.friends.prefix(2).map { "\($0.first): \($0.rating?.word ?? "")" }.joined(separator: " · ")
-        return String(localized: "You: \(mine) · \(theirs)")
-    }
-}
-
-/// On Home: the best match, and the travel list when you're away.
-struct SocialHomeCards: View {
-    @ObservedObject private var social = Social.shared
-    var body: some View {
-        // Nothing at all when there's nothing to say, so Home doesn't keep an empty slot for it.
-        if social.trip != nil || !social.bothWant.isEmpty {
-            VStack(spacing: 12) {
-                if let t = social.trip { TripBanner(trip: t) }
-                if let m = social.bothWant.first { MatchBanner(match: m) }
-            }
-        }
-    }
-}
-
-struct MatchBanner: View {
-    let match: Social.Want
-    var body: some View {
-        ZoomLink(value: Route.place(match.place.place)) {
-            HStack(spacing: 14) {
-                ZStack(alignment: .bottomTrailing) {
-                    PlaceThumb(place: match.place.place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
-                    if let f = match.friends.first { Avatar(friend: f.friend, size: 24).overlay(Circle().strokeBorder(Theme.card, lineWidth: 2)).offset(x: 6, y: 6) }
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(match.friends.first.map { String(localized: "You and \($0.first) both want to try") } ?? String(localized: "You and a friend both want to try")).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
-                    Text(match.place.name).font(Typo.display(19)).lineLimit(4).minimumScaleFactor(0.75)
-                }
-                Spacer(minLength: 0)
-                ShareLink(item: Social.planMessage(match)) {
-                    Text("Plan it").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                        .padding(.horizontal, 14).frame(height: 34).emberFill(Capsule())
-                }
-            }
-            .padding(14)
-            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-        }
-        .buttonStyle(.pressable)
-    }
-}
-
-struct TripBanner: View {
-    let trip: Social.Trip
-    var body: some View {
-        Button { Social.shared.showTrip = true } label: {
-            HStack(spacing: 14) {
-                IconTile(icon: "airplane.arrival", side: 48, glyph: 20)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
-                    Text("\(trip.places.count) spots your friends love here").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-            }
-            .padding(14)
-            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-        }
-        .buttonStyle(.pressable)
     }
 }
 
@@ -407,8 +264,8 @@ struct TripListView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Your friends' \(trip.city)").font(Typo.display(32))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Your friends' \(trip.city)").typo(.title)
                         Text(trip.friends == 1 ? "\(trip.places.count) spots a friend would go back to. Already sorted, best first."
                              : "\(trip.places.count) spots \(String(localized: "\(trip.friends) friends")) would go back to. Already sorted, best first.")
                             .font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -430,7 +287,7 @@ struct TripListView: View {
             }
             .background(Theme.ground)
             .appDestinations()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
         }
     }
 
@@ -439,14 +296,14 @@ struct TripListView: View {
             PlaceThumb(place: p.place.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     if store.visited(p.place.place) {
                         Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                     }
                 }
                 Text(p.place.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     FaceStack(people: p.friends.map(\.friend), size: 20)
                     Text(lovedBy(p)).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
                 }

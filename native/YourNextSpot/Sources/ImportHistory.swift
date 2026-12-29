@@ -741,9 +741,9 @@ struct ImportHistoryView: View {
 
     private var source: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(startWithBeli ? "Your Beli list, ranked." : "Your whole map, on day one.").font(Typo.display(30)).foregroundStyle(Theme.ink)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(startWithBeli ? "Your Beli list, ranked." : "Your whole map, on day one.").typo(.title).foregroundStyle(Theme.ink)
                     Text(startWithBeli ? "Screenshot your Been list in Beli as you scroll, then pick the screenshots. Your scores and order come with them."
                                        : "Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
@@ -752,7 +752,7 @@ struct ImportHistoryView: View {
 
                 // Ask once, up front, what the list is. A mixed list gets sorted place by place in the review.
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("What's on this list?").font(Typo.section).tracking(-0.4).foregroundStyle(Theme.ink)
+                    Text("What's on this list?").typo(.group).foregroundStyle(Theme.ink)
                     HStack(spacing: 8) {
                         kindChoice(String(localized: "Been there"), "fork.knife", on: !mixed && kind == .been) { kind = .been; mixed = false }
                         kindChoice(String(localized: "Want to try"), "bookmark.fill", on: !mixed && kind == .want) { kind = .want; mixed = false }
@@ -765,7 +765,7 @@ struct ImportHistoryView: View {
                         .font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     ZStack(alignment: .topLeading) {
                         TextEditor(text: $text)
                             .focused($typing)
@@ -773,26 +773,28 @@ struct ImportHistoryView: View {
                             .scrollContentBackground(.hidden)
                             .font(Typo.body)
                         if text.isEmpty {
-                            Text("Dishoom\nPrufrock Coffee – get the flat white\nAttaboy, Lower East Side\n…")
-                                .font(Typo.body).foregroundStyle(Ember.ink3).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                            Text("Dishoom\nPrufrock Coffee, get the flat white\nAttaboy, Lower East Side")
+                                .font(Typo.body).foregroundStyle(Ember.ink2).padding(.top, 8).padding(.leading, 4).allowsHitTesting(false)
                         }
                     }
-                    .padding(10)
-                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                    HStack {
-                        PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
-                            .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Ember.ember)
-                        Spacer()
-                        if openingLinks {
-                            HStack(spacing: 6) {
+                    // Room under the words for Paste, in the corner of the box it fills.
+                    .padding(.bottom, 48)
+                    .overlay(alignment: .bottom) {
+                        HStack {
+                            if openingLinks {
                                 ProgressView().controlSize(.mini)
                                 Text("Opening Apple Maps links").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            } else if !text.isEmpty {
+                                let n = parsed.count
+                                Text("\(n) places").font(Typo.caption).foregroundStyle(Ember.ink2)
                             }
-                        } else if !text.isEmpty {
-                            let n = parsed.count
-                            Text("\(n) places").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            Spacer()
+                            PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
+                                .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Ember.ink)
                         }
                     }
+                    .padding(12)
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     PrimaryButton(title: String(localized: "Find these places"), icon: "sparkle.magnifyingglass") {
                         typing = false
                         start(parsed)
@@ -806,23 +808,16 @@ struct ImportHistoryView: View {
                 sourceRows
                 if let fileNote { Text(fileNote).font(Typo.caption).foregroundStyle(Theme.primaryText) }
 
-                DisclosureGroup {
-                    Text("Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here.")
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).padding(.top, 6)
-                } label: {
-                    Text("How do I get my Google Maps lists?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+                VStack(spacing: 0) {
+                    help(String(localized: "How do I get my Google Maps lists?"), $googleHelp,
+                         String(localized: "Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here."))
+                    if !startWithBeli { Hairline(); beliHowTo }
+                    Hairline()
+                    help(String(localized: "How do I bring my Apple Maps places?"), $appleHelp,
+                         String(localized: "Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot."))
                 }
-                .tint(Theme.primaryText)
-
-                if !startWithBeli { beliHowTo }
-
-                DisclosureGroup {
-                    Text("Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot.")
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).padding(.top, 6)
-                } label: {
-                    Text("How do I bring my Apple Maps places?").font(Typo.caption).foregroundStyle(Theme.primaryText)
-                }
-                .tint(Theme.primaryText)
+                .padding(.horizontal, 16)
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
 
                 Label("Everything is read and matched on your phone. Nothing is uploaded.", systemImage: "lock.fill")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -835,45 +830,41 @@ struct ImportHistoryView: View {
     /// Every other app, as rows in one card: what to pick, and one line on how to get it out of that app.
     private var sourceRows: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("From another app").font(Typo.section).tracking(-0.4).foregroundStyle(Theme.ink)
-            VStack(spacing: 0) {
+            Text("From another app").typo(.group).foregroundStyle(Theme.ink)
+            EmberRowGroup {
                 if !startWithBeli {
                     PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
                         SourceRow(icon: "list.number", title: reading && fromBeli ? String(localized: "Reading your Beli list…") : "Beli",
                                   sub: String(localized: "Screenshot Been or Want to try as you scroll. Scores and order come too."), busy: reading && fromBeli)
                     }
                     .buttonStyle(.pressable).disabled(reading)
-                    Hairline().padding(.leading, 62)
                 }
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "clock.arrow.circlepath", title: readingFile ? String(localized: "Reading your Timeline…") : "Google Maps Timeline",
                               sub: String(localized: "In Google Maps, open Settings, then Location, then Export Timeline data. Pick the file."), busy: readingFile)
                 }
                 .buttonStyle(.pressable).disabled(readingFile)
-                Hairline().padding(.leading, 62)
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "checkmark.seal", title: "Swarm",
                               sub: String(localized: "Ask Foursquare for your data in its privacy settings, then pick the check-ins file."))
                 }
                 .buttonStyle(.pressable)
-                Hairline().padding(.leading, 62)
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
                     SourceRow(icon: "camera.viewfinder", title: reading && !fromBeli ? String(localized: "Reading your screenshots…") : String(localized: "Screenshots"),
                               sub: String(localized: "Of a Notes list, a Google or Apple Maps list, an Instagram save."), busy: reading && !fromBeli)
                 }
                 .buttonStyle(.pressable).disabled(reading)
-                Hairline().padding(.leading, 62)
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "doc.badge.arrow.up", title: String(localized: "Google Maps lists"),
                               sub: String(localized: "Saved lists or starred places from takeout.google.com. Pick the CSV or JSON."))
                 }
                 .buttonStyle(.pressable)
-                Hairline().padding(.leading, 62)
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "tablecells", title: String(localized: "A spreadsheet"), sub: String(localized: "Excel or CSV, one place a row. Tiers, prices and tabs come too."))
                 }
                 .buttonStyle(.pressable)
             }
+            .padding(.horizontal, 16)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
@@ -887,20 +878,28 @@ struct ImportHistoryView: View {
         .disabled(reading)
     }
 
-    private var beliHowTo: some View {
-        DisclosureGroup(isExpanded: $beliHelp) {
-            Text("In Beli, open your Profile, then Been. Take screenshots as you scroll to the bottom, then pick them all with From Beli above. Do the same for Want to try.\n\nYour scores become verdicts (9 and up is Obsessed, 8s are Would go back, 7s Solid), and your Beli order becomes your starting ranking. You can change any of it after.\n\nGot a CSV with name and score columns? Pick it with A spreadsheet.")
-                .font(Typo.caption).foregroundStyle(Ember.ink2).padding(.top, 6)
+    @State private var googleHelp = false
+    @State private var appleHelp = false
+    /// A quiet row that opens to its answer.
+    private func help(_ title: String, _ open: Binding<Bool>, _ words: String) -> some View {
+        DisclosureGroup(isExpanded: open) {
+            Text(words).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true).padding(.bottom, 16)
         } label: {
-            Text("How do I bring my Beli list?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+            Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(minHeight: 52)
         }
-        .tint(Theme.primaryText)
+        .disclosureGroupStyle(HelpRowStyle())
+    }
+
+    private var beliHowTo: some View {
+        help(String(localized: "How do I bring my Beli list?"), $beliHelp,
+             String(localized: "In Beli, open your Profile, then Been. Take screenshots as you scroll to the bottom, then pick them all with From Beli above. Do the same for Want to try.\n\nYour scores become verdicts (9 and up is Obsessed, 8s are Would go back, 7s Solid), and your Beli order becomes your starting ranking. You can change any of it after.\n\nGot a CSV with name and score columns? Pick it with A spreadsheet."))
         .onAppear { if startWithBeli { beliHelp = true } }
     }
 
     private func kindChoice(_ title: String, _ icon: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
         Button { withAnimation(Weight.settle) { pick() } } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35)
                 Text(title).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
             }
@@ -916,13 +915,13 @@ struct ImportHistoryView: View {
     // MARK: 2. Matching
 
     private var matching: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             Spacer()
             ProgressView(value: Double(progress), total: Double(max(total, 1))).tint(Ember.ember).frame(maxWidth: 260)
             Text("Finding \(progress) of \(total)").font(Typo.headline).foregroundStyle(Theme.ink).contentTransition(.numericText())
             Text(total > 40 ? "Matching each one on Apple Maps. A long list takes a few minutes; keep the app open."
                             : "Matching each one on Apple Maps")
-                .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center).padding(.horizontal, 40)
+                .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center).padding(.horizontal, 48)
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -1010,9 +1009,9 @@ struct ImportHistoryView: View {
                             }
                         }
                     } header: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             Text(loc(k.rawValue)).font(Typo.headline).foregroundStyle(Theme.ink)
-                            Text("\(n)").font(Typo.secondary).foregroundStyle(Ember.ink3)
+                            Text("\(n)").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                         .textCase(nil)
                     }
@@ -1022,9 +1021,9 @@ struct ImportHistoryView: View {
                 Section {
                     ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 } header: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Text("Not found").font(Typo.headline).foregroundStyle(Theme.ink)
-                        Text("\(missed.count)").font(Typo.secondary).foregroundStyle(Ember.ink3)
+                        Text("\(missed.count)").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .textCase(nil)
                 } footer: {
@@ -1039,12 +1038,11 @@ struct ImportHistoryView: View {
         .solidTopEdge()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                Hairline()
                 EmberButton(title: chosen.isEmpty ? String(localized: "Tick the places to add") : String(localized: "Add \(chosen.count) places"), icon: "checkmark") { commit() }
                     .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
-                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
-            .background(Theme.ground)
+            .bottomGround()
         }
         .sensoryFeedback(.selection, trigger: rows.map(\.kind))
     }
@@ -1121,11 +1119,11 @@ struct ImportHistoryView: View {
     private var done: some View {
         let all = added.been + added.want + ranked
         return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text(all == 0 ? "All already on your map." : "\(all) places in")
-                        .font(Typo.display(34)).foregroundStyle(Theme.ink)
-                    VStack(alignment: .leading, spacing: 6) {
+                        .typo(.title).foregroundStyle(Theme.ink)
+                    VStack(alignment: .leading, spacing: 8) {
                         if ranked > 0 { doneLine("list.number", String(localized: "\(ranked) on your map, ranked by your scores")) }
                         if added.want > 0 { doneLine("bookmark.fill", String(localized: "\(added.want) on your hit list")) }
                         if added.been > 0 { doneLine("hand.tap", String(localized: "\(added.been) to rate, one tap each")) }
@@ -1134,23 +1132,24 @@ struct ImportHistoryView: View {
                 if !landed.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(landed.prefix(5).enumerated()), id: \.offset) { i, l in
-                            if i > 0 { Hairline().padding(.leading, 68) }
                             HStack(spacing: 12) {
                                 PlaceThumb(place: l.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(l.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(l.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                     Text([l.place.area, l.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
+                                .words()
                                 Spacer(minLength: 8)
                                 Text(l.note).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                             }
-                            .padding(.horizontal, 12).frame(minHeight: 64)
+                            .padding(.horizontal, 16).frame(minHeight: 64)
+                            .lineAbove(i > 0)
                         }
                         if landed.count > 5 {
-                            Hairline().padding(.leading, 68)
+                            Hairline().padding(.leading, 16)
                             Text("and \(landed.count - 5) more").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 68).frame(minHeight: 48)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16).frame(minHeight: 48)
                         }
                     }
                     .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -1159,8 +1158,7 @@ struct ImportHistoryView: View {
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 10) {
-                Hairline()
+            VStack(spacing: 12) {
                 if added.been > 0 {
                     EmberButton(title: String(localized: "Rate the \(added.been) you've been to"), icon: "hand.tap") { rating = true }
                         .padding(.horizontal, 16).padding(.top, 4)
@@ -1175,8 +1173,8 @@ struct ImportHistoryView: View {
                     .padding(.horizontal, 16).padding(.top, 4)
                 }
             }
-            .padding(.bottom, 12)
-            .background(Theme.ground)
+            .padding(.top, 8).padding(.bottom, 12)
+            .bottomGround()
         }
     }
 
@@ -1195,7 +1193,7 @@ private struct SourceTile: View {
                 if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35) }
             }
             .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).emberFill(Circle())
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
             }
@@ -1207,20 +1205,38 @@ private struct SourceTile: View {
     }
 }
 
+/// A question that opens to its answer, with the chevron every other row has, turned down once it's open.
+private struct HelpRowStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(Weight.settle) { configuration.isExpanded.toggle() } } label: {
+                HStack(spacing: 12) {
+                    configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                    EmberChevron().rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+            .accessibilityHint(configuration.isExpanded ? "Closes the answer" : "Opens the answer")
+            if configuration.isExpanded { configuration.content.transition(.opacity) }
+        }
+    }
+}
+
 private struct SourceRow: View {
     let icon: String, title: String, sub: String
     var busy = false
     var body: some View {
         HStack(spacing: 12) {
             if busy { ProgressView().frame(width: 38, height: 38) } else { IconTile(icon: icon) }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
+            EmberChevron()
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .padding(.vertical, 12)
         .frame(minHeight: 60)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -1246,7 +1262,7 @@ private struct ImportRowView: View {
                     ForEach(row.options.indices, id: \.self) { i in
                         let o = row.options[i]
                         Button { row.pick = i; row.on = true } label: {
-                            Label("\(o.name ?? String(localized: "Place")) · \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
+                            Label("\(o.name ?? String(localized: "Place")), \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
                                   systemImage: i == row.pick ? "checkmark" : "mappin")
                         }
                     }
@@ -1255,22 +1271,22 @@ private struct ImportRowView: View {
                 } label: {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                             Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                             if already {
-                                Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink3)
+                                Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink2)
                             } else if let last = row.candidate.stamps.first {
                                 Text(ImportStamp.summary(row.candidate.stamps, last: last, kind: p.experience))
                                     .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                             } else if !row.candidate.query.isEmpty, HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
                                 Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
                             } else if let t = row.candidate.tier {
-                                Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: " · "))
+                                Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: ", "))
                                     .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                             }
                         }
-                        Spacer(minLength: 6)
+                        Spacer(minLength: 8)
                         trailing
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1278,7 +1294,7 @@ private struct ImportRowView: View {
                 }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .frame(minHeight: 60)
         .opacity(row.on ? 1 : 0.5)
         .listRowBackground(Ember.wash)
@@ -1288,14 +1304,14 @@ private struct ImportRowView: View {
     /// What the place becomes: a Beli score's verdict, with the score beside it.
     @ViewBuilder private var trailing: some View {
         if row.kind == .been, let v = row.candidate.verdict {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 // The chip is a choice: a score that landed on the wrong side of a line can be moved.
                 Menu {
                     ForEach(Rating.allCases.reversed()) { r in
                         Button { row.candidate.verdict = r } label: { Label(r.word, systemImage: r == v ? "checkmark" : r.symbol) }
                     }
                 } label: {
-                    Text(v.short).font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.ember).accessibilityLabel(v.word)
+                    Text(v.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ember).accessibilityLabel(v.word)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Ember.ember.opacity(0.12), in: Capsule())
                         .lineLimit(1).fixedSize()
@@ -1303,7 +1319,7 @@ private struct ImportRowView: View {
                 .sensoryFeedback(.selection, trigger: row.candidate.verdict)
                 .accessibilityLabel("Verdict: \(v.word)")
                 if let s = row.candidate.score {
-                    Text(String(format: "%.1f", s)).font(.system(.caption, weight: .medium).monospacedDigit()).foregroundStyle(Ember.ink2)
+                    Text(String(format: "%.1f", s)).font(.system(.footnote, weight: .medium).monospacedDigit()).foregroundStyle(Ember.ink2)
                         .lineLimit(1).fixedSize()
                 }
             }
@@ -1346,7 +1362,7 @@ struct QuickRateView: View {
                     Spacer()
                     Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Theme.primary)
                     Text(doneCount == 0 ? (skipped.isEmpty ? "Nothing to rate." : "Saved for later.") : "\(doneCount) spots on your map.")
-                        .font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                        .typo(.title).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                     if !skipped.isEmpty {
                         Text("\(skipped.count) skipped. They'll be here when you're ready.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
@@ -1405,31 +1421,6 @@ struct QuickRateView: View {
     }
 }
 
-/// Home, "On your plate": spots you brought in that still need a rating.
-struct RateImportsRow: View {
-    @ObservedObject private var queue = RateQueue.shared
-    var onRate: () -> Void
-    var body: some View {
-        if !queue.places.isEmpty {
-            Button(action: onRate) {
-                HStack(spacing: 12) {
-                    Image(systemName: "hand.thumbsup.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 42, height: 42).emberFill(Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(queue.places.count) spots to rate").font(Typo.headline).foregroundStyle(Theme.ink)
-                        Text("One tap each and they're on your map").font(Typo.caption).foregroundStyle(Ember.ink2)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                }
-                .padding(12)
-                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            }
-            .buttonStyle(.pressable)
-        }
-    }
-}
-
 /// Home, "Make it yours": bring your history in. Newer accounts get this as a step in "Get set up"
 /// instead, and it waits while there are imported spots still to rate.
 struct ImportSuggestion: View {
@@ -1447,7 +1438,7 @@ struct ImportSuggestion: View {
                 HStack(spacing: 12) {
                     Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                         .frame(width: 38, height: 38).emberFill(Circle())
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
                     }

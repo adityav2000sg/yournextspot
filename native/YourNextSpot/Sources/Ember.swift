@@ -40,6 +40,13 @@ enum Ember {
     static let wine = c(0x8E0F1E)
     static let bandA = c(0x3D0A10), bandB = c(0x86142A), bandC = c(0xB3202F)
     static let cream = c(0xFFF3E8)
+    /// The night ground, on screens that are dark in both modes.
+    static let night = c(0x0B0807)
+    static let nightCard = c(0x1A1210)
+    /// People's discs (Monogram): honey, a chili's stem, its dried husk, and the paper colour for letters on the dark ones.
+    static let honey = c(0xE09A2A), stem = c(0x2F6B3C), husk = c(0x7A4A2E), paper = c(0xFFF5EA)
+    /// "It adds up": the green of an open sign.
+    static let good = d(u(0x8FC45A), u(0x2F6B3C))
     /// Selected chips: white with wine text at night, ink with cream text by day.
     static let selectedFill = d(u(0xFFFFFF), u(inkL))
     static let selectedText = d(u(0x2A060C), u(0xFFF5EA))
@@ -65,19 +72,13 @@ enum Ember {
         RadialGradient(stops: [.init(color: c(0xD23645), location: 0), .init(color: c(0xB3202F), location: 0.42), .init(color: c(0x7E0F20), location: 1)],
                        center: UnitPoint(x: 0.3, y: 0), startRadius: 0, endRadius: 260)
     }
-    /// Hot text: big numbers and poster accents. Deeper at the foot by day, so it reads on cream.
-    static var hot: LinearGradient {
-        LinearGradient(stops: [.init(color: d(u(0xFFE3DA), u(0xC4283C)), location: 0), .init(color: d(u(0xFFB0A4), u(0xB3202F)), location: 0.38),
-                               .init(color: d(u(0xFF7A74), u(0xA3172B)), location: 0.70), .init(color: d(u(0xF05560), u(0x8E0F1E)), location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-    }
-    /// Hot text that stays the night version, for bands, posters and photos that look the same in both modes.
+    /// Only for the Hot Takes story pages and the year video. Everyday words and numbers are ink, or flat chili (`ember`).
     static var hotNight: LinearGradient {
         LinearGradient(stops: [.init(color: c(0xFFE3DA), location: 0), .init(color: c(0xFFB0A4), location: 0.38),
                                .init(color: c(0xFF7A74), location: 0.70), .init(color: c(0xF05560), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
-    /// Full-bleed ember bands, at 118°: deep wine to chili, the same red the buttons use.
+    /// Only for the Hot Takes story pages. Everywhere else a special moment is flat chili (`yes`).
     static var band: LinearGradient {
         LinearGradient(colors: [bandA, bandB, bandC], startPoint: UnitPoint(x: 0.03, y: 0.24), endPoint: UnitPoint(x: 0.97, y: 0.76))
     }
@@ -172,8 +173,6 @@ extension View {
     func glass<S: InsettableShape>(_ shape: S, dark: Bool = true, shadow: Bool = true) -> some View {
         background(GlassFill(shape: shape, dark: dark, shadow: shadow))
     }
-    /// Hot text, for giant numbers and poster accents.
-    func hotText() -> some View { foregroundStyle(Ember.hot) }
     /// A soft red glow behind a hero. Never a hard edge.
     func aura(_ strength: Double = 0.45, size: CGFloat = 420) -> some View {
         background(alignment: .top) {
@@ -187,8 +186,8 @@ extension View {
     }
     /// Photo cards, wine bands and posters look the same in both modes: everything on them resolves to night.
     func sameInBothModes() -> some View { environment(\.colorScheme, .dark) }
-    /// A small sentence-case kicker colour line above a poster line.
-    func kicker() -> some View { font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker) }
+    /// A small line beside a heading, in quiet ink. Never a colour: colour is for what you can tap and for verdicts.
+    func kicker() -> some View { font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
 }
 
 // MARK: - Button styles
@@ -201,15 +200,16 @@ struct EmberButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(height >= 46 ? 17 : 15, .semibold, cap: 1.6)
-            .foregroundStyle(.white)
-            .padding(.horizontal, height >= 46 ? 22 : 16)
+            .foregroundStyle(enabled ? .white : Ember.ink3)   // design-ok: a button that is off
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, height >= 46 ? 20 : 16).padding(.vertical, wide ? 8 : 0)   // two lines at large text keep off the edges
             .lineLimit(wide ? nil : 1)   // a small button never breaks in two
             .fixedSize(horizontal: !wide, vertical: false)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
-            .emberFill(Capsule())
+            // Nothing to press yet: a quiet wash, never a paler red.
+            .background { if enabled { EmberFill(shape: Capsule()) } else { Capsule().fill(Ember.wash) } }
             .contentShape(Capsule())
             .environment(\.emberPressed, configuration.isPressed)
-            .opacity(enabled ? 1 : 0.45)
             .weightedPress(configuration.isPressed, feel: PressFeel.primary)
     }
 }
@@ -224,7 +224,8 @@ struct GlassButtonStyle: ButtonStyle {
         configuration.label
             .scaledFont(15, .semibold, cap: 1.6)
             .foregroundStyle(Ember.ink)
-            .padding(.horizontal, 18)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16).padding(.vertical, wide ? 8 : 0)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
             .glass(Capsule(), dark: dark, shadow: !dark)
             .contentShape(Capsule())
@@ -240,7 +241,7 @@ struct CreamButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaledFont(16, .semibold, cap: 1.6)
+            .scaledFont(17, .semibold, cap: 1.6)
             .foregroundStyle(Ember.emberLo)
             .padding(.horizontal, 20)
             .frame(minHeight: height)
@@ -310,7 +311,7 @@ struct EmberButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
+            Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } }
         }
         .buttonStyle(EmberButtonStyle(height: height, wide: wide))
     }
@@ -325,7 +326,7 @@ struct GlassButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
+            Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } }
         }
         .buttonStyle(GlassButtonStyle(height: height, wide: wide, dark: dark))
     }
@@ -336,7 +337,7 @@ struct CreamButton: View {
     var icon: String? = nil
     var action: () -> Void
     var body: some View {
-        Button(action: action) { Label { Text(title) } icon: { if let icon { Image(systemName: icon) } } }
+        Button(action: action) { Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } } }
             .buttonStyle(.cream)
     }
 }
@@ -347,16 +348,44 @@ struct TextLink: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 3) {
-                Text(title)
-                if chevron { Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
-            }
+            if chevron { LinkLabel(title: title) } else { Text(title).multilineTextAlignment(.center) }
         }
         .buttonStyle(.textLink)
     }
 }
 
-/// A round action with its label under it: ember for the main one, glass for the rest.
+/// The words of a link and its chevron: the same size and the same gap wherever one leads somewhere.
+struct LinkLabel: View {
+    let title: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title).multilineTextAlignment(.leading)
+            Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+/// A row of round actions: every label at one size, the largest at which the longest still fits.
+struct RoundLabels: ViewModifier {
+    let labels: [String]
+    var each: CGFloat = 86
+    @ScaledMetric(relativeTo: .footnote) private var own: CGFloat = 13
+    @State private var width: CGFloat = 0
+    private var size: CGFloat {
+        let size = min(own, 19.5)
+        guard width > 0, !labels.isEmpty else { return size }
+        let room = min(each, width / CGFloat(labels.count)) - 2, font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let longest = labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return longest > room ? max(10, size * room / longest) : size
+    }
+    func body(content: Content) -> some View {
+        content.environment(\.roundLabel, size).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+extension EnvironmentValues { @Entry var roundLabel: CGFloat? = nil }
+
+/// A round action with its label under it: ember for the main one, a quiet flat circle for the rest.
 struct RoundAction: View {
     let icon: String
     let label: String
@@ -364,6 +393,8 @@ struct RoundAction: View {
     var size: CGFloat = 56
     var overImagery = false
     var action: () -> Void
+    @Environment(\.roundLabel) private var shared
+    @ScaledMetric(relativeTo: .footnote) private var own: CGFloat = 13
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
@@ -372,10 +403,10 @@ struct RoundAction: View {
                     .foregroundStyle(primary ? .white : Ember.ink)
                     .frame(width: size, height: size)
                     .background {
-                        if primary { EmberFill(shape: Circle()) } else { GlassFill(shape: Circle(), dark: !overImagery) }
+                        if primary { EmberFill(shape: Circle()) } else if overImagery { GlassFill(shape: Circle()) } else { Circle().fill(Ember.wash) }
                     }
                 Text(label)
-                    .scaledFont(12.5, .semibold, cap: 1.5)
+                    .font(.system(size: shared ?? min(own, 19.5), weight: .semibold))   // design-ok: one size along a row, the largest its longest word fits at
                     .foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -438,9 +469,11 @@ struct Chip: View {
             .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
             .background {
                 if selected {
-                    Capsule().fill(Ember.selectedFill).shadow(color: Ember.shadow.opacity(0.22), radius: 6, y: 3)
+                    Capsule().fill(Ember.selectedFill)
+                } else if overImagery {
+                    GlassFill(shape: Capsule(), shadow: false)
                 } else {
-                    GlassFill(shape: Capsule(), dark: !overImagery, shadow: false)
+                    Capsule().fill(Ember.wash)
                 }
             }
             .contentShape(Capsule())
@@ -462,9 +495,9 @@ struct Segment<T: Hashable>: View {
             ForEach(options, id: \.0) { value, title in
                 Button { withAnimation(Weight.settle) { selection = value } } label: {
                     Text(title)
-                        .font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                        .font(.system(.footnote, weight: .semibold)).lineLimit(1).fixedSize()
                         .foregroundStyle(selection == value ? Ember.thumbText : Ember.ink2)
-                        .padding(.horizontal, 14).frame(minHeight: 30)
+                        .padding(.horizontal, 12).frame(minHeight: 30)
                         .background {
                             if selection == value {
                                 Capsule().fill(Color.white).shadow(color: Ember.shadow.opacity(scheme == .light ? 0.12 : 0), radius: 4, y: 2)
@@ -478,21 +511,57 @@ struct Segment<T: Hashable>: View {
                 .accessibilityAddTraits(selection == value ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(4)
         .background { if scheme == .light { Capsule().fill(Ember.wash) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
-/// A poster line: a small kicker, then one big Bricolage line with attitude.
-struct Poster: View {
-    var kicker: String? = nil
-    let line: String
-    var size: CGFloat = 36
+/// A line of tabs: words on a hairline, the chosen one in ink with a rule under it. Something else can sit at the right.
+struct LineTabs<T: Hashable, Trailing: View>: View {
+    let options: [(T, String)]
+    @Binding var selection: T
+    @ViewBuilder var trailing: Trailing
+    @Namespace private var ns
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let kicker { Text(kicker).kicker() }
-            Text(line).font(Typo.display(size)).tracking(-size * 0.03).foregroundStyle(Ember.ink)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 0) { tabs.fixedSize(); Spacer(minLength: 16); trailing }
+            VStack(alignment: .leading, spacing: 0) { trailing; tabs.fixedSize() }
+            VStack(alignment: .leading, spacing: 0) { trailing; ScrollView(.horizontal, showsIndicators: false) { tabs } }
+        }
+        .background(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 2) }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+    private var tabs: some View {
+        HStack(spacing: 20) {
+            ForEach(options, id: \.0) { value, title in
+                let on = selection == value
+                Button { withAnimation(Weight.settle) { selection = value } } label: {
+                    // Semibold keeps its room, so nothing moves when you choose.
+                    Text(title).font(.system(.body, weight: .semibold)).lineLimit(1).fixedSize().hidden()
+                        .overlay(alignment: .leading) {
+                            Text(title).font(.system(.body, weight: on ? .semibold : .regular)).lineLimit(1).fixedSize().foregroundStyle(on ? Ember.ink : Ember.ink2)
+                        }
+                        .frame(minHeight: 48)
+                        .overlay(alignment: .bottom) {
+                            if on { Rectangle().fill(Ember.ink).frame(height: 2).matchedGeometryEffect(id: "rule", in: ns) }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// One big line with attitude.
+struct Poster: View {
+    let line: String
+    var step = TypoStep.title
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(line).typo(step).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -514,7 +583,8 @@ extension View {
     func emberSurface<S: InsettableShape>(_ shape: S) -> some View { background(PlateFill(shape: shape, low: true)) }
 }
 
-/// A sheet's close: a glass circle with a cross (Liquid Glass's own close on iOS 26).
+/// A sheet's close, for toolbars only: a glass circle with a cross (Liquid Glass's own close on iOS 26). Anywhere else iOS 26
+/// draws it as the word, so use an IconCircle there.
 struct CloseButton: View {
     var label = String(localized: "Close")
     let action: () -> Void
@@ -544,9 +614,43 @@ extension View {
     @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
     }
+    /// Under a button that stays at the bottom of a page: what scrolls beneath fades out before it reaches the button,
+    /// never a hard cut and never a line. The one edge for every such button.
+    func bottomGround() -> some View {
+        background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                Theme.ground
+            }
+            .padding(.top, -12).ignoresSafeArea().allowsHitTesting(false)
+        }
+    }
+
     /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
-    @ViewBuilder func solidTopEdge() -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { self }
+    /// `on` false: no edge at all, for a page whose art runs up behind the bar until it's scrolled.
+    func groundBar() -> some View {
+        toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).solidTopEdge()
+    }
+    @ViewBuilder func solidTopEdge(_ on: Bool = true) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top).scrollEdgeEffectHidden(!on, for: .top) } else { self }
+    }
+}
+
+// MARK: - Sheets as tall as what's in them
+
+/// A short sheet: exactly as tall as its content, and it can still be pulled up when the text is very large.
+/// The content scrolls inside it, so nothing is ever cut off.
+struct SnugSheet<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 400
+    var body: some View {
+        ScrollView {
+            content()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { h in if h > 0 { height = h } }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height), .large])
+        .presentationBackground(Theme.ground)
     }
 }
 
@@ -587,7 +691,7 @@ struct FirstUseHint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showing {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "hand.point.up.left.fill").foregroundStyle(Ember.ember).accessibilityHidden(true)
                     Text(text).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }

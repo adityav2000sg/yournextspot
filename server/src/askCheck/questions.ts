@@ -247,6 +247,6 @@ export const CASES: Case[] = [
   ["what's the tallest mountain in Peru", "offtopic"],
   ["how long do I boil an egg", "offtopic"],
   ["¿dónde comí aquel ceviche el año pasado?", "memory", { dishes: ["ceviche"], ...LAST_YEAR }],
-  ["melhor pastel de nata em Lisboa", "places", { dishes: ["pastel de nata"], where: "Lisbon" }],
+  ["onde comer polvo em Lisboa", "places", { dishes: ["polvo"], where: "Lisbon" }],
   ["gdzie zjeść pierogi w Krakowie", "places", { dishes: ["pierogi|pieróg"], where: "Krakow|Cracow" }],
 ];

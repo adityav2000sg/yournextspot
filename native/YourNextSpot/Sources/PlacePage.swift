@@ -273,7 +273,7 @@ struct PlacePage: View {
             hoursRow
             if let order { dishes(order.label, order.items); Hairline() }
             if let sp = Usual(history).spend { line(history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp); Hairline() }
-            if let w = history.first.map(store.companyNames), !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
+            if let w = history.first.map({ store.companyNames($0) }), !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
             if let v = history.first { line(String(localized: "Last went"), v.date); Hairline() }
             if let c = Here.shared.last {
                 let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))

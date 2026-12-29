@@ -172,6 +172,7 @@ struct GoingProView: View {
         }
         .sameInBothModes()
         .preferredColorScheme(.dark)
+        .preference(key: PosterUp.self, value: true)   // opened in the app's own window, where the chosen look would win
         .task { GoingProRenderer.shared.warmUp(); sound.prepare(); if types.current == nil { await types.load() } }
         // No graphics, for whatever reason: the end of it is still true.
         .task { try? await Task.sleep(for: .seconds(1.5)); if !GoingProRenderer.shared.ready { still = true } }

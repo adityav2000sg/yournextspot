@@ -110,9 +110,9 @@ final class AppRouter: ObservableObject {
         Task { @MainActor in
             if let here = await Here.shared.coordinate() {
                 let req = MKLocalPointsOfInterestRequest(center: here, radius: 60)
-                req.pointOfInterestFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife])
+                req.pointOfInterestFilter = PlaceSearch.nearFilter
                 if let items = try? await MKLocalSearch(request: req).start().mapItems,
-                   let nearest = items.min(by: { ($0.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity)
+                   let nearest = PlaceSearch.sure(items).min(by: { ($0.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity)
                                                < ($1.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity) }) {
                     Trips.shared.logDate = nil
                     Trips.shared.logPlace = Place(item: nearest)
@@ -244,9 +244,9 @@ struct SpotVisualSearch: IntentValueQuery {
         req.naturalLanguageQuery = labels.prefix(2).joined(separator: " ")
         req.resultTypes = .pointOfInterest
         req.region = MKCoordinateRegion(center: centre, latitudinalMeters: 3000, longitudinalMeters: 3000)
-        req.pointOfInterestFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery, .nightlife, .brewery, .winery])
+        req.pointOfInterestFilter = PlaceSearch.foodFilter
         if let items = try? await MKLocalSearch(request: req).start().mapItems {
-            for item in items.prefix(8) {
+            for item in PlaceSearch.sure(items).prefix(8) {
                 let p = Place(item: item)
                 if !out.contains(where: { $0.id == p.id }) { out.append(SpotEntity(p)) }
             }

@@ -23,11 +23,11 @@ enum Surprise {
         var vouch: SmartPicks.Vouch? = nil
     }
 
-    private static let junk = ["mart", "minimart", "mini mart", "supermarket", "grocer", "provision", "convenience", "7-eleven", "7 eleven",
-                               "cheers", "fairprice", "giant", "cold storage", "sheng siong", "petrol", "shell ", "esso", "caltex", "spc ",
+    private static let junk = ["mart", "minimart", "mini mart", "supermarket", "supermarkets", "hypermarket", "grocer", "grocers", "grocery", "provision", "provisions", "convenience", "7-eleven", "7 eleven",
+                               "cheers", "fairprice", "giant", "cold storage", "sheng siong", "petrol", "shell", "esso", "caltex", "spc",
                                "food court", "foodcourt", "kopitiam", "koufu", "food republic", "canteen", "hawker centre", "market",
                                "vending", "kiosk", "pharmacy", "hotel lobby", "catering", "wholesale", "carrefour", "spinneys", "lulu",
-                               "waitrose", "tesco", "sainsbury", "co-op", "spar ", "family mart", "familymart", "lawson", "circle k",
+                               "waitrose", "tesco", "sainsbury", "sainsburys", "co-op", "spar", "family mart", "familymart", "lawson", "circle k",
                                "insta chef", "instachef", "vending machine"]
     private static let chains = ["mcdonald", "kfc", "subway", "burger king", "starbucks", "pizza hut", "domino", "jollibee", "popeyes",
                                  "texas chicken", "dunkin", "tim hortons", "costa coffee", "the coffee bean", "long john", "a&w",
@@ -51,8 +51,7 @@ enum Surprise {
     }
 
     static func isJunk(_ name: String) -> Bool {
-        let n = " " + name.lowercased() + " "
-        return junk.contains { n.contains($0) }
+        PlaceSearch.has(name, junk)   // whole words: "Smart", "Martha's" and "Lulus" aren't marts
     }
 
     /// Real travel time from Apple Maps (walking or driving), for "a short walk" or "a quick ride" to mean what it says.

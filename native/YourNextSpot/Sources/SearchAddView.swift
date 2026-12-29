@@ -28,6 +28,8 @@ struct SearchAddView: View {
     /// The camera log: Live Text on a shopfront or menu, then the normal log for the spot you confirm.
     @State private var scanning = false
     @State private var logging: Place?
+    /// The way out when nothing here is the place: add it by hand.
+    @State private var adding: PlaceToAdd?
     var startFilter: Experience? = nil
     private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
     private func remember(_ q: String) {
@@ -101,6 +103,13 @@ struct SearchAddView: View {
             // Screenshots on a phone: -cameraLog opens the scanner with the search.
             .task { if Launch.once("-cameraLog"), CameraLog.supported { scanning = true } }
             #endif
+            .sheet(item: $adding) { a in
+                AddPlaceSheet(start: a) { p in
+                    remember(p.name)
+                    Task { try? await Task.sleep(for: .milliseconds(450)); path.append(.place(p)) }
+                }
+                .environmentObject(store)
+            }
             .fullScreenCover(isPresented: $surprise) {
                 SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { focused = true })
             }
@@ -376,9 +385,9 @@ struct SearchAddView: View {
         if let filter, !apple.loading {
             let q = apple.query.lowercased().trimmingCharacters(in: .whitespaces)
             let hidden = apple.items.filter { Place(item: $0).experience != filter }
-            let strong = hidden.filter { ($0.name ?? "").lowercased().contains(q) || SpotNames.sounds($0.name ?? "", like: q) }
+            let strong = hidden.filter { ($0.name ?? "").lowercased().contains(q) || SearchWords.nameMatches($0.name ?? "", q) }
             let show = groups.isEmpty ? hidden : strong
-            let mine = store.places.filter { $0.experience != filter && ($0.name.lowercased().contains(q) || SpotNames.sounds($0.name, like: q)) }
+            let mine = store.places.filter { $0.experience != filter && ($0.name.lowercased().contains(q) || SearchWords.nameMatches($0.name, q)) }
             if !show.isEmpty || !mine.isEmpty {
                 ResultGroup(title: filter.notThese) {
                     ForEach(mine) { p in
@@ -402,7 +411,9 @@ struct SearchAddView: View {
                 && !apple.items.contains { ($0.name ?? "").caseInsensitiveCompare(c.title) == .orderedSame }
                 && !store.places.contains { $0.name.caseInsensitiveCompare(c.title) == .orderedSame }
         }
-        if !others.isEmpty && !apple.loading && apple.items.count < 3 {
+        // Also when there are results but none is called that: the place meant is often among Apple's suggestions.
+        let named = apple.items.contains { SearchWords.nameMatches($0.name ?? "", SearchWords.expand(apple.query)) }
+        if !others.isEmpty && !apple.loading && (apple.items.count < 3 || !named) {
             ResultGroup(title: String(localized: "Did you mean")) {
                 ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
                     Button {
@@ -414,6 +425,16 @@ struct SearchAddView: View {
                     .buttonStyle(.pressable)
                     .staggerIn(i)
                 }
+            }
+        }
+        // Always there once a search is done: whatever the maps are missing can still be logged.
+        if !apple.loading && apple.query.trimmingCharacters(in: .whitespaces).count >= 2 {
+            ResultGroup(title: String(localized: "Can't find it?")) {
+                Button {
+                    focused = false
+                    adding = PlaceToAdd(name: apple.query.trimmingCharacters(in: .whitespaces), near: store.city.id.isEmpty ? home?.coordinate : nil)
+                } label: { AddPlaceRow() }
+                    .buttonStyle(.pressable)
             }
         }
     }
@@ -610,6 +631,23 @@ struct ResultGroup<Content: View>: View {
                 .clipShape(Corner.shape(Corner.card))
                 .emberSurface(Corner.shape(Corner.card))
         }
+    }
+}
+
+struct AddPlaceRow: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "mappin.and.ellipse").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                .frame(width: 38, height: 38).quiet(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Add a place").font(Typo.headline).foregroundStyle(.primary)
+                Text("Put it on the map yourself.").font(Typo.caption).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .contentShape(Rectangle())
     }
 }
 

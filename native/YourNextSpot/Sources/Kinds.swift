@@ -46,7 +46,7 @@ enum KindHints {
     static func experience(name: String, category: MKPointOfInterestCategory?) -> Experience {
         switch category {
         case .some(.cafe), .some(.bakery): return .coffee
-        case .some(.nightlife), .some(.brewery), .some(.winery): return .bar
+        case .some(.nightlife), .some(.brewery), .some(.winery), .some(.distillery): return .bar
         default:
             if isBar(name) { return .bar }
             if looksLikeCafe(name) { return .coffee }

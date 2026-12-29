@@ -32,16 +32,18 @@ enum SpotNames {
     /// The same place name across alphabets: only the consonants count, since Arabic leaves short vowels out and
     /// everyone spells the rest their own way ("makhmakha", "makhmakay", "Makmakha"). The words can come in any order,
     /// and the last one can be half typed. False when both are in the same alphabet: ordinary matching covers that.
-    static func sounds(_ name: String, like q: String) -> Bool {
+    static func sounds(_ name: String, like q: String, atLeast: Int = 3) -> Bool {
         guard otherScript(name, than: q) else { return false }
         let asked = words(q).filter { !generic.contains($0) }.map(consonants).joined()
-        guard asked.count >= 3 else { return false }   // "tea house" would match half the city
+        guard asked.count >= atLeast else { return false }   // "tea house" would match half the city
         // The Arabic "ال" is "al" to some and nothing to others, so a word counts with and without it.
         let parts = words(name).map { w -> [String] in
             let c = consonants(w)
             guard w.hasPrefix("ال"), w.count > 4 else { return [c] }
             return [consonants(String(w.dropFirst(2))), c]
         }.filter { !$0.allSatisfy(\.isEmpty) }
+        // Only two sounds: a whole word of the name has to be exactly those.
+        if asked.count < 3 { return parts.contains { $0.contains(squeezed(asked)) } }
         return covers(Substring(squeezed(asked)), parts.prefix(6).map { $0 })
     }
 

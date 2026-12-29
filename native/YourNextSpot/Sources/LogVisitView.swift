@@ -786,8 +786,8 @@ struct LogVisitView: View {
             VStack(spacing: 4) {
                 Text(ask)
                     .typo(.group).foregroundStyle(Ember.ink)
-                Text(v.moment.isEmpty ? "Your new photos, notes and dishes go on your earlier visit. Its verdict stays."
-                     : "Your new photos, notes and dishes go on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
+                Text(v.moment.isEmpty ? "What you've added here goes on your earlier visit. Its verdict stays."
+                     : "What you've added here goes on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -1095,7 +1095,11 @@ struct LogVisitView: View {
             .scrollClipDisabled()   // the first face's ring reaches past the margin
             // Friends newly tagged hear about it, and can add their own rating.
             if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {
-                Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
+                // By name: beside somebody who isn't a friend, "they" could be either.
+                let told = store.friends.filter { withIds.contains($0.id) }.map { FirstName.of($0.name, beside: with) }
+                Text(told.count == 1 && withIds.count == 1 ? "\(told[0]) will get a notification to add their own rating."
+                     : told.count == withIds.count && told.count < 4 ? "\(Outing.list(told)) will each get a notification to add their own rating."
+                     : "They'll each get a notification to add their own rating.")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             // Only people who really aren't your friends yet: a friend's first name is that friend, not someone to invite.
@@ -1103,11 +1107,12 @@ struct LogVisitView: View {
             let strangers = store.guestNames(with, tagged: withIds).filter { member(named: $0) == nil }
             if !strangers.isEmpty, let invite = guestInvite {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Not in your friends yet. Your link puts them on this visit, whether they have Chili or not.")
+                    Text(strangers.count == 1 ? "\(strangers[0]) isn't in your friends yet. Your link puts them on this visit, whether they have Chili or not."
+                         : "Not in your friends yet. Your link puts them on this visit, whether they have Chili or not.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     ForEach(strangers, id: \.self) { n in
                         GuestLinkMenu(visitID: invite.visitID, name: n, place: invite.place, onMade: invite.onMade) { _ in
-                            Label("Invite \(FirstName.of(n))", systemImage: "paperplane.fill")
+                            Label("Invite \(FirstName.of(n, beside: with))", systemImage: "paperplane.fill")
                                 .scaledFont(15, .semibold).foregroundStyle(spot.experience.textColor)
                                 .frame(minHeight: 44).contentShape(Rectangle())
                         }
@@ -1130,7 +1135,7 @@ struct LogVisitView: View {
                             .transition(.opacity)
                     }
                 }
-            Text(FirstName.of(name)).font(Typo.caption)
+            Text(FirstName.of(name, beside: with)).font(Typo.caption)
                 .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 // In the largest text the column is as wide as the name: the row scrolls, so there's room.
                 .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)

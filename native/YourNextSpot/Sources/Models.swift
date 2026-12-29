@@ -297,6 +297,15 @@ enum FirstName {
         let all = known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }
         return of(name, among: all)
     }
+    /// Beside these names too, as on a visit being logged: your friend Ana next to Ana Lim, who isn't one.
+    static func of(_ name: String, beside: [String]) -> String {
+        of(name, among: known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }.union(beside))
+    }
+    /// The friends who share this first name.
+    static func alike(_ name: String) -> [String] {
+        let first = name.split(separator: " ").first?.lowercased()
+        return known.withLock { k in k.friends.filter { $0.value.split(separator: " ").first?.lowercased() == first }.map(\.key) }
+    }
     static func of(_ name: String, among all: Set<String>) -> String {
         let words = name.split(separator: " ")
         guard let first = words.first.map(String.init) else { return name }
@@ -2046,6 +2055,7 @@ final class Store: ObservableObject {
     func claim(_ id: String) {
         guard !demo, owner == nil else { return }
         owner = id
+        unpark(id)   // Chili was closed in the middle of signing in: what was put aside still comes back
         save()
     }
 

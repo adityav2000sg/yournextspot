@@ -49,6 +49,12 @@ enum PersonColour {
     static func hue(_ id: String) -> Double {
         if id == me || id == "me" { return 0.1 }
         if let k = kept[id] { return (Double(k) + 0.5) / 5 }
+        if id.hasPrefix("contact-") {
+            // Somebody typed in: never the colour of a friend with the same first name, or both were the same red A.
+            let taken = Set(FirstName.alike(String(id.dropFirst(8))).map { kept[$0] ?? own($0) })
+            let k = (0..<4).map { 1 + (own(id) - 1 + $0) % 4 }.first { !taken.contains($0) } ?? own(id)
+            return (Double(k) + 0.5) / 5
+        }
         return (Double(own(id)) + 0.5) / 5
     }
     /// 1 to 4: chili, honey, green, brown.

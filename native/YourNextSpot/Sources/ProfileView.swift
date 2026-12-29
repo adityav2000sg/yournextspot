@@ -202,8 +202,10 @@ struct ProfileView: View {
                 } else {
                     Text("Not signed in").typo(.section).foregroundStyle(Ember.ink)
                 }
-                let cities = store.cityCount
-                Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if store.spotCount > 0 {
+                    let cities = store.cityCount
+                    Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
                 SyncLine()
             }
         }

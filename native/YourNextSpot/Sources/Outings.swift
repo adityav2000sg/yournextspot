@@ -280,7 +280,7 @@ final class OutingStore: ObservableObject {
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
-        FirstName.meet((r.invites.items + r.outings.items).flatMap(\.people).map(\.friend))
+        FirstName.meet((r.invites.items + r.outings.items).flatMap { $0.faces })
         for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o); Store.shared.takeShare(from: o, asked: asked); turnOver(o) }
     }
 
@@ -300,7 +300,7 @@ final class OutingStore: ObservableObject {
         struct R: Decodable { let outing: Outing }
         let asked = Store.shared.changeMark, who = Store.shared.owner
         guard let r: R = try? await API.call("GET", "/outings/\(id)"), Store.shared.owner == who else { return byId[id] }
-        FirstName.meet(r.outing.people.map(\.friend))
+        FirstName.meet(r.outing.faces)
         byId[id] = r.outing
         Store.shared.nameGuests(from: r.outing)
         Store.shared.takeShare(from: r.outing, asked: asked)

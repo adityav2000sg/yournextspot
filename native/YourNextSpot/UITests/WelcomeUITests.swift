@@ -222,7 +222,9 @@ final class WelcomeUITests: XCTestCase {
         app.buttons["Profile"].firstMatch.tap()
         reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch).tap()
         ready(app.buttons["Sign out"].firstMatch); sleep(1); shot("27 signing out")
-        app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.last?.tap()
+        // The confirmation floats over the row that opened it, and only the one on top can be tapped.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sign out?'")).firstMatch.waitForExistence(timeout: 12), "No confirmation"); sleep(1)
+        app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.first { $0.isHittable }!.tap()
         sleep(3); shot("28 signed out")
         home()
         app.buttons["Profile"].firstMatch.tap(); sleep(1); shot("29 back in, where")

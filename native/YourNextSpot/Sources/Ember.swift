@@ -201,7 +201,8 @@ struct EmberButtonStyle: ButtonStyle {
         configuration.label
             .scaledFont(height >= 46 ? 17 : 15, .semibold, cap: 1.6)
             .foregroundStyle(.white)
-            .padding(.horizontal, height >= 46 ? 20 : 16)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, height >= 46 ? 20 : 16).padding(.vertical, wide ? 8 : 0)   // two lines at large text keep off the edges
             .lineLimit(wide ? nil : 1)   // a small button never breaks in two
             .fixedSize(horizontal: !wide, vertical: false)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
@@ -223,7 +224,8 @@ struct GlassButtonStyle: ButtonStyle {
         configuration.label
             .scaledFont(15, .semibold, cap: 1.6)
             .foregroundStyle(Ember.ink)
-            .padding(.horizontal, 16)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16).padding(.vertical, wide ? 8 : 0)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
             .glass(Capsule(), dark: dark, shadow: !dark)
             .contentShape(Capsule())
@@ -309,7 +311,7 @@ struct EmberButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
+            Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } }
         }
         .buttonStyle(EmberButtonStyle(height: height, wide: wide))
     }
@@ -324,7 +326,7 @@ struct GlassButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
+            Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } }
         }
         .buttonStyle(GlassButtonStyle(height: height, wide: wide, dark: dark))
     }
@@ -335,7 +337,7 @@ struct CreamButton: View {
     var icon: String? = nil
     var action: () -> Void
     var body: some View {
-        Button(action: action) { Label { Text(title) } icon: { if let icon { Image(systemName: icon) } } }
+        Button(action: action) { Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } } }
             .buttonStyle(.cream)
     }
 }
@@ -347,7 +349,7 @@ struct TextLink: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text(title)
+                Text(title).multilineTextAlignment(.center)
                 if chevron { Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
             }
         }

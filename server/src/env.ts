@@ -9,6 +9,9 @@ dotenv.config();
 
 export const DEFAULT_JWT_SECRET = "dev-insecure-secret-change-me";
 
+/** A whole number from 0. Anything else is a slip while typing, so it's as if it wasn't set. */
+export const proAskEvery = (v: string | undefined) => (v && /^\d{1,4}$/.test(v.trim()) ? Number(v) : 1);
+
 export const env = {
   port: Number(process.env.PORT ?? 8080),
   databaseUrl: process.env.DATABASE_URL ?? "",
@@ -106,6 +109,8 @@ export const env = {
   conciergeDailyCap: Number(process.env.CONCIERGE_DAILY_CAP ?? 200),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  // How often the app shows its own ask (Pro, or a rating) as it opens: 1 every opening, 3 every third, 0 never.
+  proAskEvery: proAskEvery(process.env.PRO_ASK_EVERY),
   // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.
   reportsEmail: (process.env.REPORTS_EMAIL ?? "").trim(),
   // Public web page that opens invite links (and hosts privacy/support pages).

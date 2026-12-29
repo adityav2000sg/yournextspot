@@ -131,3 +131,32 @@ export async function loggers(joinedBy = new Date()): Promise<Loggers> {
     FROM logged`);
   return row;
 }
+
+/**
+ * Do people keep opening Chili, week by week (Monday, Singapore time)? For everyone without Pro: how many opened it
+ * that week, and how many of them the week after, split by how often they opened it (`often` is on 3 days or more,
+ * so they met the ask on opening the most). `asks` is how many times that ask was shown. Finished weeks only.
+ */
+export type ComeBack = { week: string; asks: number; few: { people: number; back: number }; often: { people: number; back: number } };
+
+export async function comeBack(weeks = 10): Promise<ComeBack[]> {
+  const rows = await prisma.$queryRaw<{ week: string; asks: number; few: number; fewBack: number; often: number; oftenBack: number }[]>(Prisma.sql`
+    WITH this AS (SELECT date_trunc('week', now() AT TIME ZONE ${TZ})::date AS monday),
+    weekly AS (
+      SELECT a."userId" AS id, date_trunc('week', a.day::date)::date AS wk, COUNT(*) AS days
+      FROM "ActiveDay" a JOIN "User" u ON u.id = a."userId", this
+      WHERE a.day::date >= this.monday - ${(weeks + 1) * 7}::int AND ${notOurs()} AND (u."proUntil" IS NULL OR u."proUntil" < (now() AT TIME ZONE 'UTC'))
+      GROUP BY 1, 2
+    ),
+    asked AS (
+      SELECT date_trunc('week', day::date)::date AS wk, SUM(count)::int AS asks
+      FROM "SetupStepDay" WHERE flow = 'pro-open' AND step = 'seen' GROUP BY 1
+    )
+    SELECT to_char(w.wk, 'YYYY-MM-DD') AS week, COALESCE(MAX(asked.asks), 0)::int AS asks,
+           COUNT(*) FILTER (WHERE w.days < 3)::int AS few, COUNT(n.id) FILTER (WHERE w.days < 3)::int AS "fewBack",
+           COUNT(*) FILTER (WHERE w.days >= 3)::int AS often, COUNT(n.id) FILTER (WHERE w.days >= 3)::int AS "oftenBack"
+    FROM weekly w CROSS JOIN this LEFT JOIN weekly n ON n.id = w.id AND n.wk = w.wk + 7 LEFT JOIN asked ON asked.wk = w.wk
+    WHERE w.wk + 14 <= this.monday
+    GROUP BY w.wk ORDER BY w.wk`);
+  return rows.map((r) => ({ week: r.week, asks: r.asks, few: { people: r.few, back: r.fewBack }, often: { people: r.often, back: r.oftenBack } }));
+}

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
-import { bestPlaces } from "../lib/friendStats.js";
+import { bestPlaces, latestFirst } from "../lib/friendStats.js";
 import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
 import { crewLinkPeek } from "./crews.js";
 import { crewToken } from "../lib/crewLinks.js";
@@ -459,14 +459,14 @@ pagesRouter.get("/u/:code", async (req, res) => {
   if (!owner?.publicList) return unavailable();
 
   const visits = await prisma.visitEntry.findMany({
-    where: { userId: owner.id, verdict: { gte: 4 }, justMe: false },
+    where: { userId: owner.id, verdict: { not: null }, justMe: false },
     select: {
       applePlaceId: true, customName: true, customCategory: true, customCuisine: true, customArea: true,
       city: true, lat: true, lng: true, verdict: true, visitDate: true,
       spot: { select: { name: true, category: true, area: true } },
     },
-    orderBy: { visitDate: "desc" },
-    take: 2000,
+    orderBy: latestFirst,
+    take: 5000,
   });
   const best = bestPlaces(visits.filter((v) => v.customName || v.spot), 10);
   const firstName = owner.displayName?.trim().split(/\s+/)[0];

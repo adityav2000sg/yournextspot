@@ -1254,6 +1254,7 @@ export const GUIDE_LISTS: GuideList[] = [
   },
   {
     id: "michelin-es-2026", kind: "restaurant", label: "the MICHELIN Guide Spain 2026", year: 2026, weight: 3,
+    group: "michelin-es",
     url: "https://guide.michelin.com/gb/en/article/michelin-guide-ceremony/all-michelin-star-restaurants-in-spain-2026-the-full-list",
     line: starLine("Spain 2026"),
     rows: `3|Casa Marcial|Arriondas
@@ -2271,6 +2272,175 @@ export const GUIDE_LISTS: GuideList[] = [
 |Morettino Caffè Palermo|Palermo
 |Morettino Lab|Palermo
 |Sciampagna|Palermo`,
+  },
+  {
+    // Everyday tables, so a trip isn't a star every night. London is the guide's own full list (May 2026); elsewhere, the ones new for 2026.
+    id: "bib-gbi-2026", kind: "restaurant", label: "the MICHELIN Guide GB & Ireland 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/gb/en/article/travel/affordable-restaurants-london-best-value",
+    line: () => "Bib Gourmand, MICHELIN Guide GB & Ireland 2026",
+    rows: `|AGORA|London
+|Akara|London
+|Artusi|London
+|Bancone|London
+|Berenjak|London
+|Trattoria Brutto/Brutto|London
+|Cadet|London
+|Cálong|London
+|Canteen|London
+|Donia|London
+|Elsa|London
+|Empire Empire|London
+|Farang|London
+|Goodbye Horses|London
+|Gunpowder Spitalfields/Gunpowder|London
+|Hoppers|London
+|Imad's Syrian Kitchen|London
+|Josephine Bouchon/Joséphine Bouchon|London
+|Kiln|London
+|Kolae|London
+|Kricket|London
+|Kruk|London
+|Lai Rai|London
+|Legare|London
+|Les 2 Garçons|London
+|Mambow|London
+|Manteca|London
+|Miga|London
+|Mignonette|London
+|Morchella|London
+|Oren|London
+|Padella|London
+|The Palomar/Palomar|London
+|Plaquemine Lock|London
+|Plaza Khao Gaeng|London
+|Primeur|London
+|Provender|London
+|Singburi|London
+|Smokestak|London
+|Ssam Ssam|London
+|St. JOHN Bread and Wine|London
+|Tamila|London
+|The Barbary|London
+|The Hero|London
+|The Pelican|London
+|Upstairs at Trinity/Upstairs|London
+|Westerns Laundry|London
+|Gina|London
+|Café Spice Namasté|London
+|BIGFAN|Dublin
+|BORGO|Dublin
+|Forêt|Dublin
+|Farmgate Lismore|Lismore
+|Beau|Belfast
+|The Gaff|Abergavenny
+|Purple Poppadom|Cardiff
+|Mara|Aberdeen
+|Sebb's|Glasgow
+|The Clarence|Glasgow
+|Alba|St Peter Port
+|Norman's Neighbourhood Kitchen|Kirkburton
+|Almanac|Glossop
+|Erst|Manchester
+|Cantaloupe|Stockport
+|Piccalilli|Nottingham
+|The Yurt at Nicholsons|North Aston
+|The Oarsman|Marlow
+|Shwen Shwen|Sevenoaks
+|Jai Ho|Bishop's Cleeve
+|RAGÙ|Bristol
+|Counter Culture|Newquay`,
+  },
+  {
+    // What the guide's own pages name, December 2026. Not the full list.
+    id: "bib-es-2027", kind: "restaurant", label: "the MICHELIN Guide Spain Bib Gourmands (some cities)", year: 2027, weight: 2,
+    url: "https://guide.michelin.com/es/es/best-of/las-mejores-mesas-a-menos-de-40-eu-en-madrid",
+    line: () => "Bib Gourmand, MICHELIN Guide Spain",
+    rows: `|Agarimo|Madrid
+|Bacira|Madrid
+|Gala|Madrid
+|Gianna Ristorante|Madrid
+|In-Pulso|Madrid
+|La Barra de la Tasquería|Madrid
+|La MaMá|Madrid
+|La Montería|Madrid
+|Las Tortillas de Gabino|Madrid
+|Nacha|Madrid
+|Quinqué|Madrid
+|Sisapo|Madrid
+|Trèsde|Madrid
+|Tres por Cuatro|Madrid
+|Treze|Madrid
+|Uskar|Madrid
+|AÜC|Barcelona
+|Berbena|Barcelona
+|Bardeni-Caldeni/Bardeni|Barcelona
+|Chambacú|Barcelona
+|Cruix|Barcelona
+|Glug|Barcelona
+|La Sosenga|Barcelona
+|Saó|Barcelona
+|Oníric|Barcelona
+|Base9|Málaga
+|La Cosmo|Málaga
+|Mala Hierba|Valencia
+|Kimua|Vitoria-Gasteiz
+|Surco|Ávila`,
+  },
+  {
+    // New for 2026 in and around Paris. Not the full list.
+    id: "bib-fr-2026", kind: "restaurant", label: "the MICHELIN Guide France 2026's new Bib Gourmands in Paris", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/en/best-of/affordable-restaurants-paris",
+    line: () => "Bib Gourmand, MICHELIN Guide France 2026",
+    rows: `|Le Savarin|Paris
+|Le Coucou|Paris
+|Épopée|Paris
+|Adami|Paris
+|À L'Improviste|Paris
+|Lissit|Paris
+|Jip|Paris
+|Le Cornichon|Paris
+|Kodawari Ramen - Yokochō/Kodawari Ramen|Paris
+|Tata Yoyo|La Garenne-Colombes
+|Farouche|Montrouge
+|Cabane|Nanterre`,
+  },
+  {
+    // What the guide's Lisbon page names, and the two new for 2026. Not the full list.
+    id: "bib-pt-2026", kind: "restaurant", label: "the MICHELIN Guide Portugal Bib Gourmands (some cities)", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/pt/pt_PT/best-of/os-restaurantes-com-a-melhor-relacao-qualidade-preco-de-lisboa",
+    line: () => "Bib Gourmand, MICHELIN Guide Portugal",
+    rows: `|Canalha|Lisbon
+|Carnal|Lisbon
+|Ofício|Lisbon
+|Pigmeu|Lisbon
+|Zunzum Gastrobar|Lisbon
+|Mesa15|Leiria
+|Taberna Sakra|Alverca do Ribatejo`,
+  },
+  {
+    // Spain's new and promoted stars for 2027, over the 2026 list. Who lost one isn't published by name yet.
+    id: "michelin-es-new-2027", kind: "restaurant", label: "the MICHELIN Guide Spain 2027's new stars", year: 2027, weight: 3.1,
+    group: "michelin-es",
+    url: "https://www.michelin.com/en/publications/products-and-services/the-michelin-guide-spain-andorra-2027",
+    line: starLine("Spain 2027"),
+    rows: `3|Voro|Canyamel
+2|EMi|Madrid
+2|Vandelvira|Baeza
+2|Villa Retiro|Xerta
+1|Espacio Montoro|Alicante
+1|Caleña|Ávila
+1|DIREKTE/Direkte|Barcelona
+1|Melós|Barcelona
+1|Bruno Oteiza|San Sebastian
+1|Kamín|León
+1|La Sociedad Gastronomika|Madrid
+1|René|Málaga
+1|Aquiara|Ciutadella de Menorca
+1|Can Simoneta Gastronòmic|Canyamel
+1|Bevir by Lopesan|Meloneras
+1|Cráter - Identidad Canaria/Cráter|Adeje
+1|El Pellizco by Rigoberto Almeida/El Pellizco|Costa Calma
+1|Lava|Puerto de la Cruz`,
   },
   {
     // Every two- and three-star table, and one-stars in Berlin, Munich, Hamburg, Frankfurt, Cologne, Düsseldorf, Stuttgart and more.

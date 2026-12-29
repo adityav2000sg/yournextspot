@@ -523,7 +523,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)

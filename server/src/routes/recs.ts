@@ -8,7 +8,9 @@ import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } 
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
 import { geminiGrounded, geminiHealth, geminiJson, spend } from "../lib/gemini.js";
 import { feedsFor } from "../lib/buzz.js";
-import { brandKey, normName } from "../lib/placeMatch.js";
+import { PlaceIndex, brandKey, normName } from "../lib/placeMatch.js";
+import { buildPlan, tripCities, type PlanInput } from "../lib/cityPlan.js";
+import { cityFavourites, sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { instaLines } from "../lib/insta.js";
 import {
   areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
@@ -684,6 +686,78 @@ mall food unless they go for that), and good-looking if they care about looks. G
     if (Math.random() < 0.1) await prisma.recShown.deleteMany({ where: { userId, shownAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } }).catch(() => undefined);
   }
   res.json({ picks: out });
+});
+
+const guideQuery = z.object({
+  city: z.string().trim().min(1).max(100),
+  country: z.string().trim().max(3).optional(),
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+});
+/** "A week in Italy": the cities there with the most votes behind them, for the phone to choose from. Free to ask. */
+recsRouter.get("/trip/cities", requireAuth, async (req, res) => {
+  const country = z.string().trim().regex(/^[A-Za-z]{2}$/).safeParse(req.query.country);
+  if (!country.success) return res.status(400).json({ error: "Which country?" });
+  const friends = await sharingFriends(me(req).userId);
+  const loved = await prisma.visitEntry.findMany({
+    where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, country: { equals: country.data, mode: "insensitive" } },
+    select: { city: true, lat: true, lng: true, applePlaceId: true, customName: true }, distinct: ["applePlaceId", "customName"], take: 2000,
+  });
+  res.set("Cache-Control", "private, no-store").json({ cities: tripCities(country.data, loved) });
+});
+
+const guideTries = slidingWindow(40, 24 * 3_600_000, "recs.guideTries");
+
+/**
+ * The city guide (lib/cityPlan.ts): up to 50 places in one city, best first, each with the vote behind it. Friends who
+ * share their visits, three or more people on Chili, the big lists, and Google's crowd (live, three searches at most).
+ * `crowd: false` means Google wasn't asked or today's allowance is gone, so asking another day can add more.
+ */
+recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
+  const q = guideQuery.safeParse(req.query);
+  if (!q.success) return res.status(400).json({ error: "Which city?" });
+  const userId = me(req).userId;
+  if (!guideTries.take(userId)) return res.status(429).json({ error: "That's a lot of trips for one day. Try again tomorrow." });
+  const { city, country, lat, lng } = q.data;
+  const inCity = { city: { equals: city, mode: "insensitive" as const }, ...(country ? { OR: [{ country: { equals: country, mode: "insensitive" as const } }, { country: null }] } : {}) };
+  const blocked = await blockedIds(userId);
+  const [fav, mine, theirs] = await Promise.all([
+    cityFavourites(userId, city, country),
+    prisma.visitEntry.findMany({ where: { userId, verdict: { lte: 2 }, ...inCity }, select: { customName: true } }),
+    prisma.visitEntry.findMany({
+      where: { userId: { notIn: [userId, ...blocked] }, verdict: { gte: 4 }, justMe: false, user: { shareVisits: true }, ...inCity },
+      select: visitSelect, orderBy: { visitDate: "desc" }, take: 3000,
+    }),
+  ]);
+  const inputs: PlanInput[] = [];
+  for (const p of fav.places) {
+    const names = p.friends.map((f) => f.name.trim().split(/\s+/)[0]);
+    const line = names.length > 1 ? `${names[0]} and ${names.length - 1} more friend${names.length > 2 ? "s" : ""} loved it`
+      : p.best >= 5 ? `${names[0]} is obsessed with it` : `${names[0]} would go back`;
+    inputs.push({ name: p.place.name, kind: p.place.experience, place: p.place, vote: { kind: "friend", line }, weight: 8 + Math.min(3, names.length) + (p.best >= 5 ? 1 : 0) });
+  }
+  // Never fewer than three people, so nobody's visit can be read off a guide.
+  const loved = new PlaceIndex<string>();
+  for (const v of theirs) { const p = visitPlace(v); if (p) loved.add(p, v.userId); }
+  for (const g of loved.groups) {
+    const n = new Set(g.items).size;
+    if (n >= MIN_PEERS) inputs.push({ name: g.place.name, kind: g.place.experience, place: g.place, vote: { kind: "chili", line: `Loved by ${n} people on Chili` }, weight: 6 + Math.min(3, n / 3) });
+  }
+  for (const g of guideFor(city)) inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight) });
+  let crowd = false;
+  if (lat !== undefined && lng !== undefined) {
+    const asks = [{ text: "best restaurants", type: "restaurant", kind: "restaurant" }, { text: "best specialty coffee", type: "cafe", kind: "coffee" }, { text: "best cocktail bar", type: "bar", kind: "bar" }];
+    const found = await Promise.all(asks.map(async (a) => ((await spend("google-plan", env.googlePlanDailyCap)) ? googleArea(userId, a, { lat, lng }, 7000, false, 5000) : null)));
+    crowd = found.every((f) => f !== null);
+    found.forEach((rows, i) => {
+      for (const g of rows ?? []) {
+        const line = crowdLine(g.rating, g.count);
+        if (!line || g.closed || junkType(g.primaryType) || isChain(brandKey(g.name))) continue;
+        inputs.push({ name: g.name, kind: asks[i].kind, hint: { lat: g.lat, lng: g.lng }, vote: { kind: "crowd", line, source: "Google Maps", ...(g.mapsUri ? { url: g.mapsUri } : {}) }, weight: 2 + Math.min(1.5, qualityScore({ rating: g.rating, count: g.count }) / 3) });
+      }
+    });
+  }
+  res.set("Cache-Control", "private, no-store").json({ city, friendCount: fav.friends, crowd, spots: buildPlan(inputs, mine.map((v) => v.customName ?? "")) });
 });
 
 /**

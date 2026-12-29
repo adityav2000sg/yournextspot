@@ -1,0 +1,73 @@
+import { GUIDE_CITY_PLACES } from "../data/guideCityPlaces.js";
+import { cityKey, guideFor } from "./guide.js";
+import { brandKey, type MatchPlace } from "./placeMatch.js";
+
+/**
+ * The city guide (Chili Pro): the places worth a trip's time in one city, best first, each with the vote behind it.
+ * Pure, so tests can load it on its own. The phone finds each place on Apple Maps, then lays the days out by area.
+ *
+ * Votes, strongest first: friends, people on Chili (three or more), the big lists, and Google's crowd. Several votes
+ * for one place add up, and the strongest one is the line shown.
+ */
+export type PlanVote = { kind: "friend" | "chili" | "guide" | "crowd"; line: string; source?: string; url?: string };
+export type PlanKind = "restaurant" | "coffee" | "bar";
+export type PlanSpot = {
+  name: string;
+  kind: PlanKind;
+  /** Where it is, when a person logged it. Null for a list (a name only) and for the crowd: see `hint`. */
+  place: MatchPlace | null;
+  /** Google's own position, only to find the same place on Apple Maps. Never to be kept (Places terms). */
+  hint?: { lat: number; lng: number };
+  votes: PlanVote[];
+  score: number;
+};
+export type PlanInput = { name: string; kind: string; place?: MatchPlace | null; hint?: { lat: number; lng: number }; vote: PlanVote; weight: number };
+
+const kindFor = (k: string): PlanKind => (k === "coffee" || k === "cafe" ? "coffee" : k === "bar" ? "bar" : "restaurant");
+
+/** How many of each kind go back: enough for a week, with some left to swap in. */
+export const PLAN_LIMIT: Record<PlanKind, number> = { restaurant: 24, coffee: 14, bar: 12 };
+
+export function buildPlan(inputs: PlanInput[], never: Iterable<string> = []): PlanSpot[] {
+  const no = new Set([...never].map(brandKey).filter(Boolean));
+  const spots = new Map<string, PlanSpot & { top: number }>();
+  for (const i of inputs) {
+    const key = brandKey(i.name);
+    if (!key || no.has(key)) continue;
+    const cur = spots.get(key);
+    if (!cur) {
+      spots.set(key, { name: i.name, kind: kindFor(i.kind), place: i.place ?? null, ...(i.hint ? { hint: i.hint } : {}), votes: [i.vote], score: i.weight, top: i.weight });
+      continue;
+    }
+    // A second vote for the same place counts for half: agreement matters, but not as much as who said it.
+    cur.score += i.weight / 2;
+    if (i.weight > cur.top) { cur.votes.unshift(i.vote); cur.top = i.weight; } else cur.votes.push(i.vote);
+    if (!cur.place && i.place) { cur.place = i.place; cur.name = i.name; cur.kind = kindFor(i.kind); }
+    if (!cur.hint && i.hint) cur.hint = i.hint;
+  }
+  const left = { ...PLAN_LIMIT };
+  return [...spots.values()]
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .filter((s) => left[s.kind]-- > 0)
+    .map(({ top: _top, ...s }) => ({ ...s, score: Math.round(s.score * 100) / 100 }));
+}
+
+export type TripCity = { name: string; country: string; lat: number; lng: number; votes: number };
+/** A friend's favourite counts for three places on a list. */
+const FRIEND_VOTE = 3;
+
+/** The cities worth a trip in one country, best first: the guides' cities, and wherever friends loved somewhere. */
+export function tripCities(country: string, friendPlaces: { city: string | null; lat: number | null; lng: number | null }[]): TripCity[] {
+  const cc = country.toUpperCase(), out = new Map<string, TripCity>();
+  for (const row of GUIDE_CITY_PLACES.trim().split("\n")) {
+    const [name, c, lat, lng] = row.split("|");
+    if (c === cc) out.set(cityKey(name), { name, country: cc, lat: Number(lat), lng: Number(lng), votes: guideFor(name).length });
+  }
+  for (const p of friendPlaces) {
+    if (!p.city || p.lat == null || p.lng == null) continue;
+    const k = cityKey(p.city), cur = out.get(k);
+    if (cur) cur.votes += FRIEND_VOTE;
+    else out.set(k, { name: p.city, country: cc, lat: p.lat, lng: p.lng, votes: FRIEND_VOTE });
+  }
+  return [...out.values()].sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name)).slice(0, 12);
+}

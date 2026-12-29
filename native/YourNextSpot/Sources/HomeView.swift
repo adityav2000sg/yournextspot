@@ -224,7 +224,7 @@ struct HomeView: View {
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
             // With a page open, that page decides: forcing it here kept the bar over pages that hide it.
             .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
-            .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
+            .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { [searchFilter] in SearchAddView(startFilter: searchFilter) }   // read here, or "Last café" opened on All
             .sheet(isPresented: $showProfile) { ProfileView() }
             // Here, not on the section: rating your first one swaps Home's layout, and the list must stay open through it.
             .sheet(isPresented: $showWaiting) { WaitingAllView(onRate: { showRate = true }) }
@@ -438,7 +438,7 @@ struct HomeEmpty: View {
     var onImport: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            EmptyMapHero().frame(height: 220).staggerIn(0)
+            EmptyMapHero().staggerIn(0)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Your map's looking hungry.").font(Typo.display(32)).fixedSize(horizontal: false, vertical: true)
                 Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
@@ -495,7 +495,8 @@ struct QuickStart: View {
 /// First launch: the planet, spinning slowly, then a flight down to wherever you are right now, landing on a
 /// glowing pin. Apple's own standard map, the same style as the rest of the app.
 struct EmptyMapHero: View {
-    var body: some View { GlobeHero(height: 220) }
+    /// Shorter on a small iPhone, or what to tap is hidden behind the tab bar.
+    var body: some View { GlobeHero(height: UIScreen.main.bounds.height < 700 ? 96 : 220) }
 }
 
 struct GlobeHero: View {

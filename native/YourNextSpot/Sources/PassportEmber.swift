@@ -35,9 +35,9 @@ struct MetalCard: View {
             .aspectRatio(Self.ratio, contentMode: .fit)
             .overlay {
                 GeometryReader { g in
-                    face(worn, f, title: title, corner: corner)
-                        .frame(width: Self.size.width, height: Self.size.height)
-                        .scaleEffect(g.size.width / Self.size.width, anchor: .topLeading)
+                    // Laid out at its real size, never scaled up as a picture: scaling made the words soft.
+                    face(worn, f, title: title, corner: corner, k: g.size.width / Self.size.width)
+                        .frame(width: g.size.width, height: g.size.height)
                 }
             }
             .shadow(color: CardWear.light(worn).opacity(0.22 * glow), radius: 30, y: 16)
@@ -46,29 +46,29 @@ struct MetalCard: View {
             .accessibilityLabel([title, corner, name].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
-    private func face(_ worn: String, _ f: CardFinish, title: String, corner: String) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+    private func face(_ worn: String, _ f: CardFinish, title: String, corner: String, k: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Self.corner * k, style: .continuous)
         return ZStack(alignment: .topLeading) {
             CardArt(key: worn, finish: f)
-            HStack(spacing: 6) {
-                CardLogo(ink: f.ink)
-                Spacer(minLength: 8)
-                Text(corner).font(.system(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(f.ink)
+            HStack(spacing: 6 * k) {
+                CardLogo(ink: f.ink, k: k)
+                Spacer(minLength: 8 * k)
+                Text(corner).font(.system(size: 15 * k, weight: .semibold).monospacedDigit()).foregroundStyle(f.ink)
             }
-            .frame(height: 28)
-            .padding(20)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(Typo.fixedDisplay(30)).tracking(-0.4).foregroundStyle(f.ink)
+            .frame(height: 28 * k)
+            .padding(20 * k)
+            VStack(alignment: .leading, spacing: 6 * k) {
+                Text(title).font(Typo.fixedDisplay(30 * k)).tracking(-0.4 * k).foregroundStyle(f.ink)
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 6) {
-                    Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(f.sub).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 6 * k) {
+                    Text(name).font(.system(size: 15 * k, weight: .medium)).foregroundStyle(f.sub).lineLimit(1).minimumScaleFactor(0.7)
                     if InviteLadder.hasSeal, wearing == nil {
-                        Image(systemName: "seal.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(f.sub)
+                        Image(systemName: "seal.fill").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(f.sub)
                     }
                 }
-                .frame(minHeight: 20)
+                .frame(minHeight: 20 * k)
             }
-            .padding(20)
+            .padding(20 * k)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .clipShape(shape)
@@ -87,7 +87,7 @@ struct CardArt: View {
         // The picture sits on a clear box, so it fills whatever frame it's given and never sets the size.
         Color.clear
             .overlay {
-                if let art = UIImage(named: "Card-\(key)") { Image(uiImage: art).resizable().scaledToFill() }
+                if let art = UIImage(named: "Card-\(key)") { Image(uiImage: art).resizable().interpolation(.high).scaledToFill() }
                 else { finish.background(endRadius: 260) }
             }
             .clipped()
@@ -115,10 +115,11 @@ struct CardThumb: View {
 /// The mark and the word, in the card's ink, as on the Wallet card.
 struct CardLogo: View {
     let ink: Color
+    var k: CGFloat = 1
     var body: some View {
-        HStack(spacing: 4) {
-            Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 26)
-            Text(verbatim: "Chili").font(Typo.fixedDisplay(20)).tracking(-0.4)
+        HStack(spacing: 4 * k) {
+            Image("CardGlyph").renderingMode(.template).resizable().interpolation(.high).scaledToFit().frame(height: 26 * k)
+            Text(verbatim: "Chili").font(Typo.fixedDisplay(20 * k)).tracking(-0.4 * k)
         }
         .foregroundStyle(ink)
     }

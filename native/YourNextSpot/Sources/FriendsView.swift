@@ -436,7 +436,7 @@ struct FriendCodeCard: View {
             Poster(kicker: String(localized: "Add people"), line: String(localized: "Bring your people."))
             if let code = session.user?.inviteCode {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text("Your friend code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     Text(code).font(Typo.display(50)).tracking(-1.5).hotText()
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .textSelection(.enabled)
@@ -455,7 +455,7 @@ struct FriendCodeCard: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(.circle)
-                    .accessibilityLabel(copied ? "Copied" : "Copy your code")
+                    .accessibilityLabel(copied ? "Copied" : "Copy your friend code")
                 }
             }
             HStack(spacing: 10) {

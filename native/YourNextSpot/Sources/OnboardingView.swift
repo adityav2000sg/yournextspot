@@ -3,13 +3,14 @@ import MapKit
 import UserNotifications
 
 #if !APPCLIP
-// MARK: - The first open, in five beats: your eating type inside a minute
+// MARK: - The first open, in six beats: your eating type inside a minute
 //
 //   1 film (black, one ember, the lit globe, the mark, the line; your friend's face if their invite brought you)
 //   2 name three places you love (search, or tap ones you know; three slots fill in)
 //   3 a verdict each (one at a time, let go and it moves on)
 //   4 reveal (the sparks fall into your card and it lights from inside)
 //   5 keep it (Apple, Google or later; the camera pulls back into Home's map)
+//   6 your username (only a new account, UsernameStep.swift)
 //
 // Nothing here guesses where you've been. A place is on your map because you picked it, by name and area. No photo
 // library, no microphone and no location question anywhere in it.
@@ -19,7 +20,7 @@ import UserNotifications
 // your first real log (NudgeAsk). Screenshots: -demo -onboarding -step <name>.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, name, rate, reveal, save
+    case welcome, name, rate, reveal, save, username
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
     var counted: SetupSteps.Step {
@@ -29,6 +30,7 @@ enum OnboardStep: String, CaseIterable {
         case .rate: .verdicts
         case .reveal: .reveal
         case .save: .keep
+        case .username: .username
         }
     }
 }
@@ -51,6 +53,8 @@ struct OnboardingView: View {
     @State private var signIn = false
     /// The last beat: the camera pulling back into Home's map before the cover goes.
     @State private var leaving = false
+    /// Signed in on the last screen, seeing what the account already has.
+    @State private var settling = false
     @StateObject private var starter = StarterModel()
 
     var body: some View {
@@ -80,7 +84,7 @@ struct OnboardingView: View {
             guard u != nil else { return }
             signIn = false
             // From the last step, or "I already have an account" on the first: your map comes back from the account.
-            if step == .save { arrive() } else if step == .welcome { finish(false) }
+            if step == .save { signedIn() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
         .onAppear(perform: resume)
@@ -105,7 +109,7 @@ struct OnboardingView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Ember.ink.opacity(0.12))
                     Capsule().fill(Ember.fill)
-                        .frame(width: max(10, g.size.width * step.progress / Double(OnboardStep.allCases.count - 1)))
+                        .frame(width: max(10, g.size.width * step.progress / OnboardStep.save.progress))
                         .shadow(color: Ember.glow.opacity(0.6), radius: 6)
                 }
             }
@@ -125,7 +129,8 @@ struct OnboardingView: View {
         case .rate: RateStep(pool: places, ratings: $ratings, next: { commit(); go(.reveal) })
         case .reveal: RevealStep(places: places, ratings: ratings, next: { go(.save) })
         case .save: SaveStep(count: places.count, places: places.isEmpty ? store.visits.map(\.place) : places, leaving: leaving,
-                             signedIn: session.user != nil, done: leave)
+                             signedIn: session.user != nil, settling: settling, done: { if session.user != nil { signedIn() } else { leave() } })
+        case .username: UsernameStep(done: arrive)
         }
     }
 
@@ -185,13 +190,36 @@ struct OnboardingView: View {
         }
     }
 
-    /// Signed in on the last screen. "Join Thursday dinner lot" was the button you came in on, so that happens now.
+    /// Signed in on the last screen: a new account picks its username, anyone else goes straight in.
+    private func signedIn() {
+        guard !settling else { return }
+        settling = true
+        Task {
+            // The account's own spots are on their way down. Not waited for long.
+            for _ in 0..<40 where session.busy { try? await Task.sleep(for: .milliseconds(100)) }
+            guard needsUsername else { arrive(); return }
+            // Setup is done from here: closed on this step, Chili opens on Home next time.
+            finished = true
+            SetupDraft.clear()
+            UserDefaults.standard.set(true, forKey: "onboarded")
+            go(.username)
+        }
+    }
+
+    /// Spots that didn't come from this setup mean the account isn't new. One saved in 1.3.5 was never final, so it's asked about.
+    private var needsUsername: Bool {
+        guard API.token != nil, let u = session.user, !u.hasFinalUsername else { return false }
+        let named = Set(visitIDs.values)
+        return u.username != nil || !store.visits.contains { !named.contains($0.id) }
+    }
+
+    /// In. "Join Thursday dinner lot" was the button you came in on, so that happens now.
     private func arrive() {
         Task {
             if let ask = InviteWaiting.ask, UserDefaults.standard.bool(forKey: Self.saidYes) {
                 if ask.crew != nil {
                     if let id = await Crews.shared.join(ask) { AppRouter.shared.show(crew: id) }
-                } else { _ = await store.acceptInvite(ask.code, key: ask.key) }
+                } else if await store.acceptInvite(ask.code, key: ask.key) { AppRouter.shared.tab = "friends" }
             }
             UserDefaults.standard.removeObject(forKey: Self.saidYes)
             leave()
@@ -203,6 +231,7 @@ struct OnboardingView: View {
     /// The camera pulls back, then the cover fades into Home's map.
     private func leave() {
         guard !leaving else { return }
+        if step == .username { finish(true); return }   // no map behind this one to pull back into
         withAnimation(.easeInOut(duration: 0.9)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
@@ -311,6 +340,8 @@ private struct HookStep: View {
                     }
                     if invite == nil && mayPaste {
                         // A link copied from Messages before the install: one tap to bring it in.
+                        HStack(spacing: 10) {
+                        Text("Got an invite link?").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         PasteButton(payloadType: String.self) { strings in
                             guard let found = strings.lazy.compactMap({ InviteAsk(text: $0) }).first else { return }
                             Task { @MainActor in
@@ -325,6 +356,8 @@ private struct HookStep: View {
                         .tint(Ember.solidGlass)
                         .frame(height: 50)
                         .accessibilityLabel("Use my invite")
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     TextLink(title: String(localized: "I already have an account")) { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -339,6 +372,7 @@ private struct HookStep: View {
             if !way {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { skip() }
                     .accessibilityHidden(true)
+                    .transition(.identity)   // gone at once: fading out, it ate the first tap on the button under it
             }
         }
         // The hook is a poster: night in both modes, like the share cards (and the status bar with it).
@@ -786,7 +820,7 @@ private struct RevealStep: View {
     }
 
     private func card(_ w: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: MetalCard.corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MetalCard.corner * w / MetalCard.size.width, style: .continuous)
         return MetalCard(a: Self.archetype(places), name: name, spots: places.count, glow: light)
             .overlay {
                 ZStack {
@@ -798,11 +832,8 @@ private struct RevealStep: View {
                 }
                 .allowsHitTesting(false)
             }
-            // Laid out at the card's own size, then drawn to fit.
-            .frame(width: MetalCard.size.width, height: MetalCard.size.height)
-            .dynamicTypeSize(.large)   // drawn, like a real card: its lettering never outgrows it
-            .scaleEffect(w / MetalCard.size.width)
             .frame(width: w, height: w / MetalCard.ratio)
+            .dynamicTypeSize(.large)   // drawn, like a real card: its lettering never outgrows it
             .anchorPreference(key: CardFrame.self, value: .bounds) { $0 }
     }
 
@@ -857,6 +888,7 @@ private struct SaveStep: View {
     let places: [Place]
     let leaving: Bool
     let signedIn: Bool
+    var settling = false
     var done: () -> Void
     @State private var camera: MapCameraPosition = .automatic
 
@@ -893,7 +925,9 @@ private struct SaveStep: View {
                     Text("Backed up, private to you, back on any phone you pick up next, and ready to swap with friends.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 6) {
-                        if signedIn {
+                        if settling {
+                            ProgressView().frame(maxWidth: .infinity, minHeight: 58)
+                        } else if signedIn {
                             PrimaryButton(title: String(localized: "Show me my map")) { done() }
                         } else {
                             SignInButtons()

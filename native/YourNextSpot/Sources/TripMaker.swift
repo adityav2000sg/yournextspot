@@ -341,7 +341,8 @@ final class TripMaker: ObservableObject {
         for attempt in 0..<4 {
             do {
                 let items = try await MKLocalSearch(request: r).start().mapItems
-                let hit = items.prefix(5).first { m in
+                // The very same name first ("Hachi", not "Ken Hachi"), and then a hotel's restaurant or a name of initials counts too.
+                let hit = items.prefix(5).first { m in m.pointOfInterestCategory.map { food.contains($0) || $0 == .hotel } == true && PlaceSearch.sameName(m.name, name) } ?? items.prefix(5).first { m in
                     guard let n = m.name, let cat = m.pointOfInterestCategory, food.contains(cat) else { return false }
                     return max(HistoryImport.similarity(name, n), HistoryImport.similarity(n, name)) >= 0.6
                 }

@@ -157,7 +157,9 @@ final class GuideProgress: ObservableObject {
         req.naturalLanguageQuery = row.city.isEmpty ? row.name : "\(row.name), \(row.city)"
         req.resultTypes = .pointOfInterest
         guard let items = try? await MKLocalSearch(request: req).start().mapItems, !items.isEmpty else { return nil }
-        let best = items.prefix(5).max { a, b in
+        // Never the post office with the same word in its name. A place Apple hasn't filed stays in.
+        let food: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket, .hotel]
+        let best = items.filter { $0.pointOfInterestCategory.map(food.contains) ?? true }.prefix(5).max { a, b in
             HistoryImport.similarity(row.name, a.name ?? "") < HistoryImport.similarity(row.name, b.name ?? "")
         }
         guard let m = best, HistoryImport.similarity(row.name, m.name ?? "") >= 0.5 || HistoryImport.similarity(m.name ?? "", row.name) >= 0.5 else { return nil }

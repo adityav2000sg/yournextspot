@@ -978,7 +978,8 @@ struct LogVisitView: View {
     }
 
     private var scoreCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        // A comparison with nothing to ask takes no room, so the gap under the card is the same before and after.
+        TidyStack(spacing: 20) {
             RatingSlider(rating: $rating)
             // Where it stands follows from the verdict, so it waits for one.
             if let rating {
@@ -1092,7 +1093,7 @@ struct LogVisitView: View {
 
     private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
         VStack(spacing: 8) {
-            avatar
+            avatar.pickedFace(on)
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {
@@ -1104,7 +1105,7 @@ struct LogVisitView: View {
                     }
                 }
             Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
-                .foregroundStyle(Theme.ink).lineLimit(1)
+                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1)
         }
         .frame(width: 62)
     }

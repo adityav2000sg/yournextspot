@@ -67,7 +67,7 @@ struct EatingTypeView: View {
                                     VStack(spacing: 4) {
                                         ForEach(Array(Experience.allCases.enumerated().reversed()), id: \.offset) { j, e in
                                             if byMonth[i][j] > 0 {
-                                                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(e.color)
+                                                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(e.flat)
                                                     .frame(height: 90 * CGFloat(byMonth[i][j]) / CGFloat(top))
                                             }
                                         }

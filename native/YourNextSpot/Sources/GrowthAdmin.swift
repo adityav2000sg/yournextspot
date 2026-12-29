@@ -442,7 +442,7 @@ struct GrowthAdminView: View {
             chart()
                 .padding(16)
                 .plate(Corner.shape(Corner.card))
-            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2).padding(.horizontal, 4) }
+            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2) }
         }
     }
 
@@ -530,7 +530,7 @@ struct GrowthAdminView: View {
                 .padding(16)
                 .plate(Corner.shape(Corner.card))
                 Text("Share of each week's sign-ups seen again after 1, 7 and 30 days. Blank until the whole week has had the time.")
-                    .font(.system(.footnote)).foregroundStyle(Ember.ink2).padding(.horizontal, 4)
+                    .font(.system(.footnote)).foregroundStyle(Ember.ink2)
             }
         }
     }

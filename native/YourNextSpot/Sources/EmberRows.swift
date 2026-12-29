@@ -122,7 +122,7 @@ struct EmberSection<Content: View>: View {
                 .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
-            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2).padding(.horizontal, 4) }
+            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2) }
         }
     }
 }

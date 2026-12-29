@@ -139,7 +139,10 @@ struct ShareCardView: View {
                         .padding(.horizontal, 22).padding(.bottom, content.rating == nil ? 16 : 44)
                         .zIndex(1)
                 }
-                LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
+                // The logo and the date sit in the first 48 points: shade that holds that far, so they read on a white photo too.
+                LinearGradient(stops: [.init(color: .black.opacity(0.62), location: 0), .init(color: .black.opacity(0.58), location: 0.36), .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 144).frame(maxHeight: .infinity, alignment: .top)
                 // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
                 LinearGradient(colors: [.clear, bg], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
             }

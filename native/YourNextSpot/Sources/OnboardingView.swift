@@ -392,7 +392,7 @@ private struct HookStep: View {
                 // Set outright the first time; after that a row joining the words moves the logo along with it.
                 withAnimation(wordsTop == nil || reduce ? nil : .easeOut(duration: 0.4)) { wordsTop = top }
             }
-            .padding(.horizontal, Theme.margin + 4)
+            .padding(.horizontal, Theme.margin)
             .padding(.bottom, 8)
             .readableColumn()   // iPad: the film fills the screen, the words and buttons keep to a column
             // Anywhere on the screen skips to the end.
@@ -970,7 +970,7 @@ private struct SaveStep: View {
                     }
                     .padding(.top, 8)
                 }
-                .padding(.horizontal, Theme.margin + 4).padding(.bottom, 8)
+                .padding(.horizontal, Theme.margin).padding(.bottom, 8)
                 .readableColumn()
                 .opacity(leaving ? 0 : 1)
             }

@@ -831,44 +831,40 @@ struct ImportHistoryView: View {
     private var sourceRows: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("From another app").typo(.group).foregroundStyle(Theme.ink)
-            VStack(spacing: 0) {
+            EmberRowGroup {
                 if !startWithBeli {
                     PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
                         SourceRow(icon: "list.number", title: reading && fromBeli ? String(localized: "Reading your Beli list…") : "Beli",
                                   sub: String(localized: "Screenshot Been or Want to try as you scroll. Scores and order come too."), busy: reading && fromBeli)
                     }
                     .buttonStyle(.pressable).disabled(reading)
-                    Hairline().padding(.leading, 16)
                 }
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "clock.arrow.circlepath", title: readingFile ? String(localized: "Reading your Timeline…") : "Google Maps Timeline",
                               sub: String(localized: "In Google Maps, open Settings, then Location, then Export Timeline data. Pick the file."), busy: readingFile)
                 }
                 .buttonStyle(.pressable).disabled(readingFile)
-                Hairline().padding(.leading, 16)
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "checkmark.seal", title: "Swarm",
                               sub: String(localized: "Ask Foursquare for your data in its privacy settings, then pick the check-ins file."))
                 }
                 .buttonStyle(.pressable)
-                Hairline().padding(.leading, 16)
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
                     SourceRow(icon: "camera.viewfinder", title: reading && !fromBeli ? String(localized: "Reading your screenshots…") : String(localized: "Screenshots"),
                               sub: String(localized: "Of a Notes list, a Google or Apple Maps list, an Instagram save."), busy: reading && !fromBeli)
                 }
                 .buttonStyle(.pressable).disabled(reading)
-                Hairline().padding(.leading, 16)
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "doc.badge.arrow.up", title: String(localized: "Google Maps lists"),
                               sub: String(localized: "Saved lists or starred places from takeout.google.com. Pick the CSV or JSON."))
                 }
                 .buttonStyle(.pressable)
-                Hairline().padding(.leading, 16)
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "tablecells", title: String(localized: "A spreadsheet"), sub: String(localized: "Excel or CSV, one place a row. Tiers, prices and tabs come too."))
                 }
                 .buttonStyle(.pressable)
             }
+            .padding(.horizontal, 16)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
@@ -892,7 +888,7 @@ struct ImportHistoryView: View {
         } label: {
             Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(minHeight: 52)
         }
-        .tint(Ember.ink3)
+        .disclosureGroupStyle(HelpRowStyle())
     }
 
     private var beliHowTo: some View {
@@ -1211,6 +1207,24 @@ private struct SourceTile: View {
     }
 }
 
+/// A question that opens to its answer, with the chevron every other row has, turned down once it's open.
+private struct HelpRowStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(Weight.settle) { configuration.isExpanded.toggle() } } label: {
+                HStack(spacing: 12) {
+                    configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                    EmberChevron().rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+            .accessibilityHint(configuration.isExpanded ? "Closes the answer" : "Opens the answer")
+            if configuration.isExpanded { configuration.content.transition(.opacity) }
+        }
+    }
+}
+
 private struct SourceRow: View {
     let icon: String, title: String, sub: String
     var busy = false
@@ -1221,10 +1235,10 @@ private struct SourceRow: View {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
+            EmberChevron()
         }
-        .padding(.horizontal, 12).padding(.vertical, 12)
+        .padding(.vertical, 12)
         .frame(minHeight: 60)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

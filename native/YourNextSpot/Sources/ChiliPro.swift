@@ -190,7 +190,7 @@ final class Pro: ObservableObject {
         }
         #if DEBUG
         if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-picks") {
-            out = [Plan(id: Self.yearlyID, price: "US$29.99", aMonth: "US$2.50", trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$3.99")]
+            out = [Plan(id: Self.yearlyID, price: "US$49.99", aMonth: "US$4.17", trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$5.99")]
         }
         #endif
         plans = out

@@ -309,7 +309,9 @@ struct MySpotsView: View {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)
                 } else {
-                    Button("Select") { withAnimation(Weight.fade) { selecting = true } }
+                    // A mark, not the word: beside the filter the word was so wide it pushed the title off centre.
+                    Button { withAnimation(Weight.fade) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(Ember.ink) }
+                        .accessibilityLabel("Select")
                         .disabled(store.visits.isEmpty)
                 }
             }

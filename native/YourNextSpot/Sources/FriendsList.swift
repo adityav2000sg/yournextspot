@@ -121,6 +121,8 @@ struct FriendListRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The same, standing on its own: "Today", "Yesterday", "A week ago".
+    static func agoAlone(_ d: Date) -> String { let s = ago(d); return s.prefix(1).uppercased() + s.dropFirst() }
     /// "today", "yesterday", "3 days ago", "2 weeks ago", then the date.
     static func ago(_ d: Date) -> String {
         let cal = Calendar.current

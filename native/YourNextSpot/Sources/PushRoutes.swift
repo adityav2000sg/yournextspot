@@ -135,23 +135,22 @@ struct JoinedSheet: View {
     private var already: Friend? { store.friends.first { $0.id == ref.id } }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let f = already {
-                    FriendProfileView(friend: f)
-                } else {
-                    card
-                }
+        if let f = already {
+            NavigationStack {
+                FriendProfileView(friend: f)
+                    .appDestinations()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             }
-            .appDestinations()
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
-            }
+            .presentationDetents([.large])
+        } else {
+            // One question: only as tall as that.
+            SnugSheet { card }
         }
     }
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 16) {
+            IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }
             Avatar(friend: person, size: 84)
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(person.name) just joined Chili").typo(.title).foregroundStyle(Ember.ink)
@@ -175,11 +174,9 @@ struct JoinedSheet: View {
                 }
             }
             .transition(.opacity)
-            Spacer()
         }
-        .padding(.horizontal, Theme.margin).padding(.top, 24)
+        .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ground)
         .animation(Weight.fade, value: state)
     }
 

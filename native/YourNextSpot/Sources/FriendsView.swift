@@ -43,10 +43,6 @@ struct FriendsView: View {
                     } else {
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
-                        if store.friends.isEmpty && !store.friendsLoadFailed {
-                            CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
-                                .padding(.horizontal, Theme.margin).gapAbove(24)
-                        }
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty {
                             RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
@@ -58,6 +54,8 @@ struct FriendsView: View {
                             FriendsEmpty(title: String(localized: "No friends yet. Fixable."), text: String(localized: "Send your invite link. When they open it and say yes, their spots show up here."),
                                          share: "invite")
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
+                            CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
+                                .padding(.horizontal, Theme.margin).gapAbove(48)
                             clinkCard.gapAbove(24)
                         } else {
                             // Everyone once, ranked, with what they did last. Then the quickest way to add someone.

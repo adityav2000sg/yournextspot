@@ -64,11 +64,11 @@ struct LadderRows: View {
             row(InviteLadder.seal, icon: "seal", title: String(localized: "Host seal"),
                 text: count >= InviteLadder.seal || InviteLadder.isFounder ? String(localized: "It's by your name on your Chili card.")
                                                                                : String(localized: "By your name on your Chili card, once someone you invited joins.")) {
-                if actions { Button("See it") { AppRouter.shared.tab = "passport" }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
+                if actions { Button("See it") { AppRouter.shared.tab = "passport" }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
             }
             Hairline()
             row(InviteLadder.colours, icon: "paintpalette", title: String(localized: "Ember and Saffron"), text: String(localized: "Two share card colours, yours for good.")) {
-                if actions { Button("Try") { tryColours() }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
+                if actions { Button("Try") { tryColours() }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
             }
             Hairline()
             row(InviteLadder.scoville, icon: "flame", title: String(localized: "Scoville finish"), text: String(localized: "A deep chili card, for bringing ten.")) {
@@ -173,9 +173,12 @@ struct InviteLadderCard: View {
             }
             LadderRows(count: n, coloursGot: InviteReward.unlocked, tryColours: { trying = InviteReward.tryOn(store) })
                 .padding(.top, 8)
-            InviteShareLink { Label("Invite a friend", systemImage: "person.badge.plus") }
-                .buttonStyle(EmberButtonStyle(height: 48))
-                .padding(.top, 8)
+            // With no friends yet, the invite is already the button at the top of the page.
+            if !store.friends.isEmpty {
+                InviteShareLink { Label("Invite a friend", systemImage: "person.badge.plus") }
+                    .buttonStyle(EmberButtonStyle(height: 48))
+                    .padding(.top, 8)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

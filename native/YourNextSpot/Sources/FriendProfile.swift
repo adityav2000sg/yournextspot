@@ -220,6 +220,8 @@ struct FriendProfileView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
+    /// Their big name has gone under the bar: the bar says it from there.
+    @State private var pastName = false
     /// A city picked in the Cities row: Recent spots show only that city. nil is everywhere.
     @State private var city: String?
     private func inCity(_ p: Place) -> Bool { city.map { p.cityKey == $0 || p.city == $0 } ?? true }
@@ -268,7 +270,8 @@ struct FriendProfileView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle(friend.name)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 48 } action: { _, past in withAnimation(Weight.fade) { pastName = past } }
+        .navigationTitle(pastName ? friend.name : "")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)

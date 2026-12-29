@@ -215,11 +215,13 @@ struct BackupRows: View {
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ spinning: Bool) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Ember.ember).frame(width: 24)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Typo.body).foregroundStyle(Theme.ink)
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
-            }
+            // The label every settings row wears.
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                    Text(sub).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                }
+            } icon: { Image(systemName: icon) }
             Spacer(minLength: 8)
             if spinning { ProgressView() }
         }

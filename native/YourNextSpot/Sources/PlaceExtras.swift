@@ -342,18 +342,29 @@ final class PlaceImages {
     }
 
     /// Where the photo we have for a place came from, for the little credit line. Nil: there is no photo.
-    func source(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img5-src-" + p.id).flatMap(Source.init(rawValue:)) }
+    func source(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img5-src-" + p.id).flatMap(Source.init(rawValue:)) ?? Self.kept(p) }
+
+    /// Where the full photo we keep came from, written beside it: a photo that's on the phone is never lost to a missing
+    /// setting, which left one screen with the photo and the next, at another size, without.
+    private static func kept(_ p: Place) -> Source? {
+        let c = cover(p)
+        guard FileManager.default.fileExists(atPath: c.path) else { return nil }
+        return (try? String(contentsOf: c.appendingPathExtension("from"), encoding: .utf8)).flatMap(Source.init(rawValue:)) ?? .website
+    }
 
     /// Your own photo of the place, from your latest visit with one. Always first: it's yours.
     private func ownPhotoFile(_ p: Place) -> String? {
         CoverPrefs.shared.usesVenue(p.id) ? nil : Store.shared.visits.first { $0.place.id == p.id && !$0.photoFiles.isEmpty }?.photoFiles.first
     }
 
-    /// How long "nothing here" is believed: 30 days for a site we read, 3 for one that didn't answer.
-    private static func gaveUp(_ p: Place) -> Bool {
-        (UserDefaults.standard.object(forKey: "img5-none-until-" + p.id) as? Date).map { $0 > .now } ?? false
+    /// How long "nothing here" is believed: 30 days for a site we read, 3 for one that didn't answer, an hour when Apple
+    /// didn't say which site it is (it stops answering when it's asked a lot at once). A small picture looks in fewer places
+    /// than a big one, so what it didn't find never stops the spot's own page from looking.
+    private static func noneKey(_ p: Place, big: Bool) -> String { (big ? "img6-none-" : "img6-none-small-") + p.id }
+    private static func gaveUp(_ p: Place, big: Bool) -> Bool {
+        (big ? [true] : [true, false]).contains { b in (UserDefaults.standard.object(forKey: noneKey(p, big: b)) as? Date).map { $0 > .now } ?? false }
     }
-    private static func giveUp(_ p: Place, days: Double) { UserDefaults.standard.set(Date.now.addingTimeInterval(days * 86_400), forKey: "img5-none-until-" + p.id) }
+    private static func giveUp(_ p: Place, big: Bool, days: Double) { UserDefaults.standard.set(Date.now.addingTimeInterval(days * 86_400), forKey: noneKey(p, big: big)) }
 
     /// A real photo of the place, or nil, and then the caller shows its name on its colour.
     /// `open`: this spot is on screen, big, so its website is read now, on any connection. A small picture in a list only
@@ -371,9 +382,8 @@ final class PlaceImages {
         if let c = cached(p, size: size) { return c }
         // The same photo, cut for this size.
         if let src = source(p), let full = UIImage(contentsOfFile: Self.cover(p).path) { return keep(full, p, size, src) }
-        guard !Self.gaveUp(p) else { return nil }
-
         let big = open ?? (size.width >= 600)
+        guard !Self.gaveUp(p, big: big) else { return nil }
         guard big || net.wifi else { return nil }
         if big { await Turn.shared.front() } else { await Turn.shared.wait() }
         defer { Turn.shared.done(front: big) }
@@ -382,7 +392,7 @@ final class PlaceImages {
         if let src = source(p), let full = UIImage(contentsOfFile: Self.cover(p).path) { return keep(full, p, size, src) }
 
         // 1. The spot's own website: Apple's address for it, or OpenStreetMap's when Apple has none.
-        var site = await address(p, item: item)
+        var (site, told) = await address(p, item: item)
         if site.map(SitePhotos.isTheirs) != true {
             let i = big ? await PlaceInfoStore.shared.info(for: p) : PlaceInfoStore.shared.cached(p)
             site = i?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
@@ -399,28 +409,34 @@ final class PlaceImages {
         // 2. Wikimedia Commons: openly licensed, taken right there, and named after the place.
         if let w = await Self.commonsImage(p) { return save(w, p, size, .wikimedia) }
         // Offline tells us nothing about the place.
-        if !Task.isCancelled, net.online { Self.giveUp(p, days: answered ? 30 : 3) }
+        if !Task.isCancelled, net.online { Self.giveUp(p, big: big, days: !told && site == nil ? 1.0 / 24 : answered ? 30 : 3) }
         return nil
     }
 
-    private func address(_ p: Place, item: MKMapItem?) async -> URL? {
+    /// The spot's website as Apple has it, and whether Apple answered at all.
+    private func address(_ p: Place, item: MKMapItem?) async -> (URL?, told: Bool) {
         // Never a picture of somewhere else: an Apple place that isn't where this one is, is another place.
         let here = CLLocation(latitude: p.lat, longitude: p.lng)
-        if let item, item.placemark.location.map({ $0.distance(from: here) < 300 }) == true { return item.url }
-        if let id = MKMapItem.Identifier(rawValue: p.id) { return try? await MKMapItemRequest(mapItemIdentifier: id).mapItem.url }
-        // Places saved before we kept Apple's ID: the same name right there.
-        let req = MKLocalSearch.Request()
-        req.naturalLanguageQuery = p.name
-        req.region = MKCoordinateRegion(center: p.coordinate, latitudinalMeters: 600, longitudinalMeters: 600)
-        req.resultTypes = .pointOfInterest
-        return (try? await MKLocalSearch(request: req).start().mapItems)?
-            .filter { $0.placemark.location.map { $0.distance(from: here) < 250 } ?? false }
-            .min { ($0.placemark.location?.distance(from: here) ?? 1e9) < ($1.placemark.location?.distance(from: here) ?? 1e9) }?.url
+        if let item, item.placemark.location.map({ $0.distance(from: here) < 300 }) == true { return (item.url, true) }
+        do {
+            if let id = MKMapItem.Identifier(rawValue: p.id) { return (try await MKMapItemRequest(mapItemIdentifier: id).mapItem.url, true) }
+            // Places saved before we kept Apple's ID: the same name right there.
+            let req = MKLocalSearch.Request()
+            req.naturalLanguageQuery = p.name
+            req.region = MKCoordinateRegion(center: p.coordinate, latitudinalMeters: 600, longitudinalMeters: 600)
+            req.resultTypes = .pointOfInterest
+            return (try await MKLocalSearch(request: req).start().mapItems
+                .filter { $0.placemark.location.map { $0.distance(from: here) < 250 } ?? false }
+                .min { ($0.placemark.location?.distance(from: here) ?? 1e9) < ($1.placemark.location?.distance(from: here) ?? 1e9) }?.url, true)
+        } catch { return (nil, (error as? MKError)?.code == .placemarkNotFound) }
     }
 
     private func save(_ full: UIImage, _ p: Place, _ size: CGSize, _ src: Source) -> UIImage {
-        if let d = full.jpegData(compressionQuality: 0.88) { try? d.write(to: Self.cover(p)) }
-        UserDefaults.standard.removeObject(forKey: "img5-none-until-" + p.id)
+        if let d = full.jpegData(compressionQuality: 0.88) {
+            try? d.write(to: Self.cover(p))
+            try? src.rawValue.write(to: Self.cover(p).appendingPathExtension("from"), atomically: true, encoding: .utf8)
+        }
+        for b in [true, false] { UserDefaults.standard.removeObject(forKey: Self.noneKey(p, big: b)) }
         return keep(full, p, size, src)
     }
     private func keep(_ full: UIImage, _ p: Place, _ size: CGSize, _ src: Source) -> UIImage {
@@ -439,8 +455,7 @@ final class PlaceImages {
             try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent(k + ".jpg"))
         }
         for k in ["img5-cuts-", "img5-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + p.id) }
-        // The website's photo, if we ever fetched it, is still good.
-        if UIImage(contentsOfFile: Self.cover(p).path) != nil { UserDefaults.standard.set(Source.website.rawValue, forKey: "img5-src-" + p.id) }
+        // The photo we found before yours, if we ever did, is still good: `source` reads it from the phone.
     }
 
     /// Fetches photos ahead of time, so a card has its picture the moment it shows.

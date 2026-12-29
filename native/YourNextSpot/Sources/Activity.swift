@@ -179,7 +179,7 @@ struct ActivityView: View {
                     if let t = a.text, !t.isEmpty {
                         Text(t).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
-                    Text(FriendListRow.ago(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                    Text(FriendListRow.agoAlone(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

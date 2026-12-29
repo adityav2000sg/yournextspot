@@ -41,6 +41,7 @@ test("viral factor and sources", () => {
   assert.equal(kFactor(30, 100), 0.3);
   assert.equal(kFactor(5, 0), null);
   assert.equal(cleanSource("invite"), "invite");
+  assert.equal(cleanSource("guide"), "guide");
   assert.equal(cleanSource("facebook"), null);
 });
 

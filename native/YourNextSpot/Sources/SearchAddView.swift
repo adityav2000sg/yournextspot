@@ -640,7 +640,7 @@ struct AddPlaceRow: View {
             Image(systemName: "mappin.and.ellipse").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                 .frame(width: 38, height: 38).quiet(Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text("Add a place").font(Typo.headline).foregroundStyle(.primary)
+                Text("Add a spot").font(Typo.headline).foregroundStyle(.primary)
                 Text("Put it on the map yourself.").font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             .multilineTextAlignment(.leading)

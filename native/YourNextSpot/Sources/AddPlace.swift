@@ -70,7 +70,7 @@ struct AddPlaceSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.ground)
-            .navigationTitle("Add a place")
+            .navigationTitle("Add a spot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)

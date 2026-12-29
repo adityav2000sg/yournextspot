@@ -439,9 +439,25 @@ final class SharedVisitUITests: XCTestCase {
         let pick = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Obsessed'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 20), "No verdicts on the page")
         pick.tap()
+        // Picked isn't sent: that takes the button, which shows Ana's too.
+        XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.count ?? 0, 0, "Sent before they said so")
+        let see = safari.webViews.buttons["See what Ana said"].firstMatch
+        if !see.isHittable { safari.swipeUp() }
+        see.tapWhenReady()
+        // The five to pick from are gone, so these words are hers.
+        XCTAssertTrue(see.waitForNonExistence(timeout: 10), "The page didn't take it")
+        XCTAssertTrue(safari.webViews.staticTexts["Never again"].firstMatch.waitForExistence(timeout: 5), "Ana's rating never came")
+        let a = XCTAttachment(screenshot: safari.screenshot()); a.name = "the page after rating"; a.lifetime = .keepAlways; add(a)
         until("Zed's rating on Ana's visit") {
             (self.outings(self.ana).first?["guestVerdicts"] as? [[String: Any]])?.contains { $0["name"] as? String == "Zed" && $0["verdict"] as? Int == 5 } == true
         }
+        // The first answer stands, whatever is sent after it.
+        var again = URLRequest(url: page.appendingPathComponent("rate"), timeoutInterval: 10)
+        again.httpMethod = "POST"; again.httpBody = Data(#"{"verdict":1}"#.utf8); again.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let sent = expectation(description: "a second answer")
+        URLSession.shared.dataTask(with: again) { _, _, _ in sent.fulfill() }.resume()
+        wait(for: [sent], timeout: 12)
+        XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.compactMap { $0["verdict"] as? Int }, [5], "A second answer changed the first")
         safari.terminate()
 
         openVisit(as: ana, "Tanjong Beans")

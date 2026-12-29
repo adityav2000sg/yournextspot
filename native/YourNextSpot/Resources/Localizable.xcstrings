@@ -105026,6 +105026,35 @@
         }
       }
     },
+    "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La elegiste tú. No cambia aunque cambie tu tipo, y se actualiza sola en Wallet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você que escolheu. Não muda quando seu tipo muda e se atualiza sozinho na Wallet."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha tua. Não muda quando o teu tipo muda e atualiza-se sozinho na Wallet."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój wybór. Zostaje, gdy zmieni się Twój typ, i sam aktualizuje się w Wallet."
+          }
+        }
+      }
+    },
     "One of only 50. There won't be any more.": {
       "extractionState": "manual",
       "localizations": {

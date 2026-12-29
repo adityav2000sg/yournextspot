@@ -212,6 +212,7 @@ struct RootView: View {
 
     private func leavesForLinks(_ opening: some View) -> some View {
         opening
+        .onAppear { ProNudge.shared.take() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         // Opened for something else (a link, a notification, a widget, a search result): straight to that. Not marked as
@@ -247,9 +248,11 @@ struct RootView: View {
 
     private var setup: some View {
         OnboardingView { through in
+            // (Pro isn't brought up again on this opening.)
             // Setup's done, whatever happens next: closed on the offer, Chili opens on Home and never shows it again.
             onboarded = true
             #if !APPCLIP
+            ProNudge.shared.take()
             if through, offerIsDue { UserDefaults.standard.set(true, forKey: "pro.offered"); offering = true; return }
             #endif
             enter()
@@ -304,6 +307,7 @@ struct RootView: View {
         .modifier(SocialHooks())
         #if !APPCLIP
         .modifier(GoingProHooks())
+        .modifier(ProNudgeHooks(tab: tab))
         #endif
         .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
         // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
@@ -525,6 +529,9 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        #if !APPCLIP
+        ProNudge.shared.take()
+        #endif
         Attribution.note(url)
         // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
         // A .chili backup goes to Restore instead.

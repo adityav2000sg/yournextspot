@@ -614,8 +614,6 @@ extension View {
     @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
     }
-    /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
-    /// `on` false: no edge at all, for a page whose art runs up behind the bar until it's scrolled.
     /// Under a button that stays at the bottom of a page: what scrolls beneath fades out before it reaches the button,
     /// never a hard cut and never a line. The one edge for every such button.
     func bottomGround() -> some View {
@@ -628,6 +626,8 @@ extension View {
         }
     }
 
+    /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
+    /// `on` false: no edge at all, for a page whose art runs up behind the bar until it's scrolled.
     func groundBar() -> some View {
         toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).solidTopEdge()
     }

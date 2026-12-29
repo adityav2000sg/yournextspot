@@ -182,7 +182,7 @@ struct TripPlanView: View {
                     if !p.friends.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             EmberTitle(title: String(localized: "Friends love"), count: "\(p.friends.count)")
-                            ForEach(p.friends.prefix(allFriends ? p.friends.count : 6)) { c in friendRow(c) }
+                            EmberRowGroup { ForEach(p.friends.prefix(allFriends ? p.friends.count : 6)) { c in friendRow(c) } }
                             if p.friends.count > 6, !allFriends { more(String(localized: "See all \(p.friends.count)")) { allFriends = true } }
                             GlassButton(title: String(localized: "Save them as a list"), icon: "bookmark") {
                                 Social.shared.saveTrip(.init(city: p.city.name, friends: p.friendCount, places: p.friends), into: store)
@@ -193,13 +193,13 @@ struct TripPlanView: View {
                     if !hits.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             EmberTitle(title: String(localized: "On your hit list"), count: "\(hits.count)")
-                            ForEach(hits) { h in row(h, h.subtitle) }
+                            EmberRowGroup { ForEach(hits) { h in row(h, h.subtitle) } }
                         }
                     }
                     if !p.guides.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             EmberTitle(title: String(localized: "From the big lists"), count: "\(p.guides.count)")
-                            ForEach(p.guides.prefix(allGuides ? p.guides.count : 8), id: \.self) { g in guideRow(g, p.city) }
+                            EmberRowGroup { ForEach(p.guides.prefix(allGuides ? p.guides.count : 8), id: \.self) { g in guideRow(g, p.city) } }
                             if p.guides.count > 8, !allGuides { more(String(localized: "See all \(p.guides.count)")) { allGuides = true } }
                         }
                     }
@@ -256,7 +256,6 @@ struct TripPlanView: View {
                 EmberChevron()
             }
             .padding(.vertical, 12)
-            .lineBelow()
             .contentShape(Rectangle())
         }
         .buttonStyle(.row)
@@ -264,8 +263,7 @@ struct TripPlanView: View {
 
     /// The lists give a name and who vouched for it: tapping finds the place itself on Apple Maps.
     private func guideRow(_ g: TripPlan.Guide, _ c: HereCity) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
+        HStack(spacing: 10) {
                 Button { Task { await find(g, c) } } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
@@ -281,9 +279,7 @@ struct TripPlanView: View {
                         .accessibilityLabel("Read about \(g.name)")
                 }
             }
-            .frame(minHeight: 60).padding(.vertical, 4)
-            Hairline()
-        }
+        .frame(minHeight: 60).padding(.vertical, 4)
     }
     private func find(_ g: TripPlan.Guide, _ c: HereCity) async {
         guard finding == nil else { return }

@@ -33,6 +33,13 @@ enum SitePhotos {
         return !notTheirs.contains { n in n.hasSuffix(".") ? h.hasPrefix(n) || h.contains("." + n) : h == n || h.hasSuffix("." + n) }
     }
 
+    /// -photoTrace: says in the console why a site gave a photo or didn't.
+    static func trace(_ s: @autoclosure () -> String) {
+        #if DEBUG
+        if Launch.has("-photoTrace") { print("photo:", s()) }
+        #endif
+    }
+
     /// The first good photo on the site. Cancelling the task stops it between two requests.
     static func find(_ start: URL, pages limit: Int = maxPages, within seconds: Double = 40) async -> Answer {
         guard isTheirs(start) else { return .nothing }
@@ -41,13 +48,16 @@ enum SitePhotos {
         var queue: [(URL, PageKind)] = [(start, .home)], seen: Set<String> = [key(start)], tried: Set<String> = [], read = 0
         while !queue.isEmpty, read < limit, Date() < end, !Task.isCancelled {
             let (url, kind) = queue.removeFirst()
-            guard robots.allows(url), let page = await html(url) else { continue }
+            guard robots.allows(url), let page = await html(url) else { trace("no page \(url)"); continue }
             read += 1
+            trace("read \(page.url), \(pictures(in: page.text, base: page.url).count) pictures")
             for u in pictures(in: page.text, base: page.url) where !tried.contains(u.absoluteString) {
                 guard tried.count < read * picturesPerPage, Date() < end, !Task.isCancelled else { break }
                 tried.insert(u.absoluteString)
                 if u.host() == page.url.host(), !robots.allows(u) { continue }
-                if let img = await picture(u, from: page.url), await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read)) }
+                let got = await picture(u, from: page.url)
+                if got == nil { trace("  no picture, or the wrong shape: \(u)") }
+                if let img = got, await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read)) }
             }
             if read < limit {
                 var more = links(in: page.text, base: page.url, site: page.url).filter { seen.insert(key($0.0)).inserted }
@@ -104,15 +114,15 @@ enum SitePhotos {
 
     /// A photo worth a page: not a logo or flat graphic, not a menu, a flyer or a screenshot. Judged on the phone.
     static func isGood(_ img: CGImage) async -> Bool {
-        guard looksLikePhoto(img) else { return false }
-        if let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: img), obs.isUtility || obs.overallScore < -0.3 { return false }
+        guard looksLikePhoto(img) else { trace("  flat graphic"); return false }
+        if let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: img), obs.isUtility || obs.overallScore < -0.3 { trace("  not a good picture: \(obs.overallScore)"); return false }
         // A poster or a menu is mostly words.
         if let text = try? await DetectTextRectanglesRequest().perform(on: img) {
             let area = text.reduce(0.0) { $0 + Double($1.boundingBox.width * $1.boundingBox.height) }
-            if area > 0.045 || text.count > 12 { return false }
+            if area > 0.045 || text.count > 12 { trace("  words: \(area), \(text.count)"); return false }
         }
         // A portrait of the chef or of guests isn't a picture of the place. People in a room are.
-        if let faces = try? await DetectFaceRectanglesRequest().perform(on: img), faces.contains(where: { $0.boundingBox.height > 0.16 }) { return false }
+        if let faces = try? await DetectFaceRectanglesRequest().perform(on: img), faces.contains(where: { $0.boundingBox.height > 0.16 }) { trace("  a portrait"); return false }
         return true
     }
 

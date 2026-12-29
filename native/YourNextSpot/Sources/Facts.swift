@@ -103,9 +103,16 @@ enum Facts {
         let pick = often.first { $0.n == top.n && !meh.contains($0.key) } ?? top
         return (pick.last.place, pick.n)
     }
-    /// The place you've called Obsessed the most times.
-    static func obsession(_ vs: [Visit]) -> (place: Place, times: Int)? {
-        most(vs.filter { $0.rating == .obsessed }.map { (Outlet.key($0.place), $0) }).first.map { ($0.last.place, $0.n) }
+    /// The place you're Obsessed with, going by the verdict you gave it last: the one with the most in a row, counting back
+    /// from your latest visit. Level, the one higher in your overall ranking (`all`), so this and Home name the same place.
+    static func obsession(_ vs: [Visit], after all: [Ranked]) -> (place: Place, running: Int, visits: Int)? {
+        let by = Dictionary(grouping: vs) { Outlet.key($0.place) }
+        var top: (place: Place, running: Int, visits: Int)?
+        for r in overall(vs, after: all) where r.rating == .obsessed {
+            let n = (by[r.key] ?? []).sorted(by: newer).prefix { $0.rating == .obsessed }.count
+            if n > top?.running ?? 0 { top = (r.place, n, r.visits) }
+        }
+        return top
     }
 
     /// A spot worth going back to this week: one you loved, in the city you were last out in, and not for a month. The most
@@ -375,7 +382,7 @@ extension Facts {
                 "2026: " + overall(year, after: whole).map(\.place.name).joined(separator: ", "),
                 "open: " + overall(open, after: whole).prefix(3).map(\.place.name).joined(separator: ", "),
                 "regular: \(regular(vs)?.place.name ?? "") \(regular(vs)?.visits ?? 0)",
-                "obsession: \(obsession(vs)?.place.name ?? "") \(obsession(vs)?.times ?? 0)",
+                "obsession: \(obsession(vs, after: whole).map { "\($0.place.name) \($0.running) of \($0.visits)" } ?? "none")",
                 "peak: \(peak(vs).map { "\($0.weekday) \($0.moment ?? "any") \($0.visits)" } ?? "none")",
                 "person: \(person(vs).map { "\($0.moment) \($0.share)" } ?? "none")",
                 "month: \(busiestMonth(vs).map { "\($0.month.year)-\($0.month.month) \($0.visits)" } ?? "none")",
@@ -392,7 +399,7 @@ extension Facts {
             "overall: Secret Bar 1 obsessed, Kiln - Borough 2 obsessed, Septime 1 obsessed, Monmouth 1 goBack, Brat 2 solid, Den 1 solid, Roadside Grill 1 meh",
             "2026: Secret Bar, Kiln - Borough, Monmouth, Brat, Den",
             "open: Kiln - Borough, Septime, Monmouth",
-            "regular: Brat 2", "obsession: Secret Bar 1", "peak: none", "person: none",
+            "regular: Brat 2", "obsession: Secret Bar 1 of 1", "peak: none", "person: none",
             "month: 2026-5 2", "new: 2026-3 1".replacingOccurrences(of: "2026-3 1", with: "2026-12 1"),
             "mix: 6 1 2 = 67 11 22", "cities: London, Paris",
             "areas: Soho 2, Borough 2, Shoreditch 2, Chinatown, London 1, Chinatown, Paris 1", "cuisines: Basque 2, Thai 2, French 1",
@@ -432,7 +439,21 @@ extension Facts {
         if peak(fri) != nil { failed.insert("two dinners aren't a habit") }
         if peak(fri + [v(liked, "2026-05-15", "Lunch", .solid)]) != Peak(weekday: 4, moment: nil, visits: 3) { failed.insert("three Fridays name the day") }
         if peak(fri + [v(liked, "2026-05-15", "Dinner", .solid)]) != Peak(weekday: 4, moment: "Dinner", visits: 3) { failed.insert("three Friday dinners name both") }
-        if obsession([march, june])?.times != 1 { failed.insert("a visit keeps its own verdict") }
+        // Most obsessed with: the latest verdict, in a row, and level with Home's order.
+        func most(_ name: String, _ vs: [Visit], order: [String] = [], _ right: String) {
+            let at = Dictionary(uniqueKeysWithValues: spots(vs).map { ($0.key, order.firstIndex(of: $0.place.name) ?? 99) })
+            for _ in 0..<20 {
+                let s = vs.shuffled(), got = obsession(s, after: overall(s, place: at)).map { "\($0.place.name) \($0.running) of \($0.visits)" } ?? "none"
+                if got != right { failed.insert("\(name): got \(got), wanted \(right)"); break }
+            }
+        }
+        let a = p("A"), b = p("B")
+        most("Obsessed then Never again isn't an obsession", [march, june], "none")
+        most("the one you've gone off gives way", [v(a, "2026-01-01", "Dinner", .obsessed), v(a, "2026-01-02", "Dinner", .obsessed), v(a, "2026-01-03", "Dinner", .never), v(b, "2026-01-04", "Dinner", .obsessed)], "B 1 of 1")
+        most("a Solid in between ends the run", [v(a, "2026-01-01", "Dinner", .obsessed), v(a, "2026-01-02", "Dinner", .solid), v(a, "2026-01-03", "Dinner", .obsessed)], "A 1 of 3")
+        most("two running", [v(a, "2026-01-01", "Dinner", .solid), v(a, "2026-01-02", "Dinner", .obsessed), v(a, "2026-01-03", "Dinner", .obsessed)], "A 2 of 3")
+        most("Solid first isn't straight to Obsessed", [v(a, "2026-01-01", "Dinner", .solid), v(a, "2026-01-02", "Dinner", .obsessed)], "A 1 of 2")
+        most("a tie goes to your number one, not the newest", [v(a, "2026-01-01", "Dinner", .obsessed), v(b, "2026-06-01", "Dinner", .obsessed)], order: ["A", "B"], "A 1 of 1")
         if cities(all).contains(saved.cityKey) { failed.insert("a saved city counted") }
         for ns in [[1, 1, 1], [6, 4, 3], [0, 0, 0], [1, 0, 0], [2, 1, 4]] {
             let s = percents(ns).reduce(0, +)

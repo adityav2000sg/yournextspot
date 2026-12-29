@@ -177,7 +177,7 @@ struct FriendVisitView: View {
         // At rest the photo runs to the top; once you scroll, a solid bar so the take isn't cut in half under the back button.
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(scrolled ? .visible : .hidden, for: .navigationBar)
-        .solidTopEdge()
+        .solidTopEdge(scrolled)
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)
         }

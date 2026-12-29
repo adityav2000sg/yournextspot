@@ -232,7 +232,6 @@ struct HomeView: View {
             #if DEBUG
             // -trip: the demo trip to Singapore.
             .task {
-                if Launch.once("-openTrips") { path.append(.trips) }
                 guard AppConfig.demo, Launch.once("-trip") else { return }
                 try? await Task.sleep(for: .seconds(1))
                 path.append(.trip(TripPlans.shared.add(HereCity(name: "Singapore", country: "SG", lat: 1.29, lng: 103.85))))

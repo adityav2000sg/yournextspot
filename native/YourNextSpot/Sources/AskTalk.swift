@@ -66,9 +66,11 @@ final class AskTalk: ObservableObject {
     /// What the answer on screen was asked with, understood or guessed.
     private var asked: AskFilters?
     private var run = 0
+    /// "Make me a food trip", and it asked where: what they say next is the rest of that sentence.
+    private var halfTrip: String?
 
     /// "New": forget the question before.
-    func clear() { run += 1; last = nil; asked = nil; question = ""; stage = .resting }
+    func clear() { run += 1; last = nil; asked = nil; halfTrip = nil; question = ""; stage = .resting }
 
     func ask(_ raw: String) async {
         let q = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
@@ -82,10 +84,16 @@ final class AskTalk: ObservableObject {
         let understood = await Self.understand(q, last)
         guard me == run else { return }
         var f = understood ?? AskFilters()
-        if understood == nil { f.intent = AskGuess.intent(q) }
+        if understood == nil { f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q) }
+        let rest = halfTrip
+        halfTrip = nil
+        var said = q
+        // The other half of a trip, or a word about the one they have.
+        if let rest, TripAsk.read(q, today: TripDay(.now, .current)).hasPlace { f.intent = .trip; said = rest + " " + q }
+        else if BuiltTrips.shared.next != nil, TripRules.isChange(q) { f.intent = .trip }
         let steps = Self.steps(f, store)
         stage = .looking(steps)
-        var reply = await answer(f, q, guessed: understood == nil, store)
+        var reply = await answer(f, said, guessed: understood == nil, store)
         // Searching your own diary by a place's name is free, as it always was.
         if reply.counts, f.intent == .memory, let v = reply.visit ?? reply.choices.first?.visit,
            (!f.place.isEmpty && f.dishes.isEmpty && f.people.isEmpty) || AskDiary.sameName(v.place.name, q) { reply.counts = false; reply.isSure = true }
@@ -176,7 +184,16 @@ final class AskTalk: ObservableObject {
             return AskReply(pose: .declining(.question), title: String(localized: "Say a little more?"),
                             lines: [String(localized: "A dish, a place, a person or a month is enough for me to go on.")], more: Self.starters(s))
         case .trip:
-            return AskReply(pose: .holding(.suitcase), title: f.where.isEmpty ? String(localized: "Where to?") : String(localized: "\(f.where), then."),
+            let t = TripAsk.read(q, today: TripDay(.now, .current))
+            let place = f.where.ifEmpty(t.city?.name ?? t.country.map(TripWords.country) ?? "")
+            if place.isEmpty, TripRules.isChange(q), let mine = BuiltTrips.shared.next {
+                return AskReply(pose: .holding(.suitcase), title: String(localized: "Back to \(mine.title)."), lines: [String(localized: "I'll plan it again around what you just said.")], action: (.plan(q), String(localized: "Plan the trip")))
+            }
+            guard !place.isEmpty else {
+                halfTrip = q
+                return AskReply(pose: .holding(.suitcase), title: String(localized: "Where to?"), lines: [String(localized: "Say the city or the country, and when you're going.")])
+            }
+            return AskReply(pose: .holding(.suitcase), title: String(localized: "\(place), then."),
                             lines: [String(localized: "I'll plan where to eat and drink each day, with a vote behind every place.")], action: (.plan(q), String(localized: "Plan the trip")))
         case .places: return await places(f, q, s)
         case .friends: return await friends(f, s)
@@ -438,6 +455,7 @@ final class AskTalk: ObservableObject {
         var out: [String] = []
         if let d = s.visits.sorted(by: { $0.visitDate > $1.visitDate }).lazy.flatMap(\.orderItems).first(where: { $0.name.count > 3 && $0.name.count < 22 }) { out.append(String(localized: "Where did I have \(d.name.lowercased())?")) }
         out.append(String(localized: "Where should I eat now?"))
+        out.append(String(localized: "Make me a food trip"))
         if s.visits.filter({ $0.place.experience == .coffee }).count > 2 { out.append(String(localized: "How many cafés this year?")) }
         return out
     }

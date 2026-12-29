@@ -87,7 +87,7 @@ final class AskUITests: XCTestCase {
         ask("Where to eat in Spain"); found(for: 30); XCTAssertTrue(has("Where in Spain?")); sleep(1); shot("a25 which city")
     }
     func testATripOpensTheTripMaker() {
-        diary(); open(); ask("I'm going to Tokyo in March"); found(); sleep(1); shot("a26 a trip"); id("ask.action").tap(); sleep(4); shot("a27 the trip maker")
+        diary(); open(); ask("I'm going to Tokyo in March"); found(); shot("a26 a trip"); XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 12), "It never went over to Trips"); sleep(3); shot("a27 the trip maker")
     }
 
     // MARK: The yes to Claude

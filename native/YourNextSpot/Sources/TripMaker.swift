@@ -32,7 +32,8 @@ final class BuiltTrips: ObservableObject {
         guard !AppConfig.demo, let d = try? Data(contentsOf: Self.file), let t = try? JSONDecoder().decode([BuiltTrip].self, from: d) else { return }
         all = t
     }
-    func add(_ t: BuiltTrip) { all.insert(t, at: 0); save() }
+    /// In place of the one it changes, when it changes one.
+    func add(_ t: BuiltTrip, for old: String? = nil) { if let old { all.removeAll { $0.id == old } }; all.insert(t, at: 0); save() }
     func remove(_ id: String) { all.removeAll { $0.id == id }; save() }
     /// Sign-out: these were the last person's.
     func reset() { all = []; try? FileManager.default.removeItem(at: Self.file) }
@@ -45,7 +46,7 @@ final class BuiltTrips: ObservableObject {
 
 @MainActor
 final class TripMaker: ObservableObject {
-    enum Step: Equatable { case reading, place, calendar, which, yours, dates, nights([TripDay]), ready, building, done }
+    enum Step: Equatable { case reading, pro, place, calendar, which, yours, dates, nights([TripDay]), ready, building, done }
     @Published private(set) var step = Step.reading
     @Published private(set) var country: String?
     @Published private(set) var found: TripFound?
@@ -70,9 +71,21 @@ final class TripMaker: ObservableObject {
 
     // MARK: Understanding it
 
-    func start(_ sentence: String) {
+    /// The trip being changed, and the places it already had when all they said was "again".
+    private var old: BuiltTrip?
+    private var avoid = Set<String>()
+    /// A city they named while changing a trip with several: offered first when asked where they are.
+    private var named: TripCity?
+    private var goes = false
+
+    func start(_ o: TripOrder) {
+        let sentence = o.sentence
+        goes = o.goes
         work = Task {
             ask = TripAsk.read(sentence, today: today)
+            if let t = BuiltTrips.shared.all.first(where: { $0.id == o.changes }), !ask.hasPlace || ask.country == t.country {
+                carry(t); country = ask.country; await next(); return
+            }
             if !ask.hasPlace || ask.first == nil, let better = await SmartTripAsk.read(sentence, today: today) {
                 // Apple's model on the phone only fills what plain reading missed.
                 if !ask.hasPlace { ask.country = better.country; ask.city = better.city }
@@ -83,6 +96,33 @@ final class TripMaker: ObservableObject {
         }
     }
     func stop() { work?.cancel() }
+    /// Pro came through: on with the country they asked for.
+    func carryOn() async { if step == .pro { step = .reading; await next() } }
+
+    /// What they didn't say stays as it was.
+    private func carry(_ t: BuiltTrip) {
+        old = t
+        let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil
+        if !said { avoid = Set(t.days.flatMap(\.meals).compactMap { $0.spot?.id }) }
+        let a = max(ask.first ?? t.first, today)
+        let b = max(a, ask.last ?? (ask.length.map { a.adding($0 - 1) } ?? (ask.first == nil ? t.last : a.adding(long))))
+        ask.country = t.country; ask.first = a; ask.last = b
+        guard let c = ask.city else {
+            if t.cities.count == 1 { ask.city = t.cities[0]; return }
+            // The same nights in the same cities, moved along with the dates. Longer or shorter: the new nights are asked about.
+            var f = TripFound(country: t.country, first: a, last: b)
+            TripCalendar.place(&f, home: home)
+            for d in t.days where d.day < t.last {
+                let on = a.adding(t.first.days(to: d.day))
+                if on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
+            }
+            carried = f
+            return
+        }
+        // One city before, one city now. With several, which nights it takes is asked.
+        if t.cities.count > 1 { named = c; ask.city = nil }
+    }
+    private var carried: TripFound?
 
     func place(_ c: HereCity) async {
         ask.country = c.country.uppercased(); ask.city = TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)
@@ -123,6 +163,7 @@ final class TripMaker: ObservableObject {
 
     private func next() async {
         guard let country else { step = .place; return }
+        guard TripRules.allows(country) else { step = .pro; return }
         if known.isEmpty { known = await cities(country) }
         if !calendarRead {
             switch CalendarWatch.tripAccess {
@@ -137,6 +178,8 @@ final class TripMaker: ObservableObject {
             }
             calendarRead = true
         }
+        if found == nil, let f = carried { found = f }
+        carried = nil
         if !choices.isEmpty { step = .which; return }
         if found?.maybeNotYours == true { step = .yours; return }
         if found == nil {
@@ -159,11 +202,13 @@ final class TripMaker: ObservableObject {
         if found!.first == found!.last, found!.cities.isEmpty { step = .nights([found!.first]); return }
         if let g = found!.gaps.first { step = .nights(g); return }
         step = .ready
+        // Said plainly, or answered just now: nothing to confirm. What the calendar said is shown first.
+        if goes, !fromCalendar { build() }
     }
 
     /// The cities to offer: what the calendar already says first, then the country's best.
     var offers: [TripCity] {
-        let mine = found?.cities ?? []
+        let mine = [named].compactMap { $0 } + (found?.cities ?? []).filter { $0 != named }
         return Array((mine + known.filter { !mine.contains($0) }).prefix(max(6, mine.count + 4)))
     }
 
@@ -245,7 +290,9 @@ final class TripMaker: ObservableObject {
         let t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
         await scene.route(t)
         guard !Task.isCancelled else { return }
-        BuiltTrips.shared.add(t)
+        // Free, there's one trip, and this is it now.
+        BuiltTrips.shared.add(t, for: old?.id ?? (Pro.shared.active ? nil : BuiltTrips.shared.all.first { $0.country == t.country && $0.last >= today }?.id))
+        TripRules.made(t.country)
         trip = t
         step = .done
     }
@@ -281,6 +328,8 @@ final class TripMaker: ObservableObject {
             s.verdict = mine.values.first { same($0.0, p) }?.1
             s.pricey = p.price.count >= 3 || starred
             s.photo = photo(p)
+            // Planned again with nothing else said: somewhere else, where there is somewhere else.
+            if avoid.contains(p.id) { s.score -= 8 }
             out.append(s)
             // One they'd never go back to isn't counted as a candidate or shown.
             if (s.verdict ?? 5) > 2 { scene.drop(s, city: c) }

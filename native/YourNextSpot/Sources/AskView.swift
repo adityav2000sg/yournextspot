@@ -21,16 +21,14 @@ struct AskView: View {
     @EnvironmentObject private var session: Session
     @StateObject private var talk = AskTalk()
     @ObservedObject private var pro = Pro.shared
-    @ObservedObject private var trips = TripPlans.shared
-    @ObservedObject private var built = BuiltTrips.shared
-    @ObservedObject private var router = AppRouter.shared
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var textSize
     @FocusState private var writing: Bool
     @State private var text = ""
     @State private var typed = 0
     @State private var path = NavigationPath()
-    @State private var planning: String?
+    /// The suitcase is on its way down into the Trips tab.
+    @State private var sinking = false
     @State private var adding = false
     @State private var offering: ProFrom?
     /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
@@ -55,7 +53,7 @@ struct AskView: View {
 
     private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
     /// Nothing is on top of it, so the shape may draw.
-    private var isBare: Bool { isOn && path.isEmpty && planning == nil && !adding && offering == nil && !thanking }
+    private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking }
     private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
 
     var body: some View {
@@ -63,7 +61,6 @@ struct AskView: View {
             page
                 .toolbarVisibility(.hidden, for: .navigationBar)
                 .appDestinations()
-                .navigationDestination(item: $planning) { TripMakeView(sentence: $0) }
         }
         .fullScreenCover(isPresented: $adding) { SearchAddView().chosenAppearance() }
         .alert("Couldn't find it on Maps", isPresented: Binding(get: { unplaced != nil }, set: { if !$0 { unplaced = nil } })) { Button("OK", role: .cancel) {} } message: {
@@ -72,16 +69,12 @@ struct AskView: View {
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
         .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
         .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
-        // What's new, "Plan a food trip".
-        .onChange(of: router.openTrips, initial: true) { _, open in
-            if open { planning = nil; path = NavigationPath(); path.append(Route.trips); router.openTrips = false }
-        }
         .onChange(of: phase) { _, p in
             if p == .background { left = .now }
             // The same visit for as long as ProNudge says so.
             if p == .active { if let l = left, Date.now.timeIntervalSince(l) >= ProTiming.away { limited = false }; left = nil }
         }
-        .onChange(of: isOn && path.isEmpty && planning == nil, initial: true) { _, on in AskPage.shared.isOpen = on }
+        .onChange(of: isOn && path.isEmpty, initial: true) { _, on in AskPage.shared.isOpen = on }
         .onChange(of: talk.turn) { landedAnswer() }
         // Someone else signed in: the last person's question goes with them.
         .onChange(of: session.user?.id) { clear() }
@@ -101,7 +94,7 @@ struct AskView: View {
             ZStack(alignment: .top) {
                 AskShapeView.ground.ignoresSafeArea()
                 // On top of nothing, so its own height never pushes the field down: with the keyboard up it's taller than the page.
-                Color.clear.overlay(alignment: .top) { shape(g.size.width, g.frame(in: .global).minY) }
+                Color.clear.overlay(alignment: .top) { shape(g.size, g.frame(in: .global).minY) }
                 VStack(alignment: .leading, spacing: 0) {
                     header.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { top = $0 }
                     Spacer(minLength: 0)
@@ -114,13 +107,13 @@ struct AskView: View {
                                 ScrollView { words }.scrollBounceBehavior(.basedOnSize)
                             }
                         }
-                        comingTrip
                         followUps
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
                     field
                 }
                 .readableColumn()
+                .opacity(sinking ? 0 : 1)
             }
         }
         .environment(\.colorScheme, .dark)
@@ -172,8 +165,8 @@ struct AskView: View {
     }
     private var isPhoto: Bool { if case .photo = pose { true } else { false } }
 
-    private func shape(_ width: CGFloat, _ origin: CGFloat) -> some View {
-        let w = min(width, 520), size = CGSize(width: w, height: w * CGFloat(AskMotion.height / AskMotion.width)), u = AskShapeView.unit(size)
+    private func shape(_ page: CGSize, _ origin: CGFloat) -> some View {
+        let width = page.width, w = min(width, 520), size = CGSize(width: w, height: w * CGFloat(AskMotion.height / AskMotion.width)), u = AskShapeView.unit(size)
         // It takes the room the words leave it, and gets smaller before a word does.
         let room = max(0, bottom - top), k = min(1, room / ((isPhoto ? 318 : 330) * u))
         let middle = AskShapeView.frame(of: pose, in: size).map { $0.midY - size.height / 2 } ?? 0
@@ -200,6 +193,10 @@ struct AskView: View {
         .frame(width: width, alignment: .center)
         .animation(still ? nil : Weight.settle, value: there)
         .animation(still ? nil : Weight.settle, value: k)
+        // Down into the Trips tab, the middle one, getting smaller as it goes. A wide window's tabs aren't down there: it fades.
+        .scaleEffect(sinking && !still && width < 600 ? 0.1 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
+        .offset(y: sinking && !still && width < 600 ? page.height + 20 - (there + middle * k + size.height / 2) : 0)
+        .opacity(sinking && (still || width >= 600) ? 0 : 1)
         .task(id: pictureKey) { await bringUp() }
     }
 
@@ -363,43 +360,10 @@ struct AskView: View {
         }
     }
 
-    /// At rest with nothing typed: the one moment trips are offered.
-    private var offersTrips: Bool { if case .resting = talk.stage { !writing && text.isEmpty } else { false } }
-    /// The next trip Chili built, until the day it ends.
-    private var nextTrip: BuiltTrip? {
-        let today = TripDay(.now, .current)
-        return built.all.filter { $0.last >= today }.min { $0.first < $1.first }
-    }
-
-    @ViewBuilder private var comingTrip: some View {
-        if offersTrips, let t = nextTrip {
-            Button { path.append(Route.built(t.id)) } label: {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(t.title).font(Typo.headline).foregroundStyle(Ember.ink)
-                        Text("\(t.first.short) – \(t.last.short)").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    }
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true)
-                }
-                .padding(.vertical, 12).contentShape(Rectangle())
-            }
-            .buttonStyle(RowStyle()).accessibilityIdentifier("ask.trip")
-            .padding(.horizontal, Theme.margin)
-            .transition(.opacity)
-        }
-    }
-
     @ViewBuilder private var followUps: some View {
-        if !more.isEmpty || offersTrips {
+        if !more.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 24) {
-                    // Not a question: it opens the page where you say where and when, and where your trips are kept.
-                    if offersTrips {
-                        Button { path.append(Route.trips) } label: { Text("Plan a food trip").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink).fixedSize().frame(minHeight: 44) }
-                            .buttonStyle(.pressable).accessibilityIdentifier("ask.trips")
-                    }
                     ForEach(Array(more.enumerated()), id: \.element) { i, q in
                         Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
                             .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
@@ -455,6 +419,31 @@ struct AskView: View {
         if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
         let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
+        if case .plan(let q)? = r.action?.0 { handOverSoon(q) }
+    }
+
+    /// The suitcase falls into the Trips tab, and Trips opens out of it with the trip already on its way.
+    private func handOver(_ q: String) {
+        guard !sinking else { return }
+        let turn = talk.turn
+        withAnimation(still ? Weight.fade : .timingCurve(0.6, 0, 0.9, 0.5, duration: 0.55)) { sinking = true }
+        Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            guard talk.turn == turn, isOn else { sinking = false; return }
+            TripDesk.shared.take(q)
+            // Behind the other tab: at rest again for when they come back.
+            try? await Task.sleep(for: .seconds(0.7))
+            clear(); sinking = false
+        }
+    }
+    /// Asked for plainly, so it isn't asked twice: a moment to read the words, and it goes. The button goes sooner.
+    private func handOverSoon(_ q: String) {
+        let turn = talk.turn
+        Task {
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 4 : 1.9))
+            guard talk.turn == turn, isBare, !writing, text.isEmpty, phase == .active, reply != nil else { return }
+            handOver(q)
+        }
     }
 
     /// Reads what an offer needs while they're on the place's page, so on the way back it's there at once or not at all.
@@ -497,9 +486,7 @@ struct AskView: View {
             openedPlace()
         case .addPlace: adding = true
         case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
-        case .plan(let q):
-            // One trip is free, as everywhere else.
-            if !pro.active, !(trips.plans.isEmpty && built.all.isEmpty) { offering = .trip } else { planning = q }
+        case .plan(let q): handOver(q)
         }
     }
 }

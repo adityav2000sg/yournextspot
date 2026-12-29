@@ -115070,31 +115070,31 @@
         }
       }
     },
-    "For the first 100 people to bring three. %lld left.": {
+    "Friends who are new to Chili count. While it lasts.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para las primeras 100 personas que traigan a tres. Quedan %lld."
+            "value": "Cuentan los amigos nuevos en Chili. Hasta agotarse."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para as primeiras 100 pessoas que trouxerem três. Restam %lld."
+            "value": "Valem amigos novos no Chili. Enquanto durar."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para as primeiras 100 pessoas que trouxerem três. Restam %lld."
+            "value": "Contam os amigos novos no Chili. Enquanto durar."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dla pierwszych 100 osób, które przyprowadzą troje. Zostało: %lld."
+            "value": "Liczą się osoby nowe w Chili. Do wyczerpania puli."
           }
         }
       }

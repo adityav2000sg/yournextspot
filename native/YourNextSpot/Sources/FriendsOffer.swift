@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - 25% off the first year of Pro for bringing three new friends
 //
-// The server says whether it's on, how many have joined and how many of its hundred places are left, and once it's earned
+// The server says whether it's on, how many have joined and whether there's still a place (how many is ours to know: Boss, never say it), and once it's earned
 // gives a link of one's own to Apple's sheet, which shows the exact price. Chili can't know that price in every country, so it
 // never writes one. A day it's shown is a day without a rating request (ProNudge): the two must never look like a trade.
 // See it: -demo -friendsOffer 2 (joined so far), or 3 for earned.
@@ -32,9 +32,9 @@ final class FriendsOffer: ObservableObject {
     /// Theirs to use: Apple's sheet, at the lower price.
     var redeem: URL? { Pro.shared.active || state?.live != true ? nil : state?.redeemUrl.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } }
     /// Still on the way: how many of how many, while there's a place left.
-    var underway: (joined: Int, need: Int, left: Int)? {
+    var underway: (joined: Int, need: Int)? {
         guard !Pro.shared.active, let s = state, s.live, redeem == nil, let need = s.need, let joined = s.joined, let left = s.left, left > 0, joined < need else { return nil }
-        return (joined, need, left)
+        return (joined, need)
     }
 }
 
@@ -71,7 +71,7 @@ struct FriendsOfferRow: View {
                 .buttonStyle(.row).accessibilityIdentifier("friendsOffer.earned")
             } else if let o = offer.underway {
                 row(String(localized: "\(o.need - o.joined) more friends and your first year of Pro is 25% off."),
-                    String(localized: "For the first 100 people to bring three. \(o.left) left."), o.joined, o.need)
+                    String(localized: "Friends who are new to Chili count. While it lasts."), o.joined, o.need)
                     .accessibilityElement(children: .combine).accessibilityIdentifier("friendsOffer.underway")
             }
         }

@@ -30,16 +30,18 @@ struct MomentView: View {
     /// The last photo you picked couldn't be opened or saved.
     @State private var failed = false
     @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
-    /// The screen's height above the buttons, everything on it, and the picture as it stands: all measured.
+    /// The screen's height above the buttons, and the three parts around the picture: the words above it, what's written
+    /// under it on the card, and the numbers. Measured apart from the picture, so its own height never feeds back into them.
     @State private var room: CGFloat = 0
-    @State private var full: CGFloat = 0
-    @State private var art: CGFloat = 0
+    @State private var head: CGFloat = 0
+    @State private var note: CGFloat = 0
+    @State private var tail: CGFloat = 0
     /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
     /// keeps the usual height and scrolls.
     /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
-        guard room > 0, art > 0, full > art else { return artBase }
-        let spare = (room - (full - art)).rounded()
+        guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
+        let spare = (room - head - note - tail - 40).rounded(.down)   // 40: 8 over the words, 16 over the card, 8 each side of the picture
         return spare >= artBase ? min(340, spare) : spare >= artBase * 0.78 ? spare : artBase
     }
 
@@ -60,6 +62,7 @@ struct MomentView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
                 top
                 Group {
                     PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .title : .large).accessibilityAddTraits(.isHeader)
@@ -67,23 +70,26 @@ struct MomentView: View {
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                 }
                 .opacity(stage >= .words ? 1 : 0)
-                .padding(.top, 0)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
                 // Solid from its first frame: it comes up from below the screen, never through a fade.
                 card.padding(.top, 16)
                     // Moves as one piece: nothing inside it lags behind on the way up.
                     .geometryGroup()
                     .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
+                VStack(alignment: .leading, spacing: 0) {
                 numbers.padding(.top, 20)
                     .opacity(stage >= .numbers ? 1 : 0)
                 // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
                 if result.firstTime {
                     YearGoalMoment(visit: visit, go: stage >= .done).padding(.top, 20).opacity(stage >= .numbers ? 1 : 0)
                 }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tail = $0 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
             .readableColumn()
         }
         .onScrollGeometryChange(for: CGFloat.self) { ($0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom).rounded() } action: { _, h in room = h }
@@ -160,7 +166,6 @@ struct MomentView: View {
         VStack(alignment: .leading, spacing: 0) {
             SpotHero(place: place, detail: place.kindLine, own: ownPhoto, step: ownStep, clearing: 88)
                 .frame(height: artHeight)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { art = $0 }
                 .clipShape(Corner.shape(Corner.hero - 8))
                 .padding(8)
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(place.name). \(place.kindLine)")
@@ -177,6 +182,7 @@ struct MomentView: View {
                 }
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { note = $0 }
         }
         .foregroundStyle(Ember.ink)
         .background(Ember.paper)

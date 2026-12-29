@@ -67,13 +67,22 @@ test("the guide over the real route: friends first, private visits never, two st
     for (const s of [s1, s2, hidden]) await log(s, "Two Place", 5);
     for (const s of [s1, s2, s3]) await log(s, "Bad Place", 5);
     await log(me, "Bad Place", 1);
+    // The last verdict is the one that counts: Maya has gone off one, and won over by the other. So have you, on your own.
+    const before = { visitDate: new Date(Date.now() - 90 * 86_400_000) };
+    await log(maya, "Gone Off Place", 1);
+    await log(maya, "Gone Off Place", 5, before);
+    await log(maya, "Won Over Place", 5);
+    await log(maya, "Won Over Place", 1, before);
+    await log(me, "Won Over Place", 4);
+    await log(me, "Won Over Place", 1, before);
     const get = async (qs: string) => {
       const r = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/native/trip/guide?${qs}`, { headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}` } });
       return { status: r.status, body: (await r.json()) as { crowd: boolean; friendCount: number; dishes: unknown[]; spots: { name: string; dish?: string; votes: { line: string }[] }[] } };
     };
     const { status, body } = await get(new URLSearchParams({ city, country: "PT" }).toString());
     assert.equal(status, 200);
-    assert.deepEqual(body.spots.map((s) => [s.name, s.votes[0].line]), [["Friend Place", "Maya is obsessed with it"], ["Three Place", "Loved by 3 people on Chili"]]);
+    assert.ok(!body.spots.some((x) => x.name === "Gone Off Place"), "a friend has gone off it since");
+    assert.deepEqual(body.spots.map((s) => [s.name, s.votes[0].line]), [["Friend Place", "Maya is obsessed with it"], ["Won Over Place", "Maya is obsessed with it"], ["Three Place", "Loved by 3 people on Chili"]]);
     assert.equal(body.crowd, false);
     assert.equal(body.friendCount, 1);
     assert.equal((await get("")).status, 400);

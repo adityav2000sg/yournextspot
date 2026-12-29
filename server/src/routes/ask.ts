@@ -12,6 +12,7 @@ import { crowdLine, isChain, junkType, qualityScore } from "../lib/recsEngine.js
 import { blockedIds } from "../lib/social.js";
 import { votesIn } from "../lib/voteText.js";
 import { prisma } from "../prisma.js";
+import { latestFirst, latestPer, stillLoved } from "../lib/friendStats.js";
 import { sealedFor } from "../lib/sealed.js";
 import { sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { MIN_PEERS, googleArea } from "./recs.js";
@@ -78,13 +79,16 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
     const here = near
       ? { lat: { gte: near.lat - dLat, lte: near.lat + dLat }, lng: { gte: near.lng - dLng, lte: near.lng + dLng } }
       : { city: { equals: city, mode: "insensitive" as const }, ...(country ? { OR: [{ country: { equals: country, mode: "insensitive" as const } }, { country: null }] } : {}) };
-    const [mine, theirs] = await Promise.all([
-      prisma.visitEntry.findMany({ where: { userId, ...here }, select: { customName: true, verdict: true }, take: 3000 }),
+    const [visits, everyone] = await Promise.all([
+      prisma.visitEntry.findMany({ where: { userId, ...here }, select: { customName: true, city: true, verdict: true }, orderBy: latestFirst, take: 3000 }),
       prisma.visitEntry.findMany({
-        where: { userId: { notIn: [userId, ...blocked] }, verdict: { gte: 4 }, justMe: false, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
-        select: { ...visitSelect, answers: true, favoriteItem: true }, orderBy: { visitDate: "desc" }, take: 4000,
+        where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
+        select: { ...visitSelect, answers: true, favoriteItem: true }, orderBy: latestFirst, take: 8000,
       }),
     ]);
+    // Your last word on each place (a visit you never rated doesn't count as one), and the places people still love.
+    const mine = latestPer([...visits.filter((v) => v.verdict !== null), ...visits.filter((v) => v.verdict === null)], (v) => brandKey(v.customName ?? ""));
+    const theirs = stillLoved(everyone);
 
     const inputs: PlanInput[] = [];
     const groups = new PlaceIndex<{ who: string; verdict: number; had: boolean }>();
@@ -103,7 +107,7 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
         const lead = had ?? pals[0], more = pals.length - 1;
         const line = had && f.dishes.length ? `${first(lead)} had the ${want!.label} and loved it`
           : more ? `${first(lead)} and ${more} more friend${more > 1 ? "s" : ""} loved it`
-          : ok.some((i) => i.who === lead && i.verdict >= 5) ? `${first(lead)} is obsessed with it` : `${first(lead)} would go back`;
+          : ok.find((i) => i.who === lead)!.verdict >= 5 ? `${first(lead)} is obsessed with it` : `${first(lead)} would go back`;
         inputs.push({ name: g.place.name, kind: g.place.experience, place: g.place, vote: { kind: "friend", line }, weight: 8 + Math.min(3, pals.length) + (had ? 3 : 0) });
       }
       // Never fewer than three people, and three who had it when it's about a dish, so nobody's visit can be read off.

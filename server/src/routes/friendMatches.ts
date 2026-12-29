@@ -1,6 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
+import { latestFirst, stillLoved } from "../lib/friendStats.js";
 import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { PlaceIndex, metres, type MatchPlace } from "../lib/placeMatch.js";
@@ -162,7 +163,7 @@ const cityQuery = z.object({
   country: z.string().trim().max(3).optional(),
 });
 
-/** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed". */
+/** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed" the last time they went. */
 export async function cityFavourites(userId: string, city: string, country?: string) {
   const q = { data: { city, country } };
   const friends = await sharingFriends(userId);
@@ -171,26 +172,26 @@ export async function cityFavourites(userId: string, city: string, country?: str
   const visits = await prisma.visitEntry.findMany({
     where: {
       userId: { in: ids },
-      verdict: { gte: 4 },
+      verdict: { not: null },
       justMe: false,
       NOT: sealedFor(userId),
       city: { equals: q.data.city, mode: "insensitive" },
       ...(q.data.country ? { OR: [{ country: { equals: q.data.country, mode: "insensitive" } }, { country: null }] } : {}),
     },
     select: visitSelect,
-    orderBy: { visitDate: "desc" },
-    take: 2000,
+    orderBy: latestFirst,
+    take: 5000,
   });
   const index = new PlaceIndex<{ who: string; verdict: number; at: Date; note: string | null }>();
-  for (const v of visits) {
+  for (const v of stillLoved(visits)) {
     const p = visitPlace(v);
     if (p) index.add(p, { who: v.userId, verdict: v.verdict ?? 4, at: v.visitDate, note: v.note });
   }
   const places = index.groups.map((g) => {
     const byFriend = new Map<string, { who: string; verdict: number; at: Date; note: string | null }>();
     for (const e of g.items) {
-      const cur = byFriend.get(e.who);
-      if (!cur || e.verdict > cur.verdict || (e.verdict === cur.verdict && e.at > cur.at)) byFriend.set(e.who, e);
+      // Latest first, so the first is what they think now.
+      if (!byFriend.has(e.who)) byFriend.set(e.who, e);
     }
     const fs = [...byFriend.values()].sort((a, b) => b.verdict - a.verdict || b.at.getTime() - a.at.getTime());
     const note = fs.find((f) => f.note && f.note.trim().length > 0)?.note?.trim().slice(0, 160) ?? null;

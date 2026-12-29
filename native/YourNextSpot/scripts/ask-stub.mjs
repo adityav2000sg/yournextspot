@@ -5,6 +5,8 @@ import http from "node:http";
 const port = Number(process.argv[2] ?? 8098), server = new URL(process.argv[3] ?? "http://localhost:8099");
 const none = { intent: "memory", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0,
   vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+/** How many questions each account has had read, so a test can see that a no sends nothing. */
+const read = {};
 const year = new Date().getFullYear();
 const answers = {
   "that tiramisu i had": { dishes: ["tiramisu"] },
@@ -30,8 +32,10 @@ const answers = {
 http.createServer((req, res) => {
   const parts = [];
   req.on("data", (d) => parts.push(d)).on("end", () => {
-    const body = Buffer.concat(parts);
+    const body = Buffer.concat(parts), who = req.headers.authorization ?? "";
+    if (req.url === "/api/native/test/read") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ count: read[who] ?? 0 })); }
     if (req.method === "POST" && req.url === "/api/native/ask/understand") {
+      read[who] = (read[who] ?? 0) + 1;
       let q = {}; try { q = JSON.parse(body.toString()); } catch {}
       const { keep, ...said } = answers[String(q.question ?? "").toLowerCase()] ?? {};
       const known = Object.keys(said).length > 0;

@@ -413,6 +413,9 @@ struct PrivacyPage: View {
                     Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
                 }
             }
+            #if !APPCLIP
+            if session.user != nil { AskConsentRow() }
+            #endif
             Section {
                 Label(session.user?.photosShown == true
                       ? "Your photos are backed up to your account. Friends can see them on your visits."

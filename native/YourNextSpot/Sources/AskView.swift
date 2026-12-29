@@ -132,6 +132,7 @@ struct AskView: View {
     private var pose: AskPose {
         switch talk.stage {
         case .resting: return text.isEmpty ? .resting : .typing(AskWords.form(text))
+        case .consent: return .resting
         case .looking: return .looking([.pin, AskWords.form(talk.question) ?? .fork])
         case .answered(let r):
             guard locked else { return r.pose }
@@ -176,6 +177,7 @@ struct AskView: View {
     private var spoken: LocalizedStringKey {
         switch talk.stage {
         case .resting: "Ready for a question"
+        case .consent: "Waiting for your answer"
         case .looking: "Looking"
         case .answered: "The answer is below"
         }
@@ -202,6 +204,7 @@ struct AskView: View {
         Group {
             switch talk.stage {
             case .resting: EmptyView()
+            case .consent: AskConsentWords { yes in Task { await talk.consent(yes) } }.modifier(Rise())
             case .looking(let steps): AskSteps(steps: steps).id(steps)
             case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
@@ -315,7 +318,7 @@ struct AskView: View {
     private var more: [String] {
         switch talk.stage {
         case .resting: writing || !text.isEmpty ? [] : AskTalk.starters(store)
-        case .looking: []
+        case .consent, .looking: []
         case .answered(let r): locked ? [] : r.more
         }
     }
@@ -324,9 +327,9 @@ struct AskView: View {
         if !more.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 24) {
-                    ForEach(more, id: \.self) { q in
+                    ForEach(Array(more.enumerated()), id: \.element) { i, q in
                         Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
-                            .buttonStyle(.pressable)
+                            .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
                     }
                 }
                 .padding(.horizontal, Theme.margin)

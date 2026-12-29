@@ -8,6 +8,8 @@ final class AskUITests: XCTestCase {
     private var me: Someone!, priya: Someone!, sam: Someone!
     private var tag = ""
     private var size: [String] = []
+    /// Only the tests about the yes to Claude start without one.
+    private var unasked = false
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -87,6 +89,54 @@ final class AskUITests: XCTestCase {
         diary(); open(); ask("I'm going to Tokyo in March"); found(); sleep(1); shot("a26 a trip"); id("ask.action").tap(); sleep(4); shot("a27 the trip maker")
     }
 
+    // MARK: The yes to Claude
+
+    /// How many of this person's questions were sent to be understood.
+    private func read(_ p: Someone) -> Int {
+        let r = raw("GET", "/test/read", p); XCTAssertEqual(r.0, 200, "These need scripts/ask-stub.mjs in front of the server")
+        return (r.1 as? [String: Any])?["count"] as? Int ?? -1
+    }
+    /// Nothing goes before the yes, then the question already typed carries on, and it's never asked again.
+    func testAYesCarriesOnWithTheQuestion() {
+        unasked = true; diary(); open(); ask("That tiramisu I had")
+        XCTAssertTrue(id("ask.consent").waitForExistence(timeout: 6)); sleep(1); shot("c1 before the first question")
+        XCTAssertTrue(has("Claude, an AI made by Anthropic")); XCTAssertTrue(id("ask.consent.policy").exists); XCTAssertEqual(id("ask.question").label, "That tiramisu I had")
+        XCTAssertGreaterThanOrEqual(id("ask.consent.no").frame.height, 43.5); XCTAssertGreaterThanOrEqual(id("ask.consent.yes").frame.height, 51.5)
+        XCTAssertEqual(read(me), 0, "Something was sent before the yes")
+        id("ask.consent.yes").tap(); found(); XCTAssertTrue(has("Cicheti")); XCTAssertEqual(read(me), 1)
+        ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.consent").exists); XCTAssertEqual(read(me), 2)
+        app.terminate(); open(); ask("Odette"); found(); XCTAssertFalse(id("ask.consent").exists, "Asked again after opening the app again")
+    }
+    func testANoSendsNothingAndStillAnswers() {
+        unasked = true; diary(); open(); ask("Where did I have hummus")
+        XCTAssertTrue(id("ask.consent.no").waitForExistence(timeout: 6)); id("ask.consent.no").tap(); found(); XCTAssertTrue(has("Al Safadi")); shot("c2 after a no")
+        ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.consent").exists, "A no was asked about again"); XCTAssertTrue(has("Claude has to read your question for that.")); shot("c3 a count after a no")
+        // The chips under the first screen obey it too.
+        id("ask.new").tap(); XCTAssertTrue(id("ask.title").waitForExistence(timeout: 4)); let chip = id("ask.more.0"); XCTAssertTrue(chip.waitForExistence(timeout: 5)); chip.tap(); found(for: 40)
+        XCTAssertFalse(id("ask.consent").exists)
+        app.terminate(); open(); ask("Where did I have hummus"); found(); XCTAssertFalse(id("ask.consent").exists); XCTAssertEqual(read(me), 0, "Sent after a no")
+    }
+    func testTheSwitchTurnsItOffAgain() {
+        unasked = true; diary(); open(); ask("That tiramisu I had"); XCTAssertTrue(id("ask.consent.yes").waitForExistence(timeout: 6)); id("ask.consent.yes").tap(); found(); XCTAssertEqual(read(me), 1)
+        flip(from: "1", to: "0"); open(); ask("Where did I have hummus"); found(); XCTAssertTrue(has("Al Safadi")); XCTAssertEqual(read(me), 1, "Sent after it was switched off")
+        flip(from: "0", to: "1"); open(); ask("That tiramisu I had"); found(); XCTAssertEqual(read(me), 2)
+    }
+    func testSomeoneElseIsAskedForThemselves() {
+        unasked = true; diary(); open(); ask("That tiramisu I had"); XCTAssertTrue(id("ask.consent.yes").waitForExistence(timeout: 6)); id("ask.consent.yes").tap(); found()
+        app.terminate(); let first = me!; me = signIn("Uma " + tag); open(); ask("That tiramisu I had")
+        XCTAssertTrue(id("ask.consent").waitForExistence(timeout: 6), "One person's yes counted for another"); XCTAssertEqual(read(me), 0)
+        app.terminate(); me = first; open(); ask("Odette"); found(); XCTAssertFalse(id("ask.consent").exists, "The first person's yes was lost")
+    }
+    /// Profile, Privacy, the one switch, and the app closed again.
+    private func flip(from a: String, to b: String) {
+        app.terminate(); launch(["-profile"], tab: "home"); let page = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Privacy'")).firstMatch
+        for _ in 0..<6 where !(page.waitForExistence(timeout: 6) && page.isHittable) { app.swipeUp(velocity: .slow) }
+        page.tap(); let s = app.switches["askClaude"].firstMatch
+        for _ in 0..<8 where !(s.waitForExistence(timeout: 2) && s.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(s.value as? String, a); shot("c4 the switch at \(a)")
+        s.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); sleep(1); XCTAssertEqual(s.value as? String, b); app.terminate()
+    }
+
     // MARK: What it won't do
 
     func testWhatItWontAnswer() {
@@ -156,8 +206,8 @@ final class AskUITests: XCTestCase {
 
     // MARK: Steps
 
-    private func launch(_ more: [String]) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", "ask"] + size + more
+    private func launch(_ more: [String], tab: String = "ask") {
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size + more
         app.launch()
     }
     private func open(_ more: [String] = []) { launch(more); XCTAssertTrue(id("ask.field").waitForExistence(timeout: 40), "Ask never opened"); sleep(3) }

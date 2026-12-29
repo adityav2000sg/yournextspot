@@ -53,7 +53,8 @@ struct AskReply {
 
 @MainActor
 final class AskTalk: ObservableObject {
-    enum Stage { case resting, looking([String]), answered(AskReply) }
+    /// `consent`: a first question is waiting for a yes or a no to Claude reading it.
+    enum Stage { case resting, consent, looking([String]), answered(AskReply) }
     @Published private(set) var stage = Stage.resting
     @Published private(set) var question = ""
     /// Goes up when an answer lands.
@@ -72,6 +73,8 @@ final class AskTalk: ObservableObject {
         run += 1
         let me = run, store = Store.shared, started = Date.now
         question = q
+        // Offline there's nothing to send, so nothing to ask about yet.
+        if AskConsent.shared.said == nil, Self.canSend { stage = .consent; return }
         stage = .looking([String(localized: "Reading that")])
         let understood = await Self.understand(q, last)
         guard me == run else { return }
@@ -90,6 +93,13 @@ final class AskTalk: ObservableObject {
         last = understood; asked = f
         stage = .answered(reply)
         turn += 1
+    }
+
+    /// Their yes or no, kept, and straight on with the question they had already typed.
+    func consent(_ yes: Bool) async {
+        AskConsent.shared.say(yes)
+        guard case .consent = stage else { return }
+        await ask(question)
     }
 
     /// "Try Salzburg": the same question, asked of the nearest city with votes. Nothing to understand again.
@@ -126,10 +136,12 @@ final class AskTalk: ObservableObject {
         turn += 1
     }
 
+    private static var canSend: Bool { API.token != nil && Session.shared.user != nil && Connectivity.shared.online }
     private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters? }
     /// Nil when the server can't say: offline, slow, or out of allowance. The phone then reads the words itself.
+    /// Without their yes to Claude it always is nil: this is the only place a question leaves the phone to be understood.
     private static func understand(_ q: String, _ previous: AskFilters?) async -> AskFilters? {
-        guard API.token != nil, Connectivity.shared.online else { return nil }
+        guard AskConsent.shared.isYes, canSend else { return nil }
         struct Out: Decodable { let filters: AskFilters? }
         let out: Out? = try? await API.call("POST", "/ask/understand", body: Understand(question: q, today: Visit.dayKey(.now), previous: previous), timeout: 4)
         return out?.filters
@@ -183,7 +195,7 @@ final class AskTalk: ObservableObject {
         }
         // A count can't be guessed from loose words.
         if guessed, f.intent == .count {
-            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [String(localized: "Ask me again when you have a signal.")])
+            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [AskConsent.shared.said == false ? String(localized: "Claude has to read your question for that. You can let it in Profile, under Privacy.") : String(localized: "Ask me again when you have a signal.")])
         }
         switch diary.answer(f, question: q) {
         case .nothingLogged:

@@ -23,12 +23,13 @@ final class FriendBubblesUITests: XCTestCase {
         launch(["-tab", "ask"])
         let field = app.textFields["ask.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap()
-        app.typeText("The bar with K")
+        app.typeText("The bar with "); sleep(2); shot("ask-no-row")
+        app.typeText("K")
         XCTAssertTrue(bubbles.firstMatch.waitForExistence(timeout: 8), "Nobody offered")
         XCTAssertEqual(bubbles.count, 10); sleep(1); shot("ask-k")
         XCTAssertLessThan(bubbles.firstMatch.frame.maxY, field.frame.minY + 1, "The names cover the field")
         let last = bubbles.element(boundBy: 9)
-        for _ in 0..<8 where !(last.isHittable && last.frame.maxX <= app.frame.width) { app.scrollViews.containing(.button, identifier: "friend.bubble").firstMatch.swipeLeft() }
+        for _ in 0..<8 where !(last.frame.maxX <= app.frame.width && last.isHittable) { app.scrollViews.containing(.button, identifier: "friend.bubble").firstMatch.swipeLeft() }
         XCTAssertTrue(last.isHittable, "The row doesn't slide"); shot("ask-k-end")
         last.tap()
         XCTAssertEqual(field.value as? String, "The bar with Kofi Mensah ")

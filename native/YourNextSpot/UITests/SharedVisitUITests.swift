@@ -588,6 +588,28 @@ final class SharedVisitUITests: XCTestCase {
         noReveal("a second time")
     }
 
+    /// Ana has split the bill already. Ben says yes and opens the full form: it's on her split, not on nothing, and saving
+    /// leaves it as it is.
+    func testTheFormAfterYesOpensOnTheirSplit() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": [String](), "bill": ["currency": "S$", "total": 180, "mode": "amount",
+            "parts": [["userId": ana.id, "value": 110], ["userId": ben.id, "value": 70]] as [[String: Any]]] as [String: Any]])
+        open(as: ben)
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
+        reach(app.buttons.matching(identifier: "Add photos, dishes and the bill")).tapWhenReady()
+        find(app.textFields["share.You"])
+        XCTAssertEqual(share("You"), "70.00"); XCTAssertEqual(share(ana.name), "110.00")
+        XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 180)
+        shot("the form after yes, on Ana's split")
+        pickVerdict()
+        reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
+        until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
+        sleep(3)
+        XCTAssertEqual(savedShares(ana).sorted(), [70, 110])
+        XCTAssertEqual((visits(ben).first?["answers"] as? [String: Any])?["cost"] as? String, "S$70")
+    }
+
     /// Nobody else's rating to turn over: Ana deletes hers while Ben has the question open. His is saved and nothing comes up.
     func testNoRevealWhenNobodyElseHasRated() {
         let key = log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])

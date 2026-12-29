@@ -33,6 +33,16 @@ Numbers in a column are tabular and right-aligned in a fixed column.
 Lines between rows start exactly where the row's words start (`.words()` on the words, `.lineBelow()` on the row), or at the row's own left
 edge. Never at a number typed in by hand.
 
+## Controls
+
+- Separate rows of pills or controls sit 16 apart (12 on a phone under 700 pt tall). Pills in one row: 8 apart, 16 inside when there's room.
+- A search bar is 52 high; the main button 52.
+- A small button never sits alone under text: beside it at the right, or full width underneath.
+- A row of numbers is centred in equal columns that match the card above it.
+- A big number beside words is exactly as tall as the words (`BlockNumber`).
+- A picture or logo above text that can grow measures where the text starts, and stays clear of it.
+- A line between rows starts where the words start.
+
 ## Colour
 
 - Flat chili (`Ember.yes`) for the main action and for special moments. No gradient bands, no gradient-filled numbers or words, no glow.

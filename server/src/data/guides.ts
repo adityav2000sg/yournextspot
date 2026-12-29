@@ -191,7 +191,7 @@ export const GUIDE_LISTS: GuideList[] = [
     url: "https://www.finedininglovers.com/explore/articles/50-best-restaurants-2026-full-list",
     line: ranked("the World's 50 Best Restaurants 2026"),
     rows: `1|Asador Etxebarri|Atxondo
-2|Gaggan|Bangkok
+2|Gaggan Anand/Gaggan|Bangkok
 3|Alchemist|Copenhagen
 4|Quintonil|Mexico City
 5|Wing|Hong Kong
@@ -247,7 +247,7 @@ export const GUIDE_LISTS: GuideList[] = [
     line: ranked("Asia's 50 Best Restaurants 2026"),
     rows: `1|The Chairman|Hong Kong
 2|Wing|Hong Kong
-3|Gaggan|Bangkok
+3|Gaggan Anand/Gaggan|Bangkok
 4|Mingles|Seoul
 5|Nusara|Bangkok
 6|Meet the Bund|Shanghai
@@ -2848,7 +2848,7 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Wana Yook|Bangkok
 1|NAWA|Bangkok
 1|GOAT|Bangkok
-1|Gaggan|Bangkok
+1|Gaggan Anand/Gaggan|Bangkok
 1|Haoma|Bangkok
 1|Signature|Bangkok
 1|Liana|Bangkok
@@ -3113,7 +3113,7 @@ export const GUIDE_LISTS: GuideList[] = [
     rows: `3|Miyamasou/Miyamaso|Kyoto
 3|Kashiwaya Osaka Senriyama|Osaka
 2|Doppo|Kyoto
-2|Tokuha Motonari|Kyoto
+2|Tokuhamotonari/Tokuha Motonari|Kyoto
 2|Higashiyama Yoshihisa|Kyoto
 2|Muromachi Yui|Kyoto
 2|Kodaiji Wakuden|Kyoto
@@ -3402,7 +3402,7 @@ export const GUIDE_LISTS: GuideList[] = [
     id: "bib-jp-kansai-2026", kind: "restaurant", label: "the MICHELIN Guide Kyoto & Osaka 2026 Bib Gourmands", year: 2026, weight: 2,
     url: "https://guide.michelin.com/en/jp/kyoto-region/kyoto/restaurants/bib-gourmand",
     line: () => "Bib Gourmand, MICHELIN Guide Kyoto & Osaka 2026",
-    rows: `|Kombu to Men Kiichi|Kyoto
+    rows: `|Kiichi/Kombu to Men Kiichi|Kyoto
 |Teuchisoba Kanei|Kyoto
 |Itsutsu|Kyoto
 |Ikkon Uehara|Kyoto

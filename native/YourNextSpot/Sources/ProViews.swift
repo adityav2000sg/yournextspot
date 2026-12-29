@@ -68,7 +68,7 @@ struct ChiliProView: View {
     @State private var canRemind = false
     @State private var problem: String?
 
-    /// An iPhone SE: no cards at the top, so all four perks fit above the price.
+    /// An iPhone SE: everything a little closer together, so it all fits.
     private var short: Bool { UIScreen.main.bounds.height < 700 }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
@@ -95,7 +95,7 @@ struct ChiliProView: View {
         .sameInBothModes()
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(busy)
-        .task { if step == .offer { ProNudge.shared.priceShown(); ProSeen.count(.seen, from: from) } }
+        .task { if step == .offer { ProNudge.shared.priceShown(); if from != .open { ProSeen.count(.seen, from: from) } } }
         .task { canRemind = await Pro.canRemind(); if pro.plans.isEmpty { await pro.loadPlans() } }
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
@@ -132,68 +132,34 @@ struct ChiliProView: View {
     private var offer: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if !short { stack }
-                VStack(alignment: .leading, spacing: 8) {
-                    (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.ember))
-                        .typo(.large).accessibilityAddTraits(.isHeader)
-                        // Beside the close button when there's nothing above it.
-                        .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0)
-                    Text("Your log, map and friends are always free.").font(.system(.body)).foregroundStyle(Ember.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
+                Text("Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    // Beside the close button on a small iPhone, under it on the rest.
+                    .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : 64)
+                VStack(alignment: .leading, spacing: short ? 6 : 12) {
+                    perk(String(localized: "Trips that plan themselves"))
+                    perk(String(localized: "Ask Chili anything, any time"))
+                    perk(String(localized: "As many picks as you like"))
+                    perk(String(localized: "Your own guide, metal cards, new icons"))
                 }
-                // Level with the close button.
-                .padding(.top, short ? 8 : 4)
-                VStack(spacing: 0) {
-                    perk("airplane", String(localized: "Trips that plan themselves, as many as you like"))
-                    perk("drop", String(localized: "Ask Chili anything, as often as you like"))
-                    perk("book", String(localized: "Your guide in your name, for every city"))
-                    perk("dice", String(localized: "Unlimited picks, every card finish, six more icons"), last: true)
-                }
-                .padding(.top, 12)
+                .padding(.top, short ? 12 : 20)
                 if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
             }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 24)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 16)
             .readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
         // The prices and the button are always in view, pinned under the page, except at the largest text sizes, where it would cover it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !size.isAccessibilitySize {
-                VStack(spacing: short ? 12 : 16) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
+                VStack(spacing: short ? 12 : 20) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
         }
     }
 
-    /// Four finishes, one behind the other as in Wallet, the last fading into the page. Not on a small iPhone.
-    private var stack: some View {
-        let keys = ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 40
-        return Color.clear.frame(height: 214)
-            .overlay(alignment: .top) {
-                ZStack(alignment: .top) {
-                    ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
-                        FinishPlate(key: k).shadow(color: .black.opacity(0.45), radius: 10, y: -4).offset(y: step * CGFloat(i))
-                    }
-                }
-                // As tall as its width asks, past the bottom of the frame, where the mask fades it out.
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
-                             startPoint: .top, endPoint: .bottom))
-        .padding(.top, 48)
-        .padding(.bottom, -8)
-        .accessibilityHidden(true)
-    }
-
-    private func perk(_ icon: String, _ text: String, last: Bool = false) -> some View {
-        VStack(spacing: 0) {
-            Hairline()
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.kicker).frame(width: 24).accessibilityHidden(true)
-                Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, short ? 4 : 8)
-            if last { Hairline() }
+    private func perk(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Circle().fill(Ember.ember).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }.accessibilityHidden(true)
+            Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -214,29 +180,43 @@ struct ChiliProView: View {
         } else {
             let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
             VStack(spacing: 12) {
-                let terms = pro.plans.filter { !$0.lifetime }
-                if !terms.isEmpty { row { ForEach(terms) { tile($0) } }.fixedSize(horizontal: false, vertical: true) }
-                if let l = pro.plans.first(where: \.lifetime) { once(l) }
+                if let y = pro.plans.first(where: \.yearly) { year(y) }
+                let others = pro.plans.filter { !$0.yearly }
+                if !others.isEmpty { row { ForEach(others) { tile($0) } }.fixedSize(horizontal: false, vertical: true) }
             }
             .sensoryFeedback(.selection, trigger: picked)
         }
     }
 
-    private func tile(_ p: Pro.Plan) -> some View {
+    /// The one to have: in the card's metal, and big.
+    private func year(_ p: Pro.Plan) -> some View {
         let on = p.id == plan?.id
         let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
+        let note = [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? String(localized: "First week free.") : nil].compactMap { $0 }.joined(separator: " ")
         return Button { picked = p.id } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(p.yearly ? "Yearly" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
-                Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                if let s = p.saves { Text("Save \(s)%").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
-                else if let m = p.aMonth { Text("\(m) a month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
-                else { Text("every month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    Text("Yearly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
+                    Spacer(minLength: 8)
+                    if let s = p.saves {
+                        Text("Save \(s)%").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
+                    }
+                }
+                Text(p.price).font(Typo.display(short ? 40 : 50)).tracking(-2).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 6)
+                if !note.isEmpty { Text(note).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.9)).padding(.top, 2).fixedSize(horizontal: false, vertical: true) }
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(shape.fill(Ember.ink.opacity(on ? 0.08 : 0.045)))
-            .overlay(shape.strokeBorder(on ? Ember.ember : Ember.line, lineWidth: on ? 2 : 1))
+            .padding(.horizontal, 20).padding(.vertical, short ? 12 : 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                GeometryReader { g in
+                    let w = g.size.width * 2.3
+                    Image("Card-street-pro").resizable().interpolation(.high).frame(width: w, height: w / MetalCard.ratio).offset(x: -0.18 * w, y: -0.27 * w)
+                        .frame(width: g.size.width, height: g.size.height, alignment: .topLeading).clipped()
+                        .overlay(LinearGradient(colors: [Ember.c(0x140305).opacity(0.75), Ember.c(0x140305).opacity(0.15)], startPoint: .leading, endPoint: .trailing))
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(on ? Ember.c(0xFFF3E8) : Ember.line, lineWidth: on ? 2.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.pressable)
@@ -245,20 +225,19 @@ struct ChiliProView: View {
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Paid once: a slim row under the two that renew, so it's there without competing.
-    private func once(_ p: Pro.Plan) -> some View {
+    private func tile(_ p: Pro.Plan) -> some View {
         let on = p.id == plan?.id
         let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
-        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         return Button { picked = p.id } label: {
-            row {
-                Text("Once, for good").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(p.price).typo(.group).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: short ? 0 : 3) {
+                Text(p.lifetime ? "For good" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
+                Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(p.lifetime ? "once, never again" : "every month").font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 16).padding(.vertical, short ? 8 : 12).frame(minHeight: 44)
-            .background(shape.fill(Ember.ink.opacity(on ? 0.08 : 0.045)))
-            .overlay(shape.strokeBorder(on ? Ember.ember : Ember.line, lineWidth: on ? 2 : 1))
+            .padding(.horizontal, 16).padding(.vertical, short ? 10 : 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(shape.fill(Ember.ink.opacity(0.055)))
+            .overlay(shape.strokeBorder(on ? Ember.c(0xFFF3E8) : Ember.line, lineWidth: on ? 2.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.pressable)
@@ -273,8 +252,8 @@ struct ChiliProView: View {
                 Text("Asked. Pro turns on by itself once they say yes.").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 52)
             } else if let plan {
-                EmberButton(title: plan.trial ? String(localized: "Try a week free") : String(localized: "Get Chili Pro")) { Task { await buy(plan) } }
-                    .disabled(busy)
+                EmberButton(title: word(plan), height: short ? 52 : 56) { Task { await buy(plan) } }
+                    .disabled(busy).accessibilityIdentifier("pro.buy")
                 Text(terms(plan)).font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -291,14 +270,17 @@ struct ChiliProView: View {
     /// Apple's standard licence.
     static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
+    /// The button says what the chosen plan does.
+    private func word(_ p: Pro.Plan) -> String {
+        p.trial ? String(localized: "Try a week free") : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Give me the year") : String(localized: "Start for \(p.price)")
+    }
     private func terms(_ p: Pro.Plan) -> String {
         if p.trial {
-            let line = String(localized: "Free for a week, then \(p.price) a year. Leave any time in your iPhone's Settings.")
-            return canRemind ? line + " " + String(localized: "We'll remind you two days before.") : line
+            let until = (Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now).formatted(.dateTime.day().month(.wide))
+            return String(localized: "Free until \(until), then \(p.price) a year.") + " " + (canRemind ? String(localized: "We'll remind you before then.") : String(localized: "Change your mind any time."))
         }
         if p.lifetime { return String(localized: "\(p.price) once. It never renews.") }
-        return p.yearly ? String(localized: "\(p.price) a year until you leave, any time, in your iPhone's Settings.")
-                        : String(localized: "\(p.price) a month until you leave, any time, in your iPhone's Settings.")
+        return p.yearly ? String(localized: "\(p.price) a year. Change your mind any time.") : String(localized: "\(p.price) a month. Change your mind any time.")
     }
 
     private func buy(_ p: Pro.Plan) async {

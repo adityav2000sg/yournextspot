@@ -6,7 +6,7 @@ import StoreKit
 //
 // One thing each time Chili opens, once there's a page to see and nothing in the way, and never when it was opened for
 // something (a link, an alert, a widget) or What's new just played. Opening: a fresh start, or back after five minutes away.
-//  - the price screen (without Pro) and Apple's own rating request taking turns (ProTiming),
+//  - a picture that sells Pro, then the plans (ProPromo, without Pro) and Apple's own rating request taking turns (ProTiming),
 //  - in a free week: on its fifth and sixth day, what it did for them and when it ends (ProFilm).
 // See them: -demo -onboarded YES -proNudge offer (or renewing, or leaving), with -proTally full.
 
@@ -57,7 +57,8 @@ final class ProNudge: ObservableObject {
         func calm() -> Bool {
             !taken && mine == opening && here() && Date.now.timeIntervalSince(started) < 8 && UIApplication.shared.applicationState == .active
                 && AppNews.shared.opening == nil && GoingPro.shared.opening == nil && !GoingPro.shared.asking && InviteWaiting.ask == nil
-                && GoingPro.nothingOpen
+                // Sheets on their way up count too; whatever else the router is about to open has already taken this opening.
+                && AppRouter.shared.openOuting == nil && AppRouter.shared.fullCard == nil && GoingPro.nothingOpen
         }
         guard calm() else { return }
         await Pro.shared.refresh()
@@ -151,7 +152,7 @@ struct ProNudgeHooks: ViewModifier {
             .onReceive(AppRouter.shared.objectWillChange) { nudge.take() }
             .onReceive(Trips.shared.$showPlace.compactMap { $0 }) { _ in nudge.take() }
             .onReceive(Trips.shared.$logPlace.compactMap { $0 }) { _ in nudge.take() }
-            .fullScreenCover(isPresented: $nudge.offering) { ChiliProView(from: .open) }
+            .fullScreenCover(isPresented: $nudge.offering) { ProOpening() }
             .fullScreenCover(item: $nudge.ending) { ProFilm(ending: .week($0)) }
     }
 }

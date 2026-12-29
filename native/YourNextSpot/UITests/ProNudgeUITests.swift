@@ -24,16 +24,28 @@ final class ProNudgeUITests: XCTestCase {
     /// The price screen comes up over Home by itself, closes, and doesn't come back when Chili is left for a moment.
     func testTheOfferOnOpening() {
         launch(["-proNudge", "offer"])
-        XCTAssertTrue(text("Your log, map and friends are always free").waitForExistence(timeout: 15), "No offer"); sleep(1); look("nudge offer")
+        XCTAssertTrue(app.buttons["pro.promo.go"].waitForExistence(timeout: 15), "No offer"); sleep(1); look("nudge offer")
         closesToHome()
         XCUIDevice.shared.press(.home); sleep(1); app.activate(); sleep(4)
         XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable, "It came up twice")
+    }
+    /// Each picture, whole, and its button goes to the plans.
+    func testEveryPictureLeadsToThePlans() {
+        for i in 0..<4 {
+            launch(["-proNudge", "offer", "-proPromo", "\(i)"])
+            let go = app.buttons["pro.promo.go"]
+            XCTAssertTrue(go.waitForExistence(timeout: 15), "No picture \(i)"); sleep(1); look("promo \(i)")
+            XCTAssertTrue(app.buttons["Close"].firstMatch.isHittable); go.tap()
+            XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 8), "No plans after \(i)")
+            if i == 0 { sleep(1); look("plans"); closesToHome() }
+            app.terminate()
+        }
     }
     /// Nothing comes up without its turn.
     func testQuietOtherwise() {
         launch([])
         XCTAssertTrue(app.tabBars.buttons["Friends"].waitForExistence(timeout: 15)); sleep(5)
-        XCTAssertFalse(text("Your log, map and friends are always free").exists)
+        XCTAssertFalse(app.buttons["pro.promo.go"].exists)
         XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
     /// The film to its end, by tapping: each scene is there, then the price, and Give me the year just closes.

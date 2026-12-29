@@ -88,7 +88,7 @@ vec3 env(vec3 d){vec3 c=mix(vec3(.018,.014,.013),vec3(.07,.055,.05),smoothstep(-
 `,VQ=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 const HELP=`vec2 map(vec3 p);vec3 shade(vec3 p,vec3 rd,vec3 n,float m,bool full);
-vec3 nrm(vec3 p){vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
+float EP=.0012;vec3 nrm(vec3 p){vec2 e=vec2(EP,-EP);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
 float shadow(vec3 p,vec3 l){float r=1.,s=.03;for(int i=0;i<26;i++){float h=map(p+l*s).x;r=min(r,9.*h/s);s+=clamp(h,.03,.3);if(r<.005||s>5.)break;}r=clamp(r,0.,1.);return r*r*(3.-2.*r);}
 float ao(vec3 p,vec3 n){float a=0.,w=1.;for(int i=1;i<5;i++){float h=.05*float(i)*float(i)*.55+.02;a+=(h-map(p+n*h).x)*w;w*=.6;}return clamp(1.-1.6*a,0.,1.);}
 vec2 march(vec3 ro,vec3 rd,int n,float far){float s=.02;vec2 h;for(int i=0;i<n;i++){h=map(ro+rd*s);if(h.x<.0009*s||s>far)break;s+=h.x*.82;}return vec2(s,s>far?-1.:h.y);}
@@ -100,9 +100,10 @@ vec3 lit(vec3 p,vec3 rd,vec3 n,vec3 alb,float gloss,float soft){float s=shadow(p
  c+=soft*alb*alb*vec3(1.,.42,.3)*.35*smoothstep(-.5,.3,d)*(1.-w);vec3 r=reflect(rd,n);float f=.04+.96*pow(clamp(1.+dot(n,rd),0.,1.),5.);return c+env(r)*f*gloss*a;}
 `;
 const TAIL=(steps,refl)=>`void main(){vec2 q=(gl_FragCoord.xy-R*.5)/R.x*390.;q.y-=V.y;vec3 ro=vec3(V.x*.32,2.35,6.),ta=vec3(V.x*.1,1.2,0.);vec3 f=normalize(ta-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
- vec3 rd=normalize(f*660.+r*q.x+u*q.y);vec2 h=march(ro,rd,${steps},14.);float fl=rd.y<0.?-ro.y/rd.y:1e3;vec3 c=BG;float z=14.;
+ vec3 rd=normalize(f*660.+r*q.x+u*q.y);float px=.59/R.x,sd=.02,cs=1e3,cz=0.;vec2 h=vec2(.02,-1.);for(int i=0;i<${steps};i++){vec2 e=map(ro+rd*sd);h=vec2(sd,e.y);if(e.x<.0009*sd)break;float k=e.x/(sd*px);if(k<cs){cs=k;cz=sd;}sd+=e.x*.82;if(sd>14.)break;}if(sd>14.)h=vec2(sd,-1.);else cs=1e3;EP=max(.0012,.6*px*min(sd,cz>0.&&cs<1.?cz:sd));float fl=rd.y<0.?-ro.y/rd.y:1e3;vec3 c=BG;float z=14.;
  if(h.y<0.||h.x>fl){if(fl<14.){z=fl;vec3 p=ro+rd*fl;c=floorCol(p,rd,true);${refl?`float fr=.05+.5*pow(1.+rd.y,5.);vec2 m=march(p+vec3(0,.01,0),reflect(rd,vec3(0,1,0)),30,3.);if(m.y>=0.){vec3 pp=p+reflect(rd,vec3(0,1,0))*m.x;c+=shade(pp,reflect(rd,vec3(0,1,0)),nrm(pp),m.y,false)*fr*.55*exp(-m.x*1.4);}`:''}}}
  else{z=h.x;vec3 p=ro+rd*h.x;c=shade(p,rd,nrm(p),h.y,true);}
+ if(cs<1.&&cz<fl){vec3 p=ro+rd*cz;vec3 n=nrm(p);n=normalize(n-rd*max(dot(n,rd)+.04,0.));c=mix(shade(p,rd,n,1.,false),c,cs);z=mix(cz,z,step(.5,cs));}
  float coc=clamp((z-V.z)*.32,-1.,1.);c=c*(1.+c*.12)/(1.+c*.62);o=vec4(pow(max(c,0.),vec3(.86)),coc*.5+.5);}`;
 /* A. the living shape: liquid metal that takes the form of what it is thinking of */
 const LIQ=LIB+HELP+`uniform vec4 B[12],M,W,PP[4],RP,RG;uniform vec3 C;uniform vec4 S,PT;uniform sampler2D PH;
@@ -152,7 +153,7 @@ const Stage=(cv)=>{const g=cv.getContext('webgl2',{alpha:false,antialias:false,p
  const pr=[mk(LIQ)],post=mk(POST);const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
  const tx=g.createTexture(),fb=g.createFramebuffer();let w=0,h=0;const size=(a,c)=>{if(a==w&&c==h)return;w=a;h=c;cv.width=a;cv.height=c;g.bindTexture(g.TEXTURE_2D,tx);g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,a,c,0,g.RGBA,g.UNSIGNED_BYTE,null);for(const [k,v] of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tx,0)};
  const ph=g.createTexture();g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,ph);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([9,7,6,255]));for(const [a,v] of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,v);g.activeTexture(g.TEXTURE0);
- return{photo(src){g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,ph);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src);g.activeTexture(g.TEXTURE0)},size,draw(k,time,set,al){const p=pr[k];chk(p);g.viewport(0,0,w,h);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.useProgram(p);g.uniform2f(p.loc('R'),w,h);g.uniform1f(p.loc('t'),time);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.uniform1i(p.loc('PH'),1);for(const [n,f,v] of set)g['uniform'+f+(Array.isArray(v)&&f.length==2?'v':'')](p.loc(n),v);g.drawArrays(g.TRIANGLE_STRIP,0,4);
+ return{wait(){g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))},photo(src){g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,ph);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src);g.activeTexture(g.TEXTURE0)},size,draw(k,time,set,al){const p=pr[k];chk(p);g.viewport(0,0,w,h);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.useProgram(p);g.uniform2f(p.loc('R'),w,h);g.uniform1f(p.loc('t'),time);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,null);g.uniform1i(p.loc('PH'),1);for(const [n,f,v] of set)g['uniform'+f+(Array.isArray(v)&&f.length==2?'v':'')](p.loc(n),v);g.drawArrays(g.TRIANGLE_STRIP,0,4);
   chk(post);g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,tx);g.useProgram(post);g.uniform2f(post.loc('R'),w,h);g.uniform1f(post.loc('t'),time);g.uniform1f(post.loc('al'),al);g.drawArrays(g.TRIANGLE_STRIP,0,4)}}};
 
 const cv=$('c'),DPR=Math.min(3,window.SS||devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;
@@ -233,7 +234,7 @@ function liquid(dt){const T_=clock,think=st.kind=='think',sc=st.kind=='set'&&st.
  return[['B','4fv',balls.flatMap(b=>[b.x,b.y,b.z,Math.max(0,b.r)])],['PP','4fv',pp.flatMap(b=>[b.x,b.y,b.z,Math.max(0,b.s)])],['M','4f',[fa,fb,cl(LQ.mix),LQ.wob+.4*Math.sin(cl(LQ.mix)*Math.PI)]],['W','4f',[LQ.yaw,LQ.tilt,LQ.k,RP.t*13]],['C','3f',[LQ.cx,LQ.cy,.1]],['S','4f',[LQ.x,LQ.y,LQ.z,Math.max(0,LQ.s)]],['RP','4f',[RP.x,RP.y,RP.z,RP.a*.12]],['RG','4f',[RG.on,1.42,RG.k,RG.n]],['AC','3f',[AC.r,AC.g,AC.b]],
   ['PT','4f',(()=>{const ar=LQ.cx/LQ.cy/.8;return[cl(LQ.ph),still,ar>1?1:ar,ar>1?1/ar:1]})()]]}
 const seeker=null;
-const stage=Stage($('s'));let rs=window.SS?window.SS*.6:Math.min(2,devicePixelRatio||1),slow=0,cnt=0;
+const stage=Stage($('s'));const DP=devicePixelRatio||1,TOP=Math.min(3,DP),LOW=Math.min(1.6,DP);let rs=window.SS||Math.min(2.2,DP),slow=0,cnt=0;
 let sceneSet=[],textTop=560;
 /* the stage makes room for the words, however many there are */
 const upFor=sc=>{const k=cam.up;cam.up=0;const z=mode?(sc.k?sc.k=='count'?1.3:.6:1):0,f=proj(0,mode?0:sc.k=='count'?.42:sc.k=='people'?.8:sc.k=='split'?.8:.5,z)[1]+(sc.lab?56:26);cam.up=k;return Math.max(0,f-textTop)};
@@ -374,6 +375,7 @@ const fit=()=>{const k=Math.min(1.05,Math.max(.62,(innerHeight-48)/844),(innerWi
 who=WHO.you;rest();
 const setMode=m=>{document.querySelectorAll('#md button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));rest()};document.querySelectorAll('#md button').forEach(b=>b.onclick=()=>setMode(+b.dataset.m));
 ready.then(()=>{if(window.REC){window.API={reply,WHO,CASES,as,ask,rest,pickTo,type:s=>{$('in').value=s;$('send').disabled=!s},adv(dt,q){quiet=q;step(dt);const due=timers.filter(x=>x[0]<=clock);timers=timers.filter(x=>x[0]>clock);due.forEach(x=>x[1]())},look:(x,y)=>{px=x;py=y;inside=1},poke:(x,y)=>{ripple(x,y,1);keyPulse=1},mode:m=>setMode(m),go};window.OK=1;return}
- let l=0;const f=n=>{const raw=n-l,d=Math.min(.033,raw/1000||.016);l=n;if(raw<200){slow+=raw;if(++cnt==24){const a=slow/24;if(a>21&&rs>.5)rs=Math.max(.5,rs*.84);slow=cnt=0}}step(d);requestAnimationFrame(f)};requestAnimationFrame(f)});
+ let l=0;const f=n=>{const raw=n-l,d=Math.min(.033,raw/1000||.016);l=n;if(raw<900){slow+=raw;cnt++}if(cnt<40&&slow<2000){step(d)}else{const cap=slow/cnt>28;slow=cnt=0;stage.wait();const t0=performance.now();step(d);stage.wait();const ms=performance.now()-t0,ok=cap?20:12;
+  let w=rs*Math.sqrt(ok/Math.max(ms,1));w=Math.max(LOW,Math.min(TOP,w));if(w<rs*.92)rs=w;else if(w>rs*1.12)rs=Math.min(w,rs*1.25);window.RS=[rs,ms]}requestAnimationFrame(f)};requestAnimationFrame(f)});
 }
 </script></body></html>

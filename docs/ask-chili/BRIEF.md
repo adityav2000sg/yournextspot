@@ -14,7 +14,7 @@ Boss said no to: photo walls or flipping through photos, bars and charts, orbs t
 3. The app finds the answer with its own code from the person's visits, friends and real votes. **The model never writes an answer and never names a place.**
 4. `previous` is the last filters, so "cheaper" or "what about Rome?" changes the answer instead of starting over. "New" clears it.
 
-Already on the server, all under `/api/native`: `/friends/matches`, `/friends/city`, `/friends/nearby`, `/friends/together`, `/friends/:id/profile`, `/recs/rank`, `/recs/buzz`, `/trip/cities`, `/trip/guide`. On the phone: `HistorySearch.swift`, `SmartPicks.swift`, `Dishes.swift`, `BestDishes.swift`, `Trips.swift`. None of these takes a city and a cuisine or dish together, so a "places" question like "ramen in Tokyo" needs a server call that isn't written yet. Don't fake it on the phone.
+Already on the server, all under `/api/native`: `/friends/matches`, `/friends/city`, `/friends/nearby`, `/friends/together`, `/friends/:id/profile`, `/recs/rank`, `/recs/buzz`, `/trip/cities`, `/trip/guide`. On the phone: `HistorySearch.swift`, `SmartPicks.swift`, `Dishes.swift`, `BestDishes.swift`, `Trips.swift`. For a "places" question use `POST /ask/places` `{filters, city, country, lat, lng}` (`lat`/`lng` are the city's centre, or the person when `nearMe`; `city` can be left out then). It answers `{spots, total, crowd, unproven}`: up to six spots, best first, each with its votes, `been`, and `priceKnown`. Show three. `unproven` lists what nobody's vote speaks to ("halal", "quiet", "a table for 8"): say "check with them first" and never claim it. When `priceKnown` is false and they asked for cheap or special, say the price isn't known. Find each spot on Apple Maps before showing it, as Trips does; drop one that can't be found.
 
 What each `intent` does:
 
@@ -55,8 +55,8 @@ What each `intent` does:
 - Metal shader, ray-marched distance shapes, ported from `LIQ` in the prototype. Shapes: resting, cup, bowl, coupe, pin, person, photo card, pizza, cake, question mark, suitcase, ring, fork, ice cream.
 - One shape always finishes before the next starts. Springs, not fixed curves, so a new question can interrupt.
 - Touch sends a ring across it, and it stretches towards a finger held near it.
-- Draw at half the screen's resolution and scale up; try three quarters on newer phones. 60 frames a second on the oldest supported iPhone, 120 where the screen has it.
-- **Battery:** stop drawing when the tab isn't on screen, when the app isn't active, and once an answer has gone still. When resting, 30 frames a second. In Low Power Mode or when the phone is hot, 30 at most and lower resolution. Nothing may loop when nobody is looking.
+- **Sharp edges matter: Boss saw pixels on his iPhone when the web drawing fell to a sixth of the screen's resolution.** Start at three quarters of the screen's resolution and never go below half. Change it only by measured GPU time, never by frame rate (a phone can be held at 30 frames a second however fast it is), and let it go back up. Keep the edge smoothing and pixel-wide normals from the prototype's shader. 60 frames a second on the oldest supported iPhone, 120 where the screen has it.
+- **Battery:** stop drawing when the tab isn't on screen, when the app isn't active, and once an answer has gone still. When resting, 30 frames a second. In Low Power Mode or when the phone is hot, 30 at most, and no less than half resolution. Nothing may loop when nobody is looking.
 - **Reduce Motion:** no orbiting drops and no wobble; shapes cross-fade.
 - **VoiceOver:** the shape is one element that reads the state, and the answer is announced when it lands.
 - If Metal isn't available, show a still picture of each shape.

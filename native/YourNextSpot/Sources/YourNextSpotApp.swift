@@ -651,7 +651,7 @@ struct RootView: View {
     }
     private func useOpening() {
         #if !APPCLIP
-        ProNudge.shared.take()
+        ProNudge.shared.use()
         #endif
     }
 

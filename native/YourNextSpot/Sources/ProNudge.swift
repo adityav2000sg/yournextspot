@@ -33,6 +33,8 @@ final class ProNudge: ObservableObject {
     func away() { left = .now; taken = false; tapped = false }
     /// Chili was opened for something, or something else has had this opening.
     func take() { taken = true }
+    /// Another question Chili asks by itself has come up: that's this opening's one thing.
+    func use() { taken = true; used = true }
     /// The alert about the free week, tapped: that's what it was opened for.
     func tappedAlert() { taken = true; tapped = true; Task { await showTapped() } }
 
@@ -49,7 +51,8 @@ final class ProNudge: ObservableObject {
         try? await Task.sleep(for: .seconds(1))
         if tapped { await showTapped(); return }
         // The two questions Chili asks once ever go first, or with one of these at every opening they'd never get a turn.
-        if await onceFirst() { return }
+        // (They're only asked on a fresh start.)
+        if opening == 0, await onceFirst() { return }
         #if DEBUG
         if let v = Launch.value("-proNudge") {
             guard !taken else { return }

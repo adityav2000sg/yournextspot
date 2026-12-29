@@ -164,6 +164,8 @@ function serializeMe(user: {
     pro: isPro(user),
     // How often to ask as the app opens (PRO_ASK_EVERY in Railway): 1 every opening, N every Nth, 0 never.
     proAskEvery: env.proAskEvery,
+    // The Pro card on Home, for people without Pro: whether it's there, and its words when they're not the app's own.
+    proBanner: env.proBanner,
     cardFinish: user.cardFinish ?? null,
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],

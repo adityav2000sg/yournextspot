@@ -5,7 +5,7 @@ import { env } from "../env.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
-import { cleanUsername, usernameProblem } from "../lib/usernames.js";
+import { cleanUsername, usernameIdeas, usernameProblem } from "../lib/usernames.js";
 
 /**
  * 1.3.5 social basics, mounted under /native: Activity (who liked, commented, asked, said yes, tagged you), mute,
@@ -162,6 +162,17 @@ peopleRouter.get("/username/check", requireAuth, async (req, res) => {
   if (mine && mine !== cleanUsername(raw)) return res.json({ ok: false, error: "Your username is set for good.", code: "usernameLocked" });
   const taken = await prisma.user.findFirst({ where: { username: cleanUsername(raw), id: { not: userId } }, select: { id: true } });
   res.json(taken ? { ok: false, error: "That username is taken. Try another." } : { ok: true, username: cleanUsername(raw) });
+});
+
+/** One free username to offer in setup, from your own name: {username} or {username: null}. Saves nothing. */
+peopleRouter.get("/username/suggest", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  if (!checkTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const self = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, displayName: true, email: true } });
+  if (self?.username) return res.json({ username: self.username });
+  const ideas = usernameIdeas(self?.displayName, self?.email);
+  const taken = new Set((await prisma.user.findMany({ where: { username: { in: ideas } }, select: { username: true } })).map((u) => u.username));
+  res.json({ username: ideas.find((u) => !taken.has(u)) ?? null });
 });
 
 /** Rank: exact username, then username starts with it, then name matches. Pure, for tests. */

@@ -270,21 +270,24 @@ final class OutingStore: ObservableObject {
         if AppConfig.demo { loadDemo(); return }
         guard API.token != nil else { return }
         struct R: Decodable { let invites: Lossy<Outing>; let outings: Lossy<Outing> }
-        guard let r: R = try? await API.call("GET", "/outings") else { return }
+        let asked = Store.shared.changeMark, who = Store.shared.owner
+        guard let r: R = try? await API.call("GET", "/outings"), Store.shared.owner == who else { return }
         // Answered here and still on its way up: done, whatever the server's copy says.
         let answered = Set(Store.shared.visits.compactMap(\.outingId))
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
-        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o) }
+        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o); Store.shared.takeShare(from: o, asked: asked) }
     }
 
     func get(_ id: String) async -> Outing? {
         if AppConfig.demo { loadDemo(); return byId[id] }
         struct R: Decodable { let outing: Outing }
-        guard let r: R = try? await API.call("GET", "/outings/\(id)") else { return byId[id] }
+        let asked = Store.shared.changeMark, who = Store.shared.owner
+        guard let r: R = try? await API.call("GET", "/outings/\(id)"), Store.shared.owner == who else { return byId[id] }
         byId[id] = r.outing
         Store.shared.nameGuests(from: r.outing)
+        Store.shared.takeShare(from: r.outing, asked: asked)
         if !r.outing.invited { invites.removeAll { $0.id == id } }
         return r.outing
     }

@@ -1160,6 +1160,32 @@ final class Store: ObservableObject {
         if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
     }
 
+    /// What you spent is your part of the bill, whoever last changed it. Without this, a friend's new split showed on the
+    /// bill and nowhere else: "You spent" and every total kept the old amount until you saved the visit yourself.
+    /// An amount you typed that never came from a bill is yours, and stays. `asked`: when the server was asked for `o`.
+    func takeShare(from o: Outing, asked: (count: [String: Int], waiting: Set<String>)) {
+        guard let bill = o.bill, let mine = o.yourShare, !o.invited, !loadBlocked,
+              let i = visits.firstIndex(where: { $0.outingId == o.id }) else { return }
+        let v = visits[i], cost = v.answer("cost") ?? "", table = v.answer("costTable") ?? ""
+        guard cost.isEmpty || !table.isEmpty else { return }
+        // Yours on its way up, or changed since we asked: newer than this answer.
+        let newer = changed(since: asked)
+        guard !onItsWay(v.id), !sharedPartWaiting(v.id), !newer.contains("v:" + v.id), !newer.contains("o:" + v.id) else { return }
+        // Saving a visit sends its place, day and time along. If a friend moved those and this phone hasn't heard yet,
+        // that would move them back for everyone: next time, then.
+        guard abs(v.visitDate.timeIntervalSince(o.visitDate)) < 1, v.moment == o.moment ?? "",
+              v.place.id == o.place.place.id || v.place.name.caseInsensitiveCompare(o.place.name) == .orderedSame else { return }
+        func same(_ saved: String, _ amount: Double) -> Bool {
+            Money.parse(saved).map { $0.symbol == bill.currency && abs($0.value - amount) < 0.005 } ?? false
+        }
+        guard !same(cost, mine) || !same(table, bill.total) else { return }
+        let spent = Money.precise(bill.currency, mine), whole = Money.precise(bill.currency, bill.total)
+        guard cost != spent || table != whole else { return }
+        visits[i].answers["cost"] = spent
+        visits[i].answers["costTable"] = whole
+        enqueue(.putVisit(v.id))
+    }
+
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
     /// name comes off the visit so nobody shows twice, as a name and as a face. If one of them already tagged you on
     /// the same visit, yours joins theirs rather than starting a second one. False when the visit isn't on this phone.
@@ -1572,10 +1598,10 @@ final class Store: ObservableObject {
 
     /// What was changed on this phone since `before` was noted, even if it has gone up in the meantime. An answer the
     /// server was asked for back then may be older than these, so this phone's copy stands.
-    private func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
+    func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
         before.waiting.union(generation.filter { before.count[$0.key, default: 0] != $0.value }.keys)
     }
-    private var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
+    var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
 
     /// A visit that isn't on the server yet (still queued, or refused): photo backup waits for it.
     func onItsWay(_ visitID: String) -> Bool {

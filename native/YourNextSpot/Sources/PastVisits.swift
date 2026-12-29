@@ -75,6 +75,9 @@ final class PastVisits: ObservableObject {
     /// The one-time sheet: shown, and remembered as shown, however it's closed.
     func offer() {
         UserDefaults.standard.set(true, forKey: Self.offeredKey)
+        // Everyone on it has been asked about: tagging one of them a minute later doesn't bring the same list up again.
+        let asked = Set(UserDefaults.standard.stringArray(forKey: Self.askedKey) ?? []).union(open.flatMap { $0.friends.map(\.id) })
+        UserDefaults.standard.set(Array(asked), forKey: Self.askedKey)
         presented = true
     }
 
@@ -138,7 +141,7 @@ final class PastVisits: ObservableObject {
             try? await Task.sleep(for: .seconds(3))
             await load(force: true)
             guard open.contains(where: { s in s.friends.contains { fresh.contains($0.id) } }) else { return }
-            if logClosed { logClosed = false; presented = true } else { offerReady = true }
+            if logClosed { logClosed = false; show() } else { offerReady = true }
         }
     }
 
@@ -146,9 +149,21 @@ final class PastVisits: ObservableObject {
     func logScreenClosed() {
         if offerReady {
             offerReady = false
-            Task { try? await Task.sleep(for: .milliseconds(700)); presented = true }
+            show()
         } else {
             logClosed = true
+        }
+    }
+
+    /// Once nothing is open and the message about the log, with its Undo, has gone: it sits over this sheet's "Not now".
+    /// If you've moved on to something else by then, the list is still there from Friends.
+    private func show() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            for _ in 0..<40 {
+                if Store.shared.undoOffer == nil, Store.shared.banner == nil, Reveal.free { presented = true; return }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
         }
     }
 

@@ -25,7 +25,7 @@ enum Reveal {
     }
 
     /// The app is in front with nothing open over it.
-    private static var free: Bool {
+    static var free: Bool {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
         guard let page = scene?.windows.first(where: { $0.windowLevel == .normal && !$0.isHidden }) else { return false }
         return page.rootViewController?.presentedViewController == nil

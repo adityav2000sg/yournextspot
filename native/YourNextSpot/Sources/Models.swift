@@ -2046,6 +2046,7 @@ final class Store: ObservableObject {
     func claim(_ id: String) {
         guard !demo, owner == nil else { return }
         owner = id
+        unpark(id)   // Chili was closed in the middle of signing in: what was put aside still comes back
         save()
     }
 

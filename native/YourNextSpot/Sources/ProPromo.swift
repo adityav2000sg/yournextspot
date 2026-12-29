@@ -60,7 +60,9 @@ struct ProPromoView: View {
                 art(size)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(promo.big).font(Typo.fixedDisplay(promo.size * u)).tracking(-0.045 * promo.size * u).lineSpacing(-0.1 * promo.size * u)
+                        Text(promo.big).font(Typo.fixedDisplay(promo.size * u)).tracking(-0.045 * promo.size * u)
+                            // Set close, as one block: SwiftUI ignores a line spacing below nought.
+                            .environment(\._lineHeightMultiple, 0.78)
                             .minimumScaleFactor(0.4).foregroundStyle(metal).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {

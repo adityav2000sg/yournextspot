@@ -55,6 +55,8 @@ struct ProFilm: View {
                         TimelineView(.animation(minimumInterval: nil, paused: phase == .background)) { tl in
                             let t = clock.at(tl.date, at), long = Self.long[now] ?? 4
                             scene(now, done, t, size)
+                                // Fades as one picture, or the art shows through its own shade on the way out.
+                                .compositingGroup()
                                 .opacity(Ease.part(t, 0, 0.25) * (1 - Ease.part(t, long - 0.25, long)))
                                 .onChange(of: t > long) { _, over in if over { next() } }
                         }

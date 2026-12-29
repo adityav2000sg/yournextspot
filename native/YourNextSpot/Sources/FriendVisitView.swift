@@ -68,6 +68,8 @@ struct FriendVisitView: View {
     @State private var detail: FriendVisitDetail.Body?
     @State private var failed = false
     @State private var opening: Int?
+    /// The place has a real photo at the top, when the visit has none.
+    @State private var heroPhoto = false
     @State private var scrolled = false
     /// Bumped by the comment count up top: scrolls down to the conversation.
     @State private var jump = 0
@@ -114,7 +116,7 @@ struct FriendVisitView: View {
                 } else {
                     // No photos of their own: the place's picture, with its name on it.
                     ZoomLink(value: Route.place(visit.place)) {
-                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80)
+                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80, hasPhoto: $heroPhoto)
                             // Room for the name and the line under it at the largest text.
                             .frame(height: typeSize.isAccessibilitySize ? 460 : 300).clipped()
                     }
@@ -180,7 +182,7 @@ struct FriendVisitView: View {
         .solidTopEdge(scrolled)
         // Over the picture the clock and the buttons are light on dark, whatever the mode, as on a place's page.
         .toolbarColorScheme(scrolled ? nil : .dark, for: .navigationBar)
-        .lightClock(!scrolled)
+        .lightClock(!scrolled, shade: !media.isEmpty || heroPhoto)
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)
         }

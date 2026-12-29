@@ -79,6 +79,7 @@ struct TripsView: View {
     }
 
     var body: some View {
+        ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 20) {
@@ -107,6 +108,14 @@ struct TripsView: View {
             .readableColumn()
         }
         .scrollDismissesKeyboard(.interactively)
+        // Once the keyboard is up, the button under the field stands clear of it.
+        .task(id: typing) {
+            guard typing else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            withAnimation(Weight.settle) { page.scrollTo("trips.go", anchor: .bottom) }
+        }
+        }
         .background(Theme.ground)
         // Nothing scrolls up under the clock.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top) }
@@ -116,6 +125,7 @@ struct TripsView: View {
         VStack(alignment: .leading, spacing: 12) {
             TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
             EmberButton(title: title) { make() }
+                .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
             if !pro.active { Text(rule).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }

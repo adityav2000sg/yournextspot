@@ -114,7 +114,7 @@ struct PlacePage: View {
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
         .toolbarColorScheme(pastHero ? nil : .dark, for: .navigationBar)
         // Under a sheet the picture still shows at the top, so the clock stays light.
-        .lightClock(!pastHero)
+        .lightClock(!pastHero, shade: heroPhoto)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden()
         .background(SwipeBack())

@@ -122,7 +122,7 @@ enum SpotFinder {
             r.resultTypes = .pointOfInterest
             r.pointOfInterestFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery, .nightlife, .brewery, .winery, .foodMarket])
             if let centre { r.region = MKCoordinateRegion(center: centre, latitudinalMeters: 30_000, longitudinalMeters: 30_000) }
-            let items = ((try? await MKLocalSearch(request: r).start().mapItems) ?? []).filter { !Surprise.isJunk($0.name ?? "") }
+            let items = ((try? await MKLocalSearch(request: r).start().mapItems) ?? [])
             // The one that carries the name, then Apple's order.
             let sorted = items.filter { PlaceSearch.sameName($0.name, name) } + items.filter { !PlaceSearch.sameName($0.name, name) }.prefix(1)
             for i in sorted where !found.contains(where: { PlaceSearch.sameVenue($0, i) }) { found.append(i) }

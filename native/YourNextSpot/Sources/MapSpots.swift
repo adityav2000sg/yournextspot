@@ -11,10 +11,10 @@ enum MapSpots {
     /// Food markets too: Apple files some cafés there.
     static func shown(_ kind: Experience?) -> PointOfInterestCategories {
         switch kind {
-        case nil: .including([.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket])
+        case nil: .including([.restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife, .foodMarket])
         case .restaurant: .including([.restaurant, .foodMarket])
         case .coffee: .including([.cafe, .bakery, .foodMarket])
-        case .bar: .including([.nightlife, .brewery, .winery])
+        case .bar: .including([.nightlife, .brewery, .winery, .distillery])
         }
     }
 

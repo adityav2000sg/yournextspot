@@ -57,7 +57,7 @@ test("the guide over the real route: friends first, private visits never, two st
     await log(me, "Bad Place", 1);
     const get = async (qs: string) => {
       const r = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/native/trip/guide?${qs}`, { headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}` } });
-      return { status: r.status, body: (await r.json()) as { crowd: boolean; friendCount: number; spots: { name: string; votes: { line: string }[] }[] } };
+      return { status: r.status, body: (await r.json()) as { crowd: boolean; friendCount: number; dishes: unknown[]; spots: { name: string; dish?: string; votes: { line: string }[] }[] } };
     };
     const { status, body } = await get(new URLSearchParams({ city, country: "PT" }).toString());
     assert.equal(status, 200);
@@ -67,6 +67,15 @@ test("the guide over the real route: friends first, private visits never, two st
     assert.equal((await get("")).status, 400);
     const cities = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/native/trip/cities?country=pt`, { headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}` } }).then((r) => r.json()) as { cities: { name: string }[] };
     assert.ok(cities.cities.some((c) => c.name === "Lisbon") && cities.cities.some((c) => c.name === city));
+    // What you love follows you: three good egg tarts at home make a friend's egg tart here the best vote of all.
+    assert.deepEqual(body.dishes, []);
+    for (let i = 0; i < 3; i++) await log(me, `Bakery ${i}`, 5, { city: "Elsewhere", country: "SG", answers: { dishes: JSON.stringify([{ name: "Portuguese egg tarts", qty: 2 }]) } });
+    await log(maya, "Tart Place", 4, { answers: { dishes: JSON.stringify([{ name: "Pastéis de Nata", qty: 1 }]) } });
+    await log(maya, "Hidden Tart", 5, { justMe: true, answers: { dishes: JSON.stringify([{ name: "Pastel de nata", qty: 1 }]) } });
+    const { body: again } = await get(new URLSearchParams({ city, country: "PT" }).toString());
+    assert.deepEqual(again.dishes, [{ dish: "pastel de nata", times: 3, loved: 3 }]);
+    assert.deepEqual([again.spots[0].name, again.spots[0].votes[0].line, again.spots[0].dish], ["Tart Place", "Maya had the pastel de nata and loved it there", "pastel de nata"]);
+    assert.ok(!again.spots.some((s) => s.name === "Hidden Tart"));
     const lisbon = await get(new URLSearchParams({ city: "Lisbon", country: "PT" }).toString());
     assert.ok(lisbon.body.spots.length >= 10, "Lisbon has the big lists");
   } finally {

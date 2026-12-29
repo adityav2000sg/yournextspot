@@ -20,8 +20,10 @@ export type PlanSpot = {
   hint?: { lat: number; lng: number };
   votes: PlanVote[];
   score: number;
+  /** A dish the person loves that this place is a good bet for, so the phone can put it at dinner. */
+  dish?: string;
 };
-export type PlanInput = { name: string; kind: string; place?: MatchPlace | null; hint?: { lat: number; lng: number }; vote: PlanVote; weight: number };
+export type PlanInput = { name: string; kind: string; place?: MatchPlace | null; hint?: { lat: number; lng: number }; vote: PlanVote; weight: number; dish?: string };
 
 const kindFor = (k: string): PlanKind => (k === "coffee" || k === "cafe" ? "coffee" : k === "bar" ? "bar" : "restaurant");
 
@@ -36,7 +38,7 @@ export function buildPlan(inputs: PlanInput[], never: Iterable<string> = []): Pl
     if (!key || no.has(key)) continue;
     const cur = spots.get(key);
     if (!cur) {
-      spots.set(key, { name: i.name, kind: kindFor(i.kind), place: i.place ?? null, ...(i.hint ? { hint: i.hint } : {}), votes: [i.vote], score: i.weight, top: i.weight });
+      spots.set(key, { name: i.name, kind: kindFor(i.kind), place: i.place ?? null, ...(i.hint ? { hint: i.hint } : {}), votes: [i.vote], score: i.weight, ...(i.dish ? { dish: i.dish } : {}), top: i.weight });
       continue;
     }
     // A second vote for the same place counts for half: agreement matters, but not as much as who said it.
@@ -44,6 +46,7 @@ export function buildPlan(inputs: PlanInput[], never: Iterable<string> = []): Pl
     if (i.weight > cur.top) { cur.votes.unshift(i.vote); cur.top = i.weight; } else cur.votes.push(i.vote);
     if (!cur.place && i.place) { cur.place = i.place; cur.name = i.name; cur.kind = kindFor(i.kind); }
     if (!cur.hint && i.hint) cur.hint = i.hint;
+    if (!cur.dish && i.dish) cur.dish = i.dish;
   }
   const left = { ...PLAN_LIMIT };
   return [...spots.values()]

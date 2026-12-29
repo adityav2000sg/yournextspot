@@ -142,6 +142,7 @@ private struct UsernameAsk: View {
             }
             UsernameField(text: $text, answer: $answer, asking: true) { send() }.disabled(sending)
             TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
+                .accessibilityIdentifier("whyUsername")
             Button { send() } label: {
                 HStack { Text("Send request"); if sending { Spacer(); ProgressView() } }
             }

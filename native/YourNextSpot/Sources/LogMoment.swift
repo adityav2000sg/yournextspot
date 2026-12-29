@@ -223,8 +223,9 @@ struct MomentView: View {
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
         if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(c))) }
         // The headline has already said who, when it could name them all.
-        if !visit.with.isEmpty, !(news.kind == .night && visit.with.count <= 2) {
-            out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(visit.with))))
+        let came = store.companyNames(visit)
+        if !came.isEmpty, !(news.kind == .night && came.count <= 2) {
+            out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(came))))
         }
         if !visit.vibes.isEmpty { out.append(.init(id: "was", label: String(localized: "It was"), kind: .value(visit.vibes.map { loc($0) }.joined(separator: ", ")))) }
         let known: Set<String> = ["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"]
@@ -456,7 +457,7 @@ struct MomentView: View {
             newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: place.experience,
             rankPos: s?.pos, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
             here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
-            moment: visit.moment, with: visit.with, vibes: visit.vibes))
+            moment: visit.moment, with: store.companyNames(visit), vibes: visit.vibes))
     }
 
     /// The line under the headline. A visit only you can see isn't told to tell everyone.

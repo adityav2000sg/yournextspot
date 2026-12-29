@@ -56,6 +56,16 @@ final class ProPriceUITests: XCTestCase {
         if app.buttons["goingPro.go"].exists { goingPro() }
         bought("Restore didn't bring lifetime back")
     }
+    /// Restore pressed at the very moment the purchase comes in by itself: never "there's no Chili Pro".
+    @MainActor func testRestoringWhileItComesIn() async throws {
+        open(); offer()
+        try await store.buyProduct(identifier: lifetime)
+        if restore.exists, restore.isHittable { restore.tap() }
+        let none = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'no Chili Pro'")).firstMatch
+        XCTAssertFalse(none.waitForExistence(timeout: 6), "Told there's no Pro after paying")
+        if app.buttons["goingPro.go"].waitForExistence(timeout: 10) { goingPro() }
+        bought("Restore didn't bring lifetime back")
+    }
     /// Lifetime beats a subscription: when that one ends, Pro stays.
     @MainActor func testForGoodOutlastsASubscription() async throws {
         try await store.buyProduct(identifier: monthly)

@@ -100,6 +100,8 @@ struct ChiliProView: View {
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
             guard on, step == .offer else { return }
+            // Whatever went wrong before it came through no longer matters, and would keep this screen from closing.
+            problem = nil
             onBought()
             // Pro they already had, back on this phone, is no surprise.
             guard !restored else {

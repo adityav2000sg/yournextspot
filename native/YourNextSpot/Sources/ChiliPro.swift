@@ -232,6 +232,8 @@ final class Pro: ObservableObject {
     func finish(_ result: Product.PurchaseResult, from: ProFrom = .other) async -> Outcome {
         switch result {
         case .success(.verified(let t)):
+            // A check already running was asked before this purchase: its answer mustn't switch Pro off again.
+            if running != nil { again = true }
             fromStore = true
             settle()
             await t.finish()
@@ -255,23 +257,29 @@ final class Pro: ObservableObject {
 
     /// nil when it worked or you backed out, else what to say.
     func restore() async -> String? {
+        var said = String(localized: "There's no Chili Pro on this Apple Account.")
         do { try await AppStore.sync() } catch StoreKitError.userCancelled { return nil } catch {
-            return String(localized: "Couldn't reach the App Store. Try again in a moment.")
+            said = String(localized: "Couldn't reach the App Store. Try again in a moment.")
         }
+        // Even when that failed: this phone may know about the purchase already.
         await refresh()
-        return active ? nil : String(localized: "There's no Chili Pro on this Apple Account.")
+        return active ? nil : said
     }
 
     // MARK: What the App Store says
 
-    private var checking = false, again = false
+    private var running: Task<Void, Never>?, telling: Task<Void, Never>?, again = false
     /// Asked for while one is running (you bought it mid-check): that one starts over, so an answer from before the
-    /// purchase never switches Pro off.
+    /// purchase never switches Pro off. Everyone who asked waits for the last answer: coming back early made Restore
+    /// say there was no Pro to someone who had just paid.
     func refresh() async {
-        guard !checking else { again = true; return }
-        checking = true
-        defer { checking = false }
-        repeat { again = false; await check() } while again
+        if let running { again = true; await running.value; return }
+        let t = Task {
+            repeat { again = false; await check() } while again
+            running = nil
+        }
+        running = t
+        await t.value
     }
 
     private func check() async {
@@ -310,10 +318,15 @@ final class Pro: ObservableObject {
             fromStore = false
         }
         settle()
-        await remind()
-        if let best { await sendPurchase(best) }
-        await sendFinish()
         resetIcon()
+        // On its own, one after another: nobody waits on Chili's server to get what they paid for.
+        let before = telling, sold = best
+        telling = Task {
+            await before?.value
+            await remind()
+            if let sold { await sendPurchase(sold) }
+            await sendFinish()
+        }
     }
 
     /// The signed purchase, to the account once per renewal, so Wallet and other phones know. Not there yet: next time.

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Prisma } from "@prisma/client";
-import { env, hasEmail, hasR2 } from "../env.js";
+import { env, canEmailAnyone, hasEmail, hasR2 } from "../env.js";
 import { isPro } from "../lib/appStore.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { prisma } from "../prisma.js";
@@ -323,7 +323,7 @@ nativeRouter.post("/auth/email/start", async (req, res) => {
   const email = emailField.safeParse(req.body?.email);
   if (!email.success) return res.status(400).json({ error: "Enter a valid email." });
   if (reviewLogin(email.data)) return res.json({ sent: true });
-  if (env.isProd && !hasEmail) return res.status(503).json({ error: "Email sign-in is taking a break. Try Google instead." });
+  if (env.isProd && !canEmailAnyone) return res.status(503).json({ error: "Email sign-in is taking a break. Try Google instead." });
   const ip = req.ip || "unknown";
   if (!emailCodeSends.take(email.data) || !emailCodeSendsByIp.take(ip)) return res.status(429).json({ error: "Too many codes asked for. Try again in an hour." });
   const code = String(crypto.randomInt(100000, 1000000));

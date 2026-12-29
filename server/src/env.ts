@@ -113,5 +113,8 @@ export const env = {
 };
 
 export const hasEmail = Boolean(env.resendApiKey);
+/** Resend's shared sender (onboarding@resend.dev) only reaches the Resend account's own inbox: fine for notes to Chili's
+ * editors, no good for sign-in codes. Those need OTP_FROM_EMAIL on a domain of ours. */
+export const canEmailAnyone = hasEmail && !env.otpFromEmail.includes("@resend.dev");
 export const hasClaude = Boolean(env.anthropicApiKey);
 export const hasR2 = Boolean(env.r2AccountId && env.r2AccessKeyId && env.r2SecretAccessKey);

@@ -158,8 +158,25 @@ struct PassportView: View {
             .sensoryFeedback(.selection, trigger: filter)
             Spacer()
             if let shareImage {
-                ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) {
-                    IconCircleLabel(icon: "square.and.arrow.up", size: 40)
+                // With a city worth sending, Share asks which: the card, or your guide to it.
+                #if APPCLIP
+                let cities: [String] = []
+                #else
+                let cities = GuideStore.cities()
+                #endif
+                Group {
+                    if cities.isEmpty {
+                        ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                    } else {
+                        Menu {
+                            ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) { Label("Your Passport card", systemImage: "person.text.rectangle") }
+                            #if !APPCLIP
+                            ForEach(cities.prefix(5), id: \.self) { c in
+                                Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
+                            }
+                            #endif
+                        } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                    }
                 }
                 .buttonStyle(.circle)
                 .accessibilityLabel("Share your Passport")

@@ -27,6 +27,10 @@ final class PhotoSync {
         state = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
     }
 
+    /// A backed-up photo's id on the account, and back again. Nil until it's up there.
+    func id(_ file: String) -> String? { state.cloudID[file] }
+    func file(_ id: String) -> String? { state.cloudID.first { $0.value == id }?.key }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(state) {
             try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

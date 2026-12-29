@@ -557,6 +557,9 @@ enum LocalData {
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
         TripPlans.shared.reset()
+        #if !APPCLIP
+        GuideStore.shared.reset()
+        #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP
         WidgetBridge.shared.wipe()

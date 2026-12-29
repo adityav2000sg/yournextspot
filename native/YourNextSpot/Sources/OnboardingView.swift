@@ -279,6 +279,8 @@ private struct HookStep: View {
     /// The crew the link leads into, once the server has said.
     @State private var crew: CrewLinkInfo?
     @State private var mayPaste = false
+    /// A friend's guide was pasted: it opens as soon as they're in.
+    @State private var guideKept = false
 
     @AppStorage(FilmBeat.seenKey) private var seen = false
     @Environment(\.dynamicTypeSize) private var size
@@ -338,11 +340,22 @@ private struct HookStep: View {
                         UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
                         start()
                     }
-                    if invite == nil && mayPaste {
+                    if guideKept {
+                        Text("Your friend's guide opens as soon as you're in.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).frame(minHeight: 50)
+                    } else if invite == nil && mayPaste {
                         // A link copied from Messages before the install: one tap to bring it in.
                         HStack(spacing: 10) {
                         Text("Got an invite link?").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         PasteButton(payloadType: String.self) { strings in
+                            #if !APPCLIP
+                            if let guide = strings.lazy.compactMap({ GuideLink.find($0) }).first {
+                                Task { @MainActor in
+                                    GuideLink.wait(guide); Attribution.note(guide); buzz(.medium)
+                                    withAnimation(.easeOut(duration: 0.4)) { guideKept = true }
+                                }
+                                return
+                            }
+                            #endif
                             guard let found = strings.lazy.compactMap({ InviteAsk(text: $0) }).first else { return }
                             Task { @MainActor in
                                 InviteWaiting.save(found)

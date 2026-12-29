@@ -149,6 +149,12 @@ final class AppRouter: ObservableObject {
     @Published var openJoined: JoinedRef?
     /// Someone's shared list (yournextspot://list/<token> or …/l/<token>): read-only, with Save all to Chili.
     @Published var openSharedList: SharedListRef?
+    #if !APPCLIP
+    /// Someone's guide to a city (yournextspot://guide/<token> or …/g/<token>): on a map, with Keep all.
+    @Published var openGuide: GuideRef?
+    /// Your own guide to a city, being made.
+    @Published var makeGuide: GuideRef?
+    #endif
     /// A Chili web page with no screen of its own in the app (someone's Hot Takes): in-app Safari.
     @Published var openWeb: WebRef?
     /// A crew push ("Sam put you in Thursday dinner lot"): Friends, then that crew.

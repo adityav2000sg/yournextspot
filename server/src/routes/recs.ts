@@ -10,6 +10,7 @@ import { geminiGrounded, geminiHealth, geminiJson, spend } from "../lib/gemini.j
 import { feedsFor } from "../lib/buzz.js";
 import { PlaceIndex, brandKey, normName } from "../lib/placeMatch.js";
 import { buildPlan, tripCities, type PlanInput } from "../lib/cityPlan.js";
+import { hadDish, lovedDishes } from "../lib/lovedDishes.js";
 import { cityFavourites, sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { instaLines } from "../lib/insta.js";
 import {
@@ -721,14 +722,17 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
   const { city, country, lat, lng } = q.data;
   const inCity = { city: { equals: city, mode: "insensitive" as const }, ...(country ? { OR: [{ country: { equals: country, mode: "insensitive" as const } }, { country: null }] } : {}) };
   const blocked = await blockedIds(userId);
-  const [fav, mine, theirs] = await Promise.all([
+  const [fav, mine, theirs, eaten] = await Promise.all([
     cityFavourites(userId, city, country),
     prisma.visitEntry.findMany({ where: { userId, verdict: { lte: 2 }, ...inCity }, select: { customName: true } }),
     prisma.visitEntry.findMany({
       where: { userId: { notIn: [userId, ...blocked] }, verdict: { gte: 4 }, justMe: false, user: { shareVisits: true }, ...inCity },
       select: visitSelect, orderBy: { visitDate: "desc" }, take: 3000,
     }),
+    country ? prisma.visitEntry.findMany({ where: { userId }, select: { verdict: true, answers: true, favoriteItem: true }, orderBy: { visitDate: "desc" }, take: 3000 }) : [],
   ]);
+  // What you love that comes from here: tiramisu in Singapore becomes a dinner in Rome.
+  const dishes = country ? lovedDishes(eaten, country).slice(0, 3) : [];
   const inputs: PlanInput[] = [];
   for (const p of fav.places) {
     const names = p.friends.map((f) => f.name.trim().split(/\s+/)[0]);
@@ -744,11 +748,32 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
     if (n >= MIN_PEERS) inputs.push({ name: g.place.name, kind: g.place.experience, place: g.place, vote: { kind: "chili", line: `Loved by ${n} people on Chili` }, weight: 6 + Math.min(3, n / 3) });
   }
   for (const g of guideFor(city)) inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight) });
+  if (country && dishes.length) {
+    // A friend who loved a place here and had that dish. Only friends who share their visits, never a "just me" one.
+    const friends = await sharingFriends(userId);
+    const plates = friends.size ? await prisma.visitEntry.findMany({
+      where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, ...inCity },
+      select: { ...visitSelect, answers: true, favoriteItem: true }, orderBy: { visitDate: "desc" }, take: 1000,
+    }) : [];
+    for (const v of plates) {
+      const p = visitPlace(v), d = dishes.find((x) => hadDish(v, x.dish, country)), who = friends.get(v.userId);
+      if (p && d && who) inputs.push({ name: p.name, kind: p.experience, place: p, vote: { kind: "friend", line: `${who.name.trim().split(/\s+/)[0]} had the ${d.dish} and loved it there` }, weight: 12, dish: d.dish });
+    }
+  }
   let crowd = false;
   if (lat !== undefined && lng !== undefined) {
     const asks = [{ text: "best restaurants", type: "restaurant", kind: "restaurant" }, { text: "best specialty coffee", type: "cafe", kind: "coffee" }, { text: "best cocktail bar", type: "bar", kind: "bar" }];
     const found = await Promise.all(asks.map(async (a) => ((await spend("google-plan", env.googlePlanDailyCap)) ? googleArea(userId, a, { lat, lng }, 7000, false, 5000) : null)));
     crowd = found.every((f) => f !== null);
+    // One more search for the dish they love most: it shares the same daily cap, and is the first to go without.
+    const d = dishes[0];
+    const plates = d && (await spend("google-plan", env.googlePlanDailyCap)) ? await googleArea(userId, { text: `best ${d.dish}` }, { lat, lng }, 7000, false, 5000) : null;
+    for (const g of (plates ?? []).slice(0, 5)) {
+      const line = crowdLine(g.rating, g.count);
+      if (!line || g.closed || junkType(g.primaryType) || isChain(brandKey(g.name))) continue;
+      const kind = /cafe|coffee|bakery|dessert|ice_cream/.test(g.primaryType ?? "") ? "coffee" : /bar$|pub/.test(g.primaryType ?? "") ? "bar" : "restaurant";
+      inputs.push({ name: g.name, kind, hint: { lat: g.lat, lng: g.lng }, vote: { kind: "crowd", line: `Comes up for ${d.dish}. ${line}`, source: "Google Maps", ...(g.mapsUri ? { url: g.mapsUri } : {}) }, weight: 5, dish: d.dish });
+    }
     found.forEach((rows, i) => {
       for (const g of rows ?? []) {
         const line = crowdLine(g.rating, g.count);
@@ -757,7 +782,7 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
       }
     });
   }
-  res.set("Cache-Control", "private, no-store").json({ city, friendCount: fav.friends, crowd, spots: buildPlan(inputs, mine.map((v) => v.customName ?? "")) });
+  res.set("Cache-Control", "private, no-store").json({ city, friendCount: fav.friends, crowd, dishes, spots: buildPlan(inputs, mine.map((v) => v.customName ?? "")) });
 });
 
 /**

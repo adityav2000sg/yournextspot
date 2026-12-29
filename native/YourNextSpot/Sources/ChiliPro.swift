@@ -302,7 +302,9 @@ final class Pro: ObservableObject {
         if best == nil {
             for id in Self.ids {
                 let listed = await StoreKit.Transaction.latest(for: id)
-                for r in [listed, handed[id]].compactMap({ $0 }) {
+                // The same purchase in both: the list's copy is the one that knows about a refund.
+                let mine = handed[id].flatMap { $0.unsafePayloadValue.id == listed?.unsafePayloadValue.id ? nil : $0 }
+                for r in [listed, mine].compactMap({ $0 }) {
                     guard case .verified(let t) = r, id == Self.lifetimeID || (t.expirationDate ?? .distantPast) > .now else { continue }
                     if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
                     consider(r)

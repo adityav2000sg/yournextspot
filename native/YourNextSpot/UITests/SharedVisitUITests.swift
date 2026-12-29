@@ -363,7 +363,7 @@ final class SharedVisitUITests: XCTestCase {
         }
         for (p, now, old) in [(ana!, "S$38", "S$50"), (ben!, "S$62", "S$38")] {
             open(as: p, "-visits")
-            closeInvite()   // Ben's asked about the bar, on top of everything
+            if p.id == ben.id { closeInvite() }   // he's asked about the bar, on top of everything
             app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
             XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
             find(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You spent, " + now)).firstMatch)

@@ -74,28 +74,47 @@ final class StreetPins: ObservableObject {
     private static let high = 0.004, wide = 0.005
 
     /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
-    /// screen; right up close, all of them, with places in one building set side by side so each can be tapped.
+    /// screen; right up close, all of them, with places in one building set side by side so each can be tapped, clear
+    /// of your own pins too.
     func marks(beside mine: [Place], _ kind: Experience? = nil) -> [Mark] {
-        let span = region.span.latitudeDelta
-        guard !places.isEmpty, span > 0 else { return [] }
-        let close = span < 0.003
-        let cell = close ? span / 28 : span / 16
-        let across = cell / max(0.2, cos(region.center.latitude * .pi / 180))
-        var taken: [String: Int] = [:], out: [Mark] = []
-        for p in places where kind == nil || p.experience == kind {
-            guard abs(p.lat - region.center.latitude) < span * 0.7, abs(p.lng - region.center.longitude) < region.span.longitudeDelta * 0.8 else { continue }
-            let yours = mine.contains { m in
+        let span = region.span
+        guard !places.isEmpty, span.latitudeDelta > 0, span.longitudeDelta > 0 else { return [] }
+        // Degrees to a point of screen, by the map's width: a card opening at the foot changes only its height.
+        let narrow = max(0.2, cos(region.center.latitude * .pi / 180))
+        let point = span.longitudeDelta * narrow / max(320, UIScreen.main.bounds.width)
+        let close = point < 0.0000038
+        let cell = point * (close ? 28 : 50), across = cell / narrow
+        func near(_ p: Place) -> Bool {
+            abs(p.lat - region.center.latitude) < span.latitudeDelta * 0.7 && abs(p.lng - region.center.longitude) < span.longitudeDelta * 0.8
+        }
+        // Where a pin already is, counted in pins from the middle.
+        func at(_ p: Place) -> CGPoint { CGPoint(x: (p.lng - region.center.longitude) / across, y: (p.lat - region.center.latitude) / cell) }
+        let yours = mine.filter(near).map(at)
+        var drawn: [CGPoint] = [], out: [Mark] = []
+        func free(_ c: CGPoint) -> Bool {
+            !drawn.contains { hypot($0.x - c.x, $0.y - c.y) < 0.95 } && !yours.contains { hypot($0.x - c.x, $0.y - c.y) < (close ? 1.25 : 0.7) }
+        }
+        for p in places where (kind == nil || p.experience == kind) && near(p) {
+            let same = mine.contains { m in
                 m.id == p.id || (abs(m.lat - p.lat) < 0.0018 && abs(m.lng - p.lng) < 0.0022 && PlaceSearch.sameName(m.name, p.name))
             }
-            if yours { continue }
-            let key = "\(Int((p.lat / cell).rounded())),\(Int((p.lng / across).rounded()))"
-            let n = taken[key, default: 0]
-            taken[key] = n + 1
-            if n == 0 { out.append(Mark(place: p, at: p.coordinate)); continue }
-            guard close else { continue }
-            // Round the first one, six to a ring.
-            let turn = Double(n - 1) * .pi / 3, ring = Double(1 + (n - 1) / 6)
-            out.append(Mark(place: p, at: .init(latitude: p.lat + sin(turn) * cell * ring, longitude: p.lng + cos(turn) * across * ring)))
+            if same { continue }
+            let c = at(p)
+            var spot: CGPoint? = free(c) ? c : nil
+            if spot == nil {
+                guard close else { continue }
+                // The nearest free place around it.
+                rings: for ring in 1...5 {
+                    for step in 0..<(8 * ring) {
+                        let turn = Double(step) * .pi / Double(4 * ring), away = Double(ring) * 0.7
+                        let t = CGPoint(x: c.x + cos(turn) * away, y: c.y + sin(turn) * away)
+                        if free(t) { spot = t; break rings }
+                    }
+                }
+            }
+            let to = spot ?? c
+            drawn.append(to)
+            out.append(Mark(place: p, at: to == c ? p.coordinate : .init(latitude: region.center.latitude + to.y * cell, longitude: region.center.longitude + to.x * across)))
         }
         return out
     }

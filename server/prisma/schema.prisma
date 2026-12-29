@@ -120,6 +120,7 @@ model User {
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]
+  inviteOfferCode        InviteOfferCode?
   // Activity: items newer than this are "unseen".
   activitySeenAt         DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
@@ -866,6 +867,19 @@ model ProSubscription {
   sandbox    Boolean
 
   @@index([userId])
+}
+
+/// One App Store code each for 25% off Chili Pro's first year, for bringing friends (lib/inviteOffer.ts). Loaded by hand from
+/// App Store Connect: how many are loaded is how many people can earn it, and the first load is when friends start counting.
+model InviteOfferCode {
+  code      String    @id
+  createdAt DateTime  @default(now())
+  // Apple stops taking it then.
+  expiresAt DateTime
+  // Set once and never cleared, so a deleted account's code isn't handed out again.
+  takenAt   DateTime?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String?   @unique
 }
 
 /// A member's link into a crew, for a group chat: anyone who opens it joins the crew and becomes the sender's friend.

@@ -761,6 +761,7 @@ struct ExploreView: View {
     @State private var programmatic = false
     @State private var mapRegion: MKCoordinateRegion?
     @State private var selected: String?
+    @State private var offering = false
     @State private var opened: Place?
     @State private var article: WebPage?
     @State private var taps = 0
@@ -856,6 +857,9 @@ struct ExploreView: View {
                 if let p { open(p) }
             }
         }
+        #if !APPCLIP
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
+        #endif
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in
                 NavigationStack {
@@ -1195,7 +1199,7 @@ struct ExploreView: View {
                                 .id("top." + top.id)
                         } else if locked {
                             #if !APPCLIP
-                            MorePicksRow().padding(.top, 16)
+                            MorePicksRow(offering: $offering).padding(.top, 16)
                             #endif
                         } else if m.loading || (m.ranking && list.contains(where: \.vouched)) {
                             ExplorePlaceholder.card.padding(.top, 16)

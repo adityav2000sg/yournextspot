@@ -25,7 +25,15 @@ final class ProPriceUITests: XCTestCase {
     private var restore: XCUIElement { app.buttons["Restore"] }
     private func offer() { app.buttons["Surprise"].tap(); XCTAssertTrue(restore.waitForExistence(timeout: 10), "The offer never came"); sleep(1) }
     private func tile(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
+    /// Straight after buying: the going-Pro moment, then its button.
+    private func goingPro() { let on = app.buttons["goingPro.go"]; XCTAssertTrue(on.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); on.tap() }
     private func bought(_ why: String) { XCTAssertTrue(app.buttons["Another"].waitForExistence(timeout: 25), why); XCTAssertFalse(restore.exists) }
+    /// Pro came in by itself (the moment, then its button) or by Restore (straight on): either way the pick they were after comes.
+    private func carriedOn(_ why: String) {
+        let end = Date.now + 60, on = app.buttons["goingPro.go"], pick = app.buttons["Another"]
+        while Date.now < end, !pick.exists { if on.exists, on.isHittable { on.tap() }; usleep(500_000) }
+        bought(why)
+    }
     private func look(_ n: String) {
         let shot = app.screenshot(), a = XCTAttachment(screenshot: shot); a.name = n; a.lifetime = .keepAlways; add(a)
         if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(n.replacingOccurrences(of: " ", with: "-")).png")) }
@@ -40,17 +48,27 @@ final class ProPriceUITests: XCTestCase {
         tile("Monthly").tap(); sleep(1); XCTAssertTrue(app.buttons["Get Chili Pro"].isHittable); look("p2 monthly")
         tile("Once, for good").tap(); sleep(1); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'never renews'")).firstMatch.exists); look("p3 for good")
     }
-    func testBuyingYearly() { open(); offer(); app.buttons["Try a week free"].tap(); bought("The yearly plan didn't turn Pro on") }
-    func testBuyingMonthly() { open(); offer(); tile("Monthly").tap(); app.buttons["Get Chili Pro"].tap(); bought("The monthly plan didn't turn Pro on") }
+    func testBuyingYearly() { open(); offer(); app.buttons["Try a week free"].tap(); goingPro(); bought("The yearly plan didn't turn Pro on") }
+    func testBuyingMonthly() { open(); offer(); tile("Monthly").tap(); app.buttons["Get Chili Pro"].tap(); goingPro(); bought("The monthly plan didn't turn Pro on") }
     func testBuyingForGoodLastsAndIsRestored() {
-        open(); offer(); tile("Once, for good").tap(); app.buttons["Get Chili Pro"].tap(); bought("Lifetime didn't turn Pro on")
+        open(); offer(); tile("Once, for good").tap(); app.buttons["Get Chili Pro"].tap(); goingPro(); bought("Lifetime didn't turn Pro on")
         open(); app.buttons["Surprise"].tap(); bought("Lifetime was forgotten after closing the app")
     }
     @MainActor func testRestoringForGood() async throws {
         open(); offer()
         try await store.buyProduct(identifier: lifetime)
-        if !app.buttons["Another"].waitForExistence(timeout: 6), restore.exists { restore.tap() }
-        bought("Restore didn't bring lifetime back")
+        // Bought elsewhere while the offer is open: it may come in by itself, and then it's a surprise like any other.
+        if !app.buttons["goingPro.go"].waitForExistence(timeout: 15), restore.exists { restore.tap() }
+        carriedOn("Restore didn't bring lifetime back")
+    }
+    /// Restore pressed at the very moment the purchase comes in by itself: never "there's no Chili Pro".
+    @MainActor func testRestoringWhileItComesIn() async throws {
+        open(); offer()
+        try await store.buyProduct(identifier: lifetime)
+        if restore.exists, restore.isHittable { restore.tap() }
+        let none = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'no Chili Pro'")).firstMatch
+        XCTAssertFalse(none.waitForExistence(timeout: 6), "Told there's no Pro after paying")
+        carriedOn("Restore didn't bring lifetime back")
     }
     /// Lifetime beats a subscription: when that one ends, Pro stays.
     @MainActor func testForGoodOutlastsASubscription() async throws {

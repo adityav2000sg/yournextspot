@@ -378,6 +378,8 @@ struct TripDaysView: View {
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .task { if given == nil { own.show(trip) } }
+        // All of its days open: that's one Pro planned.
+        .task(id: pro.active) { if pro.active { ProTally.add(.trip, trip.id) } }
     }
 
     private var offer: some View {

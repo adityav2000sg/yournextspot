@@ -204,7 +204,7 @@ struct TripsView: View {
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         .navigationDestination(item: $opened) { TripPlanView(id: $0) }
         #if !APPCLIP
-        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { make() } }) { ChiliProView(from: .trip) }
+        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { make() } }) { ChiliProView(carriesOn: true, from: .trip) }
         .navigationDestination(item: $making) { TripMakeView(sentence: $0) }
         #endif
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in opened = trips.add(c) } }

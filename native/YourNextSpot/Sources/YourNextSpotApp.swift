@@ -124,6 +124,7 @@ struct RootView: View {
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var news = AppNews.shared
     #if !APPCLIP
+    @ObservedObject private var going = GoingPro.shared
     @ObservedObject private var shareIn = ShareIn.shared
     #endif
     @Environment(\.scenePhase) private var phase
@@ -162,7 +163,12 @@ struct RootView: View {
                 }
                 if firstRun { setup.transition(.opacity).zIndex(1) }
                 #if !APPCLIP
-                if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
+                if !firstRun, going.asking {
+                    // The launch screen, a moment longer.
+                    LaunchLook().transition(.identity).zIndex(2).task { await going.ask() }
+                } else if !firstRun, let kind = going.opening {
+                    goingPro(kind).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1)
+                } else if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
                 #endif
             }
         }
@@ -182,16 +188,30 @@ struct RootView: View {
         #if APPCLIP
         false
         #else
-        news.opening != nil
+        news.opening != nil || going.asking || (going.opening != nil && !going.overHome)
         #endif
     }
 
     #if !APPCLIP
+    /// They've gone Pro since they last looked. A gift stands in for the What's new film and ends on its list.
+    private func goingPro(_ kind: GoingPro.Kind) -> some View {
+        let list = kind == .gift ? news.opening?.features ?? (Launch.has("-goingPro") ? NewsFeature.allCases : []) : []
+        return leavesForLinks(GoingProView(kind: kind, button: list.isEmpty ? String(localized: "Open Chili") : String(localized: "See what's new"), list: list,
+                                           seen: { going.saw(kind); if !list.isEmpty { news.sawWhatsNew() } }) { picked in
+            picked?.open()
+            leaveNews(played: true)
+        })
+    }
+
     private func whatsNew(_ show: NewsShow) -> some View {
-        NewsOpening(show: show, seen: { news.sawWhatsNew() }) { picked in
+        leavesForLinks(NewsOpening(show: show, seen: { news.sawWhatsNew() }) { picked in
             picked?.open()
             leaveNews()
-        }
+        })
+    }
+
+    private func leavesForLinks(_ opening: some View) -> some View {
+        opening
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         // Opened for something else (a link, a notification, a widget, a search result): straight to that. Not marked as
@@ -205,9 +225,13 @@ struct RootView: View {
     }
 
     /// Home comes in underneath, on whichever tab was asked for.
-    private func leaveNews() {
-        guard news.opening != nil else { return }
-        withAnimation(.easeInOut(duration: 0.45)) { news.closeWhatsNew() }
+    private func leaveNews(played: Bool = false) {
+        guard news.opening != nil || going.opening != nil else { return }
+        withAnimation(.easeInOut(duration: 0.45)) {
+            // After a purchase, what's new still has its turn.
+            if !(played && going.opening == .bought) { news.closeWhatsNew() }
+            going.close()
+        }
         // The router says so just before it changes, so the tab is read a moment later.
         Task { if let t = router.tab { tab = t; router.tab = nil } }
     }
@@ -278,6 +302,9 @@ struct RootView: View {
         }
         .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
         .modifier(SocialHooks())
+        #if !APPCLIP
+        .modifier(GoingProHooks())
+        #endif
         .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
         // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
         .task(id: phase) {

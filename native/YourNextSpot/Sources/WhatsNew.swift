@@ -17,9 +17,9 @@ enum NewsFeature: String, CaseIterable {
     /// What's really in this build. A feature joins the day it's merged, so the film never shows something people can't open.
     static let built: Set<NewsFeature> = [.card, .trip, .guide]
 
-    var title: String {
+    @MainActor var title: String {
         switch self {
-        case .card: String(localized: "Your card, lit up")
+        case .card: CardWear.hasFirst ? String(localized: "Your First Edition card") : String(localized: "Your card, lit up")
         case .trip: String(localized: "Say where you're going")
         case .guide: String(localized: "Your favourites, in one link")
         }
@@ -51,7 +51,11 @@ enum NewsFeature: String, CaseIterable {
         // The city they know best, open to edit. Too few favourites yet: Passport, and what it takes.
         case .guide:
             AppRouter.shared.tab = "passport"
-            guard let city = GuideStore.cities().first else { Store.shared.banner = String(localized: "Love three places in one city and you can make its guide."); return }
+            guard let city = GuideStore.cities().first else {
+                // Once Passport is there to read it over: its few seconds were running while this was still fading.
+                Task { try? await Task.sleep(for: .seconds(0.6)); Store.shared.banner = String(localized: "Love three places in one city and you can make its guide.") }
+                return
+            }
             Task { try? await Task.sleep(for: .seconds(0.6)); AppRouter.shared.makeGuide = GuideRef(id: city) }
         }
     }
@@ -260,10 +264,7 @@ struct NewsOpening: View {
 
     /// The launch screen follows the phone's setting and Chili follows yours: when they differ, its lights go down or up.
     private func lobby(_ t: Double) -> some View {
-        Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
-            .overlay { Image("LaunchMark").accessibilityHidden(true) }
-            // One picture fading, not a ground and a mark each on their own, which dips to dark halfway.
-            .compositingGroup()
+        LaunchLook()
             .opacity(still ? (skipped == nil ? 1 : 0) : 1 - Ease.part(t, 0.02, 0.3))
             .animation(still ? Weight.fade : nil, value: skipped == nil)
             .allowsHitTesting(false)
@@ -325,7 +326,7 @@ struct NewsOpening: View {
         if title < 1 {
             Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).multilineTextAlignment(.center)
                 .textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
-                .padding(.horizontal, 28).frame(maxWidth: .infinity)
+                .padding(.horizontal, Theme.margin).frame(maxWidth: .infinity)
                 .frame(height: 100, alignment: .top)
                 .position(x: s.size.width / 2, y: s.size.height / 2 + 74 + 50)
                 .opacity(1 - title)
@@ -340,7 +341,7 @@ struct NewsOpening: View {
                 .opacity(Ease.out(t, 0.18, 0.8)).offset(y: 10 * (1 - Ease.out(t, 0.18, 0.8)))
         }
         .frame(maxWidth: 334 * max(1, s.k), alignment: .leading)
-        .frame(width: max(0, s.size.width - 56), alignment: s.wide ? .center : .leading)
+        .frame(width: max(0, s.size.width - 2 * Theme.margin), alignment: s.wide ? .center : .leading)
         .frame(height: s.wordsHeight, alignment: .top)
         .position(x: s.size.width / 2, y: s.wordsTop + s.wordsHeight / 2)
         .opacity(1 - gone)
@@ -357,7 +358,7 @@ struct NewsOpening: View {
                     Text(note.title).newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
                     Text(note.line).font(Typo.body).foregroundStyle(Ember.ink2).opacity(Ease.out(t, 0.5, 1.1))
                 }
-                .multilineTextAlignment(.center).padding(.horizontal, 28)
+                .multilineTextAlignment(.center).padding(.horizontal, Theme.margin)
                 .frame(width: s.size.width, height: s.size.height / 2 - 74, alignment: .top)
                 .position(x: s.size.width / 2, y: s.size.height * 0.75 + 37)
                 lobby(t)
@@ -610,7 +611,12 @@ struct NewsGuide {
     @MainActor static func yours(store: Store, name: String?) -> NewsGuide? {
         guard let first = name?.split(separator: " ").first.map(String.init), !first.isEmpty else { return nil }
         // Never one you kept to yourself, though nobody else sees this.
-        let visits = store.visits.filter { !$0.isJustMe && !$0.place.city.isEmpty }
+        let all = store.visits.filter { !$0.isJustMe && !$0.place.city.isEmpty }
+        // Only what you'd send a friend to, as in the real guide: somewhere you've gone off since doesn't count.
+        let good = Set(Dictionary(grouping: all, by: \.place.id).compactMap { id, vs in
+            (vs.max { $0.visitDate < $1.visitDate }?.rating.rawValue ?? 0) >= GuideDraft.lowest ? id : nil
+        })
+        let visits = all.filter { good.contains($0.place.id) && $0.rating.rawValue >= GuideDraft.lowest }
         let cities = Dictionary(grouping: visits, by: \.place.city)
         guard let best = cities.max(by: { Set($0.value.map(\.place.id)).count < Set($1.value.map(\.place.id)).count }) else { return nil }
         // Spots with your photo first, best verdict first.
@@ -651,11 +657,16 @@ private struct GuideScene: View {
             .offset(x: 18 * k, y: cover + 12 * k).opacity(text)
             ForEach(guide.rows.indices, id: \.self) { i in
                 let q = Ease.out(t, 0.65 + Double(i) * 0.05, 1.05 + Double(i) * 0.05)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(guide.rows[i].name).font(.system(size: 15 * k, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text(loc(guide.rows[i].kind.single)).font(.system(size: 13 * k)).foregroundStyle(Ember.ink2)
+                let name = Text(guide.rows[i].name).font(.system(size: 15 * k, weight: .semibold)).foregroundStyle(Ember.ink)
+                // A long name takes both lines, so none is ever cut short.
+                ViewThatFits(in: .horizontal) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        Text(loc(guide.rows[i].kind.single)).font(.system(size: 13 * k)).foregroundStyle(Ember.ink2)
+                    }
+                    .lineLimit(1)
+                    name.lineLimit(2).minimumScaleFactor(0.5)
                 }
-                .lineLimit(1)
                 .frame(width: 204 * k, height: 40 * k, alignment: .leading)
                 .offset(x: 78 * k, y: (242 + Double(i) * 47) * k).opacity(q * rows)
             }
@@ -701,7 +712,7 @@ private struct GuideScene: View {
 
 // MARK: - The list it settles into
 
-private struct NewsList: View {
+struct NewsList: View {
     static let thumbCorner: CGFloat = 8
     let features: [NewsFeature]
     /// Seconds since it started; the rows come up one after another.
@@ -726,21 +737,23 @@ private struct NewsList: View {
                     Button { open(f) } label: { row(f, q) }.buttonStyle(.pressable)
                 }
             }
-            .padding(.horizontal, 28).padding(.top, 56).padding(.bottom, 24)
+            .padding(.horizontal, Theme.margin).padding(.top, 56).padding(.bottom, 24)
             .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
             let q = Ease.out(time, 0.55, 1.1)
-            EmberButton(title: String(localized: "Open Chili"), height: 54) { open(nil) }
-                .padding(.horizontal, 28).padding(.bottom, 12).frame(maxWidth: 560)
+            EmberButton(title: String(localized: "Open Chili")) { open(nil) }
+                .padding(.horizontal, Theme.margin).padding(.bottom, 12).frame(maxWidth: 560)
                 .opacity(q).offset(y: 16 * (1 - q))
         }
         .safeAreaPadding(insets)
     }
 
     private func row(_ f: NewsFeature, _ q: Double) -> some View {
-        HStack(spacing: 24) {
+        // The words beside the picture that's still flying wait until it's out of their way.
+        let words = landing == f ? Ease.out(time, 0.62, 1.15) : q
+        return HStack(spacing: 24) {
             NewsThumb(feature: f)
                 .frame(width: 60, height: 84).clipShape(RoundedRectangle(cornerRadius: Self.thumbCorner, style: .continuous))
                 // Drawn at this size it's smoother than the big one shrunk, so it's there underneath while that one fades.
@@ -751,9 +764,9 @@ private struct NewsList: View {
                 Text(f.action).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .opacity(q).offset(y: 16 * (1 - q))
+            .opacity(words).offset(y: 16 * (1 - words))
             Spacer(minLength: 0)
-            EmberChevron().opacity(q)
+            EmberChevron().opacity(words)
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, 12).contentShape(Rectangle())

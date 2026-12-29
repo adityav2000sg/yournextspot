@@ -20,18 +20,20 @@ private struct FinishPlate: View {
     let key: String
     var showsName = true
     var corner: CGFloat = 20
+    /// The metal one, as it is with Pro.
+    var solid = true
     var body: some View {
         let f = CardWear.finish(key, own: nil, card: nil)
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         Color.clear
             .aspectRatio(MetalCard.ratio, contentMode: .fit)
             .overlay {
-                CardArt(key: key, finish: f)
+                CardArt(key: key, finish: f, solid: solid)
             }
             .overlay(alignment: .top) {
                 if showsName {
                     HStack {
-                        CardLogo(ink: f.ink)
+                        CardLogo(ink: f.ink, pro: solid ? 1 : 0)
                         Spacer()
                         Text(CardWear.name(key)).font(.system(size: 13, weight: .semibold)).foregroundStyle(f.sub)
                     }
@@ -57,15 +59,16 @@ struct ChiliProView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.purchase) private var purchase
     @Environment(\.dynamicTypeSize) private var size
-    private enum Step { case offer, welcome, finishes }
+    private enum Step { case offer, moment, welcome, finishes }
     @State private var step: Step = Launch.has("-proWelcome") ? .welcome : .offer
     @State private var picked = Pro.yearlyID
     @State private var busy = false
     @State private var asked = false
+    @State private var restored = false
     @State private var canRemind = false
     @State private var problem: String?
 
-    /// An iPhone SE: one card instead of four, so all four perks fit above the price.
+    /// An iPhone SE: no cards at the top, so all four perks fit above the price.
     private var short: Bool { UIScreen.main.bounds.height < 700 }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
@@ -73,15 +76,19 @@ struct ChiliProView: View {
         Group {
             switch step {
             case .offer: offer
+            case .moment:
+                GoingProView(kind: .bought, button: after) { _ in
+                    if carriesOn || fromPicker { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
+                }
             case .welcome: ProWelcome { if fromPicker { dismiss() } else { withAnimation(Weight.fade) { step = .finishes } } }
             case .finishes: FinishPicker()
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if step != .finishes {
+        .overlay(alignment: .topLeading) {
+            if step == .offer || step == .welcome {
                 // Not CloseButton: outside a toolbar iOS 26 draws that as the word.
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40) { dismiss() }
-                    .padding(.trailing, Theme.margin).padding(.top, 8).disabled(busy)
+                    .padding(.leading, Theme.margin).padding(.top, 8).disabled(busy)
             }
         }
         .background(Ember.char.ignoresSafeArea())
@@ -93,31 +100,54 @@ struct ChiliProView: View {
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
             guard on, step == .offer else { return }
+            // Whatever went wrong before it came through no longer matters, and would keep this screen from closing.
+            problem = nil
             onBought()
-            Haptics.unlocked()
-            if carriesOn { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
+            // Pro they already had, back on this phone, is no surprise.
+            guard !restored else {
+                Haptics.unlocked()
+                if carriesOn { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
+                return
+            }
+            GoingPro.shared.saw(.bought)
+            withAnimation(Weight.fade) { step = .moment }
         }
         .alert("Chili Pro", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(problem ?? "") }
     }
 
+    /// The moment's one button: back to what they were buying.
+    private var after: String {
+        guard carriesOn else { return fromPicker ? String(localized: "Back to your card") : String(localized: "Make it yours") }
+        return switch from {
+        case .trip: String(localized: "On with the trip")
+        case .picks: String(localized: "Get my pick")
+        case .guide: String(localized: "Back to the guide")
+        case .ask: String(localized: "Show me the answer")
+        default: String(localized: "Carry on")
+        }
+    }
+
     private var offer: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                stack
+                if !short { stack }
                 VStack(alignment: .leading, spacing: 8) {
                     (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.ember))
                         .typo(.large).accessibilityAddTraits(.isHeader)
+                        // Beside the close button when there's nothing above it.
+                        .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0)
                     Text("Your log, map and friends are always free.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 4)
+                // Level with the close button.
+                .padding(.top, short ? 8 : 4)
                 VStack(spacing: 0) {
-                    perk("dice", String(localized: "As many picks as you like, each with a vote behind it"))
-                    perk("airplane", String(localized: "As many trips as you like"))
-                    perk("creditcard", String(localized: "Every card finish, six more icons"))
-                    perk("chart.bar", String(localized: "Your habits, year on year"), last: true)
+                    perk("airplane", String(localized: "Trips that plan themselves, as many as you like"))
+                    perk("drop", String(localized: "Ask Chili anything, as often as you like"))
+                    perk("book", String(localized: "Your guide in your name, for every city"))
+                    perk("dice", String(localized: "Unlimited picks, every card finish, six more icons"), last: true)
                 }
                 .padding(.top, 12)
                 if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
@@ -134,10 +164,10 @@ struct ChiliProView: View {
         }
     }
 
-    /// Four finishes, one behind the other as in Wallet, the last fading into the page. On a small iPhone just the one.
+    /// Four finishes, one behind the other as in Wallet, the last fading into the page. Not on a small iPhone.
     private var stack: some View {
-        let keys = short ? ["cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 40
-        return Color.clear.frame(height: short ? 70 : 214)
+        let keys = ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 40
+        return Color.clear.frame(height: 214)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
                     ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
@@ -150,7 +180,7 @@ struct ChiliProView: View {
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
         .padding(.top, 48)
-        .padding(.bottom, short ? -4 : -8)
+        .padding(.bottom, -8)
         .accessibilityHidden(true)
     }
 
@@ -250,7 +280,7 @@ struct ChiliProView: View {
             }
             let links = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 24))
             links {
-                Button("Restore") { Task { busy = true; problem = await pro.restore(); busy = false } }.frame(minHeight: 44).disabled(busy)
+                Button("Restore") { Task { busy = true; restored = true; problem = await pro.restore(); restored = pro.active; busy = false } }.frame(minHeight: 44).disabled(busy)
                 Link("Terms", destination: Self.termsURL).frame(minWidth: 44, minHeight: 44)
                 Link("Privacy", destination: AppConfig.apiBase.appendingPathComponent("privacy")).frame(minHeight: 44)
             }
@@ -263,12 +293,12 @@ struct ChiliProView: View {
 
     private func terms(_ p: Pro.Plan) -> String {
         if p.trial {
-            let line = String(localized: "Free for a week, then \(p.price) a year until you cancel in Settings.")
+            let line = String(localized: "Free for a week, then \(p.price) a year. Leave any time in your iPhone's Settings.")
             return canRemind ? line + " " + String(localized: "We'll remind you two days before.") : line
         }
         if p.lifetime { return String(localized: "\(p.price) once. It never renews.") }
-        return p.yearly ? String(localized: "\(p.price) a year. Renews until you cancel in Settings.")
-                        : String(localized: "\(p.price) a month. Renews until you cancel in Settings.")
+        return p.yearly ? String(localized: "\(p.price) a year until you leave, any time, in your iPhone's Settings.")
+                        : String(localized: "\(p.price) a month until you leave, any time, in your iPhone's Settings.")
     }
 
     private func buy(_ p: Pro.Plan) async {
@@ -301,7 +331,7 @@ struct ProWelcome: View {
         ScrollView {
             VStack(spacing: 0) {
                 CurrentIcon().padding(.top, 48)
-                Text("You're Pro.").typo(.large).foregroundStyle(Ember.ember)
+                Text("Make it yours.").typo(.large).foregroundStyle(Ember.ember).multilineTextAlignment(.center)
                     .padding(.top, 24).accessibilityAddTraits(.isHeader)
                 Text("Start with the icon on your Home Screen.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     .multilineTextAlignment(.center).padding(.top, 8)
@@ -336,6 +366,8 @@ struct FinishPicker: View {
         let mine = own.map { [$0] } ?? []
         return (CardWear.hasFirst ? [CardWear.first] : []) + mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own }
     }
+    /// As it would be if you wore it: the ones that come with Pro are metal.
+    private func solid(_ k: String) -> Bool { pro.active || locked(k) }
     private func locked(_ k: String) -> Bool { !pro.active && k != own && k != "scoville" && k != CardWear.first }
 
     var body: some View {
@@ -346,18 +378,19 @@ struct FinishPicker: View {
                     Text("Pick your finish.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
-                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key)
-                        } else { FinishPlate(key: key) }
+                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key, solid: solid(key))
+                        } else { FinishPlate(key: key, solid: solid(key)) }
                     }
                     .id(key).transition(.opacity)
-                    .frame(maxWidth: 230).frame(maxWidth: .infinity)
+                    // Smaller on an iPhone SE, so the finishes to pick from are in view under it.
+                    .frame(maxWidth: UIScreen.main.bounds.height < 700 ? 156 : 230).frame(maxWidth: .infinity)
                     HStack(spacing: 8) {
                         Text(CardWear.name(key)).typo(.section).foregroundStyle(Ember.ink)
                         if locked(key) { ProPill() }
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: size.isAccessibilitySize ? 2 : 3), spacing: 16) {
                         ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
                     }
                     if size.isAccessibilitySize { ownIsFree }
@@ -368,7 +401,8 @@ struct FinishPicker: View {
             .background(Theme.ground)
             .safeAreaInset(edge: .bottom) { action(key) }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
+            .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         }
         .sensoryFeedback(.selection, trigger: looking)
         .task { await types.load() }
@@ -380,10 +414,10 @@ struct FinishPicker: View {
     private func tile(_ k: String, on: Bool) -> some View {
         Button { withAnimation(Weight.fade) { looking = k } } label: {
             VStack(spacing: 8) {
-                FinishPlate(key: k, showsName: false, corner: 10)
+                FinishPlate(key: k, showsName: false, corner: 10, solid: solid(k))
                     .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
                 Text(CardWear.name(k)).font(.system(.footnote, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ember.ink : Ember.ink2)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
                 if k == own { Text("Yours").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker) }
                 else if locked(k) { Text(verbatim: "Pro").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2) }
             }
@@ -435,7 +469,7 @@ struct ProProfileRow: View {
             if pro.active {
                 NavigationLink { ProPage() } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Your finish, icon and subscription")) }
             } else {
-                Button { offering = true } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Picks, trips, finishes, icons and habits")) }
+                Button { offering = true } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Trips, Ask Chili, your guide and unlimited picks")) }
             }
         }
         .buttonStyle(.row)
@@ -481,6 +515,7 @@ struct ProPage: View {
 
     var body: some View {
         SettingsPage("Chili Pro") {
+            ProTallySection()
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }
@@ -496,6 +531,12 @@ struct ProPage: View {
                 Text(note ?? (pro.current?.stillPaying == true ? String(localized: "Pro is yours for good, but your subscription still renews. Cancel it in Manage subscription so you aren't charged again.") : pro.current?.lifetime == true ? String(localized: "Paid once. Nothing renews.") : nil) ?? String(localized: "If you stop, everything you've logged stays, trips too. Your card and icon go back to the usual ones."))
             }
             Section("App icon") { AppIconPicker() }
+        }
+        .task {
+            ProTally.shared.read()
+            let guides = GuideStore.shared
+            await guides.load()
+            if guides.loaded { ProTally.shared.guides(opened: guides.out.reduce(0) { $0 + $1.opens }) }
         }
         .sheet(isPresented: $picking) { FinishPicker() }
         .modifier(ManageSheet(open: $managing, group: pro.groupID))

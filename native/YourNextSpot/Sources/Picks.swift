@@ -21,10 +21,10 @@ extension Pro {
     /// This one can: you've already had it today, or there's one left.
     func canPick(_ p: Place) -> Bool { canPick || PickCount.shared.had(p) }
     /// It's on screen, with its vote.
-    func usedPick(_ p: Place) { if !active { PickCount.shared.use(p) } }
+    func usedPick(_ p: Place) { if active { ProTally.add(.pick, p.id) } else { PickCount.shared.use(p) } }
     /// Asking Chili shares the same three. The same question again the same day is the same one.
     func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
-    func usedAsk(_ q: String) { if !active { PickCount.shared.use(asking: q) } }
+    func usedAsk(_ q: String) { if active { ProTally.add(.question, q) } else { PickCount.shared.use(asking: q) } }
     /// The one that used up the last of them: say so on it.
     func wasLastFree(_ p: Place) -> Bool { !active && !canPick && PickCount.shared.isLast(p) }
 }
@@ -103,8 +103,9 @@ final class PickCount: ObservableObject {
 
 #if !APPCLIP
 /// Where Recommend's top pick would be, once the free ones are used: one quiet row. Everything under it is as it was.
+/// The page puts up the offer, not this row: the row goes the moment you're Pro, and would take the going-Pro moment with it.
 struct MorePicksRow: View {
-    @State private var offering = false
+    @Binding var offering: Bool
     var body: some View {
         Button { offering = true } label: {
             VStack(spacing: 0) {
@@ -126,7 +127,6 @@ struct MorePicksRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("morePicks")
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
     }
 }
 #endif

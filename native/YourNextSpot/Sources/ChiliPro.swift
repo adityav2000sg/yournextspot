@@ -166,10 +166,11 @@ final class Pro: ObservableObject {
         updates = Task {
             for await r in StoreKit.Transaction.updates {
                 guard case .verified(let t) = r else { continue }
+                handed[t.productID] = r
                 let was = active
                 await refresh()
                 await t.finish()
-                if !was, active, UserDefaults.standard.bool(forKey: "pro.asked") { Store.shared.banner = String(localized: "You're Pro.") }
+                if !was, active, UserDefaults.standard.bool(forKey: "pro.asked") { GoingPro.shared.owe() }
                 if active {
                     if !was, UserDefaults.standard.bool(forKey: "pro.asked") { count(t, from: ProFrom(rawValue: UserDefaults.standard.string(forKey: "pro.askedFrom") ?? "") ?? .other) }
                     UserDefaults.standard.removeObject(forKey: "pro.asked")
@@ -231,15 +232,17 @@ final class Pro: ObservableObject {
 
     func finish(_ result: Product.PurchaseResult, from: ProFrom = .other) async -> Outcome {
         switch result {
-        case .success(.verified(let t)):
+        case .success(let r):
+            guard case .verified(let t) = r else { return .failed(String(localized: "The App Store couldn't confirm that purchase. Try Restore.")) }
+            handed[t.productID] = r
+            // A check already running was asked before this purchase: its answer mustn't switch Pro off again.
+            if running != nil { again = true }
             fromStore = true
             settle()
             await t.finish()
             count(t, from: from)
             await refresh()
             return .bought
-        case .success(.unverified):
-            return .failed(String(localized: "The App Store couldn't confirm that purchase. Try Restore."))
         case .pending:
             UserDefaults.standard.set(true, forKey: "pro.asked")
             UserDefaults.standard.set(from.rawValue, forKey: "pro.askedFrom")
@@ -255,23 +258,32 @@ final class Pro: ObservableObject {
 
     /// nil when it worked or you backed out, else what to say.
     func restore() async -> String? {
+        var said = String(localized: "There's no Chili Pro on this Apple Account.")
         do { try await AppStore.sync() } catch StoreKitError.userCancelled { return nil } catch {
-            return String(localized: "Couldn't reach the App Store. Try again in a moment.")
+            said = String(localized: "Couldn't reach the App Store. Try again in a moment.")
         }
+        // Even when that failed: this phone may know about the purchase already.
         await refresh()
-        return active ? nil : String(localized: "There's no Chili Pro on this Apple Account.")
+        return active ? nil : said
     }
 
     // MARK: What the App Store says
 
-    private var checking = false, again = false
+    private var running: Task<Void, Never>?, telling: Task<Void, Never>?, again = false
+    /// The last signed purchase the App Store gave us for each plan. Its list can take a moment to catch up with one just
+    /// made, and nobody who has paid should be without it meanwhile. A refund comes the same way, and takes its place.
+    private var handed: [String: VerificationResult<StoreKit.Transaction>] = [:]
     /// Asked for while one is running (you bought it mid-check): that one starts over, so an answer from before the
-    /// purchase never switches Pro off.
+    /// purchase never switches Pro off. Everyone who asked waits for the last answer: coming back early made Restore
+    /// say there was no Pro to someone who had just paid.
     func refresh() async {
-        guard !checking else { again = true; return }
-        checking = true
-        defer { checking = false }
-        repeat { again = false; await check() } while again
+        if let running { again = true; await running.value; return }
+        let t = Task {
+            repeat { again = false; await check() } while again
+            running = nil
+        }
+        running = t
+        await t.value
     }
 
     private func check() async {
@@ -289,10 +301,14 @@ final class Pro: ObservableObject {
         // says that subscription is over.
         if best == nil {
             for id in Self.ids {
-                guard let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r,
-                      id == Self.lifetimeID || (t.expirationDate ?? .distantPast) > .now else { continue }
-                if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
-                consider(r)
+                let listed = await StoreKit.Transaction.latest(for: id)
+                // The same purchase in both: the list's copy is the one that knows about a refund.
+                let mine = handed[id].flatMap { $0.unsafePayloadValue.id == listed?.unsafePayloadValue.id ? nil : $0 }
+                for r in [listed, mine].compactMap({ $0 }) {
+                    guard case .verified(let t) = r, id == Self.lifetimeID || (t.expirationDate ?? .distantPast) > .now else { continue }
+                    if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
+                    consider(r)
+                }
             }
         }
         if let best, case .verified(let t) = best {
@@ -310,10 +326,15 @@ final class Pro: ObservableObject {
             fromStore = false
         }
         settle()
-        await remind()
-        if let best { await sendPurchase(best) }
-        await sendFinish()
         resetIcon()
+        // On its own, one after another: nobody waits on Chili's server to get what they paid for.
+        let before = telling, sold = best
+        telling = Task {
+            await before?.value
+            await remind()
+            if let sold { await sendPurchase(sold) }
+            await sendFinish()
+        }
     }
 
     /// The signed purchase, to the account once per renewal, so Wallet and other phones know. Not there yet: next time.
@@ -401,10 +422,13 @@ enum CardWear {
         if choice == "scoville" { return InviteLadder.hasScoville ? choice : usual }
         return Pro.shared.active && CardFinish.palette[choice] != nil ? choice : usual
     }
-    static func finish(_ key: String, own: String?, card: Archetype.Card?) -> CardFinish {
+    /// `solid`: the metal one that comes with Pro. The quieter words are darker on the three pale cards, whose metal is deeper.
+    static func finish(_ key: String, own: String?, card: Archetype.Card?, solid: Bool = false) -> CardFinish {
         if key == first { return .firstEdition }
         if key == "scoville" { return .scoville }
-        return CardFinish.of(key, card: key == own ? card : nil)
+        let f = CardFinish.of(key, card: key == own ? card : nil)
+        guard solid, let sub = CardFinish.solidSub[key] else { return f }
+        return CardFinish(top: f.top, base: f.base, glow: f.glow, ink: f.ink, sub: Color(uiColor: UIColor(hex: sub)))
     }
     static func name(_ key: String) -> String {
         key == first ? "First Edition" : key == "scoville" ? String(localized: "Scoville") : CardFinish.types[key]?.finish ?? ""

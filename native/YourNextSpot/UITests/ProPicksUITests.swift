@@ -45,6 +45,10 @@ final class ProPicksUITests: XCTestCase {
         let b = app.buttons["Try a week free"].exists ? app.buttons["Try a week free"] : app.buttons["Get Chili Pro"]
         XCTAssertTrue(b.waitForExistence(timeout: 15), "No price, so no button")
         b.tap()
+        // The going-Pro moment, then on with it.
+        let on = app.buttons["goingPro.go"]
+        XCTAssertTrue(on.waitForExistence(timeout: 40), "Bought, and nothing happened")
+        sleep(1); on.tap()
     }
 
     /// 0, 1, 2, 3 used, and the fourth is the offer.
@@ -119,7 +123,10 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(offer.waitForExistence(timeout: 8))
         try await store.buyProduct(identifier: yearly)
         // The App Store may have said so already; otherwise Restore does.
-        if !another.waitForExistence(timeout: 6), offer.exists { offer.tap() }
+        let on = app.buttons["goingPro.go"]
+        if !on.waitForExistence(timeout: 15), offer.exists { offer.tap() }
+        let end = Date.now + 60
+        while Date.now < end, !another.exists { if on.exists, on.isHittable { on.tap() }; usleep(500_000) }
         XCTAssertTrue(another.waitForExistence(timeout: 25), "Restore didn't go on to the pick")
     }
 

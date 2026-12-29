@@ -18,11 +18,13 @@ struct AskView: View {
     /// Its tab is the one showing.
     var isOn: Bool
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var session: Session
     @StateObject private var talk = AskTalk()
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var trips = TripPlans.shared
     @ObservedObject private var built = BuiltTrips.shared
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var textSize
     @FocusState private var writing: Bool
     @State private var text = ""
     @State private var typed = 0
@@ -30,8 +32,8 @@ struct AskView: View {
     @State private var planning: String?
     @State private var adding = false
     @State private var offering: ProFrom?
-    /// The free three are gone, so this answer waits behind Chili Pro.
-    @State private var held = false
+    /// The answer that has been let through. Any other that counts waits behind Chili Pro once the free three are gone.
+    @State private var paid = 0
     /// The picture coming up through the metal, and whether the real one lies on it yet.
     @State private var picture: UIImage?
     @State private var landed = false
@@ -39,7 +41,9 @@ struct AskView: View {
     @State private var top: CGFloat = 0
     @State private var bottom: CGFloat = 0
 
-    private var locked: Bool { held && !pro.active }
+    private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
+    /// Nothing is on top of it, so the shape may draw.
+    private var isBare: Bool { isOn && path.isEmpty && planning == nil && !adding && offering == nil }
     private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
 
     var body: some View {
@@ -53,6 +57,9 @@ struct AskView: View {
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
         .onChange(of: isOn && path.isEmpty && planning == nil, initial: true) { _, on in AskPage.shared.isOpen = on }
         .onChange(of: talk.turn) { landedAnswer() }
+        // Someone else signed in: the last person's question goes with them.
+        .onChange(of: session.user?.id) { clear() }
+        .sensoryFeedback(.impact(weight: .medium, intensity: 0.7), trigger: talk.turn)
         .task {
             #if DEBUG
             // Tests and pictures: `-ask "that hummus"` asks as soon as the tab is up.
@@ -96,11 +103,9 @@ struct AskView: View {
                 .transition(.opacity)
         } else {
             HStack(alignment: .top, spacing: 16) {
-                Text(talk.question).font(Typo.body).foregroundStyle(Ember.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .accessibilityIdentifier("ask.question")
-                Button { withAnimation(Weight.fade) { talk.clear(); picture = nil; landed = false; held = false } } label: {
+                // A very long question scrolls in its own few lines, so the answer always has room.
+                Group { if talk.question.count > (textSize.isAccessibilitySize ? 40 : 110) { ScrollView { asked }.frame(height: 88) } else { asked } }
+                Button { withAnimation(Weight.fade) { clear() } } label: {
                     Text("New").font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.pressable).accessibilityLabel("New question").accessibilityIdentifier("ask.new")
@@ -108,6 +113,12 @@ struct AskView: View {
             .padding(.horizontal, Theme.margin).padding(.top, 8)
             .transition(.opacity)
         }
+    }
+
+    private var asked: some View {
+        Text(talk.question).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .accessibilityIdentifier("ask.question")
     }
 
     // MARK: The shape
@@ -136,7 +147,9 @@ struct AskView: View {
         let there = (top + bottom) / 2 - origin - size.height / 2 - middle * k
         let seen = room > 110
         return ZStack(alignment: .topLeading) {
-            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isOn && path.isEmpty && planning == nil && seen, spoken: spoken)
+            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen, spoken: spoken)
+                // A tap beside the words puts the keyboard away.
+                .simultaneousGesture(TapGesture().onEnded { writing = false })
             if landed, let picture, let f = AskShapeView.frame(of: pose, in: size) {
                 Image(uiImage: picture).resizable().scaledToFill().frame(width: f.width, height: f.height)
                     .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
@@ -170,8 +183,9 @@ struct AskView: View {
     private func bringUp() async {
         landed = false
         guard let v = reply?.visit else { picture = nil; return }
-        let plain = AskPicture.of(v, named: !locked)
-        picture = locked ? AskPicture.blurred(plain) : plain
+        let hide = locked, plain = await AskPicture.of(v, named: !hide)
+        guard !Task.isCancelled else { return }
+        picture = hide ? AskPicture.blurred(plain) : plain
         // The metal takes this long to go still; then the real picture lies exactly on it.
         try? await Task.sleep(for: .seconds(still ? 0.4 : 1.25))
         if !Task.isCancelled { withAnimation(Weight.fade) { landed = true } }
@@ -184,7 +198,7 @@ struct AskView: View {
             switch talk.stage {
             case .resting: EmptyView()
             case .looking(let steps): AskSteps(steps: steps).id(steps)
-            case .answered(let r): if locked { holding(r) } else { answer(r) }
+            case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
         }
         .padding(.horizontal, Theme.margin).padding(.bottom, 8)
@@ -345,14 +359,16 @@ struct AskView: View {
 
     private func send(_ q: String) {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        writing = false; text = ""; held = false; landed = false; picture = nil
+        writing = false; text = ""; landed = false; picture = nil
         Task { await talk.ask(q) }
     }
 
+    private func clear() { talk.clear(); picture = nil; landed = false }
+
     private func landedAnswer() {
         guard let r = reply else { return }
-        held = r.counts && !pro.canAsk(talk.question)
-        if r.counts, !held { pro.usedAsk(talk.question) }
+        let held = locked
+        if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
         let said = held ? [String(localized: "You've had your three free ones.")] : r.picks.isEmpty ? [r.title] + r.lines : r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
     }
@@ -372,6 +388,16 @@ struct AskView: View {
 }
 
 extension ProFrom: Identifiable { var id: String { rawValue } }
+
+/// Words arrive the way everything heavy does: a little late, a little from below, then still.
+private struct Rise: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content.opacity(on ? 1 : 0).offset(y: on || still ? 0 : 16)
+            .onAppear { withAnimation(.smooth(duration: still ? 0.3 : 0.6).delay(0.15)) { on = true } }
+    }
+}
 
 /// What it's doing, one true line at a time.
 private struct AskSteps: View {
@@ -395,11 +421,26 @@ private struct AskSteps: View {
 
 enum AskPicture {
     /// No photo of their own: the card carries the name instead.
-    @MainActor static func isBare(_ v: Visit) -> Bool { v.photoFiles.first.flatMap(PhotoCache.large) == nil }
+    static func isBare(_ v: Visit) -> Bool { v.photoFiles.isEmpty && !sample }
+    #if DEBUG
+    private static let sample = Launch.has("-askPhoto")
+    #else
+    private static let sample = false
+    #endif
 
     /// Their own photo from that visit, or the place's name on its kind's colour. Never anyone else's picture.
-    @MainActor static func of(_ v: Visit, named: Bool) -> UIImage? {
-        if let f = v.photoFiles.first, let img = PhotoCache.large(f) { return img }
+    @MainActor static func of(_ v: Visit, named: Bool) async -> UIImage? {
+        // Read from the disk off the main thread: the metal is moving while this happens.
+        if let f = v.photoFiles.first, let img = await Task.detached(operation: { PhotoCache.large(f) }).value { return img }
+        #if DEBUG
+        // Tests: stripes and dots, so a photo that doesn't line up shows.
+        if sample {
+            return UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { c in
+                for i in 0..<12 { UIColor(hue: CGFloat(i) / 12, saturation: 0.6, brightness: 0.8, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: i * 100, width: 900, height: 100))
+                    UIColor.white.setFill(); c.cgContext.fillEllipse(in: CGRect(x: 40 + i * 65, y: i * 100 + 15, width: 70, height: 70)) }
+            }
+        }
+        #endif
         let r = ImageRenderer(content: AskBareCard(name: named ? v.place.name : "", kind: v.place.experience).frame(width: 320, height: 290).environment(\.colorScheme, .dark))
         r.scale = 3
         return r.uiImage

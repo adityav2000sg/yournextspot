@@ -54,7 +54,7 @@ final class Connectivity: ObservableObject {
         monitor.pathUpdateHandler = { path in
             Task { @MainActor in
                 let was = Connectivity.shared.online
-                Connectivity.shared.online = path.status == .satisfied
+                Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
                 if !was && path.status == .satisfied { await SignOutQueue.flush(); await Store.shared.flush() }
             }
         }

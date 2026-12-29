@@ -25,7 +25,7 @@ final class GuideUITests: XCTestCase {
     func testFreeGuideFromTheDraftToTheLink() {
         open(); XCTAssertTrue(text("Tess's London").waitForExistence(timeout: 30)); sleep(1); shot("g1 the draft")
         XCTAssertEqual(app.switches.matching(NSPredicate(format: "value == '1'")).count, 0, "Something is on before being asked for")
-        XCTAssertFalse(has("Secret Dinner")); XCTAssertFalse(has("Bad Meal"))
+        for no in ["Secret Dinner", "Bad Meal"] { XCTAssertFalse(guide.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", no)).firstMatch.exists, "\(no) is in the guide") }
         scrollTo(app.buttons["The other 2 come with Chili Pro"]); shot("g2 the rest is Pro")
         app.buttons["See what people will see"].tap()
         XCTAssertTrue(app.buttons["Share the link"].waitForExistence(timeout: 8)); sleep(2); shot("g3 the preview")
@@ -46,7 +46,7 @@ final class GuideUITests: XCTestCase {
         let line = app.descendants(matching: .any)["guideLine"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 8)); sleep(1); shot("g6 one place")
         line.tap(); line.typeText(" Go at five."); app.buttons["Save"].tap(); sleep(1)
-        let bao = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bao Soho'")).firstMatch
+        let bao = guide.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bao Soho'")).firstMatch
         bao.tap(); app.buttons["Leave it out of the guide"].tap(); sleep(1); XCTAssertFalse(bao.exists)
         app.buttons["See what people will see"].tap(); XCTAssertTrue(app.buttons["Share the link"].waitForExistence(timeout: 8)); sleep(2); shot("g7 with photos")
         share()
@@ -85,7 +85,7 @@ final class GuideUITests: XCTestCase {
     // MARK: Steps
 
     private func launch(_ more: [String]) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES"] + more + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES"] + more + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
     }
     private func open(_ more: [String] = []) {
@@ -110,6 +110,8 @@ final class GuideUITests: XCTestCase {
     private func openedBy(_ p: Someone, _ g: [String: Any]) -> Any { let r = raw("GET", path(g), p); XCTAssertEqual(r.0, 200); return r.1 ?? "" }
     private func token(_ g: [String: Any]) -> String { (openedBy(friend, g) as? [String: Any])?["token"] as? String ?? "" }
     private func text(_ s: String) -> XCUIElement { app.staticTexts[s].firstMatch }
+    /// The guide being edited. Home is behind it, with your own map and every place on it.
+    private var guide: XCUIElement { app.collectionViews.containing(NSPredicate(format: "label BEGINSWITH 'Your notes'")).firstMatch }
     private func has(_ s: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch.exists }
     private func scrollTo(_ e: XCUIElement) { for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) } }
     private func shot(_ name: String) {
@@ -134,6 +136,7 @@ final class GuideUITests: XCTestCase {
     }
     private func raw(_ method: String, _ path: String, _ p: Someone?, _ body: [String: Any]? = nil) -> (Int, Any?) {
         var r = URLRequest(url: URL(string: Self.api + "/api/native" + path)!, timeoutInterval: 10)
+        r.cachePolicy = .reloadIgnoringLocalCacheData   // What the server says now, not a minute ago.
         r.httpMethod = method
         if let p { r.setValue("Bearer " + p.token, forHTTPHeaderField: "Authorization") }
         if let body { r.httpBody = try? JSONSerialization.data(withJSONObject: body); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }

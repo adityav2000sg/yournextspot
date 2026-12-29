@@ -145,7 +145,7 @@ struct GuideEditor: View {
                             .onChange(of: c.intro) { _, v in if v.count > 240 { c.intro = String(v.prefix(240)) } }
                         if let line = counted { Text(line).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 8).listRowSeparator(.hidden, edges: .top)
                     Toggle(isOn: Binding(get: { c.photos && pro.active }, set: { on in if on && !pro.active { offering = true } else { c.photos = on } })) {
                         label(String(localized: "Your photos"), waiting(all) ?? String(localized: "One from each place"))
                     }
@@ -189,6 +189,7 @@ struct GuideEditor: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // Rows never run under the buttons.
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
                 if live {
@@ -299,7 +300,7 @@ private struct GuidePlaceEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+        .presentationDetents([.height(420), .large]).presentationBackground(Theme.ground)
         .onAppear { order = place.order ?? ""; line = place.note ?? "" }
     }
     private func field(_ t: String, _ b: Binding<String>, _ most: Int, _ id: String) -> some View {
@@ -394,6 +395,7 @@ struct GuideOpenView: View {
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32).readableColumn()
             }
             .background(Theme.ground).navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Group {

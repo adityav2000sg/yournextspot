@@ -1,6 +1,7 @@
 #if !APPCLIP
 import SwiftUI
 import CoreLocation
+import MapKit
 
 // MARK: - Ask Chili: from a question to what's on screen
 //
@@ -47,13 +48,16 @@ struct AskReply {
     var more: [String] = []
     /// It really answered something, so it can count towards the free three. Finding nothing never counts.
     var counts = false
+    /// Something they asked for that Ask can't vouch for.
+    var cautious = false
     /// These fit what was asked. Otherwise they're a guess, and "Neither" is an answer too.
     var isSure = false
 }
 
 @MainActor
 final class AskTalk: ObservableObject {
-    enum Stage { case resting, looking([String]), answered(AskReply) }
+    /// `consent`: a first question is waiting for a yes or a no to Claude reading it.
+    enum Stage { case resting, consent, looking([String]), answered(AskReply) }
     @Published private(set) var stage = Stage.resting
     @Published private(set) var question = ""
     /// Goes up when an answer lands.
@@ -72,6 +76,8 @@ final class AskTalk: ObservableObject {
         run += 1
         let me = run, store = Store.shared, started = Date.now
         question = q
+        // Offline there's nothing to send, so nothing to ask about yet.
+        if AskConsent.shared.said == nil, Self.canSend { stage = .consent; return }
         stage = .looking([String(localized: "Reading that")])
         let understood = await Self.understand(q, last)
         guard me == run else { return }
@@ -90,6 +96,13 @@ final class AskTalk: ObservableObject {
         last = understood; asked = f
         stage = .answered(reply)
         turn += 1
+    }
+
+    /// Their yes or no, kept, and straight on with the question they had already typed.
+    func consent(_ yes: Bool) async {
+        AskConsent.shared.say(yes)
+        guard case .consent = stage else { return }
+        await ask(question)
     }
 
     /// "Try Salzburg": the same question, asked of the nearest city with votes. Nothing to understand again.
@@ -126,10 +139,12 @@ final class AskTalk: ObservableObject {
         turn += 1
     }
 
+    private static var canSend: Bool { API.token != nil && Session.shared.user != nil && Connectivity.shared.online }
     private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters? }
     /// Nil when the server can't say: offline, slow, or out of allowance. The phone then reads the words itself.
+    /// Without their yes to Claude it always is nil: this is the only place a question leaves the phone to be understood.
     private static func understand(_ q: String, _ previous: AskFilters?) async -> AskFilters? {
-        guard API.token != nil, Connectivity.shared.online else { return nil }
+        guard AskConsent.shared.isYes, canSend else { return nil }
         struct Out: Decodable { let filters: AskFilters? }
         let out: Out? = try? await API.call("POST", "/ask/understand", body: Understand(question: q, today: Visit.dayKey(.now), previous: previous), timeout: 4)
         return out?.filters
@@ -183,7 +198,7 @@ final class AskTalk: ObservableObject {
         }
         // A count can't be guessed from loose words.
         if guessed, f.intent == .count {
-            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [String(localized: "Ask me again when you have a signal.")])
+            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [AskConsent.shared.said == false ? String(localized: "Claude has to read your question for that. You can let it in Profile, under Privacy.") : String(localized: "Ask me again when you have a signal.")])
         }
         switch diary.answer(f, question: q) {
         case .nothingLogged:
@@ -337,7 +352,7 @@ final class AskTalk: ObservableObject {
             }
         } else {
             f.nearMe = false
-            let m = try? await CLGeocoder().geocodeAddressString(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where).first
+            let m = await Self.town(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where)
             // A country has many cities, and one is never picked for them.
             if country == nil, let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for votes there.")])
@@ -364,7 +379,18 @@ final class AskTalk: ObservableObject {
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
         return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: Self.whose(out.spots, picks, there, body, s), picks: picks,
-                        more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true)
+                        more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true, cautious: !out.unproven.isEmpty)
+    }
+
+    /// Where a city is. Apple's address lookup doesn't know small towns or neighbourhoods (Hallstatt, Shoreditch); its map does.
+    static func town(_ name: String) async -> CLPlacemark? {
+        if let m = try? await CLGeocoder().geocodeAddressString(name).first { return m }
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = name; r.resultTypes = .address
+        guard let m = try? await MKLocalSearch(request: r).start().mapItems.first?.placemark else { return nil }
+        // Only that town: the map answers a name it doesn't know with something else.
+        let asked = name.split(separator: ",").first.map(String.init) ?? name
+        return [m.name, m.locality, m.subLocality].compactMap(\.self).contains { HistoryImport.similarity(asked, $0) >= 0.6 } ? m : nil
     }
 
     /// Somewhere new to them, friends who have or haven't, or no friends at all: said plainly. "Logged", never "been",

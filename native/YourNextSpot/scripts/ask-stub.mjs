@@ -5,6 +5,8 @@ import http from "node:http";
 const port = Number(process.argv[2] ?? 8098), server = new URL(process.argv[3] ?? "http://localhost:8099");
 const none = { intent: "memory", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0,
   vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+/** How many questions each account has had read, so a test can see that a no sends nothing. */
+const read = {}, receipts = {};
 const year = new Date().getFullYear();
 const answers = {
   "that tiramisu i had": { dishes: ["tiramisu"] },
@@ -16,8 +18,8 @@ const answers = {
   "what should i order at cicheti?": { intent: "order", place: "Cicheti" },
   "is burnt ends worth it?": { intent: "opinion", place: "Burnt Ends" },
   "who knows ramen in tokyo?": { intent: "friends", dishes: ["ramen"], where: "Tokyo" },
-  "dinner in singapore": { intent: "places", where: "Singapore" },
-  "dinner in tokyo": { intent: "places", where: "Tokyo" },
+  "dinner in singapore": { intent: "places", kind: "restaurant", where: "Singapore" },
+  "dinner in tokyo": { intent: "places", kind: "restaurant", where: "Tokyo" },
   "cheaper": { keep: true, price: "cheap" },
   "where to eat in hallstatt": { intent: "places", where: "Hallstatt" },
   "where to eat in spain": { intent: "places", where: "Spain" },
@@ -30,17 +32,29 @@ const answers = {
 http.createServer((req, res) => {
   const parts = [];
   req.on("data", (d) => parts.push(d)).on("end", () => {
-    const body = Buffer.concat(parts);
+    const body = Buffer.concat(parts), who = req.headers.authorization ?? "";
+    if (req.url === "/api/native/test/read") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ count: read[who] ?? 0, receipts: receipts[who] ?? 0 })); }
+    if (req.url.includes("receipt")) receipts[who] = (receipts[who] ?? 0) + 1;
     if (req.method === "POST" && req.url === "/api/native/ask/understand") {
+      read[who] = (read[who] ?? 0) + 1;
       let q = {}; try { q = JSON.parse(body.toString()); } catch {}
       const { keep, ...said } = answers[String(q.question ?? "").toLowerCase()] ?? {};
       const known = Object.keys(said).length > 0;
-      res.writeHead(200, { "content-type": "application/json" });
       // Null is the server's own way of saying it can't tell; the phone then reads the words itself.
-      return res.end(JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null }));
+      const answer = JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null });
+      // About as long as the real reading takes, so the looking line is there to be seen.
+      return setTimeout(() => { res.writeHead(200, { "content-type": "application/json" }); res.end(answer); }, 1500);
     }
-    const on = http.request({ host: server.hostname, port: server.port, method: req.method, path: req.url, headers: { ...req.headers, "content-length": body.length } }, (r) => {
-      res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res);
+    const on = http.request({ host: server.hostname, port: server.port, method: req.method, path: req.url, headers: { ...req.headers, "content-length": body.length, "accept-encoding": "identity" } }, (r) => {
+      if (!String(r.headers["content-type"]).includes("json")) { res.writeHead(r.statusCode ?? 502, r.headers); return r.pipe(res); }
+      const got = [];
+      r.on("data", (d) => got.push(d)).on("end", () => {
+        // The server is told never to bring up Pro. Here it may, so the offer after an answer can be tested; "hardly ever", so
+        // the one at opening still stays away.
+        const out = Buffer.from(Buffer.concat(got).toString().replace(/"proAskEvery":0\b/g, '"proAskEvery":9999'));
+        const { "transfer-encoding": _, ...headers } = r.headers;
+        res.writeHead(r.statusCode ?? 502, { ...headers, ...(r.statusCode === 304 || r.statusCode === 204 ? {} : { "content-length": out.length }) }); res.end(out);
+      });
     });
     on.on("error", () => { res.writeHead(502); res.end(); });
     on.end(body);

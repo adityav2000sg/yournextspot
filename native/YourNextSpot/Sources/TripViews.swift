@@ -32,6 +32,7 @@ struct TripMakeView: View {
         .animation(Weight.fade, value: maker.step)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // The days never run under the back button.
         .task { if maker.step == .reading { maker.start(sentence) } }
         .onDisappear { if maker.step == .building, maker.trip == nil { maker.stop() } }
         .onChange(of: maker.step) { _, s in
@@ -190,6 +191,7 @@ struct TripMakeView: View {
 private struct TripCalendarSheet: View {
     var done: (Bool) async -> Void
     @Environment(\.dynamicTypeSize) private var size
+    @State private var tall: CGFloat = 300
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -204,10 +206,12 @@ private struct TripCalendarSheet: View {
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
+            // As tall as its words, which run longer in some languages.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = max(300, $0) }
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Theme.ground)
-        .presentationDetents(size.isAccessibilitySize ? [.large] : size > .xLarge ? [.medium, .large] : [.height(300), .large])
+        .presentationDetents(size.isAccessibilitySize ? [.large] : size > .xLarge ? [.medium, .large] : [.height(tall), .large])
         .presentationDragIndicator(.visible)
     }
 }
@@ -371,6 +375,7 @@ struct TripDaysView: View {
             .readableColumn()
         }
         .background(Theme.ground)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .task { if given == nil { own.show(trip) } }
         // All of its days open: that's one Pro planned.

@@ -201,7 +201,7 @@ final class TripMaker: ObservableObject {
         guard !order.isEmpty else { return }
         for i in order.indices {
             if order[i].lat == nil, let k = known.first(where: { $0 == order[i] }), k.lat != nil { order[i] = k }
-            if order[i].lat == nil, let p = try? await CLGeocoder().geocodeAddressString("\(order[i].name), \(Locale(identifier: "en").localizedString(forRegionCode: order[i].country) ?? order[i].country)").first?.location?.coordinate {
+            if order[i].lat == nil, let p = await AskTalk.town("\(order[i].name), \(Locale(identifier: "en").localizedString(forRegionCode: order[i].country) ?? order[i].country)")?.location?.coordinate {
                 order[i].lat = p.latitude; order[i].lng = p.longitude
             }
         }

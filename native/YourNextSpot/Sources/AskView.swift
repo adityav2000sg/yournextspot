@@ -32,6 +32,15 @@ struct AskView: View {
     @State private var planning: String?
     @State private var adding = false
     @State private var offering: ProFrom?
+    /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
+    /// `ready`: the one the account and prices were read for. `limited`: told in this visit that the free ones are gone.
+    @State private var thanking = false
+    @State private var opened = 0
+    @State private var ready = 0
+    @State private var limited = false
+    @AppStorage("ask.offered") private var offeredAt = 0.0
+    @State private var left: Date?
+    @Environment(\.scenePhase) private var phase
     /// A pick Apple Maps doesn't have: tapping it says so.
     @State private var unplaced: String?
     /// The answer that has been let through. Any other that counts waits behind Chili Pro once the free three are gone.
@@ -45,7 +54,7 @@ struct AskView: View {
 
     private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
     /// Nothing is on top of it, so the shape may draw.
-    private var isBare: Bool { isOn && path.isEmpty && planning == nil && !adding && offering == nil }
+    private var isBare: Bool { isOn && path.isEmpty && planning == nil && !adding && offering == nil && !thanking }
     private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
 
     var body: some View {
@@ -60,6 +69,13 @@ struct AskView: View {
             Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
         }
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
+        .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
+        .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
+        .onChange(of: phase) { _, p in
+            if p == .background { left = .now }
+            // The same visit for as long as ProNudge says so.
+            if p == .active { if let l = left, Date.now.timeIntervalSince(l) >= ProTiming.away { limited = false }; left = nil }
+        }
         .onChange(of: isOn && path.isEmpty && planning == nil, initial: true) { _, on in AskPage.shared.isOpen = on }
         .onChange(of: talk.turn) { landedAnswer() }
         // Someone else signed in: the last person's question goes with them.
@@ -79,14 +95,19 @@ struct AskView: View {
         GeometryReader { g in
             ZStack(alignment: .top) {
                 AskShapeView.ground.ignoresSafeArea()
-                shape(g.size.width, g.frame(in: .global).minY).ignoresSafeArea(.keyboard)
+                // On top of nothing, so its own height never pushes the field down: with the keyboard up it's taller than the page.
+                Color.clear.overlay(alignment: .top) { shape(g.size.width, g.frame(in: .global).minY) }
                 VStack(alignment: .leading, spacing: 0) {
                     header.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { top = $0 }
                     Spacer(minLength: 0)
                     VStack(alignment: .leading, spacing: 0) {
-                        ViewThatFits(in: .vertical) {
-                            words
-                            ScrollView { words }.scrollBounceBehavior(.basedOnSize)
+                        // At rest there are no words. Left in, only the scroll view would be there to fit, and it would take all the
+                        // room and hide the shape.
+                        if case .resting = talk.stage {} else {
+                            ViewThatFits(in: .vertical) {
+                                words
+                                ScrollView { words }.scrollBounceBehavior(.basedOnSize)
+                            }
                         }
                         followUps
                     }
@@ -132,6 +153,7 @@ struct AskView: View {
     private var pose: AskPose {
         switch talk.stage {
         case .resting: return text.isEmpty ? .resting : .typing(AskWords.form(text))
+        case .consent: return .resting
         case .looking: return .looking([.pin, AskWords.form(talk.question) ?? .fork])
         case .answered(let r):
             guard locked else { return r.pose }
@@ -150,11 +172,13 @@ struct AskView: View {
         let room = max(0, bottom - top), k = min(1, room / ((isPhoto ? 318 : 330) * u))
         let middle = AskShapeView.frame(of: pose, in: size).map { $0.midY - size.height / 2 } ?? 0
         let there = (top + bottom) / 2 - origin - size.height / 2 - middle * k
-        let seen = room > 110
+        let seen = room > 84
         return ZStack(alignment: .topLeading) {
             AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen, spoken: spoken)
                 // A tap beside the words puts the keyboard away.
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
+            // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
+            if k < 0.98, !isPhoto { sides(size) }
             if landed, let picture, let f = AskShapeView.frame(of: pose, in: size) {
                 Image(uiImage: picture).resizable().scaledToFill().frame(width: f.width, height: f.height)
                     .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
@@ -173,9 +197,21 @@ struct AskView: View {
         .task(id: pictureKey) { await bringUp() }
     }
 
+    private func sides(_ size: CGSize) -> some View {
+        let g = AskShapeView.ground
+        let fade = Gradient(stops: [.init(color: g, location: 0), .init(color: g.opacity(0.86), location: 0.25), .init(color: g.opacity(0.42), location: 0.55), .init(color: g.opacity(0), location: 1)])
+        return HStack(spacing: 0) {
+            LinearGradient(gradient: fade, startPoint: .leading, endPoint: .trailing).frame(width: size.width * 0.26)
+            Spacer(minLength: 0)
+            LinearGradient(gradient: fade, startPoint: .trailing, endPoint: .leading).frame(width: size.width * 0.26)
+        }
+        .frame(width: size.width, height: size.height).allowsHitTesting(false).accessibilityHidden(true)
+    }
+
     private var spoken: LocalizedStringKey {
         switch talk.stage {
         case .resting: "Ready for a question"
+        case .consent: "Waiting for your answer"
         case .looking: "Looking"
         case .answered: "The answer is below"
         }
@@ -202,11 +238,12 @@ struct AskView: View {
         Group {
             switch talk.stage {
             case .resting: EmptyView()
+            case .consent: AskConsentWords { yes in Task { await talk.consent(yes) } }.modifier(Rise())
             case .looking(let steps): AskSteps(steps: steps).id(steps)
             case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
         }
-        .padding(.horizontal, Theme.margin).padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin).padding(.bottom, more.isEmpty ? 16 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -237,7 +274,7 @@ struct AskView: View {
             if let b = r.before { Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4).accessibilityIdentifier("ask.before") }
             ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
                 if i > 0 { Hairline() }
-                Button { if p.onMaps { path.append(Route.place(p.place)) } else { unplaced = p.place.name } } label: {
+                Button { if p.onMaps { path.append(Route.place(p.place)); openedPlace() } else { unplaced = p.place.name } } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             FullName(p.place.name, step: i == 0 ? .title : nil).foregroundStyle(Ember.ink)
@@ -315,7 +352,7 @@ struct AskView: View {
     private var more: [String] {
         switch talk.stage {
         case .resting: writing || !text.isEmpty ? [] : AskTalk.starters(store)
-        case .looking: []
+        case .consent, .looking: []
         case .answered(let r): locked ? [] : r.more
         }
     }
@@ -324,9 +361,9 @@ struct AskView: View {
         if !more.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 24) {
-                    ForEach(more, id: \.self) { q in
+                    ForEach(Array(more.enumerated()), id: \.element) { i, q in
                         Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
-                            .buttonStyle(.pressable)
+                            .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
                     }
                 }
                 .padding(.horizontal, Theme.margin)
@@ -375,9 +412,40 @@ struct AskView: View {
     private func landedAnswer() {
         guard let r = reply else { return }
         let held = locked
+        if held { limited = true }
         if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
         let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
+    }
+
+    /// Reads what an offer needs while they're on the place's page, so on the way back it's there at once or not at all.
+    private func openedPlace() {
+        opened = talk.turn
+        guard ProNudge.shared.mayOffer else { return }
+        let turn = talk.turn
+        Task {
+            // Pro given to the account since it was last open (First Edition, a free month).
+            await session.refresh()
+            if !pro.canBuy { await pro.loadPlans() }
+            if pro.canBuy { ready = turn }
+        }
+    }
+
+    private func cameBack() {
+        let turn = talk.turn, was = opened
+        opened = 0
+        guard was == turn, turn > 0 else { return }
+        Task {
+            // Once the page has slid away.
+            try? await Task.sleep(for: .seconds(0.6))
+            guard let r = reply else { return }
+            let busy = talk.turn != turn || !isBare || writing || !text.isEmpty || phase != .active || !GoingPro.nothingOpen
+            let last = offeredAt > 0 ? Date(timeIntervalSinceReferenceDate: offeredAt) : nil
+            guard AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, last: last,
+                                       allowed: ProNudge.shared.mayOffer, ready: ready == turn, busy: busy), now: .now) else { return }
+            offeredAt = Date.now.timeIntervalSinceReferenceDate
+            thanking = true
+        }
     }
 
     private func act(_ what: AskReply.Do, _ r: AskReply) {
@@ -386,6 +454,7 @@ struct AskView: View {
             guard let v = store.visits.first(where: { $0.id == id }) else { return }
             AppRouter.shared.ownVisitToOpen = id
             path.append(Route.place(v.place))
+            openedPlace()
         case .addPlace: adding = true
         case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
         case .plan(let q):

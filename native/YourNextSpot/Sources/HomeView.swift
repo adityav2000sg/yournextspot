@@ -642,6 +642,8 @@ struct FullMapView: View {
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
     @State private var framed = false
+    /// Opened on the streets around you, not the whole city.
+    @State private var aroundYou = false
     @State private var taps = 0
     /// Zoomed in far enough for Apple's own spots to show, and the one you tapped.
     @State private var close = false
@@ -662,7 +664,7 @@ struct FullMapView: View {
         map
         // Everywhere floats on the map, top left (Apple's own controls sit top right).
         .overlay(alignment: .topLeading) {
-            if store.cities.count > 1 {
+            if store.cities.count > 1 || (aroundYou && !store.cities.isEmpty) {
                 fitButton
                     .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
                     .padding(.leading, 12)
@@ -674,7 +676,14 @@ struct FullMapView: View {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
             framed = true
-            position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+            // On you when the phone knows where you are, close enough that the cafés on your street have their names.
+            // Everywhere pulls back to all your spots.
+            if !AppConfig.demo, let here = Whereabouts.shared.here {
+                aroundYou = true
+                position = .region(MKCoordinateRegion(center: here, latitudinalMeters: 1100, longitudinalMeters: 1100))
+            } else {
+                position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+            }
             let seen = MapPins.seen
             let all = Set(store.visits.map(\.place.id))
             // The very first time it's all new, so nothing pulses; pins just drop in.
@@ -705,6 +714,9 @@ struct FullMapView: View {
         }
         // Closing the card, or picking one of your own pins, lets go of Apple's.
         .onChange(of: selected?.id) { _, id in if id == nil { tapped = nil } }
+        // Logged from its card: Chili's pin takes over from Apple's marker.
+        .onChange(of: store.visits.count) { _, _ in tapped = nil }
+        .onChange(of: store.wantToGo.count) { _, _ in tapped = nil }
         .sensoryFeedback(.selection, trigger: taps)
     }
 
@@ -756,6 +768,7 @@ struct FullMapView: View {
 
     private var map: some View {
         Map(position: $position, selection: $tapped) {
+            UserAnnotation()
             ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {

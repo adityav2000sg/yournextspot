@@ -112926,6 +112926,238 @@
         }
       }
     },
+    "Before your first question": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de tu primera pregunta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes da sua primeira pergunta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes da tua primeira pergunta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zanim zadasz pierwsze pytanie"
+          }
+        }
+      }
+    },
+    "Sounds good": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me parece bien"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode ser"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parece-me bem"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgoda"
+          }
+        }
+      }
+    },
+    "Let Claude read my questions": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar que Claude lea mis preguntas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar o Claude ler minhas perguntas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar o Claude ler as minhas perguntas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozwól Claude czytać moje pytania"
+          }
+        }
+      }
+    },
+    "Off, Ask matches your words on your phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si está desactivado, Pregunta busca tus palabras en tu teléfono."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativado, o Pergunte procura suas palavras no seu celular."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativado, o Pergunta procura as tuas palavras no teu telemóvel."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po wyłączeniu Zapytaj dopasowuje twoje słowa na telefonie."
+          }
+        }
+      }
+    },
+    "Claude has to read your question for that. You can let it in Profile, under Privacy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para eso, Claude tiene que leer tu pregunta. Puedes permitirlo en Perfil, en Privacidad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para isso, o Claude precisa ler sua pergunta. Você pode permitir no Perfil, em Privacidade."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para isso, o Claude tem de ler a tua pergunta. Podes permitir no Perfil, em Privacidade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do tego Claude musi przeczytać twoje pytanie. Możesz na to pozwolić w Profilu, w sekcji Prywatność."
+          }
+        }
+      }
+    },
+    "Waiting for your answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando tu respuesta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando sua resposta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À espera da tua resposta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czeka na twoją odpowiedź"
+          }
+        }
+      }
+    },
+    "To understand you, Chili sends the words you type and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entenderte, Chili envía las palabras que escribes y la fecha de hoy a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entender você, o Chili envia as palavras que você digita e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para te entender, o Chili envia as palavras que escreves e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby cię zrozumieć, Chili wysyła wpisane przez ciebie słowa i dzisiejszą datę do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
+          }
+        }
+      }
+    },
+    "Chili sends the words you type in Ask and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili envía las palabras que escribes en Pregunta y la fecha de hoy a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia as palavras que você digita no Pergunte e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia as palavras que escreves no Pergunta e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili wysyła słowa wpisane w Zapytaj i dzisiejszą datę do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
+          }
+        }
+      }
+    },
     "You're Pro, %@.": {
       "extractionState": "manual",
       "localizations": {

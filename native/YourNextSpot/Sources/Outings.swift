@@ -1120,7 +1120,7 @@ struct BillSplitEditor: View {
                                 .font(.system(.body).monospacedDigit()).foregroundStyle(Ember.ink2)
                         } else {
                             HStack(spacing: 4) {
-                                if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }
                                 TextField(mode == .amount && Currency.digits(currency, country: country) > 0 ? "0.00" : "0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { onEdit(p.id, $0) } }))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
@@ -1128,7 +1128,7 @@ struct BillSplitEditor: View {
                                     .frame(minWidth: typeSize.isAccessibilitySize ? 0 : box, maxWidth: typeSize.isAccessibilitySize ? .infinity : box)
                                     .focused($typing, equals: p.id)
                                     .accessibilityIdentifier("share." + p.label)
-                                if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }
                             }
                             .padding(.horizontal, 12).frame(minHeight: 36)
                             .background(Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

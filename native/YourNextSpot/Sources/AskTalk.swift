@@ -15,9 +15,11 @@ struct AskSpot: Decodable, Equatable {
     let kind: String
     var place: PlaceDTO?
     var hint: Spot?
-    let vote: Vote
-    var been = false, priceKnown = true
-    static func == (a: AskSpot, b: AskSpot) -> Bool { a.name == b.name && a.vote == b.vote }
+    /// Strongest first, never empty.
+    let votes: [Vote]
+    let been: Bool, priceKnown: Bool
+    var vote: Vote { votes.first ?? Vote(kind: "", line: "") }
+    static func == (a: AskSpot, b: AskSpot) -> Bool { a.name == b.name && a.votes == b.votes }
 }
 
 /// Everything the screen needs for one answer.
@@ -321,7 +323,7 @@ final class AskTalk: ObservableObject {
         guard let out: PlacesOut = try? await API.call("POST", "/ask/places", body: body, timeout: 20) else { return trouble() }
         var picks: [AskReply.Pick] = []
         // In order, and only until there are three: each one has to be a real place on the map.
-        for spot in out.spots where picks.count < 3 {
+        for spot in out.spots where picks.count < 3 && !spot.votes.isEmpty {
             if let p = await Self.find(spot, body), !picks.contains(where: { $0.place.id == p.id }) { picks.append(.init(spot: spot, place: p)) }
         }
         let there = f.where.ifEmpty(body.city)

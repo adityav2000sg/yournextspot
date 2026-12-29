@@ -402,10 +402,11 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     username: z.string().trim().max(40).optional(),
     // 1.3.6+: sent from the "yours for good" confirm. Locks the username for good.
     confirmUsername: z.boolean().optional(),
-    cardFinish: z.string().refine((k) => Object.hasOwn(CARD_COLOURS, k)).nullable().optional(),
+    // "type": someone with First Edition who'd rather wear their eating type's own card. Free, like that card is.
+    cardFinish: z.string().refine((k) => k === "type" || Object.hasOwn(CARD_COLOURS, k)).nullable().optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
-  if (body.data.cardFinish) {
+  if (body.data.cardFinish && body.data.cardFinish !== "type") {
     const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { proUntil: true } });
     if (!cur || !isPro(cur)) return res.status(402).json({ error: "That finish comes with Chili Pro.", code: "pro" });
   }

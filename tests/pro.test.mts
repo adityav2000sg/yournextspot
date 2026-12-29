@@ -80,5 +80,7 @@ test("a picked finish is worn only while Pro runs", () => {
   assert.equal(finishFor({ proUntil: soon, cardFinish: "connoisseur" }, "gem"), "connoisseur");
   assert.equal(finishFor({ proUntil: past, cardFinish: "connoisseur" }, "gem"), "gem");
   assert.equal(finishFor({ proUntil: soon, cardFinish: "toString" }, "gem"), "gem");
+  // Their eating type's card instead of First Edition.
+  assert.equal(finishFor({ proUntil: soon, cardFinish: "type" }, "gem"), "gem");
   assert.equal(finishFor(null, "gem"), "gem");
 });

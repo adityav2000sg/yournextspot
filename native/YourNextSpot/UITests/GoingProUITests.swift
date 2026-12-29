@@ -20,7 +20,7 @@ final class GoingProUITests: XCTestCase {
         XCTAssertTrue(friends.waitForExistence(timeout: 12), "Home didn't come in")
         friends.tap(); XCTAssertTrue(friends.isSelected)
     }
-    private func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
+    private func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", s)).firstMatch }
     /// The words are drawn, not typed: how bright the middle of the screen is says whether something is really there.
     private func light(_ r: CGRect) -> Double {
         guard let img = app.screenshot().image.cgImage else { return 0 }
@@ -67,6 +67,7 @@ final class GoingProUITests: XCTestCase {
         launch(["-goingPro", "bought"])
         for i in 0..<9 { look("bought film \(i)"); usleep(450_000) }
         XCTAssertTrue(go.waitForExistence(timeout: 20)); sleep(2); look("bought end")
+        XCTAssertGreaterThan(light(card), 25, "The solid card isn't on screen")
         go.tap(); homeAnswers()
         app.tabBars.buttons["Passport"].tap(); sleep(2); look("passport with pro")
     }

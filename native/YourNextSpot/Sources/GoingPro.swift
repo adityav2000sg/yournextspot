@@ -150,7 +150,10 @@ struct GoingProView: View {
 
     private var headline: String { first.isEmpty ? String(localized: "You're Pro.") : String(localized: "You're Pro, \(first).") }
     private var line: String {
-        if kind == .gift { return String(localized: "Your First Edition card, and a year of Chili Pro on us.") }
+        if kind == .gift {
+            // The name stays on one line, in every language.
+            return String(localized: "Your First Edition card, and a year of Chili Pro on us.").replacingOccurrences(of: "Chili Pro", with: "Chili\u{A0}Pro")
+        }
         let all = String(localized: "Every trip, pick and answer is yours.")
         guard let c = pro.current else { return all }
         if c.lifetime { return String(localized: "Every trip, pick and answer is yours, for good.") }
@@ -228,7 +231,8 @@ struct GoingProView: View {
 
     /// The launch screen's own tile, growing into the dark slab.
     @ViewBuilder private func mark(_ pre: Double, _ f: GoingProFrame, _ p: GoingProPlace) -> some View {
-        let red = 1 - Ease.part(pre, 1.35, 1.75), gone = 1 - Ease.part(pre, 1.0, 1.4), side = 88 * Ease.mix(1, 1.7, f.grown)
+        // The mark and its red go together: with the mark gone first, a plain red box was left growing on its own.
+        let red = 1 - Ease.part(pre, 1.02, 1.36), gone = 1 - Ease.part(pre, 1.0, 1.3), side = 88 * Ease.mix(1, 1.7, f.grown)
         if red > 0, pre > 0.3 {
             RoundedRectangle(cornerRadius: f.corner, style: .continuous).fill(Ember.c(0x870F1D))
                 .frame(width: f.card.width, height: f.card.height).position(x: f.card.midX, y: f.card.midY).opacity(red)

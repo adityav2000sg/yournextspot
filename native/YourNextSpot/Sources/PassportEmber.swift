@@ -85,7 +85,7 @@ struct CardPrint: View {
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6 * k) {
                     Text(name).font(.system(size: 15 * k, weight: .medium)).foregroundStyle(finish.sub).lineLimit(1).minimumScaleFactor(0.7)
-                    if seal {
+                    if seal, !name.isEmpty {
                         Image(systemName: "seal.fill").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(finish.sub)
                     }
                 }

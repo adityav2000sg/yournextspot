@@ -164,7 +164,7 @@ walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
 });
 
 /** Zips, signs and sends a pass. Light cards get the ink logo. */
-async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2") {
+async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2" | "cards-lab") {
   try {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
@@ -215,6 +215,49 @@ walletPassRouter.get("/pass-sample/:key", async (req, res) => {
     backgroundColor: rgb(c.bg), foregroundColor: rgb(c.fg), labelColor: rgb(c.label), footerBackgroundColor: rgb(c.bg),
     ...front2(key === "first" ? editionText(1) : "24 spots", SAMPLES[key], "Sam Tan", [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }]),
   }, c.bg, key, "cards-2");
+});
+
+/**
+ * A bench for measuring how Wallet itself lays out, shades and crops a pass, because Apple publishes only part of it:
+ * /native/pass-lab/A. Fixed passes about nobody, nothing in them comes from the request.
+ */
+type LabFields = Record<string, object[]>;
+const LAB_TYPE = { key: "type", label: "", value: "First Edition" }, LAB_NAME = { key: "name", label: "", value: "Sam Tan" };
+const LAB_HEAD = [{ key: "spots", value: "01 of 50" }], LAB_FOOT = [{ key: "name", value: "Sam Tan" }];
+const LAB_OLD: LabFields = { headerFields: LAB_HEAD, primaryFields: [], secondaryFields: [LAB_TYPE], auxiliaryFields: [LAB_NAME] };
+const lab = (poster: LabFields, more: { key?: string; top?: object; drop?: string[]; ruler?: boolean; old?: object } = {}) => ({ poster, ...more });
+const LAB: Record<string, ReturnType<typeof lab>> = {
+  A: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }),
+  A0: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { top: { suppressHeaderDarkening: false } }),
+  B: lab({ headerFields: [{ key: "spots", label: "Spots", value: 24 }], primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }),
+  C: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE, LAB_NAME] }),
+  D: lab({ primaryFields: [LAB_TYPE, { key: "name", label: "Name", value: "Sam Tan" }, { key: "spots", label: "Spots", value: 24 }] }),
+  D4: lab({ primaryFields: [{ key: "type", label: "Type", value: "The Explorer" }, { key: "name", label: "Name", value: "Sam Tan" }, { key: "spots", label: "Spots", value: 24 }, { key: "cities", label: "Cities", value: 3 }] }, { key: "explorer" }),
+  E: lab({ primaryFields: [LAB_TYPE] }),
+  F: lab({}),
+  G: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { drop: ["footerBackgroundColor"] }),
+  G2: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { key: "explorer", drop: ["footerBackgroundColor"] }),
+  H: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
+  HC: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE, LAB_NAME] }, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
+  HE: lab({ primaryFields: [LAB_TYPE] }, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
+  HF: lab({}, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
+  I: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { key: "explorer", top: { useAutomaticColors: true } }),
+  J: lab({ primaryFields: [LAB_TYPE] }, { old: { storeCard: { headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], secondaryFields: [{ key: "name", label: "Name", value: "Sam Tan" }, { key: "count", label: "Spots", value: 24 }] } } }),
+  K: lab({ primaryFields: [LAB_TYPE] }, { key: "explorer", old: { generic: { headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], secondaryFields: [{ key: "name", label: "Name", value: "Sam Tan" }, { key: "count", label: "Spots", value: 24 }] } } }),
+  L: lab({ primaryFields: [LAB_TYPE] }, { key: "explorer", ruler: true, old: { storeCard: { headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], secondaryFields: [{ key: "name", label: "Name", value: "Sam Tan" }], auxiliaryFields: [{ key: "count", label: "Spots", value: 24 }] } } }),
+};
+walletPassRouter.get("/pass-lab/:id", async (req, res) => {
+  const id = req.params.id;
+  if (!env.passCertP12 || !Object.hasOwn(LAB, id)) return res.status(404).json({ error: "No such test pass." });
+  const t = LAB[id], key = t.key ?? "first", c = CARD_2[key];
+  const pass: Record<string, unknown> = {
+    formatVersion: 1, passTypeIdentifier: env.passTypeId, teamIdentifier: env.passTeamId, serialNumber: `lab-${id}`,
+    organizationName: "Chili", description: `Chili test pass ${id}`, suppressHeaderDarkening: true,
+    backgroundColor: rgb(c.bg), foregroundColor: rgb(c.fg), labelColor: rgb(c.label), footerBackgroundColor: rgb(c.bg),
+    posterGeneric: t.poster, ...(t.old ?? { storeCard: LAB_OLD }), ...t.top,
+  };
+  for (const k of t.drop ?? []) delete pass[k];
+  await sendPass(res, pass, c.bg, t.ruler ? "ruler" : key, t.ruler ? "cards-lab" : "cards-2");
 });
 
 walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) => {

@@ -108531,6 +108531,122 @@
           }
         }
       }
+    },
+    "Rated it. Add yours to see.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya ha valorado. Añade la tuya para verlo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já avaliou. Adicione a sua para ver."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já avaliou. Adiciona a tua para ver."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocena już jest. Dodaj swoją, żeby zobaczyć."
+          }
+        }
+      }
+    },
+    "%@'s rating is in. Add yours to see it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está la valoración de %@. Añade la tuya para verla."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A avaliação de %@ já está aqui. Adicione a sua para ver."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A avaliação de %@ já cá está. Adiciona a tua para a veres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: ocena już jest. Dodaj swoją, żeby ją zobaczyć."
+          }
+        }
+      }
+    },
+    "%@ have rated it. Add yours to see what they said.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya han valorado. Añade la tuya para ver qué han dicho."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ já avaliaram. Adicione a sua para ver o que disseram."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ já avaliaram. Adiciona a tua para ver o que disseram."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: oceny już są. Dodaj swoją, żeby je zobaczyć."
+          }
+        }
+      }
+    },
+    "You said %@ on the web. Tap it to keep it, or change your mind.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la web dijiste %@. Tócalo para mantenerlo o cambia de idea."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na web você disse %@. Toque para manter ou mude de ideia."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na web disseste %@. Toca para manter ou muda de ideias."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W przeglądarce: %@. Stuknij, żeby zostawić, albo zmień zdanie."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

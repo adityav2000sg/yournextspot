@@ -24,6 +24,8 @@ struct FriendVisitDetail: Decodable {
         let photosShared: Bool?
         /// A shared visit you were at too (newer servers).
         var outingId: String? = nil
+        /// You were there too and haven't rated it: what they thought waits for yours.
+        var sealed: Bool? = nil
         var chilis: Int? = nil
         var chilied: Bool? = nil
         var comments: Int? = nil
@@ -88,7 +90,11 @@ struct FriendVisitView: View {
     }
     private var rating: Rating { detail?.verdict.flatMap(Rating.init(rawValue:)) ?? visit.rating }
     private var date: Date { detail?.visitDate ?? visit.visitDate }
-    private var vibes: [String] { detail?.vibes ?? [] }
+    /// Their verdict waits for yours. Once you've rated it, it doesn't, whatever this page loaded before.
+    private var sealed: Bool {
+        (detail?.sealed ?? visit.sealed) == true && !store.visits.contains { $0.outingId != nil && $0.outingId == outingId }
+    }
+    private var vibes: [String] { sealed ? [] : detail?.vibes ?? [] }
     /// "With friends" says nothing on a page that's already about who came.
     private var occasions: [String] { vibes.filter { VibeWords.isOccasion($0) && !(together && $0.lowercased() == "with friends") } }
     private var otherVibes: [String] { vibes.filter { !VibeWords.isOccasion($0) } }
@@ -96,7 +102,7 @@ struct FriendVisitView: View {
         if let d = detail?.dishes, !d.isEmpty { return d.map { OrderItem(name: $0.name, qty: max(1, $0.qty ?? 1)) } }
         return []
     }
-    private var note: String { detail?.note ?? visit.note }
+    private var note: String { sealed ? "" : detail?.note ?? visit.note }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -113,8 +119,8 @@ struct FriendVisitView: View {
                     .accessibilityHint("Opens \(visit.place.name)")
                 }
                 VStack(alignment: .leading, spacing: 24) {
-                    if together { togetherHeading } else { heading }
-                    if together, let o = outing { takes(o) } else if together { verdictPill }
+                    if together || sealed { togetherHeading } else { heading }
+                    if together, let o = outing { takes(o) } else if together, !sealed { verdictPill }
                     // Their take on its way: a steady stand-in, not a spinner, so nothing jumps when it lands.
                     if detail == nil && !failed {
                         PlaceholderLines(lines: 3).frame(height: 56, alignment: .top).transition(.opacity)
@@ -335,12 +341,10 @@ struct FriendVisitView: View {
 
     /// Everyone's verdict side by side, you first, then one line on whether you agree.
     private func takes(_ o: Outing) -> some View {
-        let people = o.people.sorted { a, b in (a.id == myId ? 0 : 1) < (b.id == myId ? 0 : 1) }
+        let all = o.takes
         return VStack(alignment: .leading, spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(people) { m in takeCard(m, isMe: m.id == myId) }
-            }
-            if let line = agreement(people) {
+            TakeGrid(takes: all)
+            if let line = TableTake.agreement(all) {
                 Text(line).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
             if o.invited {
@@ -351,38 +355,6 @@ struct FriendVisitView: View {
             }
         }
         .transition(.opacity)
-    }
-
-    private func takeCard(_ m: Outing.Member, isMe: Bool) -> some View {
-        let r = m.joined ? m.rating : nil
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Avatar(friend: m.friend, size: 26)
-                Text(isMe ? String(localized: "You") : m.first).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if let r {
-                RatingMark(rating: r, size: 30)
-                Text(r.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(isMe ? "You haven't rated it" : "Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
-        .background((r?.color ?? Ember.ink).opacity(r == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(isMe ? String(localized: "You") : m.first): \(r?.word ?? String(localized: "not rated yet"))")
-    }
-
-    /// "You both said Would go back." / "Split decision." Nothing until at least two have rated.
-    private func agreement(_ people: [Outing.Member]) -> String? {
-        let rated = people.compactMap { $0.joined ? $0.rating : nil }
-        guard rated.count >= 2, let first = rated.first else { return nil }
-        if rated.allSatisfy({ $0 == first }) { return rated.count == 2 ? String(localized: "You both said \(first.word).") : String(localized: "You all said \(first.word).") }
-        return String(localized: "Split decision.")
     }
 
     private var dateLine: String {

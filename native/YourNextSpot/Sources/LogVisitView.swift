@@ -686,6 +686,7 @@ struct LogVisitView: View {
             keptVideos = v.videoFiles
         } else if let o = joining {
             // Their shared visit: the day, the time of day and who came are already set. The rating's yours.
+            if rating == nil { rating = o.youSaid }
             answers = spot.experience.questions.map { _ in "" }
             visitDate = o.visitDate
             moment = o.moment.flatMap { $0.isEmpty ? nil : $0 } ?? spot.experience.moment(at: o.visitDate)

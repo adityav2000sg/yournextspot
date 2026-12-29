@@ -854,7 +854,11 @@ struct TogetherSection: View {
             if let id = visit.outingId { _ = await outings.get(id) }
         }
         .sheet(item: $take) { fv in
-            NavigationStack { FriendVisitView(visit: fv).appDestinations() }.environmentObject(store)
+            NavigationStack {
+                FriendVisitView(visit: fv, inSheet: true).appDestinations()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { take = nil } } }
+            }
+            .environmentObject(store)
         }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media(outing), start: o.index)

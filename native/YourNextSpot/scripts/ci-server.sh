@@ -12,7 +12,8 @@ cd "$1"
 npm ci --no-audit --no-fund --loglevel=error >/dev/null
 cd server
 npx prisma generate >/dev/null
-npx prisma migrate deploy >/dev/null
+# A busy runner can take longer to answer than Prisma waits. Postgres is up by now, so ask again.
+for i in {1..6}; do npx prisma migrate deploy >/dev/null && break; [[ $i == 6 ]] && exit 1; sleep 5; done
 nohup npx tsx src/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &
 for i in {1..60}; do curl -s -m 2 -o /dev/null http://localhost:8099/api/health && { echo "Server up"; exit 0 }; sleep 1; done
 tail -30 "$RUNNER_TEMP/server.log"; exit 1

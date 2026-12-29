@@ -226,6 +226,9 @@ struct MySpotsView: View {
     }
 
     /// "Best restaurants", on the ranking of one kind.
+    private var heading: String {
+        mode == .spots ? picked.map { Self.bestFor($0.word) } ?? bestTitle ?? String(localized: "Your spots") : String(localized: "Your visits")
+    }
     private var bestTitle: String? {
         guard order == .ranked, let kind else { return nil }
         return switch kind {
@@ -287,7 +290,7 @@ struct MySpotsView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
         .sensoryFeedback(.selection, trigger: taps)
-        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? bestTitle ?? String(localized: "Your spots")) : String(localized: "Your visits"))
+        .navigationTitle(heading)
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -305,6 +308,8 @@ struct MySpotsView: View {
             ListPickerSheet(title: String(localized: "Add \(n) spots to…")) { id, name in addPicked(to: id, named: name) }
         }
         .toolbar {
+            // "Best restaurants" in large text gets a little smaller instead of losing its end.
+            ToolbarItem(placement: .principal) { Text(heading).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader) }
             ToolbarItem(placement: .topBarTrailing) {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)

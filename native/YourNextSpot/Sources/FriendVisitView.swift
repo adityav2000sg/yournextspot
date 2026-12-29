@@ -252,7 +252,7 @@ struct FriendVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(rating.word).typo(.section).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.85)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

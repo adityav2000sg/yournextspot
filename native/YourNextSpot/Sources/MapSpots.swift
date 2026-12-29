@@ -249,7 +249,7 @@ final class StreetPins: ObservableObject {
     /// Asks for the pieces in view that haven't been, nearest the middle first and a few at a time: Apple limits how often a
     /// phone can ask.
     private func fill(_ r: MKCoordinateRegion, deep: Bool) async {
-        var refused = Set<Piece>(), left = deep ? 48 : 16
+        var refused = Set<Piece>(), left = deep ? 60 : 16
         while left > 0, !Task.isCancelled {
             let next = Array(inSight(r, deep: deep).filter { Self.pieces[$0] == nil && !refused.contains($0) }.prefix(min(4, left)))
             guard !next.isEmpty else { return }
@@ -299,8 +299,8 @@ final class StreetPins: ObservableObject {
         while !now.isEmpty {
             out += now.sorted { off($0) < off($1) }
             guard deep else { break }
-            // Down to about 28 m across.
-            now = now.filter { $0.size < 4 && Self.pieces[$0]?.full == true }.flatMap(\.quarters).filter { $0.touches(r) }
+            // Down to about 14 m across: a mall has that many.
+            now = now.filter { $0.size < 5 && Self.pieces[$0]?.full == true }.flatMap(\.quarters).filter { $0.touches(r) }
         }
         return out
     }
@@ -319,20 +319,15 @@ struct StreetListSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(list.places.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { p in
-                        Button { dismiss(); pick(p) } label: {
-                            HStack(spacing: 16) {
-                                StreetPin(place: p)
-                                Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                            }
-                            .padding(.vertical, 12).contentShape(Rectangle())
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    // A long one is easier by kind.
+                    let kinds = Experience.allCases.filter { k in list.places.contains { $0.experience == k } }
+                    if list.places.count > 8, kinds.count > 1 {
+                        ForEach(kinds) { k in
+                            EmberTitle(title: k.name).accessibilityAddTraits(.isHeader).padding(.top, 16).padding(.bottom, 4)
+                            rows(list.places.filter { $0.experience == k })
                         }
-                        .buttonStyle(.row)
-                        Hairline()
-                    }
+                    } else { rows(list.places) }
                 }
                 .padding(.horizontal, Theme.margin).padding(.bottom, 24)
                 .readableColumn()
@@ -344,6 +339,22 @@ struct StreetListSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+    }
+
+    private func rows(_ places: [Place]) -> some View {
+        ForEach(places.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { p in
+            Button { dismiss(); pick(p) } label: {
+                HStack(spacing: 16) {
+                    StreetPin(place: p)
+                    Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+                }
+                .padding(.vertical, 12).contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+            Hairline()
+        }
     }
 }
 

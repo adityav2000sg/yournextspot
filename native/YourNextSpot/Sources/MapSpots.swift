@@ -228,7 +228,7 @@ final class StreetPins: ObservableObject {
     /// Asks for the pieces in view that haven't been, nearest the middle first and a few at a time: Apple limits how often a
     /// phone can ask.
     private func fill(_ r: MKCoordinateRegion, deep: Bool) async {
-        var refused = Set<Piece>(), left = deep ? 32 : 16
+        var refused = Set<Piece>(), left = deep ? 48 : 16
         while left > 0, !Task.isCancelled {
             let next = Array(inSight(r, deep: deep).filter { Self.pieces[$0] == nil && !refused.contains($0) }.prefix(min(4, left)))
             guard !next.isEmpty else { return }

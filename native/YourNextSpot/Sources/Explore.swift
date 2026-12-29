@@ -1209,7 +1209,11 @@ struct ExploreView: View {
             selected = list.first { $0.place == p }?.id
             if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
         case .street(let p): open(p)
-        case .zoom: if let r = pick.region { taps += 1; withAnimation(Weight.settle) { camera = .region(r) } }
+        case .zoom:
+            // Always a real step closer, however far apart the places in the circle are.
+            if var r = pick.region {
+                if let now = mapRegion { r.span.latitudeDelta = min(r.span.latitudeDelta, now.span.latitudeDelta * 0.4); r.span.longitudeDelta = min(r.span.longitudeDelta, now.span.longitudeDelta * 0.4) }
+                taps += 1; withAnimation(Weight.settle) { camera = .region(r) } }
         }
     }
 

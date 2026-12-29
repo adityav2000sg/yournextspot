@@ -497,8 +497,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
         r.pointOfInterestFilter = nearFilter
         guard let found = await answer({ MKLocalSearch(request: r) }) else { return nil }
-        // About 50 is all it gives, however many there are.
-        return (unsureLast(merged(found)), found.count >= 45)
+        // About 50 is all it gives, however many there are, and it has stopped at 42 (Shibuya).
+        return (unsureLast(merged(found)), found.count >= 36)
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.

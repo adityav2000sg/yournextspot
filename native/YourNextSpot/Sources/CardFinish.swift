@@ -33,7 +33,7 @@ struct CardFinish: Equatable {
         "enthusiast": (0xA8240C, 0xFFF8EE, 0xFFD9BC, 0xFFD86A),   // Flare
     ]
     /// First Edition: rose gold, words in deep chili. Only the people the server gives a number to.
-    static let firstEdition = CardFinish(top: c(0xE9BBA9), base: c(0xD4A192), glow: c(0xC21A28), ink: c(0x34090C), sub: c(0x5E2620))
+    static let firstEdition = CardFinish(top: c(0xE9BBA9), base: c(0xD4A192), glow: c(0xC21A28), ink: c(0x34090C), sub: c(0x3F0E12))
 
     /// The fifteen types, in the order the server lists them.
     static let typeKeys = ["newcomer", "night", "brunch", "ritual", "cafe", "cocktail", "aesthete", "connoisseur", "street", "gem",

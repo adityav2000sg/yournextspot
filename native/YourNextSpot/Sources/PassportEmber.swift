@@ -87,11 +87,50 @@ struct CardArt: View {
         // The picture sits on a clear box, so it fills whatever frame it's given and never sets the size.
         Color.clear
             .overlay {
-                if let art = UIImage(named: "Card-\(key)") { Image(uiImage: art).resizable().interpolation(.high).scaledToFill() }
+                if UIImage(named: "Card-\(key)") != nil { CrispImage(name: "Card-\(key)") }
                 else { finish.background(endRadius: 260) }
             }
             .clipped()
             .accessibilityHidden(true)
+    }
+}
+
+/// A picture from the app, filling its frame, prepared at exactly the pixels it's shown at. Left to the screen, a big picture
+/// shown small is thinned out rather than smoothed, and its edges come out jagged.
+struct CrispImage: View {
+    let name: String
+    var template = false
+    @Environment(\.displayScale) private var scale
+    private static let cache = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        GeometryReader { g in
+            if let picture = Self.picture(name, g.size, scale, opaque: !template) {
+                Image(uiImage: picture).renderingMode(template ? .template : .original).resizable().interpolation(.high)
+                    .scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
+            }
+        }
+    }
+
+    private static func picture(_ name: String, _ size: CGSize, _ scale: CGFloat, opaque: Bool) -> UIImage? {
+        guard let full = UIImage(named: name) else { return nil }
+        let w = (size.width * scale).rounded(), h = (size.height * scale).rounded()
+        let fullW = full.size.width * full.scale, fullH = full.size.height * full.scale
+        // Shown near its own size there's nothing to smooth.
+        guard w >= 1, h >= 1, min(fullW / w, fullH / h) > 1.25 else { return full }
+        let key = "\(name) \(Int(w))x\(Int(h))" as NSString
+        if let done = cache.object(forKey: key) { return done }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = opaque
+        let fill = max(w / fullW, h / fullH), drawn = CGSize(width: fullW * fill, height: fullH * fill)
+        let small = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format).image { ctx in
+            ctx.cgContext.interpolationQuality = .high
+            full.draw(in: CGRect(x: (w - drawn.width) / 2, y: (h - drawn.height) / 2, width: drawn.width, height: drawn.height))
+        }
+        let done = small.cgImage.map { UIImage(cgImage: $0, scale: scale, orientation: .up) } ?? small
+        cache.setObject(done, forKey: key)
+        return done
     }
 }
 
@@ -118,7 +157,7 @@ struct CardLogo: View {
     var k: CGFloat = 1
     var body: some View {
         HStack(spacing: 4 * k) {
-            Image("CardGlyph").renderingMode(.template).resizable().interpolation(.high).scaledToFit().frame(height: 26 * k)
+            CrispImage(name: "CardGlyph", template: true).frame(width: 26 * k * 272 / 312, height: 26 * k)
             Text(verbatim: "Chili").font(Typo.fixedDisplay(20 * k)).tracking(-0.4 * k)
         }
         .foregroundStyle(ink)

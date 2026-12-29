@@ -39,6 +39,14 @@ struct ProFilm: View {
     private func scenes(_ d: ProTally.Done) -> [Scene] {
         [d.picks > 0 ? .picks : nil, d.loved.isEmpty ? nil : .loved, d.cities.isEmpty ? nil : .trips, d.questions > 0 ? .questions : nil, d.opens > 0 ? .opens : nil, .end].compactMap { $0 }
     }
+    /// -proFilmHold: each scene stays till it's tapped, for a test on a slow machine that would miss it.
+    private static var held: Bool {
+        #if DEBUG
+        Launch.has("-proFilmHold")
+        #else
+        false
+        #endif
+    }
     private static let long: [Scene: Double] = [.picks: 4.2, .loved: 3.9, .trips: 3.6, .questions: 4, .opens: 3.4]
 
     var body: some View {
@@ -54,7 +62,7 @@ struct ProFilm: View {
                         scene(now, done, 9, size)
                     } else {
                         TimelineView(.animation(minimumInterval: nil, paused: phase == .background)) { tl in
-                            let t = clock.at(tl.date, at), long = Self.long[now] ?? 4
+                            let long = Self.long[now] ?? 4, t = min(clock.at(tl.date, at), Self.held ? long - 0.3 : .infinity)
                             scene(now, done, t, size)
                                 // Fades as one picture, or the art shows through its own shade on the way out.
                                 .compositingGroup()

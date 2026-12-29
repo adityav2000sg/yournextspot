@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanFilters, costOf, reserve, settle, spentThisMonth, understand, worstCost, type AskFilters } from "../server/src/lib/askChili.ts";
+import { askUserText, cleanFilters, costOf, reserve, settle, spentThisMonth, understand, worstCost, type AskFilters } from "../server/src/lib/askChili.ts";
 import { prisma } from "../server/src/prisma.ts";
 import { grade } from "../server/src/askCheck/grade.ts";
 import { CASES } from "../server/src/askCheck/questions.ts";
@@ -69,4 +69,9 @@ test("the check on our own questions runs once per version and stays inside the 
   assert.ok(askCheck().understood < 220 && askCheck().misses.length === 220 - askCheck().understood);
   assert.equal((await spentThisMonth()) - before, 220 * 150);
   await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
+});
+
+test("the model is given last month and last year ready worked out", () => {
+  assert.match(askUserText("x", "2026-01-15"), /Last year is 2025-01-01 to 2025-12-31.*Last month is 2025-12-01 to 2025-12-31/);
+  assert.match(askUserText("x", "2028-03-31"), /Last month is 2028-02-01 to 2028-02-29/);
 });

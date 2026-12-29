@@ -30,7 +30,11 @@ const kindFor = (k: string): PlanKind => (k === "coffee" || k === "cafe" ? "coff
 /** How many of each kind go back: enough for a week, with some left to swap in. */
 export const PLAN_LIMIT: Record<PlanKind, number> = { restaurant: 24, coffee: 14, bar: 12 };
 
-export function buildPlan(inputs: PlanInput[], never: Iterable<string> = []): PlanSpot[] {
+/** Starred tables that lead when nobody they know vouches for them: about one a day. The rest wait behind everyday places. */
+export const STAR_LIMIT = 7;
+export const isStarred = (s: PlanSpot) => s.votes.some((v) => v.kind === "guide" && /\bMICHELIN stars?\b/.test(v.line)) && !s.votes.some((v) => v.kind === "friend" || v.kind === "chili");
+
+export function buildPlan(inputs: PlanInput[], never: Iterable<string> = [], stars = STAR_LIMIT): PlanSpot[] {
   const no = new Set([...never].map(brandKey).filter(Boolean));
   const spots = new Map<string, PlanSpot & { top: number }>();
   for (const i of inputs) {
@@ -49,8 +53,10 @@ export function buildPlan(inputs: PlanInput[], never: Iterable<string> = []): Pl
     if (!cur.dish && i.dish) cur.dish = i.dish;
   }
   const left = { ...PLAN_LIMIT };
-  return [...spots.values()]
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+  let tables = stars;
+  const best = [...spots.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const spare = new Set(best.filter((s) => isStarred(s) && tables-- <= 0));
+  return [...best.filter((s) => !spare.has(s)), ...spare]
     .filter((s) => left[s.kind]-- > 0)
     .map(({ top: _top, ...s }) => ({ ...s, score: Math.round(s.score * 100) / 100 }));
 }

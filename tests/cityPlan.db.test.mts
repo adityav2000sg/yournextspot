@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PLAN_LIMIT, buildPlan, tripCities } from "../server/src/lib/cityPlan.ts";
+import { STAR_LIMIT, PLAN_LIMIT, buildPlan, tripCities } from "../server/src/lib/cityPlan.ts";
+import { guideFor } from "../server/src/lib/guide.ts";
 
 const crowd = (name: string, weight = 2, kind = "restaurant") => ({ name, kind, hint: { lat: 1, lng: 1 }, vote: { kind: "crowd" as const, line: "4.6 on Google from 900 people" }, weight });
 
@@ -21,10 +22,21 @@ test("a country becomes its best cities, and friends' favourites lift or add one
   assert.deepEqual([...italy.slice(0, 3)].sort(), ["Florence", "Milan", "Rome"]);
   assert.ok(tripCities("IT", []).every((c) => c.country === "IT" && c.lat > 35 && c.lat < 48 && c.lng > 6 && c.lng < 19));
   const at = (city: string) => ({ city, lat: 41, lng: 17 });
-  const mine = tripCities("IT", [...Array.from({ length: 9 }, () => at("Bari")), at("Roma")]);
+  const mine = tripCities("IT", [...Array.from({ length: 30 }, () => at("Bari")), at("Roma")]);
   assert.equal(mine[0].name, "Bari");
   assert.equal(mine.filter((c) => /^rom/i.test(c.name)).length, 1);
   assert.deepEqual(tripCities("AQ", []), []);
+});
+
+test("a week in Rome isn't a tasting menu every night: a star a day at most, and room for a trattoria", () => {
+  const rome = guideFor("Rome").map((g) => ({ name: g.name, kind: g.kind, vote: { kind: "guide" as const, line: g.line, source: g.source }, weight: 4 + Math.min(3, g.weight) }));
+  const isStar = (s: { votes: { line: string }[] }) => /MICHELIN stars?/.test(s.votes[0].line);
+  const plan = buildPlan(rome).filter((s) => s.kind === "restaurant");
+  assert.equal(plan.filter(isStar).length, STAR_LIMIT);
+  assert.ok(plan.length - STAR_LIMIT >= 12, "enough everyday tables for two a day");
+  const lisbon = guideFor("Lisbon").map((g) => ({ name: g.name, kind: g.kind, vote: { kind: "guide" as const, line: g.line, source: g.source }, weight: 7 }));
+  assert.ok(buildPlan(lisbon).length > STAR_LIMIT, "where the lists have only stars, the rest still come, last");
+  assert.ok(!guideFor("Turin").some((g) => g.name === "Unforgettable"), "a table that lost its star isn't sold as one");
 });
 
 test("nowhere you rated badly, whatever the outlet, and no more than the limit of a kind", () => {

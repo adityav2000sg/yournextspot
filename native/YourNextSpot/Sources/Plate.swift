@@ -70,13 +70,14 @@ extension View {
 /// The quieter of two answers: a flat capsule, the same height as the main one.
 struct QuietButtonStyle: ButtonStyle {
     var height: CGFloat = 52
+    var tint = Ember.ink
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(17, .semibold, cap: 1.6)
-            .foregroundStyle(Ember.ink)
+            .foregroundStyle(tint)
             .lineLimit(2).minimumScaleFactor(0.8)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height)
             .quiet(Capsule())
             .contentShape(Capsule())
@@ -94,8 +95,7 @@ struct IconTile: View {
     var glyph: CGFloat = 16
     var body: some View {
         Image(systemName: icon).scaledFont(glyph, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-            .frame(width: side, height: side)
-            .quiet(Corner.shape(side * 0.3))
+            .frame(width: min(28, side), height: side)
             .accessibilityHidden(true)
     }
 }
@@ -128,7 +128,7 @@ struct VerdictButtons: View {
 
     private func face(_ r: Rating, tall: Bool) -> some View {
         let on = picked == r
-        let layout = tall ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 8))
+        let layout = tall ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
             Image(systemName: on ? r.symbol : r.symbol.replacingOccurrences(of: ".fill", with: ""))
                 .scaledFont(22, on ? .semibold : .regular, cap: 1.35)
@@ -172,8 +172,8 @@ struct QuestionCard<Lead: View, Answer: View>: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(title). \(subtitle)")
             .accessibilityAddTraits(.isButton)
-            VStack(alignment: .leading, spacing: 13) { answer }
-                .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 16)
+            VStack(alignment: .leading, spacing: 12) { answer }
+                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 16)
         }
         .questionPlate(behind: behind)
     }
@@ -189,18 +189,15 @@ struct PlaceHero<Lead: View>: View {
     var height: CGFloat = 216
     @ViewBuilder var lead: Lead
     var body: some View {
-        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true))
-            .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.28), .init(color: .black.opacity(0.55), location: 0.7),
-                                            .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom))
+        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: 0.45))
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 5) {
-                    lead.padding(.bottom, 5)
-                    Text(title).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
-                        .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
-                    Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(.white.opacity(0.84))
-                        .lineLimit(2).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    lead.padding(.bottom, 4)
+                    FullName(title, step: .large).foregroundStyle(Ember.paper)
+                    Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(Ember.paper.opacity(0.9))
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 20).padding(.bottom, 17)
+                .padding(.horizontal, 20).padding(.bottom, 16)
             }
             .frame(height: height)
             .clipped()
@@ -227,7 +224,7 @@ struct QuestionLine: View {
             .opacity(hidden ? 0 : 1)
             .disabled(hidden)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 8)
     }
 }
 
@@ -241,7 +238,7 @@ extension View {
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.1)), lineWidth: 1).allowsHitTesting(false))
             .background {
                 ZStack(alignment: .bottom) {
-                    if backs > 1 { PlateFill(shape: shape, depth: 2).frame(height: 90).padding(.horizontal, 26).offset(y: 20) }
+                    if backs > 1 { PlateFill(shape: shape, depth: 2).frame(height: 90).padding(.horizontal, 24).offset(y: 20) }
                     if backs > 0 { PlateFill(shape: shape, depth: 1).frame(height: 90).padding(.horizontal, 12).offset(y: 10) }
                     PlateFill(shape: shape)
                 }

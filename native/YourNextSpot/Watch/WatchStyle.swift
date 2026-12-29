@@ -20,15 +20,10 @@ enum WatchEmber {
     static let wash = c(0xF7EEE6, 0.08)
     static let open = c(0x8FC45A)
     static var fill: LinearGradient { LinearGradient(colors: [emberHi, ember, emberLo], startPoint: .topLeading, endPoint: .bottomTrailing) }
-    static var hot: LinearGradient {
-        LinearGradient(stops: [.init(color: c(0xFFE6CF), location: 0), .init(color: c(0xFFB37A), location: 0.38),
-                               .init(color: c(0xFF6A3D), location: 0.70), .init(color: c(0xE5303F), location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-    }
 
     /// Bricolage, grown with the watch's text size.
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .headline) -> Font {
-        .custom("BricolageDisplay-SemiBold", size: size, relativeTo: style)
+        .custom(BrandFace.name(for: size), size: size, relativeTo: style)
     }
 
     static func tap() { WKInterfaceDevice.current().play(.click) }
@@ -54,12 +49,14 @@ enum Verdict: Int, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .never: WatchEmber.c(0x6B645C)
-        case .meh: WatchEmber.c(0x557D27)
-        case .solid: WatchEmber.c(0x9A7412)
+        case .meh: WatchEmber.c(0xE8CFA0)
+        case .solid: WatchEmber.c(0xE09A2A)
         case .goBack: WatchEmber.c(0xC8332A)
         case .obsessed: WatchEmber.c(0x8E0F1E)
         }
     }
+    /// The symbol on that colour: straw and honey are too pale for white.
+    var on: Color { self == .meh || self == .solid ? WatchEmber.c(0x1E1A16) : .white }
 }
 
 /// A row that dims a touch while pressed, with a click on the wrist.

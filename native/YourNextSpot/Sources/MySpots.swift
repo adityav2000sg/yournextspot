@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The master list: every spot you've been (one row each), or every visit you've logged, day by day. Kind pills,
-/// a Filter sheet (verdict, city, when, vibes, who with, been back, photos), search, and sorting in the menu.
+/// search, and one Filter sheet for everything else (sort, group, country, verdict, when, vibes, who with, and more).
 struct MySpotsView: View {
     enum Mode: String, CaseIterable, Identifiable { case spots = "Spots", visits = "Visits"; var id: String { rawValue } }
 
@@ -83,12 +83,15 @@ struct MySpotsView: View {
     struct Row: Identifiable {
         let id: String          // the brand (Outlet.key)
         var place: Place
-        var rating: Rating      // the best verdict you've given it
+        var rating: Rating      // the last verdict you gave it
         var visits: Int
         var last: Date
     }
 
     // MARK: Working out what shows
+
+    /// A list of spots goes by what you think of each one now; a list of visits, by what each visit said.
+    private func verdict(of v: Visit) -> Rating { mode == .spots ? store.verdict(v.place) ?? v.rating : v.rating }
 
     /// Visits that pass the pills, the filter sheet and the search.
     private func matching() -> [Visit] {
@@ -96,32 +99,31 @@ struct MySpotsView: View {
         var counts: [String: Int] = [:]
         for v in store.visits { counts[Outlet.key(v.place), default: 0] += 1 }
         let pool = store.visits.filter { v in
-            (kind == nil || v.place.experience == kind) && filter.admits(v, visitsHere: counts[Outlet.key(v.place)] ?? 1)
+            (kind == nil || v.place.experience == kind) && filter.admits(v, verdict: verdict(of: v), visitsHere: counts[Outlet.key(v.place)] ?? 1)
         }
         // "that ramen in Tokyo", "the bar with Sam", "cocktails last month"
         return HistorySearch.matching(q, pool, names: Dictionary(store.friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
     }
 
-    /// One row per spot: its best verdict, every visit counted, and the outlet you went to last.
+    /// One row per spot: its verdict, every visit counted, and the outlet you went to last.
     private func rows(_ visits: [Visit]) -> [Row] {
         var byKey: [String: Row] = [:]
-        for v in visits {
+        for v in visits.sorted(by: Facts.newer) {
             let k = Outlet.key(v.place)
             if var r = byKey[k] {
                 r.visits += 1
-                if v.rating.rawValue > r.rating.rawValue { r.rating = v.rating }
-                if v.visitDate > r.last { r.last = v.visitDate; r.place = v.place }
                 byKey[k] = r
             } else {
-                byKey[k] = Row(id: k, place: v.place, rating: v.rating, visits: 1, last: v.visitDate)
+                byKey[k] = Row(id: k, place: v.place, rating: store.verdict(v.place) ?? v.rating, visits: 1, last: v.visitDate)
             }
         }
         var list = Array(byKey.values)
         switch order {
         case .ranked:
-            // One kind reads exactly as its list; All puts the best verdict first, then each list's own order.
+            // One kind reads exactly as its list; All goes by verdict first, then each list's own order.
             var pos: [String: Int] = [:]
-            for e in Experience.allCases { for (i, p) in store.ranked(e).enumerated() { pos[Outlet.key(p)] = i } }
+            if let kind { for (i, p) in store.ranked(kind).enumerated() { pos[Outlet.key(p)] = i } }
+            else { for (i, r) in store.rankedOverall.enumerated() { pos[r.key] = i } }
             list.sort { a, b in
                 if kind == nil, a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
                 let pa = pos[a.id] ?? .max, pb = pos[b.id] ?? .max
@@ -139,22 +141,25 @@ struct MySpotsView: View {
     /// Visits by day (Today, Yesterday, then the date), or one block when sorted by verdict.
     private func days(_ visits: [Visit]) -> [Day] {
         if visitOrder == .best {
-            return [Day(id: "all", title: "", visits: visits.sorted { $0.rating != $1.rating ? $0.rating.rawValue > $1.rating.rawValue : $0.visitDate > $1.visitDate })]
+            return [Day(id: "all", title: "", visits: visits.sorted { $0.rating != $1.rating ? $0.rating.rawValue > $1.rating.rawValue : Facts.newer($0, $1) })]
         }
         let cal = Calendar.current
         let newest = visitOrder == .recent
         let grouped = Dictionary(grouping: visits) { cal.startOfDay(for: $0.visitDate) }
         return grouped.keys.sorted { newest ? $0 > $1 : $0 < $1 }.map { d in
             Day(id: d.ISO8601Format(), title: Self.dayTitle(d),
-                visits: grouped[d]!.sorted { newest ? $0.visitDate > $1.visitDate : $0.visitDate < $1.visitDate })
+                visits: grouped[d]!.sorted { newest ? Facts.newer($0, $1) : Facts.newer($1, $0) })
         }
     }
 
     /// "Last 12 Nov", with the year only when it isn't this one.
     static func lastLine(_ d: Date) -> String {
+        return String(localized: "Last \(shortDay(d))")
+    }
+    /// "12 Nov", with the year only when it isn't this one.
+    static func shortDay(_ d: Date) -> String {
         let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
-        let day = d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
-        return String(localized: "Last \(day)")
+        return d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
     }
 
     /// A city as it's shown: its name, or "Elsewhere" in your language.
@@ -220,18 +225,25 @@ struct MySpotsView: View {
         return String(localized: "Best for \(w)")
     }
 
+    /// "Best restaurants", on the ranking of one kind.
+    private var bestTitle: String? {
+        guard order == .ranked, let kind else { return nil }
+        return switch kind {
+        case .restaurant: String(localized: "Best restaurants")
+        case .coffee: String(localized: "Best cafés")
+        case .bar: String(localized: "Best bars")
+        }
+    }
+
     // MARK: The screen
 
     var body: some View {
         let visits = matching()
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 searchField
                 if kinds.count > 1 { pills }
-                verdictBar
-                if !filter.isEmpty { activeChips }
-                if mode == .spots, order == .ranked, filter.city == nil, filter.area == nil, store.rankedCountries(kind).count > 1 { countryRow }
-                if mode == .spots, order == .ranked, !occasionsHere.isEmpty { occasionRow }
+                if !filter.isEmpty || picked != nil { activeChips }
 
                 if mode == .spots {
                     let cut = picked
@@ -240,7 +252,7 @@ struct MySpotsView: View {
                     header(summary(list.count))
                     if let cut {
                         Text(Self.bestFor(cut.word))
-                            .font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink)
+                            .typo(.title).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                             .transition(.opacity)
@@ -250,13 +262,13 @@ struct MySpotsView: View {
                     else if group == .none { spotList(list) }
                     else {
                         ForEach(sections(list), id: \.title) { s in
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(s.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(s.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
                                     Spacer(minLength: 8)
                                     Text("\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
-                                .padding(.top, 6)
+                                .padding(.top, 8)
                                 spotList(s.rows)
                             }
                         }
@@ -275,8 +287,9 @@ struct MySpotsView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
         .sensoryFeedback(.selection, trigger: taps)
-        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? String(localized: "Your spots")) : String(localized: "Your visits"))
+        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? bestTitle ?? String(localized: "Your spots")) : String(localized: "Your visits"))
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
                 SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: String(localized: "Add to list"),
@@ -296,38 +309,28 @@ struct MySpotsView: View {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)
                 } else {
-                    Button("Select") { withAnimation(Weight.fade) { selecting = true } }
+                    // A mark, not the word: beside the filter the word was so wide it pushed the title off centre.
+                    Button { withAnimation(Weight.fade) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(Ember.ink) }
+                        .accessibilityLabel("Select")
                         .disabled(store.visits.isEmpty)
                 }
             }
             if !selecting {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { filtering = true } label: {
-                    Image(systemName: filter.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                        .foregroundStyle(filter.isEmpty ? Ember.ink : Ember.kicker)
+                    Image(systemName: filter.isEmpty && picked == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                        .foregroundStyle(filter.isEmpty && picked == nil ? Ember.ink : Ember.kicker)
                 }
                 .sensoryFeedback(.impact(weight: .light), trigger: filtering) { _, new in new }
-                .accessibilityLabel(filter.isEmpty ? "Filter" : "Filter, \(filter.count) on")
-                Menu {
-                    if mode == .spots {
-                        Picker("Sort by", selection: $order) { ForEach(Order.allCases) { Text($0.title).tag($0) } }
-                        Picker("Group by", selection: $group) { ForEach(GroupBy.allCases) { Text($0.title).tag($0) } }
-                            .pickerStyle(.menu)
-                    } else {
-                        Picker("Sort by", selection: $visitOrder) { ForEach(VisitOrder.allCases) { Text($0.title).tag($0) } }
-                    }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down.circle").foregroundStyle(Ember.ink)
-                }
-                .sensoryFeedback(.selection, trigger: order)
-                .sensoryFeedback(.selection, trigger: group)
-                .sensoryFeedback(.selection, trigger: visitOrder)
-                .accessibilityLabel("Sort")
+                .accessibilityLabel(filter.isEmpty && picked == nil ? "Filter and sort" : "Filter and sort, \(filter.count + (picked == nil ? 0 : 1)) on")
             }
             }
         }
         .sheet(isPresented: $filtering) {
-            SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind })
+            SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind }, spots: mode == .spots,
+                            order: $order, group: $group, visitOrder: $visitOrder, occasion: $occasion, occasions: occasionsHere.map(\.word),
+                            countries: store.rankedCountries(kind), country: Binding(get: { country ?? "" }, set: { countryPick = $0 }))
+                .sensoryFeedback(.selection, trigger: order).sensoryFeedback(.selection, trigger: group).sensoryFeedback(.selection, trigger: visitOrder)
         }
         .sheet(item: $saving) { p in
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
@@ -389,7 +392,7 @@ struct MySpotsView: View {
 
     /// Search, as a glass capsule like Home's.
     private var searchField: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 .accessibilityHidden(true)
             TextField("", text: $query, prompt: Text(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}").foregroundStyle(Ember.ink2))
@@ -406,7 +409,7 @@ struct MySpotsView: View {
             }
         }
         .padding(.leading, 16).padding(.trailing, query.isEmpty ? 16 : 8).frame(minHeight: 46)
-        .glass(Capsule(), shadow: false)
+        .quiet(Capsule())
         .contentShape(Capsule())
         .onTapGesture { searching = true }
         .sensoryFeedback(.impact(weight: .light), trigger: searching) { _, new in new }
@@ -417,45 +420,10 @@ struct MySpotsView: View {
         HStack(alignment: .center, spacing: 12) {
             Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode)
             Spacer(minLength: 8)
-            Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+            Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
         }
-        .padding(.top, 2)
-    }
-
-    /// Every verdict, on screen with its count: tap to show only those, tap more to add them.
-    private var verdictBar: some View {
-        var counts: [Rating: Int] = [:]
-        for r in rows(store.visits.filter { kind == nil || $0.place.experience == kind }) { counts[r.rating, default: 0] += 1 }
-        // All five fit across, none cut off at the edge, in the logging card's order: Never on the left, Obsessed on the right.
-        return HStack(alignment: .top, spacing: 8) {
-            ForEach(Rating.allCases) { r in
-                let on = filter.ratings.contains(r), n = counts[r] ?? 0
-                Button {
-                    taps += 1
-                    withAnimation(Weight.fade) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
-                } label: {
-                    VStack(spacing: 6) {
-                        HStack(spacing: 6) {
-                            RatingMark(rating: r, size: 18)
-                            Text(verbatim: "\(n)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                                .foregroundStyle(on ? Ember.selectedText : Ember.ink)
-                        }
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 38)
-                        .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
-                        Text(r.short).scaledFont(12.5, on ? .semibold : .regular, cap: 1.2).foregroundStyle(on ? Ember.ink : Ember.ink2)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .opacity(n == 0 && !on ? 0.5 : 1)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: "\(r.word), \(n)"))
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            }
-        }
+        .padding(.top, 4)
     }
 
     struct Section_: Identifiable { var id: String { title }; let title: String; let rows: [Row] }
@@ -494,7 +462,7 @@ struct MySpotsView: View {
     private var pills: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { pillButtons(inset: 14) }.fixedSize()
-            HStack(spacing: 6) { pillButtons(inset: 11) }.fixedSize()
+            HStack(spacing: 8) { pillButtons(inset: 11) }.fixedSize()
             FlowLayout(spacing: 8) { pillButtons(inset: 14) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -511,77 +479,36 @@ struct MySpotsView: View {
         }
     }
 
-    /// One country's ranking at a time, or everywhere.
-    private var countryRow: some View {
-        let on = country
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(store.rankedCountries(kind), id: \.self) { c in
-                    Button { countryPick = c } label: { Chip(text: Store.countryName(c), selected: on == c) }
-                        .buttonStyle(.pressable)
-                        .accessibilityAddTraits(on == c ? .isSelected : [])
-                }
-                Button { countryPick = "" } label: { Chip(text: String(localized: "Everywhere"), selected: on == nil) }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(on == nil ? .isSelected : [])
-            }
-            .padding(.horizontal, Theme.margin)
-        }
-        .scrollClipDisabled()
-        .padding(.horizontal, -Theme.margin)
-        .transition(.opacity)
-    }
-
-    /// What you went for: tap one to see only the spots you tagged with it, in your ranking's order; tap it again for all.
-    private var occasionRow: some View {
-        let on = picked?.word
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(occasionsHere) { o in
-                    Button {
-                        taps += 1
-                        withAnimation(Weight.fade) { occasion = on == o.word ? nil : o.word }
-                    } label: { Chip(text: loc(o.word), selected: on == o.word) }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("\(loc(o.word)), \(String(localized: "\(o.spots.count) spots"))")
-                    .accessibilityHint(on == o.word ? "Shows your whole ranking again" : "Shows only spots you tagged with it")
-                    .accessibilityAddTraits(on == o.word ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, Theme.margin)
-        }
-        .scrollClipDisabled()
-        .padding(.horizontal, -Theme.margin)
-        .transition(.opacity)
-    }
-
     /// What's on, as chips you can knock off one by one.
     private var activeChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(filter.chips) { c in
-                    Button { taps += 1; withAnimation(Weight.fade) { filter.remove(c.id) } } label: {
-                        HStack(spacing: 6) {
-                            Text(c.label)
-                            Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
-                        }
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .padding(.horizontal, 14).frame(minHeight: 34)
-                        .glass(Capsule(), shadow: false)
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Remove filter: \(c.label)")
-                }
-                Button("Clear all") { taps += 1; withAnimation(Weight.fade) { filter = SpotFilter() } }
+                if let picked { onChip(loc(picked.word)) { occasion = nil } }
+                ForEach(filter.chips) { c in onChip(c.label) { filter.remove(c.id) } }
+                Button("Clear all") { taps += 1; withAnimation(Weight.fade) { filter = SpotFilter(); occasion = nil } }
                     .buttonStyle(.textLink)
-                    .padding(.horizontal, 6).frame(minHeight: 34)
+                    .padding(.horizontal, 8).frame(minHeight: 34)
             }
             .padding(.horizontal, Theme.margin)
         }
         .scrollClipDisabled()
         .padding(.horizontal, -Theme.margin)
         .transition(.opacity)
+    }
+
+    private func onChip(_ label: String, off: @escaping () -> Void) -> some View {
+        Button { taps += 1; withAnimation(Weight.fade) { off() } } label: {
+            HStack(spacing: 8) {
+                Text(label)
+                Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35)
+            }
+            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.selectedText)
+            .padding(.horizontal, 16).frame(minHeight: 34)
+            .background(Ember.selectedFill, in: Capsule())
+            .contentShape(Capsule()).tapTarget()
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Remove filter: \(label)")
     }
 
     private var empty: some View {
@@ -589,10 +516,10 @@ struct MySpotsView: View {
             .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 4)
     }
 
+    /// "3 spots in Singapore": how many, and which country's ranking this is.
     private func summary(_ n: Int) -> String {
-        let count = mode == .spots ? String(localized: "\(n) spots") : String(localized: "\(n) visits")
-        let sort: String? = mode == .spots ? (order == .ranked ? nil : order.title) : (visitOrder == .recent ? nil : visitOrder.title)
-        return [count, sort].compactMap { $0 }.joined(separator: " · ")
+        if mode == .visits { return String(localized: "\(n) visits") }
+        return country.map { String(localized: "\(n) spots in \(Store.countryName($0))") } ?? String(localized: "\(n) spots")
     }
 
     /// Rows straight on the page, hairlines between. Ranked: a hot No. 1, the rest ghost numerals, like Home's Your best.
@@ -603,17 +530,18 @@ struct MySpotsView: View {
             ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                 if selecting {
                     SelectableRow(on: ticked.contains(r.id), toggle: { toggle(r.id) }) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
+                        .lineBelow(i < rows.count - 1)
                         .transition(.opacity)
                 } else {
                 ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
                     .buttonStyle(.row)
+                    .lineBelow(i < rows.count - 1)
                     // A spot is every visit to it, so there's no delete here: that lives on each visit.
                     .swipeRow("spot-\(r.id)", [
                         .share { sharing = ShareCardContent.make(place: r.place, visit: store.visits(at: r.place).first, store: store) },
                         .addToList { saving = r.place },
                     ])
                 }
-                if i < rows.count - 1 { EmberHairline(inset: (numbered ? gutter + 14 : 0) + 56 + 16 + (selecting ? 42 : 0)) }
             }
         }
     }
@@ -627,25 +555,26 @@ struct MySpotsView: View {
             ForEach(all) { day in
                 if !day.title.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(day.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                        Text(day.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
                         Spacer(minLength: 8)
                         if day.visits.count > 1 { Text("\(day.visits.count) visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                     }
-                    .padding(.top, day.id == all.first?.id ? 0 : 18).padding(.bottom, 2)
+                    .padding(.top, day.id == all.first?.id ? 0 : 16).padding(.bottom, 4)
                 }
                 ForEach(Array(day.visits.enumerated()), id: \.element.id) { i, v in
                     if selecting {
                         SelectableRow(on: ticked.contains(v.id), toggle: { toggle(v.id) }) { visitRow(v, dated: day.title.isEmpty) }
+                            .lineBelow(i < day.visits.count - 1)
                             .transition(.opacity)
                     } else {
                     ZoomLink(value: Route.place(v.place)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
+                        .lineBelow(i < day.visits.count - 1)
                         .swipeRow("visit-\(v.id)", [
                             .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
                             .addToList { saving = v.place },
                             .delete { withAnimation(Weight.settle) { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } },
                         ])
                     }
-                    if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16 + (selecting ? 42 : 0)) }
                 }
             }
         }
@@ -654,30 +583,30 @@ struct MySpotsView: View {
     /// Under a day heading the date would only repeat it, so it shows only in the one undated block.
     private func visitRow(_ v: Visit, dated: Bool) -> some View {
         HStack(spacing: 16) {
-            VisitPhoto(visit: v).frame(width: 64, height: 64)
+            VisitPhoto(visit: v).frame(width: 56, height: 56)
                 .overlay(alignment: .bottomTrailing) {
                     if v.photos > 1 {
-                        Text("\(v.photos)").font(.system(.caption, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
+                        Text("\(v.photos)").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.black.opacity(0.4), in: Capsule()).padding(4)
                     }
                 }
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(v.place.name).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     VisitFaces(visit: v, size: 24, ring: Theme.ground)
                 }
-                Text([dated ? v.date : "", loc(v.moment), v.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-                HStack(spacing: 6) {
+                Text([dated ? v.date : "", Self.momentLine(v)].filter { !$0.isEmpty }.joined(separator: ", "))
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
                     RatingMark(rating: v.rating, size: 15)
-                    Text(([v.rating.word] + v.vibes.prefix(2).map { loc($0) }).joined(separator: " · "))
-                        .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(([v.rating.word] + v.vibes.prefix(2).map { loc($0) }).joined(separator: ", "))
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             EmberChevron()
         }
         .padding(.vertical, 12)
@@ -685,14 +614,21 @@ struct MySpotsView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// "Dinner in Keong Saik".
+    static func momentLine(_ v: Visit) -> String {
+        let m = loc(v.moment), at = v.place.area.ifEmpty(v.place.city)
+        if m.isEmpty || at.isEmpty { return m + at }
+        return String(localized: "moment.where", defaultValue: "\(m) in \(at)", comment: "Dinner in Keong Saik")
+    }
+
     private func row(_ r: Row, number: Int?, gutter: CGFloat) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             if let number {
                 Group {
                     if number == 1 {
-                        Text("1").font(Typo.display(40)).tracking(-1.2).hotText()
+                        Text("1").typo(.title).foregroundStyle(Ember.ember)
                     } else {
-                        Text("\(number)").font(Typo.display(number >= 100 ? 30 : 40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3))
+                        Text("\(number)").typo(.title).foregroundStyle(Ember.ink2)
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -702,17 +638,17 @@ struct MySpotsView: View {
             HStack(spacing: 16) {
                 PlaceThumb(place: r.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(r.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                    Text([loc(r.place.realCuisine ?? r.place.experience.single), r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(r.place.name).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(r.place.kindLine)
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
                         RatingMark(rating: r.rating, size: 15)
-                        Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(2)
+                        Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, String(localized: "last went \(Self.shortDay(r.last))")].compactMap { $0 }.joined(separator: ", "))
+                            .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).words()
                 EmberChevron()
             }
         }
@@ -756,8 +692,8 @@ struct SpotFilter: Equatable {
     var isEmpty: Bool { self == SpotFilter() }
     var count: Int { chips.count }
 
-    @MainActor func admits(_ v: Visit, visitsHere: Int) -> Bool {
-        if !ratings.isEmpty, !ratings.contains(v.rating) { return false }
+    @MainActor func admits(_ v: Visit, verdict: Rating, visitsHere: Int) -> Bool {
+        if !ratings.isEmpty, !ratings.contains(verdict) { return false }
         if let city, v.place.cityKey != city { return false }
         if let area, (v.place.areaName ?? v.place.area) != area || (areaCity.map { !$0.isEmpty && v.place.areaCityLine != $0 } ?? false) { return false }
         if when != .all {
@@ -815,6 +751,17 @@ struct SpotFilter: Equatable {
 struct SpotFilterSheet: View {
     @Binding var filter: SpotFilter
     let visits: [Visit]
+    /// Spots or visits: they sort differently, and only spots are grouped and ranked.
+    let spots: Bool
+    @Binding var order: MySpotsView.Order
+    @Binding var group: MySpotsView.GroupBy
+    @Binding var visitOrder: MySpotsView.VisitOrder
+    /// What you went for, on the ranking only.
+    @Binding var occasion: String?
+    let occasions: [String]
+    /// The countries you've ranked in, and the one showing ("" for everywhere).
+    let countries: [String]
+    @Binding var country: String
     @Environment(\.dismiss) private var dismiss
 
     /// Most-used first, so the long tail doesn't crowd out what you actually use.
@@ -833,8 +780,27 @@ struct SpotFilterSheet: View {
         let verdicts = Array(Rating.allCases.reversed())
         NavigationStack {
             Form {
+                Section {
+                    if spots {
+                        Picker("Sort by", selection: $order) { ForEach(MySpotsView.Order.allCases) { Text($0.title).tag($0) } }
+                        if order == .ranked, countries.count > 1, filter.city == nil, filter.area == nil {
+                            Picker("Country", selection: $country) {
+                                ForEach(countries, id: \.self) { Text(Store.countryName($0)).tag($0) }
+                                Text("Everywhere").tag("")
+                            }
+                        }
+                        Picker("Group by", selection: $group) { ForEach(MySpotsView.GroupBy.allCases) { Text($0.title).tag($0) } }
+                    } else {
+                        Picker("Sort by", selection: $visitOrder) { ForEach(MySpotsView.VisitOrder.allCases) { Text($0.title).tag($0) } }
+                    }
+                }
+                if spots, order == .ranked, !occasions.isEmpty {
+                    Section("Best for") {
+                        chips(occasions.map { loc($0) }, on: { occasion == occasions[$0] }) { i in occasion = occasion == occasions[i] ? nil : occasions[i] }
+                    }
+                }
                 Section("Verdict") {
-                    chips(verdicts.map(\.word), on: { filter.ratings.contains(verdicts[$0]) }) { i in
+                    chips(verdicts.map { r in "\(r.word) \(spots ? Set(visits.filter { Store.shared.verdict($0.place) == r }.map { Outlet.key($0.place) }).count : visits.count { $0.rating == r })" }, on: { filter.ratings.contains(verdicts[$0]) }) { i in
                         let r = verdicts[i]
                         if filter.ratings.contains(r) { filter.ratings.remove(r) } else { filter.ratings.insert(r) }
                     }
@@ -892,13 +858,14 @@ struct SpotFilterSheet: View {
                     Toggle("Has a note", isOn: $filter.withNotes).tint(Ember.ember)
                 }
             }
-            .navigationTitle("Filter")
+            .navigationTitle("Filter and sort")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Clear all") { filter = SpotFilter() }.disabled(filter.isEmpty)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Clear all") { filter = SpotFilter(); occasion = nil }.disabled(filter.isEmpty && occasion == nil)
                 }
-                ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)

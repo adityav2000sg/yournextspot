@@ -20,8 +20,7 @@ struct YearVideoPlan: Sendable {
     /// The year's visits with a map position, grouped by city in the order you first went. At most 6 cities
     /// (the ones with most spots) and 30 pins each, so every city gets time on screen.
     @MainActor static func make(store: Store, year: Int) -> YearVideoPlan? {
-        let cal = Calendar.current
-        let vs = store.visits.filter { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
+        let vs = store.visits.filter { !$0.isJustMe && $0.year == year && ($0.place.lat != 0 || $0.place.lng != 0) }
             .sorted { $0.visitDate < $1.visitDate }
         guard !vs.isEmpty else { return nil }
         var order: [String] = []
@@ -39,9 +38,9 @@ struct YearVideoPlan: Sendable {
             CityStop(name: c == "Elsewhere" ? String(localized: "On the road") : c,
                      pins: (byCity[c] ?? []).prefix(30).map { Pin(lat: $0.lat, lng: $0.lng, country: $0.country) })
         }
-        let countries = Set(vs.map(\.place.country).filter { !$0.isEmpty }).count
+        let countries = store.countryCount(vs)
         return YearVideoPlan(year: year, cities: stops, totalSpots: seen.count,
-                             totalCities: Set(vs.map(\.place.cityKey)).subtracting(["Elsewhere"]).count,
+                             totalCities: Facts.cities(vs).count,
                              totalCountries: countries)
     }
 
@@ -54,7 +53,7 @@ struct YearVideoPlan: Sendable {
                      CityStop(name: "Tokyo", pins: pins((35.6762, 139.6503), 9, "JP")),
                      CityStop(name: "Bangkok", pins: pins((13.7563, 100.5018), 6, "TH")),
                      CityStop(name: "London", pins: pins((51.5072, -0.1276), 5, "GB"))]
-        return YearVideoPlan(year: Calendar.current.component(.year, from: .now), cities: stops, totalSpots: 34, totalCities: 4, totalCountries: 4)
+        return YearVideoPlan(year: Facts.thisYear, cities: stops, totalSpots: 34, totalCities: 4, totalCountries: 4)
     }
 }
 
@@ -73,7 +72,7 @@ enum YearVideo {
     }
 
     /// Makes the video and returns the file. `progress` runs on the main actor, 0...1.
-    @MainActor static func make(store: Store, session: Session, year: Int = Calendar.current.component(.year, from: .now),
+    @MainActor static func make(store: Store, session: Session, year: Int = Facts.thisYear,
                                 sample: Bool = false, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
         guard let plan = sample ? YearVideoPlan.sample : YearVideoPlan.make(store: store, year: year) else { throw Failure.nothing }
         let end = endCard(plan: plan, session: session)
@@ -119,7 +118,8 @@ enum YearVideo {
             UIColor(hex: 0x0B0807).setFill(); ctx.fill(CGRect(origin: .zero, size: size))
             if let snap { snap.image.draw(in: CGRect(origin: .zero, size: size)) }
             // Char over the map so the pins and type carry, heavier at the top and foot.
-            UIColor(hex: 0x0B0807).withAlphaComponent(0.28).setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            // .normal, because fill replaces what's under it otherwise, and the map was gone.
+            UIColor(hex: 0x0B0807).withAlphaComponent(0.28).setFill(); ctx.fill(CGRect(origin: .zero, size: size), blendMode: .normal)
             let cs = CGColorSpaceCreateDeviceRGB()
             let char = UIColor(hex: 0x0B0807)
             if let g = CGGradient(colorsSpace: cs, colors: [char.withAlphaComponent(0.92).cgColor, char.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1]) {
@@ -318,7 +318,7 @@ enum YearVideo {
         }
 
         private func text(_ s: String, at p: CGPoint, size: CGFloat, color: UIColor, weight: UIFont.Weight = .regular, display: Bool = false) {
-            let font = display ? (UIFont(name: "BricolageDisplay-SemiBold", size: size) ?? .systemFont(ofSize: size, weight: .semibold))
+            let font = display ? (UIFont(name: BrandFace.name(for: size), size: size) ?? .systemFont(ofSize: size, weight: .semibold))
                 : UIFont.systemFont(ofSize: size, weight: weight)
             let para = NSMutableParagraphStyle(); para.lineBreakMode = .byTruncatingTail
             NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .kern: display ? -size * 0.03 : 0, .paragraphStyle: para])
@@ -380,14 +380,14 @@ struct YearVideoSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
-    var year = Calendar.current.component(.year, from: .now)
+    var year = Facts.thisYear
     @State private var progress = 0.0
     @State private var file: URL?
     @State private var failure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(file == nil ? "Drawing your year on the map" : "Your video is ready").font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+            Text(file == nil ? "Drawing your year on the map" : "Your video is ready").typo(.section).foregroundStyle(Ember.ink)
             Text("15 seconds, every city in the order you went, ending on your Chili card. Made for Reels, TikTok and Stories.")
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             if let failure {
@@ -435,9 +435,9 @@ extension YearVideo {
     }
 
     /// Whether there's anything to put on the map this year.
-    @MainActor static func available(store: Store, year: Int = Calendar.current.component(.year, from: .now)) -> Bool {
+    @MainActor static func available(store: Store, year: Int = Facts.thisYear) -> Bool {
         let cal = Calendar.current
-        return store.visits.contains { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
+        return store.visits.contains { !$0.isJustMe && $0.year == year && ($0.place.lat != 0 || $0.place.lng != 0) }
     }
 
     #if DEBUG
@@ -458,14 +458,10 @@ extension YearVideo {
 struct YearVideoRow: View {
     @State private var making = false
     var body: some View {
-        EmberRowGroup {
-            Button { making = true } label: {
-                EmberRowLabel(icon: "film.fill", title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories"))
-            }
-            .buttonStyle(.row)
+        VStack(spacing: 0) {
+            Button { making = true } label: { PlainRowLabel(title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories")) }
+                .buttonStyle(.row)
         }
-        .padding(.horizontal, 14).padding(.vertical, 2)
-        .plate(Corner.shape(Corner.card))
         .sheet(isPresented: $making) { YearVideoSheet().environmentObject(Store.shared).environmentObject(Session.shared) }
     }
 }

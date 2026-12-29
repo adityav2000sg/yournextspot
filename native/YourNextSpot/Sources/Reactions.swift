@@ -220,7 +220,7 @@ struct ChiliToggle: View {
         Button {
             Task { await reactions.toggleChili(visitId, from: s) }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: s.chilied ? "heart.fill" : "heart").scaledFont(15, .semibold, cap: 1.6)
                     .foregroundStyle(s.chilied ? Ember.ember : Ember.ink3)
                     .contentTransition(.symbolEffect(.replace))
@@ -247,11 +247,11 @@ struct CommentCount: View {
     @ObservedObject private var reactions = Reactions.shared
     var body: some View {
         let n = reactions.social(visitId, fallback: fallback).comments
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Image(systemName: n > 0 ? "bubble.left.fill" : "bubble.left").scaledFont(13, .semibold, cap: 1.35)
             if n > 0 { Text("\(n)").font(.system(.subheadline, weight: .semibold)).monospacedDigit() }
         }
-        .foregroundStyle(n > 0 ? Ember.ink2 : Ember.ink3)
+        .foregroundStyle(n > 0 ? Ember.ink2 : Ember.ink2)
         .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -282,7 +282,7 @@ struct VisitConversation: View {
             if !own || !list.isEmpty || social.chilis > 0 {
                 VStack(alignment: .leading, spacing: 12) {
                     chiliLine
-                    Text("Comments").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                    Text("Comments").typo(.group).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
                     if reactions.failed.contains(visitId) && list.isEmpty {
                         LoadFailedRow(title: String(localized: "Couldn't load the comments.")) { await reactions.loadComments(visitId) }
@@ -337,34 +337,34 @@ struct VisitConversation: View {
         VStack(spacing: 0) {
             if list.isEmpty && loaded {
                 Text(own ? "Nobody's said anything yet." : "Nothing yet. Ask what to order.")
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink3)
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 14)
-                EmberHairline(inset: 0)
+                    .padding(.vertical, 16)
+                Hairline()
             }
             ForEach(list) { c in
-                row(c)
-                EmberHairline(inset: 44)
+                row(c).lineBelow()
             }
             composer
         }
-        .padding(.horizontal, 14).padding(.vertical, 2)
+        .padding(.horizontal, 16).padding(.vertical, 4)
         .plate(Corner.shape(Corner.card))
     }
 
     private func row(_ c: VisitComment) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             Avatar(friend: c.by, size: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(c.mine ? String(localized: "You") : c.by.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                     Text(c.createdAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))
-                        .font(.system(.caption)).foregroundStyle(Ember.ink3).lineLimit(1)
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 Text(c.text).font(.system(.body)).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
+            .words()
             Spacer(minLength: 0)
         }
         .padding(.vertical, 12)
@@ -385,8 +385,8 @@ struct VisitConversation: View {
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 12) {
                 TextField(own ? "Reply" : "Add a comment", text: $draft, axis: .vertical)
                     .font(.system(.body))
                     .lineLimit(1...5)
@@ -402,25 +402,24 @@ struct VisitConversation: View {
                 Button { Task { await send() } } label: {
                     Group {
                         if sending { ProgressView().tint(Ember.ink3) }
-                        else { Image(systemName: "arrow.up").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white) }
+                        else { Image(systemName: "arrow.up").scaledFont(15, .bold, cap: 1.35).foregroundStyle(empty ? Ember.ink3 : .white) }
                     }
                     .frame(width: 34, height: 34)
-                    .emberFill(Circle(), glow: false)
-                    .opacity(empty ? 0.4 : 1)
+                    .background { if empty || sending { Circle().fill(Ember.wash) } else { EmberFill(shape: Circle(), glow: false) } }
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.circle(.medium))
+                .buttonStyle(.pressable)
                 .disabled(empty || sending)
                 .accessibilityLabel("Send")
             }
             if draft.count > 240 {
-                Text("\(280 - draft.count) left").font(.system(.caption)).foregroundStyle(Ember.ink3).monospacedDigit()
+                Text("\(280 - draft.count) left").font(.system(.footnote)).foregroundStyle(Ember.ink2).monospacedDigit()
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ember)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 10)
+                    .padding(.bottom, 12)
                     .transition(.opacity)
             }
         }

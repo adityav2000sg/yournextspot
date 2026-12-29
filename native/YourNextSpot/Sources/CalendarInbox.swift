@@ -31,7 +31,7 @@ struct CalendarInboxView: View {
                             Image(systemName: "checkmark.circle.fill").scaledFont(34, cap: 1.35).foregroundStyle(Theme.primaryText)
                             Text(watch.scanning ? "Looking through your calendar…" : "All caught up").font(Typo.headline)
                         }
-                        .frame(maxWidth: .infinity).padding(.top, 80)
+                        .frame(maxWidth: .infinity).padding(.top, 48)
                     }
                     ForEach(months) { m in
                         Section {
@@ -57,6 +57,7 @@ struct CalendarInboxView: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
@@ -95,7 +96,7 @@ private struct BookingCard: View {
         // Midnight on the dot is an all-day event: no meal to name.
         if h == 0 && (c.minute ?? 0) == 0 { return day }
         let meal = h < 11 ? String(localized: "Breakfast") : h < 15 ? String(localized: "Lunch") : h < 17 ? String(localized: "Afternoon") : h < 22 ? String(localized: "Dinner") : String(localized: "Late")
-        return "\(day) · \(meal)"
+        return "\(day), \(meal)"
     }
 
     var body: some View {
@@ -103,14 +104,9 @@ private struct BookingCard: View {
             // Tap the photo or name to check it's the right place before logging.
             ZoomLink(value: Route.place(booking.place)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    PlaceThumb(place: booking.place, size: CGSize(width: 720, height: 300), corner: 0)
-                        .frame(maxWidth: .infinity).frame(height: 130).clipped()
-                        .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(10) }
-                    HStack(spacing: 6) {
-                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                    }
-                    .padding([.horizontal, .top], 14)
+                    SpotHero(place: booking.place, size: CGSize(width: 720, height: 420))
+                        .frame(maxWidth: .infinity).frame(height: 180).clipped()
+                        .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(12) }
                 }
                 .contentShape(Rectangle())
             }
@@ -121,9 +117,9 @@ private struct BookingCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(when).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty, t.lowercased() != booking.place.name.lowercased() {
-                    Label(t, systemImage: "calendar").font(Typo.caption).foregroundStyle(Ember.ink3).lineLimit(1)
+                    Label(t, systemImage: "calendar").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Button(action: log) {
                         Text("Log it").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                             .frame(maxWidth: .infinity, minHeight: 44).emberFill(Capsule())
@@ -136,7 +132,7 @@ private struct BookingCard: View {
                 .buttonStyle(.pressable)
                 .padding(.top, 8)
             }
-            .padding(.horizontal, 14).padding(.bottom, 14).padding(.top, 4)
+            .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 4)
         }
         .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -146,8 +142,8 @@ private struct BookingCard: View {
 /// "Check" on a photo: tap through to the place page to see it's the right spot.
 struct CheckPlaceTag: View {
     var body: some View {
-        Label("Check", systemImage: "magnifyingglass").scaledFont(12, .semibold)
-            .foregroundStyle(.white).padding(.horizontal, 10).frame(height: 28)
+        Label("Check", systemImage: "magnifyingglass").scaledFont(13, .semibold)
+            .foregroundStyle(.white).padding(.horizontal, 12).frame(height: 28)
             .background(.black.opacity(0.55), in: Capsule())
     }
 }

@@ -36,7 +36,7 @@ final class WidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    private func line(_ p: Place) -> String { [loc(p.realCuisine ?? p.experience.single), p.areaName ?? p.cityName].filter { !$0.isEmpty }.joined(separator: " · ") }
+    private func line(_ p: Place) -> String { [loc(p.realCuisine ?? p.experience.single), p.areaName ?? p.cityName].filter { !$0.isEmpty }.joined(separator: ", ") }
 
     private func write() async {
         guard ChiliGroup.folder != nil else { return }
@@ -46,7 +46,7 @@ final class WidgetBridge {
         let wants = (open.isEmpty ? store.wantToGo : open).enumerated()
             .sorted { (RightNow.rank($0.element, hour: h) ?? 99, $0.offset) < (RightNow.rank($1.element, hour: h) ?? 99, $1.offset) }.map(\.element)
         var seen = Set<String>()
-        let finds = store.friendVisits.sorted { $0.createdAt > $1.createdAt }
+        let finds = FriendVisit.latest(store.friendVisits).sorted { $0.createdAt > $1.createdAt }
             .filter { $0.rating.rawValue >= Rating.solid.rawValue && seen.insert(Outlet.key($0.place)).inserted }
         var feed = WidgetFeed()
         feed.next = wants.prefix(12).map { WidgetSpot(id: $0.id, name: $0.name, line: line($0), kind: $0.experience.rawValue, lat: $0.lat, lng: $0.lng) }
@@ -63,14 +63,13 @@ final class WidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// A small copy of the spot's picture for the widget. A street view or a map isn't worth the space.
+    /// A small copy of the spot's picture for the widget. None: the widget shows the spot's colour.
     private func photo(_ p: Place, _ name: String) async -> (String?, String?) {
         let size = CGSize(width: 160, height: 160)
         guard let dir = ChiliGroup.folder, let img = await PlaceImages.shared.image(for: p, size: size) else { return (nil, nil) }
-        let from = PlaceImages.shared.source(p, size: size)
-        guard PlaceImages.isReal(from), let d = img.preparingThumbnail(of: CGSize(width: 480, height: 480 * img.size.height / max(1, img.size.width)))?.jpegData(compressionQuality: 0.8),
+        guard let d = img.preparingThumbnail(of: CGSize(width: 480, height: 480 * img.size.height / max(1, img.size.width)))?.jpegData(compressionQuality: 0.8),
               (try? d.write(to: dir.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil else { return (nil, nil) }
-        return (name, from == .google ? "Google" : nil)
+        return (name, nil)
     }
 }
 #endif

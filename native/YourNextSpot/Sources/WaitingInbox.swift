@@ -335,8 +335,8 @@ struct WaitingRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+        VStack(alignment: .leading, spacing: 8) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
             layout {
                 about
                 trailing
@@ -345,7 +345,7 @@ struct WaitingRow: View {
             .frame(minHeight: 66)
             if stage == .rate { verdicts.transition(.opacity) }
         }
-        .padding(.vertical, 13)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Weight.settle, value: stage)
     }
@@ -371,7 +371,7 @@ struct WaitingRow: View {
     private var summary: some View {
         HStack(spacing: 16) {
             thumb
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4)
                 Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     // Two lines at most: a question is never cut off beside its buttons.
@@ -423,7 +423,7 @@ struct WaitingRow: View {
         case .invite(let o):
             photo(o.place.place).overlay(alignment: .bottomTrailing) {
                 if let f = o.invitedBy {
-                    Avatar(friend: f, size: 27).padding(2.5).background(Theme.ground, in: Circle()).offset(x: 8, y: 8)
+                    Avatar(friend: f, size: 27).padding(4).background(Theme.ground, in: Circle()).offset(x: 8, y: 8)
                 }
             }
         case .friend(let f): Avatar(friend: f, size: 56)
@@ -451,7 +451,7 @@ struct WaitingRow: View {
         case .rate: EmptyView()
         case .ask:
             if item.isQuestion {
-                HStack(spacing: 9) {
+                HStack(spacing: 8) {
                     YesNoButton(yes: false, label: noLabel, action: no)
                     YesNoButton(yes: true, label: yesLabel, action: yes)
                 }
@@ -529,7 +529,7 @@ struct WaitingRow: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .opacity(picked == nil ? 1 : 0).disabled(picked != nil)
         }
-        .padding(.top, 10)
+        .padding(.top, 12)
     }
 
     /// The whole card instead of a tap: photos, dishes, the bill, and the moment after.
@@ -659,9 +659,9 @@ struct WaitingAllView: View {
                     if items.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill").scaledFont(34, cap: 1.35).foregroundStyle(Ember.kicker)
-                            Text("All caught up").font(Typo.title).foregroundStyle(Ember.ink)
+                            Text("All caught up").typo(.section).foregroundStyle(Ember.ink)
                         }
-                        .frame(maxWidth: .infinity).padding(.top, 80)
+                        .frame(maxWidth: .infinity).padding(.top, 48)
                         .transition(.opacity)
                     } else {
                         WaitingList(items: items, opensSpots: false, present: { action in

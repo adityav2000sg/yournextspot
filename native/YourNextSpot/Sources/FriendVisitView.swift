@@ -105,15 +105,14 @@ struct FriendVisitView: View {
                 if !media.isEmpty {
                     MediaCarousel(items: media, height: 420) { opening = $0 }
                 } else {
-                    // No photos of their own: the place's picture, fading into the page, so it never opens on a blank.
-                    Color.clear.frame(height: 300)
-                        .overlay(PlaceThumb(place: visit.place, size: CGSize(width: 800, height: 600), corner: 0, hero: true, googleMark: true))
-                        .clipped()
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
-                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                        .accessibilityHidden(true)
+                    // No photos of their own: the place's picture, with its name on it.
+                    ZoomLink(value: Route.place(visit.place)) {
+                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80).frame(height: 300).clipped()
+                    }
+                    .buttonStyle(HeavyPressStyle(shrink: false))
+                    .accessibilityHint("Opens \(visit.place.name)")
                 }
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 24) {
                     if together { togetherHeading } else { heading }
                     if together, let o = outing { takes(o) } else if together { verdictPill }
                     // Their take on its way: a steady stand-in, not a spinner, so nothing jumps when it lands.
@@ -125,18 +124,18 @@ struct FriendVisitView: View {
                     if !dishes.isEmpty {
                         VisitDishes(items: dishes, title: String(localized: "What \(name) had"))
                     } else if let o = detail?.ordered?.trimmingCharacters(in: .whitespacesAndNewlines), !o.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 12) {
                             Text("What \(name) had").font(.system(.headline)).foregroundStyle(Ember.ink)
                             Text(o).font(.system(.body)).foregroundStyle(Ember.ink)
-                                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                                 .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         }
                     }
                     if !note.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
                             // Together, whose words they are isn't obvious any more.
                             if together { Text("\(name) said").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2) }
-                            Text("\u{201C}\(note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
+                            Text("\u{201C}\(note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -151,8 +150,8 @@ struct FriendVisitView: View {
                     links
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, media.isEmpty ? -40 : 22)
-                .padding(.bottom, 130)   // clear of the tab bar
+                .padding(.top, media.isEmpty ? -48 : 20)
+                .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
             }
             .readableColumn()
         }
@@ -195,18 +194,19 @@ struct FriendVisitView: View {
 
     /// Whose take, the place large, then their verdict as the page's headline: a card in the verdict's own colour.
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
                 Avatar(friend: visit.friend, size: 36)
                     .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2.5))
                 Text("\(name)'s take").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                 Spacer(minLength: 8)
                 socialButtons
             }
+            if !media.isEmpty {
             ZoomLink(value: Route.place(visit.place)) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(visit.place.name).font(Typo.display(32)).tracking(-0.9).foregroundStyle(Ember.ink)
+                        Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
                             .lineLimit(3).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
                         Text(visit.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
@@ -217,15 +217,16 @@ struct FriendVisitView: View {
             }
             .buttonStyle(.row)
             .accessibilityHint("Opens \(visit.place.name)")
+            }
             verdictCard
         }
     }
 
     private var verdictCard: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             RatingMark(rating: rating, size: 44)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(rating.word).font(Typo.display(26)).tracking(-0.6).foregroundStyle(Ember.ink)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(rating.word).typo(.section).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
             }
@@ -242,7 +243,7 @@ struct FriendVisitView: View {
         FlowLayout(spacing: 8) {
             ForEach(words, id: \.self) { w in
                 Text(loc(w)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
-                    .padding(.horizontal, 13).padding(.vertical, 8)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
                     .quiet(Capsule())
             }
         }
@@ -251,8 +252,8 @@ struct FriendVisitView: View {
     private var placeRow: some View {
         ZoomLink(value: Route.place(visit.place)) {
             HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(visit.place.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text(visit.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 8)
@@ -265,11 +266,11 @@ struct FriendVisitView: View {
     }
 
     private var verdictPill: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             RatingMark(rating: rating, size: 18)
             Text(rating.word).font(.system(.subheadline, weight: .semibold))
         }
-        .padding(.horizontal, 11).padding(.vertical, 6)
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .background(rating.color.opacity(0.14), in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name)'s verdict: \(rating.word)")
@@ -305,7 +306,7 @@ struct FriendVisitView: View {
         let me: Friend? = Session.shared.user.map { Friend(id: $0.id, name: $0.displayName ?? String(localized: "You"), avatarVersion: $0.avatarVersion) }
         let them = (outing?.people.filter { $0.id != myId }.map(\.friend) ?? [visit.friend]).prefix(3)
         let all = (me.map { [$0] } ?? []) + Array(them)
-        return HStack(spacing: -14) {
+        return HStack(spacing: -16) {
             ForEach(Array(all.enumerated()), id: \.offset) { i, f in
                 Avatar(friend: f, size: 44)
                     .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
@@ -316,14 +317,14 @@ struct FriendVisitView: View {
     }
 
     private var togetherHeading: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 faces
                 Spacer(minLength: 8)
                 socialButtons
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(togetherTitle).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                Text(togetherTitle).typo(.title).foregroundStyle(Ember.ink)
                     .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -336,7 +337,7 @@ struct FriendVisitView: View {
     private func takes(_ o: Outing) -> some View {
         let people = o.people.sorted { a, b in (a.id == myId ? 0 : 1) < (b.id == myId ? 0 : 1) }
         return VStack(alignment: .leading, spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(people) { m in takeCard(m, isMe: m.id == myId) }
             }
             if let line = agreement(people) {
@@ -362,14 +363,14 @@ struct FriendVisitView: View {
             Spacer(minLength: 0)
             if let r {
                 RatingMark(rating: r, size: 30)
-                Text(r.word).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text(r.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(isMe ? "You haven't rated it" : "Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
         .background((r?.color ?? Ember.ink).opacity(r == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -387,17 +388,17 @@ struct FriendVisitView: View {
     private var dateLine: String {
         let sameYear = Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
         let d = sameYear ? date.formatted(.dateTime.weekday(.wide).day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year())
-        if let m = detail?.moment, !m.isEmpty { return "\(d) · \(loc(m))" }
+        if let m = detail?.moment, !m.isEmpty { return "\(d), \(loc(m))" }
         return d
     }
 
     private func chips(_ title: String, _ words: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
             FlowLayout(spacing: 8) {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
-                        .padding(.horizontal, 13).padding(.vertical, 8)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                         .quiet(Capsule())
                 }
             }
@@ -407,7 +408,7 @@ struct FriendVisitView: View {
     /// Went with and Paid, only when they share them.
     @ViewBuilder private var facts: some View {
         let rows: [(String, String, String)] = [
-            (detail?.withNames ?? []).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), (detail?.withNames ?? []).joined(separator: ", ")),
+            (detail?.withNames ?? []).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Outing.list(detail?.withNames ?? [])),
             (detail?.spend ?? "").isEmpty ? nil : ("creditcard.fill", String(localized: "Paid"), detail?.spend ?? ""),
         ].compactMap { $0 }
         if !rows.isEmpty {
@@ -415,12 +416,12 @@ struct FriendVisitView: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Image(systemName: r.0).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(width: 22)
-                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2).words()
                         Spacer(minLength: 12)
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < rows.count - 1 { Hairline().padding(.leading, 48) }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .lineBelow(i < rows.count - 1)
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -451,12 +452,12 @@ struct FriendVisitView: View {
                 Spacer(minLength: 8)
                 EmberChevron()
             }
-            .padding(14)
+            .padding(16)
             .contentShape(Rectangle())
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.row)
-        .padding(.top, 6)
+        .padding(.top, 8)
     }
 
     /// Demo mode has no server: a believable visit from what the feed already has.

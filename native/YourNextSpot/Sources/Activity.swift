@@ -105,11 +105,12 @@ struct ActivityButton: View {
     var body: some View {
         let n = activity.unseen
         NavigationLink(value: ActivityPage()) {
-            IconCircleLabel(icon: n > 0 ? "heart.fill" : "heart", size: 40)
+            Image(systemName: "heart").font(.system(size: 19, weight: .semibold)).foregroundStyle(Ember.ink)
+                .frame(width: 44, height: 44).quiet(Circle()).contentShape(Circle())
                 .overlay(alignment: .topTrailing) {
                     if n > 0 {
                         Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18)
                             .background(Ember.ember, in: Capsule())
                             .offset(x: 4, y: -4)
                             .transition(.opacity)
@@ -139,8 +140,7 @@ struct ActivityView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let items, !items.isEmpty {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                        if i > 0 { EmberHairline(inset: 58) }
-                        row(a).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
+                        row(a).lineAbove(i > 0).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
                     }
                 } else if items != nil {
                     Text("Nothing yet. Likes, comments and friend requests show up here.")
@@ -152,12 +152,13 @@ struct ActivityView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .refreshable { await activity.load(force: true); await settle() }
         .task { await activity.load(force: true); await settle() }
@@ -170,18 +171,18 @@ struct ActivityView: View {
 
     private func row(_ a: ActivityItem) -> some View {
         Button { open(a) } label: {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 16) {
                 Avatar(friend: a.by, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     words(a).font(.system(.body)).foregroundStyle(Ember.ink)
                     if let t = a.text, !t.isEmpty {
                         Text(t).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
-                    Text(FriendListRow.ago(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                    Text(FriendListRow.agoAlone(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).words()
                 if opening == a.id {
                     ProgressView().tint(Ember.ink3)
                 } else if fresh.contains(a.id) {
@@ -248,6 +249,7 @@ struct FriendFeedPage: Hashable {}
 
 struct FriendFeedView: View {
     @EnvironmentObject var store: Store
+    @State private var reporting: FriendVisit?
     @State private var older: [FriendVisit] = []
     @State private var cursor: String?
     @State private var done = AppConfig.demo
@@ -267,32 +269,49 @@ struct FriendFeedView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, v in
-                    if i > 0 { EmberHairline(inset: 70) }
                     HStack(spacing: 0) {
-                        ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v, showName: true) }
+                        ZoomLink(value: Route.friendVisit(v)) { FeedVisitRow(visit: v) }
                             .buttonStyle(.row)
+                            .contextMenu {
+                                if !store.visited(v.place) {
+                                    let on = store.wantToGo.contains(v.place)
+                                    Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") { store.wantFrom(v) }
+                                }
+                                Button("Report post", systemImage: "flag") { reporting = v }
+                            }
                         ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(TasteMatch.first(v.friend.name))'s"))
+                        ZoomLink(value: Route.friendVisit(v)) { CommentCount(visitId: v.id, fallback: v.social) }
+                            .buttonStyle(.circle(.light))
+                            .accessibilityHint("Opens \(TasteMatch.first(v.friend.name))'s take and its comments")
                     }
+                    .lineAbove(i > 0)
+                    .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                 }
                 if failed {
-                    LoadFailedRow { await more() }.padding(.horizontal, 14).padding(.top, 12)
+                    LoadFailedRow { await more() }.padding(.top, 12)
                 } else if !done {
                     // Comes into view at the end of the list, and brings the next page in. A new page makes a new one.
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                         .id(cursor ?? "first")
                         .onAppear { Task { await more() } }
                 } else if rows.isEmpty {
-                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(14)
+                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.vertical, 16)
                 }
             }
-            .padding(.horizontal, 6).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
         .navigationTitle("From your friends")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .refreshable { await store.pullFriends() }
+        .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+            ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
+            }
+        }
     }
 
     private func more() async {

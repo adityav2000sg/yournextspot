@@ -89,8 +89,8 @@ struct TasteMatchHero: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Ember.band, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .environment(\.colorScheme, .dark)
+        .background(Ember.yes, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .sensoryFeedback(.impact(weight: .medium), trigger: landed)
         .task(id: taste.agreement) { await countUp(force: false) }
     }
@@ -99,16 +99,16 @@ struct TasteMatchHero: View {
 
     private var faces: some View {
         HStack(spacing: -12) {
-            MyFace(size: 38).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
-            Avatar(friend: friend, size: 38).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
+            MyFace(size: 38).overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
+            Avatar(friend: friend, size: 38).overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
         }
         .accessibilityHidden(true)
     }
 
     private func score(_ a: Int) -> some View {
         let v = TasteMatch.verdict(a)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
                 faces
                 Text("You and \(them)").font(.system(.headline)).foregroundStyle(cream).lineLimit(1)
                 Spacer(minLength: 0)
@@ -116,10 +116,10 @@ struct TasteMatchHero: View {
                     .buttonStyle(.circle(.light))
                     .accessibilityLabel("Share your match")
             }
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 16) {
                 number(a)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(v.name).font(Typo.display(22)).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(v.name).typo(.group).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
                     Text("Taste match, from \(taste.shared) places you've both been").font(.system(.footnote)).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -136,7 +136,7 @@ struct TasteMatchHero: View {
             Text("\(a)%").hidden()
             Text("\(shown)%")
         }
-        .font(Typo.display(54)).tracking(-2).monospacedDigit()
+        .typo(.hero).monospacedDigit()
         .foregroundStyle(cream)
         .lineLimit(1).minimumScaleFactor(0.5)
         #if DEBUG
@@ -151,7 +151,7 @@ struct TasteMatchHero: View {
         let short = max(1, TasteMatch.threshold - taste.shared)
         return HStack(spacing: 12) {
             faces
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Taste match").font(.system(.headline)).foregroundStyle(cream)
                 Text("\(short) more places in common unlocks it").font(.system(.subheadline)).foregroundStyle(.white.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)
@@ -198,37 +198,37 @@ struct TasteShareCard: View {
             HStack(spacing: 8) {
                 Image("Logo").resizable().scaledToFill().frame(width: 28, height: 28)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text("chili").font(Typo.fixedDisplay(20))
+                Text("chili").font(Typo.fixedDisplay(20))   // design-ok: share poster
                 Spacer()
-                Text("Taste match").font(.system(size: 14, weight: .semibold)).opacity(0.85)
+                Text("Taste match").font(.system(size: 15, weight: .semibold)).opacity(0.85)
             }
             Spacer(minLength: 24)
             HStack(spacing: -16) {
                 initial(me, hue: meHue)
                 initial(friend.initials, hue: friend.hue)
             }
-            Text("\(me) and \(them)").font(Typo.fixedDisplay(28)).lineLimit(2).minimumScaleFactor(0.7)
+            Text("\(me) and \(them)").font(Typo.fixedDisplay(28)).lineLimit(2).minimumScaleFactor(0.7)   // design-ok: share poster
                 .padding(.top, 16)
-            Text("\(agreement)%").font(Typo.fixedDisplay(150)).tracking(-5).lineLimit(1).minimumScaleFactor(0.5)
-                .padding(.top, -6)
-            Text(v.name).font(Typo.fixedDisplay(40)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(v.line).font(.system(size: 17)).opacity(0.85).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            Text("\(agreement)%").font(Typo.fixedDisplay(150)).lineLimit(1).minimumScaleFactor(0.5)   // design-ok: share poster
+                .padding(.top, -8)
+            Text(v.name).font(Typo.fixedDisplay(40)).lineLimit(1).minimumScaleFactor(0.6)   // design-ok: share poster
+            Text(v.line).font(.system(size: 17)).opacity(0.85).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             if !loved.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Both obsessed").font(.system(size: 14, weight: .semibold)).opacity(0.75)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Both obsessed").font(.system(size: 15, weight: .semibold)).opacity(0.75)
                     ForEach(loved.prefix(3), id: \.self) { n in
-                        Text(n).font(Typo.fixedDisplay(22)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(n).font(Typo.fixedDisplay(22)).lineLimit(1).minimumScaleFactor(0.7)   // design-ok: share poster
                     }
                 }
-                .padding(.top, 26)
+                .padding(.top, 24)
             }
             Spacer(minLength: 24)
             HStack(spacing: 12) {
                 QRCode(text: ShareLinks.appStore(.shareCard).absoluteString).frame(width: 42, height: 42)
-                    .padding(5).background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Find your taste match").font(.system(size: 14, weight: .semibold))
-                    Text("Chili on the App Store").font(.system(size: 12)).opacity(0.8)
+                    .padding(4).background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Find your taste match").font(.system(size: 15, weight: .semibold))
+                    Text("Chili on the App Store").font(.system(size: 13)).opacity(0.8)
                 }
                 Spacer(minLength: 0)
             }
@@ -238,14 +238,14 @@ struct TasteShareCard: View {
         .foregroundStyle(Ember.cream)
         .padding(24)
         .frame(width: 360, height: 640)
-        .background(Ember.band)
+        .background(Ember.emberLo)
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(.large)
     }
 
     private func initial(_ text: String, hue: Double) -> some View {
         Monogram(initial: String(text.prefix(1)).uppercased(), hue: hue, size: 62)
-            .overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
+            .overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
     }
 
     @MainActor static func image(_ card: TasteShareCard) -> UIImage? {
@@ -270,6 +270,6 @@ struct TasteSharePreview: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
-        .overlay(alignment: .topTrailing) { CloseButton { dismiss() }.padding(16) }
+        .overlay(alignment: .topLeading) { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }.padding(.horizontal, Theme.margin).padding(.top, 16) }
     }
 }

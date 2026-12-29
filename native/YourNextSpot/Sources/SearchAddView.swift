@@ -90,6 +90,7 @@ struct SearchAddView: View {
             .background(Theme.ground)
             .navigationTitle("Find a spot")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
@@ -134,10 +135,10 @@ struct SearchAddView: View {
     }
 
     private var field: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
                 .foregroundStyle(focused ? Ember.ink : Ember.ink2)
-                .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
+                .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)   // design-ok: searching
             TextField("A spot, a city, or a dish you had", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
@@ -160,11 +161,11 @@ struct SearchAddView: View {
         HStack(alignment: .top, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 kinds(spacing: 8, inset: 14)
-                kinds(spacing: 6, inset: 11)
+                kinds(spacing: 8, inset: 11)
                 kinds(spacing: 4, inset: 9)
                 FlowLayout(spacing: 8) { kindButtons(inset: 14) }
             }
-            .padding(.vertical, 5)   // level with the pin, whose touch area is taller
+            .padding(.vertical, 4)   // level with the pin, whose touch area is taller
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
@@ -368,18 +369,19 @@ struct SearchAddView: View {
             Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 if !Connectivity.shared.online {
                     // Offline, Apple Maps can't search: don't pretend the place doesn't exist.
-                    Text("You're offline").font(Typo.title)
+                    Text("You're offline").typo(.section)
                     Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
-                    Text("Nothing called that. Yet.").font(Typo.title)
-                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    Text("Nothing called that. Yet.").typo(.section)
+                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
             .padding(.top, 8)
             .transition(.opacity)
+            if Connectivity.shared.online { HStack(spacing: 12) { linkAndPhoto }.padding(.top, 8).transition(.opacity) }
         }
         // A filter shouldn't make a spot vanish: "Dishoom" with Coffee on still finds it, just flagged as not a café.
         if let filter, !apple.loading {
@@ -445,7 +447,7 @@ struct SearchAddView: View {
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.inside) {
                     HStack {
-                        Text("You were after").font(Typo.section).tracking(-0.4)
+                        Text("You were after").typo(.group)
                         Spacer()
                         Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
@@ -454,7 +456,7 @@ struct SearchAddView: View {
                             Button { apple.query = r } label: {
                                 Label(r, systemImage: "arrow.counterclockwise")
                                     .scaledFont(15, .medium)
-                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .padding(.horizontal, 16).padding(.vertical, 8)
                                     .glass(Capsule(), shadow: false)
                             }
                             .buttonStyle(.pressable)
@@ -465,22 +467,27 @@ struct SearchAddView: View {
         }
     }
 
+    @ViewBuilder private var linkAndPhoto: some View {
+        Button(action: pasteLink) { WayTile(icon: "link", title: String(localized: "Paste a link"), sub: String(localized: "Maps, Google")) }.staggerIn(1)
+        PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: String(localized: "From a photo"), sub: String(localized: "We'll find it")) }.staggerIn(2)
+    }
+
     /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Button {
                 note = nil; focused = false
                 // The reveal fades in over this screen: no slide.
                 var t = Transaction(); t.disablesAnimations = true
                 withTransaction(t) { surprise = true }
             } label: {
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     Image(systemName: "dice.fill").scaledFont(20, .semibold, cap: 1.35)
                         .foregroundStyle(Ember.ember)
                         .frame(width: 46, height: 46).background(.white, in: Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Surprise me").font(Typo.display(22)).foregroundStyle(.white)
-                        Text("Somewhere new near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Surprise me").typo(.group).foregroundStyle(.white)
+                        Text("Near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
@@ -489,9 +496,8 @@ struct SearchAddView: View {
                 .emberFill(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
             .staggerIn(0)
-            HStack(spacing: 10) {
-                Button(action: pasteLink) { WayTile(icon: "link", title: String(localized: "Paste a link"), sub: String(localized: "Maps, Google")) }.staggerIn(1)
-                PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: String(localized: "From a photo"), sub: String(localized: "We'll find it")) }.staggerIn(2)
+            HStack(spacing: 12) {
+                linkAndPhoto
                 #if !APPCLIP
                 if CameraLog.supported {
                     Button { note = nil; focused = false; scanning = true } label: { WayTile(icon: "camera.viewfinder", title: String(localized: "Camera"), sub: String(localized: "Read the sign")) }
@@ -625,9 +631,9 @@ struct ResultGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { content }
-                .padding(.bottom, -1)   // hide the last row's divider under the card's edge
+                .padding(.bottom, -1)   // design-ok: hides a line
                 .clipShape(Corner.shape(Corner.card))
                 .emberSurface(Corner.shape(Corner.card))
         }
@@ -658,7 +664,7 @@ struct ResultRow: View {
     var neutral = false
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 Group {
                     if neutral {
                         Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Color.secondary)
@@ -668,27 +674,24 @@ struct ResultRow: View {
                 }
                 .frame(width: 38, height: 38)
                 .quiet(Circle())
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
                     Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
             }
-            .padding(.horizontal, 14).padding(.vertical, 11)
-            Hairline().padding(.leading, 66)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            Hairline().padding(.leading, 16)
         }
         .contentShape(Rectangle())
     }
 }
 
+/// "Been", "Hit list": a quiet word at the end of a row.
 struct BadgePill: View {
     let text: String
-    var body: some View {
-        Text(text).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.primaryText)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .glass(Capsule(), shadow: false)
-    }
+    var body: some View { Text(text).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize() }
 }
 
 /// Every outlet of one name, e.g. five Saddles across Dubai.
@@ -729,7 +732,7 @@ struct PlaceResultRow: View {
         let area = (pm.flatMap { Precinct.name(at: $0.coordinate, street: $0.thoroughfare) }) ?? place.areaName ?? place.area
         let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? nil : area, street]
         var seen = Set<String>()
-        return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: " · ")
+        return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ", ")
     }
 
     private var distance: String? {
@@ -743,19 +746,19 @@ struct PlaceResultRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12, badge: true)
                     .frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
             }
-            .padding(.leading, outlet ? 28 : 14).padding(.trailing, 14).padding(.vertical, 10)
-            Hairline().padding(.leading, outlet ? 98 : 84)
+            .padding(.leading, outlet ? 24 : 16).padding(.trailing, 16).padding(.vertical, 12)
+            Hairline().padding(.leading, outlet ? 96 : 88)   // design-ok: where the words start
         }
         .contentShape(Rectangle())
     }
@@ -766,30 +769,27 @@ struct OutletGroupRow: View {
     var here: CLLocation?
     var open: Bool
     var onTap: () -> Void
+    /// "4 spots in Singapore".
+    private var where_: String {
+        group.cities.isEmpty ? String(localized: "\(group.items.count) spots") : String(localized: "\(group.items.count) spots in \(group.cities)")
+    }
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 0) {
-                HStack(spacing: 14) {
-                    ZStack {
-                        if group.items.count > 1 {
-                            PlaceThumb(place: Place(item: group.items[1]), item: group.items[1], size: CGSize(width: 120, height: 120), corner: 12)
-                                .frame(width: 50, height: 50).offset(x: 5, y: -5).opacity(0.6)
-                        }
-                        PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
-                            .frame(width: 56, height: 56)
-                            .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
+                HStack(spacing: 16) {
+                    PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(group.name).font(Typo.headline).foregroundStyle(.primary)
+                        Text(where_).font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
-                    .frame(width: 62, height: 62)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4)
-                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
-                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                Hairline().padding(.leading, 88)   // design-ok: where the words start
             }
             .contentShape(Rectangle())
         }
@@ -806,19 +806,19 @@ struct SearchingPulse: View {
         [String(localized: "Checking every street…"), city.map { String(localized: "Asking around \($0)…") } ?? String(localized: "Asking around…"), String(localized: "Peeking into kitchens…"), String(localized: "Reading the menus…")]
     }
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             ZStack {
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
                         .strokeBorder(Ember.ember.opacity(0.32 - Double(i) * 0.09), lineWidth: 2)
                         .frame(width: 64 + CGFloat(i) * 38, height: 64 + CGFloat(i) * 38)
                         .scaleEffect(breathe ? 1.1 : 0.86)
-                        .animation(.easeInOut(duration: 1.3).repeatForever().delay(Double(i) * 0.16), value: breathe)
+                        .animation(.easeInOut(duration: 1.3).repeatForever().delay(Double(i) * 0.16), value: breathe)   // design-ok: searching
                 }
                 EmberFill(shape: Circle()).frame(width: 56, height: 56)
                     .overlay(Image(systemName: "magnifyingglass").scaledFont(22, .semibold, cap: 1.35).foregroundStyle(.white))
                     .scaleEffect(breathe ? 1.05 : 0.95)
-                    .animation(.easeInOut(duration: 1.3).repeatForever(), value: breathe)
+                    .animation(.easeInOut(duration: 1.3).repeatForever(), value: breathe)   // design-ok: searching
             }
             .frame(height: 150)
             TimelineView(.periodic(from: .now, by: 1.5)) { t in
@@ -829,9 +829,9 @@ struct SearchingPulse: View {
             }
             .frame(height: 22)
             .clipped()
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 ForEach(0..<3, id: \.self) { i in
-                    HStack(spacing: 14) {
+                    HStack(spacing: 16) {
                         Shimmer().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         VStack(alignment: .leading, spacing: 8) {
                             Shimmer().frame(width: 150 - CGFloat(i) * 20, height: 12).clipShape(Capsule())
@@ -842,7 +842,7 @@ struct SearchingPulse: View {
                     .opacity(1 - Double(i) * 0.25)
                 }
             }
-            .padding(14)
+            .padding(16)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .frame(maxWidth: .infinity)
@@ -855,17 +855,17 @@ struct WayTile: View {
     let icon: String, title: String, sub: String
     var hero = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                 .foregroundStyle(hero ? Ember.yes : Ember.ink)
                 .frame(width: 34, height: 34)
                 .background { if hero { Circle().fill(.white) } else { Circle().fill(Ember.wash) } }
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) } else { RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.solidGlass) } }
     }

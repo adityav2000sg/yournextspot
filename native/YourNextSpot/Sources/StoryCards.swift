@@ -44,27 +44,14 @@ struct StoryData {
     @MainActor static func current(_ session: Session) -> StoryData {
         let store = Store.shared
         let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
-        // Each place once, with its best verdict; ordered by verdict, then by where you ranked it in its kind.
-        var best: [String: (Place, Rating)] = [:]
         // For your story, so Just me visits stay out of it.
-        let open = store.visits.filter { !$0.isJustMe }
-        for v in open {
-            let k = Outlet.key(v.place)
-            if let b = best[k], b.1.rawValue >= v.rating.rawValue { continue }
-            best[k] = (v.place, v.rating)
-        }
-        var order: [String: Int] = [:]
-        for e in Experience.allCases { for (i, p) in store.ranked(e).enumerated() { order[Outlet.key(p)] = i } }
-        let top = best.sorted { a, b in
-            a.value.1.rawValue != b.value.1.rawValue ? a.value.1.rawValue > b.value.1.rawValue
-                : (order[a.key] ?? .max) < (order[b.key] ?? .max)
-        }
-        .prefix(5).map { Spot(name: $0.value.0.name, kind: $0.value.0.experience, verdict: $0.value.1) }
+        let open = store.openVisits, best = store.rankedOverall(in: open)
+        let top = best.prefix(5).map { Spot(name: $0.place.name, kind: $0.place.experience, verdict: $0.rating) }
         let avatar = session.user.flatMap { AvatarStore.shared.image(for: $0.id, version: $0.avatarVersion) }
         return StoryData(first: first, name: session.user?.displayName ?? "", code: session.user?.inviteCode ?? "", number: session.memberNumberText,
                          spots: best.count,
-                         cities: Set(open.map(\.place.cityKey)).count,
-                         countries: Set(open.map(\.place.country).filter { !$0.isEmpty }).count,
+                         cities: Facts.cities(open).count,
+                         countries: store.countryCount(open),
                          archetype: ArchetypeStore.shared.current, avatar: avatar, top: Array(top), rated: best.count)
     }
 
@@ -439,12 +426,12 @@ struct StoryShareSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Share your card").font(Typo.display(24)).foregroundStyle(Ember.ink)
-                Spacer()
-                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 32) { dismiss() }
+            ZStack {
+                Text("Share your card").font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20).padding(.top, 12)
+            .frame(minHeight: 44)
+            .padding(.horizontal, Theme.margin).padding(.top, 12)
             if let data {
                 let kinds = data.kinds
                 TabView(selection: $page) {
@@ -465,13 +452,16 @@ struct StoryShareSheet: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .sensoryFeedback(.selection, trigger: page)
-                HStack(spacing: 7) {
-                    ForEach(kinds) { k in
-                        Circle().fill(k == page ? Ember.ink : Ember.ink3).frame(width: 7, height: 7)
+                // One card needs no dots, and its own title says what it is.
+                if kinds.count > 1 {
+                    HStack(spacing: 8) {
+                        ForEach(kinds) { k in
+                            Circle().fill(k == page ? Ember.ink : Ember.ink3).frame(width: 7, height: 7)
+                        }
                     }
+                    .accessibilityHidden(true)
+                    Text(page.name).font(Typo.headline).foregroundStyle(Ember.ink2).padding(.top, 8)
                 }
-                .accessibilityHidden(true)
-                Text(page.name).font(Typo.headline).foregroundStyle(Ember.ink2).padding(.top, 8)
                 Button {
                     // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
                     if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {

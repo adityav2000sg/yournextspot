@@ -104,15 +104,15 @@ struct PhoneVerifyView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(verificationID == nil ? "Let friends find you by phone" : "Enter the code").font(Typo.display(28)).foregroundStyle(Theme.ink)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(verificationID == nil ? "Let friends find you by phone" : "Enter the code").typo(.title).foregroundStyle(Theme.ink)
                 Text(verificationID == nil
                      ? "We'll text you a code once to check the number's yours. Then friends who have you in their contacts can find you on Chili. We keep a scrambled version, never the number."
                      : "We texted a 6-digit code to \(full ?? number).")
                     .font(Typo.body).foregroundStyle(Ember.ink2)
 
                 if verificationID == nil {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Menu {
                             Picker("Country", selection: $region) {
                                 ForEach(regions, id: \.self) { r in Text("\(flag(r)) \(name(r)) +\(PhoneNumbers.codes[r] ?? "")").tag(r) }
@@ -124,7 +124,7 @@ struct PhoneVerifyView: View {
                         }
                         TextField("Mobile number", text: $number)
                             .keyboardType(.phonePad).textContentType(.telephoneNumber).focused($focus)
-                            .font(Typo.headline).padding(.horizontal, 14).frame(height: 52)
+                            .font(Typo.headline).padding(.horizontal, 16).frame(height: 52)
                             .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     }
                     PrimaryButton(title: busy ? String(localized: "Sending…") : String(localized: "Text me a code"), icon: "message") { Task { await send() } }
@@ -132,7 +132,7 @@ struct PhoneVerifyView: View {
                 } else {
                     TextField("123456", text: $code)
                         .keyboardType(.numberPad).textContentType(.oneTimeCode).focused($focus)
-                        .font(Typo.display(30)).multilineTextAlignment(.center).frame(height: 64)
+                        .typo(.title).multilineTextAlignment(.center).frame(height: 64)
                         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         .onChange(of: code) { _, c in if c.filter(\.isNumber).count == 6 { Task { await confirm() } } }
                     PrimaryButton(title: busy ? String(localized: "Checking…") : String(localized: "Confirm"), icon: "checkmark") { Task { await confirm() } }
@@ -214,7 +214,7 @@ struct PhoneFindRow: View {
                         }
                     }
                 })) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Let friends find me by phone")
                     if session.user?.phoneVerified == true, let l = PhoneCheck.last4 {
                         Text("Number ending \(l)").font(Typo.caption).foregroundStyle(Ember.ink2)

@@ -16,8 +16,13 @@ struct LogVisitView: View {
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
     @State private var result: LogResult?
-    @State private var rating: Rating = .goBack
+    /// Nil until you say. Nothing is ever saved with a verdict nobody gave.
+    @State private var rating: Rating?
+    /// Save tapped with no verdict yet: goes back up to the question.
+    @State private var asked = 0
     @State private var rank: Int? = nil
+    /// You answered "Which one wins?" on this form: only then is the ranking worth a line afterwards.
+    @State private var compared = false
     @State private var moment: String = ""
     @State private var momentTouched = false
     @State private var vibes: Set<String> = []
@@ -48,8 +53,12 @@ struct LogVisitView: View {
     @State private var splitWhole: Double?
     /// Names being typed for people in the split who don't have one yet.
     @State private var splitNames: [String: String] = [:]
+    /// A new visit's id, and the names a link to it has been made for.
+    @State private var newID = UUID().uuidString.lowercased()
+    @State private var linked: Set<String> = []
     @State private var picking = false
     @State private var photoItems: [PhotosPickerItem] = []
+    @State private var pickingPhotos = false
     @State private var photos: [UIImage] = []
     /// Photos picked but still coming in from the library: shown as placeholders so nothing seems stuck.
     @State private var loadingPhotos = 0
@@ -91,7 +100,7 @@ struct LogVisitView: View {
     }
 
     private var fingerprint: String {
-        [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
+        [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
          String(costIsTable), String(tableSize), splitMode.rawValue, splitValues.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ","), kind?.rawValue ?? "", justMe == true ? "me" : ""].joined(separator: "\u{2}")
@@ -180,7 +189,7 @@ struct LogVisitView: View {
         guard costIsTable, splitMode == .amount, let b = currentBill else { return }
         // Already that number: leave it as it was typed.
         if let t = tableTotal?.value, Self.sameMoney(t, b.total) { return }
-        let text = Money.format(b.currency, b.total)
+        let text = Money.precise(b.currency, b.total)
         if receiptTable != nil {
             if receiptTable != text { receiptTable = text }
         } else if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count, answers[i] != text {
@@ -199,9 +208,9 @@ struct LogVisitView: View {
         return b.problem
     }
 
-    /// The same total, allowing for how it's written: 100 and over shows without cents.
+    /// The same total, to the cent.
     private static func sameMoney(_ a: Double, _ b: Double) -> Bool {
-        abs(a - b) < 0.005 || Money.format("", a) == Money.format("", b)
+        abs(a - b) < 0.005
     }
 
     private func setSplitMode(_ m: OutingBill.Mode) {
@@ -216,7 +225,7 @@ struct LogVisitView: View {
     private func settleSplit(editing: String? = nil) {
         guard costIsTable, splitMode != .even else { return }
         guard let whole = splitMode == .percent ? 100 : splitWhole else { return }
-        let r = OutingBill.settle(splitPeople.map(\.id), values: splitValues, typed: splitTyped, editing: editing, whole: whole, mode: splitMode)
+        let r = OutingBill.settle(splitPeople.map(\.id), values: splitValues, typed: splitTyped, editing: editing, whole: whole, mode: splitMode, digits: splitDigits)
         splitTyped = r.typed
         if r.values != splitValues { splitValues = r.values }
     }
@@ -263,10 +272,36 @@ struct LogVisitView: View {
         if n < extras { for k in n..<extras { move("x:\(k + 1)", "x:\(k)") } }
     }
 
-    /// The invite for someone in the split who isn't on Chili.
-    private var splitInvite: (text: String, url: URL)? {
-        guard let link = Session.shared.user?.inviteUrl, let url = URL(string: "\(link)") else { return nil }
-        return (String(localized: "I just logged \(spot.name) on Chili and put you down as coming along. Get it and add me: \(link)"), url)
+    /// The visit this form saves to. Known from the start, so a link for someone who was there can lead to it already.
+    private var saveID: String { editing?.id ?? newID }
+
+    /// A link for someone here who isn't a friend yet. None on a visit that's just for you.
+    private var guestInvite: GuestInvite? {
+        guard justMe != true else { return nil }
+        return GuestInvite(visitID: saveID, place: spot.name) { linked.insert($0) }
+    }
+    /// A link went out to someone on this visit: it's shared, even with no friend tagged.
+    private var sentLink: Bool { justMe != true && with.contains { n in linked.contains { $0.caseInsensitiveCompare(n) == .orderedSame } } }
+
+    /// Decimals the bill's money has: two, or none in yen.
+    private var splitDigits: Int { Currency.digits(tableTotal?.symbol ?? "", country: spot.country) }
+
+    private func tidySplit(typing: String? = nil) {
+        let t = OutingBill.tidy(splitValues, mode: splitMode, digits: splitDigits, typing: typing)
+        if t != splitValues { splitValues = t }
+    }
+
+    /// A share as it's typed: the others follow at once, and a letter or a third decimal doesn't stick.
+    private func editShare(_ id: String, _ share: String) {
+        splitValues[id] = share
+        settleSplit(editing: id)
+        let clean = CostField.clean(share, decimals: splitMode == .percent ? 1 : splitDigits)
+        guard clean != share else { return }
+        Task { @MainActor in
+            guard splitValues[id] == share else { return }
+            splitValues[id] = clean
+            settleSplit(editing: id)
+        }
     }
 
     private var tagFingerprint: String {
@@ -277,7 +312,7 @@ struct LogVisitView: View {
     /// Who came, tidied so each person is there once: a typed name that's a friend becomes that friend (their full
     /// name, tagged by id), a tagged friend always has their name on the row, and you're never on your own list.
     /// Without this a shared visit opened as "Anousha" (first name) showed her twice: once as the friend, once
-    /// as "Not on Chili yet" with an invite.
+    /// as someone to invite.
     private func normalizeWho() {
         var names: [String] = []
         var ids = withIds.filter { $0 != myID }
@@ -315,13 +350,13 @@ struct LogVisitView: View {
             else if let n = p.name, let f = store.friends.first(where: { withIds.contains($0.id) && PastVisits.sameName(n, $0.name) }) { key = "u:" + f.id }
             else if let n = p.name, with.contains(n) { key = "n:" + n }
             else { extra += 1; key = "x:\(extra)" }
-            if let v = p.value { values[key] = b.mode == .percent ? OutingBill.number(v) : String(format: "%.2f", v) }
+            if let v = p.value { values[key] = String(format: "%.2f", v) }
         }
-        splitValues = values
+        splitValues = OutingBill.tidy(values, mode: b.mode, digits: Currency.digits(b.currency, country: spot.country))
         splitTyped = b.mode == .even ? [] : splitPeople.map(\.id).filter { values[$0] != nil }
         splitWhole = b.mode == .amount ? b.total : nil
         if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
-            answers[i] = Money.format(b.currency, b.total)
+            answers[i] = Money.precise(b.currency, b.total)
         }
     }
 
@@ -335,23 +370,24 @@ struct LogVisitView: View {
     private var isEdit: Bool { editing != nil }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
                     header.staggerIn(0)
                     if let joining, !changingWho, !joining.names.isEmpty {
                         field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
                     } else {
                         field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
                     }
-                    scoreCard.staggerIn(2)
+                    scoreCard.staggerIn(2).id("verdict")
+                        .onChange(of: asked) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("verdict", anchor: .center) } }
                     field(String(localized: "When'd you go?")) {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
-                                    .frame(width: 36, height: 36).quiet(Corner.shape(10))
-                                VStack(alignment: .leading, spacing: 1) {
+                                    .frame(width: 28)
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
                                     Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
                                 }
@@ -407,7 +443,7 @@ struct LogVisitView: View {
                     }
                     field(String(localized: "The bill")) {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { costIsTable = false }
                             billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
                         }
@@ -415,15 +451,15 @@ struct LogVisitView: View {
                             Stepper(value: $tableSize, in: max(2, with.count + 1)...20) {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
                             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(Weight.settle) {
                                 // Fill in what you had only if you haven't typed it yourself.
                                 if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
-                                if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
-                                receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
+                                if answers.count > 1 { answers[1] = Money.precise(r.currency, r.yourCost) }
+                                receiptTable = r.tableTotal.map { Money.precise(r.currency, $0) }
                                 receiptPeople = people
                                 receiptEven = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
                             }
@@ -435,10 +471,11 @@ struct LogVisitView: View {
                             if costIsTable {
                                 // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
                                 BillSplitEditor(people: splitPeople, currency: tableTotal?.symbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? ""),
-                                                total: tableTotal?.value, mode: splitMode, values: splitValues, problem: splitProblem,
-                                                invite: splitInvite,
+                                                country: spot.country, total: tableTotal?.value, mode: splitMode, values: splitValues, problem: splitProblem,
+                                                invite: guestInvite,
                                                 onMode: setSplitMode,
-                                                onEdit: { id, share in splitValues[id] = share; settleSplit(editing: id) },
+                                                onEdit: editShare,
+                                                onDone: { tidySplit() },
                                                 onName: nameInSplit,
                                                 onAdd: { tableSize = people + 1 },
                                                 names: $splitNames)
@@ -458,7 +495,7 @@ struct LogVisitView: View {
                             } else {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
-                                    .padding(14)
+                                    .padding(16)
                                     .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             }
                         }
@@ -468,14 +505,14 @@ struct LogVisitView: View {
                         TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                             .lineLimit(3...6)
                             .font(Typo.body)
-                            .padding(14)
+                            .padding(16)
                             .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     }
                     // Only worth asking when friends could see it at all (or it's already yours alone).
                     // Not while adding your rating to a friend's shared visit: that one is for the people who came.
                     if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
                         field(String(localized: "Who can see this?")) {
-                            HStack(spacing: 10) {
+                            HStack(spacing: 12) {
                                 option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
                                 option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
                             }
@@ -530,6 +567,11 @@ struct LogVisitView: View {
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
                     }
+                    if asked > 0, rating == nil {
+                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.link)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .transition(.opacity)
+                    }
                     if let sameDay {
                         sameDayStep(sameDay)
                     } else {
@@ -539,6 +581,7 @@ struct LogVisitView: View {
                 }
                 .animation(Weight.settle, value: splitProblem)
                 .animation(Weight.fade, value: sameDay?.id)
+                .animation(Weight.settle, value: asked > 0 && rating == nil)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
                 } else {
@@ -558,12 +601,6 @@ struct LogVisitView: View {
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: $with, friendIds: $withIds).environmentObject(store)
-            }
-            .fullScreenCover(item: $savedVisit) { v in
-                MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
-                    savedVisit = nil; dismiss()
-                    PastVisits.shared.logScreenClosed()
-                }
             }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
@@ -608,6 +645,15 @@ struct LogVisitView: View {
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
                 Task { @MainActor in if baseline == nil { baseline = fingerprint } }
+            }
+        } }
+        // Both outside the form: opening the photo picker makes iOS refresh the form, and what's attached in there is rebuilt with it.
+        .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
+                      matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
+        .fullScreenCover(item: $savedVisit) { v in
+            MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
+                savedVisit = nil; dismiss()
+                PastVisits.shared.logScreenClosed()
             }
         }
         .interactiveDismissDisabled(changed && savedVisit == nil)
@@ -658,10 +704,10 @@ struct LogVisitView: View {
                 sameDay = earlier
             }
             #endif
-            if Launch.has("-moment") {
-                savedVisit = Visit(id: "demo-moment", place: spot, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
-                                   vibes: ["Date night", "Worth the wait"], answers: [:], note: "", with: ["Priya"])
-            }
+            #if DEBUG
+            if let n = Launch.value("-picked").flatMap(Int.init) { rating = Rating(rawValue: n) }
+            if Launch.has("-moment") { result = DemoMoment.result(store); savedVisit = DemoMoment.visit(spot, moment: moment) }
+            #endif
         }
         firstInRow = Set(withIds)
         initialTag = tagFingerprint
@@ -674,6 +720,7 @@ struct LogVisitView: View {
         var bill = v.bill
         if let id = v.outingId, let o = OutingStore.shared.byId[id], !store.sharedPartWaiting(v.id) {
             bill = o.bill
+            with = with.map { n in o.people.first { $0.was != nil && $0.answers(to: n) }?.name ?? n }
             for m in o.people where !withIds.contains(m.id) { withIds.append(m.id); if !with.contains(where: { PastVisits.sameName($0, m.name) }) { with.append(m.name) } }
             for g in o.guestNames where !with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { with.append(g) }
         }
@@ -719,10 +766,10 @@ struct LogVisitView: View {
         let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
             : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
             : String(localized: "You logged this on \(date). Add to that visit?")
-        return VStack(spacing: 10) {
-            VStack(spacing: 3) {
+        return VStack(spacing: 12) {
+            VStack(spacing: 4) {
                 Text(ask)
-                    .font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                    .typo(.group).foregroundStyle(Ember.ink)
                 Text(v.moment.isEmpty ? "Your new photos, notes and dishes go on your earlier visit. Its verdict stays."
                      : "Your new photos, notes and dishes go on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -738,6 +785,12 @@ struct LogVisitView: View {
         .transition(.opacity)
     }
 
+    /// Your part of an even split, in the currency's own decimals.
+    private func evenShare(_ m: (symbol: String, value: Double)) -> Double {
+        let unit = Currency.digits(m.symbol, country: spot.country) == 0 ? 1.0 : 100
+        return (m.value / Double(people) * unit).rounded() / unit
+    }
+
     /// What it cost, as it's saved: your share under "cost", and the whole table's total beside it.
     private func costAnswers() -> [String: String] {
         var a: [String: String] = [:]
@@ -748,17 +801,17 @@ struct LogVisitView: View {
             if let t = receiptTable {
                 a["costTable"] = t          // the receipt sheet already worked out your share
                 // ...unless the table size changed after scanning: split the total again for the new number.
-                if costIsTable, receiptEven, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.format(m.symbol, m.value / Double(people)) }
+                if costIsTable, receiptEven, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.precise(m.symbol, evenShare(m)) }
             } else if costIsTable, let m = Money.parse(typed) {
                 // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
                 a["costTable"] = typed
-                a["cost"] = Money.format(m.symbol, m.value / Double(people))
+                a["cost"] = Money.precise(m.symbol, evenShare(m))
             }
         }
         // Split by % or amount: what you paid is your part of it.
-        if let bill = currentBill, bill.mode != .even, bill.problem == nil, let mine = bill.amounts.first {
-            a["cost"] = Money.format(bill.currency, mine)
-            a["costTable"] = Money.format(bill.currency, bill.total)
+        if let bill = currentBill, bill.mode != .even, bill.problem == nil, let mine = bill.amounts(digits: splitDigits).first {
+            a["cost"] = Money.precise(bill.currency, mine)
+            a["costTable"] = Money.precise(bill.currency, bill.total)
         }
         return a
     }
@@ -810,8 +863,8 @@ struct LogVisitView: View {
             }
             store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil) }
             // New people or a new bill go to the shared visit too.
-            if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil,
-               merged.withIds != before.withIds || merged.with != before.with || merged.bill != before.bill { store.shareOuting(merged.id) }
+            if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil || sentLink,
+               merged.withIds != before.withIds || merged.with != before.with || merged.bill != before.bill || sentLink { store.shareOuting(merged.id) }
             saving = false
             Haptics.verdictSaved()
             dismiss()
@@ -820,6 +873,12 @@ struct LogVisitView: View {
 
     private func save() {
         guard !saving else { return }
+        guard rating != nil else {
+            asked += 1
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            AccessibilityNotification.Announcement(String(localized: "Say how it was first.")).post()
+            return
+        }
         // A name still being typed in the split counts: the last one first, as naming one moves up those after it.
         if costIsTable {
             for (id, name) in splitNames.sorted(by: { $0.key.localizedStandardCompare($1.key) == .orderedDescending }) { nameInSplit(id, name) }
@@ -838,6 +897,7 @@ struct LogVisitView: View {
     }
 
     private func finishSave(files: [String]) {
+        guard let rating else { saving = false; return }
         if let editing {
             Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) })
             Videos.delete(editing.videoFiles.filter { !keptVideos.contains($0) })
@@ -861,21 +921,24 @@ struct LogVisitView: View {
         // It leaves a visit it was shared on, too; the others keep theirs.
         let alone = justMe == true
         let tagged = alone ? [] : withIds
-        var visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
+        // A link made from this form may have shared the visit since it opened.
+        let sharedAs = editing.flatMap { e in store.visits.first { $0.id == e.id }?.outingId } ?? editing?.outingId
+        var visit = Visit(id: saveID, place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
-                          videoFiles: keptVideos + videos, outingId: alone ? nil : joining?.id ?? editing?.outingId, withIds: tagged, bill: bill,
+                          videoFiles: keptVideos + videos, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
-        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
+        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)")) {
             // You changed the kind here: every visit and list with this place follows.
-            if let kind { store.setExperience(kind, forPlace: place.id) }
+            if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank)
         }
+        result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
         if let joining { OutingStore.shared.joined(joining.id) }
         // Tagged a friend: offer to link the older visits with them too, once this screen closes.
@@ -895,13 +958,13 @@ struct LogVisitView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             PlaceThumb(place: spot, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(spot.name).font(Typo.title)
-                Text(spot.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(spot.name).typo(.section)
+                Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 Button { choosingKind = true } label: {
-                    Text("\(loc(spot.experience.single).capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         .frame(minHeight: 30)
                 }
                 .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
@@ -915,17 +978,13 @@ struct LogVisitView: View {
     }
 
     private var scoreCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                RatingSlider(rating: $rating)
-                FirstUseHint("verdict", String(localized: "Five verdicts, from Never again to Obsessed. Drag across the card to pick one."))
-            }
-            CardBox(padding: 18) {
-                VStack(alignment: .leading, spacing: 10) {
-                    RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank).id(spot.experience)
-                    Button("Not the same kind of place?") { choosingKind = true }
-                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 32)
-                }
+        // A comparison with nothing to ask takes no room, so the gap under the card is the same before and after.
+        TidyStack(spacing: 20) {
+            RatingSlider(rating: $rating)
+            // Where it stands follows from the verdict, so it waits for one.
+            if let rating {
+                RankCompare(place: spot, verdict: rating, editing: editing?.id, date: visitDate, moment: moment, rank: $rank, compared: $compared).id(spot.experience)
+                    .transition(.opacity)
             }
         }
     }
@@ -935,7 +994,7 @@ struct LogVisitView: View {
         joining?.people ?? editing?.outingId.flatMap { OutingStore.shared.byId[$0]?.people } ?? []
     }
 
-    private func member(named name: String) -> Outing.Member? { members.first { PastVisits.sameName(name, $0.name) } }
+    private func member(named name: String) -> Outing.Member? { members.first { $0.answers(to: name) } }
 
     /// Friends for the row: the ones already on this visit, then everyone else.
     private var rowFriends: [Friend] {
@@ -961,7 +1020,7 @@ struct LogVisitView: View {
     private var withRow: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: 16) {
                     ForEach(rowFriends) { f in
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
@@ -992,7 +1051,7 @@ struct LogVisitView: View {
                         .accessibilityHint("Takes them off")
                     }
                     Button { picking = true } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
                                 .quiet(Circle())
@@ -1004,28 +1063,37 @@ struct LogVisitView: View {
                     .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
+                // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
+                .padding(.leading, -5)   // design-ok: undoes the column being wider than its face
             }
+            .scrollClipDisabled()   // the first face's ring reaches past the margin
             // Friends newly tagged hear about it, and can add their own rating.
             if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {
                 Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
-            // Only people who really aren't on Chili: a friend's first name is that friend, not a stranger to invite.
+            // Only people who really aren't your friends yet: a friend's first name is that friend, not someone to invite.
             // Someone on the shared visit is on Chili too, even when they're a friend's friend and not yours.
             let strangers = store.guestNames(with, tagged: withIds).filter { member(named: $0) == nil }
-            if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
-                ShareLink(item: String(localized: "I just logged \(spot.name) on Chili and put you down as coming along. Get it and add me: \(invite)")) {
-                    Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
-                          systemImage: "paperplane.fill")
-                        .scaledFont(15, .semibold).foregroundStyle(tint)
+            if !strangers.isEmpty, let invite = guestInvite {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Not in your friends yet. Your link puts them on this visit, whether they have Chili or not.")
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    ForEach(strangers, id: \.self) { n in
+                        GuestLinkMenu(visitID: invite.visitID, name: n, place: invite.place, onMade: invite.onMade) { _ in
+                            Label("Invite \(n.components(separatedBy: " ").first ?? n)", systemImage: "paperplane.fill")
+                                .scaledFont(15, .semibold).foregroundStyle(tint)
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                    }
                 }
             }
         }
     }
 
     private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
-        VStack(spacing: 6) {
-            avatar
+        VStack(spacing: 8) {
+            avatar.pickedFace(on)
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {
@@ -1036,9 +1104,8 @@ struct LogVisitView: View {
                             .transition(.opacity)
                     }
                 }
-                .opacity(on ? 1 : 0.55)
             Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
-                .foregroundStyle(on ? Theme.ink : .secondary).lineLimit(1)
+                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1)
         }
         .frame(width: 62)
     }
@@ -1077,11 +1144,10 @@ struct LogVisitView: View {
     }
 
     private var photoRow: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if photos.isEmpty && keptPhotos.isEmpty && loadingPhotos == 0 && videos.isEmpty && keptVideos.isEmpty && loadingVideos == 0 {
                 // Nothing yet: one big, full-width place to drop them.
-                PhotosPicker(selection: $photoItems, maxSelectionCount: 10 + Videos.perVisit, selectionBehavior: .ordered,
-                             matching: .any(of: [.images, .videos])) {
+                Button { pickingPhotos = true } label: {
                     VStack(spacing: 8) {
                         Image(systemName: "photo.badge.plus").scaledFont(28, .medium, cap: 1.35)
                         Text("Add photos or videos").font(Typo.headline)
@@ -1093,7 +1159,7 @@ struct LogVisitView: View {
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         ForEach(keptPhotos, id: \.self) { f in
                             if let img = PhotoCache.thumb(f) {
                                 Image(uiImage: img).resizable().scaledToFill()
@@ -1150,9 +1216,8 @@ struct LogVisitView: View {
                                 .transition(.opacity)
                         }
                         if photoRoom + videoRoom > 0 {
-                            PhotosPicker(selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
-                                         matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images) {
-                                VStack(spacing: 6) {
+                            Button { pickingPhotos = true } label: {
+                                VStack(spacing: 8) {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)
                                 }
@@ -1170,10 +1235,10 @@ struct LogVisitView: View {
                 }
             }
             Label {
-                Text(justMe == true ? "Only you can see this visit and its photos. We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
-                     : Session.shared.user?.photosShown == true
-                     ? "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
-                     : "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.")
+                Text(justMe == true ? "Private to you. Only you can see this visit."
+                     : !withIds.isEmpty || joining != nil ? "The friends you were with can see these photos."
+                     : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
+                     : "Private to you. Friends see photos only if you turn that on in Privacy.")
             } icon: { Image(systemName: "lock.fill") }
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1188,411 +1253,10 @@ struct LogVisitView: View {
     }
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
         }
-    }
-}
-
-// MARK: - The moment (after saving)
-
-/// The celebration: the screen fills with the rating's colour, the picture lands, the count rolls over,
-/// and a little scoreboard explains what this visit did to your stats.
-struct MomentView: View {
-    @Environment(\.accessibilityReduceMotion) private var still
-    let visit: Visit
-    var rank: Int? = nil
-    var result: LogResult
-    var onDone: () -> Void
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var session: Session
-    @ObservedObject private var coverPrefs = CoverPrefs.shared
-    @State private var stage = 0
-    @State private var count = 0
-    @State private var sharing = false
-    @State private var breathe = false
-    @Environment(\.requestReview) private var requestReview
-
-    private var place: Place { visit.place }
-    private var bg: Color { visit.rating.color }
-    /// The photo you've swiped to: it becomes the cover, on the card and the poster.
-    @State private var cover: String?
-    private var shown: Visit {
-        var v = visit
-        if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
-        return v
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                HStack {
-                    // The running count lives here now: the headline is the news.
-                    HStack(spacing: 0) {
-                        Label("Logged", systemImage: "checkmark.circle.fill")
-                        if result.firstTime {
-                            Text(" · Spot ")
-                            Text("\(count)").contentTransition(.numericText(value: Double(count)))
-                        }
-                    }
-                    .scaledFont(15, .semibold)
-                    .lineLimit(1).fixedSize()   // the date beside it gives way, never "Logged"
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(.white.opacity(0.18), in: Capsule())
-                    Spacer(minLength: 8)
-                    Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + loc(visit.moment))
-                        .scaledFont(15, .medium).opacity(0.85)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                }
-                .opacity(stage >= 1 ? 1 : 0)
-
-                // The fireworks sit behind the card without taking up room of their own (they used to add 170pt of gap).
-                hero
-                    .opacity(stage >= 1 ? 1 : 0)
-                    // Fireworks are for a visit worth celebrating, not a Meh.
-                    .background { if !VibeWords.low(visit.rating) { Celebration(on: stage >= 1).allowsHitTesting(false) } }
-                    .padding(.top, 14)
-
-                VStack(spacing: 6) {
-                    Text(shownHeadline.title)
-                        .font(Typo.display(40))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3).minimumScaleFactor(0.75)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(shownHeadline.sub).font(.system(.body, weight: .medium)).opacity(0.9)
-                        .multilineTextAlignment(.center)
-                    // A milestone that wasn't the headline (a bad night on spot 50) still gets its moment.
-                    if result.firstTime, shownHeadline.kind != .milestone, let m = Milestone.line(result.spotNumber) {
-                        Text(m).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .background(.white.opacity(0.16), in: Capsule())
-                            .padding(.top, 8)
-                    }
-                    // It was on one of your lists: say it's done.
-                    if let ticked = result.ticked {
-                        Label(ticked, systemImage: "checkmark").font(.system(.subheadline, weight: .semibold))
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .background(.white.opacity(0.16), in: Capsule())
-                            .padding(.top, 8)
-                    }
-                }
-                .padding(.top, 14)
-                .opacity(stage >= 2 ? 1 : 0)
-
-                // A new place this year, with a goal set: "Spot 9 of 27".
-                if result.firstTime {
-                    YearGoalMoment(visit: visit, go: stage >= 3).padding(.top, 12).opacity(stage >= 2 ? 1 : 0)
-                }
-
-                // The Drop: a new place climbs your ranking to where it landed.
-                if climbs {
-                    RankClimb(place: place, ranked: standing?.list ?? [], country: standing?.country, go: stage >= 2)
-                        .padding(.top, 18)
-                        .opacity(stage >= 2 ? 1 : 0)
-                }
-
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
-                        MomentTile(value: t.value, label: t.label, icon: t.icon)
-                            .opacity(stage >= 3 ? 1 : 0)
-                            .animation(Weight.settle.delay(Double(i) * 0.07), value: stage)
-                    }
-                }
-                .padding(.top, 16)
-
-                if !details.isEmpty {
-                    FlowLayout(spacing: 8) {
-                        ForEach(details, id: \.self) { d in
-                            Text(d).font(.system(.subheadline, weight: .medium))
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(.white.opacity(0.14), in: Capsule())
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 12)
-                    .opacity(stage >= 3 ? 1 : 0)
-                    .animation(.easeOut(duration: 0.4).delay(0.3), value: stage)
-                }
-            }
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
-        }
-        .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                // Just me: nothing here asks you to show it to anyone.
-                if !visit.isJustMe { Button { sharing = true } label: {
-                    HStack(spacing: 12) {
-                        ShareCardView(content: posterContent, link: ShareLinks.download(session))
-                            .scaleEffect(36.0 / 360.0)
-                            .frame(width: 36, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(VibeWords.low(visit.rating) ? "Warn your friends" : "Show it off").font(Typo.headline)
-                            Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.footnote).opacity(0.7)
-                        }
-                        Spacer()
-                        Image(systemName: "arrow.up.right").scaledFont(15, .bold, cap: 1.35)
-                    }
-                    .foregroundStyle(bg)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(.white, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                }
-                .buttonStyle(.pressable) }
-                NudgeAsk(tint: bg)
-                Button(action: onDone) {
-                    Text("Done").font(Typo.headline).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                }
-                .buttonStyle(.pressable)
-            }
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            .background {
-                // Solid behind the buttons so scrolled content never shows through them.
-                LinearGradient(colors: [bg.opacity(0), bg, bg], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -24)
-                    .ignoresSafeArea()
-            }
-            .opacity(stage >= 3 ? 1 : 0)
-        }
-        .foregroundStyle(.white)
-        .background {
-            // The visit's own photo, blown up and blurred, washed in the rating's colour: every
-            // celebration looks like the place you were at, not like a template.
-            ZStack {
-                bg
-                Color.clear
-                    .overlay(VisitPhoto(visit: visit, corner: 0))
-                    // Only the zoom breathes: animating the whole background also animated its width, leaving bars at the sides.
-                    .animation(.easeInOut(duration: 6).repeatForever()) { $0.scaleEffect(breathe ? 1.5 : 1.35) }
-                    .blur(radius: 50)
-                    .opacity(0.55)
-                    .clipped()
-                LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
-            }
-            .ignoresSafeArea()
-        }
-        // The rating's colour fills the screen in both modes, so the clock stays white.
-        .preferredColorScheme(.dark)
-        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
-        .task { await play() }
-    }
-
-    /// The photo, with the name laid over it like a magazine cover.
-    private var hero: some View {
-        Group {
-            if visit.photoFiles.count > 1, !coverPrefs.usesVenue(place.id) {
-                // Several photos: swipe to choose the cover.
-                TabView(selection: Binding(get: { cover ?? visit.photoFiles[0] }, set: { f in
-                    cover = f
-                    store.setCover(f, of: visit.id)
-                })) {
-                    ForEach(visit.photoFiles, id: \.self) { f in
-                        VisitHeroCard(visit: { var v = visit; v.photoFiles = [f]; return v }(), corner: 30, respectCover: false).tag(f)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-                .overlay(alignment: .top) {
-                    HStack(spacing: 5) {
-                        ForEach(visit.photoFiles, id: \.self) { f in
-                            Circle().fill(.white.opacity(f == (cover ?? visit.photoFiles[0]) ? 1 : 0.45)).frame(width: 6, height: 6)
-                        }
-                        Text("Swipe for the cover").font(.system(.caption, weight: .semibold)).padding(.leading, 4)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(.black.opacity(0.35), in: Capsule())
-                    .padding(.top, 12)
-                    .allowsHitTesting(false)
-                }
-                .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
-            } else {
-                VisitHeroCard(visit: visit, corner: 30)
-            }
-        }
-            .frame(height: 250)
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        RatingMark(rating: visit.rating, size: 16)
-                        Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(.white, in: Capsule())
-                    // Always dark text on the white pill: Theme.ink turns white in dark mode.
-                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                    Text(place.name).font(Typo.display(30)).lineLimit(4).minimumScaleFactor(0.7)
-                    Text([place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .scaledFont(15).opacity(0.85).lineLimit(1)
-                }
-                .padding(18)
-                .allowsHitTesting(false)
-            }
-    }
-
-    /// Worked out once, so the climb doesn't vanish if the ranking shifts while you look at it.
-    @State private var climbFrozen: Bool?
-    /// Where it stands among your spots of its kind in its country.
-    private var standing: Standing? { store.standing(of: place, place.experience) }
-    private var climbs: Bool {
-        climbFrozen ?? (result.firstTime && RankClimb.worthShowing(rating: visit.rating, place: place, ranked: standing?.list ?? []))
-    }
-
-    /// The poster says exactly what the scoreboard says.
-    private var posterContent: ShareCardContent {
-        var c = ShareCardContent.make(place: place, visit: shown, store: store)
-        if let r = shownTiles.first?.poster { c.rankLine = r }
-        return c
-    }
-
-    private struct Tile {
-        let value: String; let label: String; let icon: String
-        /// The rank tile, as the share poster words it.
-        var poster: String? = nil
-    }
-    /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
-    @State private var frozen: [Tile] = []
-    private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
-    @State private var frozenHeadline: MomentHeadline?
-    private var shownHeadline: MomentHeadline { frozenHeadline ?? headline }
-
-    /// The best news this log made (see MomentHeadline).
-    private var headline: MomentHeadline {
-        let e = place.experience
-        let s = standing
-        let c = store.city(for: place)
-        return MomentHeadline.make(.init(
-            rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
-            newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: e,
-            rankPos: s?.pos ?? rank.map { $0 - 1 }, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
-            here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
-            moment: visit.moment, with: visit.with, vibes: visit.vibes))
-    }
-
-    /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
-    private var tiles: [Tile] {
-        let e = place.experience
-        var out: [Tile] = []
-        if let s = standing {
-            let n = s.list.count
-            out.append(Tile(value: "#\(s.pos + 1)", label: (n > 1 ? e.ofYours(n) : e.yourFirst).inCountry(s.country), icon: "trophy.fill",
-                            poster: (n > 1 ? e.rankLine(s.pos + 1, of: n) : "#\(s.pos + 1) " + e.yourFirst).inCountry(s.country)))
-        } else if let rank {
-            out.append(Tile(value: "#\(rank)", label: e.amongYours, icon: "trophy.fill", poster: "#\(rank) " + e.amongYours))
-        }
-        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
-        out.append(here > 1 ? Tile(value: "\(here)×", label: countWord(here, String(localized: "\(here) visits here so far")), icon: "arrow.counterclockwise")
-                            : Tile(value: String(localized: "New"), label: result.newOutlet ? String(localized: "first time at this location") : String(localized: "first time here"), icon: "sparkles"))
-        let month = result.visitsThisMonth
-        let monthName = visit.visitDate.formatted(.dateTime.month(.wide))
-        let sameMonth = Calendar.current.isDate(visit.visitDate, equalTo: .now, toGranularity: .month)
-        out.append(Tile(value: "\(month)", label: countWord(month, sameMonth ? String(localized: "\(month) visits in \(monthName) so far")
-                                                                          : String(localized: "\(month) visits in \(monthName)")), icon: "calendar"))
-        let c = store.city(for: place)
-        let spots = store.spots(in: c)
-        // A new area that's already the headline doesn't need saying twice.
-        if result.newArea && !place.area.isEmpty && headline.kind != .area {
-            out.append(Tile(value: place.area, label: String(localized: "new area unlocked"), icon: "map.fill"))
-        } else {
-            out.append(Tile(value: "\(spots)", label: countWord(spots, c.name.isEmpty ? String(localized: "\(spots) spots in this city")
-                                                                             : String(localized: "\(spots) spots in \(c.name)")), icon: "map.fill"))
-        }
-        return Array(out.prefix(4))
-    }
-
-    /// What you had, who with, the vibe: the bits you just typed, played back.
-    private var details: [String] {
-        var d: [String] = []
-        if let o = OrderText.summary(visit.order) { d.append(String(localized: "Had the \(o.prefix(1).lowercased() + String(o.dropFirst()))")) }
-        if !visit.with.isEmpty { d.append(String(localized: "With \(visit.with.joined(separator: ", "))")) }
-        d += visit.vibes.prefix(3).map(loc)
-        return d
-    }
-
-    private func play() async {
-        count = max(0, result.spotNumber - 1)
-        frozen = tiles
-        frozenHeadline = headline
-        climbFrozen = climbs
-        breathe = !still
-        try? await Task.sleep(for: .milliseconds(120))
-        withAnimation(Weight.settle) { stage = 1 }
-        Haptics.verdictSaved()
-        try? await Task.sleep(for: .milliseconds(380))
-        withAnimation(Weight.settle) { stage = 2 }
-        try? await Task.sleep(for: .milliseconds(250))
-        withAnimation(Weight.settle) { count = result.spotNumber }
-        try? await Task.sleep(for: .milliseconds(200))
-        withAnimation(Weight.settle) { stage = 3 }
-        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
-        // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
-        if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
-            try? await Task.sleep(for: .milliseconds(550))
-            guard !Task.isCancelled, !sharing else { return }
-            ReviewAsk.asked()
-            requestReview()
-        }
-    }
-}
-
-struct MomentTile: View {
-    let value: String, label: String, icon: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                CountText(text: value, font: Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
-                Spacer(minLength: 4)
-                Image(systemName: icon).scaledFont(13, .semibold, cap: 1.35).opacity(0.7)
-            }
-            Text(label).font(.subheadline).opacity(0.8).lineLimit(2, reservesSpace: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-    }
-}
-
-/// The visit's picture as a card: your photo, or the venue's own photo, or the street view.
-struct VisitHeroCard: View {
-    let visit: Visit
-    var corner: CGFloat = 28
-    /// Off when the card is one page of your own photos (the swipe-for-cover pager).
-    var respectCover = true
-    @ObservedObject private var cover = CoverPrefs.shared
-    var body: some View {
-        Group {
-            if !(respectCover && cover.usesVenue(visit.place.id)), let f = visit.photoFiles.first, let img = PhotoCache.large(f) {
-                Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
-            } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
-            }
-        }
-        .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
-    }
-}
-
-struct MomentLine: View {
-    let icon: String
-    let text: String
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 22)
-            Text(text).font(Typo.body)
-            Spacer()
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
     }
 }
 
@@ -1662,7 +1326,10 @@ enum OrderText {
 enum PhotoLoad {
     static func image(_ item: PhotosPickerItem, maxSide: Int = 2048) async -> UIImage? {
         guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
-        return await Task.detached(priority: .userInitiated) { () -> UIImage? in
+        return await image(data, maxSide: maxSide)
+    }
+    static func image(_ data: Data, maxSide: Int = 2048) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return UIImage(data: data) }
             let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                          kCGImageSourceCreateThumbnailWithTransform: true,
@@ -1688,14 +1355,16 @@ enum VibeWords {
         case .bar: ["Weak drinks", "Overpriced", "Too loud", "Too crowded", "Slow service"]
         }
     }
-    static func low(_ r: Rating) -> Bool { r == .meh || r == .never }
+    static func low(_ r: Rating?) -> Bool { r == .meh || r == .never }
 
     /// Everything not an occasion: what a change of score clears when it no longer fits.
-    static func vibes(_ e: Experience, rating: Rating) -> [String] {
+    static func vibes(_ e: Experience, rating: Rating?) -> [String] {
         let occ = Set(occasionWords).union(oldOccasions)
         let neutral = e.vibes.filter { !occ.contains($0) && !praise.contains($0) }
         let good = e.vibes.filter { praise.contains($0) }
         switch rating {
+        // No verdict yet: only the words that fit any night.
+        case nil: return neutral
         case .meh, .never: return gripes(e) + neutral
         case .solid:
             let mild = good.filter { ["Great value", "Good food", "Great coffee", "Great service"].contains($0) }

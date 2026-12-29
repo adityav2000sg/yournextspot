@@ -1,0 +1,42 @@
+# name | launch arguments | seconds before the first look | parts left out of the comparison (x y w h, as fractions), ; between
+# Parts left out are what Apple or the internet draws: maps, photos from the web.
+home            | -tab home                                  | 6 | 0 0 1 0.62
+friends         | -tab friends                               | 4 |
+passport        | -tab passport                              | 5 |
+passport-down   | -tab passport -scrollTo 1400               | 6 |
+spot-restaurant | -place cicheti                             | 5 |
+spot-cafe       | -place chye-seng                           | 5 |
+spot-bar        | -place atlas-bar                           | 5 |
+spot-new        | -place odette                              | 5 |
+log             | -place cicheti -log                        | 5 |
+log-picked      | -place cicheti -log -picked 4              | 5 |
+moment          | -place cicheti -log -moment -verdict 4     | 8 |
+moment-full     | -place cicheti -log -moment -verdict 5 -mWith Priya,Arjun,Sam -mHad Burrata,Negroni -mPaid S$74 -mNote Again. | 9 |
+best            | -showBest restaurant                       | 5 |
+spots           | -spotsList                                 | 5 |
+visits          | -visits                                    | 5 |
+hitlist         | -hitlist                                   | 5 |
+list            | -listOpen l1                               | 5 |
+search          | -search                                    | 5 | 0 0.3 1 0.7
+you             | -profile                                   | 5 |
+friend          | -tab friends -friend f-priya               | 5 |
+requests        | -tab friends -requestsPage                 | 5 |
+crew            | -crew                                      | 5 |
+invites         | -tab friends -invited 2                    | 6 |
+goal            | -goalPage -goal 27                         | 5 |
+explore         | -explore                                   | 7 | 0 0 1 1
+wherenow        | -whereNow                                  | 5 | 0 0 1 1
+showdown        | -showdown start                            | 5 |
+showdown-lobby  | -showdown create                           | 5 |
+waiting         | -pending 3                                 | 5 |
+pastvisits      | -pastVisits                                | 5 |
+hottakes        | -tab passport -wrapped -slide 1            | 6 |
+card-share      | -place cicheti -log -moment -verdict 5 -share | 10 |
+pro             | -profile -paywall                          | 6 |
+pro-finish      | -profile -pro -finishPicker                | 6 |
+setup-welcome   | -onboarding -step welcome                  | 6 |
+setup-name      | -onboarding -step name                     | 6 | 0 0.3 1 0.7
+setup-rate      | -onboarding -step rate                     | 6 |
+setup-reveal    | -onboarding -step reveal                   | 9 |
+setup-save      | -onboarding -step save                     | 6 |
+setup-username  | -onboarding -step username                 | 6 |

@@ -98,7 +98,7 @@ struct TripsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Going somewhere?").font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
+                    Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
                     Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
@@ -170,7 +170,7 @@ struct TripPlanView: View {
                 let hits = store.wantToGo.filter { matches($0, p.city) }
                 VStack(alignment: .leading, spacing: 36) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(p.city.label).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                        Text(p.city.label).typo(.large).foregroundStyle(Ember.ink)
                         Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         if trips.failed.contains(id) {
@@ -214,9 +214,10 @@ struct TripPlanView: View {
         }
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() } } label: { Image(systemName: "ellipsis") }
+                Menu { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() } } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More")
             }
         }
@@ -243,22 +244,22 @@ struct TripPlanView: View {
     private func row(_ p: Place, _ sub: String) -> some View { row(p, sub) { EmptyView() } }
     private func row<V: View>(_ p: Place, _ sub: String, @ViewBuilder extra: @escaping () -> V) -> some View {
         ZoomLink(value: Route.place(p)) {
-            VStack(spacing: 0) {
-                HStack(spacing: 14) {
-                    PlaceThumb(place: p, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 60, height: 60)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
-                        extra()
-                    }
-                    Spacer(minLength: 0)
+            // The row every other list of spots uses: 56 picture, name, one line, chevron, and a line from where the words start.
+            HStack(spacing: 16) {
+                PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.name).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(sub).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    extra()
                 }
-                .padding(.vertical, 10)
-                Hairline()
+                .frame(maxWidth: .infinity, alignment: .leading).words()
+                EmberChevron()
             }
+            .padding(.vertical, 12)
+            .lineBelow()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
     }
 
     /// The lists give a name and who vouched for it: tapping finds the place itself on Apple Maps.

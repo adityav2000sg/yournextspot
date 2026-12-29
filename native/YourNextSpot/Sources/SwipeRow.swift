@@ -19,7 +19,7 @@ struct SwipeAction: Identifiable {
         SwipeAction(title: title, icon: "trash", tint: Ember.ember, run: run)
     }
     static func addToList(_ run: @escaping () -> Void) -> SwipeAction {
-        SwipeAction(title: String(localized: "Add to list"), icon: "folder.badge.plus", tint: Ember.bandB, run: run)
+        SwipeAction(title: String(localized: "Add to list"), icon: "folder.badge.plus", tint: Ember.emberLo, run: run)
     }
     static func share(_ run: @escaping () -> Void) -> SwipeAction {
         SwipeAction(title: String(localized: "Share"), icon: "square.and.arrow.up", tint: Ember.wine, run: run)
@@ -96,9 +96,9 @@ private struct SwipeRowModifier: ViewModifier {
                     // Let the row settle before a sheet or the undo toast comes up.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { a.run() }
                 } label: {
-                    VStack(spacing: 5) {
+                    VStack(spacing: 4) {
                         Image(systemName: a.icon).scaledFont(18, .semibold, cap: 1.35)
-                        Text(a.title).font(.system(.caption, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(a.title).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .foregroundStyle(Ember.cream)
                     .padding(.horizontal, 4)
@@ -111,7 +111,7 @@ private struct SwipeRowModifier: ViewModifier {
         }
         .frame(width: shown)
         .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .opacity(shown > 1 ? 1 : 0)
         .accessibilityHidden(true)
     }

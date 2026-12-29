@@ -82,10 +82,10 @@ struct BeenThereCard: View {
         let open = been.open(store)
         Group {
             if let s = open.first {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     EmberTitle(title: String(localized: "Been there?"), count: open.count > 1 ? String(localized: "\(open.count) near you") : nil)
                     QuestionCard(place: s.place.place, title: s.place.name,
-                                 subtitle: [loc(s.place.place.realCuisine ?? s.place.experience.single), Self.distance(s.distanceM), Self.who(s)].joined(separator: " · "),
+                                 subtitle: [loc(s.place.place.realCuisine ?? s.place.experience.single), Self.distance(s.distanceM), Self.who(s)].joined(separator: ", "),
                                  behind: open.count - 1) {
                         FaceStack(people: s.friends.map(\.friend), size: 34)
                     } answer: {

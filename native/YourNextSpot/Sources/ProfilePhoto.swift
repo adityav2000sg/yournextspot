@@ -76,16 +76,22 @@ struct ProfilePhotoButton: View {
                 Group {
                     if let photo {
                         Image(uiImage: photo).resizable().scaledToFill()
+                    } else if session.user == nil {
+                        Image(systemName: "person.fill").scaledFont(size * 0.42, .semibold, cap: 1).foregroundStyle(Ember.ink2)
+                            .frame(width: size, height: size).background(Ember.ink.opacity(0.08))
                     } else {
                         Monogram(initial: initial, hue: Monogram.hue(for: session.user?.id ?? ""), size: size)
                     }
                 }
                 .frame(width: size, height: size).clipShape(Circle())
                 .overlay { if working { ProgressView().tint(.white).frame(width: size, height: size).background(.black.opacity(0.35), in: Circle()) } }
-                Image(systemName: "camera.fill").scaledFont(11, .semibold, cap: 1.35)
-                    .foregroundStyle(Theme.onPrimary)
-                    .frame(width: 26, height: 26).emberFill(Circle(), glow: false)
-                    .overlay(Circle().stroke(Theme.card, lineWidth: 2))
+                // Only once there's an account to put a photo on.
+                if session.user != nil {
+                    Image(systemName: "camera.fill").scaledFont(11, .semibold, cap: 1.35)
+                        .foregroundStyle(Theme.onPrimary)
+                        .frame(width: 26, height: 26).emberFill(Circle(), glow: false)
+                        .overlay(Circle().stroke(Theme.card, lineWidth: 2))
+                }
             }
         }
         .disabled(session.user == nil || working)

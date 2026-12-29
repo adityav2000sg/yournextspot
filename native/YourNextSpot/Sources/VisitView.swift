@@ -58,13 +58,13 @@ struct PageDots: View {
     let count: Int
     let page: Int
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule().fill(.white.opacity(i == page ? 1 : 0.5))
                     .frame(width: i == page ? 16 : 6, height: 6)
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
+        .padding(.horizontal, 8).padding(.vertical, 8)
         .background(.black.opacity(0.25), in: Capsule())
         .animation(Weight.fade, value: page)
         .accessibilityElement()
@@ -146,21 +146,22 @@ struct MediaViewer: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
             HStack {
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44, overImagery: true) { dismiss() }
+                Spacer()
                 if items.count > 1 {
                     Text("\(page + 1) of \(items.count)")
                         .font(.system(.subheadline, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(.black.opacity(0.35), in: Capsule())
                 }
-                Spacer()
-                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44, overImagery: true) { dismiss() }
             }
             .padding(.horizontal, 16).padding(.top, 8)
             .allowsHitTesting(drop == 0)
             .opacity(drop > 0 ? max(0, 1 - drop / 150) : 1)
         }
         .statusBarHidden()
+        .ownClock()
         .sensoryFeedback(.selection, trigger: page)
         .sensoryFeedback(.impact(weight: .light), trigger: closes)
         .onChange(of: page) { _, _ in zoomed = false; drop = 0 }
@@ -301,6 +302,7 @@ struct VisitDetailView: View {
     @State private var opening: Int?
     /// Past the photo: the buttons get a solid bar under them, so chips don't scroll through them half-cut.
     @State private var scrolled = false
+    @ObservedObject private var outings = OutingStore.shared
 
     private var media: [MediaItem] { MediaItem.of(visit) }
     private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
@@ -317,36 +319,38 @@ struct VisitDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 top
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 0) {
                     heading
-                    if !occasions.isEmpty { chips(String(localized: "What it was"), occasions) }
-                    if !vibes.isEmpty { chips(String(localized: "The vibe"), vibes) }
-                    if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had")) }
-                    facts
-                    // A shared visit: who else came, how they rated it, their photos and the split.
-                    if visit.outingId != nil { TogetherSection(visit: visit) } else {
-                        // A friend who looks like they were there: one tap links it for both of you. Never on a
-                        // visit that's just yours.
-                        if !visit.isJustMe {
-                            PastVisitLine(visitID: visit.id)
-                            GuestLinksSection(visit: visit)
+                    if !visit.vibes.isEmpty { chips.padding(.top, 16) }
+                    if !visit.note.isEmpty {
+                        Text("\u{201C}\(visit.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 20)
+                    }
+                    TidyStack(spacing: 32) {
+                        if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had")) }
+                        facts
+                        // A shared visit: who else came, how they rated it, their photos and the split.
+                        if visit.outingId != nil { TogetherSection(visit: visit) } else {
+                            // A friend who looks like they were there: one tap links it for both of you. Never on a
+                            // visit that's just yours.
+                            if !visit.isJustMe {
+                                PastVisitLine(visitID: visit.id)
+                                GuestLinksSection(visit: visit)
+                            }
+                        }
+                        // Friends' chilis and comments on it, once there are any.
+                        OwnVisitConversation(clientKey: visit.id)
+                        HStack(spacing: 12) {
+                            Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 50))
+                            Button("Delete") { onDelete() }.buttonStyle(QuietButtonStyle(height: 50, tint: Ember.link))
                         }
                     }
-                    if !visit.note.isEmpty {
-                        Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // Friends' chilis and comments on it, once there are any.
-                    OwnVisitConversation(clientKey: visit.id)
-                    HStack(spacing: 10) {
-                        CreamButton(title: String(localized: "Share"), icon: "square.and.arrow.up") { onShare() }
-                        CreamButton(title: String(localized: "Delete"), icon: "trash") { onDelete() }
-                    }
-                    .padding(.top, 4)
+                    .padding(.top, 32)
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, 22)
-                .padding(.bottom, 40)
+                .padding(.top, 20)
+                .padding(.bottom, 48)
             }
             .readableColumn()
         }
@@ -368,12 +372,12 @@ struct VisitDetailView: View {
             .overlay {
                 if scrolled {
                     Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
-                        .padding(.horizontal, 104)
+                        .frame(maxWidth: 170)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
             .background {
                 if scrolled {
                     VStack(spacing: 0) { Theme.ground; Hairline() }
@@ -392,26 +396,33 @@ struct VisitDetailView: View {
 
     @ViewBuilder private var top: some View {
         if media.isEmpty {
-            PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
-                .frame(height: 260).frame(maxWidth: .infinity).clipped()
+            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: 48)
+                .frame(height: 300).frame(maxWidth: .infinity).clipped()
         } else {
             MediaCarousel(items: media, height: 420) { opening = $0 }
         }
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(visit.place.name).font(Typo.display(32)).tracking(-0.8).foregroundStyle(Ember.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(visit.place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 12) {
+            if !media.isEmpty {
+                Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(visit.place.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     RatingMark(rating: visit.rating, size: 18)
                     Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                 }
-                .padding(.horizontal, 11).padding(.vertical, 6)
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .quiet(Capsule())
-                Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            }
+            if let o = outing, let e = o.edited, e.by.id != Session.shared.user?.id {
+                let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
+                Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
+                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             if visit.isJustMe {
                 Label("Just me", systemImage: "lock.fill").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
@@ -420,35 +431,39 @@ struct VisitDetailView: View {
         }
     }
 
-    private func chips(_ title: String, _ words: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            FlowLayout(spacing: 8) {
-                ForEach(words, id: \.self) { w in
-                    Text(loc(w)).font(.system(.subheadline, weight: .medium))
-                        .padding(.horizontal, 13).padding(.vertical, 8)
-                        .quiet(Capsule())
-                }
+    /// What it was and how it felt, in one run of chips.
+    private var chips: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(occasions + vibes, id: \.self) { w in
+                Text(loc(w)).font(.system(.subheadline, weight: .medium))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .quiet(Capsule())
             }
         }
     }
 
+    /// The visit as everyone sees it, once it's shared and loaded.
+    private var outing: Outing? { visit.outingId.flatMap { outings.byId[$0] } }
+
     @ViewBuilder private var facts: some View {
+        // Said once: the bill and who came have their own parts further down.
+        let billed = outing?.bill != nil, together = outing.map { !$0.people.isEmpty || !$0.guestNames.isEmpty } ?? false
+        let company = Store.shared.companyNames(visit)
         let rows: [(String, String, String)] = [
-            cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
-            Store.shared.companyNames(visit).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Store.shared.companyNames(visit).joined(separator: ", ")),
+            billed ? nil : cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
+            together || company.isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Outing.list(company)),
         ].compactMap { $0 } + others.map { ("text.quote", $0.0, $0.1) }
         if !rows.isEmpty {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Image(systemName: r.0).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(width: 22)
-                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2).words()
                         Spacer(minLength: 12)
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < rows.count - 1 { Hairline().padding(.leading, 48) }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .lineBelow(i < rows.count - 1)
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -461,17 +476,17 @@ struct VisitDishes: View {
     let items: [OrderItem]
     var title: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, d in
                     HStack(spacing: 12) {
                         Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
                         Spacer(minLength: 12)
-                        Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
+                        if d.qty > 1 { Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2) }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < items.count - 1 { Hairline().padding(.leading, 14) }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    if i < items.count - 1 { Hairline().padding(.leading, 16) }
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))

@@ -29,12 +29,15 @@ struct HabitCompare {
     /// Some costs were changed from another currency.
     let approx: Bool
 
+    /// Nothing the year before (up to the same day): there's nothing to hold this one against.
+    var alone: Bool { months.allSatisfy { $0.before == 0 } }
+
     static func years(_ visits: [Visit]) -> [Int] {
-        Array(Set(visits.map { Calendar.current.component(.year, from: $0.visitDate) })).sorted(by: >)
+        Array(Set(visits.map(\.year))).sorted(by: >)
     }
 
     @MainActor static func make(_ store: Store, year: Int, month: Int?) -> HabitCompare {
-        let cal = Calendar.current
+        let cal = Facts.calendar
         let money = MoneyData.make(store)
         let all = money.converted
         let main = money.pots.first { $0.code == money.home } ?? money.pots.first
@@ -43,39 +46,25 @@ struct HabitCompare {
         for s in spends { cost[s.visit.id, default: 0] += s.value }
         let firsts = Set(store.firstVisits.map(\.id))
 
-        func start(_ y: Int) -> Date { cal.date(from: DateComponents(year: y)) ?? .distantPast }
         // This year so far: last year stops at the same day.
-        let running = year == cal.component(.year, from: .now)
-        let cut = running ? cal.date(byAdding: .year, value: -1, to: .now) ?? start(year) : start(year)
-        let mine = store.visits.filter { $0.visitDate >= start(year) && $0.visitDate < start(year + 1) }
-        let theirs = store.visits.filter { $0.visitDate >= start(year - 1) && $0.visitDate < min(cut, start(year)) }
-        func inMonth(_ v: Visit) -> Bool { month == nil || cal.component(.month, from: v.visitDate) == month }
+        let running = year == Facts.thisYear
+        let cut = cal.date(byAdding: .year, value: -1, to: .now) ?? .distantPast
+        let mine = store.visits.filter { $0.year == year }
+        let theirs = store.visits.filter { $0.year == year - 1 && (!running || $0.visitDate < cut) }
+        func inMonth(_ v: Visit) -> Bool { month == nil || v.month == month }
 
         func span(_ vs: [Visit]) -> HabitSpan {
-            func tally(_ names: [String]) -> [HabitSpan.Count] {
-                Dictionary(grouping: names.filter { !$0.isEmpty }, by: { $0 }).map { .init(name: $0.key, n: $0.value.count) }
-                    .sorted { $0.n != $1.n ? $0.n > $1.n : $0.name < $1.name }
-            }
             var s = HabitSpan()
             s.visits = vs.count
             s.newSpots = vs.filter { firsts.contains($0.id) }.count
             s.spend = vs.reduce(0) { $0 + (cost[$1.id] ?? 0) }
-            s.areas = tally(vs.map(\.place.area))
-            s.cuisines = tally(vs.compactMap { ($0.place.realCuisine ?? PlaceInfoStore.shared.cached($0.place)?.cuisineName).map(loc) })
-            // Loved first, then how often: the rating that counts is the best you gave it in that time.
-            s.favourites = Dictionary(grouping: vs, by: { Outlet.key($0.place) }).values.compactMap { g in
-                guard let best = g.max(by: { $0.rating.rawValue < $1.rating.rawValue }), best.rating.rawValue >= Rating.goBack.rawValue else { return nil }
-                return .init(place: best.place, visits: g.count, rating: best.rating)
-            }
-            .sorted { a, b in
-                if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
-                return a.visits != b.visits ? a.visits > b.visits : a.place.name < b.place.name
-            }
+            s.areas = Facts.areaNames(vs).map { .init(name: $0.name, n: $0.visits) }
+            s.cuisines = Facts.cuisines(vs).map { .init(name: loc($0.name), n: $0.visits) }
+            // The overall order, by the best verdict you gave it in that time. Solid isn't a favourite.
+            s.favourites = store.rankedOverall(in: vs).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map { .init(place: $0.place, visits: $0.visits, rating: $0.rating) }
             return s
         }
-        var months = Array(repeating: (now: 0, before: 0), count: 12)
-        for v in mine { months[cal.component(.month, from: v.visitDate) - 1].now += 1 }
-        for v in theirs { months[cal.component(.month, from: v.visitDate) - 1].before += 1 }
+        let months = zip(Facts.months(mine), Facts.months(theirs)).map { (now: $0, before: $1) }
         return HabitCompare(year: year, now: span(mine.filter(inMonth)), before: span(theirs.filter(inMonth)), months: months,
                             symbol: spends.isEmpty ? nil : all != nil ? Currency.symbol(money.home) : main?.symbol, approx: all?.approx ?? false)
     }
@@ -86,22 +75,7 @@ struct YearHabitsRow: View {
     @ObservedObject private var pro = Pro.shared
     var body: some View {
         ZoomLink(value: Route.yearHabits) {
-            VStack(spacing: 0) {
-                Hairline()
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Year on year").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
-                        Text("What changed in how you eat and drink").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 8)
-                    if !pro.active { ProPill() }
-                    EmberChevron()
-                }
-                .padding(.vertical, 16)
-                Hairline()
-            }
-            .contentShape(Rectangle())
+            PlainRowLabel(title: String(localized: "Year on year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.active)
         }
         .buttonStyle(.row)
     }
@@ -112,23 +86,24 @@ struct YearHabitsView: View {
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var fx = FXRates.shared
     @Environment(\.dynamicTypeSize) private var size
-    @State private var year = Calendar.current.component(.year, from: .now)
+    @State private var year = Facts.thisYear
     @State private var month: Int?
     @State private var offering = false
     @State private var made: (key: String, d: HabitCompare)?
 
     private var key: String { "\(year)|\(month ?? 0)|\(store.visits.count)|\(store.visits.first?.id ?? "")|\(fx.table?.updatedAt?.timeIntervalSince1970 ?? 0)" }
     private var last: String { String(year - 1) }
-    private var running: Bool { year == Calendar.current.component(.year, from: .now) }
+    private var running: Bool { year == Facts.thisYear }
 
     var body: some View {
         let d = made?.d
         ScrollView {
-            VStack(alignment: .leading, spacing: 40) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("\(String(year)) against \(last)").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    if running {
+            VStack(alignment: .leading, spacing: 48) {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let d, d.alone {
+                        Text("Nothing from \(last) to compare with.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if running {
                         Text("Both up to \(Date.now.formatted(.dateTime.day().month(.wide))), so it's fair.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -139,11 +114,15 @@ struct YearHabitsView: View {
                     if pro.active { rest(d) } else { locked }
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
+        .navigationTitle(d?.alone == true ? Text(verbatim: String(year)) : Text("\(String(year)) against \(last)"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .solidTopEdge()
         .task(id: key) {
             // Early January, or a gap: open on a year that has something in it.
             let ys = HabitCompare.years(store.visits)
@@ -174,22 +153,32 @@ struct YearHabitsView: View {
 
     // MARK: The headline numbers
 
+    /// Every number at one size on one line: the biggest at which the longest of them still fits.
     private func facts(_ d: HabitCompare) -> some View {
-        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-        return row {
-            fact(String(localized: "Visits"), "\(d.now.visits)", "\(d.before.visits)")
-            fact(String(localized: "New spots"), "\(d.now.newSpots)", "\(d.before.newSpots)")
+        ViewThatFits(in: .horizontal) {
+            row(d, .large, stacked: false)
+            row(d, .title, stacked: false)
+            row(d, .section, stacked: false)
+            row(d, .large, stacked: true)
+        }
+    }
+    private func row(_ d: HabitCompare, _ step: TypoStep, stacked: Bool) -> some View {
+        let box = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return box {
+            fact(String(localized: "Visits"), "\(d.now.visits)", d.alone ? nil : "\(d.before.visits)", step)
+            fact(String(localized: "New spots"), "\(d.now.newSpots)", d.alone ? nil : "\(d.before.newSpots)", step)
             if pro.active, let sym = d.symbol {
-                fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), Money.format(sym, d.before.spend))
+                fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), d.alone ? nil : Money.format(sym, d.before.spend), step)
             }
         }
     }
-    private func fact(_ title: String, _ now: String, _ before: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
-            Text(now).font(Typo.display(36)).tracking(-1).hotText().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
-            Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+    private func fact(_ title: String, _ now: String, _ before: String?, _ step: TypoStep) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
+            Text(now).typo(step).foregroundStyle(Ember.ember).contentTransition(.numericText())
+            if let before { Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
         }
+        .fixedSize()
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -210,7 +199,7 @@ struct YearHabitsView: View {
                 if !d.before.favourites.isEmpty {
                     let names = d.before.favourites.prefix(3).map(\.place.name).formatted(.list(type: .and))
                     Text("In \(last): \(names).").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                        .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                 }
             }
         }
@@ -230,14 +219,14 @@ struct YearHabitsView: View {
                 ForEach(0..<12, id: \.self) { m in
                     let on = month == nil || month == m + 1
                     Button { withAnimation(Weight.fade) { month = month == m + 1 ? nil : m + 1 } } label: {
-                        VStack(spacing: 6) {
-                            HStack(alignment: .bottom, spacing: 2) {
-                                Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)
+                        VStack(spacing: 8) {
+                            HStack(alignment: .bottom, spacing: 4) {
+                                if !d.alone { Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top) }
                                 Capsule().fill(d.months[m].now > 0 ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.ink.opacity(0.12))).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
                             }
                             .frame(height: 92, alignment: .bottom)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, month == m + 1 ? .bold : .regular, cap: 1.3)
-                                .foregroundStyle(month == m + 1 ? Ember.link : Ember.ink3)
+                                .foregroundStyle(month == m + 1 ? Ember.link : Ember.ink2)
                         }
                         .opacity(on ? 1 : 0.4)
                         .frame(maxWidth: .infinity)
@@ -245,18 +234,20 @@ struct YearHabitsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(cal.standaloneMonthSymbols[m])
-                    .accessibilityValue("\(String(year)): \(d.months[m].now). \(last): \(d.months[m].before)")
+                    .accessibilityValue(d.alone ? "\(d.months[m].now)" : "\(String(year)): \(d.months[m].now). \(last): \(d.months[m].before)")
                     .accessibilityAddTraits(month == m + 1 ? .isSelected : [])
                 }
             }
-            HStack(spacing: 16) {
-                key(Ember.ember, String(year)); key(Ember.ink.opacity(0.3), last)
+            if !d.alone {
+                HStack(spacing: 16) {
+                    key(Ember.yes, String(year)); key(Ember.ink.opacity(0.3), last)
+                }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
         }
     }
     private func key(_ c: Color, _ t: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Circle().fill(c).frame(width: 9, height: 9)
             Text(t).font(.system(.footnote)).foregroundStyle(Ember.ink2)
         }
@@ -289,16 +280,16 @@ struct YearHabitsView: View {
     private func favourite(_ f: HabitSpan.Favourite) -> some View {
         ZoomLink(value: Route.place(f.place)) {
             VStack(spacing: 0) {
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     PlaceThumb(place: f.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 52, height: 52)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                        Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 0)
                     EmberChevron()
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 12)
                 Hairline()
             }
             .contentShape(Rectangle())
@@ -312,8 +303,8 @@ struct YearHabitsView: View {
     private var locked: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    Text("The rest of the story").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                HStack(spacing: 12) {
+                    Text("The rest of the story").typo(.section).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     ProPill()
                 }

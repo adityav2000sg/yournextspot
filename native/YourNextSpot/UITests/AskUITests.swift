@@ -56,12 +56,13 @@ final class AskUITests: XCTestCase {
     // MARK: Friends and picks
 
     func testFriendsAnswer() {
-        diary(); company(); open(); sleep(4)
+        // More than three questions, so with Pro.
+        diary(); company(); open(["-pro"]); sleep(4)
         ask("Dinner in Singapore"); found(for: 40); XCTAssertTrue(id("ask.pick.0").waitForExistence(timeout: 5)); sleep(2); shot("a18 picks")
         // A follow-up keeps the question before it.
         app.buttons["Cheaper"].tap(); found(for: 40); sleep(2); shot("a19 cheaper")
         ask("Is Burnt Ends worth it?"); found(); XCTAssertTrue(has("They don't agree.")); sleep(2); shot("a20 they disagree")
-        ask("Who knows ramen in Tokyo?"); found(); XCTAssertTrue(has("Priya")); sleep(2); shot("a21 who knows")
+        ask("Who knows ramen in Tokyo?"); found(); sleep(2); shot("a21 who knows"); XCTAssertTrue(has("Priya"))
         ask("Dinner in Singapore"); found(for: 40)
         // One Apple Maps doesn't have keeps its name and city, and a tap says so instead of opening a page with a pin in the sea.
         let rows = (0..<3).map { id("ask.pick.\($0)") }.filter(\.exists), lost = rows.first { $0.label.contains("Not found on Apple Maps") }
@@ -207,11 +208,13 @@ final class AskUITests: XCTestCase {
     // MARK: Steps
 
     private func launch(_ more: [String], tab: String = "ask") {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size + more
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
+            // The free three are counted on the phone, so the tests before this one would have used them up.
+            + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"]) + more
         app.launch()
     }
     private func open(_ more: [String] = []) { launch(more); XCTAssertTrue(id("ask.field").waitForExistence(timeout: 40), "Ask never opened"); sleep(3) }
-    private func ask(_ q: String) { let f = id("ask.field"); f.tap(); f.typeText(q + "\n") }
+    private func ask(_ q: String) { let f = id("ask.field"); f.tap(); if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { shot("no keyboard for \(q)") }; f.typeText(q + "\n") }
     /// An answer landed: the looking line has gone.
     private func found(for s: TimeInterval = 14) {
         _ = id("ask.looking").waitForExistence(timeout: 3)

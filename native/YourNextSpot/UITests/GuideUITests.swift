@@ -85,7 +85,7 @@ final class GuideUITests: XCTestCase {
     // MARK: Steps
 
     private func launch(_ more: [String]) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES"] + more + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES"] + more + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
     }
     private func open(_ more: [String] = []) {

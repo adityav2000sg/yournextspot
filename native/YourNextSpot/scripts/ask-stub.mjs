@@ -18,8 +18,8 @@ const answers = {
   "what should i order at cicheti?": { intent: "order", place: "Cicheti" },
   "is burnt ends worth it?": { intent: "opinion", place: "Burnt Ends" },
   "who knows ramen in tokyo?": { intent: "friends", dishes: ["ramen"], where: "Tokyo" },
-  "dinner in singapore": { intent: "places", where: "Singapore" },
-  "dinner in tokyo": { intent: "places", where: "Tokyo" },
+  "dinner in singapore": { intent: "places", kind: "restaurant", where: "Singapore" },
+  "dinner in tokyo": { intent: "places", kind: "restaurant", where: "Tokyo" },
   "cheaper": { keep: true, price: "cheap" },
   "where to eat in hallstatt": { intent: "places", where: "Hallstatt" },
   "where to eat in spain": { intent: "places", where: "Spain" },
@@ -40,9 +40,10 @@ http.createServer((req, res) => {
       let q = {}; try { q = JSON.parse(body.toString()); } catch {}
       const { keep, ...said } = answers[String(q.question ?? "").toLowerCase()] ?? {};
       const known = Object.keys(said).length > 0;
-      res.writeHead(200, { "content-type": "application/json" });
       // Null is the server's own way of saying it can't tell; the phone then reads the words itself.
-      return res.end(JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null }));
+      const answer = JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null });
+      // About as long as the real reading takes, so the looking line is there to be seen.
+      return setTimeout(() => { res.writeHead(200, { "content-type": "application/json" }); res.end(answer); }, 1500);
     }
     const on = http.request({ host: server.hostname, port: server.port, method: req.method, path: req.url, headers: { ...req.headers, "content-length": body.length } }, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res);

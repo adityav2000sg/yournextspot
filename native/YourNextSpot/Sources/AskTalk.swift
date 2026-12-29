@@ -1,6 +1,7 @@
 #if !APPCLIP
 import SwiftUI
 import CoreLocation
+import MapKit
 
 // MARK: - Ask Chili: from a question to what's on screen
 //
@@ -349,7 +350,7 @@ final class AskTalk: ObservableObject {
             }
         } else {
             f.nearMe = false
-            let m = try? await CLGeocoder().geocodeAddressString(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where).first
+            let m = await Self.town(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where)
             // A country has many cities, and one is never picked for them.
             if country == nil, let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for votes there.")])
@@ -377,6 +378,17 @@ final class AskTalk: ObservableObject {
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
         return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: Self.whose(out.spots, picks, there, body, s), picks: picks,
                         more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true)
+    }
+
+    /// Where a city is. Apple's address lookup doesn't know small towns or neighbourhoods (Hallstatt, Shoreditch); its map does.
+    static func town(_ name: String) async -> CLPlacemark? {
+        if let m = try? await CLGeocoder().geocodeAddressString(name).first { return m }
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = name; r.resultTypes = .address
+        guard let m = try? await MKLocalSearch(request: r).start().mapItems.first?.placemark else { return nil }
+        // Only that town: the map answers a name it doesn't know with something else.
+        let asked = name.split(separator: ",").first.map(String.init) ?? name
+        return [m.name, m.locality, m.subLocality].compactMap(\.self).contains { HistoryImport.similarity(asked, $0) >= 0.6 } ? m : nil
     }
 
     /// Somewhere new to them, friends who have or haven't, or no friends at all: said plainly. "Logged", never "been",

@@ -79,14 +79,19 @@ struct AskView: View {
         GeometryReader { g in
             ZStack(alignment: .top) {
                 AskShapeView.ground.ignoresSafeArea()
-                shape(g.size.width, g.frame(in: .global).minY).ignoresSafeArea(.keyboard)
+                // On top of nothing, so its own height never pushes the field down: with the keyboard up it's taller than the page.
+                Color.clear.overlay(alignment: .top) { shape(g.size.width, g.frame(in: .global).minY) }
                 VStack(alignment: .leading, spacing: 0) {
                     header.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { top = $0 }
                     Spacer(minLength: 0)
                     VStack(alignment: .leading, spacing: 0) {
-                        ViewThatFits(in: .vertical) {
-                            words
-                            ScrollView { words }.scrollBounceBehavior(.basedOnSize)
+                        // At rest there are no words. Left in, only the scroll view would be there to fit, and it would take all the
+                        // room and hide the shape.
+                        if case .resting = talk.stage {} else {
+                            ViewThatFits(in: .vertical) {
+                                words
+                                ScrollView { words }.scrollBounceBehavior(.basedOnSize)
+                            }
                         }
                         followUps
                     }
@@ -151,11 +156,13 @@ struct AskView: View {
         let room = max(0, bottom - top), k = min(1, room / ((isPhoto ? 318 : 330) * u))
         let middle = AskShapeView.frame(of: pose, in: size).map { $0.midY - size.height / 2 } ?? 0
         let there = (top + bottom) / 2 - origin - size.height / 2 - middle * k
-        let seen = room > 110
+        let seen = room > 84
         return ZStack(alignment: .topLeading) {
             AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen, spoken: spoken)
                 // A tap beside the words puts the keyboard away.
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
+            // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
+            if k < 0.98, !isPhoto { sides(size) }
             if landed, let picture, let f = AskShapeView.frame(of: pose, in: size) {
                 Image(uiImage: picture).resizable().scaledToFill().frame(width: f.width, height: f.height)
                     .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
@@ -172,6 +179,17 @@ struct AskView: View {
         .animation(still ? nil : Weight.settle, value: there)
         .animation(still ? nil : Weight.settle, value: k)
         .task(id: pictureKey) { await bringUp() }
+    }
+
+    private func sides(_ size: CGSize) -> some View {
+        let g = AskShapeView.ground
+        let fade = Gradient(stops: [.init(color: g, location: 0), .init(color: g.opacity(0.86), location: 0.25), .init(color: g.opacity(0.42), location: 0.55), .init(color: g.opacity(0), location: 1)])
+        return HStack(spacing: 0) {
+            LinearGradient(gradient: fade, startPoint: .leading, endPoint: .trailing).frame(width: size.width * 0.26)
+            Spacer(minLength: 0)
+            LinearGradient(gradient: fade, startPoint: .trailing, endPoint: .leading).frame(width: size.width * 0.26)
+        }
+        .frame(width: size.width, height: size.height).allowsHitTesting(false).accessibilityHidden(true)
     }
 
     private var spoken: LocalizedStringKey {
@@ -209,7 +227,7 @@ struct AskView: View {
             case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
         }
-        .padding(.horizontal, Theme.margin).padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin).padding(.bottom, more.isEmpty ? 16 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

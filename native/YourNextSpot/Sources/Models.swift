@@ -679,11 +679,19 @@ final class Store: ObservableObject {
         guard !heldDeletes.isEmpty else { return }
         undoOffer = nil; undoRevert = nil
         heldDeletes = []
-        let bg = UIApplication.shared.beginBackgroundTask(withName: "deletes")
+        // On a very slow connection iOS's time can run out first: ending it then is what keeps iOS from closing Chili.
+        // The delete is still queued and goes at the next opening.
+        var bg = UIBackgroundTaskIdentifier.invalid
+        let end = { @MainActor in
+            guard bg != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(bg)
+            bg = .invalid
+        }
+        bg = UIApplication.shared.beginBackgroundTask(withName: "deletes") { MainActor.assumeIsolated { end() } }
         Task {
             while syncing { try? await Task.sleep(for: .milliseconds(100)) }   // one already going takes it along
             await flush()
-            UIApplication.shared.endBackgroundTask(bg)
+            end()
         }
     }
 

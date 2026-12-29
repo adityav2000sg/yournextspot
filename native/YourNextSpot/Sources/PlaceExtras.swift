@@ -342,7 +342,15 @@ final class PlaceImages {
     }
 
     /// Where the photo we have for a place came from, for the little credit line. Nil: there is no photo.
-    func source(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img5-src-" + p.id).flatMap(Source.init(rawValue:)) }
+    func source(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img5-src-" + p.id).flatMap(Source.init(rawValue:)) ?? Self.kept(p) }
+
+    /// Where the full photo we keep came from, written beside it: a photo that's on the phone is never lost to a missing
+    /// setting, which left one screen with the photo and the next, at another size, without.
+    private static func kept(_ p: Place) -> Source? {
+        let c = cover(p)
+        guard FileManager.default.fileExists(atPath: c.path) else { return nil }
+        return (try? String(contentsOf: c.appendingPathExtension("from"), encoding: .utf8)).flatMap(Source.init(rawValue:)) ?? .website
+    }
 
     /// Your own photo of the place, from your latest visit with one. Always first: it's yours.
     private func ownPhotoFile(_ p: Place) -> String? {
@@ -424,7 +432,10 @@ final class PlaceImages {
     }
 
     private func save(_ full: UIImage, _ p: Place, _ size: CGSize, _ src: Source) -> UIImage {
-        if let d = full.jpegData(compressionQuality: 0.88) { try? d.write(to: Self.cover(p)) }
+        if let d = full.jpegData(compressionQuality: 0.88) {
+            try? d.write(to: Self.cover(p))
+            try? src.rawValue.write(to: Self.cover(p).appendingPathExtension("from"), atomically: true, encoding: .utf8)
+        }
         for b in [true, false] { UserDefaults.standard.removeObject(forKey: Self.noneKey(p, big: b)) }
         return keep(full, p, size, src)
     }
@@ -444,8 +455,7 @@ final class PlaceImages {
             try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent(k + ".jpg"))
         }
         for k in ["img5-cuts-", "img5-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + p.id) }
-        // The website's photo, if we ever fetched it, is still good.
-        if UIImage(contentsOfFile: Self.cover(p).path) != nil { UserDefaults.standard.set(Source.website.rawValue, forKey: "img5-src-" + p.id) }
+        // The photo we found before yours, if we ever did, is still good: `source` reads it from the phone.
     }
 
     /// Fetches photos ahead of time, so a card has its picture the moment it shows.

@@ -11,6 +11,8 @@ struct SearchAddView: View {
     @StateObject private var apple = PlaceSearch()
     @FocusState private var focused: Bool
     @State private var filter: Experience? = nil
+    /// Nothing logged and no location: the city the phone's clock is in, so its places come first.
+    @State private var home: CLLocation?
     @State private var path: [Route] = []
     @AppStorage("recentSearches") private var recentRaw = ""
     @State private var photoItem: PhotosPickerItem?
@@ -101,6 +103,11 @@ struct SearchAddView: View {
             #endif
             .fullScreenCover(isPresented: $surprise) {
                 SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { focused = true })
+            }
+            .task {
+                guard store.city.id.isEmpty, apple.here == nil, let c = await StarterModel.whereabouts(store).centre else { return }
+                home = CLLocation(latitude: c.latitude, longitude: c.longitude)
+                apple.setRegion(center: c, span: 0.3)
             }
             .onAppear {
                 if filter == nil { filter = startFilter }
@@ -221,6 +228,10 @@ struct SearchAddView: View {
         let browsing = store.city.id
         cityOrder.sort { a, b in
             if (a == browsing) != (b == browsing) { return a == browsing }
+            if let home {
+                func close(_ c: String) -> Bool { byCity[c]?.contains { ($0.placemark.location?.distance(from: home) ?? .infinity) < 60_000 } ?? false }
+                if close(a) != close(b) { return close(a) }
+            }
             return (byCity[a]?.count ?? 0) > (byCity[b]?.count ?? 0)
         }
         var out: [(String, [OutletGroup])] = []

@@ -236,8 +236,8 @@ struct SharedListView: View {
         }
         #endif
         do {
-            let enc = token.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? token
-            let r: Shared = try await API.call("GET", "/lists/shared/\(enc)", timeout: 12)
+            // As it is: API.call encodes the path. Encoded here too, every link with a - or _ in it read as private.
+            let r: Shared = try await API.call("GET", "/lists/shared/\(token)", timeout: 12)
             name = r.name; owner = r.owner
             var seen = Set<String>()
             places = r.items.items.map(\.place.place).filter { seen.insert($0.id).inserted }

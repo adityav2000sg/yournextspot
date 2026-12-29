@@ -304,8 +304,8 @@ final class TripMaker: ObservableObject {
             let some = Array(todo[start..<min(start + 4, todo.count)])
             let got = await withTaskGroup(of: (Int, Place?).self) { g in
                 for (i, s) in some.enumerated() {
-                    let name = s.name, given = s.place?.place, at = s.hint.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
-                    g.addTask { (i, given?.lat ?? 0 != 0 ? given : await Self.lookup(name, centre, at)) }
+                    let town = c.name, name = s.name, given = s.place?.place, at = s.hint.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+                    g.addTask { (i, given?.lat ?? 0 != 0 ? given : await Self.lookup(name, town, centre, at)) }
                 }
                 var r: [(Int, Place?)] = []; for await x in g { r.append(x) }
                 return r.sorted { $0.0 < $1.0 }
@@ -323,29 +323,28 @@ final class TripMaker: ObservableObject {
     }
 
     /// Twelve seconds for one place, then it's passed over.
-    nonisolated static func lookup(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
+    nonisolated static func lookup(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
         await withTaskGroup(of: Place?.self) { g in
-            g.addTask { await search(name, centre, hint) }
+            g.addTask { await search(name, city, centre, hint) }
             g.addTask { try? await Task.sleep(for: .seconds(12)); return nil }
             let first = await g.next() ?? nil
             g.cancelAll()
             return first
         }
     }
-    private nonisolated static func search(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
+    private nonisolated static func search(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
         let r = MKLocalSearch.Request()
         r.naturalLanguageQuery = name
         r.resultTypes = .pointOfInterest
         r.region = MKCoordinateRegion(center: hint ?? centre, latitudinalMeters: hint == nil ? 30_000 : 1_500, longitudinalMeters: hint == nil ? 30_000 : 1_500)
-        let food: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket]
         for attempt in 0..<4 {
             do {
                 let items = try await MKLocalSearch(request: r).start().mapItems
-                // The very same name first ("Hachi", not "Ken Hachi"), and then a hotel's restaurant or a name of initials counts too.
-                let hit = items.prefix(5).first { m in m.pointOfInterestCategory.map { food.contains($0) || $0 == .hotel } == true && PlaceSearch.sameName(m.name, name) } ?? items.prefix(5).first { m in
-                    guard let n = m.name, let cat = m.pointOfInterestCategory, food.contains(cat) else { return false }
+                // The same name, or a near one standing right where the server says it is.
+                let hit = ListedName.pick(items, name: name, city: city, near: hint ?? centre) ?? hint.flatMap { h in items.prefix(5).first { m in
+                    guard let n = m.name, let at = m.placemark.location, at.distance(from: CLLocation(latitude: h.latitude, longitude: h.longitude)) < 150 else { return false }
                     return max(HistoryImport.similarity(name, n), HistoryImport.similarity(n, name)) >= 0.6
-                }
+                } }
                 guard let hit else { return nil }
                 return await MainActor.run { Place(item: hit) }
             } catch let e as MKError where e.code == .loadingThrottled { try? await Task.sleep(for: .seconds(4 * (attempt + 1))) }

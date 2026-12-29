@@ -113070,6 +113070,34 @@
           }
         }
       }
+    },
+    "%@. Not found on Apple Maps.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. No aparece en Apple Maps."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Não aparece no Apple Maps."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Não aparece no Apple Maps."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Nie ma tego w Apple Maps."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -32,6 +32,8 @@ struct AskView: View {
     @State private var planning: String?
     @State private var adding = false
     @State private var offering: ProFrom?
+    /// A pick Apple Maps doesn't have: tapping it says so.
+    @State private var unplaced: String?
     /// The answer that has been let through. Any other that counts waits behind Chili Pro once the free three are gone.
     @State private var paid = 0
     /// The picture coming up through the metal, and whether the real one lies on it yet.
@@ -54,6 +56,9 @@ struct AskView: View {
                 .navigationDestination(item: $planning) { TripMakeView(sentence: $0) }
         }
         .fullScreenCover(isPresented: $adding) { SearchAddView().chosenAppearance() }
+        .alert("Couldn't find it on Maps", isPresented: Binding(get: { unplaced != nil }, set: { if !$0 { unplaced = nil } })) { Button("OK", role: .cancel) {} } message: {
+            Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
+        }
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
         .onChange(of: isOn && path.isEmpty && planning == nil, initial: true) { _, on in AskPage.shared.isOpen = on }
         .onChange(of: talk.turn) { landedAnswer() }
@@ -232,14 +237,15 @@ struct AskView: View {
             if let b = r.before { Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4).accessibilityIdentifier("ask.before") }
             ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
                 if i > 0 { Hairline() }
-                Button { path.append(Route.place(p.place)) } label: {
+                Button { if p.onMaps { path.append(Route.place(p.place)) } else { unplaced = p.place.name } } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             FullName(p.place.name, size: i == 0 ? 30 : 17, display: i == 0).foregroundStyle(Ember.ink)
                             Text(p.spot.vote.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            if !p.onMaps { Text("\(p.place.city). Not found on Apple Maps.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
                         }
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true)
+                        if p.onMaps { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true) }
                     }
                     .padding(.vertical, 10).frame(minHeight: 44)
                 }

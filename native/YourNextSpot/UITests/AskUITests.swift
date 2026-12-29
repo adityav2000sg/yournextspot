@@ -60,7 +60,12 @@ final class AskUITests: XCTestCase {
         app.buttons["Cheaper"].tap(); found(for: 40); sleep(2); shot("a19 cheaper")
         ask("Is Burnt Ends worth it?"); found(); XCTAssertTrue(has("They don't agree.")); sleep(2); shot("a20 they disagree")
         ask("Who knows ramen in Tokyo?"); found(); XCTAssertTrue(has("Priya")); sleep(2); shot("a21 who knows")
-        ask("Dinner in Singapore"); found(for: 40); id("ask.pick.0").tap(); sleep(4); shot("a22 the place")
+        ask("Dinner in Singapore"); found(for: 40)
+        // One Apple Maps doesn't have keeps its name and city, and a tap says so instead of opening a page with a pin in the sea.
+        let rows = (0..<3).map { id("ask.pick.\($0)") }.filter(\.exists), lost = rows.first { $0.label.contains("Not found on Apple Maps") }
+        if let lost { lost.tap(); XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 4)); shot("a41 not on the map"); app.alerts.buttons["OK"].tap(); sleep(1) }
+        guard let real = rows.first(where: { !$0.label.contains("Not found on Apple Maps") }) else { return }
+        real.tap(); sleep(4); shot("a22 the place")
         XCTAssertFalse(id("ask.field").exists && id("ask.field").isHittable)
     }
     /// Somewhere they've never logged: friends have, no friend has, and no friends at all.

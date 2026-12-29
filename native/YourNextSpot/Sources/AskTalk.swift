@@ -26,7 +26,7 @@ struct AskSpot: Decodable, Equatable {
 struct AskReply {
     enum Do: Equatable { case openVisit(String), addPlace, plan(String), tryCity(String, String) }
     struct Choice: Identifiable { let id: String; let label: String; let visit: Visit }
-    struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id } }
+    struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id }; var onMaps: Bool { place.lat != 0 || place.lng != 0 } }
     struct Face: Identifiable { let friend: Friend; let count: Int; var id: String { friend.id } }
 
     var pose: AskPose
@@ -348,7 +348,9 @@ final class AskTalk: ObservableObject {
         var picks: [AskReply.Pick] = []
         // In order, and only until there are three: each one has to be a real place on the map.
         for spot in out.spots where picks.count < 3 && !spot.votes.isEmpty {
-            if let p = await Self.find(spot, body), !picks.contains(where: { $0.place.id == p.id }) { picks.append(.init(spot: spot, place: p)) }
+            // One Apple Maps doesn't have keeps its name and its city, and no pin. It's never swapped for another.
+            let p = await Self.find(spot, body) ?? Place(id: "listed|\(spot.name)|\(body.city)", name: spot.name, experience: Experience(rawValue: spot.kind) ?? .restaurant, cuisine: "", area: "", lat: 0, lng: 0, city: body.city, country: body.country ?? "")
+            if !picks.contains(where: { $0.place.id == p.id }) { picks.append(.init(spot: spot, place: p)) }
         }
         let there = f.where.ifEmpty(body.city)
         guard let best = picks.first else {
@@ -387,7 +389,7 @@ final class AskTalk: ObservableObject {
         var found: Place?
         let lat = s.hint?.lat ?? b.lat, lng = s.hint?.lng ?? b.lng
         if let lat, let lng {
-            found = await TripMaker.lookup(s.name, CLLocationCoordinate2D(latitude: lat, longitude: lng), s.hint.flatMap { h in h.lat.flatMap { a in h.lng.map { CLLocationCoordinate2D(latitude: a, longitude: $0) } } })
+            found = await TripMaker.lookup(s.name, b.city, CLLocationCoordinate2D(latitude: lat, longitude: lng), s.hint.flatMap { h in h.lat.flatMap { a in h.lng.map { CLLocationCoordinate2D(latitude: a, longitude: $0) } } })
         }
         if found == nil { found = await GuideProgress.find(.init(s.name, b.city, nil, s.kind)) }
         // The same name in another city is another place.

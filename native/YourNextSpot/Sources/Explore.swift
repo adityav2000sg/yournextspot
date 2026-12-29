@@ -487,9 +487,13 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let origin = CLLocation(latitude: c.latitude, longitude: c.longitude)
         var seen = Set<String>()
         return items.filter { i in
-            guard let cat = i.pointOfInterestCategory, Self.isFood(i), let name = i.name,
-                  (i.placemark.location?.distance(from: origin) ?? .infinity) <= r * 1.15 else { return false }
-            if t == nil, !cats.contains(cat) && KindHints.experience(name: name, category: cat) != k { return false }
+            guard let name = i.name, (i.placemark.location?.distance(from: origin) ?? .infinity) <= r * 1.15 else { return false }
+            let cat = i.pointOfInterestCategory
+            // Apple files some real spots as a shop, a hotel or nothing at all (Saddle Cafe in Dubai, Straf Bar in Milan):
+            // the name you typed, or a name that says it serves, is enough.
+            guard Self.isFood(i) || (cat.map { !PlaceSearch.neverFood.contains($0) } ?? true)
+                    && (KindHints.serves(name) || t.map { SearchWords.nameMatches(name, $0) } ?? false) else { return false }
+            if t == nil, !(cat.map { cats.contains($0) } ?? false) && KindHints.experience(name: name, category: cat) != k { return false }
             return seen.insert(i.identifier?.rawValue ?? name).inserted
         }
     }
@@ -780,7 +784,7 @@ struct ExploreView: View {
     /// Finds a spot by name, in any alphabet, when Apple's suggestions don't have it. Runs only when asked.
     @StateObject private var finder = PlaceSearch()
     /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
-    @State private var zoomedIn = false
+    @State private var level = MapSpots.Level.far
     @State private var tapped: MapFeature?
     @State private var adding: PlaceToAdd?
 
@@ -1168,10 +1172,10 @@ struct ExploreView: View {
                 }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: zoomedIn ? MapSpots.shown(nil) : .excludingAll))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            zoomedIn = MapSpots.close(ctx.region)
+            level = MapSpots.level(ctx.region)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)

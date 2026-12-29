@@ -4,7 +4,7 @@ import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { filtersSchema, understand } from "../lib/askChili.js";
 import { KIND_OF, ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../lib/askPlaces.js";
-import { buildPlan, type PlanInput } from "../lib/cityPlan.js";
+import { buildPlan, isStarred, type PlanInput } from "../lib/cityPlan.js";
 import { guideFor } from "../lib/guide.js";
 import { PlaceIndex, brandKey, metres } from "../lib/placeMatch.js";
 import { crowdLine, isChain, junkType, qualityScore } from "../lib/recsEngine.js";
@@ -126,7 +126,9 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
   // Nowhere they disliked, and nowhere they've been when they want somewhere new.
   const never = mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? "");
   const been = new Set(mine.map((v) => brandKey(v.customName ?? "")));
-  const spots = buildPlan(inputs, never).filter((s) => {
+  // Starred tables lead only when they want somewhere special. Otherwise two at most lead, and none show when it should be cheap.
+  const spots = buildPlan(inputs, never, f.price === "special" ? 6 : 2).filter((s) => {
+    if (f.price === "cheap" && isStarred(s)) return false;
     // Google says it's the wrong price, or it can't be placed when they asked for near here.
     if (prices.get(brandKey(s.name)) === false) return false;
     const spot = s.place?.lat != null ? s.place : s.hint;

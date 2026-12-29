@@ -122,12 +122,14 @@ Mumbai|IN|19.073|72.883
 New Delhi|IN|28.636|77.224
 Amalfi|IT|40.635|14.602
 Bergamo|IT|45.696|9.667
+Bologna|IT|44.494|11.343
 Cortina d'Ampezzo|IT|46.537|12.139
 Florence|IT|43.779|11.246
 Genoa|IT|44.405|8.944
 Milan|IT|45.464|9.190
 Modena|IT|44.648|10.925
 Naples|IT|40.852|14.268
+Palermo|IT|38.116|13.361
 Positano|IT|40.628|14.484
 Rome|IT|41.892|12.511
 Sorrento|IT|40.627|14.378

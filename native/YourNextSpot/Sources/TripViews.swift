@@ -12,6 +12,12 @@ extension TripDay {
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
     var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
+    /// A line of its own. Spanish, Portuguese and Polish write days with a small letter, but not at the start of one.
+    var heading: String { full.lineStart }
+}
+
+extension String {
+    var lineStart: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// Only when it's taking a while. Most sentences are read at once, and then it would only flash.
@@ -465,7 +471,7 @@ struct TripDaysView: View {
     private func head(_ d: TripDayPlan) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if d.day == today, !off { Text("Today").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link) }
-            Text(d.day.full).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            Text(d.day.heading).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             if trip.cities.count > 1 { Text(d.cities.map(\.name).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
         }
     }
@@ -530,7 +536,7 @@ struct TripDaysView: View {
         .contentShape(Rectangle())
         .onTapGesture { offering = true }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(d.day.full). Planned, with Chili Pro.")
+        .accessibilityLabel("\(d.day.heading). Planned, with Chili Pro.")
         .accessibilityAddTraits(.isButton)
     }
     private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }

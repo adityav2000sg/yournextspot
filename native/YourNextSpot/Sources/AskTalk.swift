@@ -383,10 +383,14 @@ final class AskTalk: ObservableObject {
 
     private static func find(_ s: AskSpot, _ b: PlacesBody) async -> Place? {
         if let d = s.place, d.place.lat != 0 { return d.place }
-        guard var p = await GuideProgress.find(.init(s.name, b.city, nil, s.kind)) else { return nil }
-        // The same name in another city is another place.
-        if let lat = s.hint?.lat ?? b.lat, let lng = s.hint?.lng ?? b.lng,
-           CLLocation(latitude: lat, longitude: lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) > (s.hint?.lat == nil ? 40_000 : 1_000) { return nil }
+        var found = await GuideProgress.find(.init(s.name, b.city, nil, s.kind))
+        if let lat = s.hint?.lat ?? b.lat, let lng = s.hint?.lng ?? b.lng {
+            // The same name in another city is another place.
+            if let p = found, CLLocation(latitude: lat, longitude: lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) > (s.hint?.lat == nil ? 40_000 : 1_000) { found = nil }
+            // "Nicole, Istanbul" finds a Nicol House elsewhere; "Nicole", looked for around Istanbul, finds Nicole. As trips do.
+            if found == nil { found = await TripMaker.lookup(s.name, CLLocationCoordinate2D(latitude: lat, longitude: lng), s.hint.flatMap { h in h.lat.flatMap { a in h.lng.map { CLLocationCoordinate2D(latitude: a, longitude: $0) } } }) }
+        }
+        guard var p = found else { return nil }
         if let e = Experience(rawValue: s.kind) { p = p.filed(as: e) }
         return p
     }

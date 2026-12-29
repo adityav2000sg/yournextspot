@@ -152,6 +152,8 @@ final class AppRouter: ObservableObject {
     #if !APPCLIP
     /// Someone's guide to a city (yournextspot://guide/<token> or …/g/<token>): on a map, with Keep all.
     @Published var openGuide: GuideRef?
+    /// What's new, "Plan a food trip": Home opens the trips page.
+    @Published var openTrips = false
     /// Your own guide to a city, being made.
     @Published var makeGuide: GuideRef?
     #endif

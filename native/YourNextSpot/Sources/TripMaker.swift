@@ -323,7 +323,7 @@ final class TripMaker: ObservableObject {
     }
 
     /// Twelve seconds for one place, then it's passed over.
-    private nonisolated static func lookup(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
+    nonisolated static func lookup(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
         await withTaskGroup(of: Place?.self) { g in
             g.addTask { await search(name, centre, hint) }
             g.addTask { try? await Task.sleep(for: .seconds(12)); return nil }

@@ -213,6 +213,8 @@ struct NewsOpening: View {
     private func lobby(_ t: Double) -> some View {
         Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
             .overlay { Image("LaunchMark").accessibilityHidden(true) }
+            // One picture fading, not a ground and a mark each on their own, which dips to dark halfway.
+            .compositingGroup()
             .opacity(still ? (skipped == nil ? 1 : 0) : 1 - Ease.part(t, 0.02, 0.3))
             .animation(still ? Weight.fade : nil, value: skipped == nil)
             .allowsHitTesting(false)
@@ -440,8 +442,9 @@ private struct CardScene: View {
             finish.base
             // The C lights up along its own stroke, from the top round to the tail.
             CardArt(key: worn, finish: finish).mask { Self.sweep(Ease.inOut(t, 0.47, 1.55)) }
-            // The same picture with its words, once the light has gone all the way round.
-            MetalCard(a: a, name: name, spots: spots, glow: 0).opacity(Ease.part(t, 1.2, 1.7))
+            // The same picture with its words, once the light has gone all the way round. The row's small picture has none,
+            // so they leave on the way down to it.
+            MetalCard(a: a, name: name, spots: spots, glow: 0).opacity(Ease.part(t, 1.2, 1.7) * (thumb == nil ? 1 : 1 - Ease.part(out, 0.1, 0.45)))
         }
         .frame(width: home.width, height: home.height)
         .mask {

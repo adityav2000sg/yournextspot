@@ -353,7 +353,7 @@ final class OutingStore: ObservableObject {
                 if !store.visitWaiting(v.id) { break }
                 try? await Task.sleep(for: .milliseconds(500))
             }
-            _ = await get(id)
+            if let o = await get(id) { Reveal.offer(o) }
             await store.pullFriends()
         }
     }

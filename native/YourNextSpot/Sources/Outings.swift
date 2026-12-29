@@ -846,22 +846,30 @@ struct TogetherSection: View {
             }
             ForEach(o.guestNames, id: \.self) { g in
                 Hairline().padding(.leading, 16)
-                HStack(spacing: 12) {
-                    Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
-                        .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        // Rated it on the web page their link opens: that says more than who they aren't.
-                        Text(o.rating(ofGuest: g)?.word ?? String(localized: "Not in your friends yet")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    }
-                    Spacer()
-                    if let r = o.rating(ofGuest: g) { RatingMark(rating: r, size: 26) }
-                    GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+                // The mark goes before the word is broken up: beside the button there isn't always room for both.
+                ViewThatFits(in: .horizontal) {
+                    guestRow(g, o, mark: true)
+                    guestRow(g, o, mark: false)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
             }
         }
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+    }
+
+    private func guestRow(_ g: String, _ o: Outing, mark: Bool) -> some View {
+        HStack(spacing: 12) {
+            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                // Rated it on the web page their link opens: that says more than who they aren't.
+                Text(o.rating(ofGuest: g)?.word ?? String(localized: "Not in your friends yet")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            Spacer()
+            if mark, let r = o.rating(ofGuest: g) { RatingMark(rating: r, size: 26) }
+            GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     private func photos(_ o: Outing) -> some View {

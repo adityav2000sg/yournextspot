@@ -368,8 +368,11 @@ final class SharedVisitUITests: XCTestCase {
         reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
         // The same two places, now that he's said his own.
         openFeed(as: ben)
-        find(says("Never again").firstMatch)
-        shot("the feed after")
+        find(says("Never again").firstMatch).tapWhenReady()
+        // Her visit's page, with both of them side by side.
+        XCTAssertTrue(app.staticTexts["Split decision."].firstMatch.waitForExistence(timeout: 10), "Her visit doesn't have both verdicts")
+        XCTAssertTrue(says("You: Obsessed").firstMatch.exists); XCTAssertTrue(says("Ana: Never again").firstMatch.exists)
+        shot("both on her visit's page")
         openProfile(ana, as: ben)
         find(says("Never again").firstMatch)
         shot("her profile after")

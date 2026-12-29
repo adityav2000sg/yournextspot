@@ -1062,7 +1062,10 @@ struct LogVisitView: View {
                     .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
+                // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
+                .padding(.leading, -5)
             }
+            .scrollClipDisabled()   // the first face's ring reaches past the margin
             // Friends newly tagged hear about it, and can add their own rating.
             if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {
                 Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
@@ -1100,9 +1103,8 @@ struct LogVisitView: View {
                             .transition(.opacity)
                     }
                 }
-                .opacity(on ? 1 : 0.55)
             Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
-                .foregroundStyle(on ? Theme.ink : .secondary).lineLimit(1)
+                .foregroundStyle(Theme.ink).lineLimit(1)
         }
         .frame(width: 62)
     }

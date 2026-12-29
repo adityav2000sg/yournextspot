@@ -9,6 +9,7 @@ import { findByCode, normaliseCode } from "./native.js";
 import { SETUP_FLOWS, SETUP_STEPS, countSetupStep, setupFunnel } from "../lib/setupSteps.js";
 import { proNumbers } from "../lib/pro.js";
 import { PRO_DID, PRO_FROM, countPro, proFunnel } from "../lib/proSeen.js";
+import { SHARE_DID, SHARE_WHAT, countShare, shareWeeks } from "../lib/shares.js";
 import { backupDays, backupNow } from "../lib/backup.js";
 import { drillAndRecord, lastDrill } from "../lib/restoreDrill.js";
 
@@ -18,6 +19,7 @@ import { drillAndRecord, lastDrill } from "../lib/restoreDrill.js";
  * - POST /me/source: where a new person came from, sent once by the app.
  * - POST /setup-step: one more phone reached this screen of the first open (a count, never who).
  * - POST /pro/seen: the Pro screen was opened, or won someone over, and from where (a count, never who).
+ * - POST /shared: a card was sent or saved (a count, never who, which place or where it went).
  * - GET /admin/growth: the founder-story numbers for Chili's editors (ADMIN_EMAILS).
  */
 export const growthRouter = Router();
@@ -29,6 +31,7 @@ const diagTries = slidingWindow(50, 24 * 3_600_000, "growth.diagTries");
 // Counted in memory only, so no address is stored.
 const setupTries = slidingWindow(60, 3_600_000);
 const proTries = slidingWindow(60, 3_600_000);
+const shareTries = slidingWindow(60, 3_600_000);
 
 const Diagnostic = z.object({
   kind: z.enum(["crash", "hang", "launch", "disk", "cpu"]),
@@ -72,6 +75,17 @@ growthRouter.post("/pro/seen", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
+growthRouter.post("/shared", requireAuth, async (req, res) => {
+  if (!shareTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
+  const body = z.object({
+    what: z.enum(SHARE_WHAT).catch("other"), did: z.enum(SHARE_DID), first: z.boolean().default(false), alert: z.boolean().default(false),
+  }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Unknown share." });
+  // Our own shares would flatter the number.
+  if (!isAdmin(req)) await countShare(body.data.what, body.data.did, body.data.first, body.data.alert);
+  res.status(204).end();
+});
+
 /**
  * Where this person came from: the link that first opened the app. Set once, in the first 7 days. `ref` is the
  * invite code, guest-link token, list, guide or Hot Takes token; we keep only the person it points to.
@@ -103,7 +117,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
   await snapshotGrowth().catch(() => 0);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack] = await Promise.all([
+  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares] = await Promise.all([
     prisma.growthDay.findMany({ orderBy: { day: "asc" } }),
     cohorts(12),
     prisma.user.groupBy({ by: ["source"], where: { createdAt: { gte: since30 } }, _count: { _all: true } }),
@@ -122,6 +136,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     proFunnel(30),
     loggers(),
     comeBack(10),
+    shareWeeks(8),
   ]);
   const mau = (mauRow?.data as { mau?: number } | null)?.mau ?? 0;
   const sources30d: Record<string, number> = {};
@@ -134,6 +149,8 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     loggers: log,
     // Who came back the week after, by how often they open Chili: does the ask on opening put people off?
     comeBack: weeksBack,
+    // How many people share a card each week, of everyone who opened Chili that week.
+    shares,
     kFactor30d: kFactor(broughtIn, mau),
     sources30d,
     // Chili Pro now: free trials, paying, and what they pay a month before Apple's share.

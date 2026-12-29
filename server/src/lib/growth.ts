@@ -79,7 +79,7 @@ export function startGrowthSnapshots() {
 }
 
 /** Chili's own editors and the demo friend aren't users: counted in, a handful of people looks like a habit. */
-const notOurs = () => Prisma.sql`COALESCE(lower(u.email), '') <> ALL (${[...env.adminEmails, DEMO_EMAIL]}::text[])`;
+export const notOurs = () => Prisma.sql`COALESCE(lower(u.email), '') <> ALL (${[...env.adminEmails, DEMO_EMAIL]}::text[])`;
 const localDay = (column: Prisma.Sql) => Prisma.sql`(${column} AT TIME ZONE 'UTC' AT TIME ZONE ${TZ})::date`;
 
 export type Cohort = { week: string; size: number; d1: number | null; d7: number | null; d30: number | null };

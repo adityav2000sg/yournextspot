@@ -1,5 +1,6 @@
 import { prisma } from "../prisma.js";
 import { addDays, cohorts, kFactor, loggers, numbersFor, PERSON_SOURCES, sgDay, type Cohort, type DayNumbers, type Loggers } from "./growth.js";
+import { shareLine, shareWeeks } from "./shares.js";
 import { sendAdminEmail } from "./email.js";
 
 /**
@@ -28,7 +29,7 @@ export function weakest(r: { d1: number | null; d7: number | null; d30: number |
   return gaps[0]?.[1] ?? null;
 }
 
-export function composeDaily(n: DayNumbers, rates: { d1: number | null; d7: number | null; d30: number | null }, k: number | null, crashes: { signature: string; count: number }[], log?: Loggers): { subject: string; text: string } {
+export function composeDaily(n: DayNumbers, rates: { d1: number | null; d7: number | null; d30: number | null }, k: number | null, crashes: { signature: string; count: number }[], log?: Loggers, shares?: string): { subject: string; text: string } {
   const sources = Object.entries(n.bySource).sort((a, b) => b[1] - a[1]).map(([s, c]) => `${s} ${c}`).join(", ") || "none";
   const lines = [
     `Chili on ${n.day} (Singapore time)`,
@@ -37,6 +38,7 @@ export function composeDaily(n: DayNumbers, rates: { d1: number | null; d7: numb
     `Opened Chili: ${n.dau} that day, ${n.wau} this week, ${n.mau} this month.`,
     `Visits logged: ${n.newVisits} (all time ${n.visits}). Friendships: ${n.friendships}.`,
     ...(log ? [`People who log (without us): ${log.week} in the last 7 days. Of ${log.people} accounts, ${log.ever} have logged and ${log.again} logged on a second day.`] : []),
+    ...(shares ? [shares] : []),
     `Coming back: day 1 ${pct(rates.d1)}, day 7 ${pct(rates.d7)}, day 30 ${pct(rates.d30)}.`,
     `Invite rate (people brought in per active person, 30 days): ${k ?? "not enough data yet"}.`,
     crashes.length ? `Top crashes this week: ${crashes.slice(0, 3).map((c) => `${c.signature} (${c.count})`).join("; ")}.` : "No crashes reported this week.",
@@ -50,14 +52,15 @@ export async function sendDailyNumbers(now = new Date()) {
   const day = addDays(sgDay(now), -1);
   const since30 = new Date(now.getTime() - 30 * 86_400_000);
   const since7 = new Date(now.getTime() - 7 * 86_400_000);
-  const [n, cs, broughtIn, crashes, log] = await Promise.all([
+  const [n, cs, broughtIn, crashes, log, shares] = await Promise.all([
     numbersFor(day),
     cohorts(12),
     prisma.user.count({ where: { createdAt: { gte: since30 }, source: { in: PERSON_SOURCES } } }),
     prisma.appDiagnostic.groupBy({ by: ["signature"], where: { createdAt: { gte: since7 }, kind: "crash" }, _count: { _all: true }, orderBy: { _count: { signature: "desc" } }, take: 3 }).catch(() => []),
     loggers(),
+    shareWeeks(1, day),
   ]);
-  const mail = composeDaily(n, latestRates(cs), kFactor(broughtIn, n.mau), crashes.map((c) => ({ signature: c.signature, count: c._count._all })), log);
+  const mail = composeDaily(n, latestRates(cs), kFactor(broughtIn, n.mau), crashes.map((c) => ({ signature: c.signature, count: c._count._all })), log, shareLine(shares, day));
   await sendAdminEmail(mail.subject, mail.text);
 }
 

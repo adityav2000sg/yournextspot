@@ -15,7 +15,7 @@ struct EmberRowLabel<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).words()

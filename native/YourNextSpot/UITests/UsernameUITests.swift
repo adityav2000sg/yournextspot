@@ -211,7 +211,7 @@ final class UsernameUITests: XCTestCase {
     /// Scrolls until it's in reach, clear of the keyboard and the bottom.
     @discardableResult private func find(_ e: XCUIElement) -> XCUIElement {
         for i in 0..<10 {
-            let keys = app.keyboards.firstMatch, floor = keys.exists ? keys.frame.minY : app.frame.height * 0.94
+            let keys = app.keyboards.firstMatch, floor = keys.exists ? keys.frame.minY - 50 : app.frame.height * 0.94   // 50: the row of word suggestions
             if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < floor { return e }
             app.swipeUp(velocity: .slow)
         }

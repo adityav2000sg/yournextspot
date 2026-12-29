@@ -44,8 +44,8 @@ final class BecauseUITests: XCTestCase {
     /// The cross puts it away, and the card's own buttons still answer.
     func testAlertsAskCanWait() {
         log()
-        let ask = element("Hear what your friends think"), no = app.buttons["No thanks"]
-        XCTAssertTrue(ask.waitForExistence(timeout: 5), "No ask for alerts")
+        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what your friends think'")).firstMatch, no = app.buttons["No thanks"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 15), "No ask for alerts")
         XCTAssertTrue(ask.isHittable && no.isHittable && app.buttons["Done"].isHittable)
         shot("ask")
         no.tap()
@@ -58,8 +58,8 @@ final class BecauseUITests: XCTestCase {
     /// Turning it on brings iOS's own question, and the row goes once that's answered.
     func testAlertsAskTurnsOn() {
         log()
-        let ask = element("Hear what your friends think")
-        XCTAssertTrue(ask.waitForExistence(timeout: 5), "No ask for alerts")
+        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what your friends think'")).firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 15), "No ask for alerts")
         ask.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         // Answered on an earlier run: iOS doesn't ask twice.

@@ -401,7 +401,7 @@ struct MomentView: View {
                 Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
-                NudgeAsk().padding(.bottom, 8)
+                NudgeAsk()
                 Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
                 Button(action: onDone) {
                     Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())

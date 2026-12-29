@@ -1041,7 +1041,8 @@ struct NudgeAsk: View {
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        Group {
+        // A stack, not a Group: with nothing in it a Group may never run its task, and the row would never come.
+        VStack(spacing: 0) {
             if undecided && !dismissed && (!AppConfig.demo || Launch.has("-nudgeAsk")) {
                 HStack(spacing: 0) {
                     Button {
@@ -1078,12 +1079,17 @@ struct NudgeAsk: View {
                 // Cream paper day and night, like the visit's card above it.
                 .background(Ember.paper, in: Corner.shape(Corner.card))
                 .environment(\.colorScheme, .light)
+                .padding(.bottom, 8)
                 .transition(.opacity)
             }
         }
         .task {
             // -nudgeAsk: shown whatever was answered before, for tests and pictures.
-            if Launch.once("-nudgeAsk") { dismissed = false; undecided = true; return }
+            if Launch.has("-nudgeAsk") {
+                if Launch.once("-nudgeAsk") { dismissed = false }
+                undecided = true
+                return
+            }
             undecided = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
         }
     }

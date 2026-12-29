@@ -24,7 +24,7 @@ import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
 import { validTimeZone } from "../lib/archetype.js";
-import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
+import { CODE_TRIES, codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
@@ -37,6 +37,7 @@ import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
+import { usernameTaken } from "../lib/usernameRequests.js";
 import { editionNumber, editionText, foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
@@ -90,12 +91,20 @@ async function ensureInviteCode(userId: string, rename = false) {
     user = await prisma.user.update({ where: { id: userId }, data: { emailHash: emailHash(user.email) } });
     void notifyContactsJoined(userId);
   }
-  // A placeholder CHILI code gets a real one once we know your name.
-  const wantsNew = !user.friendCode || (rename && user.friendCode.startsWith("CHILI") && codeStem(user.displayName) !== "CHILI");
+  // Your code is yours for good, whatever you rename yourself to. The one exception: a placeholder CHILI code gets a
+  // real one if you give your name on your first day, before links with it have gone round.
+  const placeholder = /^CHILI\d+$/.test(user.friendCode ?? "") && Date.now() - user.createdAt.getTime() < 24 * 3600_000;
+  const wantsNew = !user.friendCode || (rename && placeholder && !codeStem(user.displayName).startsWith("CHILI"));
   if (wantsNew) {
-    for (let i = 0; i < 20; i++) {
+    const had = user.friendCode;
+    for (let i = 0; i < CODE_TRIES; i++) {
+      const friendCode = friendCodeFor(user.displayName, i);
+      // Someone's older invite code could read the same, and a code must only ever lead to one person.
+      if (await findByCode(friendCode)) continue;
       try {
-        user = await prisma.user.update({ where: { id: userId }, data: { friendCode: friendCodeFor(user.displayName, i) } });
+        // Only if nothing else gave them one meanwhile (two requests at once on a first open).
+        await prisma.user.updateMany({ where: { id: userId, friendCode: had }, data: { friendCode } });
+        user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
         break;
       } catch (e) {
         if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
@@ -408,8 +417,7 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { username: true, usernameLockedAt: true } });
     if (cur?.usernameLockedAt && cur.username !== body.data.username) return res.status(409).json({ error: "Your username is set for good.", code: "usernameLocked" });
     if (cur?.username === body.data.username) delete body.data.username;
-    const taken = body.data.username ? await prisma.user.findFirst({ where: { username: body.data.username, id: { not: me(req).userId } }, select: { id: true } }) : null;
-    if (taken) return res.status(409).json({ error: "That username is taken. Try another." });
+    if (body.data.username && (await usernameTaken(body.data.username, me(req).userId))) return res.status(409).json({ error: "That username is taken. Try another." });
   }
   const { confirmUsername, ...fields } = body.data;
   const data: typeof fields & { usernameLockedAt?: Date } = fields.dietary ? { ...fields, dietary: [...new Set(fields.dietary)] } : { ...fields };
@@ -418,8 +426,10 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   if (data.publicProfile !== undefined) data.sharePhotos = data.publicProfile;
   let user;
   try {
-    user = await prisma.user.update({ where: { id: me(req).userId }, data });
+    // A new name only goes on while it's still unlocked, so two phones confirming at once can't both win.
+    user = await prisma.user.update({ where: { id: me(req).userId, ...(data.username ? { usernameLockedAt: null } : {}) }, data });
   } catch (e) {
+    if (data.username && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return res.status(409).json({ error: "Your username is set for good.", code: "usernameLocked" });
     if (isDuplicate(e)) return res.status(409).json({ error: "That username is taken. Try another." });
     throw e;
   }

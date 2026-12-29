@@ -6,6 +6,11 @@ import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { cleanUsername, usernameIdeas, usernameProblem } from "../lib/usernames.js";
+import { tellEditors, usernameTaken } from "../lib/usernameRequests.js";
+import { foundingGrant } from "../lib/foundingCreators.js";
+import { isObjectionable } from "../lib/wordFilter.js";
+import { pushToUser } from "../lib/push.js";
+import { pushText } from "../lib/pushText.js";
 
 /**
  * 1.3.5 social basics, mounted under /native: Activity (who liked, commented, asked, said yes, tagged you), mute,
@@ -159,9 +164,9 @@ peopleRouter.get("/username/check", requireAuth, async (req, res) => {
   if (why) return res.json({ ok: false, error: why });
   const self = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, usernameLockedAt: true } });
   const mine = self?.usernameLockedAt ? self.username : null;
-  if (mine && mine !== cleanUsername(raw)) return res.json({ ok: false, error: "Your username is set for good.", code: "usernameLocked" });
-  const taken = await prisma.user.findFirst({ where: { username: cleanUsername(raw), id: { not: userId } }, select: { id: true } });
-  res.json(taken ? { ok: false, error: "That username is taken. Try another." } : { ok: true, username: cleanUsername(raw) });
+  // ask=1: they're set, and looking for one to ask for instead (below).
+  if (mine && mine !== cleanUsername(raw) && req.query.ask !== "1") return res.json({ ok: false, error: "Your username is set for good.", code: "usernameLocked" });
+  res.json((await usernameTaken(cleanUsername(raw), userId)) ? { ok: false, error: "That username is taken. Try another." } : { ok: true, username: cleanUsername(raw) });
 });
 
 /** One free username to offer in setup, from your own name: {username} or {username: null}. Saves nothing. */
@@ -171,8 +176,92 @@ peopleRouter.get("/username/suggest", requireAuth, async (req, res) => {
   const self = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, displayName: true, email: true } });
   if (self?.username) return res.json({ username: self.username });
   const ideas = usernameIdeas(self?.displayName, self?.email);
-  const taken = new Set((await prisma.user.findMany({ where: { username: { in: ideas } }, select: { username: true } })).map((u) => u.username));
+  const [users, held] = await Promise.all([
+    prisma.user.findMany({ where: { username: { in: ideas } }, select: { username: true } }),
+    prisma.usernameRequest.findMany({ where: { oldUsername: { in: ideas }, status: "approved", userId: { not: userId } }, select: { oldUsername: true } }),
+  ]);
+  const taken = new Set([...users.map((u) => u.username), ...held.map((h) => h.oldUsername)]);
   res.json({ username: ideas.find((u) => !taken.has(u)) ?? null });
+});
+
+// ---------- Changing a set username: you ask, an editor says yes or no ----------
+
+const askTries = slidingWindow(5, 24 * 3_600_000, "people.usernameAsks");
+const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+/** Your latest ask: {request: {username, status, createdAt} | null}. */
+peopleRouter.get("/me/username-request", requireAuth, async (req, res) => {
+  const r = await prisma.usernameRequest.findFirst({ where: { userId: me(req).userId }, orderBy: { createdAt: "desc" }, select: { username: true, status: true, createdAt: true } });
+  res.set("Cache-Control", "private, no-store").json({ request: r });
+});
+
+/** Ask for a different one: {username, reason?}. Only once yours is set; asking again replaces the open ask. */
+peopleRouter.post("/me/username-request", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const username = cleanUsername(String(req.body?.username ?? "")), reason = String(req.body?.reason ?? "").trim().slice(0, 300) || null;
+  const why = usernameProblem(username);
+  if (why) return res.status(400).json({ error: why, code: why.includes("taken") ? "taken" : "refused" });
+  if (reason && isObjectionable(reason)) return res.status(400).json({ error: "Please reword your reason.", code: "reason" });
+  const self = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, usernameLockedAt: true } });
+  if (!self?.username || !self.usernameLockedAt) return res.status(409).json({ error: "Your username isn't final yet, so you can change it yourself.", code: "notLocked" });
+  if (self.username === username) return res.status(400).json({ error: "That's the one you have.", code: "same" });
+  if (await usernameTaken(username, userId)) return res.status(409).json({ error: "That username is taken. Try another.", code: "taken" });
+  if (!askTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const data = { oldUsername: self.username, username, reason, createdAt: new Date() };
+  const again = await prisma.usernameRequest.updateMany({ where: { userId, status: "open" }, data });
+  try {
+    if (again.count === 0) await prisma.usernameRequest.create({ data: { ...data, userId } });
+  } catch (e) {
+    if (!isDuplicate(e)) throw e;   // a double tap already sent it
+  }
+  void tellEditors(data);
+  res.json({ request: { username, status: "open", createdAt: data.createdAt } });
+});
+
+/** Admin: open asks, oldest first. `free`: whether the name can still be given. */
+peopleRouter.get("/admin/username-requests", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  const open = await prisma.usernameRequest.findMany({ where: { status: "open" }, orderBy: { createdAt: "asc" }, take: 100, include: { user: { select: { displayName: true, username: true } } } });
+  res.set("Cache-Control", "private, no-store").json({
+    requests: await Promise.all(open.map(async (r) => ({
+      id: r.id, name: r.user.displayName ?? "Someone", from: r.user.username ?? r.oldUsername, to: r.username, reason: r.reason, createdAt: r.createdAt,
+      free: !(await usernameTaken(r.username, r.userId)),
+    }))),
+  });
+});
+
+/** Admin: yes. They get the new name, still locked; the old one stays held for them. */
+peopleRouter.post("/admin/username-requests/:id/approve", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const r = await prisma.usernameRequest.findFirst({ where: { id: req.params.id, status: "open" }, include: { user: { select: { username: true, friendCode: true, inviteCode: true } } } });
+  if (!r) return res.status(404).json({ error: "That one's been answered already." });
+  // The app sends the name that was on your screen: if they've asked for another since, look again first.
+  if (typeof req.body?.username === "string" && req.body.username !== r.username) return res.status(409).json({ error: "They've just changed what they asked for. Refresh and look again." });
+  const grant = foundingGrant(r.user);
+  if (grant && "username" in grant) return res.status(409).json({ error: "They're a founding creator, listed by this username. Change the list first, or they'd lose their card." });
+  if (await usernameTaken(r.username, r.userId)) return res.status(409).json({ error: `@${r.username} has been taken since they asked.` });
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Matched on the name too: they could ask for another one at this very moment.
+      const n = await tx.usernameRequest.updateMany({ where: { id: r.id, status: "open", username: r.username }, data: { status: "approved", decidedAt: new Date(), oldUsername: r.user.username ?? r.oldUsername } });
+      if (n.count === 0) throw new Error("answered");
+      await tx.user.update({ where: { id: r.userId }, data: { username: r.username, usernameLockedAt: new Date() } });
+    });
+  } catch (e) {
+    if (isDuplicate(e)) return res.status(409).json({ error: `@${r.username} has been taken since they asked.` });
+    if (e instanceof Error && e.message === "answered") return res.status(409).json({ error: "They've just changed what they asked for. Refresh and look again." });
+    throw e;
+  }
+  void pushToUser(r.userId, (l) => pushText.usernameChanged(r.username, l), { thread: "account", kind: "username", collapseId: "username", anyPhone: true });
+  res.json({ ok: true });
+});
+
+/** Admin: no. They keep the one they have. */
+peopleRouter.post("/admin/username-requests/:id/decline", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const n = await prisma.usernameRequest.updateMany({ where: { id: req.params.id, status: "open" }, data: { status: "declined", decidedAt: new Date() } });
+  if (n.count === 0) return res.status(404).json({ error: "That one's been answered already." });
+  res.json({ ok: true });
 });
 
 /** Rank: exact username, then username starts with it, then name matches. Pure, for tests. */

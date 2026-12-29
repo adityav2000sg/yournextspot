@@ -138,7 +138,7 @@ function serializeMe(user: {
     memberNo: user.memberNo ?? null,
     // Chili's founder, and founding creators (data/foundingCreators.ts): every invite reward (Founding stamp, colours,
     // Scoville) is theirs. No. 0001 stays with the founder alone.
-    founder: (user.founder ?? false) || Boolean(foundingGrant(user.username)),
+    founder: (user.founder ?? false) || Boolean(foundingGrant(user)),
     // @name for people search. Null until picked.
     username: user.username ?? null,
     // Confirmed on the "yours for good" screen: can't change any more.

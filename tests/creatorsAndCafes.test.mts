@@ -8,11 +8,20 @@ const list = [{ username: "mei.eats", until: "2027-12-31" }];
 const now = Date.parse("2027-01-05T00:00:00Z");
 
 test("a founding creator gets Pro to the end of the gift, and nobody else does", () => {
-  assert.ok(foundingGrant("Mei.Eats", list));
-  assert.equal(foundingGrant("mei", list), null);
-  assert.equal(foundingGrant(null, list), null);
+  assert.ok(foundingGrant({ username: "Mei.Eats" }, list));
+  assert.equal(foundingGrant({ username: "mei" }, list), null);
+  assert.equal(foundingGrant({ username: null }, list), null);
   assert.equal(giftedPro({ username: "mei.eats" }, now, list)?.toISOString(), "2027-12-31T23:59:59.000Z");
   assert.equal(giftedPro({ username: "someone" }, now, list), null);
+});
+
+test("a code works as well as a username, whichever of the two codes it is", () => {
+  const codes = [{ code: "AB12CD", until: "2027-12-31" }];
+  assert.ok(foundingGrant({ friendCode: "ab12cd" }, codes));
+  assert.ok(foundingGrant({ friendCode: "ZZZZZZ", inviteCode: "AB12CD" }, codes));
+  assert.equal(foundingGrant({ username: "ab12cd", friendCode: "ZZZZZZ" }, codes), null);
+  assert.equal(foundingGrant({}, codes), null);
+  assert.ok(giftedPro({ friendCode: "AB12CD" }, now, codes));
 });
 
 test("the gift never shortens Pro someone pays for, and ends when it says", () => {

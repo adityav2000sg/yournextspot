@@ -183,6 +183,7 @@ struct YearGoalCard: View {
     var onOpen: (Int) -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var goals = YearGoal.shared
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         if let year = goals.showing {
@@ -217,29 +218,49 @@ struct YearGoalCard: View {
         .accessibilityHint("Opens your goal")
     }
 
-    private func ask(_ year: Int) -> some View {
-        let n = YearGoal.number(year)
-        return VStack(alignment: .leading, spacing: 12) {
+    /// On a short phone it's one row: any taller and "I'm in" opens behind the tab bar.
+    @ViewBuilder private func ask(_ year: Int) -> some View {
+        if UIScreen.main.bounds.height < 700, !type.isAccessibilitySize {
+            HStack(spacing: 8) {
+                Text("\(YearGoal.number(year)) new spots in \(String(year)). In?").typo(.group).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                yes(year)
+                no(year).padding(.trailing, -12)
+            }
+            .goalSurface()
+        } else { full(year) }
+    }
+
+    private func yes(_ year: Int) -> some View {
+        EmberButton(title: String(localized: "I'm in"), height: 44, wide: false) {
+            withAnimation(Weight.settle) { goals.set(YearGoal.number(year), for: year) }
+            onOpen(year)
+        }
+    }
+
+    private func no(_ year: Int) -> some View {
+        Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
+            Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Not this year")
+    }
+
+    private func full(_ year: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(n) new spots in \(String(year)). In?").typo(.section).foregroundStyle(Ember.ink)
+                    Text("\(YearGoal.number(year)) new spots in \(String(year)). In?").typo(.section).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     Text("Restaurants, cafés and bars you've never been to.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
-                    Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, -12).padding(.trailing, -12)
-                .accessibilityLabel("Not this year")
+                no(year).padding(.top, -12).padding(.trailing, -12)
             }
-            EmberButton(title: String(localized: "I'm in"), height: 44, wide: false) {
-                withAnimation(Weight.settle) { goals.set(n, for: year) }
-                onOpen(year)
-            }
+            yes(year)
         }
         .goalSurface()
     }

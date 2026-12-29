@@ -7,10 +7,12 @@ import MapKit
 enum MapSpots {
     /// Zoomed in to a few streets (about 3 km top to bottom). Further out it's only Chili's pins.
     static func level(_ r: MKCoordinateRegion) -> Level {
-        r.span.latitudeDelta < 0.004 ? .closest : r.span.latitudeDelta < 0.03 ? .close : .far
+        r.span.latitudeDelta < 0.0015 ? .closest : r.span.latitudeDelta < 0.03 ? .close : .far
     }
     enum Level { case far, close, closest }
 
+    /// Food and drink has the map to itself until you're down to a street corner: further out, shops and hotels would push
+    /// cafés' names off it (seven of them on one square in Naples).
     /// Right up close there's room for everything, so nothing Apple has is held back: a café it files as a shop, a hotel
     /// or nothing at all shows as well. Only what is never somewhere to eat or drink stays out.
     static func points(_ level: Level, _ kind: Experience?) -> PointOfInterestCategories {

@@ -20,7 +20,7 @@ struct StoryData {
     var first: String
     var name: String = ""   // as on the card
     var code: String
-    var number: String? = nil   // "No. 0142", the founding number
+    var number: String? = nil   // "No. 0001", the founder's alone
     var spots: Int
     var cities: Int
     var countries: Int

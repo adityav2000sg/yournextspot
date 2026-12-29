@@ -45,7 +45,7 @@ struct ShareCardContent: Identifiable {
     var rankLine: String?
     var dateLine: String?
     var photo: UIImage?
-    /// "No. 0142", the sharer's founding number, small in the corner by the App Store line.
+    /// "No. 0001" on the founder's own card, nil for everyone else; small in the corner by the App Store line.
     var memberNo: String? = nil
 
     @MainActor

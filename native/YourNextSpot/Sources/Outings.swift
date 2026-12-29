@@ -969,6 +969,7 @@ struct TogetherSection: View {
 
 /// The bill on a shared visit: the total, how it was split, and everyone's part (yours in bold).
 struct OutingBillCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let outing: Outing
     let bill: OutingBill
     var body: some View { split(outing, bill) }
@@ -988,20 +989,25 @@ struct OutingBillCard: View {
             return (who, s.amount)
         }
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            let head = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            head {
                 Text("The bill").typo(.group).foregroundStyle(Ember.ink)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(Money.exact(bill.currency, bill.total, country: o.place.country ?? "") + ", " + (bill.mode == .even ? String(localized: "split evenly")
                      : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                    HStack {
-                        Text(r.0).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular)).foregroundStyle(Ember.ink)
-                        Spacer()
-                        Text(Money.exact(bill.currency, r.1, country: o.place.country ?? "")).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular).monospacedDigit())
-                            .foregroundStyle(Ember.ink)
+                    let mine = r.0 == String(localized: "You")
+                    let who = Text(r.0).font(.system(.body, weight: mine ? .semibold : .regular)).foregroundStyle(Ember.ink)
+                    let part = Text(Money.exact(bill.currency, r.1, country: o.place.country ?? ""))
+                        .font(.system(.body, weight: mine ? .semibold : .regular).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
+                    // An amount never breaks in two: when both don't fit on a line, it goes under the name.
+                    ViewThatFits(in: .horizontal) {
+                        HStack { who.lineLimit(1); Spacer(minLength: 8); part }
+                        VStack(alignment: .leading, spacing: 4) { who; part.minimumScaleFactor(0.6) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     if i < rows.count - 1 { Hairline().padding(.leading, 16) }
@@ -1045,10 +1051,18 @@ struct BillSplitEditor: View {
     @Binding var names: [String: String]
     @FocusState private var naming: String?
     @FocusState private var typing: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Room for "100.00" and more, growing with the text: at a fixed width large text read "3…".
+    @ScaledMetric(relativeTo: .body) private var box: CGFloat = 84
+
+    /// In the largest text each thing gets a line of its own.
+    private func line(_ spacing: CGFloat) -> AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: spacing))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            line(8) {
                 ForEach(OutingBill.Mode.allCases, id: \.self) { m in
                     Button {
                         taps += 1
@@ -1067,9 +1081,9 @@ struct BillSplitEditor: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                    HStack(spacing: 12) {
+                    line(12) {
                         who(p)
-                        Spacer(minLength: 8)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         if mode == .even {
                             Text(even.map { i < $0.count ? Money.exact(currency, $0[i], country: country) : "" } ?? "1/\(people.count)")
                                 .font(.system(.body).monospacedDigit()).foregroundStyle(Ember.ink2)
@@ -1080,7 +1094,7 @@ struct BillSplitEditor: View {
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
-                                    .frame(width: 84)
+                                    .frame(minWidth: typeSize.isAccessibilitySize ? 0 : box, maxWidth: typeSize.isAccessibilitySize ? .infinity : box)
                                     .focused($typing, equals: p.id)
                                     .accessibilityIdentifier("share." + p.label)
                                 if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
@@ -1090,7 +1104,8 @@ struct BillSplitEditor: View {
                             .accessibilityLabel("\(p.label)'s share")
                         }
                     }
-                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .padding(.horizontal, 16).padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     if i < people.count - 1 { Hairline().padding(.leading, 16) }
                 }
                 if people.count < 20 {

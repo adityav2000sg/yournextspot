@@ -83,6 +83,7 @@ struct CostField: View {
     @State private var amount = ""
     @State private var choosing = false
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var composed: String {
         guard let v = Double(amount), v > 0 else { return "" }
@@ -90,11 +91,13 @@ struct CostField: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        // In the largest text the amount gets a line of its own: beside the currency it read "100.…".
+        let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        line {
             Button { choosing = true } label: {
                 HStack(spacing: 4) {
                     Text(Currency.symbol(code)).scaledFont(17, .semibold, cap: 1.35)
-                    Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
+                    Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7).lineLimit(1)
                     Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
                 .foregroundStyle(Ember.ink)

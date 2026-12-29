@@ -298,6 +298,7 @@ struct VisitDetailView: View {
     var onEdit: () -> Void
     var onShare: () -> Void
     var onDelete: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var opening: Int?
     @State private var deleting = false
@@ -360,7 +361,7 @@ struct VisitDetailView: View {
             .readableColumn()
         }
         .ignoresSafeArea(edges: .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 260 : 420) - 80 } action: { _, s in
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? heroHeight - 40 : 420) - 80 } action: { _, s in
             withAnimation(Weight.fade) { scrolled = s }
         }
         .solidTopEdge()
@@ -370,7 +371,10 @@ struct VisitDetailView: View {
             HStack {
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40, overImagery: !scrolled) { dismiss() }
                 Spacer()
-                Button { onEdit() } label: { Label("Edit", systemImage: "pencil") }
+                Button { onEdit() } label: {
+                    // In the largest text the name between the buttons needs the room the word takes.
+                    if scrolled, typeSize.isAccessibilitySize { Image(systemName: "pencil").accessibilityLabel("Edit") } else { Label("Edit", systemImage: "pencil") }
+                }
                     .buttonStyle(GlassButtonStyle(height: 40, wide: false, dark: false))
                     .accessibilityHint("Change this visit")
             }
@@ -399,10 +403,13 @@ struct VisitDetailView: View {
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }
 
+    /// Room for the name and the line under it at the largest text, clear of the buttons.
+    private var heroHeight: CGFloat { typeSize.isAccessibilitySize ? 460 : 300 }
+
     @ViewBuilder private var top: some View {
         if media.isEmpty {
-            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: 48)
-                .frame(height: 300).frame(maxWidth: .infinity).clipped()
+            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 80 : 48)
+                .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
         } else {
             MediaCarousel(items: media, height: 420) { opening = $0 }
         }
@@ -415,14 +422,10 @@ struct VisitDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(visit.place.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    RatingMark(rating: visit.rating, size: 18)
-                    Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .quiet(Capsule())
-                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            // Side by side when both fit, else the day goes underneath: squeezed, the verdict broke in the middle of a word.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { verdict; day }
+                VStack(alignment: .leading, spacing: 8) { verdict; day }
             }
             if let o = outing, let e = o.edited, e.by.id != Session.shared.user?.id {
                 let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
@@ -434,6 +437,19 @@ struct VisitDetailView: View {
                     .accessibilityLabel("Only you can see this visit")
             }
         }
+    }
+
+    private var verdict: some View {
+        HStack(spacing: 8) {
+            RatingMark(rating: visit.rating, size: 18)
+            Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .quiet(Capsule())
+    }
+
+    private var day: some View {
+        Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
     }
 
     /// What it was and how it felt, in one run of chips.

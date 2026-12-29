@@ -13,6 +13,7 @@ struct LogVisitView: View {
     /// A friend logged this with you: your own rating of their shared visit (the place, day and who came are theirs).
     var joining: Outing? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
     @State private var result: LogResult?
@@ -1056,9 +1057,10 @@ struct LogVisitView: View {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
                                 .quiet(Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
                         }
-                        .frame(width: 62)
+                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Add someone who came")
@@ -1106,9 +1108,11 @@ struct LogVisitView: View {
                     }
                 }
             Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
-                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1)
+                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                // In the largest text the column is as wide as the name: the row scrolls, so there's room.
+                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
         }
-        .frame(width: 62)
+        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
     }
 
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {

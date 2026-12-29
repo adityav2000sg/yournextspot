@@ -106,6 +106,8 @@ struct IconTile: View {
 /// whatever holds them, with no tray and no blocks of colour. Pick one and its mark fills in while the others step back.
 struct VerdictButtons: View {
     var picked: Rating?
+    /// What they've said before, somewhere else: filled in, still to be tapped.
+    var said: Rating? = nil
     var pick: (Rating) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -118,7 +120,7 @@ struct VerdictButtons: View {
                 Button { pick(r) } label: { face(r, tall: tall) }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(r.word)
-                    .accessibilityAddTraits(picked == r ? .isSelected : [])
+                    .accessibilityAddTraits((picked ?? said) == r ? .isSelected : [])
             }
         }
         // The control as a whole, not each button: a disabled button fades, and the one you picked shouldn't.
@@ -127,7 +129,7 @@ struct VerdictButtons: View {
     }
 
     private func face(_ r: Rating, tall: Bool) -> some View {
-        let on = picked == r
+        let on = (picked ?? said) == r
         let layout = tall ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
             Image(systemName: on ? r.symbol : r.symbol.replacingOccurrences(of: ".fill", with: ""))

@@ -333,6 +333,7 @@ struct RootView: View {
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
+        .modifier(RevealHost(router: router))
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.fullCard) { c in
             Group {

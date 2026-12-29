@@ -127,7 +127,11 @@ struct Outing: Decodable, Identifiable {
         var first: String { name.split(separator: " ").first.map(String.init) ?? name }
         var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
         var joined: Bool { status == "joined" }
+        /// Their verdict is in, whether or not you may see it yet.
+        var rated: Bool? = nil
     }
+    /// Somebody who rated it on the web page their link opens, without Chili. `name` is as it was typed in.
+    struct GuestVerdict: Decodable { let name: String; let verdict: Int }
     struct Media: Decodable, Identifiable {
         let id: String
         let userId: String
@@ -175,6 +179,26 @@ struct Outing: Decodable, Identifiable {
     let yourMatch: String?
     let edited: Edited?
     var updatedAt: Date? = nil
+    var guestVerdicts: [GuestVerdict]? = nil
+    /// What you said on the web page before you had Chili: where your rating starts.
+    var yourVerdict: Int? = nil
+
+    var youSaid: Rating? { yourVerdict.flatMap(Rating.init(rawValue:)) }
+    func rating(ofGuest name: String) -> Rating? {
+        guestVerdicts?.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }.flatMap { Rating(rawValue: $0.verdict) }
+    }
+    /// First names of whoever has rated it already, for "Priya's rating is in".
+    var alreadyRated: [String] { people.filter { $0.rated == true || $0.rating != nil }.map(\.first) }
+
+    /// Everyone's verdict, you first, then people on Chili, then the names typed in.
+    @MainActor var takes: [TableTake] {
+        let me = Session.shared.user
+        let mine = Store.shared.visits.first { $0.outingId == id }?.rating
+        return [TableTake(friend: Friend(id: me?.id ?? "me", name: me?.displayName ?? String(localized: "You"), avatarVersion: me?.avatarVersion),
+                          name: String(localized: "You"), rating: mine, isMe: true)]
+            + people.filter { $0.id != me?.id }.map { TableTake(friend: $0.friend, name: $0.first, rating: $0.joined ? $0.rating : nil, isIn: $0.rated == true) }
+            + guestNames.map { TableTake(friend: Friend(id: "contact-" + $0, name: $0), name: $0, rating: rating(ofGuest: $0)) }
+    }
 
     var invited: Bool { you.status == "invited" }
     /// You've said you were there: all that's left is your rating, if you want to give one.
@@ -320,6 +344,18 @@ final class OutingStore: ObservableObject {
     func joined(_ id: String) {
         invites.removeAll { $0.id == id }
         byId[id] = nil
+        guard !AppConfig.demo else { return }
+        // What the others said was held back until yours was in: once it's sent, their visits come back to the feed.
+        Task { @MainActor in
+            let store = Store.shared
+            for _ in 0..<16 {
+                guard let v = store.visits.first(where: { $0.outingId == id }) else { return }
+                if !store.visitWaiting(v.id) { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            if let o = await get(id) { Reveal.offer(o) }
+            await store.pullFriends()
+        }
     }
 
     func forget(_ id: String) { byId[id] = nil }
@@ -493,7 +529,8 @@ struct OutingInviteSheet: View {
                 if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
             .clipShape(Corner.shape(Corner.hero))
-            if !o.invited {
+            // Not for the moment it takes to close after you've picked.
+            if !o.invited, picked == nil {
                 Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if saidYes || o.accepted {
                 rate(o).transition(.opacity)
@@ -522,8 +559,18 @@ struct OutingInviteSheet: View {
 
     @ViewBuilder private func rate(_ o: Outing) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("How was it?").typo(.title).foregroundStyle(Ember.ink)
-            VerdictButtons(picked: picked) { r in
+            VStack(alignment: .leading, spacing: 8) {
+                Text("How was it?").typo(.title).foregroundStyle(Ember.ink)
+                if let said = o.youSaid {
+                    Text("You said \(said.word) on the web. Tap it to keep it, or change your mind.")
+                        .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                } else if !o.alreadyRated.isEmpty {
+                    // That it's in, never what it says: nobody is swayed before they've said their own.
+                    Text(o.alreadyRated.count == 1 ? "\(o.alreadyRated[0])'s rating is in. Add yours to see it." : "\(Outing.list(o.alreadyRated)) have rated it. Add yours to see what they said.")
+                        .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            VerdictButtons(picked: picked, said: o.youSaid) { r in
                 picked = r
                 Haptics.verdictSaved()
                 Task { @MainActor in
@@ -563,6 +610,63 @@ struct OutingInviteSheet: View {
 }
 
 struct OutingRef: Identifiable, Equatable { let id: String }
+
+/// One person's verdict on a shared visit.
+struct TableTake: Identifiable {
+    let friend: Friend
+    let name: String
+    let rating: Rating?
+    var isMe = false
+    /// They've rated it, and you'll see it once you have.
+    var isIn = false
+    var id: String { friend.id }
+
+    /// "You both said Would go back." / "Split decision." Nothing until you and somebody else have rated.
+    static func agreement(_ all: [TableTake]) -> String? {
+        let rated = all.compactMap(\.rating)
+        guard rated.count >= 2, let first = rated.first, all.contains(where: { $0.isMe && $0.rating != nil }) else { return nil }
+        if rated.allSatisfy({ $0 == first }) { return rated.count == 2 ? String(localized: "You both said \(first.word).") : String(localized: "You all said \(first.word).") }
+        return String(localized: "Split decision.")
+    }
+}
+
+/// The table's verdicts side by side. `shown` is false for the moment before they turn over together.
+struct TakeGrid: View {
+    let takes: [TableTake]
+    var shown = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
+        LazyVGrid(columns: columns, spacing: 12) { ForEach(takes) { card($0) } }
+    }
+
+    private func card(_ t: TableTake) -> some View {
+        let waiting = t.isMe ? String(localized: "You haven't rated it") : t.isIn ? String(localized: "Rated it. Add yours to see.") : String(localized: "Hasn't rated it yet")
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Avatar(friend: t.friend, size: 26)
+                Text(t.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Group {
+                if let r = t.rating {
+                    RatingMark(rating: r, size: 30)
+                    Text(r.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(waiting).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .opacity(shown ? 1 : 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+        .background((shown ? t.rating?.color : nil)?.opacity(0.13) ?? Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(t.name): \(t.rating?.word ?? String(localized: "not rated yet"))")
+    }
+}
 
 /// What the full logging card opens on.
 enum FullCard: Identifiable {
@@ -742,21 +846,31 @@ struct TogetherSection: View {
                 if i < o.people.count - 1 { Hairline().padding(.leading, 16) }
             }
             ForEach(o.guestNames, id: \.self) { g in
-                Hairline().padding(.leading, 16)
-                HStack(spacing: 12) {
-                    Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
-                        .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        Text("Not in your friends yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    }
-                    Spacer()
-                    GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+                if !o.people.isEmpty || g != o.guestNames.first { Hairline().padding(.leading, 16) }
+                // The mark goes before the word is broken up: beside the button there isn't always room for both.
+                ViewThatFits(in: .horizontal) {
+                    guestRow(g, o, mark: true)
+                    guestRow(g, o, mark: false)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
             }
         }
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+    }
+
+    private func guestRow(_ g: String, _ o: Outing, mark: Bool) -> some View {
+        HStack(spacing: 12) {
+            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                // Rated it on the web page their link opens: that says more than who they aren't.
+                Text(o.rating(ofGuest: g)?.word ?? String(localized: "Not in your friends yet")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            Spacer()
+            if mark, let r = o.rating(ofGuest: g) { RatingMark(rating: r, size: 26) }
+            GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     private func photos(_ o: Outing) -> some View {

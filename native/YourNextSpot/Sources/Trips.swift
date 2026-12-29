@@ -68,6 +68,11 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String
         let action = response.actionIdentifier
+        #if !APPCLIP
+        // The end of the free week: what it did and what happens next. Any other alert: Pro isn't brought up on this opening.
+        if kind == "trial" { await MainActor.run { ProNudge.shared.tappedAlert() }; return }
+        await MainActor.run { ProNudge.shared.take() }
+        #endif
         if kind == "trip" || kind == "arrival" {
             let city = info["city"] as? String
             Task { @MainActor in

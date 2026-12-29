@@ -81,7 +81,7 @@ struct ProTallySection: View {
         let lines = tally.lines
         if !lines.isEmpty {
             Section {
-                ForEach(lines, id: \.self) { row($0) }
+                ForEach(lines, id: \.self) { ProTallyRow(line: $0) }
             } header: {
                 Text("What Pro has done for you")
             } footer: {
@@ -90,8 +90,13 @@ struct ProTallySection: View {
         }
     }
 
-    /// The number big, its words beside it. They're one phrase, so the words always agree with the number.
-    private func row(_ s: String) -> some View {
+}
+
+/// The number big, its words beside it. They're one phrase, so the words always agree with the number.
+struct ProTallyRow: View {
+    let line: String
+    var body: some View {
+        let s = line
         let words = s.trimmingCharacters(in: CharacterSet.letters.inverted), number = String(s.prefix { !$0.isLetter }).trimmingCharacters(in: .whitespaces)
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(number).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).frame(minWidth: 52, alignment: .leading)

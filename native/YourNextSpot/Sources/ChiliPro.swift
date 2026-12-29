@@ -359,31 +359,32 @@ final class Pro: ObservableObject {
         if UIApplication.shared.alternateIconName != nil { UIApplication.shared.setAlternateIconName(nil) }
     }
 
-    // MARK: Two days before a trial ends
+    // MARK: Before a free week ends
 
-    private static let reminderID = "pro.trial"
+    private static let reminderIDs = ["pro.trial", "pro.trial.2"]
     static func canRemind() async -> Bool {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
     }
-    /// Set again on every check, so it follows a cancelled trial and survives signing out.
+    /// Two days before and one day before. Set again on every check, so they follow someone who leaves or comes back, and
+    /// survive signing out.
     private func remind() async {
         let center = UNUserNotificationCenter.current()
-        guard let c = current, c.trial, c.renews, let ends = c.expires, let at = Calendar.current.date(byAdding: .day, value: -2, to: ends),
-              at > .now, await Self.canRemind() else {
-            // Already shown is fine to leave; one still waiting is for a trial that's over or cancelled.
-            // Off the main thread: it waits for iOS to answer, which right after a restart can take many seconds, and this
-            // runs on every open.
-            let id = Self.reminderID
-            await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id]) }.value
-            return
-        }
+        // Already shown is fine to leave; one still waiting is for a trial that's over, or says what's no longer so.
+        // Off the main thread: it waits for iOS to answer, which right after a restart can take many seconds, and this
+        // runs on every open.
+        let ids = Self.reminderIDs
+        await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }.value
+        guard let c = current, c.trial, let ends = c.expires, await Self.canRemind() else { return }
         let n = UNMutableNotificationContent()
-        n.title = String(localized: "Your free week ends in two days")
-        n.body = String(localized: "Chili Pro carries on after that. If it isn't for you, cancel in Settings before then.")
+        n.title = String(localized: "Your free week ends on \(ends.formatted(.dateTime.day().month(.wide)))")
+        n.body = c.renews ? String(localized: "Chili Pro carries on after that. Not for you? Leave at least a day before.")
+                          : String(localized: "Your places stay as they are. Unlimited picks and questions, and new trips, stop.")
         n.sound = .default
-        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-        try? await center.add(UNNotificationRequest(identifier: Self.reminderID, content: n,
-                                                    trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+        n.userInfo = ["kind": "trial"]
+        for (id, at) in zip(ids, ProTiming.alerts(ends: ends)) where at > .now {
+            let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            try? await center.add(UNNotificationRequest(identifier: id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+        }
     }
     #endif
 }

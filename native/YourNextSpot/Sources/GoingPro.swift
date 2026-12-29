@@ -72,7 +72,7 @@ final class GoingPro: ObservableObject {
             withAnimation(.easeInOut(duration: 0.4)) { opening = k }
         }
     }
-    private static var nothingOpen: Bool {
+    static var nothingOpen: Bool {
         let w = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
         return w?.rootViewController?.presentedViewController == nil && AppRouter.shared.openCrew == nil
     }

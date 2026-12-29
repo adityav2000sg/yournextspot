@@ -229,9 +229,7 @@ final class SharedVisitUITests: XCTestCase {
         find(app.staticTexts["Not in your friends yet"])
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Not in your friends yet'")).count, 1)
         shot("Zed on the visit")
-        // Known: none of the app's messages show, this one included (ToastWindow starts hidden and never hears there's one).
-        let known = XCTExpectedFailure.Options(); known.isStrict = false
-        XCTExpectFailure("The app's messages don't show", options: known) { XCTAssertTrue(said, "Copied without a word") }
+        XCTAssertTrue(said, "Copied without a word")
     }
 
     /// 120.50 isn't 120, 121 or 120.5: on the form, saved, on the bill, and on the form again, for both.
@@ -283,6 +281,54 @@ final class SharedVisitUITests: XCTestCase {
         find(app.staticTexts["The bill"])
         XCTAssertTrue(app.staticTexts["¥1000, split by amount"].exists); XCTAssertTrue(app.staticTexts["¥333"].firstMatch.exists)
         shot("the bill in yen")
+    }
+
+    // MARK: Messages at the top of the screen
+
+    /// Over an open sheet, without getting in the way: the form still takes taps while it's up, and the buttons it covered
+    /// take them once it's gone.
+    func testAMessageShowsOverASheetAndLetsTapsThrough() {
+        log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        editBill(as: ana, "Tanjong Beans")
+        addToSplit("Zed")
+        reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
+        let message = app.staticTexts["Invite copied. Paste it in WhatsApp or a text."]
+        XCTAssertFalse(message.exists)
+        app.buttons["Copy link"].tapWhenReady()
+        XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
+        XCTAssertTrue(app.buttons["Save changes"].exists, "The form closed")
+        shot("a message over the form")
+        app.buttons["By %"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["Adds up to 100%"].waitForExistence(timeout: 5), "The form took no taps with a message up")
+        XCTAssertTrue(message.waitForNonExistence(timeout: 10), "The message never left")
+        sleep(1)
+        app.buttons["Cancel"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 5), "The top of the form takes no taps after a message")
+    }
+
+    /// Undo brings a deleted visit back, here and on the server. Left alone, it goes, and the page takes taps again.
+    func testADeletedVisitComesBackWithUndo() {
+        log(ana, Self.cafe, with: [], tag: [])
+        openVisit(as: ana, "Tanjong Beans")
+        func delete() {
+            app.buttons["Edit"].firstMatch.tapWhenReady()
+            find(app.buttons["Delete this visit"]).tapWhenReady()
+            app.buttons["Delete"].firstMatch.tapWhenReady()
+        }
+        delete()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Deleted with no way back")
+        shot("deleted, with Undo")
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 3), "Undo took no tap")
+        sleep(9)   // past the five seconds Undo stays, and the photos' clean-up
+        XCTAssertEqual(visits(ana).count, 1, "Undone, but the visit is gone from the server")
+        openVisit(as: ana, "Tanjong Beans")
+        shot("back after Undo")
+        delete()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        until("the visit gone") { self.visits(self.ana).isEmpty }
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo never left")
     }
 
     // MARK: 6b: a link for someone who isn't a friend yet

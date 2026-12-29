@@ -104,8 +104,8 @@ struct SetupSection: View {
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            HStack(spacing: 12) {
-                IconTile(icon: icon, side: 32, glyph: 15)
+            HStack(spacing: 16) {
+                IconTile(icon: icon)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)

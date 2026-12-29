@@ -267,6 +267,22 @@ extension View {
     func chosenAppearance() -> some View { modifier(ChosenAppearance()) }
 }
 
+/// A poster that is dark whatever look is chosen, shown straight in the app's own window (not over it, where
+/// `alwaysDarkScreen` is enough): the clock and the signal bars go light with it.
+struct PosterUp: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct AppLook: ViewModifier {
+    let chosen: ColorScheme?
+    @State private var poster = false
+    func body(content: Content) -> some View {
+        content.onPreferenceChange(PosterUp.self) { poster = $0 }
+            .preferredColorScheme(poster ? .dark : chosen)
+    }
+}
+
 private struct ChosenAppearance: ViewModifier {
     @AppStorage("appearance") private var appearance = 2
     func body(content: Content) -> some View {

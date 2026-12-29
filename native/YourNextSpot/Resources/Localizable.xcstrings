@@ -1282,131 +1282,6 @@
         }
       }
     },
-    "%@ and %lld more loved it": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ and %lld more loved it"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ and %lld more loved it"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "A %@ y a %lld más les encantó"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "A %@ y a %lld más les encantó"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "A %@ y a %lld más les encantó"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ e mais %lld amaram"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ e mais %lld amaram"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ e mais %lld amaram"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ e mais %lld adoraram"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ e mais %lld adoraram"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ e mais %lld adoraram"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ i jeszcze %lld osoba są na tak"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ i jeszcze %lld osoby są na tak"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ i jeszcze %lld osób jest na tak"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ i jeszcze %lld osoby są na tak"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%@ and %lld others have been": {
       "extractionState": "manual",
       "localizations": {
@@ -3273,35 +3148,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ zapisuje: %@"
-          }
-        }
-      }
-    },
-    "%@ loved it": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A %@ le encantó"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ amou"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ adorou"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ jest na tak"
           }
         }
       }
@@ -23190,35 +23036,6 @@
         }
       }
     },
-    "A friend loved it": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A alguien de tus amigos le encantó"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um amigo amou"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alguém dos teus amigos adorou"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Znajomi to uwielbiają"
-          }
-        }
-      }
-    },
     "A friend saved you a seat": {
       "extractionState": "manual",
       "localizations": {
@@ -38468,35 +38285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Danie"
-          }
-        }
-      }
-    },
-    "Dishoom\nPrufrock Coffee – get the flat white\nAttaboy, Lower East Side\n…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dishoom\nPrufrock Coffee: pide el flat white\nAttaboy, Lower East Side\n…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dishoom\nPrufrock Coffee – peça o flat white\nAttaboy, Lower East Side\n…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dishoom\nPrufrock Coffee – pedir o flat white\nAttaboy, Lower East Side\n…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dishoom\nPrufrock Coffee – koniecznie flat white\nAttaboy, Lower East Side\n…"
           }
         }
       }
@@ -87786,35 +87574,6 @@
         }
       }
     },
-    "You: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tú: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você: %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu: %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ty: %@"
-          }
-        }
-      }
-    },
     "You: %@ · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -99558,35 +99317,6 @@
         }
       }
     },
-    "Your own number": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu propio número"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu próprio número"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu próprio número"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Własna liczba"
-          }
-        }
-      }
-    },
     "Anything from 1 to 366.": {
       "extractionState": "manual",
       "localizations": {
@@ -108599,6 +108329,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoje zdjęcia i filmy przechowujemy bezpiecznie, nigdy ich nie sprzedajemy ani nie używamy w reklamach i możesz je usunąć w każdej chwili."
+          }
+        }
+      }
+    },
+    "Or your own number": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tu propio número"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou o seu próprio número"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou o teu próprio número"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albo własna liczba"
+          }
+        }
+      }
+    },
+    "Undo the last pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer la última elección"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfazer a última escolha"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anular a última escolha"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cofnij ostatni wybór"
+          }
+        }
+      }
+    },
+    "%lld more with Pro": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld más con Pro"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais %lld com o Pro"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais %lld com o Pro"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z Pro o %lld więcej"
+          }
+        }
+      }
+    },
+    "Dishoom\nPrufrock Coffee, get the flat white\nAttaboy, Lower East Side": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dishoom\nPrufrock Coffee: pide el flat white\nAttaboy, Lower East Side"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dishoom\nPrufrock Coffee, peça o flat white\nAttaboy, Lower East Side"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dishoom\nPrufrock Coffee, pedir o flat white\nAttaboy, Lower East Side"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dishoom\nPrufrock Coffee, koniecznie flat white\nAttaboy, Lower East Side"
           }
         }
       }

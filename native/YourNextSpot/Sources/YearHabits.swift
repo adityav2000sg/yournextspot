@@ -72,22 +72,7 @@ struct YearHabitsRow: View {
     @ObservedObject private var pro = Pro.shared
     var body: some View {
         ZoomLink(value: Route.yearHabits) {
-            VStack(spacing: 0) {
-                Hairline()
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Year on year").typo(.section).foregroundStyle(Ember.ink)
-                        Text("What changed in how you eat and drink").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 8)
-                    if !pro.active { ProPill() }
-                    EmberChevron()
-                }
-                .padding(.vertical, 16)
-                Hairline()
-            }
-            .contentShape(Rectangle())
+            PlainRowLabel(title: String(localized: "Year on year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.active)
         }
         .buttonStyle(.row)
     }
@@ -112,8 +97,6 @@ struct YearHabitsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 48) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("\(String(year)) against \(last)").typo(.title).foregroundStyle(Ember.ink)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     if running {
                         Text("Both up to \(Date.now.formatted(.dateTime.day().month(.wide))), so it's fair.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -129,7 +112,11 @@ struct YearHabitsView: View {
             .readableColumn()
         }
         .background(Theme.ground)
+        .navigationTitle("\(String(year)) against \(last)")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .solidTopEdge()
         .task(id: key) {
             // Early January, or a gap: open on a year that has something in it.
             let ys = HabitCompare.years(store.visits)
@@ -160,22 +147,32 @@ struct YearHabitsView: View {
 
     // MARK: The headline numbers
 
+    /// Every number at one size on one line: the biggest at which the longest of them still fits.
     private func facts(_ d: HabitCompare) -> some View {
-        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-        return row {
-            fact(String(localized: "Visits"), "\(d.now.visits)", "\(d.before.visits)")
-            fact(String(localized: "New spots"), "\(d.now.newSpots)", "\(d.before.newSpots)")
+        ViewThatFits(in: .horizontal) {
+            row(d, .large, stacked: false)
+            row(d, .title, stacked: false)
+            row(d, .section, stacked: false)
+            row(d, .large, stacked: true)
+        }
+    }
+    private func row(_ d: HabitCompare, _ step: TypoStep, stacked: Bool) -> some View {
+        let box = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return box {
+            fact(String(localized: "Visits"), "\(d.now.visits)", "\(d.before.visits)", step)
+            fact(String(localized: "New spots"), "\(d.now.newSpots)", "\(d.before.newSpots)", step)
             if pro.active, let sym = d.symbol {
-                fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), Money.format(sym, d.before.spend))
+                fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), Money.format(sym, d.before.spend), step)
             }
         }
     }
-    private func fact(_ title: String, _ now: String, _ before: String) -> some View {
+    private func fact(_ title: String, _ now: String, _ before: String, _ step: TypoStep) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
-            Text(now).typo(.large).foregroundStyle(Ember.ember).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
-            Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
+            Text(now).typo(step).foregroundStyle(Ember.ember).contentTransition(.numericText())
+            Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2)
         }
+        .fixedSize()
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }

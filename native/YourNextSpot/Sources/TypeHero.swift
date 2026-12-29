@@ -181,20 +181,12 @@ extension TypeHero where Accessory == EmptyView {
     }
 }
 
-/// "What makes you one >": a glass capsule over the art.
+/// "What makes you one >": the same link as every other, under the type's line.
 struct WhatMakesYouButton: View {
     var body: some View {
-        ZoomLink(value: Route.typePage) {
-            HStack(spacing: 8) {
-                Text("What makes you one")
-                Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
-            }
-            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-            .padding(.horizontal, 16).frame(height: 40)
-            .glass(Capsule())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityHint("Opens your eating type")
+        ZoomLink(value: Route.typePage) { LinkLabel(title: String(localized: "What makes you one")) }
+            .buttonStyle(.textLink)
+            .accessibilityHint("Opens your eating type")
     }
 }
 
@@ -253,14 +245,14 @@ struct TypePageView: View {
                         yourCard(a)
                         allTypes(a)
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, Theme.margin)
                 }
                 .padding(.bottom, 48)
             }
         }
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 240 } action: { _, past in
-            withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+            pastHero = past
         }
         .background(Theme.ground)
         .toolbar(.hidden, for: .tabBar)
@@ -270,7 +262,7 @@ struct TypePageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
-        .solidTopEdge()
+        .solidTopEdge(pastHero)
         .navigationDestination(item: $openList) { GuideBookView(book: $0) }
         .task {
             await types.load()
@@ -282,16 +274,19 @@ struct TypePageView: View {
 
     /// One card, read top to bottom: how much, what kind, then when and where. Every part has the same padding.
     private func why(_ a: ArchetypeStore.Archetype) -> some View {
-        let accent = TypeColours.accent(a.key, a.card, scheme)
         let areas = store.stamps.count, mixed = Facts.mix(store.visits)
         let rows: [(String, String)] = [(String(localized: "Usually out"), Facts.peak(store.visits)?.label ?? ""), (String(localized: "Go-to"), store.goTo?.name ?? ""),
                                         (String(localized: "Your usual"), a.usual ?? "")].filter { !$0.1.isEmpty }
         return section(takesAn(name(a)) ? Text("Why you're an \(name(a))") : Text("Why you're a \(name(a))")) {
             panel {
-                HStack(alignment: .top, spacing: 12) {
-                    stat(store.spotCount, String(localized: "Spots"), accent)
-                    stat(store.cityCount, String(localized: "Cities"), accent)
-                    if areas > 0 { stat(areas, String(localized: "Areas"), accent) }
+                HStack(spacing: 0) {
+                    stat(store.spotCount, countLabel(String(localized: "\(store.spotCount) spots")))
+                    Divider().frame(height: 34)
+                    stat(store.cityCount, countLabel(String(localized: "\(store.cityCount) cities")))
+                    if areas > 0 {
+                        Divider().frame(height: 34)
+                        stat(areas, countLabel(String(localized: "\(areas) areas")))
+                    }
                 }
                 .padding(.vertical, 16)
                 if !store.visits.isEmpty {
@@ -335,13 +330,13 @@ struct TypePageView: View {
 
     private var line: some View { Rectangle().fill(Ember.line).frame(height: 1) }
 
-    private func stat(_ n: Int, _ label: String, _ accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(n)").typo(.title).monospacedDigit().foregroundStyle(accent)
-                .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+    /// As on a friend's page: the number over its word, in the middle of its third.
+    private func stat(_ n: Int, _ label: String) -> some View {
+        VStack(spacing: 4) {
+            Text(n.formatted()).typo(.section).foregroundStyle(Ember.ink)
+            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
@@ -406,7 +401,7 @@ struct TypePageView: View {
                     } label: {
                         HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(c.title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                Text(c.title.unbroken).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                                 if !c.fact.isEmpty { Text(c.fact).font(.system(.subheadline)).foregroundStyle(Ember.ink) }
                                 if !c.quip.isEmpty { Text(c.quip).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                             }
@@ -492,7 +487,7 @@ struct TypePageView: View {
                     LazyHStack(spacing: 12) {
                         ForEach(CardFinish.typeKeys, id: \.self) { k in typeCard(k, mine: k == a.key).id(k) }
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, Theme.margin)
                     .padding(.vertical, 8)
                 }
                 .padding(.horizontal, -24)

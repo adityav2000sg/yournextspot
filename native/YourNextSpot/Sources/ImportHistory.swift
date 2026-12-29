@@ -773,26 +773,28 @@ struct ImportHistoryView: View {
                             .scrollContentBackground(.hidden)
                             .font(Typo.body)
                         if text.isEmpty {
-                            Text("Dishoom\nPrufrock Coffee – get the flat white\nAttaboy, Lower East Side\n…")
+                            Text("Dishoom\nPrufrock Coffee, get the flat white\nAttaboy, Lower East Side")
                                 .font(Typo.body).foregroundStyle(Ember.ink2).padding(.top, 8).padding(.leading, 4).allowsHitTesting(false)
+                        }
+                    }
+                    // Room under the words for Paste, in the corner of the box it fills.
+                    .padding(.bottom, 48)
+                    .overlay(alignment: .bottom) {
+                        HStack {
+                            if openingLinks {
+                                ProgressView().controlSize(.mini)
+                                Text("Opening Apple Maps links").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            } else if !text.isEmpty {
+                                let n = parsed.count
+                                Text("\(n) places").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            }
+                            Spacer()
+                            PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
+                                .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Ember.ink)
                         }
                     }
                     .padding(12)
                     .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                    HStack {
-                        PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
-                            .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Ember.ember)
-                        Spacer()
-                        if openingLinks {
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.mini)
-                                Text("Opening Apple Maps links").font(Typo.caption).foregroundStyle(Ember.ink2)
-                            }
-                        } else if !text.isEmpty {
-                            let n = parsed.count
-                            Text("\(n) places").font(Typo.caption).foregroundStyle(Ember.ink2)
-                        }
-                    }
                     PrimaryButton(title: String(localized: "Find these places"), icon: "sparkle.magnifyingglass") {
                         typing = false
                         start(parsed)
@@ -806,23 +808,16 @@ struct ImportHistoryView: View {
                 sourceRows
                 if let fileNote { Text(fileNote).font(Typo.caption).foregroundStyle(Theme.primaryText) }
 
-                DisclosureGroup {
-                    Text("Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here.")
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).padding(.top, 8)
-                } label: {
-                    Text("How do I get my Google Maps lists?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+                VStack(spacing: 0) {
+                    help(String(localized: "How do I get my Google Maps lists?"), $googleHelp,
+                         String(localized: "Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here."))
+                    if !startWithBeli { Hairline(); beliHowTo }
+                    Hairline()
+                    help(String(localized: "How do I bring my Apple Maps places?"), $appleHelp,
+                         String(localized: "Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot."))
                 }
-                .tint(Theme.primaryText)
-
-                if !startWithBeli { beliHowTo }
-
-                DisclosureGroup {
-                    Text("Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot.")
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).padding(.top, 8)
-                } label: {
-                    Text("How do I bring my Apple Maps places?").font(Typo.caption).foregroundStyle(Theme.primaryText)
-                }
-                .tint(Theme.primaryText)
+                .padding(.horizontal, 16)
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
 
                 Label("Everything is read and matched on your phone. Nothing is uploaded.", systemImage: "lock.fill")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -887,14 +882,22 @@ struct ImportHistoryView: View {
         .disabled(reading)
     }
 
-    private var beliHowTo: some View {
-        DisclosureGroup(isExpanded: $beliHelp) {
-            Text("In Beli, open your Profile, then Been. Take screenshots as you scroll to the bottom, then pick them all with From Beli above. Do the same for Want to try.\n\nYour scores become verdicts (9 and up is Obsessed, 8s are Would go back, 7s Solid), and your Beli order becomes your starting ranking. You can change any of it after.\n\nGot a CSV with name and score columns? Pick it with A spreadsheet.")
-                .font(Typo.caption).foregroundStyle(Ember.ink2).padding(.top, 8)
+    @State private var googleHelp = false
+    @State private var appleHelp = false
+    /// A quiet row that opens to its answer.
+    private func help(_ title: String, _ open: Binding<Bool>, _ words: String) -> some View {
+        DisclosureGroup(isExpanded: open) {
+            Text(words).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true).padding(.bottom, 16)
         } label: {
-            Text("How do I bring my Beli list?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+            Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(minHeight: 52)
         }
-        .tint(Theme.primaryText)
+        .tint(Ember.ink3)
+    }
+
+    private var beliHowTo: some View {
+        help(String(localized: "How do I bring my Beli list?"), $beliHelp,
+             String(localized: "In Beli, open your Profile, then Been. Take screenshots as you scroll to the bottom, then pick them all with From Beli above. Do the same for Want to try.\n\nYour scores become verdicts (9 and up is Obsessed, 8s are Would go back, 7s Solid), and your Beli order becomes your starting ranking. You can change any of it after.\n\nGot a CSV with name and score columns? Pick it with A spreadsheet."))
         .onAppear { if startWithBeli { beliHelp = true } }
     }
 

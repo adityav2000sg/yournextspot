@@ -447,7 +447,7 @@ struct EmberCrave: View {
                             }
                         }
                         Spacer(minLength: 8)
-                        Text("\(x.count)×").typo(.group).foregroundStyle(Ember.link).monospacedDigit()
+                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.link).monospacedDigit() }
                     }
                     .padding(.vertical, 12)
                 }
@@ -505,7 +505,7 @@ struct EmberCities: View {
                 }
             }
             ZoomLink(value: Route.coverage) {
-                HStack(spacing: 4) { Text("By country, and by kind"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
+                LinkLabel(title: String(localized: "By country, and by kind"))
             }
             .buttonStyle(.textLink)
         }
@@ -570,8 +570,9 @@ struct EmberAreas: View {
                     .buttonStyle(.pressable)
                 }
             }
-            if stamps.count > 6 {
-                TextLink(title: String(localized: "All \(stamps.count) areas")) { showAll = true }
+            // Every one of them is already above unless there are more than eighteen.
+            if ranked.count > 18 {
+                TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }
             }
         }
         .sheet(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }

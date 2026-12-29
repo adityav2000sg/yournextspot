@@ -16,6 +16,11 @@ struct ExploreVouch: Hashable {
     var friends: [Friend] = []
     var source: String? = nil
     var url: String? = nil
+    /// The verdict behind it, when it's someone's: its symbol goes beside the words.
+    var rating: Rating? = nil
+
+    /// "Mei, obsessed": who, then their verdict. One form wherever a person vouches.
+    static func says(_ who: String, _ r: Rating) -> String { "\(who), \(r.word.lowercased())" }
 
     var strength: Double {
         switch kind {
@@ -526,7 +531,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
                 if v.kind == .friend, let i = s.vouches.firstIndex(where: { $0.kind == .friend }) {
                     let names = Set(s.vouches[i].friends.map(\.id))
                     s.vouches[i].friends += v.friends.filter { !names.contains($0.id) }
-                    s.vouches[i].line = Self.friendLine(s.vouches[i].friends)
+                    // Together they say what all of them would: the lower of the two.
+                    let both = [s.vouches[i].rating, v.rating].compactMap { $0 }.min { $0.rawValue < $1.rawValue } ?? .goBack
+                    if s.vouches[i].friends.count > 1 { s.vouches[i].rating = both }
+                    s.vouches[i].line = Self.friendLine(s.vouches[i].friends, s.vouches[i].rating ?? both)
                 } else if !s.vouches.contains(where: { $0.kind == v.kind }) {
                     s.vouches.append(v)
                 }
@@ -547,20 +555,21 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         for v in store.visits where latest[v.place.id] == nil { latest[v.place.id] = v }
         for v in latest.values where within(v.place) && suits(v.place) {
             let loved = v.rating.rawValue >= Rating.goBack.rawValue
-            add(v.place, vouch: loved ? ExploreVouch(kind: .mine, line: String(localized: "You: \(v.rating.word)")) : nil, mine: v.rating)
+            add(v.place, vouch: loved ? ExploreVouch(kind: .mine, line: ExploreVouch.says(String(localized: "You"), v.rating), rating: v.rating) : nil, mine: v.rating)
         }
         for p in store.wantToGo where within(p) && suits(p) {
             add(p, vouch: ExploreVouch(kind: .hitList, line: String(localized: "On your hit list")))
         }
         // Friends: their latest from the feed, and every favourite of theirs in this city from the server.
         for fv in store.friendVisits where fv.rating.rawValue >= Rating.goBack.rawValue && within(fv.place) && suits(fv.place) {
-            add(fv.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([fv.friend]), friends: [fv.friend]))
+            add(fv.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([fv.friend], fv.rating), friends: [fv.friend], rating: fv.rating))
         }
         for cp in lastFriends {
             let p = cp.place.place
             guard p.lat != 0, within(p), suits(p) else { continue }
             let fs = cp.friends.map(\.friend)
-            add(p, vouch: ExploreVouch(kind: .friend, line: Self.friendLine(fs), friends: fs))
+            let best = Rating(rawValue: cp.best) ?? .goBack
+            add(p, vouch: ExploreVouch(kind: .friend, line: Self.friendLine(fs, best), friends: fs, rating: best))
         }
         // Guides: the city's best lists, matched to this area.
         if text == nil {
@@ -572,13 +581,13 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         if !withFriends.isEmpty {
             for f in withFriends {
                 for v in FriendProfiles.shared.summary(f, store: store).visits where v.rating.rawValue >= Rating.goBack.rawValue && within(v.place) && suits(v.place) {
-                    add(v.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([f]), friends: [f]))
+                    add(v.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([f], v.rating), friends: [f], rating: v.rating))
                 }
             }
             for (n, t) in lastTogether.enumerated() where within(t.place) && suits(t.place) {
                 let ids = Set(t.loved.map(\.id))
                 let fans = withFriends.filter { ids.contains($0.id) }
-                add(t.place, vouch: fans.isEmpty ? nil : ExploreVouch(kind: .friend, line: Self.friendLine(fans), friends: fans))
+                add(t.place, vouch: fans.isEmpty ? nil : ExploreVouch(kind: .friend, line: Self.friendLine(fans, .goBack), friends: fans, rating: .goBack))
                 let id = key(for: t.place) ?? t.place.id
                 byID[id]?.group += max(0.5, 3 - 0.4 * Double(n))
                 if !t.why.isEmpty { byID[id]?.vouches.append(ExploreVouch(kind: .taste, line: t.why)) }
@@ -612,9 +621,9 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         spots = sorted(order.compactMap { byID[$0] })
     }
 
-    static func friendLine(_ fs: [Friend]) -> String {
-        guard let first = fs.first?.name.split(separator: " ").first.map(String.init) else { return String(localized: "A friend loved it") }
-        return fs.count == 1 ? String(localized: "\(first) loved it") : String(localized: "\(first) and \(fs.count - 1) more loved it")
+    static func friendLine(_ fs: [Friend], _ r: Rating) -> String {
+        guard let first = fs.first?.name.split(separator: " ").first.map(String.init) else { return ExploreVouch.says(String(localized: "A friend"), r) }
+        return ExploreVouch.says(fs.count == 1 ? first : String(localized: "\(first) and \(fs.count - 1) more"), r)
     }
 
     private static func vouch(_ v: SmartPicks.Vouch) -> ExploreVouch? {
@@ -732,7 +741,8 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
             var v = s
             if n < 2 || h % 4 == 0 {
                 let fs = h % 3 == 0 ? Array(friends.prefix(2)) : [friends[h % friends.count]]
-                v.vouches = [ExploreVouch(kind: .friend, line: Self.friendLine(fs), friends: fs)]
+                let r: Rating = h % 2 == 0 ? .obsessed : .goBack
+                v.vouches = [ExploreVouch(kind: .friend, line: Self.friendLine(fs, r), friends: fs, rating: r)]
             } else if n == 2 || h % 5 == 1 {
                 v.vouches = [ExploreVouch(kind: .guide, line: "On \(city)'s best \(kind == .coffee ? "coffee" : kind == .bar ? "bar" : "restaurant") lists", source: "Chili guides")]
             }
@@ -846,6 +856,8 @@ struct ExploreView: View {
             pro.usedPick(top.place)
         }
         .onChange(of: m.framing) { _, _ in frame() }
+        // The spots are in: close enough to tell them apart, not all of them under one dot.
+        .onChange(of: m.loading) { _, on in if !on, !moved { frame() } }
         .onChange(of: m.query) { _, _ in if !finder.query.isEmpty { finder.query = "" } }
         .onChange(of: tapped) { _, f in
             guard let f else { return }
@@ -885,7 +897,11 @@ struct ExploreView: View {
     private func frame() {
         programmatic = true
         moved = false
-        let span = m.radius * 2.4
+        // As far out as nine in ten of them, never wider than what was asked for.
+        let here = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)
+        let far = m.loading ? [] : shownSpots.map { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) }.sorted()
+        let reach = far.count < 3 ? m.radius : min(m.radius, max(200, far[min(far.count - 1, far.count * 9 / 10)]))
+        let span = reach * 2.4
         withAnimation(.easeOut(duration: 0.4)) {
             camera = .region(MKCoordinateRegion(center: m.center, latitudinalMeters: span, longitudinalMeters: span))
         }
@@ -896,6 +912,7 @@ struct ExploreView: View {
     private var bar: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
+                if !typing { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() } }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
                     TextField("Search an area or a spot", text: $m.query)
@@ -917,8 +934,6 @@ struct ExploreView: View {
                 .quiet(Capsule())
                 if typing {
                     Button("Cancel") { taps += 1; m.query = ""; typing = false }.buttonStyle(.textLink)
-                } else {
-                    CloseButton { leave() }
                 }
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -1265,7 +1280,8 @@ struct ExploreView: View {
                             FriendPickFace(friend: f, on: m.withFriends.contains { $0.id == f.id }, size: 46) { taps += 1; m.toggle(f) }
                         }
                     }
-                    .padding(.horizontal, Theme.margin)
+                    // The faces sit in the middle of wider columns: drawn in by that much, so the first starts on the margin.
+                    .padding(.leading, Theme.margin - 6).padding(.trailing, Theme.margin)   // design-ok: as above
                 }
                 .padding(.horizontal, -Theme.margin)
             }
@@ -1334,11 +1350,11 @@ struct ExploreTopPick: View {
                 Text("Top pick").kicker()
                 Spacer(minLength: 8)
                 Button { turns += 1; onAnother() } label: {
-                    Image(systemName: "arrow.clockwise").scaledFont(16, .bold, cap: 1.3).foregroundStyle(.white)
+                    Image(systemName: "arrow.clockwise").scaledFont(16, .bold, cap: 1.3).foregroundStyle(Ember.ink)
                         .rotationEffect(.degrees(Double(turns) * 360))
                         .animation(.spring(response: 0.55, dampingFraction: 0.7), value: turns)
-                        .frame(width: 40, height: 40)
-                        .emberFill(Circle())
+                        .frame(width: 44, height: 44)
+                        .quiet(Circle())
                         .opacity(working ? 0.5 : 1)
                 }
                 .buttonStyle(.circle)
@@ -1362,7 +1378,7 @@ struct ExploreTopPick: View {
             .accessibilityHint("Opens the spot's page")
             ForEach(spot.vouches.sorted { $0.strength > $1.strength }, id: \.self) { v in vouchLine(v) }
             if let mine = spot.mine, !spot.vouches.contains(where: { $0.kind == .mine }) {
-                Label("You: \(mine.word)", systemImage: mine.symbol).font(Typo.caption.weight(.semibold)).foregroundStyle(mine.emberText)
+                Label(ExploreVouch.says(String(localized: "You"), mine), systemImage: mine.symbol).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             HStack(spacing: 12) {
                 EmberButton(title: String(localized: "Go"), icon: "arrow.triangle.turn.up.right.diamond.fill", height: 46) {
@@ -1403,7 +1419,10 @@ struct ExploreTopPick: View {
                 Image(systemName: v.icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 26)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(v.line).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(v.line).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                    if !v.friends.isEmpty, let r = v.rating { Image(systemName: r.symbol).scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true) }
+                }
                 if let u = v.url.flatMap(URL.init(string:)) {
                     Button { taps += 1; article = WebPage(url: u) } label: {
                         HStack(spacing: 4) {
@@ -1467,7 +1486,7 @@ struct ExploreRow: View {
                         }
                         ForEach(spot.vouches.sorted { $0.strength > $1.strength }, id: \.self) { v in badge(v) }
                         if let mine = spot.mine, !spot.vouches.contains(where: { $0.kind == .mine }) {
-                            Label("You: \(mine.word)", systemImage: mine.symbol).font(Typo.caption.weight(.semibold)).foregroundStyle(mine.emberText)
+                            Label(ExploreVouch.says(String(localized: "You"), mine), systemImage: mine.symbol).font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                     }
                     Spacer(minLength: 0)
@@ -1507,12 +1526,13 @@ struct ExploreRow: View {
                     }
                 }
             } else {
-                Image(systemName: v.icon).font(.system(.caption2, weight: .bold))
+                Image(systemName: v.rating?.symbol ?? v.icon).font(.system(.caption2, weight: .bold))
             }
             Text(v.line).lineLimit(2)
+            if !v.friends.isEmpty, let r = v.rating { Image(systemName: r.symbol).font(.system(.caption2, weight: .bold)).accessibilityHidden(true) }
         }
-        .font(Typo.caption.weight(.semibold))
-        .foregroundStyle(Ember.kicker)
+        .font(Typo.caption)
+        .foregroundStyle(Ember.ink2)
     }
 }
 

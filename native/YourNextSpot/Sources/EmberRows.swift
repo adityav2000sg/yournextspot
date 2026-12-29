@@ -37,6 +37,8 @@ extension EmberRowLabel where Trailing == EmberChevron {
 struct PlainRowLabel: View {
     let title: String
     var subtitle: String? = nil
+    /// Part of Pro, and you haven't got it.
+    var pro = false
     var body: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
@@ -45,6 +47,7 @@ struct PlainRowLabel: View {
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            if pro { ProPill() }
             EmberChevron()
         }
         .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())

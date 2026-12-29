@@ -127,14 +127,9 @@ struct EmberBestDishes: View {
             }
             if dishes.count > Self.shown {
                 NavigationLink { AllBestDishesView(dishes: dishes) } label: {
-                    HStack(spacing: 8) {
-                        Text("See all \(dishes.count)")
-                        EmberChevron()
-                    }
-                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .frame(minHeight: 44)
+                    LinkLabel(title: String(localized: "See all \(dishes.count)"))
                 }
-                .buttonStyle(.row)
+                .buttonStyle(.textLink)
                 .padding(.top, 4)
             }
         }

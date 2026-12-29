@@ -66,9 +66,9 @@ struct PassportView: View {
                     } else {
                         EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 32)
                         if WrappedData.season && recapReady {
-                            HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(32)
+                            HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(Self.section)
                         } else if WrappedData.teaser {
-                            HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(32)
+                            HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(Self.section)
                         }
                         if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
                         Group {
@@ -87,12 +87,21 @@ struct PassportView: View {
                         .id(filter?.rawValue ?? "all")
                         // About all of you, not one kind of spot: shown on Everything only.
                         if filter == nil {
-                            if YearVideo.available(store: store) { YearVideoRow().padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
-                            #if !APPCLIP
-                            YearHabitsRow().padding(.horizontal, Theme.margin).gapAbove(Self.section)
-                            #endif
+                            // Two ways to look back, one under the other: a line between them and none round them.
+                            VStack(spacing: 0) {
+                                if YearVideo.available(store: store) {
+                                    YearVideoRow()
+                                    #if !APPCLIP
+                                    Hairline()
+                                    #endif
+                                }
+                                #if !APPCLIP
+                                YearHabitsRow()
+                                #endif
+                            }
+                            .padding(.horizontal, Theme.margin).gapAbove(Self.section)
                         }
                     }
                 }
@@ -174,7 +183,7 @@ struct PassportView: View {
         .padding(.horizontal, Theme.margin)
     }
 
-    static let section: CGFloat = 56
+    static let section: CGFloat = 48
     @State private var shareImage: Image?
     @EnvironmentObject var session: Session
 

@@ -21,6 +21,14 @@ struct AppIconPicker: View {
     @State private var looking: Choice?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+        if lockedCount > 0 {
+            HStack(spacing: 8) {
+                Text("\(lockedCount) more with Pro").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                ProPill()
+            }
+            .accessibilityElement(children: .combine)
+        }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 14, alignment: .top)], spacing: 16) {
             ForEach(Self.choices) { c in
                 Button { pick(c) } label: {
@@ -33,7 +41,6 @@ struct AppIconPicker: View {
                             }
                         Text(c.name).font(.system(.caption, weight: current == c.id ? .semibold : .regular))
                             .foregroundStyle(current == c.id ? Ember.ink : Ember.ink2)
-                        if locked(c) { ProPill() }
                     }
                 }
                 .buttonStyle(.pressable)
@@ -41,13 +48,16 @@ struct AppIconPicker: View {
                 .accessibilityAddTraits(current == c.id ? .isSelected : [])
             }
         }
-        .padding(.vertical, 8)
+        }
+        .padding(.vertical, 12)
         .sensoryFeedback(.selection, trigger: current)
         .sheet(item: $looking) { c in IconLook(choice: c) { pick(c) } }
     }
 
     /// The default is free. One you already had on before Pro stays yours for as long as you keep it.
     private func locked(_ c: Choice) -> Bool { c.id != nil && !pro.active && c.id != current }
+
+    private var lockedCount: Int { Self.choices.count { locked($0) } }
 
     private func pick(_ c: Choice) {
         if locked(c) { looking = c; return }

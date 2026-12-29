@@ -79,7 +79,7 @@ final class ArchetypeStore: ObservableObject {
         }
         static func also(_ creds: [Cred]?, max: Int) -> String? {
             let titles = clean(creds).prefix(max).map(\.title)
-            return titles.isEmpty ? nil : String(localized: "Also: \(titles.joined(separator: ", ")).")
+            return titles.isEmpty ? nil : String(localized: "Also: \(titles.joined(separator: ", ").unbroken).")
         }
 
         /// Demo creds, matching the demo lists in GuideProgress (Singapore's demo, or the worldwide one).

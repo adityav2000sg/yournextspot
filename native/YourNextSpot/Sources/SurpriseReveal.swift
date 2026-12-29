@@ -75,7 +75,7 @@ enum TotalSurprise {
         for c in cityFavourites where c.city == store.city.id {
             for p in c.places where p.place.place.lat != 0 {
                 for f in p.friends.map(\.friend) where !store.friendVisits.contains(where: { $0.friend.id == f.id && $0.place.id == p.place.place.id }) {
-                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: String(localized: "\(f.name) loved it")))
+                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: ExploreVouch.says(f.name, Rating(rawValue: p.best) ?? .goBack)))
                 }
             }
         }
@@ -748,6 +748,14 @@ private struct ResultCard: View {
     private var place: Place { pick.place }
     private static let cream = Ember.cream
     private static let card = Ember.nightCard
+    @State private var room: CGFloat = 0
+    @State private var bar: CGFloat = 0
+    @State private var words: CGFloat = 0
+    /// The picture takes the room that's left, so the card ends just above the buttons; the words come first when it's tight.
+    private var photo: CGFloat {
+        guard room > 0, words > 0 else { return UIScreen.main.bounds.height < 700 ? 280 : 420 }
+        return max(200, room - bar - 68 - 24 - 40 - words)
+    }
 
     private var icon: String {
         switch votes.map(\.kind).min(by: { $0.rawValue < $1.rawValue }) {
@@ -765,7 +773,7 @@ private struct ResultCard: View {
                 Button(action: onOpen) {
                     SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine)
                         // A small iPhone: the reason and what follows it stay above the buttons.
-                        .frame(height: UIScreen.main.bounds.height < 700 ? 280 : 420)
+                        .frame(height: photo)
                         .frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                     .contentShape(Rectangle())
@@ -773,6 +781,7 @@ private struct ResultCard: View {
                 .buttonStyle(HeavyPressStyle(shrink: false))
                 .accessibilityHint("Opens the full page")
 
+                VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.emberHi)
                     Text(pick.reason).font(Typo.body).foregroundStyle(Self.cream)
@@ -784,17 +793,21 @@ private struct ResultCard: View {
                     Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 12)
                 }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
             }
             .padding(16)
             .padding(.bottom, 8)
             .background(Self.card, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.ember.opacity(0.22), lineWidth: 1))
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 48)
-            .padding(.bottom, 16)
+            // The X, then 16; and 24 above the buttons.
+            .padding(.top, 68).padding(.bottom, 24)   // design-ok: 8 and 44 of the X, and 16
         }
         .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom) { actions }
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+        .safeAreaInset(edge: .bottom) { actions.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bar = $0 } }
     }
 
     private var actions: some View {

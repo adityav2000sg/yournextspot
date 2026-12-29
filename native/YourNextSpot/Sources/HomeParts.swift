@@ -807,7 +807,7 @@ struct BestOfCard: View {
                     if store.spotCount > top.count {
                         // Every spot, not just the top three: the full list, sortable and searchable.
                         NavigationLink(value: Route.ranking(current)) {
-                            HStack(spacing: 4) { Text("Full ranking"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
+                            LinkLabel(title: String(localized: "Full ranking")).padding(.vertical, -12)
                         }
                         .buttonStyle(.textLink)
                     }

@@ -160,7 +160,7 @@ struct MoneyEntryCard: View {
                     }
                     Spacer(minLength: 8)
                     NavigationLink { MoneyView() } label: {
-                        HStack(spacing: 4) { Text("Money"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
+                        LinkLabel(title: String(localized: "Money"))
                     }
                     .buttonStyle(.textLink)
                 }

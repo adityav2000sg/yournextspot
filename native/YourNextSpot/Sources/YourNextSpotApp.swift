@@ -44,7 +44,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
                 .tint(Theme.primaryText)
-                .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
+                .modifier(AppLook(chosen: appearance == 1 ? .light : appearance == 2 ? .dark : nil))
         }
     }
 }

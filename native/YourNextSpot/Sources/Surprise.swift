@@ -83,7 +83,7 @@ enum Surprise {
             }
         }
         for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue && !store.visited(v.place) {
-            others.append((v.place, SmartPicks.Vouch(kind: "friend", line: "\(v.friend.name): \(v.rating.word)"), String(localized: "\(v.friend.name) would go back")))
+            others.append((v.place, SmartPicks.Vouch(kind: "friend", line: ExploreVouch.says(v.friend.name, v.rating)), String(localized: "\(v.friend.name) would go back")))
         }
         for f in TalkedAbout.shared.places(in: store.city) where !store.visited(f.place) {
             let why = f.item.why ?? String(localized: "People in \(store.city.name) are talking about it")

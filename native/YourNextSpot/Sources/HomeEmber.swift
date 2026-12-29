@@ -200,6 +200,8 @@ struct ListDeck: View {
                     }
                 }
                 .frame(width: 136, height: 150)
+                // The list says its own name first: read out, the places on its cover came before it.
+                .accessibilityHidden(true)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                 .shadow(color: Ember.shadow.opacity(0.16), radius: 12, y: 6)

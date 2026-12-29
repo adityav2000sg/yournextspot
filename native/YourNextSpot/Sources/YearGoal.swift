@@ -297,7 +297,6 @@ struct YearGoalView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 16) {
                     if let goal {
-                        Text(goalName(goal, year)).kicker()
                         Text("\(spots.count) of \(goal)").typo(.hero).monospacedDigit().foregroundStyle(Ember.ember)
                             .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
                         GoalBar(count: spots.count, goal: goal, height: 10)
@@ -425,7 +424,7 @@ struct YearGoalSheet: View {
                         choice(52, String(localized: "52, one a week"))
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField("Your own number", text: $typed)
+                        TextField("Or your own number", text: $typed)
                             .keyboardType(.numberPad).font(.system(.body, weight: .semibold)).focused($typing)
                             .padding(.horizontal, 16).frame(minHeight: 52)
                             .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))

@@ -426,12 +426,12 @@ struct StoryShareSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Share your card").typo(.section).foregroundStyle(Ember.ink)
-                Spacer()
-                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 32) { dismiss() }
+            ZStack {
+                Text("Share your card").font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20).padding(.top, 12)
+            .frame(minHeight: 44)
+            .padding(.horizontal, Theme.margin).padding(.top, 12)
             if let data {
                 let kinds = data.kinds
                 TabView(selection: $page) {
@@ -452,13 +452,16 @@ struct StoryShareSheet: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .sensoryFeedback(.selection, trigger: page)
-                HStack(spacing: 7) {
-                    ForEach(kinds) { k in
-                        Circle().fill(k == page ? Ember.ink : Ember.ink3).frame(width: 7, height: 7)
+                // One card needs no dots, and its own title says what it is.
+                if kinds.count > 1 {
+                    HStack(spacing: 8) {
+                        ForEach(kinds) { k in
+                            Circle().fill(k == page ? Ember.ink : Ember.ink3).frame(width: 7, height: 7)
+                        }
                     }
+                    .accessibilityHidden(true)
+                    Text(page.name).font(Typo.headline).foregroundStyle(Ember.ink2).padding(.top, 8)
                 }
-                .accessibilityHidden(true)
-                Text(page.name).font(Typo.headline).foregroundStyle(Ember.ink2).padding(.top, 8)
                 Button {
                     // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
                     if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {

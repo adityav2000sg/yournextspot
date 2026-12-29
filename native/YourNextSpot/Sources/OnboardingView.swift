@@ -387,6 +387,7 @@ private struct HookStep: View {
         // The hook is a poster: night in both modes, like the share cards (and the status bar with it).
         .sameInBothModes()
         .preferredColorScheme(.dark)
+        .preference(key: PosterUp.self, value: true)
         // The link that opened Chili can land just after this screen does.
         .onReceive(NotificationCenter.default.publisher(for: InviteWaiting.changed).receive(on: RunLoop.main)) { _ in
             if invite != InviteWaiting.ask { withAnimation(.easeOut(duration: 0.4)) { invite = InviteWaiting.ask } }

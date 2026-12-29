@@ -114,6 +114,8 @@ struct WrappedSlide: Identifiable {
     let id: Int
     let backdrop: AnyView
     let content: AnyView
+    /// A photo slide: its words sit at the bottom, clear of the top row by themselves.
+    var full = false
 }
 
 /// A soft ember light behind a slide. Breathes slowly unless Reduce Motion is on.
@@ -128,7 +130,8 @@ private struct HTGlow: View {
         RadialGradient(stops: [.init(color: color.opacity(strength), location: 0), .init(color: color.opacity(strength * 0.32), location: 0.45),
                                .init(color: color.opacity(0), location: 1)],
                        center: at, startRadius: 0, endRadius: radius)
-            .scaleEffect(breathe ? 1.07 : 0.97, anchor: at)
+            // Never smaller than the screen: that left a strip down each side.
+            .scaleEffect(breathe ? 1.1 : 1, anchor: at)
             .onAppear {
                 guard !still else { return }
                 withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) { breathe = true }
@@ -206,7 +209,9 @@ struct WrappedView: View {
                 .transition(.opacity)
             slide.content
                 .foregroundStyle(HT.cream)
-                .padding(.horizontal, 26)
+                .padding(.horizontal, Theme.margin)
+                // Centred in the room under the top row, not behind it.
+                .padding(.top, slide.full ? 0 : 72)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .id(slide.id)
                 .transition(.opacity)
@@ -243,7 +248,7 @@ struct WrappedView: View {
                 }
                 .foregroundStyle(HT.cream)
             }
-            .padding(.horizontal, 16).padding(.top, 8)
+            .padding(.horizontal, Theme.margin).padding(.top, 8)
         }
         .animation(.spring(duration: 0.45, bounce: 0.15), value: index)
         .sensoryFeedback(.impact(weight: .light), trigger: index)
@@ -288,8 +293,8 @@ struct WrappedView: View {
 
     private func makeSlides() -> [WrappedSlide] {
         var out: [WrappedSlide] = []
-        func add<B: View, V: View>(@ViewBuilder _ backdrop: () -> B, @ViewBuilder _ v: () -> V) {
-            out.append(WrappedSlide(id: out.count, backdrop: AnyView(backdrop()), content: AnyView(v())))
+        func add<B: View, V: View>(full: Bool = false, @ViewBuilder _ backdrop: () -> B, @ViewBuilder _ v: () -> V) {
+            out.append(WrappedSlide(id: out.count, backdrop: AnyView(backdrop().frame(maxWidth: .infinity, maxHeight: .infinity)), content: AnyView(v()), full: full))
         }
 
         // 1. The year, rising out of the glow.
@@ -308,7 +313,7 @@ struct WrappedView: View {
                 Text("in restaurants, cafés and bars.").font(Typo.fixedDisplay(30)).tracking(-0.9)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Tap through. No skipping the good bits.").font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 16)
-                Spacer(); Spacer()
+                Spacer()
             }
         }
 
@@ -326,7 +331,7 @@ struct WrappedView: View {
                     Text("\(d.firstTimers) of them brand new to you. Adventurous.").font(Typo.body).foregroundStyle(HT.cream2)
                 }
                 HTSplit(split: d.split).padding(.top, 28)
-                Spacer(); Spacer()
+                Spacer()
             }
         }
 
@@ -345,14 +350,14 @@ struct WrappedView: View {
                     Text(c.count >= 5 ? "\(c.count) times. At this point it's a personality trait." : "\(c.count) times. A pattern is forming.")
                         .font(Typo.fixedDisplay(24)).tracking(-0.6).foregroundStyle(HT.cream.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(); Spacer()
+                    Spacer()
                 }
             }
         }
 
         // 4. Your number one: its photo, full bleed, and a hot 1.
         if let n1 = d.number1 {
-            add({
+            add(full: true, {
                 GeometryReader { g in
                     // The picture ends where the words begin: they need 480pt with a two-line name.
                     let art = max(200, min(g.size.height * 0.64, g.size.height - 480))
@@ -360,7 +365,8 @@ struct WrappedView: View {
                         PlaceThumb(place: n1.place, size: CGSize(width: 900, height: 1000), corner: 0, hero: true)
                             .frame(width: g.size.width, height: art).clipped()
                             .overlay(LinearGradient(stops: [.init(color: HT.char.opacity(0.6), location: 0), .init(color: HT.char.opacity(0), location: 0.24),
-                                                            .init(color: HT.char.opacity(0), location: 0.7), .init(color: HT.char, location: 1)],
+                                                            .init(color: HT.char.opacity(0), location: 0.36), .init(color: HT.char.opacity(0.18), location: 0.55),
+                                                            .init(color: HT.char.opacity(0.55), location: 0.75), .init(color: HT.char.opacity(0.88), location: 0.9), .init(color: HT.char, location: 1)],
                                                     startPoint: .top, endPoint: .bottom))
                         HTGlow(at: .bottom, radius: 420, strength: 0.55)
                     }
@@ -394,7 +400,7 @@ struct WrappedView: View {
                     Text(d.cities.count == 1 ? "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
                         .font(Typo.fixedDisplay(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                     HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
-                    Spacer(); Spacer()
+                    Spacer()
                 }
             }
         }
@@ -425,7 +431,7 @@ struct WrappedView: View {
                                 .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 8)
                         }
                     }
-                    Spacer(); Spacer()
+                    Spacer()
                 }
             }
         }
@@ -452,7 +458,7 @@ struct WrappedView: View {
                     }
                     .padding(.top, 22)
                 }
-                Spacer(); Spacer()
+                Spacer()
             }
         }
 
@@ -639,8 +645,8 @@ struct WrappedSummaryCard: View {
 
     /// One line under a ranked name: the facts that fit, then the verdict in the kicker colour.
     private func posterFacts(_ facts: [String], _ t: (place: Place, visits: Int, rating: Rating)) -> some View {
-        let meta = facts.filter { !$0.isEmpty }.joined(separator: " · ")
-        return (Text(meta.isEmpty ? "" : meta + " · ").foregroundStyle(HT.cream2)
+        let meta = facts.filter { !$0.isEmpty }.joined(separator: ", ")
+        return (Text(meta.isEmpty ? "" : meta + ", ").foregroundStyle(HT.cream2)
                 + Text(t.visits > 1 ? String(localized: "\(t.rating.word), \(t.visits) visits") : t.rating.word).foregroundStyle(HT.kicker))
             .font(.system(size: 14, weight: .medium)).lineLimit(1).fixedSize()
     }
@@ -682,12 +688,11 @@ struct WrappedSummaryCard: View {
                 }
             }
             Spacer(minLength: 18)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(d.spots)").font(heading(28)).foregroundStyle(Ember.hotNight)
                 Text(countWord(d.spots, String(localized: "\(d.spots) spots"))).font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 if !d.cities.isEmpty {
-                    Text("·").foregroundStyle(HT.cream2)
-                    Text("\(d.cities.count)").font(heading(28)).foregroundStyle(Ember.hotNight)
+                    Text("\(d.cities.count)").font(heading(28)).foregroundStyle(Ember.hotNight).padding(.leading, 12)
                     Text(countWord(d.cities.count, String(localized: "\(d.cities.count) cities"))).font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 }
             }

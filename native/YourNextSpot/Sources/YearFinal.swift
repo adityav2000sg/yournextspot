@@ -73,13 +73,11 @@ struct YearFinalView: View {
             }
             .background(Theme.ground)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if kind != nil, !history.isEmpty {
-                        Button { back() } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Back")
-                    }
-                }
+                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                    if kind != nil, !history.isEmpty {
+                        Button { back() } label: { Image(systemName: "arrow.uturn.backward") }.tint(Ember.ink).accessibilityLabel("Undo the last pick")
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -103,7 +101,6 @@ struct YearFinalView: View {
 
     @ViewBuilder private func question(_ e: Experience) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: "\(e.name), #\(run.picks.count + 1)").kicker().contentTransition(.numericText())
             title(String(localized: "Which one wins?"))
             Text("Your best from each country, head to head.").font(Typo.body).foregroundStyle(Ember.ink2)
         }

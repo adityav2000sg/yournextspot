@@ -397,6 +397,8 @@ struct City: Identifiable, Hashable {
 
 extension String {
     func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
+    /// Hyphenated words stay whole at the end of a line: "Amuse-bouche", never "Amuse-" and "bouche".
+    var unbroken: String { replacingOccurrences(of: "-", with: "\u{2060}-\u{2060}") }
 }
 
 extension Place {

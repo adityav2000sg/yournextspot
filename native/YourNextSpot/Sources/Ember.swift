@@ -348,12 +348,21 @@ struct TextLink: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                Text(title).multilineTextAlignment(.center)
-                if chevron { Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
-            }
+            if chevron { LinkLabel(title: title) } else { Text(title).multilineTextAlignment(.center) }
         }
         .buttonStyle(.textLink)
+    }
+}
+
+/// The words of a link and its chevron: the same size and the same gap wherever one leads somewhere.
+struct LinkLabel: View {
+    let title: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title).multilineTextAlignment(.leading)
+            Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44).contentShape(Rectangle())
     }
 }
 
@@ -605,8 +614,9 @@ extension View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
     }
     /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
-    @ViewBuilder func solidTopEdge() -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { self }
+    /// `on` false: no edge at all, for a page whose art runs up behind the bar until it's scrolled.
+    @ViewBuilder func solidTopEdge(_ on: Bool = true) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top).scrollEdgeEffectHidden(!on, for: .top) } else { self }
     }
 }
 

@@ -458,7 +458,6 @@ struct YearVideoRow: View {
     @State private var making = false
     var body: some View {
         VStack(spacing: 0) {
-            Hairline()
             Button { making = true } label: { PlainRowLabel(title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories")) }
                 .buttonStyle(.row)
         }

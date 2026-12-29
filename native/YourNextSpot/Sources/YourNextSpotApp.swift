@@ -782,7 +782,8 @@ struct TopBar: View {
     @EnvironmentObject var session: Session
     let title: String
     var subtitle: String? = nil
-    var cityMenu = false
+    /// Home with nothing logged yet: finds out where you are, for what it shows below.
+    var locates = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
     @Environment(\.scenePhase) private var phase
@@ -795,26 +796,14 @@ struct TopBar: View {
                 HStack(spacing: 8) {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
-                if cityMenu {
-                    // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
-                    HStack(spacing: 8) {
-                        // Only beside a real city, in the mark Home wears once you have spots.
-                        if title != String(localized: "Your spots") {
-                            Image(systemName: "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
-                                .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
-                        }
-                        Text(title).typo(.large).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .task { await locate() }
-                    .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
-                } else {
-                    Text(title).typo(.large)
-                }
+                Text(title).typo(.large).foregroundStyle(.primary)
             }
             Spacer()
             IconCircle(icon: "magnifyingglass", label: String(localized: "Search and add"), size: 44) { showSearch = true }
             ProfileCircle(showProfile: $showProfile)
         }
+        .task { if locates { await locate() } }
+        .onChange(of: phase) { _, p in if locates, p == .active { Task { await locate() } } }
     }
 }
 

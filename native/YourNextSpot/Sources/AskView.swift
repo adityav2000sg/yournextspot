@@ -23,6 +23,7 @@ struct AskView: View {
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var trips = TripPlans.shared
     @ObservedObject private var built = BuiltTrips.shared
+    @ObservedObject private var router = AppRouter.shared
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var textSize
     @FocusState private var writing: Bool
@@ -71,6 +72,10 @@ struct AskView: View {
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
         .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
         .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
+        // What's new, "Plan a food trip".
+        .onChange(of: router.openTrips, initial: true) { _, open in
+            if open { planning = nil; path = NavigationPath(); path.append(Route.trips); router.openTrips = false }
+        }
         .onChange(of: phase) { _, p in
             if p == .background { left = .now }
             // The same visit for as long as ProNudge says so.
@@ -109,6 +114,7 @@ struct AskView: View {
                                 ScrollView { words }.scrollBounceBehavior(.basedOnSize)
                             }
                         }
+                        comingTrip
                         followUps
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
@@ -357,10 +363,43 @@ struct AskView: View {
         }
     }
 
+    /// At rest with nothing typed: the one moment trips are offered.
+    private var offersTrips: Bool { if case .resting = talk.stage { !writing && text.isEmpty } else { false } }
+    /// The next trip Chili built, until the day it ends.
+    private var nextTrip: BuiltTrip? {
+        let today = TripDay(.now, .current)
+        return built.all.filter { $0.last >= today }.min { $0.first < $1.first }
+    }
+
+    @ViewBuilder private var comingTrip: some View {
+        if offersTrips, let t = nextTrip {
+            Button { path.append(Route.built(t.id)) } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(t.title).font(Typo.headline).foregroundStyle(Ember.ink)
+                        Text("\(t.first.short) – \(t.last.short)").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true)
+                }
+                .padding(.vertical, 12).contentShape(Rectangle())
+            }
+            .buttonStyle(RowStyle()).accessibilityIdentifier("ask.trip")
+            .padding(.horizontal, Theme.margin)
+            .transition(.opacity)
+        }
+    }
+
     @ViewBuilder private var followUps: some View {
-        if !more.isEmpty {
+        if !more.isEmpty || offersTrips {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 24) {
+                    // Not a question: it opens the page where you say where and when, and where your trips are kept.
+                    if offersTrips {
+                        Button { path.append(Route.trips) } label: { Text("Plan a food trip").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink).fixedSize().frame(minHeight: 44) }
+                            .buttonStyle(.pressable).accessibilityIdentifier("ask.trips")
+                    }
                     ForEach(Array(more.enumerated()), id: \.element) { i, q in
                         Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
                             .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")

@@ -129,6 +129,11 @@ final class TripUITests: XCTestCase {
         let f = app.descendants(matching: .any)["tripSentence"].firstMatch
         XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap(); f.typeText("Rome in March"); app.buttons["Plan my trip"].tap()
         XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came")
+        // And it waits in Ask, one tap from its days.
+        app.terminate(); app.launchArguments = app.launchArguments.filter { $0 != "-openTrips" } + ["-tab", "ask", "-askYes"]; app.launch()
+        let next = app.descendants(matching: .any)["ask.trip"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 40), "The trip isn't in Ask"); sleep(2); shot("t23 in ask"); next.tap()
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10)); shot("t23 opened from ask")
     }
 
     // MARK: Steps

@@ -161,13 +161,8 @@ struct HomeHero: View {
                 }
             }
 
-            // Room between the three rows, so they read as a place, a search and a filter, not one stack of pills.
-            VStack(spacing: Self.short ? 12 : 16) {
-                HStack(spacing: 12) {
-                    NavigationLink(value: Route.trips) { CityLabel(opens: true) }.buttonStyle(.pressable).accessibilityHint("Plan a trip")
-                    Spacer(minLength: 0)
-                    ProfileCircle(showProfile: $showProfile)
-                }
+            // No city name up here: the map opens on where you are, and the full map says what it's showing as you zoom.
+            VStack(spacing: 12) {
                 HStack(spacing: 12) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {
@@ -183,6 +178,7 @@ struct HomeHero: View {
                     .buttonStyle(.pressable)
                     .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
                     .accessibilityLabel("Search and add")
+                    ProfileCircle(showProfile: $showProfile)
                 }
                 // All of them in view if there's any way to: tighter first, and only then something to swipe.
                 ViewThatFits(in: .horizontal) {
@@ -240,7 +236,7 @@ enum PinFrame {
     }
     /// The part of Home's map with nothing over it.
     static func home(_ size: CGSize, top: CGFloat) -> CGRect {
-        let over: CGFloat = HomeHero.short ? 236 : 252
+        let over: CGFloat = HomeHero.short ? 180 : 188
         return CGRect(x: 48, y: top + over, width: max(80, size.width - 96), height: max(80, HomeHero.height - top - over - 56))
     }
 

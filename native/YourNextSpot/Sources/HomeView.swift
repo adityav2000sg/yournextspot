@@ -116,7 +116,7 @@ struct HomeView: View {
                 // A section with nothing to show leaves no gap (TidyStack).
                 TidyStack {
                     if empty {
-                        TopBar(title: where_.city?.label ?? (store.city.id.isEmpty ? String(localized: "Your spots") : store.city.name), subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                        TopBar(title: String(localized: "Your spots"), subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), locates: true, showSearch: $showSearch, showProfile: $showProfile)
                             .padding(.horizontal, Theme.margin)
                             .padding(.top, top + 8)
                         // A newer Chili on the App Store.
@@ -255,9 +255,6 @@ struct HomeView: View {
             .sheet(isPresented: $showImport) { ImportHistoryView() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }
             .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
-            #if !APPCLIP
-            .onChange(of: router.openTrips, initial: true) { _, open in if open { path = [.trips]; router.openTrips = false } }
-            #endif
         }
     }
 }
@@ -630,6 +627,10 @@ struct FullMapView: View {
     var opening: MKCoordinateRegion? = nil
     /// Map points per point on screen, as the map last came to rest: how close together pins are.
     @State private var scale: Double = 0
+    /// World, a country, a city, a neighbourhood: named as you zoom.
+    @StateObject private var named = MapName()
+    /// Until the map has settled once.
+    private var title: String { named.name ?? (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : store.city.name) }
 
     private func recompute() {
         var seen = Set<String>()
@@ -702,9 +703,11 @@ struct FullMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                Text(store.cities.count > 1 ? String(localized: "Your spots") : store.city.name)
-                    .typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(title)
+                    .typo(.group).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                    .contentTransition(.opacity).animation(Weight.fade, value: title)
                     .padding(.horizontal, 48)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("map.name")
                 HStack {
                     Button { taps += 1; dismiss() } label: {
                         Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
@@ -780,12 +783,13 @@ struct FullMapView: View {
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
         }
-        // Apple's own map, light by day and dark at night, the same as Home's. Up close, its food and drink spots show
+        // Apple's own map, light by day and dark at night, the same as Home's, and a globe once you're far enough out. Up close, its food and drink spots show
         // too, and tapping one brings up its card.
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(filter) : .excludingAll))
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(filter) : .excludingAll))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             close = MapSpots.close(ctx.region)
+            named.rest(ctx.region)
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }

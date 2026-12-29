@@ -46,8 +46,8 @@ enum NewsFeature: String, CaseIterable {
     @MainActor func open() {
         switch self {
         case .card: AppRouter.shared.tab = "passport"
-        // Home, then the page where you say where you're going.
-        case .trip: AppRouter.shared.tab = "home"; AppRouter.shared.openTrips = true
+        // Ask, then the page where you say where you're going.
+        case .trip: AppRouter.shared.tab = "ask"; AppRouter.shared.openTrips = true
         // The city they know best, open to edit. Too few favourites yet: Passport, and what it takes.
         case .guide:
             AppRouter.shared.tab = "passport"

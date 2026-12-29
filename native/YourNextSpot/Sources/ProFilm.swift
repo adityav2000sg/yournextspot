@@ -352,6 +352,7 @@ struct ProFilmTile: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .contentShape(Rectangle())
+        .sameInBothModes()   // dark art, so its words stay cream on a light page
         .accessibilityElement(children: .combine)
     }
 }

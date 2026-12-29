@@ -42,7 +42,7 @@ struct CityPicker: View {
     private var mine: [HereCity] {
         let store = Store.shared
         return store.cities.prefix(8).compactMap { c in
-            guard c.name != where_.city?.name, c.name != "Elsewhere" else { return nil }
+            guard !c.id.isEmpty, c.name != where_.city?.name, c.name != "Elsewhere" else { return nil }
             let country = (store.visits.map(\.place) + store.wantToGo).first { $0.cityKey == c.id && !$0.country.isEmpty }?.country ?? ""
             return HereCity(name: c.name, country: country, lat: c.lat, lng: c.lng)
         }

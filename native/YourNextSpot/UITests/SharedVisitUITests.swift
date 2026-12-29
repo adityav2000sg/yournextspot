@@ -121,6 +121,18 @@ final class SharedVisitUITests: XCTestCase {
                       || app.staticTexts["3"].firstMatch.exists, "Passport doesn't count 3")
     }
 
+    /// As 1.3.5 saved it: typed by first name and tagged, on one visit. The place's page names him once.
+    func testTypedAndTaggedIsNamedOnce() {
+        log(ana, Self.cafe, with: ["Ben", ben.name], tag: [ben])
+        open(as: ana, "-visits")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+        let came = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'With, '"))
+        find(came.firstMatch)
+        XCTAssertEqual(Set(came.allElementsBoundByIndex.map(\.label)), ["With, " + ben.name])
+        shot("named once on the place's page")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {
@@ -225,6 +237,7 @@ final class SharedVisitUITests: XCTestCase {
         until("the link made") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
         app.buttons["Save changes"].tapWhenReady()
         until("Zed on the visit") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
+        until("the bill") { self.outings(self.ana).first?["bill"] is [String: Any] }   // Zed's link was there before the save
         XCTAssertEqual(savedShares(ana).reduce(0, +), 81, accuracy: 0.001)
         openVisit(as: ana, "Tanjong Beans")
         find(app.staticTexts["Not in your friends yet"])
@@ -292,16 +305,22 @@ final class SharedVisitUITests: XCTestCase {
         log(ana, Self.cafe, with: [ben.name], tag: [ben])
         editBill(as: ana, "Tanjong Beans")
         addToSplit("Zed")
-        reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
         let message = app.staticTexts["Invite copied. Paste it in WhatsApp or a text."]
-        XCTAssertFalse(message.exists)
-        app.buttons["Copy link"].tapWhenReady()
-        XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
-        // Straight away: it's only up for three and a half seconds.
-        app.buttons["By %"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(message.exists, "Gone already, so this didn't check a tap with a message up")
-        shot("a message over the form")
-        XCTAssertTrue(app.staticTexts["Add what the table paid to split it by %."].firstMatch.waitForExistence(timeout: 5), "The form took no taps with a message up")
+        // It's only up for three and a half seconds, and on a slow Mac a tap can take longer than that. A tap that came too
+        // late proves nothing, so it's copied again; one that came in time has to work.
+        var inTime = false
+        for (way, says) in [("By %", "Add what the table paid to split it by %."), ("By amount", "Add what the table paid to split it by amount."),
+                            ("By %", "Add what the table paid to split it by %.")] where !inTime {
+            reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
+            XCTAssertFalse(message.exists)
+            app.buttons["Copy link"].tapWhenReady()
+            XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
+            app.buttons[way].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            inTime = message.exists
+            if inTime { shot("a message over the form") }
+            XCTAssertTrue(app.staticTexts[says].firstMatch.waitForExistence(timeout: 5), "The form took no taps")
+        }
+        XCTAssertTrue(inTime, "Gone before every tap, so this didn't check a tap with a message up")
         XCTAssertTrue(message.waitForNonExistence(timeout: 10), "The message never left")
         sleep(1)
         app.buttons["Cancel"].firstMatch.tapWhenReady()
@@ -344,6 +363,8 @@ final class SharedVisitUITests: XCTestCase {
                           "NOT CHECKED: this server doesn't hold verdicts back yet (no people[].rated on an invite)")
         open(as: ben)
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        sleep(1)
+        XCTAssertTrue(app.buttons["I was there"].firstMatch.isHittable && app.buttons["Wasn't me"].firstMatch.isHittable, "The answers are below the edge")
         neverSays("Never again", "on the question")
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         XCTAssertTrue(app.staticTexts["Ana's rating is in. Add yours to see it."].waitForExistence(timeout: 8))
@@ -441,12 +462,16 @@ final class SharedVisitUITests: XCTestCase {
         safari.open(page)
         let pick = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Obsessed'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 20), "No verdicts on the page")
-        pick.tap()
+        // A Safari opened for the first time can swallow a tap while it settles, so each one is made until it has landed.
+        let see = safari.webViews.buttons["See what Ana said"].firstMatch
+        XCTAssertTrue(see.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !see.isEnabled { pick.tap(); sleep(2) }
+        XCTAssertTrue(see.isEnabled, "Picking a verdict didn't light the button up")
         // Picked isn't sent: that takes the button, which shows Ana's too.
         XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.count ?? 0, 0, "Sent before they said so")
-        let see = safari.webViews.buttons["See what Ana said"].firstMatch
         if !see.isHittable { safari.swipeUp() }
         see.tapWhenReady()
+        if !see.waitForNonExistence(timeout: 10), see.isEnabled { see.tap() }
         // The five to pick from are gone, so these words are hers.
         XCTAssertTrue(see.waitForNonExistence(timeout: 10), "The page didn't take it")
         XCTAssertTrue(safari.webViews.staticTexts["Never again"].firstMatch.waitForExistence(timeout: 5), "Ana's rating never came")
@@ -845,9 +870,9 @@ final class SharedVisitUITests: XCTestCase {
     /// From every visit to this one's page.
     private func toVisit(_ name: String, moment: String?) {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
-        // The place's page, then the visit's card on it.
+        // The place's page, then the visit's card on it. Its day is "29 Dec" or "Dec 29", as the phone's region writes it.
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* [0-9]+ [A-Z][a-z]+, .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

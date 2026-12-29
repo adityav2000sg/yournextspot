@@ -26,6 +26,7 @@ private struct LateSpinner: View {
 struct TripMakeView: View {
     let order: TripOrder
     @ObservedObject private var pro = Pro.shared
+    @EnvironmentObject private var session: Session
     @State private var offering = false
     @Environment(\.dismiss) private var dismiss
     @StateObject private var maker = TripMaker()
@@ -34,7 +35,13 @@ struct TripMakeView: View {
     @State private var asking = false
     var body: some View {
         ZStack {
-            if maker.step == .building || maker.step == .done || (maker.step == .reading && maker.early) {
+            if maker.needsAccount {
+                ScrollView {
+                    ask(String(localized: "Sign in first."), String(localized: "Picks come from your friends and everyone on Chili.")) { SignInButtons() }
+                        .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn()
+                }
+                .transition(.opacity)
+            } else if maker.step == .building || maker.step == .done || (maker.step == .reading && maker.early) {
                 TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
             } else {
                 ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
@@ -42,6 +49,7 @@ struct TripMakeView: View {
             }
         }
         .animation(Weight.fade, value: maker.step)
+        .animation(Weight.fade, value: maker.needsAccount)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // The days never run under the back button.
@@ -50,6 +58,7 @@ struct TripMakeView: View {
         .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .onChange(of: pro.active) { _, on in if on { Task { await maker.carryOn() } } }
+        .onChange(of: session.user?.id) { _, id in if id != nil { maker.signedIn() } }
         .onChange(of: maker.step) { _, s in
             asking = s == .calendar
             if case .nights(let d) = s { picked = Set(d) }
@@ -220,7 +229,7 @@ private struct TripCalendarSheet: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    Text("Chili looks for flights, hotels and tables you've already booked. It stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
+                    Text("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 8) {
@@ -314,7 +323,7 @@ struct TripBuildView: View {
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if let c = scene.at {
                 Text(c.name).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 0 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)

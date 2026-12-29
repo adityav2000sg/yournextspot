@@ -87,6 +87,8 @@ struct OnboardingView: View {
             if step == .save { signedIn() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
+        // Where a law asks for it: after the opening, before there's an account.
+        .asksAge(step != .welcome)
         .onAppear(perform: resume)
         .onChange(of: step) { keep() }
         .onChange(of: places) {
@@ -1088,7 +1090,7 @@ struct NudgeAsk: View {
                     .buttonStyle(.pressable)
                     Button { buzz(); withAnimation(Weight.fade) { dismissed = true } } label: {
                         Image(systemName: "xmark").font(.system(.footnote, weight: .bold)).foregroundStyle(Ember.ink2)
-                            .accessibilityHidden(true)   // or iOS finds a picture called "Close" filling the button, and not the button
+                            .accessibilityHidden(true)   // or it's a second item, "Close", inside the button
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

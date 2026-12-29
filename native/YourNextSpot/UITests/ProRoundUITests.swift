@@ -73,8 +73,9 @@ final class ProRoundUITests: XCTestCase {
     @MainActor func testFreeWeekAlerts() async throws {
         home("-picks", "3", "-proAlerts")
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        // Answered on an earlier try: iOS doesn't ask twice.
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        // iOS's question can take a while on a slow Mac. Answered on an earlier try, it doesn't come at all.
+        let end = Date.now + 90
+        while Date.now < end, !line.exists || line.label == "asking" { if allow.exists { allow.tap() }; sleep(1) }
         XCTAssertTrue(alerts("Alerts before there's a free week") { $0 == "none" }.isEmpty)
 
         app.buttons["Surprise"].tap()

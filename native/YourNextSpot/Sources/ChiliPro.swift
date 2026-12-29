@@ -201,7 +201,10 @@ final class Pro: ObservableObject {
                 continue
             }
             let free = sub.introductoryOffer?.paymentMode == .freeTrial
-            let eligible = free ? await sub.isEligibleForIntroOffer : false
+            var eligible = free ? await sub.isEligibleForIntroOffer : false
+            #if DEBUG
+            if Launch.has("-noTrial") { eligible = false }
+            #endif
             out.append(Plan(id: id, price: p.displayPrice, aMonth: id == Self.yearlyID ? (p.price / 12).formatted(p.priceFormatStyle) : nil,
                             saves: id == Self.yearlyID ? monthly.flatMap { Self.saving(year: p.price, month: $0.price) } : nil, trial: eligible, product: p))
             groupID = sub.subscriptionGroupID
@@ -333,9 +336,10 @@ final class Pro: ObservableObject {
         let before = telling, sold = best
         telling = Task {
             await before?.value
-            await remind()
             if let sold { await sendPurchase(sold) }
             await sendFinish()
+            // Last: iOS can be slow to answer about alerts, and the account mustn't wait on that to hear of a purchase.
+            await remind()
         }
     }
 
@@ -402,11 +406,12 @@ final class Pro: ObservableObject {
 #if DEBUG && !APPCLIP
 /// `-proAlerts`: asks to be allowed alerts, then keeps the free week's waiting ones on screen as a line the UI tests can read.
 struct ProAlertsLine: View {
-    @State private var line = "reading"
+    @State private var line = "asking"
     var body: some View {
         Text(verbatim: line).font(.caption2).lineLimit(1).allowsHitTesting(false).accessibilityIdentifier("pro.alerts")
             .task {
                 _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                line = "reading"
                 while !Task.isCancelled {
                     let now = await Pro.waitingAlerts().joined(separator: "\n"), allowed = await Pro.canRemind()
                     line = !allowed ? "not allowed" : now.isEmpty ? "none" : now

@@ -11,6 +11,9 @@ struct ProPromo: Equatable {
     /// Whose card metal it's in, and which part of that card fills the screen: how wide it's drawn, and its top left corner.
     let card: String, wide: CGFloat, corner: UnitPoint
     let big: String, size: CGFloat, then: String?, line: String
+    /// How many lines the big words may take, so a long word shrinks to fit instead of breaking in two ("Toky" and "o").
+    /// The long sentence takes what it needs.
+    var lines: Int? { size < 80 ? nil : max(big.split(separator: "\n").count, big.contains(where: \.isWhitespace) ? 2 : 1) }
 
     @MainActor static var all: [ProPromo] {
         [.init(card: "street", wide: 2.31, corner: .init(x: 0.233, y: 0.095), big: String(localized: "One\ndinner."), size: 112,
@@ -70,7 +73,7 @@ struct ProPromoView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(tight: promo.big, -0.045 * promo.size * u).font(Typo.fixedDisplay(promo.size * u))
                             .modifier(SetClose(size: promo.size * u))
-                            .minimumScaleFactor(0.4).foregroundStyle(metal).fixedSize(horizontal: false, vertical: promo.size < 80)
+                            .lineLimit(promo.lines).minimumScaleFactor(0.4).foregroundStyle(metal).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {
                             Text(tight: then, -1.3 * u).font(Typo.fixedDisplay(42 * u)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 10 * u)

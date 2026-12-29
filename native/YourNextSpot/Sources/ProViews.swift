@@ -246,7 +246,7 @@ struct ChiliProView: View {
                         Text(s).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Ember.wine).padding(.horizontal, 12).padding(.vertical, 4).background(Ember.cream, in: Capsule())
                     }
                 }
-                Text(tight: p.price, -2).font((short ? TypoStep.large : .hero).font).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 4)
+                Text(tight: p.price, -1.2).font((short ? TypoStep.large : .hero).font).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 4)
                 if !note.isEmpty { Text(note).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.9)).padding(.top, 4).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.horizontal, 20).padding(.vertical, short ? 12 : 16)
@@ -509,6 +509,12 @@ struct ProProfileRow: View {
         .task {
             // Once You has finished opening: a screen asked for while it's still sliding up never shows.
             try? await Task.sleep(for: .seconds(1.5))
+            // A slow Mac can take longer than that.
+            let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
+            for _ in 0..<40 {
+                if let you = window?.rootViewController?.presentedViewController, !you.isBeingPresented, you.transitionCoordinator == nil { break }
+                try? await Task.sleep(for: .seconds(0.25))
+            }
             if Launch.once("-paywall") || Launch.once("-proWelcome") { offering = true }
             if Launch.once("-finishPicker") { picking = true }
         }

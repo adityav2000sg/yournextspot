@@ -234,11 +234,21 @@ extension Outing {
         }
     }
 
+    /// A friend's own list of who came, once each: "Ben" typed beside "Ben Tan" is Ben Tan.
+    static func once(_ names: [String]) -> [String] {
+        var out: [String] = []
+        for n in names where !out.contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) {
+            if !n.contains(" "), names.filter({ $0.contains(" ") && PastVisits.sameName(n, $0) }).count == 1 { continue }
+            out.append(n)
+        }
+        return out
+    }
+
     /// Asked before deleting your visit to a shared one: yours goes, theirs stay.
     @MainActor static func deleteQuestion(_ v: Visit) -> String {
         guard v.outingId != nil else { return String(localized: "Delete this visit and its photos?") }
         let joined = OutingStore.shared.byId[v.outingId ?? ""]?.people.filter(\.joined).map(\.first) ?? []
-        let others = joined.isEmpty ? v.with : joined
+        let others = joined.isEmpty ? Store.shared.companyNames(v) : joined
         if others.isEmpty { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
         return others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
             : String(localized: "Delete your visit? \(list(others)) keep theirs.")
@@ -513,7 +523,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : .fraction(saidYes || current?.accepted == true ? 0.9 : 0.68)])
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
@@ -610,6 +620,13 @@ struct OutingInviteSheet: View {
 }
 
 struct OutingRef: Identifiable, Equatable { let id: String }
+
+/// Tall enough for "Were you there?" and both its answers without scrolling, on the smallest iPhone too.
+private struct AskHeight: CustomPresentationDetent {
+    static func height(in context: Context) -> CGFloat? {
+        min(context.maxDetentValue, max(context.maxDetentValue * 0.68, context.dynamicTypeSize > .large ? 640 : 590))
+    }
+}
 
 /// One person's verdict on a shared visit.
 struct TableTake: Identifiable {

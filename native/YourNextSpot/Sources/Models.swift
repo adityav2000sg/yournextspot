@@ -1834,7 +1834,7 @@ final class Store: ObservableObject {
             var merged: [Visit] = [], have = Set<String>()
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
                 var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
-                v.videoFiles = videoIndex[o.clientKey] ?? []
+                v.videoFiles = videoIndex[o.clientKey] ?? PhotoIndex.clips(for: o.clientKey)
                 if let l = localIndex[o.clientKey] {
                     v.withIds = l.withIds; v.bill = l.bill
                     v.loggedAt = l.loggedAt ?? v.loggedAt
@@ -2229,26 +2229,34 @@ struct LogResult {
     var compared = false
 }
 
-/// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.
+/// Which photo and video files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.
 enum PhotoIndex {
-    private static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("photo-index.json")
+    private struct Index {
+        let name: String
+        var cache: [String: [String]]? = nil
+        private var file: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(name) }
+        mutating func all() -> [String: [String]] {
+            if let cache { return cache }
+            let read = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+            cache = read
+            return read
+        }
+        mutating func save(_ visits: [Visit], _ files: (Visit) -> [String]) {
+            let before = all()
+            var now = before
+            for v in visits { let f = files(v); now[v.id] = f.isEmpty ? nil : f }
+            // Nothing new: no write (this runs after every change to the store).
+            if now == before { return }
+            cache = now
+            if let data = try? JSONEncoder().encode(now) { try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+        }
+        mutating func wipe() { cache = [:]; try? FileManager.default.removeItem(at: file) }
     }
-    private static var cache: [String: [String]]? = nil
-    static func files(for visitID: String) -> [String] {
-        if cache == nil { cache = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:] }
-        return cache?[visitID] ?? []
-    }
-    static func save(_ visits: [Visit]) {
-        var all = cache ?? (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
-        let before = all
-        for v in visits { all[v.id] = v.photoFiles.isEmpty ? nil : v.photoFiles }
-        cache = all
-        // Nothing new: no write (this runs after every change to the store).
-        if all == before { return }
-        if let data = try? JSONEncoder().encode(all) { try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
-    }
-    static func wipe() { cache = [:]; try? FileManager.default.removeItem(at: file) }
+    private static var photos = Index(name: "photo-index.json"), videos = Index(name: "video-index.json")
+    static func files(for visitID: String) -> [String] { photos.all()[visitID] ?? [] }
+    static func clips(for visitID: String) -> [String] { videos.all()[visitID] ?? [] }
+    static func save(_ visits: [Visit]) { photos.save(visits, \.photoFiles); videos.save(visits, \.videoFiles) }
+    static func wipe() { photos.wipe(); videos.wipe() }
 }
 
 // MARK: - Wire formats

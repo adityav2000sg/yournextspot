@@ -48,7 +48,10 @@ final class BecauseUITests: XCTestCase {
         log()
         let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what friends think'")).firstMatch, no = app.buttons["No thanks"]
         XCTAssertTrue(ask.waitForExistence(timeout: 15), "No ask for alerts")
-        XCTAssertTrue(ask.isHittable && no.isHittable && app.buttons["Done"].isHittable)
+        // Each on its own, and with time: a slow Mac answers "can it be tapped?" late.
+        for (name, b) in [("The row", ask), ("The cross", no), ("Done", app.buttons["Done"])] {
+            XCTAssertTrue(b.wait(for: \.isHittable, toEqual: true, timeout: 20), name + " can't be tapped")
+        }
         shot("ask")
         no.tap()
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "The cross didn't put it away")

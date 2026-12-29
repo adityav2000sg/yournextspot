@@ -46,7 +46,13 @@ final class BuiltTrips: ObservableObject {
     func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; save() }
     func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; save() }
     /// Sign-out: these were the last person's.
-    func reset() { all = []; try? FileManager.default.removeItem(at: Self.file) }
+    func reset() {
+        #if DEBUG
+        // A test signs in as someone new, which would clear the made-up ones.
+        if Launch.has("-tripsMade") { return }
+        #endif
+        all = []; try? FileManager.default.removeItem(at: Self.file)
+    }
     private func save() {
         #if DEBUG
         if Launch.has("-tripsMade") { return }

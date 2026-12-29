@@ -139,22 +139,24 @@ struct NewsOpening: View {
             if !Task.isCancelled { seen(); close(nil) }
             return
         }
-        guard show.features.contains(.card), types.current == nil, !still else { return }
+        guard !typeReady else { return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await ArchetypeStore.shared.load() }
             group.addTask { try? await Task.sleep(for: .seconds(2.2)) }
             await group.next()
             group.cancelAll()
         }
+        // Both at once, so no frame is ever drawn at the time that passed while it waited.
+        clock?.resume(from: Self.lead)
         typeReady = true
     }
-    @State private var typeReady = false
+    @State private var typeReady = ArchetypeStore.shared.current != nil
 
     // MARK: The film
 
     private func film(_ s: NewsStage) -> some View {
         TimelineView(.animation(paused: done)) { tl in
-            let hold = show.features.first == .card && types.current == nil && !typeReady && !still ? Self.lead : .infinity
+            let hold = show.features.first == .card && !typeReady && !still ? Self.lead : .infinity
             let t = min(hold, clock?.time(at: tl.date) ?? 0)
             let list: Double = skipped.map { max(0, tl.date.timeIntervalSince($0)) } ?? (t - listAt)
             // Skipped: whatever was on screen goes out where it stands.
@@ -174,7 +176,6 @@ struct NewsOpening: View {
                 lobby(t)
             }
             .onChange(of: list > 1.3) { _, over in if over { done = true; seen() } }
-            .onChange(of: hold == .infinity) { _, go in if go { clock?.resume(from: Self.lead) } }
             .sensoryFeedback(trigger: landed(t)) { old, new in
                 new <= old || skipped != nil || still ? nil : new == 1 ? .impact(weight: .heavy, intensity: 0.8) : .impact(flexibility: .soft, intensity: 0.7)
             }

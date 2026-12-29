@@ -29,7 +29,9 @@ struct PlacePage: View {
     @State private var clock: TimeZone?
     @State private var scene: MKLookAroundScene?
     @State private var placeCard: MKMapItem?
-    @State private var chooseMaps = false
+    /// What was tapped for directions: the choice of maps opens beside it.
+    private enum MapsFrom { case button, map, address }
+    @State private var chooseMaps: MapsFrom?
     @State private var saved = false
     @State private var deleting: Visit?
     /// A visit's photos open full screen, swiping across all of them.
@@ -376,14 +378,17 @@ struct PlacePage: View {
         }
     }
 
+    private func mapsChoice(_ from: MapsFrom) -> MapsChoice {
+        MapsChoice(on: Binding(get: { chooseMaps == from }, set: { if !$0, chooseMaps == from { chooseMaps = nil } }),
+                   apple: { Trips.shared.start(enriched); mapsItem.openInMaps() },
+                   google: { Trips.shared.start(enriched); openGoogleMaps() })
+    }
+
     private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = true }
+            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = .button }
                 .frame(maxWidth: .infinity)
-                .confirmationDialog("Open in", isPresented: $chooseMaps) {
-                    Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
-                    Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
-                }
+                .modifier(mapsChoice(.button))
             if place.experience != .coffee {
                 RoundAction(icon: "calendar", label: String(localized: "Book")) { booking = true }
                     .frame(maxWidth: .infinity)
@@ -477,16 +482,18 @@ struct PlacePage: View {
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: String(localized: "Details"))
-            Button { chooseMaps = true } label: {
+            Button { chooseMaps = .map } label: {
                 // The map itself takes no touches, so the button needs a shape of its own.
                 smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)).contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .accessibilityElement(children: .ignore).accessibilityLabel("Directions").accessibilityAddTraits(.isButton)
+            .modifier(mapsChoice(.map))
             VStack(spacing: 0) {
                 InfoRow(icon: "mappin.and.ellipse", label: String(localized: "Address"), value: address, chevron: true) {
-                    if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }
+                    if lookupFailed { Task { await lookUp() } } else { chooseMaps = .address }
                 }
+                .modifier(mapsChoice(.address))
                 // The street, to help you find the door. Never the picture of the place.
                 if let scene {
                     LookAroundPreview(initialScene: scene, allowsNavigation: true, showsRoadLabels: true, badgePosition: .bottomTrailing)
@@ -631,6 +638,18 @@ struct PlacePage: View {
     private func openGoogleMaps() {
         let q = "\(place.name) \(item?.placemark.locality ?? place.area)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let url = URL(string: "https://www.google.com/maps/search/?api=1&query=\(q)") { UIApplication.shared.open(url) }
+    }
+}
+
+/// Apple Maps or Google Maps, asked beside what was tapped.
+private struct MapsChoice: ViewModifier {
+    @Binding var on: Bool
+    let apple: () -> Void, google: () -> Void
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Open in", isPresented: $on) {
+            Button("Apple Maps", action: apple)
+            Button("Google Maps", action: google)
+        }
     }
 }
 

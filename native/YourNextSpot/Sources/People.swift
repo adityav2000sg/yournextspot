@@ -77,7 +77,9 @@ struct WhoWasThereSheet: View {
     private var typed: String? {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return nil }
-        if let f = store.friend(named: q), selected.contains(f.name) { return nil }
+        // Already on it, or a first name two friends share: they're listed right below, whole.
+        func means(_ name: String) -> Bool { PastVisits.sameName(q, name) && q.split(separator: " ").count <= name.split(separator: " ").count }
+        if selected.contains(where: means) || (store.friend(named: q) == nil && store.friends.contains { means($0.name) }) { return nil }
         let all = store.friends.map(\.name) + past + contacts.map(\.full) + selected
         return all.contains { $0.caseInsensitiveCompare(q) == .orderedSame } ? nil : q
     }

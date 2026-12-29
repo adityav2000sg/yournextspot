@@ -71,7 +71,7 @@ struct FriendsView: View {
                                 }
                                 if !store.friendVisits.isEmpty {
                                     NavigationLink(value: FriendFeedPage()) {
-                                        PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, newest first"))
+                                        PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))
                                     }
                                     .buttonStyle(.row)
                                 }

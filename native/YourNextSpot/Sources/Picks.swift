@@ -110,7 +110,7 @@ struct MorePicksRow: View {
             VStack(spacing: 0) {
                 Hairline()
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("As many picks as you like").font(Typo.headline).foregroundStyle(Ember.ink)
                         Text("You've had your three free ones this month.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
@@ -119,7 +119,7 @@ struct MorePicksRow: View {
                     ProPill()
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true)
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 16)
                 Hairline()
             }
             .contentShape(Rectangle())

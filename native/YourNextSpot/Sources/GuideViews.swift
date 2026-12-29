@@ -17,8 +17,8 @@ struct GuideShown {
 extension GuidePlace {
     var experience: Experience { Experience(rawValue: kind) ?? .restaurant }
     var coordinate: CLLocationCoordinate2D? { lat.flatMap { a in lng.map { .init(latitude: a, longitude: $0) } } }
-    /// "Italian · Soho · $$"
-    var line: String { [cuisine.map(loc), area, price.map { String(repeating: "$", count: $0) }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ").ifEmpty(loc(experience.single)) }
+    /// "Italian, Soho, $$"
+    var line: String { [cuisine.map(loc), area, price.map { String(repeating: "$", count: $0) }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").ifEmpty(loc(experience.single)) }
     func place(city: String, country: String?) -> Place {
         Place(id: key, name: name, experience: experience, cuisine: cuisine ?? experience.single, area: area ?? "", lat: lat ?? 0, lng: lng ?? 0, city: city, country: country ?? "")
     }
@@ -53,16 +53,16 @@ struct GuideMap: View {
 struct GuidePage: View {
     let shown: GuideShown
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(shown.title).font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(shown.title).typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if let i = shown.intro, !i.isEmpty {
                     Text(i).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             }
             GuideMap(places: shown.places)
-            LazyVStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: 32) {
                 ForEach(shown.places) { p in GuideEntry(place: p, remote: shown.remote[p.key], local: shown.local[p.key]) }
             }
         }
@@ -86,9 +86,9 @@ private struct GuideEntry: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(place.name).font(Typo.display(23)).tracking(-0.6).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Text(place.name).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Text(place.line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                Text([Rating(rawValue: place.verdict)?.word, place.vibe.map(loc)].compactMap { $0 }.joined(separator: " · "))
+                Text([Rating(rawValue: place.verdict)?.word, place.vibe.map(loc)].compactMap { $0 }.joined(separator: ", "))
                     .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true)
             }
             if let o = place.order {
@@ -125,6 +125,8 @@ struct GuideEditor: View {
         return first.isEmpty ? String(localized: "Your guide to \(city)") : String(localized: "\(first)'s \(city)")
     }
     private var out: GuideStore.Out? { guides.out(city) }
+    /// The same margin as every other screen; the rows bring their own height.
+    private static let inset = EdgeInsets(top: 4, leading: Theme.margin, bottom: 4, trailing: Theme.margin)
     private var live: Bool { out?.live == true }
     /// Without Pro there's one city; this would be the second.
     private var second: Bool { !pro.active && guides.out.contains { $0.city.caseInsensitiveCompare(city) != .orderedSame } }
@@ -135,55 +137,54 @@ struct GuideEditor: View {
         NavigationStack {
             List {
                 Group {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(Self.title(session.user?.displayName, city)).font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(Self.title(session.user?.displayName, city)).typo(.title).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         TextField("Say something about it", text: $c.intro, axis: .vertical).lineLimit(1...5)
                             .font(.system(.body)).foregroundStyle(Ember.ink).accessibilityIdentifier("guideIntro")
                             .onChange(of: c.intro) { _, v in if v.count > 240 { c.intro = String(v.prefix(240)) } }
                         if let line = counted { Text(line).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     Toggle(isOn: Binding(get: { c.photos && pro.active }, set: { on in if on && !pro.active { offering = true } else { c.photos = on } })) {
                         label(String(localized: "Your photos"), waiting(all) ?? String(localized: "One from each place"))
                     }
                     Toggle(isOn: $c.notes) { label(String(localized: "Your notes"), String(localized: "What you wrote after each visit")) }
                 }
                 .tint(Ember.yes)
-                .listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
+                .listRowInsets(Self.inset).listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
+                if ready && all.isEmpty {
+                    Text("Log a place in \(city) you'd send a friend to, and it starts here.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+                        .listRowInsets(Self.inset).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
                 Section {
                     ForEach(Array(all.prefix(cut).enumerated()), id: \.element.id) { i, p in row(p, i, all) }
                         .onMove { from, to in move(all, from, to) }
                 }
-                .listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
+                .listRowInsets(Self.inset).listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
                 if cut < all.count {
                     Section {
                         Button { taps += 1; offering = true } label: {
                             HStack {
                                 Text("The other \(all.count - cut) come with Chili Pro").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link).fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 8)
-                                Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.link)
+                                EmberChevron()
                             }
                             .frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         ForEach(all.dropFirst(cut)) { p in lines(p).opacity(0.45).accessibilityHidden(true) }
                     }
-                    .listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
+                    .listRowInsets(Self.inset).listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
                 }
             }
             .listStyle(.plain).scrollContentBackground(.hidden).background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .overlay {
-                if ready && all.isEmpty {
-                    Text("Log a place in \(city) you'd send a friend to, and it starts here.").font(.system(.body)).foregroundStyle(Ember.ink2)
-                        .multilineTextAlignment(.center).padding(40)
-                }
-            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !all.isEmpty {
                     EmberButton(title: String(localized: "See what people will see")) { taps += 1; if second { offering = true } else { previewing = true } }
-                        .padding(.horizontal, Theme.margin).padding(.vertical, 10)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                         .background(Theme.ground)
                 }
             }
@@ -228,7 +229,7 @@ struct GuideEditor: View {
         var parts = [String(localized: "Opened \(o.opens) times")]
         if pro.active, let g = o.gets { parts.append(String(localized: "\(g) went to get Chili")) }
         if pro.active, let s = o.saves { parts.append(String(localized: "\(s) kept it")) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
     private func waiting(_ all: [GuidePlace]) -> String? {
         guard c.photos, pro.active else { return nil }
@@ -237,20 +238,20 @@ struct GuideEditor: View {
         return n == 0 ? nil : String(localized: "\(n) are still being backed up, and join when they're done")
     }
     private func label(_ t: String, _ s: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(t).font(Typo.headline).foregroundStyle(Ember.ink)
             Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
     }
     private func lines(_ p: GuidePlace) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             Text(p.line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             if let o = p.order { Text("Order: \(o)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
             if let n = p.note { Text(n).font(.system(.subheadline)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true) }
         }
-        .padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
     }
     private func row(_ p: GuidePlace, _ i: Int, _ all: [GuidePlace]) -> some View {
         Button { taps += 1; editing = p } label: { lines(p).contentShape(Rectangle()) }
@@ -279,7 +280,7 @@ private struct GuidePlaceEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(place.name).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text(place.name).typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     field(String(localized: "What to order"), $order, 120, "guideOrder")
                     field(String(localized: "Your line about it"), $line, 240, "guideLine")
                     Button("Leave it out of the guide", role: .destructive) { remove(); dismiss() }
@@ -305,7 +306,7 @@ private struct GuidePlaceEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
             TextField(t, text: b, axis: .vertical).lineLimit(1...6).font(.system(.body)).foregroundStyle(Ember.ink)
-                .padding(14).plate(Corner.shape(Corner.tile)).accessibilityIdentifier(id)
+                .padding(16).plate(Corner.shape(Corner.tile)).accessibilityIdentifier(id)
                 .onChange(of: b.wrappedValue) { _, v in if v.count > most { b.wrappedValue = String(v.prefix(most)) } }
         }
     }
@@ -326,11 +327,11 @@ private struct GuidePreview: View {
     var body: some View {
         let places = GuideDraft.goesOut(guides.draft(city), pro: pro.active)
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 24) {
                 GuidePage(shown: GuideShown(title: GuideEditor.title(session.user?.displayName, city), intro: guides.choices(city).intro, places: places,
                                             local: Dictionary(places.compactMap { p in p.photoId.flatMap(GuideStore.file).map { (p.key, $0) } }, uniquingKeysWith: { a, _ in a })))
                 Text("Anyone with the link sees this page and nothing else. When you went and who with are never on it.")
-                    .font(.system(.footnote)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32).readableColumn()
         }
@@ -339,7 +340,7 @@ private struct GuidePreview: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EmberButton(title: sending ? String(localized: "Getting the link…") : String(localized: "Share the link")) { share(places) }
                 .disabled(sending || places.isEmpty)
-                .padding(.horizontal, Theme.margin).padding(.vertical, 10).background(Theme.ground)
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12).background(Theme.ground)
         }
         .alert(problem ?? "", isPresented: .init(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} }
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .guide) }
@@ -382,7 +383,7 @@ struct GuideOpenView: View {
             ScrollView {
                 Group {
                     switch state {
-                    case .loading: ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    case .loading: ProgressView().frame(maxWidth: .infinity, minHeight: 320)
                     case .gone: message(String(localized: "This guide isn't shared any more."), nil)
                     case .failed: message(String(localized: "Couldn't open the guide."), String(localized: "Check your connection and try again."))
                     case .ready(let r):
@@ -408,7 +409,7 @@ struct GuideOpenView: View {
                     default: EmptyView()
                     }
                 }
-                .padding(.horizontal, Theme.margin).padding(.vertical, 10).background(Theme.ground)
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12).background(Theme.ground)
             }
         }
         .presentationBackground(Theme.ground)

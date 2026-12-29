@@ -101,15 +101,15 @@ struct AskView: View {
 
     @ViewBuilder private var header: some View {
         if case .resting = talk.stage {
-            Text("Where to next?").font(Typo.display(44)).tracking(-1.2).foregroundStyle(Ember.ink)
+            Text("Where to next?").typo(.large).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.title")
                 .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 4)
                 .transition(.opacity)
         } else {
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
                 // A very long question scrolls in its own few lines, so the answer always has room.
-                Group { if talk.question.count > (textSize.isAccessibilitySize ? 40 : 110) { ScrollView { asked }.frame(height: 88) } else { asked } }
+                Group { if talk.question.count > (textSize.isAccessibilitySize ? 40 : 110) { ScrollView { asked }.frame(height: 88).alignmentGuide(.firstTextBaseline) { _ in UIFontMetrics(forTextStyle: .body).scaledValue(for: 16) } } else { asked } }
                 Button { withAnimation(Weight.fade) { clear() } } label: {
                     Text("New").font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).frame(minWidth: 44, minHeight: 44)
                 }
@@ -215,14 +215,14 @@ struct AskView: View {
             if r.picks.isEmpty {
                 // With no photo the name is already on the card, big. Never twice.
                 if !(r.choices.isEmpty && r.visit.map(AskPicture.isBare) == true) {
-                    FullName(r.title, size: r.visit != nil && r.choices.isEmpty ? 36 : 30, display: true).foregroundStyle(Ember.ink)
+                    FullName(r.title, step: .title).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.answer")
                 }
                 ForEach(r.lines, id: \.self) { line($0) }
             } else { picks(r) }
             choices(r)
             faces(r)
-            if let (what, name) = r.action { EmberButton(title: name) { act(what, r) }.padding(.top, 18).accessibilityIdentifier("ask.action") }
+            if let (what, name) = r.action { EmberButton(title: name) { act(what, r) }.padding(.top, 20).accessibilityIdentifier("ask.action") }
         }
         .transition(.opacity)
     }
@@ -239,15 +239,15 @@ struct AskView: View {
                 if i > 0 { Hairline() }
                 Button { if p.onMaps { path.append(Route.place(p.place)) } else { unplaced = p.place.name } } label: {
                     HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            FullName(p.place.name, size: i == 0 ? 30 : 17, display: i == 0).foregroundStyle(Ember.ink)
+                        VStack(alignment: .leading, spacing: 4) {
+                            FullName(p.place.name, step: i == 0 ? .title : nil).foregroundStyle(Ember.ink)
                             Text(p.spot.vote.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                             if !p.onMaps { Text("\(p.place.city). Not found on Apple Maps.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
                         }
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                         if p.onMaps { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true) }
                     }
-                    .padding(.vertical, 10).frame(minHeight: 44)
+                    .padding(.vertical, 12)
                 }
                 .buttonStyle(RowStyle()).accessibilityIdentifier("ask.pick.\(i)")
             }
@@ -288,7 +288,7 @@ struct AskView: View {
                             Avatar(friend: f.friend, size: 36)
                             Text(f.friend.name).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 8)
-                            Text("\(f.count) places").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize()
+                            Text("\(f.count) places").font(Typo.secondary).monospacedDigit().foregroundStyle(Ember.ink2).fixedSize()
                         }
                         .frame(minHeight: 48)
                     }
@@ -302,10 +302,10 @@ struct AskView: View {
     /// Found, but the three free ones are spent.
     private func holding(_ r: AskReply) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(r.visit != nil ? "Found it." : "I have an answer.").font(Typo.display(30)).tracking(-0.6).foregroundStyle(Ember.ink)
+            Text(r.visit != nil ? "Found it." : "I have an answer.").typo(.title).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.held")
             line(String(localized: "You've had your three free ones this month."))
-            EmberButton(title: String(localized: "Open with Chili Pro")) { offering = .ask }.padding(.top, 18).accessibilityIdentifier("ask.pro")
+            EmberButton(title: String(localized: "Open with Chili Pro")) { offering = .ask }.padding(.top, 20).accessibilityIdentifier("ask.pro")
         }
         .transition(.opacity)
     }
@@ -323,7 +323,7 @@ struct AskView: View {
     @ViewBuilder private var followUps: some View {
         if !more.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 22) {
+                HStack(spacing: 24) {
                     ForEach(more, id: \.self) { q in
                         Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
                             .buttonStyle(.pressable)
@@ -341,7 +341,7 @@ struct AskView: View {
             Hairline()
             HStack(spacing: 12) {
                 TextField(text: $text, prompt: Text("Ask").foregroundStyle(Ember.ink2)) { Text("Ask") }
-                    .scaledFont(20, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
+                    .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
                     .focused($writing).submitLabel(.send).onSubmit { send(text) }
                     .frame(minHeight: 48).accessibilityIdentifier("ask.field")
                     .onChange(of: text) { _, t in
@@ -357,7 +357,7 @@ struct AskView: View {
                 .accessibilityLabel("Send").accessibilityIdentifier("ask.send")
                 .animation(Weight.fade, value: empty)
             }
-            .padding(.leading, Theme.margin).padding(.trailing, 16).padding(.vertical, 7)
+            .padding(.horizontal, Theme.margin).padding(.vertical, 8)
         }
         .background(AskShapeView.ground)
     }
@@ -412,7 +412,7 @@ private struct AskSteps: View {
     let steps: [String]
     @State private var at = 0
     var body: some View {
-        Text(steps[min(at, steps.count - 1)]).font(Typo.display(30)).tracking(-0.6).foregroundStyle(Ember.ink)
+        Text(steps[min(at, steps.count - 1)]).typo(.title).foregroundStyle(Ember.ink)
             .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
             .accessibilityIdentifier("ask.looking")
             .task {
@@ -470,10 +470,11 @@ private struct AskBareCard: View {
     let kind: Experience
     var body: some View {
         ZStack(alignment: .bottomLeading) {
+            // design-ok: art on the shape, drawn at a fixed size (KindLight takes over when the polish branch is in)
             switch kind { case .restaurant: Ember.c(0xA3172B); case .coffee: Ember.c(0xD08A1E); case .bar: Ember.c(0x2F6B3C) }
-            Text(name).font(Typo.fixedDisplay(name.count > 26 ? 34 : name.count > 14 ? 42 : 54)).tracking(-1.2)
-                .foregroundStyle(kind == .coffee ? Ember.c(0x1E1A16) : .white)
-                .minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(22)
+            Text(name).font(Typo.fixedDisplay(name.count > 26 ? 34 : name.count > 14 ? 42 : 54)).tracking(-1.2)   // design-ok: art on the shape, drawn at a fixed size
+                .foregroundStyle(kind == .coffee ? Ember.c(0x1E1A16) : .white)   // design-ok: art on the shape, drawn at a fixed size
+                .minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(24)
         }
     }
 }

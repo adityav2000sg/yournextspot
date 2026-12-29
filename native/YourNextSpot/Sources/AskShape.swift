@@ -127,7 +127,7 @@ final class AskRenderer: NSObject, MTKViewDelegate {
         v.autoResizeDrawable = false
         v.isOpaque = true
         v.backgroundColor = UIColor(AskShapeView.ground)
-        v.clearColor = MTLClearColor(red: 0.035, green: 0.027, blue: 0.024, alpha: 1)
+        v.clearColor = MTLClearColor(red: 0.035, green: 0.027, blue: 0.024, alpha: 1)   // design-ok: the clear colour the metal draws on
         v.isUserInteractionEnabled = false   // SwiftUI reads the touches
         v.enableSetNeedsDisplay = false
         v.isPaused = true
@@ -336,7 +336,7 @@ struct AskShapeLab: View {
             .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 12) {
                 Text(verbatim: stats.isResting ? "Stopped drawing" : "\(stats.fps) of \(stats.wanted) a second")
-                    .font(.title2.weight(.semibold)).accessibilityIdentifier("askshape.fps")
+                    .font(.headline).accessibilityIdentifier("askshape.fps")
                 Text(verbatim: String(format: "%.1f ms a frame, worst %.1f. Sharpness %.2f of %.0f. Heat %d. Battery %@ in %d min.",
                                       stats.milliseconds, worst, stats.sharpness, stats.screen, ProcessInfo.processInfo.thermalState.rawValue,
                                       used, Int(Date.now.timeIntervalSince(started) / 60)))

@@ -119,7 +119,7 @@ struct TripsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Going somewhere?").font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
+                    Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
                     #if APPCLIP
                     Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
@@ -155,8 +155,8 @@ struct TripsView: View {
                         ForEach(built.all) { t in
                             NavigationLink(value: Route.built(t.id)) {
                                 VStack(spacing: 0) {
-                                    HStack(spacing: 14) {
-                                        VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 16) {
+                                        VStack(alignment: .leading, spacing: 4) {
                                             Text(t.title).font(Typo.headline).foregroundStyle(Ember.ink)
                                             Text(days(t)).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                         }
@@ -176,8 +176,8 @@ struct TripsView: View {
                         ForEach(trips.plans) { p in
                             NavigationLink(value: Route.trip(p.id)) {
                                 VStack(spacing: 0) {
-                                    HStack(spacing: 14) {
-                                        VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 16) {
+                                        VStack(alignment: .leading, spacing: 4) {
                                             Text(p.city.label).font(Typo.headline).foregroundStyle(Ember.ink)
                                             Text(Self.line(p)).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                         }
@@ -195,7 +195,7 @@ struct TripsView: View {
                     }
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
@@ -237,9 +237,9 @@ struct TripPlanView: View {
         ScrollView {
             if let p = trips.plan(id) {
                 let hits = store.wantToGo.filter { matches($0, p.city) }
-                VStack(alignment: .leading, spacing: 36) {
+                VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(p.city.label).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                        Text(p.city.label).typo(.large).foregroundStyle(Ember.ink)
                         Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         if trips.failed.contains(id) {
@@ -253,7 +253,7 @@ struct TripPlanView: View {
                             EmberTitle(title: String(localized: "Friends love"), count: "\(p.friends.count)")
                             ForEach(p.friends.prefix(allFriends ? p.friends.count : 6)) { c in friendRow(c) }
                             if p.friends.count > 6, !allFriends { more(String(localized: "See all \(p.friends.count)")) { allFriends = true } }
-                            GlassButton(title: String(localized: "Save them as a list"), icon: "bookmark") {
+                            GlassButton(title: String(localized: "Save them as a list"), icon: "bookmark", height: 52, wide: true) {
                                 Social.shared.saveTrip(.init(city: p.city.name, friends: p.friendCount, places: p.friends), into: store)
                             }
                             .padding(.top, 12)
@@ -277,7 +277,7 @@ struct TripPlanView: View {
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                     }
                 }
-                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
                 .readableColumn()
             }
         }
@@ -302,10 +302,10 @@ struct TripPlanView: View {
 
     private func friendRow(_ c: Social.CityPlace) -> some View {
         row(c.place.place, c.place.place.subtitle) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 FaceStack(people: c.friends.map(\.friend), size: 22)
                 Text(c.friends.count == 1 ? "\(c.friends[0].first): \((c.friends[0].rating ?? .goBack).word)" : "\(c.friends.count) friends love it")
-                    .font(Typo.caption).foregroundStyle(Ember.kicker).lineLimit(1)
+                    .font(Typo.caption).foregroundStyle(Ember.kicker).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -313,16 +313,16 @@ struct TripPlanView: View {
     private func row<V: View>(_ p: Place, _ sub: String, @ViewBuilder extra: @escaping () -> V) -> some View {
         ZoomLink(value: Route.place(p)) {
             VStack(spacing: 0) {
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     PlaceThumb(place: p, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 60, height: 60)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         extra()
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 12)
                 Hairline()
             }
             .contentShape(Rectangle())
@@ -333,18 +333,19 @@ struct TripPlanView: View {
     /// The lists give a name and who vouched for it: tapping finds the place itself on Apple Maps.
     private func guideRow(_ g: TripPlan.Guide, _ c: HereCity) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button { Task { await find(g, c) } } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                        Text([g.source, g.line].compactMap { $0 }.joined(separator: " · ")).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                        Text([g.source, g.line].compactMap { $0 }.joined(separator: ", ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 if finding == g.name { ProgressView() }
                 else if let u = g.url.flatMap(URL.init(string:)), u.scheme?.hasPrefix("http") == true {
-                    Button { article = WebPage(url: u) } label: { IconCircleLabel(icon: "doc.text", size: 40) }
+                    Button { article = WebPage(url: u) } label: { IconCircleLabel(icon: "doc.text", size: 44) }
                         .buttonStyle(.circle)
                         .accessibilityLabel("Read about \(g.name)")
                 }

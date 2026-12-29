@@ -25,7 +25,7 @@ struct TripMakeView: View {
             if maker.step == .building || maker.step == .done {
                 TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
             } else {
-                ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40).readableColumn() }
+                ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
                     .transition(.opacity)
             }
         }
@@ -51,7 +51,7 @@ struct TripMakeView: View {
     @ViewBuilder private var question: some View {
         switch maker.step {
         case .reading, .calendar, .building, .done:
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 120).accessibilityLabel("Reading your trip")
+            ProgressView().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
         case .place:
             ask(String(localized: "Where are you going?")) {
                 EmberButton(title: String(localized: "Pick a city")) { picking = true }
@@ -64,8 +64,10 @@ struct TripMakeView: View {
         case .yours:
             if let t = maker.found, let r = t.rides.first(where: \.maybeNotYours) {
                 ask(String(localized: "Is this your flight?"), String(localized: "\(r.to.name), \(TripDay(r.leaves, r.from?.zone ?? .current).full)")) {
-                    EmberButton(title: String(localized: "Yes, it's mine")) { Task { await maker.mine(true) } }
-                    GlassButton(title: String(localized: "No, someone else's"), wide: true) { Task { await maker.mine(false) } }
+                    VStack(spacing: 12) {
+                        EmberButton(title: String(localized: "Yes, it's mine")) { Task { await maker.mine(true) } }
+                        GlassButton(title: String(localized: "No, someone else's"), height: 52, wide: true) { Task { await maker.mine(false) } }
+                    }
                 }
             }
         case .dates:
@@ -113,8 +115,10 @@ struct TripMakeView: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
-                    EmberButton(title: String(localized: "Build my trip")) { maker.build() }
-                    TextLink(title: String(localized: "Change it"), chevron: false) { maker.change() }.frame(maxWidth: .infinity, minHeight: 44)
+                    VStack(spacing: 8) {
+                        EmberButton(title: String(localized: "Build my trip")) { maker.build() }
+                        TextLink(title: String(localized: "Change it"), chevron: false) { maker.change() }.frame(maxWidth: .infinity, minHeight: 44)
+                    }
                 }
             }
         }
@@ -123,7 +127,7 @@ struct TripMakeView: View {
     private func ask<C: View>(_ title: String, _ line: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(Typo.display(30)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text(title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                 if let line { Text(line).font(Typo.body).foregroundStyle(Ember.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -133,7 +137,7 @@ struct TripMakeView: View {
     }
     private func line(_ a: String, _ b: String) -> some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(a).font(Typo.headline).foregroundStyle(Ember.ink)
                 Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
@@ -148,7 +152,7 @@ struct TripMakeView: View {
                 Button { Task { await x.2() } } label: {
                     VStack(spacing: 0) {
                         HStack {
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(x.0).font(Typo.headline).foregroundStyle(Ember.ink)
                                 if let s = x.1 { Text(s).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                             }
@@ -190,7 +194,7 @@ private struct TripCalendarSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your calendar knows when.").font(Typo.display(30)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text("Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text("Chili looks for flights, hotels and tables you've already booked. It stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -275,18 +279,18 @@ struct TripBuildView: View {
     @ViewBuilder private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let p = maker.problem {
-                Text("That didn't finish.").font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text("That didn't finish.").typo(.title).foregroundStyle(Ember.ink)
                 Text(p).font(Typo.body).foregroundStyle(Ember.ink2)
                 EmberButton(title: String(localized: "Try again")) { maker.build() }.padding(.top, 12)
             } else if scene.routed {
-                Text(TripWords.country(scene.country)).font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text(TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if let c = scene.at {
-                Text(c.name).font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text(c.name).typo(.title).foregroundStyle(Ember.ink)
                 Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 0 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
-                Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
                 Text(scene.cities.count == 1 ? "Reading who loves what here." : "Finding your cities.").font(Typo.body).foregroundStyle(Ember.ink2)
             }
         }
@@ -352,7 +356,7 @@ struct TripDaysView: View {
             VStack(alignment: .leading, spacing: 32) {
                 TripScene(model: given ?? own).frame(height: Self.mapHeight).opacity(mapShown ? 1 : 0)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(trip.title).font(Typo.display(30)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text("\(trip.first.short) – \(trip.last.short)").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -363,7 +367,7 @@ struct TripDaysView: View {
                 }
                 .padding(.horizontal, Theme.margin)
             }
-            .padding(.bottom, 40)
+            .padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
@@ -380,8 +384,8 @@ struct TripDaysView: View {
     }
 
     private func head(_ d: TripDayPlan) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(d.day.full).font(Typo.display(20)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(d.day.full).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             if trip.cities.count > 1 { Text(d.cities.map(\.name).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
         }
     }
@@ -400,13 +404,13 @@ struct TripDaysView: View {
         }
     }
     private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             Group {
                 if let s { TripFace(spot: s).opacity(facesShown ? 1 : 0) }
                 else { Image(systemName: "checkmark").scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true) }
             }
             .background(GeometryReader { g in Color.clear.preference(key: TripFaceFrames.self, value: [m.id: g.frame(in: .named("trip"))]) })
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(TripWords.slot(m.slot, s?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
                 Text(name).font(Typo.headline).foregroundStyle(Ember.ink)
                 Text(why).font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -422,9 +426,9 @@ struct TripDaysView: View {
         VStack(alignment: .leading, spacing: 8) {
             head(d)
             ForEach(d.meals) { m in
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     Group { if let s = m.spot { TripFace(spot: s) } else { Circle().fill(Ember.deckB).frame(width: 52, height: 52) } }.blur(radius: 9).clipShape(Circle())
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(TripWords.slot(m.slot, m.spot?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
                         Capsule().fill(Ember.wash).frame(width: 150, height: 14)
                     }

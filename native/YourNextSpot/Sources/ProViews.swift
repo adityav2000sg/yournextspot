@@ -7,8 +7,8 @@ import StoreKit
 /// "Pro", small, beside something it unlocks.
 struct ProPill: View {
     var body: some View {
-        Text(verbatim: "Pro").scaledFont(12, .bold, cap: 1.5).foregroundStyle(.white)
-            .padding(.horizontal, 8).padding(.vertical, 3)
+        Text(verbatim: "Pro").scaledFont(13, .bold, cap: 1.5).foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.vertical, 4)
             .background(Ember.yes, in: Capsule())
             .fixedSize()
             .accessibilityLabel("Chili Pro")
@@ -35,7 +35,7 @@ private struct FinishPlate: View {
                         Spacer()
                         Text(CardWear.name(key)).font(.system(size: 13, weight: .semibold)).foregroundStyle(f.sub)
                     }
-                    .padding(.horizontal, 18).padding(.top, 13)
+                    .padding(.horizontal, 20).padding(.top, 12)
                 }
             }
             .clipShape(shape)
@@ -107,8 +107,8 @@ struct ChiliProView: View {
             VStack(alignment: .leading, spacing: 0) {
                 stack
                 VStack(alignment: .leading, spacing: 8) {
-                    (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.hotNight))
-                        .font(Typo.display(44)).tracking(-1.4).accessibilityAddTraits(.isHeader)
+                    (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.ember))
+                        .typo(.large).accessibilityAddTraits(.isHeader)
                     Text("Your log, map and friends are always free.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -129,7 +129,7 @@ struct ChiliProView: View {
         // The prices and the button are always in view, pinned under the page, except at the largest text sizes, where it would cover it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !size.isAccessibilitySize {
-                VStack(spacing: 14) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
+                VStack(spacing: short ? 12 : 16) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
         }
     }
@@ -149,20 +149,20 @@ struct ChiliProView: View {
             }
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
-        .padding(.top, short ? 44 : 52)
-        .padding(.bottom, short ? -4 : -10)
+        .padding(.top, 48)
+        .padding(.bottom, short ? -4 : -8)
         .accessibilityHidden(true)
     }
 
     private func perk(_ icon: String, _ text: String, last: Bool = false) -> some View {
         VStack(spacing: 0) {
             Hairline()
-            HStack(spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.kicker).frame(width: 24).accessibilityHidden(true)
                 Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, short ? 6 : 9)
+            .padding(.vertical, short ? 4 : 8)
             if last { Hairline() }
         }
     }
@@ -198,15 +198,15 @@ struct ChiliProView: View {
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(p.yearly ? "Yearly" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
-                Text(p.price).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
                 if let s = p.saves { Text("Save \(s)%").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
                 else if let m = p.aMonth { Text("\(m) a month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
                 else { Text("every month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
             }
-            .padding(14)
+            .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(shape.fill(Ember.ink.opacity(on ? 0.08 : 0.045)))
-            .overlay(shape.strokeBorder(on ? AnyShapeStyle(Ember.hotNight) : AnyShapeStyle(Ember.line), lineWidth: on ? 2 : 1))
+            .overlay(shape.strokeBorder(on ? Ember.ember : Ember.line, lineWidth: on ? 2 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.pressable)
@@ -224,11 +224,11 @@ struct ChiliProView: View {
             row {
                 Text("Once, for good").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(p.price).font(Typo.display(20)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(p.price).typo(.group).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(.horizontal, 14).padding(.vertical, short ? 10 : 13).frame(minHeight: 44)
+            .padding(.horizontal, 16).padding(.vertical, short ? 8 : 12).frame(minHeight: 44)
             .background(shape.fill(Ember.ink.opacity(on ? 0.08 : 0.045)))
-            .overlay(shape.strokeBorder(on ? AnyShapeStyle(Ember.hotNight) : AnyShapeStyle(Ember.line), lineWidth: on ? 2 : 1))
+            .overlay(shape.strokeBorder(on ? Ember.ember : Ember.line, lineWidth: on ? 2 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.pressable)
@@ -238,7 +238,7 @@ struct ChiliProView: View {
     }
 
     private var buy: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             if asked {
                 Text("Asked. Pro turns on by itself once they say yes.").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 52)
@@ -251,7 +251,7 @@ struct ChiliProView: View {
             let links = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 24))
             links {
                 Button("Restore") { Task { busy = true; problem = await pro.restore(); busy = false } }.frame(minHeight: 44).disabled(busy)
-                Link("Terms", destination: Self.termsURL).frame(minHeight: 44)
+                Link("Terms", destination: Self.termsURL).frame(minWidth: 44, minHeight: 44)
                 Link("Privacy", destination: AppConfig.apiBase.appendingPathComponent("privacy")).frame(minHeight: 44)
             }
             .font(.system(.footnote, weight: .semibold)).tint(Ember.ink2).foregroundStyle(Ember.ink2)
@@ -300,11 +300,11 @@ struct ProWelcome: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                CurrentIcon().padding(.top, 72)
-                Text("You're Pro.").font(Typo.display(44)).tracking(-1.4).foregroundStyle(Ember.hotNight)
+                CurrentIcon().padding(.top, 48)
+                Text("You're Pro.").typo(.large).foregroundStyle(Ember.ember)
                     .padding(.top, 24).accessibilityAddTraits(.isHeader)
                 Text("Start with the icon on your Home Screen.").font(.system(.body)).foregroundStyle(Ember.ink2)
-                    .multilineTextAlignment(.center).padding(.top, 6)
+                    .multilineTextAlignment(.center).padding(.top, 8)
                 AppIconPicker().padding(.top, 24)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 24)
@@ -343,7 +343,7 @@ struct FinishPicker: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Pick your finish.").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text("Pick your finish.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
                             MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key)
@@ -351,8 +351,8 @@ struct FinishPicker: View {
                     }
                     .id(key).transition(.opacity)
                     .frame(maxWidth: 230).frame(maxWidth: .infinity)
-                    HStack(spacing: 10) {
-                        Text(CardWear.name(key)).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    HStack(spacing: 8) {
+                        Text(CardWear.name(key)).typo(.section).foregroundStyle(Ember.ink)
                         if locked(key) { ProPill() }
                         Spacer(minLength: 0)
                     }
@@ -379,13 +379,13 @@ struct FinishPicker: View {
 
     private func tile(_ k: String, on: Bool) -> some View {
         Button { withAnimation(Weight.fade) { looking = k } } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 FinishPlate(key: k, showsName: false, corner: 10)
                     .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
-                Text(CardWear.name(k)).font(.system(.caption, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ember.ink : Ember.ink2)
+                Text(CardWear.name(k)).font(.system(.footnote, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ember.ink : Ember.ink2)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
-                if k == own { Text("Yours").font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.kicker) }
-                else if locked(k) { Text(verbatim: "Pro").font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.ink3) }
+                if k == own { Text("Yours").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker) }
+                else if locked(k) { Text(verbatim: "Pro").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2) }
             }
             .frame(maxWidth: .infinity)
         }

@@ -737,7 +737,9 @@ struct NewsList: View {
     }
 
     private func row(_ f: NewsFeature, _ q: Double) -> some View {
-        HStack(spacing: 24) {
+        // The words beside the picture that's still flying wait until it's out of their way.
+        let words = landing == f ? Ease.out(time, 0.62, 1.15) : q
+        return HStack(spacing: 24) {
             NewsThumb(feature: f)
                 .frame(width: 60, height: 84).clipShape(RoundedRectangle(cornerRadius: Self.thumbCorner, style: .continuous))
                 // Drawn at this size it's smoother than the big one shrunk, so it's there underneath while that one fades.
@@ -748,9 +750,9 @@ struct NewsList: View {
                 Text(f.action).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .opacity(q).offset(y: 16 * (1 - q))
+            .opacity(words).offset(y: 16 * (1 - words))
             Spacer(minLength: 0)
-            EmberChevron().opacity(q)
+            EmberChevron().opacity(words)
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, 12).contentShape(Rectangle())

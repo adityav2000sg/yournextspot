@@ -68,7 +68,7 @@ struct ChiliProView: View {
     @State private var canRemind = false
     @State private var problem: String?
 
-    /// An iPhone SE: one card instead of four, so all four perks fit above the price.
+    /// An iPhone SE: no cards at the top, so all four perks fit above the price.
     private var short: Bool { UIScreen.main.bounds.height < 700 }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
@@ -130,14 +130,15 @@ struct ChiliProView: View {
     private var offer: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                stack
+                if !short { stack }
                 VStack(alignment: .leading, spacing: 8) {
                     (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.ember))
                         .typo(.large).accessibilityAddTraits(.isHeader)
                     Text("Your log, map and friends are always free.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 4)
+                // Level with the close button when there's nothing above it.
+                .padding(.top, short ? 8 : 4)
                 VStack(spacing: 0) {
                     perk("airplane", String(localized: "Trips that plan themselves, as many as you like"))
                     perk("drop", String(localized: "Ask Chili anything, as often as you like"))
@@ -159,10 +160,10 @@ struct ChiliProView: View {
         }
     }
 
-    /// Four finishes, one behind the other as in Wallet, the last fading into the page. On a small iPhone just the one.
+    /// Four finishes, one behind the other as in Wallet, the last fading into the page. Not on a small iPhone.
     private var stack: some View {
-        let keys = short ? ["cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 40
-        return Color.clear.frame(height: short ? 70 : 214)
+        let keys = ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 40
+        return Color.clear.frame(height: 214)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
                     ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
@@ -175,7 +176,7 @@ struct ChiliProView: View {
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
         .padding(.top, 48)
-        .padding(.bottom, short ? -4 : -8)
+        .padding(.bottom, -8)
         .accessibilityHidden(true)
     }
 
@@ -377,7 +378,8 @@ struct FinishPicker: View {
                         } else { FinishPlate(key: key, solid: solid(key)) }
                     }
                     .id(key).transition(.opacity)
-                    .frame(maxWidth: 230).frame(maxWidth: .infinity)
+                    // Smaller on an iPhone SE, so the finishes to pick from are in view under it.
+                    .frame(maxWidth: UIScreen.main.bounds.height < 700 ? 156 : 230).frame(maxWidth: .infinity)
                     HStack(spacing: 8) {
                         Text(CardWear.name(key)).typo(.section).foregroundStyle(Ember.ink)
                         if locked(key) { ProPill() }

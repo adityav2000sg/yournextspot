@@ -41,7 +41,7 @@ struct WatchHome: View {
     private var month: some View {
         let n = link.context.month.now
         return VStack(alignment: .leading, spacing: 0) {
-            Text("\(n)").font(WatchEmber.display(40, relativeTo: .largeTitle)).foregroundStyle(WatchEmber.hot)
+            Text("\(n)").font(WatchEmber.display(40, relativeTo: .largeTitle)).foregroundStyle(WatchEmber.ink)
                 .contentTransition(.numericText())
             Text("Spots this month").font(.footnote).foregroundStyle(WatchEmber.ink2)
         }
@@ -126,8 +126,8 @@ private struct NearbyRow: View {
 
     private var status: (text: String, color: Color)? {
         if spot.open == true { return (String(localized: "Open now"), WatchEmber.open) }
-        if let at = spot.opensAt { return (at, WatchEmber.ink3) }
-        if spot.open == false { return (String(localized: "Shut for today"), WatchEmber.ink3) }
+        if let at = spot.opensAt { return (at, WatchEmber.ink2) }
+        if spot.open == false { return (String(localized: "Shut for today"), WatchEmber.ink2) }
         return nil
     }
 }
@@ -156,7 +156,7 @@ struct RateView: View {
                                 Spacer(minLength: 0)
                                 if picked == v { ProgressView().frame(width: 20, height: 20) }
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(v.on)
                             .padding(.horizontal, 12)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(v.color, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -184,7 +184,7 @@ struct RateView: View {
         }
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: v.symbol).font(.body.weight(.semibold)).foregroundStyle(.white)
+                Image(systemName: v.symbol).font(.body.weight(.semibold)).foregroundStyle(v.on)
                     .frame(width: 30, height: 30).background(v.color, in: Circle())
                 Text(v.word).font(WatchEmber.display(18)).foregroundStyle(WatchEmber.ink)
             }

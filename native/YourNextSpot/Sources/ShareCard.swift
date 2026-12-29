@@ -49,12 +49,18 @@ struct ShareCardContent: Identifiable {
     var memberNo: String? = nil
 
     @MainActor
-    static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
+    static func make(place: Place, visit: Visit?, store: Store, compared: Bool? = nil) -> ShareCardContent {
         // The kind it's saved as (a tea house re-filed as a café), not whatever the map said.
         let kind = visit?.place.experience ?? store.places.first { $0.id == place.id }?.experience ?? place.experience
         let s = store.standing(of: place, kind)
+        // A rank is only worth showing when you gave it one: you picked it over others with the same verdict. Never under
+        // a bad verdict, or one that isn't the verdict it's ranked by.
+        func ranked(_ s: Standing) -> Bool {
+            guard let r = visit?.rating, r.rawValue >= Rating.solid.rawValue, r == store.verdict(place), s.list.count > 1 else { return false }
+            return compared ?? s.list.contains { !Outlet.same($0, place) && store.verdict($0) == r }
+        }
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
-                                rankLine: s.flatMap { $0.list.count > 1 ? kind.rankLine($0.pos + 1, of: $0.list.count).inCountry($0.country) : nil },
+                                rankLine: s.flatMap { ranked($0) ? kind.rankLine($0.pos + 1, of: $0.list.count).inCountry($0.country) : nil },
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
                                 // Chose the venue's photo as this spot's cover: the poster uses it too.
                                 photo: CoverPrefs.shared.usesVenue(place.id) ? nil : visit?.photoFiles.first.flatMap(Photos.load),
@@ -122,9 +128,18 @@ struct ShareCardView: View {
                 if let photo = content.photo {
                     Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
                 } else {
-                    HeroArt(experience: content.place.experience, animates: false)
+                    // No photo: the name fills the room one would have, as it does on the spot's page.
+                    KindLight(kind: content.place.experience)
+                    BigName(name: content.place.name, fit: NameFit.fit(content.place.name, from: .poster, width: 316, height: 240, maxLines: 4,
+                                                                      traits: UITraitCollection(preferredContentSizeCategory: .large)))
+                        .foregroundStyle(.white).dynamicTypeSize(.large)
+                        .padding(.horizontal, 22).padding(.bottom, content.rating == nil ? 16 : 44)
+                        .zIndex(1)
                 }
-                LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
+                // The logo and the date sit in the first 48 points: shade that holds that far, so they read on a white photo too.
+                LinearGradient(stops: [.init(color: .black.opacity(0.62), location: 0), .init(color: .black.opacity(0.58), location: 0.36), .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 144).frame(maxHeight: .infinity, alignment: .top)
                 // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
                 LinearGradient(colors: [.clear, bg], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
             }
@@ -135,7 +150,7 @@ struct ShareCardView: View {
                 HStack(spacing: 8) {
                     Image("Logo").resizable().scaledToFill().frame(width: 28, height: 28)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    Text("chili").font(Typo.display(20))
+                    Text("chili").font(Typo.fixedDisplay(20))
                     Spacer()
                     if let d = content.dateLine { Text(d).font(.system(size: 13, weight: .semibold)) }
                 }
@@ -164,8 +179,10 @@ struct ShareCardView: View {
                 if content.rating == nil {
                     Text(content.kicker).font(.system(size: 15, weight: .semibold)).opacity(0.85).padding(.bottom, 2)
                 }
-                Text(content.place.name).font(Typo.display(nameSize))
-                    .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                if content.photo != nil {
+                    Text(content.place.name).font(Typo.fixedDisplay(nameSize))
+                        .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                }
                 Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                     .font(.system(size: 15)).opacity(0.8).lineLimit(1)
                     .padding(.top, 4)
@@ -300,7 +317,7 @@ struct ShareComposer: View {
     @State private var custom: UIColor?
     @State private var photoColours: [UIColor] = []
     @State private var showOrder = true
-    @State private var streetPhoto: UIImage?
+    @State private var venuePhoto: UIImage?
     @State private var usePhoto = true
     @State private var rendered: UIImage?
     @State private var appear = false
@@ -315,7 +332,7 @@ struct ShareComposer: View {
 
     private var effective: ShareCardContent {
         var c = content
-        c.photo = usePhoto ? (content.photo ?? streetPhoto) : nil
+        c.photo = usePhoto ? (content.photo ?? venuePhoto) : nil
         return c
     }
 
@@ -372,7 +389,7 @@ struct ShareComposer: View {
                         .animation(Weight.settle, value: paint)
 
                     HStack(spacing: 8) {
-                        if content.photo != nil || streetPhoto != nil { ToggleChip(title: String(localized: "Photo"), on: $usePhoto) }
+                        if content.photo != nil || venuePhoto != nil { ToggleChip(title: String(localized: "Photo"), on: $usePhoto) }
                         if content.order != nil { ToggleChip(title: String(localized: "What I had"), on: $showOrder) }
                     }
                     .buttonStyle(.pressable)
@@ -396,8 +413,9 @@ struct ShareComposer: View {
             }
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Show it off")
+            .ownClock()
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     if let rendered {
@@ -433,10 +451,7 @@ struct ShareComposer: View {
             .task {
                 withAnimation { appear = true }
                 if content.photo == nil {
-                    // Only the venue's own photo makes the poster; a street view of parked cars doesn't.
-                    let size = CGSize(width: 900, height: 810)
-                    let img = await PlaceImages.shared.image(for: content.place, size: size)
-                    if PlaceImages.isReal(PlaceImages.shared.source(content.place, size: size)) { streetPhoto = img }
+                    venuePhoto = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
                 }
                 render()
             }

@@ -79,7 +79,7 @@ final class ArchetypeStore: ObservableObject {
         }
         static func also(_ creds: [Cred]?, max: Int) -> String? {
             let titles = clean(creds).prefix(max).map(\.title)
-            return titles.isEmpty ? nil : String(localized: "Also: \(titles.joined(separator: ", ")).")
+            return titles.isEmpty ? nil : String(localized: "Also: \(titles.joined(separator: ", ").unbroken).")
         }
 
         /// Demo creds, matching the demo lists in GuideProgress (Singapore's demo, or the worldwide one).
@@ -115,10 +115,12 @@ final class ArchetypeStore: ObservableObject {
         if AppConfig.demo {
             // Debug demo builds: a sample type, so the card and type screens can be checked without a server.
             if current == nil {
+                // Its facts are worked out from the demo's own visits, as the server does for a real person.
+                let s = Store.shared, m = Facts.mix(s.visits).map { Double($0.visits) }, all = max(1, m.reduce(0, +))
                 current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
-                                    mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15),
-                                    facts: ["12 spots in 10 areas", "7 of them new this year", "3 cities and counting"],
-                                    peak: "Friday dinners", goTo: DemoSpots.place("cicheti").name,
+                                    mix: .init(restaurant: m[0] / all, coffee: m[1] / all, bar: m[2] / all),
+                                    facts: ["\(s.spotCount) spots in \(s.stamps.count) areas", "\(s.newSpots(in: Facts.thisYear).count) of them new this year", "\(s.cityCount) cities and counting"],
+                                    peak: Facts.peak(s.visits)?.label, goTo: s.goTo?.name,
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
                                                 hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
                                                 heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"),
@@ -133,84 +135,5 @@ final class ArchetypeStore: ObservableObject {
     }
 }
 
-/// Passport's top card, in the Wallet card's look: dark wine, the type in the display face, the line, and the mix.
-struct ArchetypeCard: View {
-    @ObservedObject private var types = ArchetypeStore.shared
-    @EnvironmentObject var store: Store
-
-    static let wine = Color(red: 0.24, green: 0.04, blue: 0.08)
-    static let chili = Color(red: 0.86, green: 0.16, blue: 0.20)
-    static let caramel = Color(red: 0.78, green: 0.53, blue: 0.29)
-    static let barWine = Color(red: 0.55, green: 0.10, blue: 0.20)
-    private let blush = Color(red: 246 / 255, green: 213 / 255, blue: 209 / 255)
-
-    var body: some View {
-        Group {
-            if let a = types.current {
-                ZoomLink(value: Route.eatingType) { ArchetypeFace(a: a) }
-                    .buttonStyle(.pressable)
-                    .transition(.opacity)
-            }
-        }
-        .animation(Weight.fade, value: types.current)
-        .task(id: store.spotCount) { await types.load() }
-    }
-}
-
-/// The card itself: flat, never tilted, with a faint sheen.
-struct ArchetypeFace: View {
-    let a: Archetype
-    var allFacts = false
-    var body: some View {
-        let f = CardFinish.of(a.key, card: a.card)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 14)
-                Text("Your eating type").font(.system(.caption, weight: .semibold))
-                Spacer()
-                if !allFacts { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35) }
-            }
-            .foregroundStyle(f.sub)
-            Text(a.title).font(Typo.display(30)).foregroundStyle(f.ink).fixedSize(horizontal: false, vertical: true)
-            Text(a.line).font(Typo.secondary).foregroundStyle(f.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-            if let m = a.mix { mixBar(m, ink: f.ink) }
-            if !allFacts, let facts = a.facts, !facts.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(facts.prefix(3), id: \.self) { fact in
-                        Text(fact).font(Typo.caption).foregroundStyle(f.sub)
-                    }
-                }
-            }
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background { f.background() }
-        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-        .cardSheen(corner: 30)
-    }
-
-    private func mixBar(_ m: Archetype.Mix, ink: Color) -> some View {
-        let total = max(0.0001, m.restaurant + m.coffee + m.bar)
-        let parts: [(String, Double, Color)] = [(String(localized: "Restaurants"), m.restaurant, ink), (String(localized: "Cafés"), m.coffee, ink.opacity(0.6)), (String(localized: "Bars"), m.bar, ink.opacity(0.3))]
-        return VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { g in
-                HStack(spacing: 2) {
-                    ForEach(parts.filter { $0.1 > 0 }, id: \.0) { p in
-                        Capsule().fill(p.2).frame(width: max(4, (g.size.width - 4) * p.1 / total))
-                    }
-                }
-            }
-            .frame(height: 6)
-            HStack(spacing: 12) {
-                ForEach(parts.filter { $0.1 > 0 }, id: \.0) { p in
-                    HStack(spacing: 4) {
-                        Circle().fill(p.2).frame(width: 7, height: 7)
-                        Text("\(p.0) \(Int((p.1 / total * 100).rounded()))%").font(.system(.caption2, weight: .semibold)).foregroundStyle(ink.opacity(0.8))
-                    }
-                }
-            }
-        }
-    }
-}
 typealias Archetype = ArchetypeStore.Archetype
 typealias Cred = ArchetypeStore.Cred

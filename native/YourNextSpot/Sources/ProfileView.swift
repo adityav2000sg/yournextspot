@@ -58,19 +58,17 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
                     header
                     if session.user == nil && !AppConfig.demo {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Back up and add friends").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Back up and add friends").typo(.group).foregroundStyle(Ember.ink)
                             SignInButtons()
-                            Text("Everything you've logged so far comes with you, photos included.").font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                            Text("Everything you've logged so far comes with you, photos included.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                         }
                     }
                     if setupIncomplete {
-                        EmberSection(title: String(localized: "Get set up")) {
-                            page("sparkles", String(localized: "Get set up"), setupNote ?? String(localized: "A few steps left")) { SetupPage() }
-                        }
+                        page("sparkles", String(localized: "Get set up"), setupNote ?? String(localized: "A few steps left")) { SetupPage() }
                     }
                     if let code = session.user?.inviteCode {
                         EmberSection(title: String(localized: "You"), footer: session.user?.hasFinalUsername == true
@@ -87,11 +85,16 @@ struct ProfileView: View {
                                     }
                                 }
                             }
-                            // Confirmed once: after that it's shown, ready to copy, and there's nothing to open.
+                            // Confirmed once: after that it's shown, ready to copy, and the pencil opens the page to ask for another.
                             if session.user?.hasFinalUsername == true, let mine = session.user?.username {
                                 EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username, for good")) {
+                                    HStack(spacing: 8) {
                                     IconCircle(icon: copiedName ? "checkmark" : "doc.on.doc", label: copiedName ? String(localized: "Copied") : String(localized: "Copy your username"), size: 40) {
                                         UIPasteboard.general.string = "@" + mine; copiedName = true; copied = false
+                                    }
+                                    NavigationLink { UsernamePage() } label: { IconCircleLabel(icon: "pencil", size: 40) }
+                                        .buttonStyle(.circle)
+                                        .accessibilityLabel("Ask for a different username")
                                     }
                                 }
                             } else {
@@ -133,7 +136,7 @@ struct ProfileView: View {
                         }
                     }
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                        .font(.system(.footnote)).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 4)
@@ -149,7 +152,8 @@ struct ProfileView: View {
             .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
                                   : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .navigationDestination(isPresented: $openGrowth) { GrowthAdminView() }
             .navigationDestination(isPresented: $openSignIns) { SignInMethodsPage() }
             .onAppear { name = session.user?.displayName ?? "" }
@@ -167,23 +171,34 @@ struct ProfileView: View {
     private var header: some View {
         HStack(spacing: 16) {
             ProfilePhotoButton(size: 68)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 if session.user != nil {
-                    HStack(spacing: 6) {
-                        TextField("Your name", text: $name)
-                            .font(Typo.display(26)).tracking(-0.6)
-                            .foregroundStyle(Ember.ink)
-                            .submitLabel(.done)
-                            .focused($editingName)
-                            .onSubmit { saveName() }
-                        Image(systemName: "pencil").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                            .onTapGesture { editingName = true }
+                    HStack(spacing: 8) {
+                        // As wide as the name, so the pencil sits right beside it; the whole row once you're typing.
+                        Text(verbatim: name.isEmpty ? String(localized: "Your name") : name).typo(.section).lineLimit(1)
+                            .padding(.trailing, 4).hidden()
+                            .frame(maxWidth: editingName ? .infinity : nil, alignment: .leading)
+                            .overlay {
+                                TextField("Your name", text: $name)
+                                    .typo(.section)
+                                    .foregroundStyle(Ember.ink)
+                                    .submitLabel(.done)
+                                    .focused($editingName)
+                                    .onSubmit { saveName() }
+                            }
+                        if !editingName {
+                            Button { editingName = true } label: {
+                                Image(systemName: "pencil").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
+                            }
+                            .buttonStyle(.plain).tapTarget()
                             .accessibilityLabel("Edit your name")
+                            Spacer(minLength: 0)
+                        }
                     }
                 } else {
-                    Text("Not signed in").font(Typo.display(26)).foregroundStyle(Ember.ink)
+                    Text("Not signed in").typo(.section).foregroundStyle(Ember.ink)
                 }
-                let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
+                let cities = store.cityCount
                 Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 SyncLine()
             }
@@ -199,21 +214,21 @@ struct WalletRow: View {
     @ObservedObject private var types = ArchetypeStore.shared
     @State private var added = false
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Group {
                 if let a = types.current {
-                    CardThumb(a: a)
+                    CardThumb(a: a, width: 28)
                 } else {
                     RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.yes)
                 }
             }
-            .frame(width: 38, height: 53)
+            .frame(width: 28, height: 39)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Text(types.current?.title ?? String(localized: "Your eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             if added || card.inWallet {
                 Label("In Wallet", systemImage: "checkmark.circle.fill").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
             } else if let pass = card.pass {
@@ -307,23 +322,68 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: () -> Content
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
     var body: some View {
-        // The same build as the You sheet these open from: titled groups, rows on one card each with hairlines,
-        // and room between groups so a footer never runs into the next title.
-        List { Group { content() }.listRowBackground(Theme.card) }
-            .listStyle(.insetGrouped)
-            .headerProminence(.increased)
-            .listSectionSpacing(28)
-            .listRowSeparatorTint(Ember.line)
-            .environment(\.defaultMinListRowHeight, 52)
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
-            .foregroundStyle(Theme.ink)
-            .tint(Theme.ink)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.ground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .solidTopEdge()
+        // The very cards of the You sheet these open from: the title at 20, rows on one card with hairlines, the footer
+        // under it, and room between groups so a footer never runs into the next title.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                ForEach(sections: content()) { s in
+                    VStack(alignment: .leading, spacing: 12) {
+                        s.header.typo(.group).foregroundStyle(Ember.ink).textCase(nil)
+                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 0) {
+                            ForEach(subviews: s.content) { row in
+                                row.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                    .lineBelow(row.id != s.content.last?.id)
+                            }
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 4)
+                        .clipShape(Corner.shape(Corner.card))
+                        .plate(Corner.shape(Corner.card))
+                        s.footer.font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .buttonStyle(SettingsRowStyle())
+            .labelStyle(SettingsLabelStyle())
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.ink)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .scrollDismissesKeyboard(.immediately)   // a row under the keyboard is a scroll away
+        .solidTopEdge()
+    }
+}
+
+/// A settings row you can tap: all of its width, not just the words.
+private struct SettingsRowStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.body, weight: .semibold)).foregroundStyle(enabled ? Ember.ink : Ember.ink2)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(Ember.press.opacity(configuration.isPressed ? 1 : 0).padding(.horizontal, -16))   // design-ok: the press fills the card, whose padding is 16
+            .weightedPress(configuration.isPressed, feel: PressFeel.row, shrink: false, darken: false)
+    }
+}
+
+/// The filled icon and the words, lined up as on the You sheet.
+private struct SettingsLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 16) {
+            configuration.icon.symbolVariant(.fill).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink).frame(width: 28)
+                .accessibilityHidden(true)
+            configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).words()
+        }
+        .padding(.vertical, 12)
     }
 }
 
@@ -414,15 +474,19 @@ struct PrivacyPage: View {
                 }
             }
             Section {
-                Label(session.user?.photosShown == true
+                Label(session.user?.photosShown == true && session.user?.shareVisits != false
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
-                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink)
+                Label("We store your photos and videos securely, never sell them or use them for ads, and you can delete them at any time.", systemImage: "checkmark.shield.fill")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink)
                 Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
-                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink)
             } header: { Text("Good to know") }
             if !store.blocked.isEmpty {
-                Section { NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() } }
+                Section { NavigationLink { BlockedView() } label: {
+                    HStack(spacing: 16) { Label("Blocked people (\(store.blocked.count))", systemImage: "person.slash"); Spacer(minLength: 0); EmberChevron() }
+                } }
             }
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
@@ -437,10 +501,10 @@ extension PrivacyPage {
         // Photos and the list set apart in an older version: neither choice is true yet, so neither is ticked.
         let on = session.user.map { $0.isPublic == open && $0.photosShown == open } ?? false
         return Button { if !on { Task { await session.update(publicProfile: open) } } } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: open ? "person.2.fill" : "lock.fill").scaledFont(15, .semibold, cap: 1.35)
-                    .foregroundStyle(on ? Ember.ember : Ember.ink2).frame(width: 24)
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 16) {
+                Image(systemName: open ? "person.2.fill" : "lock.fill").scaledFont(16, .semibold, cap: 1.35)
+                    .foregroundStyle(Ember.ink).frame(width: 28)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text(detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
@@ -448,9 +512,9 @@ extension PrivacyPage {
                 Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ember).opacity(on ? 1 : 0)
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, 4).contentShape(Rectangle())
+            .padding(.vertical, 12).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
@@ -470,17 +534,36 @@ struct AppearancePage: View {
     @AppStorage("appearance") private var appearance = 2
     var body: some View {
         SettingsPage(String(localized: "Appearance")) {
-            Picker("Appearance", selection: $appearance) {
-                Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
+            Section {
+                look(0, String(localized: "System"), "circle.lefthalf.filled")
+                look(1, String(localized: "Light"), "sun.max.fill")
+                look(2, String(localized: "Dark"), "moon.fill")
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
             #if !APPCLIP
-            Section { Button("Card finish") { picking = true } }
-                .sheet(isPresented: $picking) { FinishPicker() }
+            Section {
+                Button { picking = true } label: {
+                    HStack(spacing: 16) { Label("Card finish", systemImage: "creditcard"); Spacer(minLength: 0); EmberChevron() }
+                }
+            }
             Section("App icon") { AppIconPicker() }
             #endif
         }
+        #if !APPCLIP
+        .sheet(isPresented: $picking) { FinishPicker() }
+        #endif
+        .sensoryFeedback(.selection, trigger: appearance)
+    }
+
+    private func look(_ n: Int, _ name: String, _ icon: String) -> some View {
+        Button { appearance = n } label: {
+            HStack(spacing: 16) {
+                Label(name, systemImage: icon)
+                Spacer(minLength: 0)
+                Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ember).opacity(appearance == n ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAddTraits(appearance == n ? .isSelected : [])
     }
 }
 
@@ -496,11 +579,13 @@ struct DataPage: View {
             BackupRows()
             Section {
                 Button { importing = true } label: { Label("Bring your lists", systemImage: "square.and.arrow.down.on.square") }
-            } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
-            Section {
-                Text(String(localized: "\(store.spotCount) spots") + " · " + String(localized: "\(store.visits.count) visits"))
-                    .foregroundStyle(Ember.ink2)
-            } footer: { Text("Backed up to your account when you're signed in.") }
+            } footer: {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.")
+                    Text(String(localized: "\(store.spotCount) spots") + ", " + String(localized: "\(store.visits.count) visits") + ". "
+                         + String(localized: "Backed up to your account when you're signed in."))
+                }
+            }
         }
         .sheet(isPresented: $importing) { ImportHistoryView() }
     }
@@ -544,8 +629,9 @@ struct AboutPage: View {
                 // and the "good to know" details come from it.
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City counts, opening hours and spot details © OpenStreetMap contributors.")
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading)
                 }
-                .font(Typo.caption).foregroundStyle(Ember.ink2)
+                .buttonStyle(.plain)   // small print, not a row
             }
         }
     }
@@ -576,7 +662,7 @@ struct SignInButtons: View {
     @EnvironmentObject var session: Session
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             SignInWithAppleButton(.continue) { req in
                 req.requestedScopes = [.fullName, .email]
             } onCompletion: { result in
@@ -588,10 +674,12 @@ struct SignInButtons: View {
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
-                        Text("G").font(.system(.title3, weight: .bold)).accessibilityHidden(true)
-                        Text("Continue with Google").font(.system(.title3, weight: .medium))
+                        Text("G").font(.system(.title3, weight: .bold)).accessibilityHidden(true)   // design-ok: the size Apple draws its own button in, just above
+                        Text("Continue with Google").font(.system(.title3, weight: .medium))   // design-ok: as above
+                            .lineLimit(1).minimumScaleFactor(0.5)
                     }
                     .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
@@ -625,7 +713,7 @@ struct SyncLine: View {
             }
         }
         .scaledFont(13, .medium, cap: 1.8)
-        .foregroundStyle(Ember.ink3)
+        .foregroundStyle(Ember.ink2)
         .animation(Weight.fade, value: n)
         .accessibilityElement(children: .combine)
     }

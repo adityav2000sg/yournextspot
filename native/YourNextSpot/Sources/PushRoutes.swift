@@ -86,14 +86,14 @@ enum PushRoutes {
     static func openFriendsVisit(_ id: String, owner: String) async {
         if openFriends(id) { return }
         struct R: Decodable {
-            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date; let note: String?; let withYou: Bool?; let outingId: String? }
+            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date; let note: String?; let withYou: Bool?; let outingId: String?; let sealed: Bool? }
             let friend: Friend; let visit: V
         }
         do {
             let r: R = try await API.call("GET", "/friends/\(owner)/visits/\(id)")
             let v = r.visit
             AppRouter.shared.openFriendVisit = FriendVisit(id: v.visitId, friend: r.friend, place: v.place.place, visitDate: v.visitDate, createdAt: v.visitDate,
-                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId)
+                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId, sealed: v.sealed)
         } catch let e as APIError where e.retryable {
             Store.shared.banner = e.localizedDescription
         } catch {
@@ -129,26 +129,25 @@ struct JoinedSheet: View {
     private var already: Friend? { store.friends.first { $0.id == ref.id } }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let f = already {
-                    FriendProfileView(friend: f)
-                } else {
-                    card
-                }
+        if let f = already {
+            NavigationStack {
+                FriendProfileView(friend: f)
+                    .appDestinations()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             }
-            .appDestinations()
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
-            }
+            .presentationDetents([.large])
+        } else {
+            // One question: only as tall as that.
+            SnugSheet { card }
         }
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
+            IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }
             Avatar(friend: person, size: 84)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(person.name) just joined Chili").font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(person.name) just joined Chili").typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("They're in your contacts. Add them and see where they've been eating.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -169,11 +168,9 @@ struct JoinedSheet: View {
                 }
             }
             .transition(.opacity)
-            Spacer()
         }
-        .padding(.horizontal, Theme.margin).padding(.top, 24)
+        .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ground)
         .animation(Weight.fade, value: state)
     }
 

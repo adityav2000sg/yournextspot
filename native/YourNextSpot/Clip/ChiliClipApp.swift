@@ -58,7 +58,7 @@ struct ClipRoot: View {
             Image("Logo").resizable().scaledToFill().frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 6) {
-                Text("You're invited to a Showdown").font(Typo.display(34)).foregroundStyle(Theme.ink)
+                Text("You're invited to a Showdown").typo(.title).foregroundStyle(Theme.ink)
                 Text("Swipe through the spots, vote in the finals, and the group lands on one place.")
                     .font(Typo.body).foregroundStyle(.secondary)
             }

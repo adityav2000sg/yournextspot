@@ -90,6 +90,11 @@ enum Together {
 
 // MARK: - Picking friends: a face with a ring and a tick when chosen (Recommend and crews)
 
+extension View {
+    /// A face you can pick: full colour once it's in, faded until then, so nobody looks picked who isn't.
+    func pickedFace(_ on: Bool) -> some View { opacity(on ? 1 : 0.45).saturation(on ? 1 : 0.6) }
+}
+
 struct FriendPickFace: View {
     let friend: Friend
     let on: Bool
@@ -98,16 +103,16 @@ struct FriendPickFace: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Avatar(friend: friend, size: size)
-                    .overlay(Circle().strokeBorder(on ? Ember.ember : Color.clear, lineWidth: 3).padding(-5))
+                Avatar(friend: friend, size: size).pickedFace(on)
+                    .overlay(Circle().strokeBorder(on ? Ember.ember : Color.clear, lineWidth: 3).padding(-4))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "checkmark.circle.fill").scaledFont(20, .semibold, cap: 1.3)
                             .foregroundStyle(.white, Ember.ember)
-                            .background(Circle().fill(Theme.ground).padding(2))
+                            .background(Circle().fill(Theme.ground).padding(4))
                             .offset(x: 4, y: 4)
                             .opacity(on ? 1 : 0)
                     }
-                    .padding(5)
+                    .padding(4)
                 Text(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)
                     .font(.system(.footnote, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Ember.ink : Ember.ink2)

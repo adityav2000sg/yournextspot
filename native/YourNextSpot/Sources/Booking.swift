@@ -133,8 +133,8 @@ struct BookSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Book \(place.name)").font(Typo.display(24)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.7)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Book \(place.name)").typo(.section).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.7)
             Text(link == nil ? "They don't list an online booking page we can find." : "Chili never charges for this.")
                 .font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.bottom, 4)
             if let link { row("calendar.badge.plus", link.platform == "their website" ? String(localized: "Book on their website") : String(localized: "Book on \(link.platform)"), link.url.host() ?? "") { dismiss(); openWeb(link.url) } }
@@ -154,17 +154,17 @@ struct BookSheet: View {
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                     .frame(width: 40, height: 40).emberFill(Circle())
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                     if !sub.isEmpty { Text(sub).font(Typo.secondary).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
             }
-            .padding(.horizontal, 14).frame(minHeight: 56)
+            .padding(.horizontal, 16).frame(minHeight: 56)
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.pressable)

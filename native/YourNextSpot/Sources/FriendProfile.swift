@@ -30,6 +30,8 @@ struct FriendProfile: Decodable {
         let note: String?
         let visitDate: Date
         let createdAt: Date
+        /// You were there and haven't rated it: not shown until you have.
+        let sealed: Bool?
     }
     let friend: Friend
     let sharing: Bool
@@ -94,7 +96,7 @@ struct FriendProfile: Decodable {
 
     /// The visits as the app's own type.
     func friendVisits() -> [FriendVisit] {
-        (visits ?? []).map {
+        (visits ?? []).filter { $0.sealed != true }.map {
             FriendVisit(id: $0.visitId, friend: friend, place: $0.place.place, visitDate: $0.visitDate, createdAt: $0.createdAt,
                         rating: Rating(rawValue: $0.verdict) ?? .solid, note: $0.note ?? "")
         }
@@ -148,7 +150,7 @@ struct FriendSummary {
         since = vs.last?.visitDate
         type = AppConfig.demo ? Self.demoType[friend.id] : nil
         var seen = Set<String>()
-        favourites = vs.filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+        favourites = FriendVisit.stillLoved(vs).filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
         bothBeen = []
         taste = AppConfig.demo ? Self.demoTaste[friend.id] : nil
         // Demo: Priya's account is public, everyone else's private.
@@ -220,6 +222,8 @@ struct FriendProfileView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
+    /// Their big name has gone under the bar: the bar says it from there.
+    @State private var pastName = false
     /// A city picked in the Cities row: Recent spots show only that city. nil is everywhere.
     @State private var city: String?
     private func inCity(_ p: Place) -> Bool { city.map { p.cityKey == $0 || p.city == $0 } ?? true }
@@ -235,7 +239,7 @@ struct FriendProfileView: View {
     var body: some View {
         let s = profiles.summary(friend, store: store)
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 20) {
                 header(s)
                 if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
                     typeHero(s)
@@ -257,7 +261,7 @@ struct FriendProfileView: View {
                     }
                     stats(s)
                     // What they've been up to comes first; their map, what you share and their type follow.
-                    if !s.cityRows.isEmpty { citiesRow(s) }
+                    if s.cityRows.count > 1 { citiesRow(s) }
                     recent(s)
                     if !s.visits.isEmpty { mapCard(s) }
                     if !s.bothBeen.isEmpty { bothBeen(s) }
@@ -268,8 +272,10 @@ struct FriendProfileView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle(friend.name)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 48 } action: { _, past in withAnimation(Weight.fade) { pastName = past } }
+        .navigationTitle(pastName ? friend.name : "")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if store.friends.contains(where: { $0.id == friend.id }) {
@@ -278,7 +284,7 @@ struct FriendProfileView: View {
                         MuteButton(friend: friend)
                         Button("Report", systemImage: "flag") { reporting = true }
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More for \(friend.name)")
                     .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
                         ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
@@ -337,11 +343,11 @@ struct FriendProfileView: View {
     }
 
     private func header(_ s: FriendSummary) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
                 Avatar(friend: friend, size: 72)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(friend.name).font(Typo.display(28)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(friend.name).typo(.title).lineLimit(2).minimumScaleFactor(0.7)
                     if let since = s.since, !s.partial {
                         Text("On Chili since \(since.formatted(.dateTime.month(.wide).year()))").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
@@ -357,7 +363,7 @@ struct FriendProfileView: View {
         let count = Text("\(n) friends").font(.system(.subheadline, weight: .semibold))
         if open {
             NavigationLink(value: Route.friendsOf(friend)) {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     count.foregroundStyle(Theme.primaryText)
                     Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Theme.primaryText)
                 }
@@ -366,7 +372,7 @@ struct FriendProfileView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens their friends list")
         } else {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 count.foregroundStyle(Ember.ink)
                 Label("Private account", systemImage: "lock.fill").font(.system(.footnote)).foregroundStyle(Ember.ink2)
             }
@@ -382,8 +388,9 @@ struct FriendProfileView: View {
             let also = Cred.also(t.creds, max: 1)
             TypeHero(key: t.key, title: t.name, card: t.card,
                      eyebrow: String(localized: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type"),
-                     also: also, height: also == nil ? 300 : 330, textTop: 120)
-                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+                     also: also, height: 420, oneLine: true, textTop: 176)
+                // Edge to edge, like yours on Passport: nothing cuts the art but the screen.
+                .padding(.horizontal, -Theme.margin)
         }
     }
 
@@ -395,17 +402,17 @@ struct FriendProfileView: View {
             Divider().frame(height: 34)
             stat(s.monthSpots, String(localized: "this month"))
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .padding(.bottom, s.partial ? 22 : 0)
+        .padding(.bottom, s.partial ? 36 : 0)   // design-ok: its line, and 32 before what's next
         .overlay(alignment: .bottomLeading) {
-            if s.partial { Text("From their latest posts").font(.caption).foregroundStyle(Ember.ink2).padding(.leading, 14) }
+            if s.partial { Text("From their latest posts").font(.footnote).foregroundStyle(Ember.ink2).padding(.bottom, 12) }
         }
     }
 
     private func stat(_ n: Int, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(n.formatted()).font(Typo.display(26)).foregroundStyle(Theme.ink)
+        VStack(spacing: 4) {
+            Text(n.formatted()).typo(.section).foregroundStyle(Theme.ink)
             Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity)
@@ -472,7 +479,7 @@ struct FriendProfileView: View {
                         Button {
                             withAnimation(Weight.settle) { city = on ? nil : c.name; showAll = false }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: 4) {
                                 let flag = City.flag(c.country ?? "")
                                 if !flag.isEmpty { Text(flag) }
                                 Text(c.name).font(.system(.subheadline, weight: .semibold))
@@ -508,7 +515,7 @@ struct FriendProfileView: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 70) }
+                    if i > 0 { Hairline().padding(.leading, 16) }
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
@@ -526,8 +533,8 @@ struct FriendProfileView: View {
                 VStack(spacing: 0) {
                     let shown = showAll ? visits : Array(visits.prefix(8))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
-                        if i > 0 { Hairline().padding(.leading, 60) }
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
+                            .lineAbove(i > 0)
                             .swipeRow("profile-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
                 }
@@ -542,17 +549,14 @@ struct FriendProfileView: View {
 
     private func note(_ t: String) -> some View {
         Text(t).font(Typo.body).foregroundStyle(Ember.ink2)
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
-/// One friend visit as a single line: thumbnail, place, verdict badge, when. Tap for the place.
-/// The verdict never gives way: "With you" replaces the city on a shared visit, and the time is short ("4m"), so the
-/// row still fits beside the chili and comment buttons in the feed.
+/// One friend visit as a single line: thumbnail, place, verdict and when. Tap for the place.
 struct CompactVisitRow: View {
     let visit: FriendVisit
-    var showName = false
     private var shortWhen: String {
         let s = Date.now.timeIntervalSince(visit.createdAt)
         if s < 60 { return String(localized: "Now") }
@@ -560,31 +564,60 @@ struct CompactVisitRow: View {
         if s < 86400 { return String(localized: "\(Int(s / 3600))h") }
         return visit.when
     }
+    /// "Obsessed, with you", "Would go back, Singapore".
+    private var line: String {
+        if visit.withYou == true { return String(localized: "\(visit.rating.word), with you") }
+        return [visit.rating.word, visit.place.city.ifEmpty(visit.place.area)].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
     var body: some View {
-        HStack(spacing: 12) {
-            PlaceThumb(place: visit.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(showName ? "\(visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name) · \(visit.place.name)" : visit.place.name)
-                    .font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4)
-                // The rest goes onto a second line when there isn't room, rather than pushing the row off the screen.
-                FlowLayout(spacing: 5) {
-                    HStack(spacing: 5) {
-                        RatingMark(rating: visit.rating, size: 14)
-                        Text(visit.rating.word).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                    }
-                    if visit.withYou == true {
-                        Text("With you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
-                    } else {
-                        Text(visit.place.city.ifEmpty(visit.place.area)).font(Typo.caption).foregroundStyle(Ember.ink2)
-                    }
+        HStack(spacing: 16) {
+            PlaceThumb(place: visit.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(visit.place.name).font(Typo.headline).foregroundStyle(Theme.ink)
+                HStack(spacing: 4) {
+                    RatingMark(rating: visit.rating, size: 14)
+                    Text(line).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
-            .layoutPriority(1)
-            Spacer(minLength: 6)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .words()
             Text(shortWhen).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
+    }
+}
+
+/// A friend's visit in the feed: the spot with their face on its corner, its name, the verdict, then who and when.
+struct FeedVisitRow: View {
+    let visit: FriendVisit
+    private var who: String {
+        let cal = Calendar.current, d = visit.visitDate
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
+        let day = days < 2 ? MySpotsView.dayTitle(d) : days < 7 ? d.formatted(.dateTime.weekday(.wide)) : MySpotsView.shortDay(d)
+        return "\(TasteMatch.first(visit.friend.name)), \(day)"
+    }
+    var body: some View {
+        HStack(spacing: 16) {
+            PlaceThumb(place: visit.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
+                .overlay(alignment: .bottomTrailing) {
+                    Avatar(friend: visit.friend, size: 24).padding(2).background(Theme.ground, in: Circle()).offset(x: 6, y: 6)   // design-ok: a ring round a face
+                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(visit.place.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                HStack(spacing: 4) {
+                    RatingMark(rating: visit.rating, size: 15)
+                    Text(visit.withYou == true ? String(localized: "\(visit.rating.word), with you") : visit.rating.word).font(.system(.subheadline)).foregroundStyle(Ember.ink)
+                }
+                Text(who).font(Typo.caption).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -598,19 +631,19 @@ struct BothBeenRow: View {
             guard let v, let r = Rating(rawValue: v) else { return nil }
             return "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")
         }
-        return [part(String(localized: "You"), both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: " · ")
+        return [part(String(localized: "You"), both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: ", ")
     }
     var body: some View {
         HStack(spacing: 12) {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }
@@ -629,7 +662,7 @@ struct BothBeenList: View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 70) }
+                    if i > 0 { Hairline().padding(.leading, 16) }
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
@@ -641,5 +674,6 @@ struct BothBeenList: View {
         .searchable(text: $query, prompt: "Search places")
         .navigationTitle("You've both been")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
     }
 }

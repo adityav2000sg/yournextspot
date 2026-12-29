@@ -103,7 +103,7 @@ final class YearGoal: ObservableObject {
 
     /// The places that count for a year, by the day it was where you were.
     nonisolated static func spots(_ firsts: [Visit], in year: Int) -> [Visit] {
-        firsts.filter { ($0.day ?? Visit.dayKey($0.visitDate)).hasPrefix("\(year)-") }
+        firsts.filter { $0.year == year }
     }
 
     #if DEBUG
@@ -199,8 +199,8 @@ struct YearGoalCard: View {
         let count = store.newSpots(in: year).count
         return Button { onOpen(year) } label: {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(count) of \(goal)").font(Typo.display(24)).tracking(-0.7).monospacedDigit().foregroundStyle(Ember.ink)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("\(count) of \(goal)").typo(.section).monospacedDigit().foregroundStyle(Ember.ink)
                         .contentTransition(.numericText())
                     Text("new spots in \(String(year))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     Spacer(minLength: 4)
@@ -217,31 +217,57 @@ struct YearGoalCard: View {
         .accessibilityHint("Opens your goal")
     }
 
+    /// One line, like Passport's count: the number as tall as its words, and the answer beside it. Where the words are
+    /// longer (large text, another language) the button goes underneath, the full width of the card.
     private func ask(_ year: Int) -> some View {
-        let n = YearGoal.number(year)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(n) new spots in \(String(year)). In?").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Text("Restaurants, cafés and bars you've never been to.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
-                    Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, -10).padding(.trailing, -12)
-                .accessibilityLabel("Not this year")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                pledge(year)
+                Spacer(minLength: 8)
+                yes(year, wide: false)
+                no(year).padding(.trailing, -12)   // design-ok: the X lines up with the edge, not its tap area
             }
-            EmberButton(title: String(localized: "I'm in"), height: 44, wide: false) {
-                withAnimation(Weight.settle) { goals.set(n, for: year) }
-                onOpen(year)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 8) {
+                    ViewThatFits(in: .horizontal) {
+                        pledge(year)
+                        Text(verbatim: spoken(year)).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    no(year).padding(.top, -12).padding(.trailing, -12)   // design-ok: the X lines up with the edge, not its tap area
+                }
+                yes(year, wide: true)
             }
         }
         .goalSurface()
+    }
+
+    private func spoken(_ year: Int) -> String { String(localized: "\(YearGoal.number(year)) new spots in \(String(year)). In?") }
+
+    private func pledge(_ year: Int) -> some View {
+        let words = String(localized: "new spots\nin \(String(year)).")
+        return BlockNumber(value: YearGoal.number(year), words: words) {
+            Text(words).typo(.section).foregroundStyle(Ember.ink).fixedSize()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(year))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func yes(_ year: Int, wide: Bool) -> some View {
+        EmberButton(title: String(localized: "I'm in"), height: 44, wide: wide) {
+            withAnimation(Weight.settle) { goals.set(YearGoal.number(year), for: year) }
+            onOpen(year)
+        }
+    }
+
+    private func no(_ year: Int) -> some View {
+        Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
+            Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Not this year")
     }
 }
 
@@ -268,18 +294,17 @@ struct YearGoalView: View {
         let spots = store.newSpots(in: year)
         let goal = goals.goal(year)
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 16) {
                     if let goal {
-                        Text(goalName(goal, year)).kicker()
-                        Text("\(spots.count) of \(goal)").font(Typo.display(64)).tracking(-2).monospacedDigit().hotText()
+                        Text("\(spots.count) of \(goal)").typo(.hero).monospacedDigit().foregroundStyle(Ember.ember)
                             .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
                         GoalBar(count: spots.count, goal: goal, height: 10)
                         Text(goalNext(spots.count, goal, year)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     } else {
-                        Text(verbatim: "\(YearGoal.number(year))").font(Typo.display(168)).tracking(-8).monospacedDigit().hotText()
+                        Text(verbatim: "\(YearGoal.number(year))").typo(.poster).monospacedDigit().foregroundStyle(Ember.ember)
                             .lineLimit(1).minimumScaleFactor(0.5).padding(.top, 24).accessibilityHidden(true)
-                        Text("How many new places in \(String(year))?").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                        Text("How many new places in \(String(year))?").typo(.large).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         EmberButton(title: String(localized: "Pick a number")) { changing = true }
                     }
@@ -311,11 +336,10 @@ struct YearGoalView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if goal != nil {
                 VStack(spacing: 0) {
-                    Hairline()
                     EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
-                        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 }
-                .background(Theme.ground)
+                .bottomGround()
             }
         }
         .sheet(isPresented: $changing) { YearGoalSheet(year: year) }
@@ -326,19 +350,18 @@ struct YearGoalView: View {
     private struct YearRef: Identifiable { let id: Int }
 
     private func tiles(_ spots: [Visit]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             EmberTitle(title: String(localized: "So far"), count: "\(spots.count)")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
                 ForEach(Array(spots.enumerated()), id: \.element.id) { i, v in
                     NavigationLink(value: Route.place(v.place)) {
                         ZStack(alignment: .bottomLeading) {
-                            Color.clear.overlay(VisitPhoto(visit: v, corner: 0, poster: true)).clipped()
-                            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                            Color.clear.overlay(VisitPhoto(visit: v, corner: 0, words: 0.4)).clipped()
                             VStack(alignment: .leading, spacing: 0) {
-                                Text("\(i + 1)").font(Typo.display(20)).monospacedDigit()
+                                Text("\(i + 1)").typo(.group).monospacedDigit()
                                 Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)
                             }
-                            .foregroundStyle(.white).padding(10)
+                            .foregroundStyle(.white).padding(12)
                         }
                         .frame(height: 140)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -394,13 +417,13 @@ struct YearGoalSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("New restaurants, cafés and bars. No pressure: it only ever counts up.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    VStack(spacing: 10) {
+                    VStack(spacing: 12) {
                         choice(12, String(localized: "12, one a month"))
                         choice(YearGoal.number(year), goalName(YearGoal.number(year), year))
                         choice(52, String(localized: "52, one a week"))
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField("Your own number", text: $typed)
+                        TextField("Or your own number", text: $typed)
                             .keyboardType(.numberPad).font(.system(.body, weight: .semibold)).focused($typing)
                             .padding(.horizontal, 16).frame(minHeight: 52)
                             .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -427,12 +450,11 @@ struct YearGoalSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    Hairline()
                     EmberButton(title: String(localized: "Go for \(picked)")) { goals.set(picked, for: year); dismiss() }
                         .disabled(!valid)
-                        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 }
-                .background(Theme.ground)
+                .bottomGround()
             }
         }
         .presentationBackground(Theme.ground)
@@ -482,9 +504,7 @@ struct YearGoalMoment: View {
             if let h = hit {
                 if h.count == h.goal { done(h) } else {
                     Text(h.count < h.goal ? "Spot \(h.count) of \(h.goal)" : "Spot \(h.count), past your goal of \(h.goal)")
-                        .font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(.white.opacity(0.16), in: Capsule())
+                        .font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -496,8 +516,8 @@ struct YearGoalMoment: View {
     }
 
     private func done(_ h: (count: Int, goal: Int, year: Int)) -> some View {
-        VStack(spacing: 10) {
-            Text(goalName(h.goal, h.year)).font(Typo.display(34)).tracking(-1).multilineTextAlignment(.center)
+        VStack(spacing: 12) {
+            Text(goalName(h.goal, h.year)).typo(.title).multilineTextAlignment(.center)
             Text("Done. \(h.goal) places you'd never been to before this year.").font(.system(.subheadline, weight: .medium)).opacity(0.85)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let bigger {
@@ -511,8 +531,6 @@ struct YearGoalMoment: View {
         }
         .foregroundStyle(Ember.cream)
         .padding(20).frame(maxWidth: .infinity)
-        .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-        .cardSheen(corner: 22)
-        .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .background(Ember.yes, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }

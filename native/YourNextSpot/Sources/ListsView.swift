@@ -28,8 +28,8 @@ struct SaveToListSheet: View {
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
                                 Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
                             }
                             Spacer()
@@ -39,7 +39,7 @@ struct SaveToListSheet: View {
                     }
                     .buttonStyle(.row)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 2)
+                .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
@@ -48,7 +48,8 @@ struct SaveToListSheet: View {
             .navigationTitle("Save \(place.name) to…")
             .toolbar { ToolbarItem(placement: .principal) { Text("Save \(place.name) to…").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     withAnimation(Weight.settle) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
@@ -73,7 +74,7 @@ struct ListNameSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
                 TextField("Name your list", text: $name)
-                    .font(Typo.display(26)).focused($focused).submitLabel(.done).onSubmit(done)
+                    .typo(.section).focused($focused).submitLabel(.done).onSubmit(done)
                     .padding(16)
                     .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 if initial.isEmpty {
@@ -91,6 +92,7 @@ struct ListNameSheet: View {
             .background(Theme.ground)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -123,10 +125,11 @@ struct ListRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 IconTile(icon: icon, side: 40)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(Typo.headline)
                     Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
+                .words()
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .scaledFont(24, cap: 1.35).foregroundStyle(on ? Ember.yes : Ember.ring)
@@ -138,67 +141,6 @@ struct ListRow: View {
         }
         .buttonStyle(.row)
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// A list on Home, as a folder: a collage of up to four of its spots (or its colour when empty), the name and the count.
-struct ListCard: View {
-    let name: String
-    let places: [Place]
-    /// The number shown, when the collage is only a sample (All your spots).
-    var count: Int? = nil
-    var tint: Color = Theme.primary
-    var icon = "folder.fill"
-    var body: some View {
-        let shown = Array(places.prefix(4))
-        VStack(alignment: .leading, spacing: 8) {
-            Group {
-                if shown.isEmpty {
-                    tint.opacity(0.16)
-                        .overlay(Image(systemName: icon).scaledFont(30, .semibold, cap: 1.35).foregroundStyle(tint.opacity(0.7)))
-                } else if shown.count == 1 {
-                    PlaceThumb(place: shown[0], size: CGSize(width: 300, height: 220), corner: 0, hero: true)
-                } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
-                        ForEach(0..<4, id: \.self) { i in
-                            if i < shown.count {
-                                Color.clear.frame(height: 52)
-                                    .overlay(PlaceThumb(place: shown[i], size: CGSize(width: 150, height: 104), corner: 0))
-                                    .clipped()
-                            } else {
-                                Rectangle().fill(tint.opacity(0.12)).frame(height: 52)
-                            }
-                        }
-                    }
-                }
-            }
-            .frame(width: 150, height: 107)
-            .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-            HStack(spacing: 5) {
-                Image(systemName: icon).scaledFont(11, .bold, cap: 1.35).foregroundStyle(tint)
-                Text(name).font(Typo.headline).lineLimit(1)
-            }
-            let n = count ?? places.count
-            Text("\(n) spots").font(Typo.secondary).foregroundStyle(Ember.ink2)
-        }
-        .frame(width: 150, alignment: .leading)
-        .foregroundStyle(Theme.ink)
-    }
-}
-
-/// The "New list" folder at the end of Home's lists.
-struct NewListCard: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Corner.shape(Corner.tile).fill(Ember.wash)
-                .overlay(Image(systemName: "plus").scaledFont(26, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
-                .frame(width: 150, height: 107)
-            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
-            Text("Date night, laptop cafés…").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
-        }
-        .frame(width: 150, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("New list")
     }
 }
 
@@ -284,17 +226,16 @@ struct ListDetailView: View {
 
     /// One spot: tap for its page, swipe or press for the rest. Done ones say your verdict and when.
     @ViewBuilder private func spotRow(_ p: Place, done: Visit?, name: String, last: Bool) -> some View {
-        // Only places in the city Home is showing get hours: that's the clock we know.
-        let zone: TimeZone? = RightNow.zone
         let row = ListSpotRow(place: p, been: store.visited(p), done: done,
-                              zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil,
                               reason: isHitList ? reasons.reason(p) : nil)
         if selecting {
             SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
+                .lineBelow(!last)
                 .transition(.opacity)
         } else {
         ZoomLink(value: Route.place(p)) { row }
         .buttonStyle(.row)
+        .lineBelow(!last)
         .swipeRow("list-\(p.id)", [
             .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
             .addToList { saving = p },
@@ -306,7 +247,6 @@ struct ListDetailView: View {
             Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
         }
         }
-        if !last { EmberHairline(inset: ListSpotRow.thumb + 16 + (selecting ? 42 : 0)) }
     }
 
     var body: some View {
@@ -315,7 +255,7 @@ struct ListDetailView: View {
         let progress = store.progress(listID)
         let name = isHitList ? String(localized: "Hit list") : (list?.name ?? String(localized: "List"))
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 if isHitList || list != nil {
                     // A list you edit together: who with ("With Priya"), or whose it is.
                     if let list, let line = list.withLine(except: Session.shared.user?.id ?? (AppConfig.demo ? "demo" : nil)) {
@@ -326,8 +266,8 @@ struct ListDetailView: View {
                             .padding(.top, 4)
                     }
                     if progress.total == 0 {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Poster(line: String(localized: "Nothing here yet."), size: 30)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Poster(line: String(localized: "Nothing here yet."))
                             Text(isHitList ? "Spots you want to try land here." : "Fill it with spots you've been to or want to try.")
                                 .font(.system(.body)).foregroundStyle(Ember.ink2)
                         }
@@ -336,7 +276,7 @@ struct ListDetailView: View {
                         let todo = shown(progress.todo), done = shown(progress.done)
                         let count = openNow ? String(localized: "\(todo.count + done.count) of \(progress.total) open now")
                             : progress.line ?? String(localized: "\(progress.total) spots")
-                        WantNowBar(openNow: $openNow, nearest: $nearest)
+                        WantNowBar(openNow: $openNow, nearest: $nearest, whereNow: isHitList)
                         Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .contentTransition(.numericText())
                         if !openNow, !progress.done.isEmpty {
@@ -344,11 +284,11 @@ struct ListDetailView: View {
                                 .accessibilityHidden(true)   // the line above says it
                         }
                         if !openNow, progress.todo.isEmpty {
-                            Text("Every spot ticked off.").font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink)
+                            Text("Every spot ticked off.").typo(.group).foregroundStyle(Ember.ink)
                         }
                         if todo.isEmpty, done.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Nothing open right now.").font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink)
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Nothing open right now.").typo(.group).foregroundStyle(Ember.ink)
                                 Text("Or we don't have their hours yet. Turn off Open now to see them all.")
                                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -362,7 +302,7 @@ struct ListDetailView: View {
                         }
                         // What you've done, under what's left. The Hit list's ticks aren't on it any more, so they can't be moved.
                         if !done.isEmpty, !(selecting && isHitList) {
-                            EmberTitle(title: String(localized: "Ticked off"), count: "\(done.count)").padding(.top, 14)
+                            EmberTitle(title: String(localized: "Ticked off"), count: "\(done.count)").padding(.top, 16)
                                 .accessibilityAddTraits(.isHeader)
                             LazyVStack(spacing: 0) {
                                 ForEach(Array(done.enumerated()), id: \.element.id) { i, p in
@@ -371,7 +311,7 @@ struct ListDetailView: View {
                             }
                         }
                     }
-                    if !selecting { EmberButton(title: String(localized: "Add spots"), icon: "plus") { adding = true }.padding(.top, 6) }
+                    if !selecting { EmberButton(title: String(localized: "Add spots"), icon: "plus") { adding = true }.padding(.top, 8) }
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
@@ -380,6 +320,7 @@ struct ListDetailView: View {
         .background(Theme.ground)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
@@ -395,10 +336,13 @@ struct ListDetailView: View {
         .toolbar {
             if !places.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(selecting ? "Done" : "Select") {
-                        if selecting { endSelecting() } else { withAnimation(Weight.fade) { selecting = true } }
+                    if selecting {
+                        Button("Done") { endSelecting() }.fontWeight(.semibold)
+                    } else {
+                        // The same mark as on Your spots.
+                        Button { withAnimation(Weight.fade) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(Ember.ink) }
+                            .accessibilityLabel("Select")
                     }
-                    .fontWeight(selecting ? .semibold : .regular)
                 }
             }
             if !isHitList && !selecting {
@@ -424,7 +368,7 @@ struct ListDetailView: View {
                         Button("Rename", systemImage: "pencil") { renaming = true }
                         Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
                         }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .sensoryFeedback(.impact(weight: .light), trigger: menuTaps)
                     .accessibilityLabel("List options")
                     .confirmationDialog(list?.collaborators?.isEmpty == false ? "Delete this list? The people you edit it with lose it too."
@@ -462,13 +406,13 @@ struct ListDetailView: View {
 /// A spot on a list page, straight on the page: its photo, its name, what and where it is, then what's useful
 /// right now (open or not, from hours already on the phone; price; how far). Never a network call per row.
 struct ListSpotRow: View {
-    static let thumb: CGFloat = 72
+    static let thumb: CGFloat = 56
     let place: Place
     var been = false
     /// Done: the visit to show, your verdict and the day, in place of what's useful for going.
     var done: Visit? = nil
-    /// The clock to read hours on. Nil skips hours (a place in another city).
-    var zone: TimeZone? = nil
+    /// The clock where the spot is. No hours until it's known: the phone's own can be hours out.
+    @State private var zone: TimeZone?
     /// Who it came from ("From Priya"), on the Hit list.
     var reason: String? = nil
     /// Fetched on first show so a row carries hours and a fact, not just a name.
@@ -478,11 +422,11 @@ struct ListSpotRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            PlaceThumb(place: place, size: CGSize(width: Self.thumb * 2, height: Self.thumb * 2), corner: 16)
+            PlaceThumb(place: place, size: CGSize(width: 120, height: 120), corner: 16)
                 .frame(width: Self.thumb, height: Self.thumb)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 if let reason {
                     Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
@@ -490,7 +434,7 @@ struct ListSpotRow: View {
                 if let done { ticked(done) }
                 if gone { ClosedForGoodLabel() } else if done == nil { facts }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             EmberChevron()
         }
         // Closed for good: still there (you may want the memory), but dimmed.
@@ -500,20 +444,20 @@ struct ListSpotRow: View {
         .accessibilityElement(children: .combine)
         .task(id: place.id) {
             if let c = PlaceInfoStore.shared.cached(place) { info = c } else { info = await PlaceInfoStore.shared.info(for: place) }
+            if info?.hours != nil { zone = await CityClock.known(place) }
         }
     }
 
     private var what: String {
         let area = (place.areaName ?? place.area).ifEmpty(place.city)
-        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
-    /// "Open · closes 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
+    /// "Open until 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
     private var hours: (open: Bool, state: String, detail: String?)? {
-        guard let raw = (info ?? PlaceInfoStore.shared.cached(place))?.hours, let zone = zone ?? (distance != nil ? TimeZone.current : nil), let oh = OpeningHours(raw),
+        guard let raw = (info ?? PlaceInfoStore.shared.cached(place))?.hours, let zone, let oh = OpeningHours(raw),
               let st = oh.status(in: zone) else { return nil }
-        let bits = st.text.components(separatedBy: " · ")
-        return (st.open, bits.first ?? st.text, bits.count > 1 ? bits[1] : nil)
+        return (st.open, st.text, nil)
     }
 
     private var distance: String? {
@@ -527,11 +471,11 @@ struct ListSpotRow: View {
     private func ticked(_ v: Visit) -> some View {
         let thisYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
         let day = v.visitDate.formatted(thisYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
-        return Label { Text(verbatim: v.rating.word + " · " + day) } icon: { Image(systemName: "checkmark") }
+        return Label { Text(verbatim: v.rating.word + ", " + day) } icon: { Image(systemName: "checkmark") }
             .labelStyle(TightLabel())
             .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 1)
+            .padding(.top, 0)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([String(localized: "Been"), v.rating.word, day].joined(separator: ", "))
     }
@@ -541,14 +485,14 @@ struct ListSpotRow: View {
         let fact = h == nil ? (info ?? PlaceInfoStore.shared.cached(place))?.facts.first.map { loc($0.text) } : nil
         let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance, fact].compactMap { $0 }
         if been || h != nil || !rest.isEmpty {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if been {
                     Label("Been", systemImage: "checkmark").labelStyle(TightLabel())
                         .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
                 }
                 if let h {
                     if been { dot }
-                    Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink3)
+                    Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink2)
                 }
                 ForEach(Array(rest.enumerated()), id: \.offset) { i, t in
                     if i > 0 || been || h != nil { dot }
@@ -556,11 +500,11 @@ struct ListSpotRow: View {
                 }
             }
             .lineLimit(1)
-            .padding(.top, 1)
+            .padding(.top, 0)
         }
     }
 
-    private var dot: some View { Text("·").font(.system(.footnote)).foregroundStyle(Ember.ink3) }
+    private var dot: some View { Text("·").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
 }
 
 /// Fill a list from your own spots and your hit list, with search.
@@ -582,8 +526,8 @@ struct AddSpotsSheet: View {
                 Button { withAnimation(Weight.settle) { store.undoable(on ? String(localized: "Took \(p.name) off") : String(localized: "Added \(p.name)")) { store.set(p, inList: listID, on: !on) } } } label: {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                             Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer()
@@ -602,7 +546,8 @@ struct AddSpotsSheet: View {
             .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(Ember.ink2) } }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
         }
     }
 }

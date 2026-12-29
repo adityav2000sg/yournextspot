@@ -37,7 +37,7 @@ enum PhotoPalette {
             if picked.count == count { break }
         }
         return picked.map { k in
-            readable(UIColor(red: sum[k].r / weight[k], green: sum[k].g / weight[k], blue: sum[k].b / weight[k], alpha: 1))
+            readable(UIColor(red: sum[k].r / weight[k], green: sum[k].g / weight[k], blue: sum[k].b / weight[k], alpha: 1))   // design-ok: read out of the photo
         }
     }
 

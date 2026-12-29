@@ -8,18 +8,18 @@ import SwiftUI
 enum YearFinal {
     static func open(_ now: Date = .now) -> Bool {
         if Launch.has("-final") { return true }
-        return Calendar.current.component(.month, from: now) >= 11
+        return Facts.calendar.component(.month, from: now) >= 11
     }
-    static var year: Int { Calendar.current.component(.year, from: .now) }
+    static var year: Int { Facts.thisYear }
     static func title(_ year: Int) -> String { String(localized: "Your \(String(year)) top five") }
 
     /// This year's spots worth a place (Solid or better), each country's best five in your order.
     static func run(_ e: Experience, store: Store) -> FinalRun {
-        let cal = Calendar.current, y = year
-        let here = Set(store.visits.filter { $0.place.experience == e && cal.component(.year, from: $0.visitDate) == y }.map { Outlet.key($0.place) })
-        let spots = store.ranked(e).filter { !store.countryKey($0).isEmpty && here.contains(Outlet.key($0)) && store.bestVerdict($0).rawValue >= Rating.solid.rawValue }
+        let y = year
+        let here = Set(store.visits.filter { $0.place.experience == e && $0.year == y }.map { Outlet.key($0.place) })
+        let spots = store.ranked(e).filter { !store.countryKey($0).isEmpty && here.contains(Outlet.key($0)) && store.verdictOrNever($0).rawValue >= Rating.solid.rawValue }
         let shelves = store.rankedCountries(e).map { c in
-            spots.filter { store.countryKey($0) == c }.prefix(FinalRun.size).map { FinalRun.Entry(id: $0.id, tier: store.bestVerdict($0).rawValue) }
+            spots.filter { store.countryKey($0) == c }.prefix(FinalRun.size).map { FinalRun.Entry(id: $0.id, tier: store.verdictOrNever($0).rawValue) }
         }
         return FinalRun(shelves)
     }
@@ -35,14 +35,11 @@ enum YearFinal {
 struct YearFinalRow: View {
     @State private var on = false
     var body: some View {
-        EmberRowGroup {
-            Button { on = true } label: {
-                EmberRowLabel(icon: "trophy.fill", title: YearFinal.title(YearFinal.year), subtitle: String(localized: "Your best from each country, head to head."))
-            }
-            .buttonStyle(.row)
+        VStack(spacing: 0) {
+            Button { on = true } label: { PlainRowLabel(title: YearFinal.title(YearFinal.year), subtitle: String(localized: "Your best from each country, head to head")) }
+                .buttonStyle(.row)
+            Hairline()
         }
-        .padding(.horizontal, 14).padding(.vertical, 2)
-        .plate(Corner.shape(Corner.card))
         .fullScreenCover(isPresented: $on) { YearFinalView().environmentObject(Store.shared) }
         #if DEBUG
         .task { if Launch.once("-finalOpen") { on = true } }
@@ -76,13 +73,11 @@ struct YearFinalView: View {
             }
             .background(Theme.ground)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if kind != nil, !history.isEmpty {
-                        Button { back() } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Back")
-                    }
-                }
+                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                    if kind != nil, !history.isEmpty {
+                        Button { back() } label: { Image(systemName: "arrow.uturn.backward") }.tint(Ember.ink).accessibilityLabel("Undo the last pick")
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -100,28 +95,28 @@ struct YearFinalView: View {
     }
 
     private func title(_ s: String) -> some View {
-        Text(s).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+        Text(s).typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private func question(_ e: Experience) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: "\(e.name) · #\(run.picks.count + 1)").kicker().contentTransition(.numericText())
-            title(String(localized: "Which one wins?"))
+        VStack(alignment: .leading, spacing: 12) {
+            // The kind is in the question: the best restaurant in a country isn't always the best spot there.
+            title(e == .restaurant ? String(localized: "Which restaurant wins?") : e == .coffee ? String(localized: "Which café wins?") : String(localized: "Which bar wins?"))
             Text("Your best from each country, head to head.").font(Typo.body).foregroundStyle(Ember.ink2)
         }
         VStack(spacing: 0) {
             ForEach(Array(run.contenders.enumerated()), id: \.element) { i, id in
                 if let p = store.place(id) {
                     Button { choose(id, e) } label: {
-                        row(p, line: [Store.countryName(store.countryKey(p)), store.bestVerdict(p).word]) {
+                        row(p, line: [Store.countryName(store.countryKey(p)), store.verdictOrNever(p).word]) {
                             Image(systemName: tapped == id ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)
                                 .foregroundStyle(tapped == id ? Ember.ember : Ember.ink3).accessibilityHidden(true)
                         }
                     }
                     .buttonStyle(.row)
                     .disabled(tapped != nil)
-                    if i < run.contenders.count - 1 { EmberHairline(inset: 80) }
+                    .lineBelow(i < run.contenders.count - 1)
                 }
             }
         }
@@ -130,7 +125,7 @@ struct YearFinalView: View {
     }
 
     private var result: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 24) {
             title(YearFinal.title(YearFinal.year))
             ForEach(done, id: \.kind) { d in
                 VStack(alignment: .leading, spacing: 4) {
@@ -138,10 +133,10 @@ struct YearFinalView: View {
                     ForEach(Array(d.picks.enumerated()), id: \.element) { i, id in
                         if let p = store.place(id) {
                             row(p, line: [Store.countryName(store.countryKey(p))]) {
-                                Text(verbatim: "\(i + 1)").font(Typo.display(i == 0 ? 40 : 30))
-                                    .foregroundStyle(i == 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3))
+                                Text(verbatim: "\(i + 1)").typo(i == 0 ? .large : .title)
+                                    .foregroundStyle(i == 0 ? Ember.ember : Ember.ink2)
                             }
-                            if i < d.picks.count - 1 { EmberHairline(inset: 80) }
+                            .lineBelow(i < d.picks.count - 1)
                         }
                     }
                 }
@@ -153,11 +148,11 @@ struct YearFinalView: View {
     private func row<T: View>(_ p: Place, line: [String], @ViewBuilder trailing: () -> T) -> some View {
         HStack(spacing: 16) {
             PlaceThumb(place: p, size: CGSize(width: 140, height: 140), corner: 16).frame(width: 64, height: 64).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
-                Text(line.filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                Text(line.filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             trailing()
         }
         .padding(.vertical, 12)

@@ -3,7 +3,7 @@ import Foundation
 /// The big line on the "Logged" screen: the best news this log made, not a running count (Boss: "Spot 14" as the
 /// headline was "bland and not sexy"). Biggest first: a milestone, a new favourite, a new city, a new area, a
 /// straight-in top three, a regular. A night with no news gets a line about the night itself ("A late one with
-/// Anousha."). A bad night isn't celebrated. The count moves into the Logged pill.
+/// Anousha."). A bad night isn't celebrated. The count is one of the three numbers under the card.
 struct MomentHeadline: Equatable {
     enum Kind { case low, milestone, favourite, city, area, topThree, regular, night }
     let kind: Kind

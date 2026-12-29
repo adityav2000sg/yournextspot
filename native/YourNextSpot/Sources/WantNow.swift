@@ -47,7 +47,7 @@ extension SwipeAction {
     /// A friend's visit, swiped: onto your Hit list (or off it), from them.
     @MainActor static func iWantToGo(_ v: FriendVisit, store: Store) -> SwipeAction {
         let on = store.wantToGo.contains(v.place)
-        return SwipeAction(title: on ? String(localized: "Saved") : String(localized: "I want to go"), icon: on ? "bookmark.slash" : "bookmark", tint: Ember.bandB) { store.wantFrom(v) }
+        return SwipeAction(title: on ? String(localized: "Saved") : String(localized: "I want to go"), icon: on ? "bookmark.slash" : "bookmark", tint: Ember.emberLo) { store.wantFrom(v) }
     }
 }
 
@@ -63,6 +63,9 @@ enum WantNow {
 
     /// Fetches hours for the spots that don't have any yet, nearest first, a few at a time; `tick` runs as they land.
     @MainActor static func loadHours(_ places: [Place], near here: CLLocationCoordinate2D?, limit: Int = 40, tick: @escaping @MainActor () -> Void) async {
+        // Each spot's hours are read on its own city's clock.
+        for p in Dictionary(grouping: places, by: \.cityKey).values.compactMap(\.first) { _ = await CityClock.known(p) }
+        tick()
         var todo = places.filter { PlaceInfoStore.shared.cached($0) == nil }
         if let here { todo.sort { metres($0, from: here) < metres($1, from: here) } }
         todo = Array(todo.prefix(limit))
@@ -82,16 +85,25 @@ enum WantNow {
 struct WantNowBar: View {
     @Binding var openNow: Bool
     @Binding var nearest: Bool
+    /// "Where now?" in front, on the Hit list: both at once, one tap.
+    var whereNow = false
     var body: some View {
-        HStack(spacing: 8) {
+        FlowLayout(spacing: 8) {
+            if whereNow {
+                let both = openNow && nearest
+                Button { withAnimation(Weight.fade) { openNow = !both; nearest = !both } } label: { Chip(text: String(localized: "Where now?"), selected: both) }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(both ? .isSelected : [])
+                    .accessibilityHint("Shows your Hit list spots that are open now, nearest first")
+            }
             Button { withAnimation(Weight.fade) { openNow.toggle() } } label: { Chip(text: String(localized: "Open now"), selected: openNow) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(openNow ? .isSelected : [])
             Button { withAnimation(Weight.fade) { nearest.toggle() } } label: { Chip(text: String(localized: "Nearest first"), selected: nearest) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(nearest ? .isSelected : [])
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .sensoryFeedback(.selection, trigger: openNow)
         .sensoryFeedback(.selection, trigger: nearest)
     }

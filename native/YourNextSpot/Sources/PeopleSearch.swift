@@ -140,7 +140,11 @@ private struct UsernameAsk: View {
             if let line {
                 Text(line).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("usernameAsked")
             }
-            UsernameField(text: $text, answer: $answer, asking: true) { send() }.disabled(sending)
+            // The answer sits under the name itself: below the section, a small iPhone's keyboard covers it.
+            VStack(alignment: .leading, spacing: 8) {
+                UsernameField(text: $text, answer: $answer, asking: true) { send() }.disabled(sending)
+                UsernameLine(name: name, answer: answer).font(.system(.footnote))
+            }
             TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
                 .accessibilityIdentifier("whyUsername")
             Button { send() } label: {
@@ -150,7 +154,7 @@ private struct UsernameAsk: View {
             .accessibilityIdentifier("askUsername")
         } header: { Text("Need a different one?") } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                if let problem { Text(problem).foregroundStyle(Ember.link) } else { UsernameLine(name: name, answer: answer) }
+                if let problem { Text(problem).foregroundStyle(Ember.link) }
                 Text("Only Chili can change it. Tell us which one you'd like, and we'll say yes or no.")
             }
         }

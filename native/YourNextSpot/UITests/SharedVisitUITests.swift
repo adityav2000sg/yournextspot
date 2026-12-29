@@ -247,7 +247,7 @@ final class SharedVisitUITests: XCTestCase {
         find(account); account.tapWhenReady()
         app.buttons["Sign out"].firstMatch.tapWhenReady()
         // The confirmation floats over the row that opened it, and only the one on top can be tapped.
-        sleep(1)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sign out?'")).firstMatch.waitForExistence(timeout: 12), "No confirmation"); sleep(1)
         let sure = app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(sure, "No confirmation"); sure?.tapWhenReady(); sleep(3); shot("signed out")
         XCTAssertFalse(app.staticTexts["Tanjong Beans"].exists)

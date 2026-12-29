@@ -242,10 +242,6 @@ struct MySpotsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 searchField
-                if searching {
-                    // Edge to edge, so names slide off the side of the screen and not off the margin.
-                    FriendBubbles(text: $query, beenOutWith: true).padding(.horizontal, -Theme.margin)
-                }
                 if kinds.count > 1 { pills }
                 if !filter.isEmpty || picked != nil { activeChips }
 

@@ -29,6 +29,8 @@ struct AskView: View {
     @State private var path = NavigationPath()
     /// The suitcase is on its way down into the Trips tab.
     @State private var sinking = false
+    /// The words go first, so it never falls through them.
+    @State private var hushed = false
     @State private var adding = false
     @State private var offering: ProFrom?
     /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
@@ -51,9 +53,6 @@ struct AskView: View {
     @State private var top: CGFloat = 0
     @State private var bottom: CGFloat = 0
 
-    /// Part-way through a friend's name: they're offered above the field, in the place of what to ask next.
-    private var naming: Bool { writing && !FriendBubbles.fitting(text, store).isEmpty }
-    private var resting: Bool { if case .resting = talk.stage { true } else { false } }
     private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
     /// Nothing is on top of it, so the shape may draw.
     private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking }
@@ -110,21 +109,13 @@ struct AskView: View {
                                 ScrollView { words }.scrollBounceBehavior(.basedOnSize)
                             }
                         }
-                        if naming && !resting { FriendBubbles(text: $text).padding(.vertical, 8) } else { followUps }
+                        followUps
                     }
-                    .animation(Weight.fade, value: naming)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
                     field
-                        // At rest the names float over the foot of the shape, which stays exactly as it was.
-                        .overlay(alignment: .top) {
-                            VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text).padding(.vertical, 8) } }
-                                .fixedSize(horizontal: false, vertical: true)
-                                .animation(Weight.fade, value: naming)
-                                .alignmentGuide(.top) { $0[.bottom] }
-                        }
                 }
                 .readableColumn()
-                .opacity(sinking ? 0 : 1)
+                .opacity(hushed ? 0 : 1)
             }
         }
         .environment(\.colorScheme, .dark)
@@ -189,6 +180,9 @@ struct AskView: View {
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
             // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
             if k < 0.98, !isPhoto { sides(size) }
+            // Falling, it's alone on the page: a soft pool of light, no edges.
+            EllipticalGradient(stops: [.init(color: AskShapeView.ground.opacity(0), location: 0), .init(color: AskShapeView.ground.opacity(0), location: 0.42), .init(color: AskShapeView.ground, location: 0.9)], center: .center)
+                .opacity(hushed ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
             if landed, let picture, let f = AskShapeView.frame(of: pose, in: size) {
                 Image(uiImage: picture).resizable().scaledToFill().frame(width: f.width, height: f.height)
                     .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
@@ -204,9 +198,10 @@ struct AskView: View {
         .frame(width: width, alignment: .center)
         .animation(still ? nil : Weight.settle, value: there)
         .animation(still ? nil : Weight.settle, value: k)
-        // Down into the Trips tab, the middle one, getting smaller as it goes. A wide window's tabs aren't down there: it fades.
-        .scaleEffect(sinking && !still && width < 600 ? 0.1 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
-        .offset(y: sinking && !still && width < 600 ? page.height + 20 - (there + middle * k + size.height / 2) : 0)
+        // Down onto the Trips tab, the middle one, getting smaller as it goes. It stays there in sight until Trips opens.
+        // A wide window's tabs aren't down there: it fades.
+        .scaleEffect(sinking && !still && width < 600 ? 0.5 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
+        .offset(y: sinking && !still && width < 600 ? page.height - 26 - (there + middle * k + size.height / 2) : 0)
         .opacity(sinking && (still || width >= 600) ? 0 : 1)
         .task(id: pictureKey) { await bringUp() }
     }
@@ -437,14 +432,16 @@ struct AskView: View {
     private func handOver(_ q: String) {
         guard !sinking else { return }
         let turn = talk.turn
-        withAnimation(still ? Weight.fade : .timingCurve(0.6, 0, 0.9, 0.5, duration: 0.55)) { sinking = true }
-        Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            guard talk.turn == turn, isOn else { sinking = false; return }
+        withAnimation(.easeOut(duration: 0.18)) { hushed = true }
+        // All the way down before Trips is called: opening it takes the phone a moment, and that would stop it in mid-air.
+        withAnimation(still ? Weight.fade : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.5).delay(0.1)) { sinking = true } completion: {
+            guard talk.turn == turn, isOn else { sinking = false; hushed = false; return }
             TripDesk.shared.take(q)
-            // Behind the other tab: at rest again for when they come back.
-            try? await Task.sleep(for: .seconds(0.7))
-            clear(); sinking = false
+            Task {
+                // Behind the other tab: at rest again for when they come back.
+                try? await Task.sleep(for: .seconds(0.7))
+                clear(); sinking = false; hushed = false
+            }
         }
     }
     /// Asked for plainly, so it isn't asked twice: a moment to read the words, and it goes. The button goes sooner.

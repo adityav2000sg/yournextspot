@@ -81,6 +81,19 @@ final class ProPriceUITests: XCTestCase {
         try store.expireSubscription(productIdentifier: monthly)
         open(); app.buttons["Surprise"].tap(); bought("Pro ended with the subscription")
     }
+    /// Money back from Apple: Pro goes, even while Chili is open, and nothing they logged goes with it.
+    @MainActor func testARefundTakesProAndNothingElse() async throws {
+        let visits = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*[0-9]+ visits.*'")).firstMatch, card = app.buttons["pro.banner"]
+        open(); XCTAssertTrue(card.waitForExistence(timeout: 15), "No Pro card without Pro"); XCTAssertTrue(visits.exists)
+        let before = visits.label
+        try await store.buyProduct(identifier: monthly)
+        open(); XCTAssertFalse(card.exists, "Paid, and still sold Pro on Home")
+        let paid = try XCTUnwrap(store.allTransactions().first { $0.productIdentifier == monthly })
+        try store.refundTransaction(identifier: paid.identifier)
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "Refunded, and Pro stayed while Chili was open"); look("p5 refunded")
+        XCTAssertEqual(visits.label, before)
+        open(); XCTAssertEqual(visits.label, before, "Visits went with Pro"); offer(); look("p6 after a refund")
+    }
     /// Someone on monthly today keeps Pro, and can go to paid once.
     @MainActor func testMonthlyStaysAndCanBecomeForGood() async throws {
         try await store.buyProduct(identifier: monthly)

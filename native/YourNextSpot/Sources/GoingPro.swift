@@ -311,6 +311,8 @@ struct GoingProView: View {
             .frame(maxWidth: 504).padding(.horizontal, Theme.margin)
             .modifier(Arrive(q: b)).opacity(1 - gone)
             .allowsHitTesting(b > 0.5 && gone == 0)
+            // Not there for anything that reads the screen until it's there to press.
+            .accessibilityHidden(b <= 0.5 || gone > 0)
             .position(x: p.size.width / 2, y: p.buttonTop + 26)
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 
 /// Banners live in their own window above everything, so one raised while a sheet is open shows on top of the
@@ -7,6 +8,7 @@ import UIKit
 final class ToastWindow {
     static let shared = ToastWindow()
     private var window: PassThroughWindow?
+    private var watching: AnyCancellable?
 
     func install<V: View>(_ content: V) {
         guard window == nil,
@@ -21,6 +23,13 @@ final class ToastWindow {
         w.backgroundColor = .clear
         w.isHidden = true
         window = w
+        // Watched from out here: nothing inside a window that has never been shown is ever drawn, so it can't show itself.
+        let s = Store.shared
+        watching = Publishers.CombineLatest4(s.$banner, s.$undoOffer, s.$retryOffer, Connectivity.shared.$online)
+            .map { $0 != nil || $1 != nil || $2 != nil || !$3 }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] on in if on { self?.show(true) } }
     }
 
     /// Shown only while there's something to say, so an empty window never sits over the app.

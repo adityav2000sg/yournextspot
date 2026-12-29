@@ -306,12 +306,15 @@ struct GoingProView: View {
         .modifier(UnderCard(p: p))
         .opacity(1 - gone)
         .allowsHitTesting(false)
-        EmberButton(title: button) { pressed() }
-            .accessibilityIdentifier("goingPro.go")
-            .frame(maxWidth: 504).padding(.horizontal, Theme.margin)
-            .modifier(Arrive(q: b)).opacity(1 - gone)
-            .allowsHitTesting(b > 0.5 && gone == 0)
-            .position(x: p.size.width / 2, y: p.buttonTop + 26)
+        // Not there at all until its moment: anything that reads the screen would find a button nobody can see or press.
+        if b > 0, gone < 1 {
+            EmberButton(title: button) { pressed() }
+                .accessibilityIdentifier("goingPro.go")
+                .frame(maxWidth: 504).padding(.horizontal, Theme.margin)
+                .modifier(Arrive(q: b)).opacity(1 - gone)
+                .allowsHitTesting(b > 0.5 && gone == 0)
+                .position(x: p.size.width / 2, y: p.buttonTop + 26)
+        }
     }
 
     private func pressed() {

@@ -448,7 +448,7 @@ struct MomentView: View {
     /// The line under the headline. A visit only you can see isn't told to tell everyone.
     private var line: String { visit.isJustMe && news.kind == .night ? String(localized: "This one's just for you.") : news.sub }
 
-    private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store) }
+    private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store, compared: result.compared) }
 
     // MARK: The two seconds
 

@@ -116,8 +116,8 @@ struct MoneyEntryCard: View {
         let d = MoneyData.make(store)
         if d.costed >= 3, let first = d.pots.first {
             let cal = Calendar.current
-            let year = cal.component(.year, from: .now)
-            let inYear: (MoneyData.Spend) -> Bool = { cal.component(.year, from: $0.visit.visitDate) == year }
+            let year = Facts.thisYear
+            let inYear: (MoneyData.Spend) -> Bool = { $0.visit.year == year }
             let yearCodes = Set(d.pots.filter { $0.spends.contains(where: inYear) && !$0.code.isEmpty }.map(\.code))
             let all = d.converted
             let main = d.pots.first { $0.code == d.home } ?? first
@@ -125,7 +125,7 @@ struct MoneyEntryCard: View {
             let sym = all != nil ? Currency.symbol(d.home) : main.symbol
             let approx = all != nil && yearCodes.contains { $0 != d.home }
             let spends = (all?.spends ?? main.spends).filter(inYear)
-            let months: [Double] = (1...12).map { m in spends.filter { cal.component(.month, from: $0.visit.visitDate) == m }.map(\.value).reduce(0, +) }
+            let months: [Double] = (1...12).map { m in spends.filter { $0.visit.month == m }.map(\.value).reduce(0, +) }
             let peak = months.indices.max { months[$0] < months[$1] } ?? 0
             let maxM = max(1, months.max() ?? 1)
             let each = spends.isEmpty ? 0 : total / Double(spends.count)
@@ -245,12 +245,12 @@ struct MoneyView: View {
     /// Per country this year: the local total and, in another currency, about what it came to in yours.
     @ViewBuilder private func whereItWent(_ d: MoneyData) -> some View {
         let cal = Calendar.current
-        let year = cal.component(.year, from: .now)
+        let year = Facts.thisYear
         let rows: [(country: String, local: String, home: Double, needsHome: Bool)] = {
             var by: [String: [String: Double]] = [:]
             for p in d.pots where !p.code.isEmpty {
-                for s in p.spends where cal.component(.year, from: s.visit.visitDate) == year
-                    && (month == nil || cal.component(.month, from: s.visit.visitDate) == month) {
+                for s in p.spends where s.visit.year == year
+                    && (month == nil || s.visit.month == month) {
                     by[s.visit.place.country.uppercased(), default: [:]][p.code, default: 0] += s.value
                 }
             }
@@ -295,10 +295,10 @@ struct MoneyView: View {
 
     @ViewBuilder private func page(_ c: MoneyData.Pot, approx: Bool) -> some View {
         let cal = Calendar.current
-        let year = cal.component(.year, from: .now)
-        let wholeYear = c.spends.filter { cal.component(.year, from: $0.visit.visitDate) == year }
+        let year = Facts.thisYear
+        let wholeYear = c.spends.filter { $0.visit.year == year }
         // The year, or just the month you tapped in By month.
-        let thisYear = month.map { m in wholeYear.filter { cal.component(.month, from: $0.visit.visitDate) == m } } ?? wholeYear
+        let thisYear = month.map { m in wholeYear.filter { $0.visit.month == m } } ?? wholeYear
         let total = thisYear.map(\.value).reduce(0, +)
         let pre = approx ? "≈ " : ""
         let scopeName = month.map { cal.monthSymbols[$0 - 1] } ?? String(year)
@@ -333,10 +333,10 @@ struct MoneyView: View {
         }
 
         // Spend by month, this year.
-        let months = (1...12).map { m in wholeYear.filter { cal.component(.month, from: $0.visit.visitDate) == m }.map(\.value).reduce(0, +) }
+        let months = (1...12).map { m in wholeYear.filter { $0.visit.month == m }.map(\.value).reduce(0, +) }
         if months.contains(where: { $0 > 0 }) {
             let top = months.max() ?? 1
-            let now = cal.component(.month, from: .now)
+            let now = Facts.thisMonth
             Block(fill: Theme.card) {
                 Kicker(text: String(localized: "By month"))
                 HStack(alignment: .bottom, spacing: 8) {

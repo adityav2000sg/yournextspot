@@ -8,15 +8,15 @@ import SwiftUI
 enum YearFinal {
     static func open(_ now: Date = .now) -> Bool {
         if Launch.has("-final") { return true }
-        return Calendar.current.component(.month, from: now) >= 11
+        return Facts.calendar.component(.month, from: now) >= 11
     }
-    static var year: Int { Calendar.current.component(.year, from: .now) }
+    static var year: Int { Facts.thisYear }
     static func title(_ year: Int) -> String { String(localized: "Your \(String(year)) top five") }
 
     /// This year's spots worth a place (Solid or better), each country's best five in your order.
     static func run(_ e: Experience, store: Store) -> FinalRun {
-        let cal = Calendar.current, y = year
-        let here = Set(store.visits.filter { $0.place.experience == e && cal.component(.year, from: $0.visitDate) == y }.map { Outlet.key($0.place) })
+        let y = year
+        let here = Set(store.visits.filter { $0.place.experience == e && $0.year == y }.map { Outlet.key($0.place) })
         let spots = store.ranked(e).filter { !store.countryKey($0).isEmpty && here.contains(Outlet.key($0)) && store.bestVerdict($0).rawValue >= Rating.solid.rawValue }
         let shelves = store.rankedCountries(e).map { c in
             spots.filter { store.countryKey($0) == c }.prefix(FinalRun.size).map { FinalRun.Entry(id: $0.id, tier: store.bestVerdict($0).rawValue) }

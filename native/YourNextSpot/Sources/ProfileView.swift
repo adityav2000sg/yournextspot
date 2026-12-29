@@ -186,7 +186,7 @@ struct ProfileView: View {
                 } else {
                     Text("Not signed in").typo(.section).foregroundStyle(Ember.ink)
                 }
-                let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
+                let cities = store.cityCount
                 Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 SyncLine()
             }
@@ -421,6 +421,8 @@ struct PrivacyPage: View {
                 Label(session.user?.photosShown == true
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                Label("We store your photos and videos securely, never sell them or use them for ads, and you can delete them at any time.", systemImage: "checkmark.shield.fill")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)

@@ -48,7 +48,7 @@ struct HomeHero: View {
     }
 
     @MapContentBuilder
-    private func pinned(wants: [Place], visited: [Place], crowds: [PinBunch], stars: [Place], fitted: Bool, best: [String: Rating]) -> some MapContent {
+    private func pinned(wants: [Place], visited: [Place], crowds: [PinBunch], stars: [Place], fitted: Bool) -> some MapContent {
         ForEach(wants) { p in
             Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
                 .annotationTitles(.hidden)
@@ -56,7 +56,7 @@ struct HomeHero: View {
         ForEach(visited) { p in
             Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                 // A few spots: each says what it is. Once there are many, dots, or the map is all icons.
-                if fitted { Pin(experience: p.experience) } else { EmberPin(experience: p.experience, rating: best[p.id]) }
+                if fitted { Pin(experience: p.experience) } else { EmberPin(experience: p.experience, rating: store.verdict(p)) }
             }
             .annotationTitles(.hidden)
         }
@@ -80,12 +80,11 @@ struct HomeHero: View {
     var body: some View {
         let city = store.city
         let pins = store.allPins
-        let best = store.bestRatings
         let visited = pins.visited.filter { kind == nil || $0.experience == kind }
         let wants = pins.wants.filter { kind == nil || $0.experience == kind }
         // The best few here show their photo: obsessed, in your ranking's order.
         let stars: [Place] = Array(Experience.allCases.flatMap { store.ranked($0) }
-            .filter { best[$0.id] == .obsessed && ($0.cityKey == city.id || city.id.isEmpty) && (kind == nil || $0.experience == kind) }
+            .filter { store.verdict($0) == .obsessed && ($0.cityKey == city.id || city.id.isEmpty) && (kind == nil || $0.experience == kind) }
             .prefix(3))
         let starIDs = Set(stars.map(\.id))
         let kinds = Experience.allCases.filter { e in pins.visited.contains { $0.experience == e } }
@@ -102,7 +101,7 @@ struct HomeHero: View {
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
             if starIDs.contains(p.id) { return 34 }
-            return fitted && best[p.id] != nil ? 26 : 18
+            return fitted && store.verdict(p) != nil ? 26 : 18
         }
         let alone: Set<String> = Set(bunches.compactMap { $0.only?.id })
         let crowds: [PinBunch] = bunches.filter { $0.only == nil }
@@ -113,7 +112,7 @@ struct HomeHero: View {
         ZStack(alignment: .top) {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(position: $camera) { pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted, best: best) }
+                Map(position: $camera) { pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted) }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .allowsHitTesting(false)
                 .onMapCameraChange(frequency: .onEnd) { _ in place(bunches, proxy, g.size) }
@@ -156,7 +155,7 @@ struct HomeHero: View {
                         Color.clear.frame(width: 46, height: 46).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Self.spoken(p, best[p.id]))
+                    .accessibilityLabel(Self.spoken(p, store.verdict(p)))
                     .accessibilityIdentifier("pin")
                     .position(at)
                 }
@@ -793,25 +792,14 @@ struct BestOfCard: View {
     /// nil is Overall: restaurants, coffee and bars in one list.
     @State private var kind: Experience? = nil
     private func here(_ e: Experience) -> [Place] { store.ranked(e).filter { $0.cityKey == store.city.id || store.city.id.isEmpty } }
-    /// Everything in one list: the best verdict first, and within a verdict each list's own order (your rankings).
-    private func overall(_ kinds: [Experience]) -> [Place] {
-        var best: [String: Int] = [:]
-        for v in store.visits { best[Outlet.key(v.place)] = max(best[Outlet.key(v.place)] ?? 0, v.rating.rawValue) }
-        let all = kinds.flatMap { e in here(e).enumerated().map { (place: $0.element, pos: $0.offset) } }
-        return all.sorted {
-            let a = best[Outlet.key($0.place)] ?? 0, b = best[Outlet.key($1.place)] ?? 0
-            if a != b { return a > b }
-            if $0.pos != $1.pos { return $0.pos < $1.pos }
-            return $0.place.name < $1.place.name
-        }.map(\.place)
-    }
+    /// Everything in one list, best first (Facts).
+    private var overall: [Place] { store.rankedOverall.map(\.place).filter { $0.cityKey == store.city.id || store.city.id.isEmpty } }
     var body: some View {
         let kinds = Experience.allCases.filter { !here($0).isEmpty }
         if !kinds.isEmpty {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
-            let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(3))
-            let best = store.bestRatings
-            let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, best[p.id]?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+            let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall.prefix(3))
+            let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, store.verdict(p)?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
                     EmberTitle(title: store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)"))

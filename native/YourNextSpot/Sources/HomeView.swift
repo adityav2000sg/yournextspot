@@ -268,13 +268,10 @@ struct CountPin: View {
 
 /// Pins that would overlap by more than a third, gathered into one.
 struct PinBunch: Identifiable {
-    var places: [Place]
-    var id: String { only?.id ?? "bunch-" + places.map(\.id).sorted().joined(separator: "+") }
+    let places: [Place]
+    let id: String
+    let centre: CLLocationCoordinate2D
     var only: Place? { places.count == 1 ? places[0] : nil }
-    var centre: CLLocationCoordinate2D {
-        let n = Double(places.count)
-        return .init(latitude: places.reduce(0) { $0 + $1.coordinate.latitude } / n, longitude: places.reduce(0) { $0 + $1.coordinate.longitude } / n)
-    }
     /// Close enough in to pull them apart.
     var region: MKCoordinateRegion {
         let la = places.map(\.coordinate.latitude), lo = places.map(\.coordinate.longitude)
@@ -282,28 +279,103 @@ struct PinBunch: Identifiable {
         return .init(center: centre, span: .init(latitudeDelta: span * 2.4, longitudeDelta: span * 2.4))
     }
 
-    /// `scale` is map points per point on screen, `width` how wide each spot's pin is drawn.
-    static func make(_ places: [Place], scale: Double, width: (Place) -> CGFloat) -> [PinBunch] {
-        guard scale > 0 else { return places.map { PinBunch(places: [$0]) } }
-        var out = places.map { PinBunch(places: [$0]) }
-        // A count can land on a neighbour, so it goes round until nothing touches.
-        var merged = true
+    /// `scale` is map points per point on screen, `width` how wide each spot's pin is drawn. The maps ask on every
+    /// redraw, so the last few answers are kept.
+    @MainActor static func make(_ places: [Place], scale: Double, width: (Place) -> CGFloat) -> [PinBunch] {
+        // Three figures are plenty: a map settling by a hair is the same picture.
+        let step = scale > 0 ? pow(10, (log10(scale)).rounded(.down) - 2) : 1
+        let scale = scale > 0 ? (scale / step).rounded() * step : 0
+        let widths = places.map { Double(width($0)) }
+        var h = Hasher()
+        h.combine(scale)
+        for (p, w) in zip(places, widths) { h.combine(p.id); h.combine(p.lat); h.combine(p.lng); h.combine(p.experience); h.combine(p.name); h.combine(w) }
+        let key = h.finalize()
+        if let hit = kept.first(where: { $0.key == key }) { return hit.made }
+        let made = work(places, widths, scale)
+        kept.append((key, made))
+        if kept.count > 6 { kept.removeFirst() }
+        return made
+    }
+    @MainActor private static var kept: [(key: Int, made: [PinBunch])] = []
+
+    /// Each spot is only held against the ones in the squares around it, a square being as wide as the furthest two
+    /// pins can be and still touch. A count can land on a neighbour, so it goes round until nothing touches.
+    static func work(_ places: [Place], _ widths: [Double], _ scale: Double) -> [PinBunch] {
+        struct Cell: Hashable { let x: Int, y: Int }
+        struct Group { var x: Double, y: Double; var width: Double; var at: [Int] }
+        let count = 30.0
+        var groups = zip(places, widths).enumerated().map { i, e in
+            let m = MKMapPoint(e.0.coordinate), k = scale > 0 ? scale : 1
+            return Group(x: m.x / k, y: m.y / k, width: e.1, at: [i])
+        }
+        let reach = max(count, widths.max() ?? 0) * 2 / 3
+        var merged = scale > 0
         while merged {
             merged = false
-            search: for i in out.indices {
-                for j in out.indices where j > i {
-                    let a = MKMapPoint(out[i].centre), b = MKMapPoint(out[j].centre)
-                    let near = ((out[i].only.map(width) ?? 30) + (out[j].only.map(width) ?? 30)) / 2 * 2 / 3
-                    guard hypot(a.x - b.x, a.y - b.y) / scale < near else { continue }
-                    out[i].places += out[j].places
-                    out.remove(at: j)
+            var out: [Group] = []
+            out.reserveCapacity(groups.count)
+            var cells: [Cell: [Int]] = [:]
+            for g in groups {
+                let cx = Int((g.x / reach).rounded(.down)), cy = Int((g.y / reach).rounded(.down))
+                var into: Int?
+                search: for dx in -1...1 {
+                    for dy in -1...1 {
+                        for j in cells[Cell(x: cx + dx, y: cy + dy)] ?? [] where hypot(out[j].x - g.x, out[j].y - g.y) < (out[j].width + g.width) / 3 {
+                            into = j
+                            break search
+                        }
+                    }
+                }
+                if let j = into {
+                    let a = Double(out[j].at.count), b = Double(g.at.count)
+                    out[j].x = (out[j].x * a + g.x * b) / (a + b)
+                    out[j].y = (out[j].y * a + g.y * b) / (a + b)
+                    out[j].width = count
+                    out[j].at += g.at
                     merged = true
-                    break search
+                } else {
+                    cells[Cell(x: cx, y: cy), default: []].append(out.count)
+                    out.append(g)
                 }
             }
+            groups = out
         }
-        return out
+        return groups.map { g in
+            let ps = g.at.map { places[$0] }
+            if ps.count == 1 { return PinBunch(places: ps, id: ps[0].id, centre: ps[0].coordinate) }
+            return PinBunch(places: ps, id: "bunch-\(ps.map(\.id).min() ?? "")-\(ps.count)-\(Int(g.x))-\(Int(g.y))",
+                            centre: MKMapPoint(x: g.x * scale, y: g.y * scale).coordinate)
+        }
     }
+
+    #if DEBUG
+    /// -bunchCheck: how long the grouping takes, for made-up spots spread over three cities, seen from across a city
+    /// and from across the world.
+    @MainActor static func timeCheck() {
+        let cities = [(1.30, 103.83), (51.51, -0.12), (40.73, -73.99)]
+        for n in [100, 500, 1000] {
+            let places = (0..<n).map { i in
+                let c = cities[i % 3], a = Double((i * 7919) % 1000) / 1000 - 0.5, b = Double((i * 6101) % 997) / 997 - 0.5
+                return Place(id: "t\(i)", name: "Spot \(i)", experience: .restaurant, cuisine: "", area: "", lat: c.0 + a * 0.16, lng: c.1 + b * 0.16, city: "", country: "")
+            }
+            for (view, scale) in [("street", 40.0), ("city", 400.0), ("world", 400_000.0)] {
+                let widths = places.map { _ in 26.0 }
+                var times: [Double] = [], out: [PinBunch] = []
+                for _ in 0..<9 { let t = CFAbsoluteTimeGetCurrent(); out = work(places, widths, scale); times.append((CFAbsoluteTimeGetCurrent() - t) * 1000) }
+                _ = make(places, scale: scale) { _ in 26 }
+                let t = CFAbsoluteTimeGetCurrent(); _ = make(places, scale: scale) { _ in 26 }
+                let again = (CFAbsoluteTimeGetCurrent() - t) * 1000
+                let whole = out.reduce(0) { $0 + $1.places.count } == n
+                var touching = 0
+                for i in out.indices { for j in out.indices where j > i {
+                    let a = MKMapPoint(out[i].centre), b = MKMapPoint(out[j].centre)
+                    if hypot(a.x - b.x, a.y - b.y) / scale < ((out[i].only == nil ? 30 : 26) + (out[j].only == nil ? 30.0 : 26)) / 3 - 0.01 { touching += 1 }
+                } }
+                print(String(format: "bunchCheck: %d spots, %@: %.2f ms, kept %.2f ms, %d pins, %@", n, view, times.sorted()[4], again, out.count, whole && touching == 0 ? "ok" : "WRONG"))
+            }
+        }
+    }
+    #endif
 }
 
 struct Pin: View {

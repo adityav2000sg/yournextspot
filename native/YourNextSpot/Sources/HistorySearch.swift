@@ -203,7 +203,7 @@ struct PlainQuery {
 
     func inTime(_ v: Visit) -> Bool {
         if let r = range, !(v.visitDate >= r.start && v.visitDate < r.end) { return false }
-        if let m = month, Calendar.current.component(.month, from: v.visitDate) != m { return false }
+        if let m = month, v.month != m { return false }
         return true
     }
 

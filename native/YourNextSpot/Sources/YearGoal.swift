@@ -103,7 +103,7 @@ final class YearGoal: ObservableObject {
 
     /// The places that count for a year, by the day it was where you were.
     nonisolated static func spots(_ firsts: [Visit], in year: Int) -> [Visit] {
-        firsts.filter { ($0.day ?? Visit.dayKey($0.visitDate)).hasPrefix("\(year)-") }
+        firsts.filter { $0.year == year }
     }
 
     #if DEBUG

@@ -28,8 +28,7 @@ enum HotTakesLink {
         struct Top: Encodable { let name: String; let city: String? }
         struct Body: Encodable { let title: String; let line: String; let typeKey: String; let stats: Stats; let top: [Top] }
         struct R: Decodable { let url: String }
-        let cal = Calendar.current
-        let countries = Set(store.visits.filter { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == d.year }.map(\.place.country).filter { !$0.isEmpty }).count
+        let countries = store.countryCount(store.openVisits.filter { $0.year == d.year })
         let type = ArchetypeStore.shared.current
         let body = Body(title: String((type?.title ?? d.critic).prefix(80)),
                         line: String(line(d).prefix(200)),

@@ -121,7 +121,8 @@ struct MySpotsView: View {
         case .ranked:
             // One kind reads exactly as its list; All puts the best verdict first, then each list's own order.
             var pos: [String: Int] = [:]
-            for e in Experience.allCases { for (i, p) in store.ranked(e).enumerated() { pos[Outlet.key(p)] = i } }
+            if let kind { for (i, p) in store.ranked(kind).enumerated() { pos[Outlet.key(p)] = i } }
+            else { for (i, r) in store.rankedOverall.enumerated() { pos[r.key] = i } }
             list.sort { a, b in
                 if kind == nil, a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
                 let pa = pos[a.id] ?? .max, pb = pos[b.id] ?? .max

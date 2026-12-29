@@ -30,11 +30,11 @@ struct HabitCompare {
     let approx: Bool
 
     static func years(_ visits: [Visit]) -> [Int] {
-        Array(Set(visits.map { Calendar.current.component(.year, from: $0.visitDate) })).sorted(by: >)
+        Array(Set(visits.map(\.year))).sorted(by: >)
     }
 
     @MainActor static func make(_ store: Store, year: Int, month: Int?) -> HabitCompare {
-        let cal = Calendar.current
+        let cal = Facts.calendar
         let money = MoneyData.make(store)
         let all = money.converted
         let main = money.pots.first { $0.code == money.home } ?? money.pots.first
@@ -43,39 +43,25 @@ struct HabitCompare {
         for s in spends { cost[s.visit.id, default: 0] += s.value }
         let firsts = Set(store.firstVisits.map(\.id))
 
-        func start(_ y: Int) -> Date { cal.date(from: DateComponents(year: y)) ?? .distantPast }
         // This year so far: last year stops at the same day.
-        let running = year == cal.component(.year, from: .now)
-        let cut = running ? cal.date(byAdding: .year, value: -1, to: .now) ?? start(year) : start(year)
-        let mine = store.visits.filter { $0.visitDate >= start(year) && $0.visitDate < start(year + 1) }
-        let theirs = store.visits.filter { $0.visitDate >= start(year - 1) && $0.visitDate < min(cut, start(year)) }
-        func inMonth(_ v: Visit) -> Bool { month == nil || cal.component(.month, from: v.visitDate) == month }
+        let running = year == Facts.thisYear
+        let cut = cal.date(byAdding: .year, value: -1, to: .now) ?? .distantPast
+        let mine = store.visits.filter { $0.year == year }
+        let theirs = store.visits.filter { $0.year == year - 1 && (!running || $0.visitDate < cut) }
+        func inMonth(_ v: Visit) -> Bool { month == nil || v.month == month }
 
         func span(_ vs: [Visit]) -> HabitSpan {
-            func tally(_ names: [String]) -> [HabitSpan.Count] {
-                Dictionary(grouping: names.filter { !$0.isEmpty }, by: { $0 }).map { .init(name: $0.key, n: $0.value.count) }
-                    .sorted { $0.n != $1.n ? $0.n > $1.n : $0.name < $1.name }
-            }
             var s = HabitSpan()
             s.visits = vs.count
             s.newSpots = vs.filter { firsts.contains($0.id) }.count
             s.spend = vs.reduce(0) { $0 + (cost[$1.id] ?? 0) }
-            s.areas = tally(vs.map(\.place.area))
-            s.cuisines = tally(vs.compactMap { ($0.place.realCuisine ?? PlaceInfoStore.shared.cached($0.place)?.cuisineName).map(loc) })
-            // Loved first, then how often: the rating that counts is the best you gave it in that time.
-            s.favourites = Dictionary(grouping: vs, by: { Outlet.key($0.place) }).values.compactMap { g in
-                guard let best = g.max(by: { $0.rating.rawValue < $1.rating.rawValue }), best.rating.rawValue >= Rating.goBack.rawValue else { return nil }
-                return .init(place: best.place, visits: g.count, rating: best.rating)
-            }
-            .sorted { a, b in
-                if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
-                return a.visits != b.visits ? a.visits > b.visits : a.place.name < b.place.name
-            }
+            s.areas = Facts.areaNames(vs).map { .init(name: $0.name, n: $0.visits) }
+            s.cuisines = Facts.cuisines(vs).map { .init(name: loc($0.name), n: $0.visits) }
+            // The overall order, by the best verdict you gave it in that time. Solid isn't a favourite.
+            s.favourites = store.rankedOverall(in: vs).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map { .init(place: $0.place, visits: $0.visits, rating: $0.rating) }
             return s
         }
-        var months = Array(repeating: (now: 0, before: 0), count: 12)
-        for v in mine { months[cal.component(.month, from: v.visitDate) - 1].now += 1 }
-        for v in theirs { months[cal.component(.month, from: v.visitDate) - 1].before += 1 }
+        let months = zip(Facts.months(mine), Facts.months(theirs)).map { (now: $0, before: $1) }
         return HabitCompare(year: year, now: span(mine.filter(inMonth)), before: span(theirs.filter(inMonth)), months: months,
                             symbol: spends.isEmpty ? nil : all != nil ? Currency.symbol(money.home) : main?.symbol, approx: all?.approx ?? false)
     }
@@ -112,14 +98,14 @@ struct YearHabitsView: View {
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var fx = FXRates.shared
     @Environment(\.dynamicTypeSize) private var size
-    @State private var year = Calendar.current.component(.year, from: .now)
+    @State private var year = Facts.thisYear
     @State private var month: Int?
     @State private var offering = false
     @State private var made: (key: String, d: HabitCompare)?
 
     private var key: String { "\(year)|\(month ?? 0)|\(store.visits.count)|\(store.visits.first?.id ?? "")|\(fx.table?.updatedAt?.timeIntervalSince1970 ?? 0)" }
     private var last: String { String(year - 1) }
-    private var running: Bool { year == Calendar.current.component(.year, from: .now) }
+    private var running: Bool { year == Facts.thisYear }
 
     var body: some View {
         let d = made?.d

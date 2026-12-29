@@ -202,7 +202,7 @@ struct CoverageView: View {
     @EnvironmentObject var store: Store
     var body: some View {
         let countries = Coverage.countries(store)
-        let cityCount = countries.flatMap(\.cities).count, countryCount = countries.filter { !$0.code.isEmpty }.count
+        let cityCount = store.cityCount, countryCount = store.countryCount(store.visits)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("How much you've covered").kicker().padding(.bottom, 12)

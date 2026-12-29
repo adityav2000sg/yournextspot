@@ -13,13 +13,16 @@ struct WrappedData {
     let topCuisine: (name: String, count: Int)?
     let number1: (place: Place, visits: Int, rating: Rating)?
     let cities: [(name: String, flag: String, spots: Int)]
-    let moment: (name: String, share: Int)?
-    let month: (name: String, visits: Int)?
+    /// When you were out the most, and the moment you're a person of, once it's a third of your year.
+    let peak: Facts.Peak?
+    let person: (moment: String, share: Int)?
+    let month: (index: Int, name: String, visits: Int)?
     let obsessed: Int
     let critic: String
-    let crew: (name: String, visits: Int)?
+    /// Who you were out with the most. More than one: they're level, and nobody's crowned.
+    let crew: [Facts.Person]
     let split: [(Experience, Int)]
-    /// The year's best three: best verdict, then your ranking, then most visits. For the share card.
+    /// The year's best three. For the share card.
     var top3: [(place: Place, visits: Int, rating: Rating)] = []
     /// The same order, five deep: for the Hot Takes page.
     var top5: [(place: Place, visits: Int, rating: Rating)] = []
@@ -30,73 +33,33 @@ struct WrappedData {
 
     @MainActor
     static func make(store: Store, year: Int) -> WrappedData {
-        let cal = Calendar.current
         // Made to be shown around (and a public page): nothing from a Just me visit is in it.
-        let open = store.visits.filter { !$0.isJustMe }
-        let vs = open.filter { cal.component(.year, from: $0.visitDate) == year }
-        // Same counting as Home and the Passport: a place with several outlets is one spot.
-        let spotIDs = Set(vs.map { Outlet.key($0.place) })
-        let before = Set(open.filter { cal.component(.year, from: $0.visitDate) < year }.map { Outlet.key($0.place) })
-
-        func top<K: Hashable>(_ keys: [K]) -> (K, Int)? {
-            Dictionary(keys.map { ($0, 1) }, uniquingKeysWith: +).max { $0.value < $1.value }.map { ($0.key, $0.value) }
-        }
-        let cuisine = top(vs.compactMap { $0.place.experience == .restaurant ? $0.place.realCuisine : nil })
-        let byPlace = Dictionary(grouping: vs) { Outlet.key($0.place) }
-        // Most visits, then the best rating, then the latest visit, then the name: the same answer every time.
-        func rank(_ g: [Visit]) -> (Int, Int, Date, String) {
-            (g.count, g.map(\.rating.rawValue).max() ?? 0, g.map(\.visitDate).max() ?? .distantPast, g.first?.place.name ?? "")
-        }
-        let n1 = byPlace.values.max { a, b in
-            let x = rank(a), y = rank(b)
-            if (x.0, x.1, x.2) != (y.0, y.1, y.2) { return (x.0, x.1, x.2) < (y.0, y.1, y.2) }
-            return x.3 > y.3
-        }
-        var number1: (place: Place, visits: Int, rating: Rating)? = nil
-        if let group = n1, let latest = group.max(by: { $0.visitDate < $1.visitDate }) {
-            let best = group.map(\.rating).max { $0.rawValue < $1.rawValue } ?? latest.rating
-            number1 = (place: latest.place, visits: group.count, rating: best)
-        }
-        let cityGroups = Dictionary(grouping: vs.filter { $0.place.cityKey != "Elsewhere" }, by: \.place.cityKey)
-        let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first?.place.country ?? ""), spots: Set($0.value.map { Outlet.key($0.place) }).count) }
+        let vs = store.openVisits.filter { $0.year == year }
+        let cityGroups = Dictionary(grouping: vs.filter { $0.place.cityKey != Facts.nowhere }, by: \.place.cityKey)
+        let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first { !$0.place.country.isEmpty }?.place.country ?? ""), spots: Facts.spots($0.value).count) }
             .sorted { ($0.spots, $1.name) > ($1.spots, $0.name) }
-        let moment = top(vs.map(\.moment).filter { !$0.isEmpty })
-        let month = top(vs.map { cal.component(.month, from: $0.visitDate) })
         let obsessed = vs.filter { $0.rating == .obsessed }.count
         let share = vs.isEmpty ? 0 : Double(obsessed) / Double(vs.count)
         // Kept in English (it goes on your Hot Takes page too) and translated where it's drawn.
         let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
-        let crew = top(vs.flatMap { store.companyNames($0) })
-        let split = Experience.allCases.map { e in (e, vs.filter { $0.place.experience == e }.count) }
-        var place: [String: Int] = [:]
-        for e in Experience.allCases { for (i, p) in store.ranked(e).enumerated() { place[Outlet.key(p)] = i } }
-        let ranked: [(place: Place, visits: Int, rating: Rating)] = byPlace.values.compactMap { g in
-            guard let latest = g.max(by: { $0.visitDate < $1.visitDate }) else { return nil }
-            return (place: latest.place, visits: g.count, rating: g.map(\.rating).max { $0.rawValue < $1.rawValue } ?? latest.rating)
-        }
-        .sorted { a, b in
-            if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
-            // Level on verdict: the order you gave them (the November top five included), then the one you kept going to.
-            let x = place[Outlet.key(a.place)] ?? .max, y = place[Outlet.key(b.place)] ?? .max
-            if x != y { return x < y }
-            if a.visits != b.visits { return a.visits > b.visits }
-            return a.place.name < b.place.name
-        }
-        let top3 = Array(ranked.prefix(3))
+        // The year's best verdicts first, then your overall order (the November top five included).
+        let ranked = store.rankedOverall(in: vs).map { (place: $0.place, visits: $0.visits, rating: $0.rating) }
+        let leaders = Facts.leaders(store.crew(vs))
 
         return WrappedData(
-            year: year, visits: vs.count, spots: spotIDs.count, firstTimers: spotIDs.subtracting(before).count,
-            topCuisine: cuisine.map { (name: $0.0, count: $0.1) },
-            number1: number1,
+            year: year, visits: vs.count, spots: ranked.count,
+            firstTimers: store.newSpots(in: year).filter { !$0.isJustMe }.count,
+            topCuisine: Facts.cuisines(vs).first.map { (name: $0.name, count: $0.visits) },
+            number1: ranked.first,
             cities: cities,
-            moment: moment.map { (name: $0.0, share: Int((Double($0.1) / Double(max(1, vs.count)) * 100).rounded())) },
-            month: month.map { (name: cal.monthSymbols[$0.0 - 1], visits: $0.1) },
-            obsessed: obsessed, critic: critic,
-            crew: crew.map { (name: $0.0, visits: $0.1) },
-            split: split,
-            top3: top3,
+            peak: Facts.peak(vs), person: Facts.person(vs),
+            month: Facts.busiestMonth(vs).map { (index: $0.month.month - 1, name: Facts.calendar.standaloneMonthSymbols[$0.month.month - 1], visits: $0.visits) },
+            obsessed: vs.reduce(into: Set<String>()) { if $1.rating == .obsessed { $0.insert(Outlet.key($1.place)) } }.count, critic: critic,
+            crew: leaders,
+            split: Facts.mix(vs).map { ($0.kind, $0.visits) },
+            top3: Array(ranked.prefix(3)),
             top5: Array(ranked.prefix(5)),
-            months: (1...12).map { m in vs.filter { cal.component(.month, from: $0.visitDate) == m }.count },
+            months: Facts.months(vs),
             verdicts: Rating.allCases.map { r in vs.filter { $0.rating == r }.count }
         )
     }
@@ -109,11 +72,11 @@ struct WrappedData {
     /// November: the recap is coming. Counts down to 1 December.
     static var teaser: Bool {
         if Launch.has("-wrapped") { return false }
-        return Calendar.current.component(.month, from: .now) == 11
+        return Facts.thisMonth == 11
     }
     static var daysToGo: Int {
-        let cal = Calendar.current
-        let y = cal.component(.year, from: .now)
+        let cal = Facts.calendar
+        let y = Facts.thisYear
         guard let dec1 = cal.date(from: DateComponents(year: y, month: 12, day: 1)) else { return 0 }
         return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: dec1).day ?? 0)
     }
@@ -121,11 +84,10 @@ struct WrappedData {
     /// Out 1 to 31 December, like the other year-end recaps.
     static var season: Bool {
         if Launch.has("-wrapped") { return true }
-        let c = Calendar.current.dateComponents([.month, .day], from: .now)
-        return c.month == 12
+        return Facts.thisMonth == 12
     }
     /// It's only out in December, so it's always this year's.
-    static var wrappedYear: Int { Calendar.current.component(.year, from: .now) }
+    static var wrappedYear: Int { Facts.thisYear }
 }
 
 // MARK: - Hot Takes in Ember
@@ -438,17 +400,26 @@ struct WrappedView: View {
         }
 
         // 6. When you go: the moment, and the year as twelve bars.
-        if let m = d.moment {
+        if let peak = d.peak {
             add({ HTGlow(at: .topTrailing, color: HT.saffron, radius: 520, strength: 0.42) }) {
                 VStack(alignment: .leading, spacing: 6) {
                     Spacer()
                     HTKicker(text: String(localized: "Peak hunger"))
-                    Text("You're a").font(Typo.fixedDisplay(34)).tracking(-1)
-                    Text(loc(m.name).lowercased()).font(Typo.fixedDisplay(96)).tracking(-4).foregroundStyle(Ember.hotNight)
-                        .lineLimit(1).minimumScaleFactor(0.45)
-                    Text("person. \(m.share)% of your outings.").font(Typo.fixedDisplay(28)).tracking(-0.8)
+                    if let m = d.person {
+                        Text("You're a").font(Typo.fixedDisplay(34)).tracking(-1)
+                        Text(loc(m.moment).lowercased()).font(Typo.fixedDisplay(96)).tracking(-4).foregroundStyle(Ember.hotNight)
+                            .lineLimit(1).minimumScaleFactor(0.45)
+                        Text("person. \(m.share)% of your outings.").font(Typo.fixedDisplay(28)).tracking(-0.8)
+                        Text("\(peak.label.prefix(1).uppercased() + peak.label.dropFirst()) most of all.").font(Typo.body).foregroundStyle(HT.cream2)
+                    } else {
+                        // No one moment has a third of your year: the time you're out the most, and no more than that.
+                        Text(peak.label.prefix(1).uppercased() + peak.label.dropFirst()).font(Typo.fixedDisplay(72)).tracking(-3).foregroundStyle(Ember.hotNight)
+                            .lineLimit(2).minimumScaleFactor(0.45)
+                        Text("That's \(peak.visits) of your \(d.visits) visits.").font(Typo.fixedDisplay(28)).tracking(-0.8)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if d.months.count == 12, d.months.contains(where: { $0 > 0 }) {
-                        HTMonths(months: d.months).padding(.top, 30)
+                        HTMonths(months: d.months, busiest: d.month?.index).padding(.top, 30)
                         if let mo = d.month {
                             Text("\(mo.name) was your hungriest month, with \(mo.visits) visits.")
                                 .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 8)
@@ -471,11 +442,13 @@ struct WrappedView: View {
                 }
                 Text(d.obsessed == 0 ? "Nothing made you Obsessed this year. Next year, surely." : "\(d.obsessed) spots made you Obsessed. They should frame that.")
                     .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 12)
-                if let c = d.crew {
+                if let c = d.crew.first, d.crew.count == 1 || c.n > 1 {
                     VStack(alignment: .leading, spacing: 2) {
                         HTKicker(text: String(localized: "Partner in crime"))
-                        Text(c.name).font(Typo.fixedDisplay(30)).tracking(-0.9)
-                        Text("\(c.visits) outings together.").font(Typo.body).foregroundStyle(HT.cream2)
+                        // Level at the top: the same words as on Passport, and nobody's crowned.
+                        Text(d.crew.count == 1 ? c.name : d.crew.count == 2 ? String(localized: "\(c.name) and \(d.crew[1].name)") : String(localized: "A \(d.crew.count)-way tie"))
+                            .font(Typo.fixedDisplay(30)).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
+                        Text(d.crew.count == 1 ? String(localized: "\(c.n) outings together") : String(localized: "\(c.n) outings each")).font(Typo.body).foregroundStyle(HT.cream2)
                     }
                     .padding(.top, 22)
                 }
@@ -593,13 +566,15 @@ private struct HTCities: View {
 /// The year as twelve bars; the busiest month glows.
 private struct HTMonths: View {
     let months: [Int]
+    /// The one the line under it names: level with another, only that one glows.
+    let busiest: Int?
     @State private var grow = false
     var body: some View {
         let most = max(1, months.max() ?? 1)
         let letters = Calendar.current.veryShortMonthSymbols
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(0..<12, id: \.self) { i in
-                let top = months[i] == most
+                let top = i == busiest
                 VStack(spacing: 8) {
                     Capsule()
                         .fill(top ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Color.white.opacity(months[i] == 0 ? 0.08 : 0.24)))
@@ -617,36 +592,39 @@ private struct HTMonths: View {
     }
 }
 
-/// Every verdict you gave this year as one heat bar, coldest (Never again) to hottest (Obsessed).
+/// Every verdict you gave this year as one bar, Never again to Obsessed, in the verdicts' own colours.
 private struct HTVerdicts: View {
-    /// Counts indexed Never again first, Obsessed last. Drawn Obsessed first.
+    /// Counts indexed Never again first, Obsessed last.
     let counts: [Int]
     @State private var grow = false
-    private static let fills: [UInt32] = [0x5A4A46, 0x8E0F1E, 0xE5303F, 0xFF6A3D, 0xFFC46B]
-    private static let texts: [UInt32] = [0xB8A8A2, 0xF0707C, 0xFF6A5A, 0xFF8A5C, 0xFFC46B]
     var body: some View {
         let total = max(1, counts.reduce(0, +))
         let given = Rating.allCases.filter { counts[$0.rawValue - 1] > 0 }
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             GeometryReader { g in
                 HStack(spacing: 4) {
-                    // Hottest first, so the bar reads in the same order as the numbers under it.
-                    ForEach(given.reversed()) { r in
-                        Capsule().fill(Ember.c(Self.fills[r.rawValue - 1]))
+                    ForEach(given) { r in
+                        Capsule().fill(r.color)
                             .frame(width: max(8, (g.size.width - 4 * CGFloat(max(0, given.count - 1))) * CGFloat(counts[r.rawValue - 1]) / CGFloat(total) * (grow ? 1 : 0.02)))
                     }
                 }
             }
             .frame(height: 14)
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                ForEach(given.reversed()) { r in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(counts[r.rawValue - 1])").font(Typo.fixedDisplay(24)).foregroundStyle(Ember.c(Self.texts[r.rawValue - 1]))
-                        Text(r.short).font(.system(size: 13, weight: .medium)).foregroundStyle(HT.cream2).lineLimit(1).minimumScaleFactor(0.8)
+            // One column each, all the same width: the dot says which part of the bar it is.
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(given) { r in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Circle().fill(r.color).frame(width: 8, height: 8)
+                            Text("\(counts[r.rawValue - 1])").font(Typo.fixedDisplay(24)).foregroundStyle(HT.cream)
+                        }
+                        Text(r.short).font(.system(size: 13, weight: .medium)).foregroundStyle(HT.cream2).lineLimit(2).minimumScaleFactor(0.8)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
+        .environment(\.colorScheme, .dark)
         .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.3)) { grow = true } }
         .accessibilityElement(children: .combine)
     }
@@ -749,7 +727,7 @@ struct WrappedFactsCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let n1 = d.number1 { fact(String(localized: "Number one"), n1.place.name) }
                 if let c = d.topCuisine { fact(String(localized: "Cuisine of the year"), loc(c.name)) }
-                if let m = d.moment { fact(String(localized: "Peak hunger"), loc(m.name)) }
+                if let p = d.peak { fact(String(localized: "Peak hunger"), p.label.prefix(1).uppercased() + p.label.dropFirst()) }
                 fact(String(localized: "Critic type"), loc(d.critic))
                 if !d.cities.isEmpty { fact(d.cities.count == 1 ? String(localized: "City") : String(localized: "Cities"), d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
             }

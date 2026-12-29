@@ -49,12 +49,18 @@ struct ShareCardContent: Identifiable {
     var memberNo: String? = nil
 
     @MainActor
-    static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
+    static func make(place: Place, visit: Visit?, store: Store, compared: Bool? = nil) -> ShareCardContent {
         // The kind it's saved as (a tea house re-filed as a café), not whatever the map said.
         let kind = visit?.place.experience ?? store.places.first { $0.id == place.id }?.experience ?? place.experience
         let s = store.standing(of: place, kind)
+        // A rank is only worth showing when you gave it one: you picked it over others with the same verdict. Never under
+        // a bad verdict, or one that isn't the verdict it's ranked by.
+        func ranked(_ s: Standing) -> Bool {
+            guard let r = visit?.rating, r.rawValue >= Rating.solid.rawValue, r == store.verdict(place), s.list.count > 1 else { return false }
+            return compared ?? s.list.contains { !Outlet.same($0, place) && store.verdict($0) == r }
+        }
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
-                                rankLine: s.flatMap { $0.list.count > 1 ? kind.rankLine($0.pos + 1, of: $0.list.count).inCountry($0.country) : nil },
+                                rankLine: s.flatMap { ranked($0) ? kind.rankLine($0.pos + 1, of: $0.list.count).inCountry($0.country) : nil },
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
                                 // Chose the venue's photo as this spot's cover: the poster uses it too.
                                 photo: CoverPrefs.shared.usesVenue(place.id) ? nil : visit?.photoFiles.first.flatMap(Photos.load),

@@ -362,6 +362,8 @@ struct AreaStamp: Identifiable {
     let date: String
     let earned: Date
     let spots: Int
+    let visits: Int
+    let last: Date
     let experience: Experience
 }
 
@@ -545,11 +547,11 @@ final class Store: ObservableObject {
     @Published private(set) var indexes: [String: CityIndex] = [:]
     /// Cities whose count couldn't be had this launch.
     @Published private(set) var indexUnavailable: Set<String> = []
-    @Published private(set) var rankings: [String: [String]] = [:] { didSet { memo.ranked = [:] } }   // experience → place ids, best first
+    @Published private(set) var rankings: [String: [String]] = [:] { didSet { memo.ranked = [:]; memo.overall = nil } }   // experience → place ids, best first
 
     /// Worked out once per change, not on every read: with thousands of visits, Home, Passport and every list row
     /// asking "been here?" or "which cities?" each render added up to seconds.
-    private final class Memo {
+    final class Memo {
         var byPlace: [String: [Visit]]?
         var cities: [City]?
         var places: [Place]?
@@ -559,14 +561,16 @@ final class Store: ObservableObject {
         var firsts: [Visit]?
         /// Each brand's best verdict, and the country each city is in (for spots saved without one).
         var best: [String: Rating]?
+        /// Every kind in one list, best first (Facts).
+        var overall: [Facts.Ranked]?
         /// Each brand's latest visit, and each list's spots split into still to do and done.
         var latest: [String: Visit]?
         var progress: [String: ListProgress] = [:]
         var cityCountry: [String: String]?
-        func visitsChanged() { best = nil; latest = nil; progress = [:]; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        func visitsChanged() { best = nil; overall = nil; latest = nil; progress = [:]; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
         func placesChanged() { progress = [:]; cities = nil; places = nil; placeByID = nil }
     }
-    private let memo = Memo()
+    let memo = Memo()
     @Published var cityID: String = Launch.value("-city") ?? UserDefaults.standard.string(forKey: "city") ?? "" {
         didSet { UserDefaults.standard.set(cityID, forKey: "city") }
     }
@@ -786,17 +790,9 @@ final class Store: ObservableObject {
     func city(for p: Place) -> City { cities.first { $0.id == p.cityKey } ?? City(id: p.cityKey, name: p.cityKey, flag: City.flag(p.country), lat: p.lat, lng: p.lng, span: 0.1) }
     func spots(in c: City) -> Int { Set(visits.filter { $0.place.cityKey == c.id }.map { Outlet.key($0.place) }).count }
 
-    /// Visits this month, wherever they were.
-    var monthCount: Int { visits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count }
     /// Places first logged this calendar month, a brand with several outlets once. Old visits brought in with their
     /// own dates count for the month they happened, not this one.
-    var newThisMonth: Int {
-        guard let start = Calendar.current.dateInterval(of: .month, for: .now)?.start else { return 0 }
-        // Newest first, so this month is the front of the list.
-        let now = Set(visits.prefix { $0.visitDate >= start }.map { Outlet.key($0.place) })
-        guard !now.isEmpty else { return 0 }
-        return now.subtracting(visits.drop { $0.visitDate >= start }.map { Outlet.key($0.place) }).count
-    }
+    var newThisMonth: Int { firstVisits.filter { $0.isIn(year: Facts.thisYear, month: Facts.thisMonth) }.count }
     /// Your first ever visit to each place, oldest first (the yearly goal counts these).
     var firstVisits: [Visit] {
         if let f = memo.firsts { return f }
@@ -833,33 +829,24 @@ final class Store: ObservableObject {
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
         if let s = memo.stamps { return s }
-        let s = workOutStamps()
+        let s = Self.stamps(visits)
         memo.stamps = s
         return s
     }
+    /// The areas you've been to for one kind of spot: a café in a dinner neighbourhood counts for both.
+    func stamps(_ e: Experience?) -> [AreaStamp] { e == nil ? stamps : Self.stamps(visits.filter { $0.place.experience == e }) }
 
-    private func workOutStamps() -> [AreaStamp] {
-        let named = visits.compactMap { v in v.place.areaName.map { (visit: v, area: $0) } }
-        let groups = Dictionary(grouping: named, by: { $0.visit.place.cityKey + "|" + $0.area })
-        return groups.values.compactMap { rows -> AreaStamp? in
-            let vs = rows.map(\.visit)
-            guard let first = vs.min(by: { $0.visitDate < $1.visitDate }), let area = rows.first?.area else { return nil }
+    private static func stamps(_ visits: [Visit]) -> [AreaStamp] {
+        let groups = Dictionary(grouping: visits.filter { $0.place.areaName != nil }, by: { Facts.Area(city: $0.place.cityKey, name: $0.place.areaName ?? "") })
+        return groups.compactMap { area, vs -> AreaStamp? in
+            guard let first = vs.min(by: { Facts.newer($1, $0) }) else { return nil }
             // Every area card carries a second line, so the cards come out the same size.
-            return AreaStamp(area: area, city: first.place.areaCityLine,
+            return AreaStamp(area: area.name, city: first.place.areaCityLine,
                              date: first.visitDate.formatted(.dateTime.month(.abbreviated).year()), earned: first.visitDate,
-                             spots: Set(vs.map(\.place.id)).count, experience: first.place.experience)
+                             spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count, last: vs.map(\.visitDate).max() ?? first.visitDate,
+                             experience: first.place.experience)
         }
-        .sorted { $0.earned > $1.earned }
-    }
-
-    /// The best verdict you've given a place, at any of its outlets. Never again when you haven't been.
-    func bestVerdict(_ p: Place) -> Rating {
-        if memo.best == nil {
-            var b: [String: Rating] = [:]
-            for v in visits { let k = Outlet.key(v.place); if (b[k]?.rawValue ?? 0) < v.rating.rawValue { b[k] = v.rating } }
-            memo.best = b
-        }
-        return memo.best?[Outlet.key(p)] ?? .never
+        .sorted { $0.earned != $1.earned ? $0.earned > $1.earned : $0.id < $1.id }
     }
 
     /// Your latest visit to a place, at any of its outlets. Nil when you haven't been.
@@ -993,7 +980,7 @@ final class Store: ObservableObject {
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
-        let thisMonth = visits.filter { Calendar.current.isDate($0.visitDate, equalTo: visit.visitDate, toGranularity: .month) }.count
+        let (y, m) = (visit.year, visit.month), thisMonth = visits.filter { $0.isIn(year: y, month: m) }.count
         return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth, newOutlet: newOutlet,
                          ticked: ListTick.line(hitList: !wanted.isEmpty, lists: onLists.map { l in
                              let p = progress(l.id)

@@ -283,20 +283,20 @@ struct TypePageView: View {
     /// One card, read top to bottom: how much, what kind, then when and where. Every part has the same padding.
     private func why(_ a: ArchetypeStore.Archetype) -> some View {
         let accent = TypeColours.accent(a.key, a.card, scheme)
-        let areas = Set(store.visits.compactMap { v in v.place.areaName ?? (v.place.area.isEmpty ? nil : v.place.area) }).count
-        let rows: [(String, String)] = [(String(localized: "Usually out"), a.peak ?? ""), (String(localized: "Go-to"), a.goTo ?? ""),
+        let areas = store.stamps.count, mixed = Facts.mix(store.visits)
+        let rows: [(String, String)] = [(String(localized: "Usually out"), Facts.peak(store.visits)?.label ?? ""), (String(localized: "Go-to"), store.goTo?.name ?? ""),
                                         (String(localized: "Your usual"), a.usual ?? "")].filter { !$0.1.isEmpty }
         return section(takesAn(name(a)) ? Text("Why you're an \(name(a))") : Text("Why you're a \(name(a))")) {
             panel {
                 HStack(alignment: .top, spacing: 12) {
                     stat(store.spotCount, String(localized: "Spots"), accent)
-                    stat(store.cities.count, String(localized: "Cities"), accent)
+                    stat(store.cityCount, String(localized: "Cities"), accent)
                     if areas > 0 { stat(areas, String(localized: "Areas"), accent) }
                 }
                 .padding(.vertical, 16)
-                if let m = a.mix, m.restaurant + m.coffee + m.bar > 0 {
+                if !store.visits.isEmpty {
                     line
-                    mix(m).padding(.vertical, 16)
+                    mix(mixed).padding(.vertical, 16)
                 }
                 ForEach(rows, id: \.0) { title, value in
                     line
@@ -346,22 +346,22 @@ struct TypePageView: View {
     }
 
     /// Restaurants, cafés and bars as one bar, with what each part is underneath.
-    private func mix(_ m: ArchetypeStore.Archetype.Mix) -> some View {
-        let parts: [(Experience, Double)] = [(.restaurant, m.restaurant), (.coffee, m.coffee), (.bar, m.bar)].filter { $0.1 > 0 }
-        let total = parts.reduce(0) { $0 + $1.1 }
-        let key = ForEach(parts, id: \.0) { e, share in
+    private func mix(_ m: [(kind: Experience, visits: Int)]) -> some View {
+        let parts = zip(m, Facts.percents(m.map(\.visits))).filter { $0.0.visits > 0 }.map { (kind: $0.0.kind, share: $0.1) }
+        let key = ForEach(parts, id: \.kind) { e, share in
             HStack(spacing: 8) {
                 Circle().fill(e.color).frame(width: 8, height: 8)
-                Text("\(e.name) \(Int((share / total * 100).rounded()))%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text("\(e.name) \(share)%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .lineLimit(1)
             }
         }
         return VStack(alignment: .leading, spacing: 12) {
+            Text("Share of your visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             GeometryReader { g in
                 let room = g.size.width - 3 * CGFloat(parts.count - 1)
                 HStack(spacing: 4) {
-                    ForEach(parts, id: \.0) { e, share in
-                        Capsule().fill(e.color).frame(width: max(6, room * share / total))
+                    ForEach(parts, id: \.kind) { e, share in
+                        Capsule().fill(e.color).frame(width: max(6, room * Double(share) / 100))
                     }
                 }
             }

@@ -899,7 +899,7 @@ struct LogVisitView: View {
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank)
         }
-        result?.compared = compared && rank != nil
+        result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
         if let joining { OutingStore.shared.joined(joining.id) }
         // Tagged a friend: offer to link the older visits with them too, once this screen closes.

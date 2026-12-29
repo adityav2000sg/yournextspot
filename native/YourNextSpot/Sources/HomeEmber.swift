@@ -383,12 +383,3 @@ struct MakeItYoursPills: View {
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
     }
 }
-
-extension Store {
-    /// Each place's best verdict, by place id.
-    var bestRatings: [String: Rating] {
-        var best: [String: Rating] = [:]
-        for v in visits where (best[v.place.id]?.rawValue ?? 0) < v.rating.rawValue { best[v.place.id] = v.rating }
-        return best
-    }
-}

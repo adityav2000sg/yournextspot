@@ -115,10 +115,12 @@ final class ArchetypeStore: ObservableObject {
         if AppConfig.demo {
             // Debug demo builds: a sample type, so the card and type screens can be checked without a server.
             if current == nil {
+                // Its facts are worked out from the demo's own visits, as the server does for a real person.
+                let s = Store.shared, m = Facts.mix(s.visits).map { Double($0.visits) }, all = max(1, m.reduce(0, +))
                 current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
-                                    mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15),
-                                    facts: ["12 spots in 10 areas", "7 of them new this year", "3 cities and counting"],
-                                    peak: "Friday dinners", goTo: DemoSpots.place("cicheti").name,
+                                    mix: .init(restaurant: m[0] / all, coffee: m[1] / all, bar: m[2] / all),
+                                    facts: ["\(s.spotCount) spots in \(s.stamps.count) areas", "\(s.newSpots(in: Facts.thisYear).count) of them new this year", "\(s.cityCount) cities and counting"],
+                                    peak: Facts.peak(s.visits)?.label, goTo: s.goTo?.name,
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
                                                 hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
                                                 heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"),

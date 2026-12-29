@@ -132,16 +132,21 @@ struct RankCompare: View {
     @ViewBuilder private func settled(_ rank: Int, _ t: RankTable) -> some View {
         let e = place.experience
         let line = (t.list.isEmpty ? e.yourFirst : e.ofYours(t.list.count + 1)).inCountry(t.country)
-        // Only once you've said which one wins, and only on the verdict you said it for.
-        if compared.wrappedValue, t.verdict == verdict {
+        // Only once you've said which one wins, only on the verdict you said it for, and never under a bad verdict:
+        // "#9 of your 9" isn't something to be told about a place you won't go back to.
+        if compared.wrappedValue, t.verdict == verdict, verdict.rawValue >= Rating.solid.rawValue {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: "#\(rank + 1)").typo(.large).foregroundStyle(Theme.primaryText)
                 Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-        }
-        if !t.pool.isEmpty {
-            Button("Redo the ranking") { duel = RankDuel(count: t.pool.count); self.rank = nil }
+            if !t.pool.isEmpty {
+                Button("Redo the ranking") { duel = RankDuel(count: t.pool.count); self.rank = nil }
+                    .font(Typo.secondary).foregroundStyle(Theme.primaryText)
+            }
+        } else if !t.pool.isEmpty, verdict.rawValue >= Rating.solid.rawValue {
+            // It has a place already, from before or from its verdict: moving it is still a tap away, and says what it does.
+            Button("Compare it with your others") { duel = RankDuel(count: t.pool.count); self.rank = nil }
                 .font(Typo.secondary).foregroundStyle(Theme.primaryText)
         }
     }

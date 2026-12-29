@@ -274,7 +274,7 @@ struct EmberHeroNumbers: View {
                 HStack(spacing: 0) {
                     fact(d.visits, String(localized: "\(d.visits) visits"))
                     Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                    fact(d.cities.count, String(localized: "\(d.cities.count) cities")).padding(.leading, 16)
+                    fact(d.cityCount, String(localized: "\(d.cityCount) cities")).padding(.leading, 16)
                     Rectangle().fill(Ember.line).frame(width: 1, height: 40)
                     fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16)
                 }
@@ -384,22 +384,20 @@ struct EmberHunger: View {
     private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
     private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
     var body: some View {
-        let peak = d.days.indices.max { d.days[$0] < d.days[$1] } ?? 5
         let maxD = max(1, d.days.max() ?? 1)
         let total = d.days.reduce(0, +)
-        let dayName = Calendar.current.standaloneWeekdaySymbols[(peak + 1) % 7]
         VStack(alignment: .leading, spacing: 16) {
             Poster(line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".")
             HStack(alignment: .center, spacing: 0) {
                 ForEach(Array(order.enumerated()), id: \.element) { n, i in
                     let share = Double(d.days[i]) / Double(maxD)
                     VStack(spacing: 12) {
-                        orb(share: share, peak: i == peak, empty: d.days[i] == 0)
+                        orb(share: share, peak: i == d.peak?.weekday, empty: d.days[i] == 0)
                             .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
                             .frame(height: 46)
                             .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
-                        Text(label(i)).scaledFont(13, i == peak ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(i == peak ? Ember.link : Ember.ink2)
+                        Text(label(i)).scaledFont(13, i == d.peak?.weekday ? .semibold : .regular, cap: 1.3)
+                            .foregroundStyle(i == d.peak?.weekday ? Ember.link : Ember.ink2)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -407,8 +405,8 @@ struct EmberHunger: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Visits by day")
             .accessibilityValue(order.map { "\(Calendar.current.standaloneWeekdaySymbols[($0 + 1) % 7]), \(d.days[$0])" }.joined(separator: "; "))
-            if total > 0 {
-                Text("\(String(d.days[peak])) of your \(total) visits landed on a \(dayName).")
+            if let p = d.peak {
+                Text("That's \(p.visits) of your \(total) visits.")
                     .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
             }
         }
@@ -470,14 +468,14 @@ struct EmberCities: View {
     let d: PassportData
     var filter: Experience? = nil
     var body: some View {
-        let countries = Set(store.visits.filter { filter == nil || $0.place.experience == filter }.map { $0.place.country.uppercased() }.filter { !$0.isEmpty }).count
+        let countries = store.countryCount(store.visits.filter { filter == nil || $0.place.experience == filter })
         let rows = d.cities.map { row in (row: row, city: store.cities.first { $0.id == row.id } ?? .anywhere) }
         // Each track shows how much you eat in that city next to your busiest one, so a city you've barely
         // started never shows as a lone sliver.
         let most = max(1, rows.map(\.row.spots).max() ?? 1)
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: [String(localized: "\(rows.count) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
-            WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
+            Poster(line: [String(localized: "\(d.cityCount) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
+            WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty && $0.city.id != Facts.nowhere }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             VStack(spacing: 0) {
@@ -485,7 +483,7 @@ struct EmberCities: View {
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: r.row.id))) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text([r.city.flag, r.city.name].filter { !$0.isEmpty }.joined(separator: " ")).typo(.section).foregroundStyle(Ember.ink)
+                                Text([r.city.flag, MySpotsView.cityShown(r.city.name)].filter { !$0.isEmpty }.joined(separator: " ")).typo(.section).foregroundStyle(Ember.ink)
                                 Spacer()
                                 // The bar is spots against your busiest city, so the number beside it is spots too.
                                 Text("\(r.row.spots) spots").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
@@ -550,7 +548,7 @@ struct EmberAreas: View {
     let filter: Experience?
     @State private var showAll = false
     var body: some View {
-        let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
+        let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
             Poster(line: String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home."))
@@ -581,14 +579,9 @@ struct EmberAreas: View {
 }
 
 extension EmberAreas {
-    /// Areas by how much you've been there, most first.
+    /// Areas by how much you've been there, most first; level, the one you were in last (as Facts counts them).
     static func rank(_ stamps: [AreaStamp]) -> [(stamp: AreaStamp, n: Int)] {
-        var byArea: [String: (stamp: AreaStamp, n: Int)] = [:]
-        for st in stamps {
-            let k = st.city + "|" + st.area
-            byArea[k] = (byArea[k]?.stamp ?? st, (byArea[k]?.n ?? 0) + max(1, st.spots))
-        }
-        return byArea.values.sorted { $0.n != $1.n ? $0.n > $1.n : $0.stamp.area < $1.stamp.area }
+        stamps.map { ($0, $0.visits) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.last != $1.0.last ? $0.0.last > $1.0.last : $0.0.id < $1.0.id }
     }
 }
 

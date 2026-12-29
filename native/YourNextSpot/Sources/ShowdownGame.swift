@@ -345,8 +345,8 @@ final class Showdown: ObservableObject {
         all += Array(ranked(.bar).prefix(2))
         all += Array(ranked(.coffee).prefix(2))
         func ranked(_ e: Experience) -> [Place] {
-            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.bestRatings[$0.id] != .never })
-                .sorted { (store.bestRatings[$0.id]?.rawValue ?? 0) > (store.bestRatings[$1.id]?.rawValue ?? 0) }
+            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.bestVerdict($0) != .never })
+                .sorted { store.bestVerdict($0).rawValue > store.bestVerdict($1).rawValue }
         }
         var seen = Set<String>()
         return all.filter { seen.insert($0.id).inserted }

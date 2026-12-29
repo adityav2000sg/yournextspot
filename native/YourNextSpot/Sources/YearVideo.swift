@@ -20,8 +20,7 @@ struct YearVideoPlan: Sendable {
     /// The year's visits with a map position, grouped by city in the order you first went. At most 6 cities
     /// (the ones with most spots) and 30 pins each, so every city gets time on screen.
     @MainActor static func make(store: Store, year: Int) -> YearVideoPlan? {
-        let cal = Calendar.current
-        let vs = store.visits.filter { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
+        let vs = store.visits.filter { !$0.isJustMe && $0.year == year && ($0.place.lat != 0 || $0.place.lng != 0) }
             .sorted { $0.visitDate < $1.visitDate }
         guard !vs.isEmpty else { return nil }
         var order: [String] = []
@@ -39,9 +38,9 @@ struct YearVideoPlan: Sendable {
             CityStop(name: c == "Elsewhere" ? String(localized: "On the road") : c,
                      pins: (byCity[c] ?? []).prefix(30).map { Pin(lat: $0.lat, lng: $0.lng, country: $0.country) })
         }
-        let countries = Set(vs.map(\.place.country).filter { !$0.isEmpty }).count
+        let countries = store.countryCount(vs)
         return YearVideoPlan(year: year, cities: stops, totalSpots: seen.count,
-                             totalCities: Set(vs.map(\.place.cityKey)).subtracting(["Elsewhere"]).count,
+                             totalCities: Facts.cities(vs).count,
                              totalCountries: countries)
     }
 
@@ -54,7 +53,7 @@ struct YearVideoPlan: Sendable {
                      CityStop(name: "Tokyo", pins: pins((35.6762, 139.6503), 9, "JP")),
                      CityStop(name: "Bangkok", pins: pins((13.7563, 100.5018), 6, "TH")),
                      CityStop(name: "London", pins: pins((51.5072, -0.1276), 5, "GB"))]
-        return YearVideoPlan(year: Calendar.current.component(.year, from: .now), cities: stops, totalSpots: 34, totalCities: 4, totalCountries: 4)
+        return YearVideoPlan(year: Facts.thisYear, cities: stops, totalSpots: 34, totalCities: 4, totalCountries: 4)
     }
 }
 
@@ -73,7 +72,7 @@ enum YearVideo {
     }
 
     /// Makes the video and returns the file. `progress` runs on the main actor, 0...1.
-    @MainActor static func make(store: Store, session: Session, year: Int = Calendar.current.component(.year, from: .now),
+    @MainActor static func make(store: Store, session: Session, year: Int = Facts.thisYear,
                                 sample: Bool = false, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
         guard let plan = sample ? YearVideoPlan.sample : YearVideoPlan.make(store: store, year: year) else { throw Failure.nothing }
         let end = endCard(plan: plan, session: session)
@@ -380,7 +379,7 @@ struct YearVideoSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
-    var year = Calendar.current.component(.year, from: .now)
+    var year = Facts.thisYear
     @State private var progress = 0.0
     @State private var file: URL?
     @State private var failure: String?
@@ -435,9 +434,9 @@ extension YearVideo {
     }
 
     /// Whether there's anything to put on the map this year.
-    @MainActor static func available(store: Store, year: Int = Calendar.current.component(.year, from: .now)) -> Bool {
+    @MainActor static func available(store: Store, year: Int = Facts.thisYear) -> Bool {
         let cal = Calendar.current
-        return store.visits.contains { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
+        return store.visits.contains { !$0.isJustMe && $0.year == year && ($0.place.lat != 0 || $0.place.lng != 0) }
     }
 
     #if DEBUG

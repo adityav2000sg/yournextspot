@@ -65,7 +65,7 @@ final class WatchBridge: NSObject {
     private func context() -> WatchPayload.Context {
         let store = Store.shared
         let month = WatchPayload.Month(
-            spots: Set(store.visits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count,
+            spots: store.spotsThisMonth,
             key: WatchPayload.Month.key())
         return WatchPayload.Context(token: AppConfig.demo ? nil : API.token, api: AppConfig.apiBase.absoluteString,
                                     rate: pending(), nearby: nearby(), month: month)

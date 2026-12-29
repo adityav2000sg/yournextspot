@@ -284,7 +284,7 @@ struct VerdictsView: View {
     // MARK: First visits
 
     @ViewBuilder private func firstVisits(_ vs: [Visit]) -> some View {
-        let firsts = Dictionary(grouping: vs, by: { Outlet.key($0.place) }).values.compactMap { $0.min { $0.visitDate < $1.visitDate } }
+        let firsts = YearGoal.firsts(vs)
         if firsts.count >= 3 {
             let hits = firsts.filter { $0.rating == .goBack || $0.rating == .obsessed }.count
             let share = Double(hits) / Double(firsts.count)

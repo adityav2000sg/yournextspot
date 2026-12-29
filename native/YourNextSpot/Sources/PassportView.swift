@@ -28,7 +28,7 @@ struct PassportView: View {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
     private var recapReady: Bool {
-        store.visits.filter { Calendar.current.component(.year, from: $0.visitDate) == WrappedData.wrappedYear }.count >= 5
+        store.visits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
     }
 
     private var accent: Color { filter?.color ?? Theme.primary }
@@ -68,7 +68,7 @@ struct PassportView: View {
                         if WrappedData.season && recapReady {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(32)
                         } else if WrappedData.teaser {
-                            HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(32)
+                            HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(32)
                         }
                         if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
                         Group {
@@ -228,9 +228,13 @@ struct PassportData {
     var dishes: [Dish]
     var hungerTitle: String
     var hungerMoment: String
+    /// When you're out the most. Nil until there's a habit to name.
+    var peak: Facts.Peak?
     var days: [Int]              // Mon … Sun
     var citiesTitle: String
     var cities: [(id: String, spots: Int, index: Int)]
+    /// Cities, without the spots saved with no city ("Elsewhere" has a row, but it isn't one).
+    var cityCount: Int
     var bests: [(String, String, String)]
     var crewTitle: String
     var crewName: String
@@ -248,7 +252,6 @@ struct PassportData {
     @MainActor
     static func make(_ e: Experience?, store: Store) -> PassportData {
         let vs = store.visits.filter { e == nil || $0.place.experience == e }
-        let cal = Calendar.current
         func plural(_ n: Int, _ word: String) -> String { "\(n) \(n == 1 ? String(word.dropLast()) : word)" }
 
         // Critic
@@ -256,10 +259,6 @@ struct PassportData {
         for v in vs { critic[v.rating.rawValue - 1] += 1 }
         let obsessed = critic[4]
         // Cravings: cuisines for restaurants, your order for coffee and bars
-        func top(_ items: [String]) -> [(String, Int)] {
-            Dictionary(grouping: items.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, by: { $0.lowercased() })
-                .map { ($0.value[0], $0.value.count) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
-        }
         var crave: [(String, String)] = []
         var craveTitle = "Can't stop ordering"
         var craveFoot: String? = nil
@@ -280,9 +279,7 @@ struct PassportData {
             }
         case nil:
             craveTitle = "Your usuals"
-            if let c = top(vs.compactMap { $0.place.realCuisine ?? PlaceInfoStore.shared.cached($0.place)?.cuisineName }).first, c.1 > 1 {
-                crave.append((c.0, "Top cuisine, " + plural(c.1, "visits")))
-            }
+            if let c = Facts.cuisines(vs).first, c.visits > 1 { crave.append((c.name, "Top cuisine, " + plural(c.visits, "visits"))) }
             for x in Experience.allCases {
                 let d = Dishes.tally(vs.filter { $0.place.experience == x })
                 if let top = d.first, top.count > 1 {
@@ -298,11 +295,7 @@ struct PassportData {
         }
 
         // Peak hunger
-        var days = Array(repeating: 0, count: 7)
-        for v in vs { days[(cal.component(.weekday, from: v.visitDate) + 5) % 7] += 1 }
-        let peakDay = days.indices.max { days[$0] < days[$1] } ?? 5
-        let dayName = cal.standaloneWeekdaySymbols[(peakDay + 1) % 7]
-        let peakMoment = top(vs.filter { (cal.component(.weekday, from: $0.visitDate) + 5) % 7 == peakDay }.map(\.moment)).first.map { loc($0.0).lowercased() }
+        let days = Facts.days(vs), peak = Facts.peak(vs)
         let hungerTitle = e == .coffee ? String(localized: "Peak caffeine") : e == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger")
 
         // Cities
@@ -316,50 +309,20 @@ struct PassportData {
 
         // Personal bests
         var bests: [(String, String, String)] = []
-        /// Level on count: the one you went to last wins, so the answer doesn't change from one launch to the next.
-        func behind(_ a: [Visit], _ b: [Visit], _ n: ([Visit]) -> Int) -> Bool {
-            let (x, y) = (n(a), n(b))
-            if x != y { return x < y }
-            let (p, q) = (a.map(\.visitDate).max() ?? .distantPast, b.map(\.visitDate).max() ?? .distantPast)
-            return p != q ? p < q : a[0].place.id < b[0].place.id
+        if let m = Facts.busiestMonth(vs), m.visits > 1 {
+            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide)), e == .coffee ? String(localized: "\(m.visits) cups. Legend.")
+                          : e == .bar ? String(localized: "\(m.visits) rounds. Legend.") : String(localized: "\(m.visits) visits. Legend.")))
         }
-        let byMonth = Dictionary(grouping: vs, by: { cal.dateComponents([.year, .month], from: $0.visitDate) })
-        if let m = byMonth.max(by: { behind($0.value, $1.value) { $0.count } }), m.value.count > 1, let d = cal.date(from: m.key) {
-            bests.append((String(localized: "Busiest month"), d.formatted(.dateTime.month(.wide)), e == .coffee ? String(localized: "\(m.value.count) cups. Legend.")
-                          : e == .bar ? String(localized: "\(m.value.count) rounds. Legend.") : String(localized: "\(m.value.count) visits. Legend.")))
+        if let r = Facts.regular(vs) { bests.append((String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"))) }
+        if let o = Facts.obsession(vs) {
+            bests.append((String(localized: "Most obsessed with"), o.place.name, o.times > 1 ? String(localized: "Obsessed \(o.times) times running") : String(localized: "Straight to Obsessed")))
         }
-        let byPlace = Dictionary(grouping: vs, by: \.place.id)
-        if let r = byPlace.max(by: { behind($0.value, $1.value) { $0.count } }), r.value.count > 1 {
-            bests.append((String(localized: "Your regular"), r.value[0].place.name, String(localized: "\(r.value.count) visits")))
-        }
-        if let o = byPlace.filter({ $0.value.contains { $0.rating == .obsessed } }).max(by: { a, b in
-            behind(a.value, b.value) { $0.filter { $0.rating == .obsessed }.count } }) {
-            let n = o.value.filter { $0.rating == .obsessed }.count
-            bests.append((String(localized: "Most obsessed with"), o.value[0].place.name, n > 1 ? String(localized: "Obsessed \(n) times running") : String(localized: "Straight to Obsessed")))
-        }
-        // The month you went to the most places for the first time.
-        var firstVisit: [String: Date] = [:]
-        for v in vs { let k = Outlet.key(v.place); firstVisit[k] = min(firstVisit[k] ?? v.visitDate, v.visitDate) }
-        let newByMonth = Dictionary(grouping: firstVisit.values, by: { cal.dateComponents([.year, .month], from: $0) })
-        if let m = newByMonth.max(by: { a, b in
-            a.value.count != b.value.count ? a.value.count < b.value.count : (a.value.max() ?? .distantPast) < (b.value.max() ?? .distantPast)
-        }), m.value.count > 1, let d = cal.date(from: m.key) {
-            bests.append((String(localized: "Most new spots"), d.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.value.count) places you'd never been")))
+        if let m = Facts.newestMonth(vs), m.spots > 1 {
+            bests.append((String(localized: "Most new spots"), m.month.date.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.spots) places you'd never been")))
         }
 
         // Crew
-        // A stable order: most outings, then the most recent one, then the name, so ties never shuffle.
-        var crewCount: [String: (name: String, n: Int, last: Date)] = [:]
-        // Counted by person, not by spelling: tagged friends, and typed names that are a friend, are that friend.
-        for v in vs {
-            for p in store.company(v) {
-                let c = crewCount[p.key] ?? (p.name, 0, .distantPast)
-                crewCount[p.key] = (c.name, c.n + 1, max(c.last, v.visitDate))
-            }
-        }
-        let withs: [(String, Int)] = crewCount.values.sorted {
-            $0.n != $1.n ? $0.n > $1.n : $0.last != $1.last ? $0.last > $1.last : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }.map { ($0.name, $0.n) }
+        let crew = store.crew(vs)
         let solo = vs.filter { store.company($0).isEmpty }.count
         let crewTitle = e == .coffee ? String(localized: "Café companion") : e == .bar ? String(localized: "Drinking buddy") : e == .restaurant ? String(localized: "Dinner date") : String(localized: "Partner in crime")
         // Each a whole phrase, so it can be translated and counted properly.
@@ -387,22 +350,22 @@ struct PassportData {
             case nil: String(localized: "\(n) outings each")
             }
         }
-        func friend(_ n: String) -> Friend { store.friends.first { $0.name == n } ?? Friend(id: n, name: n) }
-        let tied = withs.filter { $0.1 == withs.first?.1 }
-        var crewName = withs.first?.0 ?? String(localized: "Just you")
-        var crewFriend = withs.first.map { friend($0.0) }
-        var crewDetail = withs.first.map { together($0.1) } ?? alone(solo)
+        func friend(_ p: Facts.Person) -> Friend { store.friends.first { "u:" + $0.id == p.key } ?? Friend(id: p.name, name: p.name) }
+        let tied = Facts.leaders(crew)
+        var crewName = crew.first?.name ?? String(localized: "Just you")
+        var crewFriend = crew.first.map(friend)
+        var crewDetail = crew.first.map { together($0.n) } ?? alone(solo)
         var crewFoot: String = {
-            if withs.count > 1 { return String(localized: "\(withs[1].0) is close behind on \(withs[1].1).") }
-            if withs.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "Your me time. Respect.") }
+            if crew.count > 1 { return String(localized: "\(crew[1].name) is close behind on \(crew[1].n).") }
+            if crew.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "Your me time. Respect.") }
             return String(localized: "You flew solo \(solo) times.")
         }()
         var crewTied: [Friend] = []
-        if tied.count > 1, let n = tied.first?.1 {
-            crewTied = tied.prefix(3).map { friend($0.0) }
+        if tied.count > 1, let n = tied.first?.n {
+            crewTied = tied.prefix(3).map(friend)
             crewFriend = nil
-            let names = Set(tied.map { $0.0.lowercased() })
-            let oneOuting = vs.contains { v in names.isSubset(of: Set(store.companyNames(v).map { $0.lowercased() })) }
+            let keys = Set(tied.map(\.key))
+            let oneOuting = vs.contains { v in keys.isSubset(of: Set(store.company(v).map(\.key))) }
             if n == 1, oneOuting {
                 // Everyone came to the same one: nobody's ahead, and saying so beats picking one at random.
                 crewName = String(localized: "Too close to call")
@@ -413,7 +376,7 @@ struct PassportData {
                 crewDetail = [String(localized: "\(tied.count) people"), each(1)].joined(separator: ", ")
                 crewFoot = String(localized: "Lots of people vying for the title. Your next outing decides it.")
             } else {
-                crewName = tied.count == 2 ? String(localized: "\(tied[0].0) and \(tied[1].0)") : String(localized: "A \(tied.count)-way tie")
+                crewName = tied.count == 2 ? String(localized: "\(tied[0].name) and \(tied[1].name)") : String(localized: "A \(tied.count)-way tie")
                 crewDetail = each(n)
                 crewFoot = String(localized: "One more round settles it.")
             }
@@ -422,10 +385,10 @@ struct PassportData {
         return PassportData(
             // Same count as Home: a place with several outlets is one spot.
             spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count,
-            areas: store.stamps.filter { e == nil || $0.experience == e }.count,
+            areas: Facts.areas(vs).count,
             critic: critic, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
-            hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? String(localized: "Not sure yet") : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
-            days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, bests: bests,
+            hungerTitle: hungerTitle, hungerMoment: peak?.label ?? String(localized: "Not sure yet"), peak: peak,
+            days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, cityCount: Facts.cities(vs).count, bests: bests,
             crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
             orders: Experience.allCases.compactMap { x in
                 let d = Dishes.tally(vs.filter { $0.place.experience == x })

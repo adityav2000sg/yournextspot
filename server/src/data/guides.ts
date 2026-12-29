@@ -3981,7 +3981,7 @@ const LEGENDS: GuideList = {
 |Trattoria Mario|Florence
 |Antica Trattoria della Pesa|Milan
 |Gino e Toto Sorbillo/Sorbillo|Naples
-|L'Antica Pizzeria da Michele/Da Michele|Naples
+|The Ancient Pizzeria by Michele/L'Antica Pizzeria da Michele/Da Michele|Naples
 |Trattoria da Nennella/Da Nennella|Naples
 |Pizzeria Starita a Materdei/Starita|Naples
 |Felice a Testaccio|Rome
@@ -3990,7 +3990,7 @@ const LEGENDS: GuideList = {
 |Antica Bottega del Vino|Verona
 |Bannai Shokudo|Kitakata
 |Sapporo Beer Garden|Sapporo
-|Mizuno|Osaka
+|Okonomiyaki Mizuno/Mizuno|Osaka
 |Jabri Restaurant/Jabri|Amman
 |The Carnivore/Carnivore|Nairobi
 |Senoji Kibininė|Trakai
@@ -4003,10 +4003,10 @@ const LEGENDS: GuideList = {
 |Bolsi|Asunción
 |El Bolivariano|Lima
 |Cafe Adriatico|Manila
-|Pod Aniołami|Krakow
+|Pod Aniolami/Pod Aniołami|Krakow
 |Stary Dom|Warsaw
 |Adega das Gravatas|Lisbon
-|Laurentina - O Rei do Bacalhau/Laurentina|Lisbon
+|Laurentina Restaurante/Laurentina - O Rei do Bacalhau/Laurentina|Lisbon
 |Café Santiago|Porto
 |Tri Šešira|Belgrade
 |Jumbo Seafood|Singapore

@@ -5,6 +5,8 @@
 #   [guide-check all]                 every name on every list (slow: over an hour)
 #   [guide-check world-coffee-2026]   one list, by its id in server/src/data/guides.ts
 #
+#   [guide-check try]                 the rows in tools/guide-check/try.txt (city|lat|lng|kind|name; don't merge the file)
+#
 # Anybody can read these logs. They hold names of restaurants, cafés and bars, and nothing else.
 name: Guide check
 on:

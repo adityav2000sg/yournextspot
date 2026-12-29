@@ -87,6 +87,7 @@ Valladolid|ES|41.655|-4.724
 Vigo|ES|42.233|-8.723
 Xàbia|ES|38.783|0.167
 Zaragoza|ES|41.656|-0.877
+Helsinki|FI|60.170|24.935
 Annecy|FR|45.909|6.126
 Biarritz|FR|43.481|-1.557
 Bordeaux|FR|44.840|-0.581
@@ -128,6 +129,7 @@ Tegucigalpa|HN|14.082|-87.207
 Budapest|HU|47.498|19.040
 Canggu|ID|-8.648|115.138
 Jakarta|ID|-6.215|106.845
+Jimbaran|ID|-8.791|115.160
 Seminyak|ID|-8.691|115.168
 Ubud|ID|-8.510|115.265
 Bray|IE|53.203|-6.098
@@ -213,6 +215,7 @@ Sintra|PT|38.801|-9.378
 Vila Nova de Gaia|PT|41.124|-8.612
 Doha|QA|25.285|51.531
 Riyadh|SA|24.688|46.722
+Stockholm|SE|59.329|18.069
 Singapore|SG|1.290|103.850
 Bangkok|TH|13.754|100.501
 Chiang Mai|TH|18.790|98.985
@@ -229,6 +232,7 @@ Taichung|TW|24.147|120.684
 Tainan|TW|22.991|120.213
 Taipei|TW|25.048|121.532
 Atlanta|US|33.749|-84.388
+Austin|US|30.267|-97.743
 Beverly Hills|US|34.074|-118.400
 Boston|US|42.358|-71.060
 Carlsbad|US|33.158|-117.351

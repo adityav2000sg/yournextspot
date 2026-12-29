@@ -52,7 +52,7 @@ final class WidgetBridge {
         feed.next = wants.prefix(12).map { WidgetSpot(id: $0.id, name: $0.name, line: line($0), kind: $0.experience.rawValue, lat: $0.lat, lng: $0.lng) }
         feed.finds = finds.prefix(3).map { v in
             WidgetSpot(id: v.place.id, name: v.place.name, line: line(v.place), kind: v.place.experience.rawValue, lat: v.place.lat, lng: v.place.lng,
-                       who: v.friend.name.split(separator: " ").first.map(String.init) ?? v.friend.name, verdict: v.rating.word, rating: v.rating.rawValue)
+                       who: FirstName.of(v.friend.name), verdict: v.rating.word, rating: v.rating.rawValue)
         }
         guard feed != last else { return }
         last = feed

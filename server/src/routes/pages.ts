@@ -1,0 +1,512 @@
+import { Router } from "express";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { prisma } from "../prisma.js";
+import { env } from "../env.js";
+import { bestPlaces, latestFirst, saidSelect } from "../lib/friendStats.js";
+import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
+import { crewLinkPeek } from "./crews.js";
+import { crewToken } from "../lib/crewLinks.js";
+import { CARD_COLOURS } from "../lib/cardColours.js";
+import { CARD_2 } from "../lib/cardColours2.js";
+import { guestLinkExpired } from "../lib/outings.js";
+import { VERDICT_WORDS } from "../lib/export.js";
+import { slidingWindow } from "../lib/rateLimit.js";
+import { pushToUser } from "../lib/push.js";
+import { pushText, type Lang } from "../lib/pushText.js";
+
+/** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
+export const pagesRouter = Router();
+
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
+
+// Chili on the App Store. Override with APP_STORE_ID if the listing ever changes.
+export const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+// Set APP_CLIP_BUNDLE_ID (com.adityavaidya.chili.Clip) once the Showdown App Clip is live, so Safari offers it on Showdown links.
+const APP_CLIP_BUNDLE_ID = process.env.APP_CLIP_BUNDLE_ID ?? "";
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function page(title: string, body: string, meta = "") {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · Chili</title>${meta}
+<style>
+  body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
+  h1{font-size:34px;line-height:1.1;margin:0 0 8px} h2{font-size:21px;margin:32px 0 6px}
+  a{color:#8E0F1E} .muted{color:#6b625a} .btn{display:inline-block;background:#8E0F1E;color:#fff;
+  padding:15px 22px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:18px}
+  .btn.ghost{background:transparent;color:#8E0F1E;box-shadow:inset 0 0 0 2px #8E0F1E;margin-left:8px}
+  ol.spots{list-style:none;padding:0;margin:26px 0 8px}
+  ol.spots li{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #eadccd}
+  ol.spots .n{flex:none;width:34px;height:34px;border-radius:17px;background:#8E0F1E;color:#fff;font-weight:700;
+  display:flex;align-items:center;justify-content:center;font-size:16px}
+  ol.spots .what{flex:1;min-width:0} ol.spots .what b{display:block;font-size:18px}
+  ol.spots .what span{display:block;color:#6b625a;font-size:15px}
+  ol.spots .tag{flex:none;font-size:13px;font-weight:600;color:#8E0F1E;background:#f6e3d6;border-radius:10px;padding:4px 9px}
+  ol.spots a{color:inherit;text-decoration:none}
+</style></head><body><main>${body}</main></body></html>`;
+}
+
+/** The pages a friend lands on from a link (invite, Showdown): Ember, with the app icon up top, so they look like Chili. */
+export function brandPage(title: string, body: string, meta = "") {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B0807"><meta name="color-scheme" content="dark">
+<link rel="apple-touch-icon" href="/brand/icon.jpg"><link rel="icon" href="/brand/icon.jpg">
+<title>${title} · Chili</title>${meta}
+<style>
+  @font-face{font-family:Bric;src:url(/brand/bricolage.ttf) format("truetype");font-display:swap}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#0B0807;color:#F7EEE6;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background-image:radial-gradient(70% 45% at 50% 0%,rgba(240,67,58,.30),rgba(240,67,58,0) 70%);background-repeat:no-repeat}
+  main{max-width:460px;margin:0 auto;padding:56px 24px calc(40px + env(safe-area-inset-bottom))}
+  .icon{display:block;width:96px;height:96px;border-radius:22px;margin:0 0 26px;
+    box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),0 0 70px rgba(240,67,58,.35)}
+  .kick{color:#FF9A6E;font-weight:600;font-size:15px;margin:0 0 8px}
+  h1{font-family:Bric,-apple-system,sans-serif;font-weight:600;font-size:40px;line-height:1.02;letter-spacing:-.5px;margin:0 0 14px}
+  h1 .hot{background:linear-gradient(180deg,#FFB08A 0%,#F0433A 55%,#C21F33 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  p{margin:0 0 14px;color:rgba(247,238,230,.72)}
+  .stats{display:flex;gap:10px;margin:20px 0 6px}
+  .stats div{flex:1;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .stats b{display:block;font-family:Bric,-apple-system,sans-serif;font-size:28px;line-height:1.1;color:#F7EEE6}
+  .stats span{font-size:14px;color:rgba(247,238,230,.6)}
+  .btn{display:block;text-align:center;text-decoration:none;font-weight:600;font-size:17px;padding:17px 22px;border-radius:30px;margin-top:14px}
+  .btn.ember{margin-top:28px;color:#fff;background:linear-gradient(180deg,#FF8A5C 0%,#F0433A 55%,#A3172B 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px rgba(240,67,58,.35)}
+  .btn.glass{color:#F7EEE6;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+  .btn:active{transform:scale(.97);filter:brightness(.92)}
+  ol.how{list-style:none;padding:0;margin:34px 0 0;counter-reset:s}
+  ol.how li{display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid rgba(255,236,220,.10);color:rgba(247,238,230,.8);font-size:16px}
+  ol.how li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:14px;color:#FF9A6E;background:rgba(240,67,58,.14)}
+  .code{font-family:ui-monospace,Menlo,monospace;color:#F7EEE6;font-weight:600;letter-spacing:.5px}
+  footer{margin-top:40px;font-size:13px;color:rgba(247,238,230,.45)} footer a{color:rgba(247,238,230,.6)}
+</style></head><body><main><img class="icon" src="/brand/icon.jpg" alt="Chili app icon" width="96" height="96">${body}
+<footer>Chili is a free iPhone app for ranking the restaurants, cafés and bars you love. <a href="/privacy">Privacy</a> · <a href="/support">Support</a></footer>
+</main></body></html>`;
+}
+
+/**
+ * The App Store forgets which link sent someone, so Get Chili also copies the invite. The app's first screen sees a
+ * link on the clipboard and offers Paste, which brings the invite in: friends at once, and the sender gets the credit.
+ * The old copy command goes first because it finishes before the page leaves for the App Store.
+ */
+export function copyOnGet(link: string): string {
+  return `<script>
+(function(){var link=${JSON.stringify(link).replace(/</g, "\\u003c")},get=document.getElementById("get");if(!get)return;
+get.addEventListener("click",function(){
+  var ok=false,t=document.createElement("textarea");
+  t.value=link;t.readOnly=true;t.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  document.body.appendChild(t);
+  try{t.focus({preventScroll:true});t.select();t.setSelectionRange(0,link.length);ok=document.execCommand("copy")}catch(e){}
+  t.remove();
+  if(!ok&&navigator.clipboard)navigator.clipboard.writeText(link).catch(function(){});
+})})()
+</script>`;
+}
+
+const assetDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets");
+const brandAsset = (file: string) => (_req: unknown, res: import("express").Response) => {
+  const f = path.join(assetDir, file);
+  if (!fs.existsSync(f)) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=604800").sendFile(f);
+};
+pagesRouter.get("/brand/icon.jpg", brandAsset("app-icon.jpg"));
+pagesRouter.get("/brand/bricolage.ttf", brandAsset("bricolage-semibold.ttf"));
+/**
+ * The Chili card art for each eating type: wide (the You sheet's card), poster and strip (Wallet), and hero /
+ * herolight (the top of Passport, dark and light mode, JPEG at @3x). Only the files we draw.
+ */
+pagesRouter.get("/brand/cards/:file", (req, res) => {
+  const m = /^([a-z]+)-(?:(?:wide|poster|strip)@[23]x\.png|(?:hero|herolight)@3x\.jpg)$/.exec(req.params.file);
+  if (!m || !(m[1] in CARD_COLOURS)) return res.status(404).end();
+  return brandAsset(`pass/cards/${req.params.file}`)(req, res);
+});
+
+/** The same for the card from app 1.3.6 (assets/pass/cards-2), where the app draws the card itself. */
+pagesRouter.get("/brand/cards2/:file", (req, res) => {
+  const m = /^([a-z]+)-(?:(?:poster|strip)@[23]x\.png|(?:hero|herolight)@3x\.jpg)$/.exec(req.params.file);
+  if (!m || !Object.hasOwn(CARD_2, m[1])) return res.status(404).end();
+  return brandAsset(`pass/cards-2/${req.params.file}`)(req, res);
+});
+
+/**
+ * Universal links: lets https invite and Showdown links open straight in the app (once the app ships with
+ * the Associated Domains entitlement for this host). Until then nothing reads it, and the pages below
+ * still work with their "Open in the app" buttons.
+ */
+pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
+  res.type("application/json").set("Cache-Control", "public, max-age=3600").send({
+    applinks: {
+      details: [
+        {
+          appIDs: [...new Set([...env.appleBundleIds, "com.adityavaidya.chili"])].map((b) => `${env.appleTeamId}.${b}`),
+          // The guide's App Store button stays on the web, so its owner can see who it brought in.
+          components: [{ "/": "/g/*/get", exclude: true }, { "/": "/g/*" }, { "/": "/@*/*" }, { "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }, { "/": "/l/*" }, { "/": "/h/*" }],
+        },
+      ],
+    },
+    // The Showdown App Clip: play from a link without installing Chili.
+    appclips: { apps: [`${env.appleTeamId}.com.adityavaidya.chili.Clip`] },
+  });
+});
+
+pagesRouter.get("/privacy", (_req, res) => {
+  res.type("html").send(page("Privacy policy", `
+<h1>Privacy policy</h1><p class="muted">Last updated 29 December 2026</p>
+<p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
+<h2>What we store on our servers</h2>
+<p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
+<h2>Your photos</h2>
+<p>Photos you add to a visit are backed up to your account so they follow you to a new phone. They're stored privately with Cloudflare R2. Friends you've accepted see them only if you set your account to Public (or turn on photo sharing in an older version of the app); otherwise only you can see them. Your profile photo is visible to you, your friends, people you've sent a request to or had one from, and people who can see you in a Public friend's friend list.</p>
+<h2>Receipts</h2>
+<p>When you snap a receipt, your phone reads it on the device. Only if it can't read it clearly do we send that one photo to Google's Gemini service to read the items and total. Google processes it under its paid terms, which don't use it to train its models, and we don't keep the photo. Just the items and amounts you save are stored with your visit.</p>
+<h2>Ask Chili</h2>
+<p>When you ask Chili a question, it needs to understand your words. If you say yes the first time, we send the question you typed, today's date and what we understood from your question before it to Claude, an AI made by Anthropic. We never send your visits, your photos, your name, your account or where you are, though anything you type yourself, such as a friend's name, is part of the question. Anthropic doesn't use it to train its models by default, and deletes it within 30 days unless it has to keep it longer by law or to look into misuse. The AI never writes the answer: Chili finds that in your own visits, your friends' and in real votes from people and guides. We don't store your questions. If you say no, Ask still works by matching your words on your phone. You can change your mind in your profile.</p>
+<h2>Trips and calendar</h2>
+<p>If you let Chili read your calendar to plan a trip, that happens on your phone. Only the city or country you're going to is sent to us, to find good places there, never your events. When you're signed in, the trips Chili plans (the cities, the dates and the places it picked) are saved to your account, so a new phone has them. A table that came from your calendar is left out. Nobody else can see your trips, and one you delete is deleted here too.</p>
+<h2>What you like, and your goals</h2>
+<p>When you're signed in, your goal for the year, your taste settings, the places you marked "Not for me" and what you chose for a city guide are saved to your account, so a new phone has them. Nobody else can see them.</p>
+<h2>Your city guides</h2>
+<p>If you share a city guide, anyone with its link can see your name, the places in it and what you wrote about them. A photo appears only if you picked it for that guide. We count how often a guide is opened and saved, not who opened it. You can stop sharing it at any time.</p>
+<h2>Where you are</h2>
+<p>When you ask for somewhere near you, your phone sends where you are so we can look there. We may ask Google for well-rated places around that spot, with nothing that says it's you, and we don't store it.</p>
+<h2>What never leaves your phone</h2>
+<p>Apart from that, your precise location stays on your device. If you turn on walk-past nudges, your phone watches for the places on your hit list itself; your location isn't sent to us. When you arrive in a new city, only the city's name is sent, to find your friends' favourites there. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
+<h2>Finding friends from your contacts</h2>
+<p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, numbers and addresses themselves never leave your phone. Codes that match nobody yet are kept for up to 180 days, only so we can tell you when that person joins Chili ("Sam just joined"); they're deleted once used, after 180 days, or when you delete your account. Nobody is added or messaged without you choosing to.</p>
+<h2>Your phone number</h2>
+<p>Optional. If you turn on "Let friends find me by phone", we text your number a code through Google Firebase to check it's yours. We then keep only a one-way code (SHA-256 hash) of the number, never the number itself, so friends who have you in their contacts can find you. Turn it off in your profile at any time and the code is deleted.</p>
+<h2>Who can see your visits</h2>
+<p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
+<h2>Public and private accounts</h2>
+<p>Your account is Private unless you choose Public in your profile. Either way, only friends you've accepted can open your Passport and see where you've been. On a Public account, those friends also see your visit photos and can open your friend list, which shows each person's name and profile photo so they can ask them to be friends. On a Private account they see how many friends you have, but not who. If one of your friends has a Public account, your name and profile photo can appear in their friend list to their other friends, even if your own account is Private. Nobody sees your visits until you've accepted them as a friend, and anyone you've blocked never sees you there.</p>
+<p>If you turn on "Public best-spots page" in your profile, anyone with your link can see your top 10 places: each place's name, type and area, and whether you'd go back. Never dates, notes, photos or who you went with. It's off until you turn it on, search engines are asked not to list it, and turning it off hides it straight away.</p>
+<p>With that setting on, Chili can also tell a friend when you've both saved the same place or both been there, and show your favourites in a city when a friend travels there. Turning it off stops all of this.</p>
+<h2>Just me visits, usernames and search</h2>
+<p>A visit marked "Just me" is never shown to anyone else or counted anywhere they can see: not on your Passport for friends, the friends feed, leaderboards, picks, shared visits or public pages. If you pick a username (once you confirm it, you can't change it yourself, but you can ask us to), people signed in to Chili can find you by it or by your name and send you a friend request. They see your name and username, nothing else until you accept. Without a username you don't appear in search. If you ask for a change, we keep what you asked for and your reason until you delete your account. Muting a friend hides their visits from your feed and stops their alerts; they aren't told.</p>
+<p>When you open a friend's take on a place, we remember that you saw it for up to 180 days. If you then go there for the first time and love it, that friend is told it was thanks to them. A "Just me" visit never does this, and neither does any visit while your visits are hidden from friends.</p>
+<p>If a friend sends you a link to a visit you shared, you can rate it in your browser without an account. We keep the verdict you tap with the name your friend typed for you, and your friend and the others who were there can see it. It's deleted with the visit, or when your friend takes your name off it.</p>
+<h2>Likes, comments, crews and shared lists</h2>
+<p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
+<h2>Pages you choose to share</h2>
+<p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
+<h2>Keeping Chili working</h2>
+<p>We count which days you open the app and where you first came from (for example a friend's invite link), to understand how Chili grows. When you set Chili up, we add one to a daily count for each setup screen reached, with nothing that says it was you. If your phone sends Apple's crash and performance reports, we keep those for a few weeks to fix bugs; they contain app details, not your data. None of this is used for ads or shared with anyone.</p>
+<h2>Chili Pro</h2>
+<p>Apple takes the payment and handles refunds; we never see your card. We keep which plan you have, its price and when it runs until, so your card finish works in Apple Wallet and we know how many people have Pro.</p>
+<h2>Services we use</h2>
+<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places, Google Places for photos of venues (we send Google the place name and location, never anything about you), Google Gemini to read receipts the phone couldn't, and Anthropic's Claude to understand what you ask in Ask Chili, if you allow it. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
+<h2>What we don't do</h2>
+<p>We don't sell your data, show ads, or track you across other apps or websites.</p>
+<h2>Deleting your data</h2>
+<p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away.</p>
+<h2>Contact</h2><p><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`));
+});
+
+pagesRouter.get("/support", (_req, res) => {
+  res.type("html").send(page("Support", `
+<h1>Support</h1>
+<p>Stuck, found a bug, or want to report someone? Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we'll reply within two working days.</p>
+<h2>Common questions</h2>
+<p><b>Where are my photos?</b> On your phone and backed up to your account, so they come back when you sign in on a new phone. Only you can see them, unless your account is Public: then your friends can too.</p>
+<p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>
+<p><b>How do I report or block someone?</b> Press and hold their post in the Friends feed, then choose Report or Block. Manage blocked people in Profile.</p>
+<p><b>How do I delete my account?</b> Profile, then Delete account. It's immediate and permanent.</p>
+<p><a href="/privacy">Privacy policy</a></p>`));
+});
+
+// The picture WhatsApp, iMessage and others show under an invite link.
+const ogInvite = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/og-invite.png");
+pagesRouter.get("/og/invite.png", (_req, res) => {
+  if (!fs.existsSync(ogInvite)) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=86400").sendFile(ogInvite);
+});
+// The same picture as a small JPEG: WhatsApp skips preview pictures over about 300 KB.
+pagesRouter.get("/og/invite.jpg", brandAsset("og-invite.jpg"));
+
+pagesRouter.get("/invite/:code", async (req, res) => {
+  const code = cleanInviteCode(req.params.code);
+  // The owner's signature (see lib/inviteKey.ts), passed on to the app so Accept makes you friends at once.
+  const k = typeof req.query.k === "string" && /^[A-Za-z0-9_-]{16}$/.test(req.query.k) ? req.query.k : "";
+  const ip = req.ip || "unknown";
+  // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
+  // Wrong codes are counted per IP (lib/inviteLookup.ts).
+  const inviter = await findInviter(code, ip);
+  const first = firstNameOf(inviter?.displayName);
+  // A crew link is the sender's invite link with a crew on it (routes/crews.ts). Run out, it's a plain invite again.
+  const c = inviter ? crewToken(req.query.c) : null;
+  const peek = c ? await crewLinkPeek(c, ip).catch(() => null) : null;
+  const crew = peek && peek.inviterId === inviter!.id ? peek.crew : null;
+  const query = [k && `k=${k}`, crew && `c=${c}`].filter(Boolean).join("&");
+  const appLink = esc(`yournextspot://invite/${code}${query ? `?${query}` : ""}`);
+  const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id, justMe: false } }).catch(() => 0) : 0;
+  const who = first ? esc(first) : "A friend";
+  const crewName = crew ? esc(crew.name) : "";
+  const title = crew ? `Join ${crewName} on Chili` : first ? `${who} invited you to Chili` : "You're invited to Chili";
+  const desc = crew
+    ? `${crew.count > 1 ? `${crew.count} people so far. ` : ""}One list, one map of everywhere you all eat and drink, and whose turn it is to pick.`
+    : spots > 1
+    ? `${who} has logged ${spots} spots. Swap restaurants, cafés and bars, and see where they'd go back.`
+    : "Log every restaurant, café and bar you love, and swap spots with friends.";
+  const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
+  const meta = `
+<meta property="og:site_name" content="Chili">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${base}/og/invite.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Chili app icon: You're invited to Chili for iPhone">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
+  const them = first ? who : "them";
+  res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `
+<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>
+<h1>${crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+<p>${desc}</p>
+${!crew && spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span></div><div><b>Free</b><span>on the App Store</span></div></div>` : ""}
+<a class="btn ember" id="get" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn glass" href="${appLink}">I have Chili, open it</a>
+<ol class="how">
+<li><span>Get Chili from the App Store. It's free, and the button copies your invite.</span></li>
+<li><span>Open Chili and tap Paste on the first screen.</span></li>
+<li><span>${crew ? `You're in the crew, and friends with ${them}` : `You're friends with ${them}`}. No Paste button? Tap this link again, or type <span class="code">${code}</span> in Friends.</span></li>
+</ol>${inviter ? copyOnGet(`${base}/invite/${code}${query ? `?${query}` : ""}`) : ""}`, meta));
+});
+
+/**
+ * A guest link from a shared visit (routes/outings.ts guest-link): someone logged a place with you and you're not
+ * on Chili yet. You can rate it right here; only then do you see what they thought. Shows who and where only: never
+ * the date, the others at the table, photos or the bill.
+ */
+const rateTries = slidingWindow(40, 3_600_000, "pages.rateTries");
+const GUEST_TOKEN = /^[A-Za-z0-9_-]{16}$/;
+
+/** The link if it still works, and who sent it. */
+async function openGuestLink(raw: string, ip: string) {
+  const link = GUEST_TOKEN.test(raw) && inviteMisses.allowed(ip)
+    ? await prisma.outingGuest.findUnique({ where: { token: raw }, include: { outing: { select: { place: true } } } }).catch(() => null)
+    : null;
+  if (!link) inviteMisses.hit(ip);
+  const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true } }).catch(() => null) : null;
+  return !link || !inviter || link.claimedById || guestLinkExpired(link) ? null : { link, first: firstNameOf(inviter.displayName) };
+}
+
+/** What whoever sent the link thought of it, once they've saved it. */
+async function sendersVerdict(link: { invitedById: string; outingId: string | null }) {
+  if (!link.outingId) return null;
+  return (await prisma.visitEntry.findFirst({ where: { userId: link.invitedById, outingId: link.outingId, justMe: false, verdict: { not: null } }, select: { verdict: true } }))?.verdict ?? null;
+}
+
+const both = (yours: number, theirs: number) =>
+  yours === theirs ? (yours >= 4 ? "You two should eat together more." : "At least you agree.")
+    : Math.abs(yours - theirs) >= 3 ? "Were you at the same table?"
+      : yours >= 4 && theirs >= 4 ? "Going back, then?" : "Close, but not the same.";
+
+/** Your verdict next to theirs. `who` is already escaped. */
+function revealHtml(yours: number, theirs: number | null, who: string) {
+  const card = (name: string, v: number) => `<div class="v"><span>${name}</span><b>${VERDICT_WORDS[v]}</b></div>`;
+  return `<div class="reveal" role="status"><div class="pair">${card("You", yours)}${theirs ? card(who, theirs) : ""}</div>
+<p>${theirs ? both(yours, theirs) : `${who} hasn't saved theirs yet. Yours is with them.`}</p></div>`;
+}
+
+pagesRouter.get("/o/:token", async (req, res) => {
+  const token = String(req.params.token);
+  const open = await openGuestLink(token, req.ip || "unknown");
+  if (!open) {
+    return res.status(404).set("Cache-Control", "no-store").type("html").send(brandPage("Chili", `
+<p class="kick">Chili</p>
+<h1>This invite's been <span class="hot">used</span></h1>
+<p>Ask whoever sent it for a new link. Chili keeps every restaurant, café and bar you love, rated your way.</p>
+<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
+  }
+  const { link, first } = open;
+  const who = first ? esc(first) : "A friend";
+  const p = (link.outing?.place ?? link.place ?? {}) as Record<string, unknown>;
+  const place = typeof p.name === "string" && p.name.trim() ? esc(p.name.trim()) : "a spot";
+  const appLink = `yournextspot://outing/${token}`;
+  const title = `${who} logged ${place} with you`;
+  const desc = "What did you think? Tap your verdict and see theirs.";
+  const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
+  const meta = `
+<meta property="og:site_name" content="Chili">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${base}/og/invite.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/o/${token}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
+  // No Android app yet: a button to the App Store would go nowhere.
+  const android = /android/i.test(req.get("user-agent") ?? "");
+  const keep = android
+    ? `<p class="keep">Chili is on iPhone for now. Your verdict's saved with ${first ? who : "your friend"}.</p>`
+    : `<p class="keep">Chili keeps every spot you love, so you never lose one. Get it and your verdict's there to start from.</p>
+<a class="btn ember" id="get" href="${APP_STORE_URL}">Keep it on Chili</a>
+<a class="btn glass" href="${appLink}">I have Chili, open it</a>
+<ol class="how">
+<li><span>Get Chili from the App Store. It's free, and the button copies this link.</span></li>
+<li><span>Open Chili and tap Paste on the first screen, or come back and tap this link again.</span></li>
+<li><span>You and ${first ? who : "your friend"} are friends on Chili from then on.</span></li>
+</ol>${copyOnGet(`${base}/o/${token}`)}`;
+  const rate = link.verdict ? "" : `<form id="rate"><fieldset><legend>What did you think?</legend>
+${[5, 4, 3, 2, 1].map((v) => `<button type="button" class="pick" value="${v}" aria-pressed="false">${VERDICT_WORDS[v]}</button>`).join("\n")}
+</fieldset><button class="btn ember" type="submit" disabled>See what ${first ? who : "they"} said</button><p class="oops" role="alert"></p></form>
+<script>
+(function(){var f=document.getElementById("rate"),oops=f.querySelector(".oops"),b=f.querySelector("[type=submit]"),on=0;
+f.querySelectorAll(".pick").forEach(function(x,_,all){x.addEventListener("click",function(){on=Number(x.value);b.disabled=false;
+  all.forEach(function(y){y.setAttribute("aria-pressed",String(y===x))})})});
+f.addEventListener("submit",function(e){e.preventDefault();
+  if(!on)return;b.disabled=true;oops.textContent="";
+  fetch(location.pathname+"/rate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({verdict:on})})
+  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error);return j})})
+  .then(function(j){var d=document.createElement("div");d.innerHTML=j.html;f.replaceWith(d.firstElementChild);
+    document.getElementById("after").hidden=false;document.querySelector(".have").hidden=true;window.scrollTo(0,0)})
+  .catch(function(x){b.disabled=false;oops.textContent=x instanceof TypeError||!x.message?"That didn't go through. Try again.":x.message})})})()
+</script>`;
+  res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `${GUEST_STYLE}
+<p class="kick">From ${who}</p>
+<h1>${who} logged <span class="hot">${place}</span> with you</h1>
+${link.verdict ? revealHtml(link.verdict, await sendersVerdict(link), who) : rate}
+<div id="after"${link.verdict ? "" : " hidden"}>${keep}</div>${link.verdict ? "" : `
+<p class="have"><a href="${appLink}">I have Chili, open it</a></p>`}`, meta));
+});
+
+const GUEST_STYLE = `<style>
+  fieldset{border:0;margin:22px 0 0;padding:0} legend{padding:0;margin:0 0 12px;font-size:19px;font-weight:600;color:#F7EEE6}
+  .pick{display:block;width:100%;margin-top:10px;padding:16px 20px;border:0;border-radius:18px;text-align:left;font-family:inherit;font-size:18px;line-height:1.4;font-weight:600;color:#F7EEE6;cursor:pointer;
+    background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+  .pick[aria-pressed=true]{background:rgba(240,67,58,.20);box-shadow:inset 0 0 0 2px #FF8A5C}
+  .pick:focus-visible{outline:3px solid #FFB08A;outline-offset:2px}
+  button.btn{width:100%;border:0;font-family:inherit;cursor:pointer} button.btn:disabled{opacity:.6}
+  .oops{color:#FFB08A;margin:12px 0 0;min-height:1.5em}
+  .pair{display:flex;gap:12px;margin:24px 0 16px}
+  .v{flex:1;min-width:0;padding:18px;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);animation:in .5s cubic-bezier(.2,.9,.3,1) both}
+  .v+.v{animation-delay:.35s} .v span{display:block;font-size:15px;color:rgba(247,238,230,.72);overflow-wrap:anywhere}
+  .v b{display:block;margin-top:6px;font-family:Bric,-apple-system,sans-serif;font-size:clamp(19px,6.2vw,25px);line-height:1.1}
+  .reveal p{font-size:19px;color:#F7EEE6} .keep{margin-top:28px} .have{text-align:center;margin-top:20px} .have a{color:rgba(247,238,230,.8)}
+  [hidden]{display:none}
+  @keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.v{animation:none}}
+</style>`;
+
+/** A verdict from someone without the app. Once per link, so nobody changes theirs after seeing the other one. */
+pagesRouter.post("/o/:token/rate", async (req, res) => {
+  const ip = req.ip || "unknown";
+  res.set("Cache-Control", "no-store");
+  const verdict = Number(req.body?.verdict);
+  if (!Number.isInteger(verdict) || verdict < 1 || verdict > 5) return res.status(400).json({ error: "Pick a verdict first." });
+  if (!rateTries.take(ip)) return res.status(429).json({ error: "That's a lot of ratings. Try again in an hour." });
+  const token = String(req.params.token);
+  const open = await openGuestLink(token, ip);
+  if (!open) return res.status(404).json({ error: "This invite has run out. Ask whoever sent it for a new link." });
+  const took = await prisma.outingGuest.updateMany({ where: { token, verdict: null, claimedById: null }, data: { verdict, ratedAt: new Date() } });
+  const link = await prisma.outingGuest.findUnique({ where: { token }, include: { outing: { select: { place: true } } } });
+  if (!link?.verdict) return res.status(404).json({ error: "This invite has run out. Ask whoever sent it for a new link." });
+  const theirs = await sendersVerdict(link);
+  res.json({ verdict: link.verdict, theirs, html: revealHtml(link.verdict, theirs, open.first ? esc(open.first) : "Your friend") });
+  // Not before they've rated it themselves: it would give yours away.
+  if (took.count && theirs && link.outingId) {
+    const name = String((link.outing?.place as { name?: unknown } | null)?.name ?? "");
+    void pushToUser(link.invitedById, (l: Lang) => pushText.guestRated(link.name, name, verdict, l),
+      { thread: "outings", kind: "outing", collapseId: `guest-${token}`, data: { outingId: link.outingId } }).catch(() => undefined);
+  }
+});
+
+pagesRouter.get("/showdown/:code", (req, res) => {
+  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
+  res.type("html").send(brandPage("Showdown", `
+<p class="kick">A Chili Showdown</p>
+<h1>Where are we <span class="hot">going?</span></h1>
+<p>You've been pulled into a Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
+<a class="btn ember" href="yournextspot://showdown/${code}">Join the game</a>
+<a class="btn glass" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<ol class="how">
+<li><span>No Chili yet? Get it from the App Store. It's free.</span></li>
+<li><span>Come back and tap this link again, or type <span class="code">${code}</span> in Showdown.</span></li>
+</ol>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://showdown/${code}${APP_CLIP_BUNDLE_ID ? `, app-clip-bundle-id=${APP_CLIP_BUNDLE_ID}, app-clip-display=card` : ""}">`));
+});
+
+const KIND: Record<string, string> = { restaurant: "Restaurant", coffee: "Café", bar: "Bar" };
+const VERDICT: Record<number, string> = { 5: "Obsessed", 4: "Would go back" };
+
+/**
+ * A person's public best-spots page, only while they've turned it on in the app (publicList). Their top 10 places
+ * with name, type and area. Never dates, notes, photos or companions, and no friend code: an invite link makes
+ * people friends straight away, and this page may be posted where strangers see it.
+ */
+pagesRouter.get("/u/:code", async (req, res) => {
+  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();
+  const ip = req.ip || "unknown";
+  const owner = inviteMisses.allowed(ip)
+    ? await prisma.user.findFirst({
+        where: { OR: [{ friendCode: code }, { inviteCode: code }] },
+        select: { id: true, displayName: true, publicList: true },
+      }).catch(() => null)
+    : null;
+  const unavailable = () => {
+    inviteMisses.hit(ip);
+    res.status(404).set("Cache-Control", "no-store").type("html").send(page("Chili", `
+<h1>This list isn't public</h1>
+<p>Its owner may have made it private. Chili keeps every restaurant, café and bar you love, and your own best spots.</p>
+<a class="btn" href="${APP_STORE_URL}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
+  };
+  if (!owner?.publicList) return unavailable();
+
+  const visits = await prisma.visitEntry.findMany({
+    where: { userId: owner.id, verdict: { not: null }, justMe: false },
+    select: {
+      ...saidSelect, applePlaceId: true, customName: true, customCuisine: true, customArea: true,
+      city: true, lat: true, lng: true, verdict: true,
+      spot: { select: { name: true, category: true, area: true } },
+    },
+    orderBy: latestFirst,
+    take: 5000,
+  });
+  const best = bestPlaces(visits.filter((v) => v.customName || v.spot), 10);
+  const firstName = owner.displayName?.trim().split(/\s+/)[0];
+  const first = firstName ? esc(firstName) : null;
+  const title = first ? `${first}'s best spots` : "Best spots";
+  const cities = [...new Set(best.map((b) => b.visit.city).filter((c): c is string => Boolean(c)))].slice(0, 3).map(esc);
+  const where = cities.length ? ` in ${cities.length > 1 ? `${cities.slice(0, -1).join(", ")} and ${cities.at(-1)}` : cities[0]}` : "";
+  const desc = best.length
+    ? `${best.length === 10 ? "Top 10" : "Favourite"} restaurants, cafés and bars${where}, on Chili.`
+    : "No favourites picked yet.";
+
+  const rows = best.map((b, i) => {
+    const v = b.visit;
+    const name = v.customName ?? v.spot?.name ?? "";
+    const kind = KIND[v.customCategory ?? v.spot?.category ?? ""] ?? "";
+    const area = [v.customArea ?? v.spot?.area, v.city].filter(Boolean).join(", ");
+    const line = [v.customCuisine || kind, area].filter(Boolean).map((t) => esc(String(t))).join(" · ");
+    const maps = v.lat != null && v.lng != null
+      ? `https://maps.apple.com/?q=${encodeURIComponent(name)}&ll=${v.lat},${v.lng}`
+      : `https://maps.apple.com/?q=${encodeURIComponent([name, v.city].filter(Boolean).join(" "))}`;
+    return `<li><span class="n">${i + 1}</span><a class="what" href="${esc(maps)}"><b>${esc(name)}</b><span>${line}</span></a>`
+      + `<span class="tag">${VERDICT[b.best] ?? ""}</span></li>`;
+  }).join("\n");
+
+  const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
+  const meta = `
+<meta name="robots" content="noindex">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${base}/og/invite.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/u/${code}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`;
+  res.set("Cache-Control", "public, max-age=60").type("html").send(page(title, `
+<h1>${title}</h1>
+<p class="muted">${desc}</p>
+${best.length ? `<ol class="spots">\n${rows}\n</ol>` : `<p>${first ? `${first} hasn't` : "They haven't"} rated any spots highly yet. Check back soon.</p>`}
+<a class="btn" href="${APP_STORE_URL}">Make your own list on Chili</a>
+<p class="muted" style="margin-top:22px">Chili keeps every restaurant, café and bar you've been to, and the ones worth going back to.</p>`, meta));
+});

@@ -1,0 +1,170 @@
+import { Router } from "express";
+import { z } from "zod";
+import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { slidingWindow } from "../lib/rateLimit.js";
+import { filtersSchema, understand } from "../lib/askChili.js";
+import { KIND_OF, ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../lib/askPlaces.js";
+import { buildPlan, citiesNear, isStarred, type PlanInput } from "../lib/cityPlan.js";
+import { guideFor } from "../lib/guide.js";
+import { PlaceIndex, brandKey, metres } from "../lib/placeMatch.js";
+import { langFrom } from "../lib/pushText.js";
+import { crowdLine, isChain, junkType, qualityScore } from "../lib/recsEngine.js";
+import { blockedIds } from "../lib/social.js";
+import { votesIn } from "../lib/voteText.js";
+import { prisma } from "../prisma.js";
+import { latestFirst, latestPer, saidSelect, stillLoved } from "../lib/friendStats.js";
+import { sealedFor } from "../lib/sealed.js";
+import { sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
+import { MIN_PEERS, googleArea } from "./recs.js";
+
+export const askRouter = Router();
+const asks = slidingWindow(60, 24 * 3_600_000, "ask.understand");
+
+const body = z.object({
+  question: z.string().trim().min(1).max(300),
+  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  previous: filtersSchema.nullish(),
+});
+
+/** What a question means, as filters the phone can search with. `filters: null` means: match the words on the phone. */
+askRouter.post("/ask/understand", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const parsed = body.safeParse(req.body);
+  // The phone's own date, within a day of ours, so "yesterday" is right in every time zone.
+  if (!parsed.success || !(Math.abs(Date.parse(`${parsed.data.today}T12:00:00Z`) - Date.now()) < 48 * 3_600_000)) {
+    return res.status(400).json({ error: "Ask in a few words." });
+  }
+  const { question, today, previous } = parsed.data;
+  const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
+  if (!asks.take(userId)) return res.json({ filters: null });
+  res.json({ filters: await understand(question, today, previous) });
+});
+
+const placesBody = z.object({
+  filters: filtersSchema,
+  /** The city, as the phone's map names it. Can be left out when they said "near me". */
+  city: z.string().trim().max(100).default(""),
+  country: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+}).refine((b) => (b.lat === undefined) === (b.lng === undefined) && (b.filters.nearMe ? b.lat !== undefined : b.city.length > 0));
+const placeAsks = slidingWindow(60, 24 * 3_600_000, "ask.places");
+const NEAR_M = 2_500, CITY_M = 7_000, NEXT_CITY_M = 100_000;
+
+/**
+ * "Ramen in Tokyo", "a quiet bar near me": up to six places, best first, each with the vote behind it. Friends who
+ * share their visits, three or more people on Chili, the big lists, then Google's crowd (one search, inside the caps).
+ * `crowd: false` means Google wasn't asked. `unproven` is what was asked for that no vote here speaks to.
+ * Nothing at all: `nearby` is the closest city that does have an answer to the same question, within 100 km, or null.
+ */
+askRouter.post("/ask/places", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const parsed = placesBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Which city?" });
+  const { filters: f, city, country, lat, lng } = parsed.data;
+  // Never a place for an allergy question, whatever the phone sends.
+  if (f.intent === "safety") return res.status(400).json({ error: "Please ask the restaurant about allergies." });
+  const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
+  if (!placeAsks.take(userId)) return res.status(429).json({ error: "That's a lot of questions for one day. Try again tomorrow." });
+
+  const at = lat !== undefined && lng !== undefined ? { lat, lng } : null;
+  const near = f.nearMe && at ? at : null;
+  const [friends, blocked] = await Promise.all([sharingFriends(userId), blockedIds(userId)]);
+  const want = wantOf(f), kind = KIND_OF[f.kind];
+  const kindFits = (k: string) => !kind || k === kind || (kind === "coffee" && k === "cafe");
+
+  /** Everyone's votes in one city, or around one spot, Google's crowd aside. */
+  const votesFor = async (city: string, country: string | undefined, near: { lat: number; lng: number } | null) => {
+    const dLat = NEAR_M / 111_320, dLng = near ? NEAR_M / (111_320 * Math.max(0.2, Math.cos((near.lat * Math.PI) / 180))) : 0;
+    const here = near
+      ? { lat: { gte: near.lat - dLat, lte: near.lat + dLat }, lng: { gte: near.lng - dLng, lte: near.lng + dLng } }
+      : { city: { equals: city, mode: "insensitive" as const }, ...(country ? { OR: [{ country: { equals: country, mode: "insensitive" as const } }, { country: null }] } : {}) };
+    const [visits, everyone] = await Promise.all([
+      prisma.visitEntry.findMany({ where: { userId, ...here }, select: { ...saidSelect, customName: true, verdict: true }, orderBy: latestFirst, take: 3000 }),
+      prisma.visitEntry.findMany({
+        where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
+        select: { ...visitSelect, ...saidSelect, favoriteItem: true }, orderBy: latestFirst, take: 8000,
+      }),
+    ]);
+    // Your last word on each place (a visit you never rated doesn't count as one), and the places people still love.
+    const mine = [...latestPer(visits.filter((v) => v.verdict !== null), (v) => brandKey(v.customName ?? "")), ...visits.filter((v) => v.verdict === null)];
+    const theirs = stillLoved(everyone);
+
+    const inputs: PlanInput[] = [];
+    const groups = new PlaceIndex<{ who: string; verdict: number; had: boolean }>();
+    for (const v of theirs) {
+      const p = visitPlace(v);
+      if (p && kindFits(p.experience)) groups.add(p, { who: v.userId, verdict: v.verdict ?? 4, had: !!want && ate(v, want) });
+    }
+    for (const g of groups.groups) {
+      const itself = !want || isKind(g.place, want);
+      const ok = g.items.filter((i) => itself || i.had);
+      const pals = [...new Set(ok.filter((i) => friends.has(i.who)).map((i) => i.who))];
+      if (pals.length) {
+        const first = (id: string) => friends.get(id)!.name.trim().split(/\s+/)[0];
+        // The one who had the dish leads, since theirs is the vote that answers the question.
+        const had = pals.find((id) => ok.some((i) => i.who === id && i.had));
+        const lead = had ?? pals[0], more = pals.length - 1;
+        const line = had && f.dishes.length ? `${first(lead)} had the ${want!.label} and loved it`
+          : more ? `${first(lead)} and ${more} more friend${more > 1 ? "s" : ""} loved it`
+          : ok.find((i) => i.who === lead)!.verdict >= 5 ? `${first(lead)} is obsessed with it` : `${first(lead)} would go back`;
+        inputs.push({ name: g.place.name, kind: g.place.experience, place: g.place, vote: { kind: "friend", line }, weight: 8 + Math.min(3, pals.length) + (had ? 3 : 0) });
+      }
+      // Never fewer than three people, and three who had it when it's about a dish, so nobody's visit can be read off.
+      const n = new Set(ok.map((i) => i.who)).size;
+      if (n >= MIN_PEERS) inputs.push({ name: g.place.name, kind: g.place.experience, place: g.place, vote: { kind: "chili", line: `Loved by ${n} people on Chili` }, weight: 6 + Math.min(3, n / 3) });
+    }
+    if (city) for (const g of guideFor(city, kind ?? undefined)) {
+      if (want && !isKind({ name: g.name }, want)) continue;
+      inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight), everyday: g.everyday });
+    }
+    return { inputs, mine };
+  };
+  const prices = new Map<string, boolean | null>();
+  /** Best first, without anywhere they disliked, or have been when they want somewhere new. */
+  const rank = (inputs: PlanInput[], mine: { customName: string | null; verdict: number | null }[], near: { lat: number; lng: number } | null) => {
+    // Starred tables lead only when they want somewhere special. Otherwise two at most lead, and none show when it should be cheap.
+    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" ? 6 : 2, f.price !== "special").filter((s) => {
+      if (f.price === "cheap" && isStarred(s)) return false;
+      // Google says it's the wrong price, or it can't be placed when they asked for near here.
+      if (prices.get(brandKey(s.name)) === false) return false;
+      const spot = s.place?.lat != null ? s.place : s.hint;
+      return !near || (!!spot && metres(near, { lat: spot.lat ?? null, lng: spot.lng ?? null }) <= NEAR_M);
+    });
+    // "Where should I eat?" names no kind, so somewhere to eat leads and bars come after.
+    return kind || want ? spots : [...spots.filter((s) => s.kind !== "bar"), ...spots.filter((s) => s.kind === "bar")];
+  };
+
+  const { inputs, mine } = await votesFor(city, country, near);
+  let crowd = false;
+  if (at) {
+    const rows = await googleArea(userId, crowdQuery(f), at, near ? NEAR_M : CITY_M, false, 5000);
+    crowd = rows !== null;
+    rows?.forEach((g, i) => {
+      const line = crowdLine(g.rating, g.count);
+      if (!line || g.closed || junkType(g.primaryType) || isChain(brandKey(g.name))) return;
+      const k = /cafe|coffee|bakery|dessert|ice_cream/.test(g.primaryType ?? "") ? "coffee" : /bar$|pub/.test(g.primaryType ?? "") ? "bar" : "restaurant";
+      if (!kindFits(k)) return;
+      prices.set(brandKey(g.name), priceFits(g.priceLevel, f.price));
+      inputs.push({ name: g.name, kind: k, hint: { lat: g.lat, lng: g.lng }, vote: { kind: "crowd", line: want ? `Comes up for ${want.label}. ${line}` : line, source: "Google Maps", ...(g.mapsUri ? { url: g.mapsUri } : {}) }, weight: 2 + Math.min(1.5, qualityScore({ rating: g.rating, count: g.count }) / 3) - i * 0.02 });
+    });
+  }
+
+  const been = new Set(mine.map((v) => brandKey(v.customName ?? "")));
+  const spots = rank(inputs, mine, near);
+
+  // Nothing here: the closest city that can answer, looked at properly, so "Try Salzburg" never leads to another no.
+  let nearby: { city: string; country: string } | null = null;
+  if (!spots.length && at) {
+    const around = citiesNear(at, NEXT_CITY_M, near ? "" : city).slice(0, 5);
+    for (const c of around) {
+      const there = await votesFor(c.name, c.country, null);
+      if (rank(there.inputs, there.mine, null).length) { nearby = { city: c.name, country: c.country }; break; }
+    }
+  }
+  const lang = langFrom(req.headers["accept-language"]);
+  res.json({
+    spots: votesIn(spots.slice(0, 6), lang).map((s) => ({ ...s, been: been.has(brandKey(s.name)), priceKnown: f.price === "any" || prices.get(brandKey(s.name)) === true })),
+    total: spots.length, crowd, unproven: unproven(f, lang), nearby,
+  });
+});

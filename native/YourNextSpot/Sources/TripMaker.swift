@@ -138,6 +138,8 @@ final class TripMaker: ObservableObject {
 
     private var ask = TripAsk()
     private var calendarRead = false
+    /// The days are known without the calendar: from the sentence, or from the trip being changed.
+    var saidWhen: Bool { (ask.first != nil && ask.last != nil) || carried?.last != nil }
     private var home: TimeZone { .current }
     private var today: TripDay { TripDay(.now, home) }
     private var work: Task<Void, Never>?

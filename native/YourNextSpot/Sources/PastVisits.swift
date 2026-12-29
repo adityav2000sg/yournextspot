@@ -17,7 +17,7 @@ struct PastVisitSuggestion: Decodable, Identifiable, Equatable {
         /// "named": you typed their name on the visit. "same-day": they logged the same place within a day and a half.
         let why: String?
         var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
-        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var first: String { FirstName.of(name) }
     }
     let clientKey: String
     let place: String

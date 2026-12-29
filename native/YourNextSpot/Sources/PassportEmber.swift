@@ -296,7 +296,9 @@ struct EmberHeroNumbers: View {
     private var words: String {
         spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "spots,\nand a lot\nof opinions.")
     }
-    private var opinions: some View { Text(words).typo(.section).foregroundStyle(Ember.ink) }
+    private var opinions: some View {
+        Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
+    }
     var body: some View {
         ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
             VStack(alignment: .leading, spacing: 16) {

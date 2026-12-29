@@ -75,7 +75,7 @@ struct HotRightNowShelf: View {
 
     private func line(_ s: HotRightNow.Spot) -> String {
         let who = String(localized: "\(s.count) people logged it")
-        let f = (s.friends ?? []).map { $0.split(separator: " ").first.map(String.init) ?? $0 }
+        let f = (s.friends ?? []).map { FirstName.of($0) }
         guard !f.isEmpty else { return who }
         let names = f.count == 1 ? f[0] : f.count == 2 ? String(localized: "\(f[0]) and \(f[1])") : String(localized: "\(f[0]), \(f[1]) and \(f.count - 2) more")
         return String(localized: "\(who), \(names) went")

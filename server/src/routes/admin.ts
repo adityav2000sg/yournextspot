@@ -1,0 +1,170 @@
+import { Router, type Request } from "express";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../prisma.js";
+import { env } from "../env.js";
+import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { safeTimeZone } from "../lib/friendStats.js";
+
+/**
+ * Growth numbers for Chili's editors (ADMIN_EMAILS) only: sign-ups, people logging, retention, top cities.
+ * "Active" means they logged something (a visit was saved to the server) in that window; opening the app isn't recorded.
+ * Counts only, never anyone's name, email or places.
+ */
+export const adminRouter = Router();
+
+const DAY = 24 * 3_600_000;
+const isAdmin = (req: Request) =>
+  env.adminEmails.includes(((req as Request & { auth?: AuthPayload }).auth?.email ?? "").toLowerCase());
+
+type WeekRow = { weekStart: string; newUsers: number; activeUsers: number; visits: number };
+
+adminRouter.get("/admin/stats", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  // Weeks start on Monday in this zone (the app sends its own; Singapore otherwise).
+  const tz = safeTimeZone(typeof req.query.tz === "string" ? req.query.tz : "Asia/Singapore");
+  const now = Date.now();
+  const since7 = new Date(now - 7 * DAY);
+  const since30 = new Date(now - 30 * DAY);
+
+  const [users, newUsers7d, visits, visits7d, friendships, publicLists, active7d, active30d, weeks, cities, retention, findable] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { createdAt: { gte: since7 } } }),
+    prisma.visitEntry.count(),
+    prisma.visitEntry.count({ where: { createdAt: { gte: since7 } } }),
+    prisma.friendship.count({ where: { status: "accepted" } }),
+    prisma.user.count({ where: { publicList: true } }),
+    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "userId")::int AS n FROM "VisitEntry" WHERE "createdAt" >= ${since7}`,
+    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "userId")::int AS n FROM "VisitEntry" WHERE "createdAt" >= ${since30}`,
+    // Eight weeks, oldest first, with zeros for quiet weeks. Timestamps are stored as UTC.
+    prisma.$queryRaw<WeekRow[]>`
+      WITH weeks AS (
+        SELECT generate_series(date_trunc('week', now() AT TIME ZONE ${tz}) - interval '7 weeks',
+                               date_trunc('week', now() AT TIME ZONE ${tz}), interval '1 week') AS wk
+      ),
+      v AS (
+        SELECT date_trunc('week', "createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${tz}) AS wk,
+               COUNT(*)::int AS visits, COUNT(DISTINCT "userId")::int AS active
+        FROM "VisitEntry" WHERE "createdAt" >= (now() AT TIME ZONE 'UTC') - interval '9 weeks' GROUP BY 1
+      ),
+      u AS (
+        SELECT date_trunc('week', "createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${tz}) AS wk, COUNT(*)::int AS n
+        FROM "User" WHERE "createdAt" >= (now() AT TIME ZONE 'UTC') - interval '9 weeks' GROUP BY 1
+      )
+      SELECT to_char(weeks.wk, 'YYYY-MM-DD') AS "weekStart", COALESCE(u.n, 0) AS "newUsers",
+             COALESCE(v.active, 0) AS "activeUsers", COALESCE(v.visits, 0) AS visits
+      FROM weeks LEFT JOIN u ON u.wk = weeks.wk LEFT JOIN v ON v.wk = weeks.wk
+      ORDER BY weeks.wk`,
+    prisma.visitEntry.groupBy({
+      by: ["city"],
+      where: { city: { not: null } },
+      _count: { city: true },
+      orderBy: { _count: { city: "desc" } },
+      take: 8,
+    }),
+    // Still logging after a week: of everyone who signed up 7 to 90 days ago, the share who saved a visit on day 7 or later.
+    prisma.$queryRaw<{ cohort: number; kept: number }[]>(Prisma.sql`
+      SELECT COUNT(*)::int AS cohort,
+             COUNT(*) FILTER (WHERE EXISTS (
+               SELECT 1 FROM "VisitEntry" v WHERE v."userId" = u.id AND v."createdAt" >= u."createdAt" + interval '7 days'
+             ))::int AS kept
+      FROM "User" u
+      WHERE u."createdAt" <= ${new Date(now - 7 * DAY)} AND u."createdAt" >= ${new Date(now - 90 * DAY)}`),
+    // Who friends can find from their contacts: by a confirmed phone number, by a real (not hidden) email, or not at all.
+    prisma.$queryRaw<{ phone: number; email: number; neither: number }[]>`
+      SELECT COUNT(*) FILTER (WHERE "phoneHash" IS NOT NULL)::int AS phone,
+             COUNT(*) FILTER (WHERE "emailHash" IS NOT NULL)::int AS email,
+             COUNT(*) FILTER (WHERE "phoneHash" IS NULL AND "emailHash" IS NULL)::int AS neither
+      FROM "User"`,
+  ]);
+
+  const r = retention[0];
+  res.set("Cache-Control", "private, no-store").json({
+    generatedAt: new Date(now).toISOString(),
+    timeZone: tz,
+    users,
+    newUsers7d,
+    active7d: active7d[0]?.n ?? 0,
+    active30d: active30d[0]?.n ?? 0,
+    visits,
+    visits7d,
+    friendships,
+    publicLists,
+    d7Retention: r && r.cohort > 0 ? Math.round((r.kept / r.cohort) * 1000) / 1000 : null,
+    d7Cohort: r?.cohort ?? 0,
+    weeks,
+    topCities: cities.map((c) => ({ city: c.city as string, visits: c._count.city })),
+    findable: { byPhone: findable[0]?.phone ?? 0, byEmail: findable[0]?.email ?? 0, neither: findable[0]?.neither ?? 0 },
+  });
+});
+
+// ---------- N22 Reports: hide, dismiss, ban (editors only) ----------
+
+/** Open reports, newest first, grouped so one comment reported by three people is one row. */
+adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  const open = await prisma.contentReport.findMany({
+    where: { status: "open", OR: [{ commentId: { not: null } }, { visitId: { not: null } }, { reportedUserId: { not: null } }] },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+    include: { reportedUser: { select: { id: true, displayName: true, bannedAt: true } } },
+  });
+  const rows = new Map<string, { id: string; kind: string; reason: string; details: string | null; commentText: string | null; visitId: string | null; reportedUser: { id: string; name: string; banned: boolean } | null; reporters: number; createdAt: Date }>();
+  for (const r of open) {
+    const kind = r.commentId ? "comment" : r.visitId ? "visit" : "user";
+    const key = r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
+    const cur = rows.get(key);
+    if (cur) { cur.reporters++; continue; }
+    rows.set(key, {
+      id: r.id, kind, reason: r.reason, details: r.details, commentText: r.commentText, visitId: r.visitId,
+      reportedUser: r.reportedUser ? { id: r.reportedUser.id, name: r.reportedUser.displayName ?? "Someone", banned: !!r.reportedUser.bannedAt } : null,
+      reporters: 1, createdAt: r.createdAt,
+    });
+  }
+  res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()] });
+});
+
+/** Every open report about the same thing as this one. */
+async function sameTarget(id: string) {
+  const r = await prisma.contentReport.findUnique({ where: { id } });
+  if (!r) return null;
+  const where = r.commentId ? { commentId: r.commentId } : r.visitId ? { visitId: r.visitId, commentId: null } : { reportedUserId: r.reportedUserId, visitId: null, commentId: null };
+  return { r, where: { ...where, status: "open" } };
+}
+
+/** Hide: a comment is deleted (its words stay on the report); a reported visit is deleted. */
+adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const t = await sameTarget(req.params.id);
+  if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  if (t.r.commentId) await prisma.visitComment.deleteMany({ where: { id: t.r.commentId } });
+  else if (t.r.visitId) await prisma.visitEntry.deleteMany({ where: { id: t.r.visitId } });
+  const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "actioned" } });
+  // Deleting the visit sets visitId to null on its reports, so mark this one directly too.
+  await prisma.contentReport.update({ where: { id: t.r.id }, data: { status: "actioned" } }).catch(() => null);
+  res.json({ ok: true, reports: done.count });
+});
+
+adminRouter.post("/admin/reports/:id/dismiss", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const t = await sameTarget(req.params.id);
+  if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "dismissed" } });
+  res.json({ ok: true, reports: done.count });
+});
+
+/** Ban: no comments or chilis, and their comments are hidden. Unban with DELETE. Their open reports are closed. */
+adminRouter.post("/admin/users/:id/ban", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const u = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, email: true } });
+  if (!u) return res.status(404).json({ error: "That person isn't on Chili any more." });
+  if (env.adminEmails.includes(u.email.toLowerCase())) return res.status(400).json({ error: "Editors can't be banned." });
+  await prisma.user.update({ where: { id: u.id }, data: { bannedAt: new Date() } });
+  await prisma.contentReport.updateMany({ where: { reportedUserId: u.id, status: "open" }, data: { status: "actioned" } });
+  res.json({ ok: true, banned: true });
+});
+
+adminRouter.delete("/admin/users/:id/ban", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  await prisma.user.updateMany({ where: { id: req.params.id }, data: { bannedAt: null } });
+  res.json({ ok: true, banned: false });
+});

@@ -104161,6 +104161,34 @@
         }
       }
     },
+    "Anything booked already?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Tienes algo reservado?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tem algo reservado?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tens algo reservado?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz już jakieś rezerwacje?"
+          }
+        }
+      }
+    },
     "Your calendar knows when.": {
       "localizations": {
         "es": {

@@ -1,0 +1,27 @@
+# S2: an hourly check that Chili's server is up. A failed run makes GitHub email the repo owner
+# (Settings > Notifications > Actions: "Send notifications for failed workflows only" keeps it quiet otherwise).
+name: Uptime check
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health check (3 tries)
+        env:
+          URL: https://server-production-86e3bd3e.up.railway.app
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 20 "$URL/api/health" || true)
+            if [ "$code" = "200" ] && grep -q '"ok":true' /tmp/health.json; then
+              page=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$URL/best" || true)
+              echo "API $code, city pages $page"
+              [ "$page" = "200" ] && exit 0
+            fi
+            echo "Attempt $i: API answered $code"; sleep 30
+          done
+          echo "::error::Chili's server is down or unhealthy ($URL)"; exit 1

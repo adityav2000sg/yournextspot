@@ -16,7 +16,7 @@ final class Social: ObservableObject {
         let avatarVersion: Int64?
         var verdict: Int?
         var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
-        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var first: String { FirstName.of(name) }
         var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
     }
     struct Want: Decodable, Identifiable {

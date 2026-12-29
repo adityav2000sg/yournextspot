@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><script src="ribbon.js"></script><script src="finishes.js"></script></head><body><script>
+// Where the C sits in each picture. cx, r and width are fractions of the picture's width, cy of its height.
+const KINDS = {
+  // The card itself (5:7), as the app draws it; the words go on top in the app.
+  card: { w: 360, h: 504 },
+  // The same card, solid, for Chili Pro.
+  cardpro: { w: 360, h: 504, pro: true },
+  // Apple Wallet on iOS 27 shows x 19 to 339 of this, all of its height, and lays its own panel over it from y 340 down,
+  // so the art is the panel's colour by then. The C fills the space between the logo's line (y 11 to 33) and the panel.
+  poster: { w: 358, h: 448, o: { foot: 0.26, glowFoot: 0.075, end: 0.75, r: 0.327, width: 0.217, cx: 0.504, cy: 0.41 } },
+  // The band on iOS 26 and earlier.
+  strip: { w: 375, h: 144, o: { flat: true, halo: 0.42, foot: 0.1, head: 0.1, r: 0.165, width: 0.11, cx: 0.472, cy: 0.5 } },
+  // The top of Passport: the C large at the top right, for dark and light mode. The app fades it into the page.
+  hero: { w: 390, h: 520, dark: true, o: { r: 0.36, width: 0.238, cx: 0.78 - 0.08, cy: 0.31 } },
+  herolight: { w: 390, h: 520, cream: true, o: { r: 0.36, width: 0.238, cx: 0.78 - 0.08, cy: 0.31 } },
+};
+const blend = (h, to, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, '0')).join('');
+function onCream(f) {
+  const base = { mode: 1, satin: null, plate: ['#FFF8EF', '#FFF1E2'] };
+  if (f.mode === 1) return Object.assign({}, f, base);
+  return Object.assign({}, f, base, { front: f.front.map(c => blend(c, 0, 0.18)), back: f.back.map(c => blend(c, 0, 0.12)) });
+}
+const onDark = (f) => f.mode === 0 ? f : Object.assign({}, f, { mode: 0, satin: null, plate: ['#241310', '#0D0908'], glow: 0.7 });
+window.render = (key, kind, scale) => {
+  const k = KINDS[kind]; let f = F.find(x => x.key === key);
+  if (k.pro) f = Object.assign({}, f, PRO[key], { mode: 2, satin: null, dark: PRO[key].dark });
+  if (k.cream) f = onCream(f); if (k.dark) f = onDark(f);
+  return cardArt(f, k.w * scale, k.h * scale, k.o).toDataURL('image/png');
+};
+document.title = 'done';
+</script></body></html>

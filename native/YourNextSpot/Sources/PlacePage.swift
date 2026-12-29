@@ -289,7 +289,7 @@ struct PlacePage: View {
                         Text(i == 0 ? "Friends" : "").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
                         Avatar(friend: f.friend, size: 28)
-                        Text(f.friend.name.split(separator: " ").first.map(String.init) ?? f.friend.name)
+                        Text(FirstName.of(f.friend.name))
                             .font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(1)
                         RatingMark(rating: f.rating, size: 20)
                     }
@@ -313,7 +313,7 @@ struct PlacePage: View {
 
     /// One friend's visit, up top: who and when (tap for the whole visit), their verdict, then what they said.
     private func friendTake(_ v: FriendVisit) -> some View {
-        let name = v.friend.name.split(separator: " ").first.map(String.init) ?? v.friend.name
+        let name = FirstName.of(v.friend.name)
         let sameYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
         let date = sameYear ? v.visitDate.formatted(.dateTime.day().month(.wide)) : v.visitDate.formatted(.dateTime.day().month(.wide).year())
         return VStack(alignment: .leading, spacing: 16) {

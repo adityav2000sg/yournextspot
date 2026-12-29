@@ -320,7 +320,7 @@ final class AppNews: ObservableObject {
     }
 
     /// "1.10" is newer than "1.9".
-    static func newer(_ a: String, than b: String) -> Bool {
+    nonisolated static func newer(_ a: String, than b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
         for i in 0..<max(x.count, y.count) {
             let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0

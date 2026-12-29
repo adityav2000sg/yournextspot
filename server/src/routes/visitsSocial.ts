@@ -1,5 +1,6 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
+import { closeness } from "../lib/follows.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
@@ -36,12 +37,8 @@ export async function visibleVisit(viewer: string, visitId: string): Promise<Vis
   if (!v) return null;
   if (v.userId === viewer) return v;
   if (v.verdict === null || v.justMe || !v.user.shareVisits) return null;
-  if ((await blockedIds(viewer)).has(v.userId)) return null;
-  const link = await prisma.friendship.findFirst({
-    where: { status: "accepted", OR: [{ requesterId: viewer, addresseeId: v.userId }, { requesterId: v.userId, addresseeId: viewer }] },
-    select: { id: true },
-  });
-  return link ? v : null;
+  // Friends, and for people who chose an account: followers, and anyone when it is public.
+  return (await closeness(viewer, v.userId)) === "none" ? null : v;
 }
 
 const firstName = (n: string | null | undefined) => (n ?? "").trim().split(/\s+/)[0] || "A friend";
@@ -135,9 +132,11 @@ visitsSocialRouter.get("/visits/:visitId/comments", requireAuth, async (req, res
     }),
   ]);
   const hide = new Set(hidden.map((h) => h.id));
+  // When a comment was written says roughly when the visit was, so only friends get it.
+  const near = await closeness(userId, v.userId), close = near === "self" || near === "friend";
   res.json({
     comments: rows.filter((c) => !blocked.has(c.userId) && !hide.has(c.id) && !c.user.bannedAt).map((c) => ({
-      id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt, editedAt: c.editedAt,
+      id: c.id, by: person(c.user), text: c.text, ...(close ? { createdAt: c.createdAt, editedAt: c.editedAt } : {}),
       mine: c.userId === userId, canDelete: c.userId === userId || v.userId === userId,
     })),
   });

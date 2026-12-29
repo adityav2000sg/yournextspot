@@ -1,3 +1,4 @@
+import { slidingWindow } from "./rateLimit.js";
 import http2 from "node:http2";
 import crypto from "node:crypto";
 import { env } from "../env.js";
@@ -221,5 +222,30 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
     });
   } catch (e) {
     console.warn("Friend push failed:", e);
+  }
+}
+
+export type FollowEvent = "followed" | "followRequest" | "followYes";
+const followOnce = slidingWindow(1, 24 * 3_600_000, "push.followOnce");
+
+/**
+ * Following news, for someone whose app knows about it (they've chosen public or private). Once a day per person, so
+ * following and unfollowing over and over is one alert.
+ */
+export async function pushFollowEvent(toUserId: string, fromUserId: string, ev: FollowEvent): Promise<void> {
+  try {
+    if (!followOnce.take(`${ev}:${toUserId}:${fromUserId}`)) return;
+    // A request is its own record until it's answered.
+    if (ev !== "followRequest") await prisma.activityNote.create({ data: { userId: toUserId, kind: ev, byId: fromUserId } });
+    const [to, from] = await Promise.all([
+      prisma.user.findUnique({ where: { id: toUserId }, select: { account: true } }),
+      prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } }),
+    ]);
+    if (!to?.account || !from) return;
+    await pushToUser(toUserId, (l) => pushText[ev](firstOf(from.displayName, l, someoneFor(l)), l), {
+      thread: "friends", kind: "friends", collapseId: `${ev}-${fromUserId}`, data: { event: ev, userId: fromUserId }, from: fromUserId,
+    });
+  } catch (e) {
+    console.warn("Follow news failed:", (e as Error).message);
   }
 }

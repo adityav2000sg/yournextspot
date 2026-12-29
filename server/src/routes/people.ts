@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { asAccount, relations } from "../lib/follows.js";
 import { blockedIds } from "../lib/social.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { cleanUsername, usernameIdeas, usernameProblem } from "../lib/usernames.js";
@@ -30,7 +31,7 @@ const person = (u: U) => ({
 
 // ---------- Activity ----------
 
-export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because";
+export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because" | "followed" | "followRequest" | "followYes";
 type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; placeName?: string; text?: string; createdAt: Date };
 
 const PAGE = 50;
@@ -61,6 +62,8 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
   ]);
   if (!self) return res.status(401).json({ error: "Account not found." });
 
+  // Following news only for apps that know it (?follows=1), like "because" below.
+  const follows = req.query.follows === "1";
   // Replies: comments on someone else's visit after you'd commented there.
   const myThreads = await prisma.visitComment.groupBy({
     by: ["visitId"], where: { userId, visit: { userId: { not: userId } } }, _min: { createdAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 200,
@@ -91,7 +94,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
       include: { requester: { select: userSelect } },
       orderBy: { createdAt: "desc" }, take: PAGE,
     }),
-    prisma.activityNote.findMany({ where: { userId, ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
+    prisma.activityNote.findMany({ where: { userId, ...(follows ? {} : { kind: { notIn: ["followed", "followYes"] } }), ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
     prisma.outingMember.findMany({
       where: { userId, invitedById: { not: null }, status: { in: ["invited", "joined"] }, ...(at ? { createdAt: at } : {}) },
       include: { outing: { select: { id: true, place: true } } },
@@ -101,6 +104,10 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
 
   // "Because of you", for apps that know it (older ones would count it as new and show nothing).
   const led = req.query.because === "1" ? await ledList(userId, PAGE, before ?? undefined) : [];
+  const asks = follows ? await prisma.follow.findMany({
+    where: { followeeId: userId, status: "pending", ...(at ? { createdAt: at } : {}) },
+    include: { follower: { select: userSelect } }, orderBy: { createdAt: "desc" }, take: PAGE,
+  }) : [];
   const extraIds = [...new Set([...notes.map((n) => n.byId), ...outings.map((o) => o.invitedById!)])];
   const extra = new Map((await prisma.user.findMany({ where: { id: { in: extraIds } }, select: userSelect })).map((u) => [u.id, u]));
 
@@ -109,6 +116,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
     comments.map((c) => ({ id: `comment:${c.id}`, kind: "comment" as const, by: c.user, visitId: c.visit.id, visitOwnerId: userId, placeName: c.visit.customName ?? undefined, text: c.text, createdAt: c.createdAt })),
     replies.map((c) => ({ id: `reply:${c.id}`, kind: "reply" as const, by: c.user, visitId: c.visit.id, visitOwnerId: c.visit.userId, placeName: c.visit.customName ?? undefined, text: c.text, createdAt: c.createdAt })),
     requests.map((f) => ({ id: `request:${f.id}`, kind: "request" as const, by: f.requester, createdAt: f.createdAt })),
+    asks.map((f) => ({ id: `follow:${f.followerId}`, kind: "followRequest" as const, by: f.follower, createdAt: f.createdAt })),
     notes.flatMap((n) => {
       const by = extra.get(n.byId);
       return by ? [{ id: `note:${n.id}`, kind: n.kind as ActivityKind, by, createdAt: n.createdAt }] : [];
@@ -301,7 +309,7 @@ peopleRouter.get("/people/search", requireAuth, async (req, res) => {
       username: { not: null }, bannedAt: null, id: { notIn: [userId, ...blocked] },
       OR: [{ username: { startsWith: q } }, { displayName: { contains: raw.replace(/^@/, ""), mode: "insensitive" } }],
     },
-    select: userSelect, take: 40,
+    select: { ...userSelect, account: true }, take: 40,
   });
   const ranked = rankPeople(q, found).slice(0, 20);
   const ids = ranked.map((u) => u.id);
@@ -309,11 +317,12 @@ peopleRouter.get("/people/search", requireAuth, async (req, res) => {
     where: { OR: [{ requesterId: userId, addresseeId: { in: ids } }, { addresseeId: userId, requesterId: { in: ids } }] },
     select: { requesterId: true, addresseeId: true, status: true },
   }) : [];
+  const rel = await relations(userId, ids);
   res.set("Cache-Control", "private, no-store").json({
     people: ranked.map((u) => {
       const l = links.find((x) => x.requesterId === u.id || x.addresseeId === u.id);
       const status = !l ? "none" : l.status === "accepted" ? "friend" : l.requesterId === userId ? "requested" : "incoming";
-      return { ...person(u), status };
+      return { ...person(u), status, account: asAccount(u.account), relation: rel.get(u.id) };
     }),
   });
 });

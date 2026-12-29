@@ -215,6 +215,8 @@ struct PlacePage: View {
         }
         .sensoryFeedback(.selection, trigger: opened)
         .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
+        // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     /// Close the visit sheet, then do something that needs the page (a share or a delete).

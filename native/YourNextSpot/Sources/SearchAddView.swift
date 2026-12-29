@@ -128,6 +128,7 @@ struct SearchAddView: View {
             }
         }
         .sessionErrors()
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
     }
 
     private func badge(_ p: Place) -> String? {

@@ -600,8 +600,8 @@ struct MySpotsView: View {
                 }
                 Text([dated ? v.date : "", Self.momentLine(v)].filter { !$0.isEmpty }.joined(separator: ", "))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    RatingMark(rating: v.rating, size: 15)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    RatingMark(rating: v.rating, size: 15).onFirstLine()
                     Text(([v.rating.word] + v.vibes.prefix(2).map { loc($0) }).joined(separator: ", "))
                         .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
@@ -642,8 +642,8 @@ struct MySpotsView: View {
                     Text(r.place.name).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Text(r.place.kindLine)
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) {
-                        RatingMark(rating: r.rating, size: 15)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        RatingMark(rating: r.rating, size: 15).onFirstLine()
                         Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, String(localized: "last went \(Self.shortDay(r.last))")].compactMap { $0 }.joined(separator: ", "))
                             .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }

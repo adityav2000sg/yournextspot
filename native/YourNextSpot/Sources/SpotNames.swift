@@ -52,25 +52,33 @@ enum SpotNames {
             return [consonants(String(w.dropFirst(2))), c]
         }.filter { !$0.allSatisfy(\.isEmpty) }
         // Japanese characters read out the Japanese way ("若丸屋" is "wakamaruya"); the usual reading is the Chinese one.
-        if let read = japanese(name) {
-            let w = words(read).map(consonants).filter { !$0.isEmpty }
-            if asked.count < 3 ? w.contains(squeezed(asked)) : covers(Substring(squeezed(asked)), w.prefix(6).map { [$0] }) { return true }
+        // Thai has no spaces, so its words are found the same way, and its "ph" is a "p" ("พิกุล" is "Phikun" or "Pikul").
+        if let (read, thai) = aloud(name) {
+            func sound(_ s: String) -> String {
+                guard thai else { return consonants(s) }
+                return squeezed(String(consonants(s.replacingOccurrences(of: "ph", with: "p")).map { "lr".contains($0) ? "n" : $0 }))
+            }
+            let asked = thai ? words(q).filter { !generic.contains($0) }.map(sound).joined() : asked
+            let w = words(read).map(sound).filter { !$0.isEmpty }
+            if asked.count < 3 ? w.contains(squeezed(asked)) : covers(Substring(squeezed(asked)), w.prefix(8).map { [$0] }) { return true }
         }
         // Only two sounds: a whole word of the name has to be exactly those.
         if asked.count < 3 { return parts.contains { $0.contains(squeezed(asked)) } }
         return covers(Substring(squeezed(asked)), parts.prefix(6).map { $0 })
     }
 
-    private static func japanese(_ s: String) -> String? {
+    /// Japanese and Thai names word by word in Latin letters. nil for any other script.
+    private static func aloud(_ s: String) -> (String, thai: Bool)? {
         #if canImport(Darwin)
-        guard s.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+        let thai = s.unicodeScalars.contains { (0x0E00...0x0E7F).contains($0.value) }
+        guard thai || s.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
         let text = s as CFString
-        let t = CFStringTokenizerCreate(nil, text, CFRangeMake(0, CFStringGetLength(text)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "ja_JP") as CFLocale)
+        let t = CFStringTokenizerCreate(nil, text, CFRangeMake(0, CFStringGetLength(text)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: thai ? "th_TH" : "ja_JP") as CFLocale)
         var out: [String] = []
         while !CFStringTokenizerAdvanceToNextToken(t).isEmpty {
             if let r = CFStringTokenizerCopyCurrentTokenAttribute(t, kCFStringTokenizerAttributeLatinTranscription) as? String { out.append(r) }
         }
-        return out.isEmpty ? nil : out.joined(separator: " ")
+        return out.isEmpty ? nil : (out.joined(separator: " "), thai)
         #else
         return nil
         #endif

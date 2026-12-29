@@ -107,6 +107,10 @@ enum SearchWords {
         var same: [String] = []
         func add(_ s: String) { if PlaceSearch.fold(s).count >= 2, normalise(s) != normalise(q), !same.contains(s) { same.append(s) } }
         add(core)
+        // Apple misses "Pod Aniołami" from across town, and finds "Pod Aniolami".
+        var letters = core
+        for (a, b) in [("ł", "l"), ("Ł", "L"), ("ø", "o"), ("Ø", "O"), ("đ", "d"), ("Đ", "D"), ("ı", "i")] { letters = letters.replacingOccurrences(of: a, with: b) }
+        add(letters)
         var words = core.split(separator: " ").map(String.init)
         if words.count > 1, words[0].lowercased() == "the" { words.removeFirst(); add(words.joined(separator: " ")) }
         let kinds: Set<String> = ["lounge", "restaurant", "restaurants", "cafe", "cafeteria", "coffee", "bar", "bistro", "kitchen", "eatery", "house", "shop", "bakery", "llc"]

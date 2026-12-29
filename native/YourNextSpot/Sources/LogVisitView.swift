@@ -58,11 +58,14 @@ struct LogVisitView: View {
     @State private var putIn: [BillSplitEditor.Person] = []
     /// Who the shared copy of an earlier visit that day has on it.
     @State private var sameDayPeople: [String] = []
+    @State private var sameDayBill: OutingBill?
     /// How a whole-table bill is split, and each person's % or amount as typed.
     @State private var splitMode: OutingBill.Mode = .even
     @State private var splitValues: [String: String] = [:]
     /// Whose share you've set yourself, oldest first: the others make up the rest.
     @State private var splitTyped: [String] = []
+    /// Set once, and given way to a newer one since: still not a share for somebody new to take half of.
+    @State private var gaveWay: Set<String> = []
     /// By amount, the bill the shares are fitted to. Nil when no total was given: then the total follows the shares.
     @State private var splitWhole: Double?
     /// Names being typed for people in the split who don't have one yet.
@@ -278,7 +281,7 @@ struct LogVisitView: View {
     private func setSplitMode(_ m: OutingBill.Mode) {
         splitMode = m
         splitValues = [:]
-        splitTyped = []
+        splitTyped = []; gaveWay = []
         splitWhole = m == .amount ? tableTotal?.value : nil
         settleSplit()
     }
@@ -288,8 +291,37 @@ struct LogVisitView: View {
         guard costIsTable, splitMode != .even else { return }
         guard let whole = splitMode == .percent ? 100 : splitWhole else { return }
         let r = OutingBill.settle(splitPeople.map(\.id), values: splitValues, typed: splitTyped, editing: editing, whole: whole, mode: splitMode, digits: splitDigits)
+        if let editing { gaveWay = gaveWay.union(splitTyped).subtracting(r.typed).subtracting([editing]) }
         splitTyped = r.typed
         if r.values != splitValues { splitValues = r.values }
+    }
+
+    /// Somebody came into the split or left it. What's been typed for the others stays as it is: by amount, whoever leaves
+    /// takes their share off the total, and somebody new starts at nothing.
+    private func splitPeopleChanged() {
+        guard costIsTable, splitMode != .even, let whole = splitWhole ?? (splitMode == .percent ? 100 : nil) else { return }
+        let ids = splitPeople.map(\.id)
+        var typed = splitTyped.filter { ids.contains($0) }
+        // Somebody new: only the shares nobody has set make room for them.
+        if ids.contains(where: { splitValues[$0] == nil }) {
+            typed = ids.filter { gaveWay.contains($0) && !typed.contains($0) } + typed
+            splitTyped = typed
+        }
+        func sum(_ who: [String]) -> Double { who.reduce(0) { $0 + (OutingBill.share(splitValues[$1]) ?? 0) } }
+        if splitMode == .amount {
+            // Typed past the bill while somebody was at nothing: the total has followed the shares.
+            let all = sum(Array(splitValues.keys))
+            if all > whole + 0.005 { splitWhole = all }
+            if ids.allSatisfy(typed.contains) {
+                splitTyped = typed
+                splitWhole = sum(ids)
+                splitValues = splitValues.filter { ids.contains($0.key) }
+                return
+            }
+        }
+        settleSplit()
+        // Percentages still have to make 100, so one gives way, but it's no less yours for that.
+        if ids.allSatisfy(typed.contains) { splitTyped = typed }
     }
 
     /// The total was changed by hand (or by a receipt): the shares are fitted to the new one.
@@ -333,6 +365,7 @@ struct LogVisitView: View {
             splitValues[to] = splitValues[from]
             splitValues[from] = nil
             splitTyped = splitTyped.map { $0 == from ? to : $0 }
+            if gaveWay.remove(from) != nil { gaveWay.insert(to) }
             splitNames[to] = splitNames[from]
             splitNames[from] = nil
         }
@@ -427,6 +460,7 @@ struct LogVisitView: View {
         }
         notInBill = named.filter { !keys.contains($0.id) }
         splitValues = OutingBill.tidy(values, mode: b.mode, digits: Currency.digits(b.currency, country: spot.country))
+        gaveWay = []
         splitTyped = b.mode == .even ? [] : splitPeople.map(\.id).filter { values[$0] != nil }
         splitWhole = b.mode == .amount ? b.total : nil
         if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
@@ -555,12 +589,7 @@ struct LogVisitView: View {
                                                 names: $splitNames,
                                                 onSeen: { sumSeen = $0 })
                                     .padding(.top, 4)
-                                    .onChange(of: splitPeople.map(\.id)) { _, _ in
-                                        // Typed past the bill while somebody was at nothing: the total has followed the shares, and stays there.
-                                        let sum = splitValues.values.compactMap(OutingBill.share).reduce(0, +)
-                                        if splitMode == .amount, let w = splitWhole, sum > w + 0.005 { splitWhole = sum }
-                                        settleSplit()
-                                    }
+                                    .onChange(of: splitPeople.map(\.id)) { _, _ in splitPeopleChanged() }
                                     .onChange(of: tableTotal?.value) { _, t in totalChanged(t) }
                                     .onChange(of: splitValues) { _, _ in totalFollowsShares() }
                             }
@@ -874,6 +903,9 @@ struct LogVisitView: View {
                 Text(v.moment.isEmpty ? "What you've added here goes on your earlier visit. Its verdict stays."
                      : "What you've added here goes on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if let costs = twoBills(v) {
+                    Text(costs).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
                 let left = leftOut(v)
                 if !left.isEmpty {
                     Text("This bill leaves out \(Outing.list(left)). You can change the split on the visit.")
@@ -882,7 +914,7 @@ struct LogVisitView: View {
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             // Who's on it may not be on this phone yet, right after signing in.
-            .task(id: v.id) { if let id = v.outingId, let o = await OutingStore.shared.get(id) { sameDayPeople = o.people.map(\.name) + o.guestNames } }
+            .task(id: v.id) { if let id = v.outingId, let o = await OutingStore.shared.get(id) { sameDayPeople = o.people.map(\.name) + o.guestNames; sameDayBill = o.bill } }
             PrimaryButton(title: saving ? String(localized: "Adding…") : String(localized: "Add to that visit")) { addToSameDay(v) }
                 .disabled(saving || splitProblem != nil)
             Button("Log separately") { separate = true; sameDay = nil; save() }
@@ -891,6 +923,22 @@ struct LogVisitView: View {
                 .disabled(saving || splitProblem != nil)
         }
         .transition(.opacity)
+    }
+
+    /// Something typed here and something on that visit already: a visit keeps one. Drinks after dinner took the place of the
+    /// dinner's bill, for everyone, without a word.
+    private func twoBills(_ v: Visit) -> String? {
+        let new = costAnswers()
+        guard let typed = (new["costTable"] ?? new["cost"]).flatMap(Money.parse) else { return nil }
+        let shared = v.outingId.flatMap { OutingStore.shared.byId[$0]?.bill } ?? sameDayBill ?? v.bill
+        guard let there = shared.map({ (symbol: $0.currency, value: $0.total) }) ?? (v.answers["costTable"] ?? v.answer("cost")).flatMap(Money.parse), there.value > 0 else { return nil }
+        let amount = Money.exact(there.symbol, there.value, country: v.place.country)
+        // As addToSameDay does: a bill for the table stays unless this one is for the table too.
+        if currentBill == nil, shared != nil || v.answers["costTable"] != nil {
+            return String(localized: "The \(amount) bill already on it stays. Log separately to keep both.")
+        }
+        if typed.symbol == there.symbol, Self.sameMoney(typed.value, there.value) { return nil }
+        return String(localized: "This replaces the \(amount) already on it. Log separately to keep both.")
     }
 
     /// People already on that visit who aren't in the bill on this form: their share isn't made up for them, it's said.

@@ -122023,6 +122023,64 @@
           }
         }
       }
+    },
+    "This replaces the %@ already on it. Log separately to keep both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye a los %@ que ya tiene. Apunta por separado para conservar las dos cuentas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui os %@ que já estão nela. Registre à parte para manter as duas contas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui os %@ que já lá estão. Regista à parte para manter as duas contas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zastąpi zapisane tam %@. Zapisz osobno, aby zachować oba rachunki."
+          }
+        }
+      }
+    },
+    "The %@ bill already on it stays. Log separately to keep both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuenta de %@ que ya tiene se queda. Apunta por separado para conservar las dos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta de %@ que já está nela continua. Registre à parte para manter as duas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta de %@ que já lá está mantém-se. Regista à parte para manter as duas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek %@ zapisany tam zostaje. Zapisz osobno, aby zachować oba."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

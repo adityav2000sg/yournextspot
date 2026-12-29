@@ -793,15 +793,5 @@ struct BannerStack: View {
         .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }
         #endif
         .frame(maxHeight: .infinity, alignment: .top)
-        .onChange(of: store.banner != nil || store.undoOffer != nil || store.retryOffer != nil || !net.online, initial: true) { _, on in
-            if on { ToastWindow.shared.show(true) }
-            else {
-                Task {
-                    try? await Task.sleep(for: .seconds(0.4))
-                    let s = Store.shared
-                    if s.banner == nil && s.undoOffer == nil && s.retryOffer == nil && Connectivity.shared.online { ToastWindow.shared.show(false) }
-                }
-            }
-        }
     }
 }

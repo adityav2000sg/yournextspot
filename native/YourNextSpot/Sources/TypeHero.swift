@@ -208,7 +208,7 @@ struct CollectingSinceRow: View {
         HStack(spacing: 12) {
             Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink.opacity(0.6))
             Spacer(minLength: 0)
-            if let pass = card.pass, card.canAdd, !card.inWallet, !added {
+            if let pass = card.pass, card.canAdd, !card.inWallet, !card.otherInWallet, !added {
                 // Apple's own button, as Apple requires.
                 AddPassToWalletButton([pass]) { ok in
                     if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
@@ -427,11 +427,18 @@ struct TypePageView: View {
         }
     }
 
+    private func walletButton(_ pass: PKPass, _ then: @escaping () -> Void) -> some View {
+        AddPassToWalletButton([pass]) { ok in
+            if ok { then(); card.added() }
+        }
+        .addPassToWalletButtonStyle(.black)
+        .frame(width: 220, height: 44)
+    }
+
     private func takesAn(_ name: String) -> Bool { "aeiou".contains(name.lowercased().first ?? "x") }
 
     private func yourCard(_ a: ArchetypeStore.Archetype) -> some View {
-        let edition = session.user?.edition
-        let finish = CardWear.worn(finishKey, own: a.key)
+        let finish = CardWear.worn(finishKey, own: a.key), first = finish == CardWear.first
         return section(Text("Your Chili card")) {
             VStack(spacing: 16) {
             // The card itself, big, lit by its own colour: the thing you'd show someone.
@@ -440,32 +447,35 @@ struct TypePageView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
             VStack(spacing: 6) {
-                Text(edition != nil ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
-                Text(edition.map { String(localized: "Number \($0). There won't be any more.") }
-                     ?? String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
+                Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                Text(first ? String(localized: "You were here at the start.")
+                     : finish != a.key ? String(localized: "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.")
+                     : String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             #if !APPCLIP
-            if edition == nil {
-                GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
-                    .sheet(isPresented: $pickingFinish) { FinishPicker() }
-            }
+            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
+                .sheet(isPresented: $pickingFinish) { FinishPicker() }
             #endif
             if let pass = card.pass, card.canAdd {
-                Group {
+                VStack(spacing: 14) {
                     if added || card.inWallet {
                         Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
-                    } else {
-                        AddPassToWalletButton([pass]) { ok in
-                            if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                        // First Edition and the eating type's card are two passes, so both can be in Wallet.
+                        if let other = card.other, !card.otherInWallet {
+                            Text(first ? String(localized: "Keep your \(a.title.replacingOccurrences(of: "The ", with: "")) card there too")
+                                 : String(localized: "Keep First Edition there too"))
+                                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                            walletButton(other) {}
                         }
-                        .addPassToWalletButtonStyle(.black)
-                        .frame(width: 220, height: 44)
+                    } else {
+                        walletButton(pass) { withAnimation(.easeOut(duration: 0.3)) { added = true } }
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .onChange(of: pass.serialNumber) { added = false }
             }
             }
         }

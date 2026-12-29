@@ -260,7 +260,7 @@ struct MakeItYoursPills: View {
         let walking = !walk.enabled && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo
         let bookings = calendar != .fullAccess && store.spotCount >= 1
         let alerts = notifications == .notDetermined || notifications == .denied
-        let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet
+        let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet && !card.otherInWallet
         VStack(alignment: .leading, spacing: 8) {
             EmberTitle(title: String(localized: "Make it yours"))
             EmberRowGroup {

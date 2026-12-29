@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -7,6 +8,7 @@ import UIKit
 final class ToastWindow {
     static let shared = ToastWindow()
     private var window: PassThroughWindow?
+    private var watching: AnyCancellable?
 
     func install<V: View>(_ content: V) {
         guard window == nil,
@@ -21,10 +23,31 @@ final class ToastWindow {
         w.backgroundColor = .clear
         w.isHidden = true
         window = w
+        // Watched from here, not from the banners: SwiftUI doesn't update a view whose window is hidden, so banners that
+        // were meant to show their own window never did.
+        watching = Store.shared.objectWillChange.map { _ in () }
+            .merge(with: Connectivity.shared.objectWillChange.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in MainActor.assumeIsolated { self?.update() } }
+        update()
+    }
+
+    private var hasNews: Bool {
+        let s = Store.shared
+        return s.banner != nil || s.undoOffer != nil || s.retryOffer != nil || !Connectivity.shared.online
     }
 
     /// Shown only while there's something to say, so an empty window never sits over the app.
-    func show(_ on: Bool) { window?.isHidden = !on }
+    private func update() {
+        guard let window else { return }
+        if hasNews { window.isHidden = false; return }
+        guard !window.isHidden else { return }
+        Task {
+            // Time for the last banner to leave.
+            try? await Task.sleep(for: .seconds(0.4))
+            if !hasNews { window.isHidden = true }
+        }
+    }
 
     final class PassThroughWindow: UIWindow {
         override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

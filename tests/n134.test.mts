@@ -37,4 +37,8 @@ test("the daily email names the number furthest under its bar", () => {
   assert.match(m.subject, /9 new, 30 active/);
   assert.match(m.text, /invite 5, appstore 4/);
   assert.match(m.text, /Build next: Day 7/);
+  assert.doesNotMatch(m.text, /People who log/);
+  const n = { day: "2026-12-20", users: 21, newUsers: 0, dau: 3, wau: 9, mau: 20, visits: 110, newVisits: 2, friendships: 15, bySource: {} };
+  assert.match(composeDaily(n, { d1: null, d7: null, d30: null }, null, [], { week: 5, ever: 13, again: 6, people: 21 }).text,
+    /5 in the last 7 days\. Of 21 accounts, 13 have logged and 6 logged on a second day/);
 });

@@ -372,6 +372,8 @@ test("deleting takes off only your own, a no is final, and Just me is never shar
     assert.equal((await a.visits()).length, 0);
     assert.equal((await b.visits()).length, 1);
     assert.deepEqual((await b.waiting()).outings[0].people, []);
+    // Still who they went with, on their own visit.
+    assert.deepEqual((await b.visits())[0].withNames, ["Aditya Vaidya"]);
 
     await a.log("a2", { visitDate: nextDay });
     const two = (await a.tag("a2", { friendIds: [b.id] })).outing;

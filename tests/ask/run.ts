@@ -7,8 +7,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ASK_SYSTEM, FILTERS_JSON_SCHEMA, askModel, askUserText, cleanFilters, filtersSchema, type AskFilters } from "../../server/src/lib/askChili.ts";
 import { env } from "../../server/src/env.ts";
-import { grade, mustPass } from "./grade.ts";
-import { CASES, TODAY } from "./questions.ts";
+import { grade, mustPass } from "../../server/src/askCheck/grade.ts";
+import { CASES, TODAY } from "../../server/src/askCheck/questions.ts";
 
 const EMPTY: AskFilters = { intent: "vague", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
 const { OTHER_URL, OTHER_KEY, OTHER_MODEL, OTHER_PRICE = "0,0" } = process.env;

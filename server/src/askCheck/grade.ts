@@ -1,5 +1,5 @@
-import type { AskFilters } from "../../server/src/lib/askChili.ts";
-import type { Case, Want } from "./questions.ts";
+import type { AskFilters } from "../lib/askChili.js";
+import type { Case, Want } from "./questions.js";
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ł/g, "l").trim();
 const same = (want: string, got: string) => want.split("|").some((w) => (w === "" ? got === "" : got !== "" && (fold(got).includes(fold(w)) || fold(w).includes(fold(got)))));

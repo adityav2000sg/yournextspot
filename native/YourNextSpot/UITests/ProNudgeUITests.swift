@@ -55,6 +55,19 @@ final class ProNudgeUITests: XCTestCase {
         app.buttons["Not now"].firstMatch.tap(); sleep(5)
         XCTAssertFalse(app.buttons["pro.promo.go"].exists, "Pro came right after"); XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
+    /// Pro's card on Home: each day's line, to the plans and back; and gone with Pro.
+    func testTheBannerOnHome() {
+        for i in 0..<4 {
+            launch(["-proBanner", "\(i)"])
+            let b = app.buttons["pro.banner"]
+            XCTAssertTrue(b.waitForExistence(timeout: 15), "No banner"); XCTAssertTrue(b.isHittable, "Out of reach without scrolling"); sleep(1); look("banner \(i)")
+            if i == 0 { b.tap(); XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 8)); sleep(1); closesToHome() }
+            app.terminate()
+        }
+        launch(["-pro"])
+        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 15)); sleep(3)
+        XCTAssertFalse(app.buttons["pro.banner"].exists, "Still sold to someone with Pro")
+    }
     /// Nothing comes up without its turn.
     func testQuietOtherwise() {
         launch([])

@@ -145,6 +145,10 @@ struct HomeView: View {
                     HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
+                    #if !APPCLIP
+                    ProBanner().padding(.horizontal, Theme.margin).gapAbove(28)
+                    #endif
+
                     // "27 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
                     if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(28) }
 

@@ -179,7 +179,7 @@ final class Pro: ObservableObject {
         }
         Task { await refresh() }
         // Screenshots leave the App Store alone, unless they're about picks.
-        if !AppConfig.demo || Launch.has("-picks") { Task { await loadPlans() } }
+        if !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await loadPlans() } }
     }
 
     /// The App Store has at least one plan to sell.

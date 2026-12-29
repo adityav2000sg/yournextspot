@@ -18,7 +18,8 @@ enum AskOffer {
         var limited: Bool
         /// When Ask last brought it up by itself.
         var last: Date?
-        /// ProNudge says one may come up at all: not with Pro, before their third place, or when the price has been up in this visit.
+        /// ProNudge says one may come up at all: not with Pro, before their third place, or when
+        /// this visit has had its one thing: the price, a rating, the friends sheet or the photo question.
         var allowed: Bool
         /// Their account and the prices were read while they were on the place's page. Later would land on them mid-sentence.
         var ready: Bool

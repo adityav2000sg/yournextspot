@@ -17,7 +17,7 @@ check(!but { $0.opened = false }, "still reading: nothing opened")
 check(!but { $0.limited = true }, "told the free ones are gone in this visit")
 check(!but { $0.last = at(9, 8) }, "Ask's own this morning")
 check(but { $0.last = at(8, 23) }, "Ask's own late yesterday")
-check(!but { $0.allowed = false }, "has Pro, fewer than three places, or the price was up when Chili opened")
+check(!but { $0.allowed = false }, "has Pro, fewer than three places, or this opening has had its one thing")
 check(!but { $0.ready = false }, "prices not in yet")
 check(!but { $0.busy = true }, "already asking something else")
 

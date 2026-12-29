@@ -421,7 +421,7 @@ struct AskView: View {
     /// Reads what an offer needs while they're on the place's page, so on the way back it's there at once or not at all.
     private func openedPlace() {
         opened = talk.turn
-        guard ProNudge.shared.mayOffer else { return }
+        guard ProNudge.shared.mayOffer, !ProNudge.shared.used else { return }
         let turn = talk.turn
         Task {
             // Pro given to the account since it was last open (First Edition, a free month).
@@ -442,7 +442,7 @@ struct AskView: View {
             let busy = talk.turn != turn || !isBare || writing || !text.isEmpty || phase != .active || !GoingPro.nothingOpen
             let last = offeredAt > 0 ? Date(timeIntervalSinceReferenceDate: offeredAt) : nil
             guard AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, last: last,
-                                       allowed: ProNudge.shared.mayOffer, ready: ready == turn, busy: busy), now: .now) else { return }
+                                       allowed: ProNudge.shared.mayOffer && !ProNudge.shared.used, ready: ready == turn, busy: busy), now: .now) else { return }
             offeredAt = Date.now.timeIntervalSinceReferenceDate
             thanking = true
         }

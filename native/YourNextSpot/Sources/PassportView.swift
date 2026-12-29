@@ -323,8 +323,9 @@ struct PassportData {
                           : e == .bar ? String(localized: "\(m.visits) rounds. Legend.") : String(localized: "\(m.visits) visits. Legend.")))
         }
         if let r = Facts.regular(vs) { bests.append((String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"))) }
-        if let o = Facts.obsession(vs) {
-            bests.append((String(localized: "Most obsessed with"), o.place.name, o.times > 1 ? String(localized: "Obsessed \(o.times) times running") : String(localized: "Straight to Obsessed")))
+        if let o = Facts.obsession(vs, after: store.rankedOverall) {
+            bests.append((String(localized: "Most obsessed with"), o.place.name, o.running > 1 ? String(localized: "Obsessed \(o.running) times running")
+                          : o.visits == 1 ? String(localized: "Straight to Obsessed") : String(localized: "\(o.visits) visits")))
         }
         if let m = Facts.newestMonth(vs), m.spots > 1 {
             bests.append((String(localized: "Most new spots"), m.month.date.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.spots) places you'd never been")))

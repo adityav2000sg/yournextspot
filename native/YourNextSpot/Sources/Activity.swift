@@ -105,7 +105,8 @@ struct ActivityButton: View {
     var body: some View {
         let n = activity.unseen
         NavigationLink(value: ActivityPage()) {
-            IconCircleLabel(icon: "heart", size: 44)
+            Image(systemName: "heart").font(.system(size: 19, weight: .semibold)).foregroundStyle(Ember.ink)
+                .frame(width: 44, height: 44).quiet(Circle()).contentShape(Circle())
                 .overlay(alignment: .topTrailing) {
                     if n > 0 {
                         Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)

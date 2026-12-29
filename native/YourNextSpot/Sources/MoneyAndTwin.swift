@@ -130,7 +130,7 @@ struct MoneyEntryCard: View {
             let maxM = max(1, months.max() ?? 1)
             let each = spends.isEmpty ? 0 : total / Double(spends.count)
             VStack(alignment: .leading, spacing: 16) {
-                Text("Money").kicker()
+                EmberTitle(title: String(localized: "Money"))
                 HStack(alignment: .center, spacing: 16) {
                     Text((approx ? "≈ " : "") + Money.format(sym, total)).typo(.poster).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.4)
@@ -479,7 +479,7 @@ struct TasteTwinCard: View {
             if let t = twins.twin {
                 let first = t.friend.name.split(separator: " ").first.map(String.init) ?? t.friend.name
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Taste twin").kicker()
+                    EmberTitle(title: String(localized: "Taste twin"))
                     ZoomLink(value: Route.friend(t.friend)) {
                         HStack(alignment: .center, spacing: 16) {
                             HStack(spacing: -16) {

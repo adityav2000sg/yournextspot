@@ -117,7 +117,7 @@ struct EmberBestDishes: View {
     static let shown = 5
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Your best dishes").kicker().padding(.bottom, 8)
+            EmberTitle(title: String(localized: "Your best dishes")).padding(.bottom, 8)
             VStack(spacing: 0) {
                 ForEach(Array(dishes.prefix(Self.shown).enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
@@ -184,7 +184,10 @@ struct AllBestDishesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Poster(kicker: String(localized: "\(dishes.count) dishes, best first"), line: String(localized: "What you'd order again"))
+                VStack(alignment: .leading, spacing: 8) {
+                    Poster(line: String(localized: "What you'd order again"))
+                    Text("\(dishes.count) dishes, best first").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
                     .padding(.bottom, 16)
                 ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }

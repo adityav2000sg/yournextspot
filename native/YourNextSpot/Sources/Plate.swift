@@ -94,8 +94,7 @@ struct IconTile: View {
     var glyph: CGFloat = 16
     var body: some View {
         Image(systemName: icon).scaledFont(glyph, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-            .frame(width: side, height: side)
-            .quiet(Corner.shape(side * 0.3))
+            .frame(width: min(28, side), height: side)
             .accessibilityHidden(true)
     }
 }

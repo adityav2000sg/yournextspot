@@ -54,7 +54,7 @@ struct PassportView: View {
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
-                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -48)
+                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -28)
                     } else {
                         topBar.padding(.top, topInset + 8)
                     }
@@ -69,7 +69,7 @@ struct PassportView: View {
                         } else if WrappedData.teaser {
                             HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(32)
                         }
-                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
+                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
@@ -101,6 +101,10 @@ struct PassportView: View {
                 .readableColumn()
             }
             .ignoresSafeArea(edges: .top)
+            #if DEBUG
+            // -demo -tab passport -scrollTo 900: opens that far down, for the picture tests.
+            .modifier(ScrolledTo(y: Launch.value("-scrollTo").flatMap(Double.init)))
+            #endif
             // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.
             .refreshable { await store.refresh(); await types.load() }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
@@ -218,7 +222,6 @@ struct Kicker: View {
 struct PassportData {
     var spots: Int, visits: Int, areas: Int
     var critic: [Int]            // never … obsessed
-    var criticLine: String
     var craveTitle: String
     var crave: [(String, String)] // (name, detail)
     var craveFoot: String?
@@ -252,18 +255,6 @@ struct PassportData {
         var critic = [0, 0, 0, 0, 0]
         for v in vs { critic[v.rating.rawValue - 1] += 1 }
         let obsessed = critic[4]
-        let criticLine: String = {
-            if vs.isEmpty { return String(localized: "Log a few and we'll work out what kind of critic you are.") }
-            if obsessed == 0 { return String(localized: "Nothing has made you Obsessed yet. Tough crowd.") }
-            if Double(obsessed) / Double(vs.count) > 0.4 { return String(localized: "Easily pleased? Or just great taste.") }
-            return switch e {
-            case .restaurant: String(localized: "Only \(obsessed) of your restaurants made you Obsessed. Standards!")
-            case .coffee: String(localized: "Only \(obsessed) of your cafés made you Obsessed. Standards!")
-            case .bar: String(localized: "Only \(obsessed) of your bars made you Obsessed. Standards!")
-            case nil: String(localized: "Only \(obsessed) of your spots made you Obsessed. Standards!")
-            }
-        }()
-
         // Cravings: cuisines for restaurants, your order for coffee and bars
         func top(_ items: [String]) -> [(String, Int)] {
             Dictionary(grouping: items.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, by: { $0.lowercased() })
@@ -432,7 +423,7 @@ struct PassportData {
             // Same count as Home: a place with several outlets is one spot.
             spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count,
             areas: store.stamps.filter { e == nil || $0.experience == e }.count,
-            critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
+            critic: critic, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? String(localized: "Not sure yet") : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, bests: bests,
             crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
@@ -458,8 +449,7 @@ struct EmptyPassport: View {
     var body: some View {
         VStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 16) {
-                Poster(kicker: line(String(localized: "Your Passport"), String(localized: "Your restaurants"), String(localized: "Your cafés"), String(localized: "Your bars")),
-                       line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."))
+                Poster(line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."))
                 Text(line(String(localized: "Every spot you log unlocks a page. Here's what's waiting."), String(localized: "Every restaurant you log unlocks a page. Here's what's waiting."), String(localized: "Every café you log unlocks a page. Here's what's waiting."), String(localized: "Every bar you log unlocks a page. Here's what's waiting.")))
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 8)
@@ -467,7 +457,7 @@ struct EmptyPassport: View {
             .padding(.bottom, 12)
 
             LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
-                Text("You're a \u{201C}would go back\u{201D} kind of person").typo(.section)
+                Text("You're a would go back kind of person.").typo(.section)
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
             
@@ -665,3 +655,16 @@ struct AllAreasSheet: View {
         }
     }
 }
+
+#if DEBUG
+/// Opens a page part-way down, for pictures.
+struct ScrolledTo: ViewModifier {
+    let y: Double?
+    @State private var at = ScrollPosition(edge: .top)
+    func body(content: Content) -> some View {
+        if let y {
+            content.scrollPosition($at).task { try? await Task.sleep(for: .seconds(1.5)); at.scrollTo(y: y) }
+        } else { content }
+    }
+}
+#endif

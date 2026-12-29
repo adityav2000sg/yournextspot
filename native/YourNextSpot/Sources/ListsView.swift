@@ -447,12 +447,11 @@ struct ListSpotRow: View {
         return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// "Open · closes 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
+    /// "Open until 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
     private var hours: (open: Bool, state: String, detail: String?)? {
         guard let raw = (info ?? PlaceInfoStore.shared.cached(place))?.hours, let zone = zone ?? (distance != nil ? TimeZone.current : nil), let oh = OpeningHours(raw),
               let st = oh.status(in: zone) else { return nil }
-        let bits = st.text.components(separatedBy: " · ")
-        return (st.open, bits.first ?? st.text, bits.count > 1 ? bits[1] : nil)
+        return (st.open, st.text, nil)
     }
 
     private var distance: String? {

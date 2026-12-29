@@ -14,7 +14,7 @@ struct EatingTypeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Poster(kicker: String(localized: "Your habits"), line: String(localized: "How you go out"))
+                Poster(line: String(localized: "How you go out"))
                 mix
                 when
                 goesFor

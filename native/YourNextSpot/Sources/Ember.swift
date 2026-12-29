@@ -186,8 +186,8 @@ extension View {
     }
     /// Photo cards, wine bands and posters look the same in both modes: everything on them resolves to night.
     func sameInBothModes() -> some View { environment(\.colorScheme, .dark) }
-    /// A small sentence-case kicker colour line above a poster line.
-    func kicker() -> some View { font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker) }
+    /// A small line beside a heading, in quiet ink. Never a colour: colour is for what you can tap and for verdicts.
+    func kicker() -> some View { font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
 }
 
 // MARK: - Button styles
@@ -355,7 +355,7 @@ struct TextLink: View {
     }
 }
 
-/// A round action with its label under it: ember for the main one, glass for the rest.
+/// A round action with its label under it: ember for the main one, a quiet flat circle for the rest.
 struct RoundAction: View {
     let icon: String
     let label: String
@@ -371,7 +371,7 @@ struct RoundAction: View {
                     .foregroundStyle(primary ? .white : Ember.ink)
                     .frame(width: size, height: size)
                     .background {
-                        if primary { EmberFill(shape: Circle()) } else { GlassFill(shape: Circle(), dark: !overImagery) }
+                        if primary { EmberFill(shape: Circle()) } else if overImagery { GlassFill(shape: Circle()) } else { Circle().fill(Ember.wash) }
                     }
                 Text(label)
                     .scaledFont(13, .semibold, cap: 1.5)
@@ -521,14 +521,12 @@ struct LineTabs<T: Hashable, Trailing: View>: View {
     }
 }
 
-/// A poster line: a small kicker, then one big Bricolage line with attitude.
+/// One big line with attitude.
 struct Poster: View {
-    var kicker: String? = nil
     let line: String
     var step = TypoStep.title
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let kicker { Text(kicker).kicker() }
             Text(line).typo(step).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

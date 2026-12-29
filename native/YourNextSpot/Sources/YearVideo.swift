@@ -458,14 +458,11 @@ extension YearVideo {
 struct YearVideoRow: View {
     @State private var making = false
     var body: some View {
-        EmberRowGroup {
-            Button { making = true } label: {
-                EmberRowLabel(icon: "film.fill", title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories"))
-            }
-            .buttonStyle(.row)
+        VStack(spacing: 0) {
+            Hairline()
+            Button { making = true } label: { PlainRowLabel(title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories")) }
+                .buttonStyle(.row)
         }
-        .padding(.horizontal, 14).padding(.vertical, 2)
-        .plate(Corner.shape(Corner.card))
         .sheet(isPresented: $making) { YearVideoSheet().environmentObject(Store.shared).environmentObject(Session.shared) }
     }
 }

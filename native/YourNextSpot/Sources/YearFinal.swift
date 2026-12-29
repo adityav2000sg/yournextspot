@@ -35,14 +35,11 @@ enum YearFinal {
 struct YearFinalRow: View {
     @State private var on = false
     var body: some View {
-        EmberRowGroup {
-            Button { on = true } label: {
-                EmberRowLabel(icon: "trophy.fill", title: YearFinal.title(YearFinal.year), subtitle: String(localized: "Your best from each country, head to head."))
-            }
-            .buttonStyle(.row)
+        VStack(spacing: 0) {
+            Button { on = true } label: { PlainRowLabel(title: YearFinal.title(YearFinal.year), subtitle: String(localized: "Your best from each country, head to head")) }
+                .buttonStyle(.row)
+            Hairline()
         }
-        .padding(.horizontal, 16).padding(.vertical, 4)
-        .plate(Corner.shape(Corner.card))
         .fullScreenCover(isPresented: $on) { YearFinalView().environmentObject(Store.shared) }
         #if DEBUG
         .task { if Launch.once("-finalOpen") { on = true } }

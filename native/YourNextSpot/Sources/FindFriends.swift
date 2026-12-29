@@ -124,7 +124,7 @@ struct FindFriendsView: View {
                 switch model.state {
                 case .explain:
                     VStack(alignment: .leading, spacing: 16) {
-                        Poster(kicker: String(localized: "Find friends"), line: String(localized: "Who's already on Chili?"))
+                        Poster(line: String(localized: "Who's already on Chili?"))
                         Text("Chili checks your contacts against people on Chili. Your phone scrambles each number and email before anything is sent, and names never leave your phone.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         PrimaryButton(title: String(localized: "Find my friends"), icon: "person.2.fill") { Task { await model.start(allowed: true) } }
@@ -149,7 +149,7 @@ struct FindFriendsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .denied:
                     VStack(alignment: .leading, spacing: 16) {
-                        Poster(kicker: String(localized: "Contacts are off"), line: String(localized: "Chili can't see your contacts."))
+                        Poster(line: String(localized: "Chili can't see your contacts."))
                         Text("Turn on Contacts for Chili in Settings to find friends who are already here. Or send your invite link instead.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         PrimaryButton(title: String(localized: "Open Settings"), icon: "gear") {

@@ -1213,7 +1213,10 @@ struct MomentView: View {
     @Environment(\.requestReview) private var requestReview
 
     private var place: Place { visit.place }
-    private var bg: Color { visit.rating.color }
+    /// The daytime colour in both modes; for Obsessed it's the red every main button wears.
+    private var bg: Color {
+        visit.rating == .obsessed ? Ember.emberLo : Color(uiColor: UIColor(visit.rating.color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
+    }
     private var ink: Color { visit.rating.pale ? Theme.inkOnLight : Ember.paper }
     /// The photo you picked for the cover, on the card and the poster.
     @State private var cover: String?
@@ -1241,7 +1244,7 @@ struct MomentView: View {
 
                 Group {
                     if let s = placed, s.list.count > 1 {
-                        RankResult(place: place, line: cardLine, ranked: s.list, stood: result.stood, color: visit.rating.markInk, ink: ink, photo: ownPhoto, go: stage >= 2)
+                        RankResult(place: place, line: cardLine, ranked: s.list, stood: result.stood, color: visit.rating.pale ? Theme.inkOnLight : bg, ink: ink, photo: ownPhoto, go: stage >= 2)
                     } else {
                         plainCard
                     }

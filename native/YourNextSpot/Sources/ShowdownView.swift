@@ -1161,7 +1161,7 @@ struct SDInviteSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Poster(kicker: String(localized: "Showdown"), line: String(localized: "Who's coming?")).padding(.bottom, 16)
+                    Poster(line: String(localized: "Who's coming?")).padding(.bottom, 16)
                     ForEach(store.friends) { f in
                         let on = picked.contains(f.id)
                         Button { if on { picked.remove(f.id) } else { picked.insert(f.id) } } label: {

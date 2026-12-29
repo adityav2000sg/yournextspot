@@ -19,7 +19,12 @@ struct RankResult: View {
     @State private var order: [String] = []
     @State private var landed = false
     @State private var started = false
-    @ScaledMetric(relativeTo: .title) private var numberWidth: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var type
+    /// One column for every numeral, the big one included, so all the names start on one edge.
+    private var column: CGFloat {
+        let f = TypoStep.poster.uiFont(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type)))
+        return (1...3).map { ("\(lo + $0)" as NSString).size(withAttributes: [.font: f, .kern: TypoStep.poster.tracking]).width }.max().map { $0.rounded(.up) } ?? 44
+    }
 
     private var at: Int { ranked.firstIndex { Outlet.same($0, place) } ?? 0 }
     private var others: [Place] { ranked.filter { !Outlet.same($0, place) } }
@@ -32,7 +37,7 @@ struct RankResult: View {
         VStack(spacing: 0) {
             ForEach(Array(order.enumerated()), id: \.element) { i, id in
                 if id == place.id { card(lo + i + 1).zIndex(1).padding(.vertical, i == 0 ? 0 : 8) }
-                else if let p = window.first(where: { $0.id == id }) { rung(p, lo + i + 1) }
+                else if let p = window.first(where: { $0.id == id }) { rung(p, lo + i + 1, last: i == order.count - 1) }
             }
         }
         .onAppear { setUp() }
@@ -44,7 +49,7 @@ struct RankResult: View {
 
     private func card(_ n: Int) -> some View {
         HStack(alignment: .center, spacing: 16) {
-            Text("\(n)").typo(.poster).foregroundStyle(color).fixedSize()
+            Text("\(n)").typo(.poster).foregroundStyle(color).fixedSize().frame(width: column, alignment: .leading)
                 .contentTransition(.numericText(value: Double(n)))
             VStack(alignment: .leading, spacing: 4) {
                 FullName(place.name, step: .title).foregroundStyle(Theme.inkOnLight)
@@ -60,13 +65,13 @@ struct RankResult: View {
         .background(Ember.paper, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
     }
 
-    private func rung(_ p: Place, _ n: Int) -> some View {
+    private func rung(_ p: Place, _ n: Int, last: Bool) -> some View {
         // Where it was: only for the ones this spot went past.
         let i = others.firstIndex { $0.id == p.id } ?? 0
         let was = landed && moved && i >= at && i < (stood ?? others.count) ? i + 1 : nil
         return VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(n)").typo(.section).monospacedDigit().frame(minWidth: numberWidth, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text("\(n)").typo(.section).monospacedDigit().fixedSize().frame(width: column, alignment: .leading).padding(.trailing, 16)
                     .contentTransition(.numericText(value: Double(n)))
                 Text(p.name).font(.system(.body, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
@@ -75,7 +80,7 @@ struct RankResult: View {
                 }
             }
             .padding(.vertical, 16)
-            Rectangle().fill(ink.opacity(0.18)).frame(height: 1)
+            if !last { Rectangle().fill(ink.opacity(0.18)).frame(height: 1) }
         }
         .foregroundStyle(ink.opacity(0.92))
         .padding(.horizontal, 20)

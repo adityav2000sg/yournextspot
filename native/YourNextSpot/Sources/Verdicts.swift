@@ -24,7 +24,7 @@ struct VerdictsView: View {
         ScrollView {
             // Ember: one poster line, then each part straight on the page with a hairline between. No boxes.
             VStack(alignment: .leading, spacing: 20) {
-                Poster(kicker: String(localized: "Your verdicts"), line: critic(vs))
+                Poster(line: critic(vs))
                 if kinds.count > 1 { pills }
                 chartCard(vs, counts)
                 spots(vs)

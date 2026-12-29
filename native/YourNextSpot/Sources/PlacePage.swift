@@ -73,6 +73,8 @@ struct PlacePage: View {
 
     /// The photo has scrolled away: the bar gets a char backdrop.
     @State private var pastHero = false
+    @State private var heroPhoto = false
+    @Environment(\.dismiss) private var dismiss
     static var heroHeight: CGFloat { UIScreen.main.bounds.height < 700 ? 348 : 412 }
 
     var body: some View {
@@ -107,11 +109,17 @@ struct PlacePage: View {
         .toolbarColorScheme(pastHero ? nil : .dark, for: .navigationBar)
         .lightClock(!pastHero && sheet == nil && sharing == nil)
         .toolbar(.hidden, for: .tabBar)
+        .navigationBarBackButtonHidden()
+        .background(SwipeBack())
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            HeroBarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero) }
+                    .accessibilityLabel("Back")
+            }
+            HeroBarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
                         sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
@@ -140,11 +148,11 @@ struct PlacePage: View {
                     } else if !closedPlaces.isClosed(place) {
                         Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
                     }
-                } label: { Image(systemName: "square.and.arrow.up") }
+                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel("Share and more")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { sheet = .lists } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
+            HeroBarItem(placement: .topBarTrailing) {
+                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
                     .sensoryFeedback(.selection, trigger: store.isSaved(place))
                     .contentTransition(.symbolEffect(.replace))
@@ -217,8 +225,11 @@ struct PlacePage: View {
         return history.lazy.compactMap { $0.photoFiles.first }.compactMap(PhotoCache.large).first
     }
 
+    /// On the light the buttons sit on a quiet dark wash; glass there comes out brighter than the name.
+    private var quietBar: Bool { !heroPhoto && !pastHero }
+
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true) {
+        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, hasPhoto: $heroPhoto) {
             // A photo belongs to a visit: your last one here, or the one you're about to log.
             sheet = history.first.map { .edit($0) } ?? .log
         }
@@ -489,7 +500,7 @@ struct PlacePage: View {
                         Label(loc(f.text), systemImage: f.icon)
                             .scaledFont(15, .medium, cap: 1.8).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 12).frame(minHeight: 34)
-                            .glass(Capsule(), shadow: false)
+                            .quiet(Capsule())
                             .staggerIn(i, step: 0.04)
                     }
                 }
@@ -805,5 +816,56 @@ struct VisitPoster<Actions: View>: View {
         } else {
             PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true, words: 0.6)
         }
+    }
+}
+
+/// A bar button with no backing of the system's own, because the page gives it one.
+struct HeroBarItem<Content: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement
+    @ViewBuilder var content: Content
+    var body: some ToolbarContent {
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: placement) { content }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { content }
+        }
+    }
+}
+
+struct HeroBarLabel: View {
+    let icon: String
+    let quiet: Bool
+    let past: Bool
+    var body: some View {
+        Image(systemName: icon).font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(past ? Ember.ink : Ember.paper)
+            .frame(width: 44, height: 44)
+            .background {
+                if past { Circle().fill(Ember.wash) }
+                else if quiet { Circle().fill(.black.opacity(0.17)) }
+                else { GlassFill(shape: Circle(), dark: true, shadow: false).environment(\.colorScheme, .dark) }
+            }
+            .contentShape(Circle())
+    }
+}
+
+/// A page with its own back button still goes back with a swipe.
+struct SwipeBack: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ vc: Host, context: Context) {}
+    final class Host: UIViewController, UIGestureRecognizerDelegate {
+        private weak var was: UIGestureRecognizerDelegate?
+        override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let g = navigationController?.interactivePopGestureRecognizer, g.delegate !== self else { return }
+            was = g.delegate; g.delegate = self; g.isEnabled = true
+        }
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            if let g = navigationController?.interactivePopGestureRecognizer, g.delegate === self { g.delegate = was }
+        }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { (navigationController?.viewControllers.count ?? 0) > 1 }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
     }
 }

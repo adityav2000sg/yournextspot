@@ -144,9 +144,11 @@ struct TypeHero<Accessory: View>: View {
                                              .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
             VStack(alignment: .leading, spacing: 12) {
                 Text(eyebrow).scaledFont(15, .semibold, cap: 1.8).opacity(0.75)
-                Text(shownTitle).typo(oneLine ? .large : .hero)
-                    .lineLimit(oneLine ? 2 : 3).minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Wraps after "The", as before, but set tight and never shrunk.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(shownTitle.split(separator: "\n").map(String.init), id: \.self) { PosterText($0, step: oneLine ? .large : .poster) }
+                }
+                .accessibilityElement(children: .combine)
                 if let line, !line.isEmpty {
                     Text(line).scaledFont(17, cap: 1.8).frame(maxWidth: 270, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -160,7 +162,7 @@ struct TypeHero<Accessory: View>: View {
                 accessory.padding(.top, 8)
             }
             .foregroundStyle(Ember.ink)
-            .padding(.leading, 24).padding(.trailing, 24)
+            .padding(.horizontal, Theme.margin)
             .padding(.top, textTop)
             .environment(\.colorScheme, artDark.map { $0 ? ColorScheme.dark : ColorScheme.light } ?? scheme)
         }

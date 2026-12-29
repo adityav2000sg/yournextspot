@@ -251,7 +251,7 @@ struct OpeningHours {
         return p[0] * 60 + p[1]
     }
 
-    /// "Open · closes 11:00 PM" or "Closed · opens Tue 9:00 AM", in the place's own time zone.
+    /// "Open until 11:00 PM" or "Closed until Tue 9:00 AM", in the place's own time zone.
     func status(now: Date = .now, in tz: TimeZone?) -> (open: Bool, text: String)? {
         if everyDay24 { return (true, String(localized: "Open 24 hours")) }
         var cal = Calendar.current
@@ -259,15 +259,15 @@ struct OpeningHours {
         let comps = cal.dateComponents([.hour, .minute, .weekday], from: now)
         let m = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
         let d = ((comps.weekday ?? 2) + 5) % 7
-        if let r = week[d].first(where: { $0.contains(m) && m < $0.upperBound }) { return (true, String(localized: "Open · closes \(Self.clock(r.upperBound))")) }
+        if let r = week[d].first(where: { $0.contains(m) && m < $0.upperBound }) { return (true, String(localized: "Open until \(Self.clock(r.upperBound))")) }
         let y = (d + 6) % 7
-        if let r = week[y].first(where: { $0.upperBound > 1440 && m < $0.upperBound - 1440 }) { return (true, String(localized: "Open · closes \(Self.clock(r.upperBound))")) }
-        if let r = week[d].first(where: { $0.lowerBound > m }) { return (false, String(localized: "Closed · opens \(Self.clock(r.lowerBound))")) }
+        if let r = week[y].first(where: { $0.upperBound > 1440 && m < $0.upperBound - 1440 }) { return (true, String(localized: "Open until \(Self.clock(r.upperBound))")) }
+        if let r = week[d].first(where: { $0.lowerBound > m }) { return (false, String(localized: "Closed until \(Self.clock(r.lowerBound))")) }
         for step in 1...7 {
             let nd = (d + step) % 7
             if let r = week[nd].first {
                 let at = Self.clock(r.lowerBound)
-                return (false, step == 1 ? String(localized: "Closed · opens tomorrow \(at)") : String(localized: "Closed · opens \(Self.dayName(nd)) \(at)"))
+                return (false, step == 1 ? String(localized: "Closed until tomorrow \(at)") : String(localized: "Closed until \(Self.dayName(nd)) \(at)"))
             }
         }
         return nil
@@ -590,13 +590,15 @@ struct SpotHero: View {
     /// Your own photo of it, when the caller has it at full size.
     var own: UIImage? = nil
     var credited = false
+    /// Told whether there's a real photo behind the words.
+    var hasPhoto: Binding<Bool>? = nil
     var onAddPhoto: (() -> Void)? = nil
     @State private var image: UIImage?
 
     init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 900, height: 1000), detail: String? = nil, topInset: CGFloat = 0, bottomInset: CGFloat = 0,
-         own: UIImage? = nil, credited: Bool = false, onAddPhoto: (() -> Void)? = nil) {
+         own: UIImage? = nil, credited: Bool = false, hasPhoto: Binding<Bool>? = nil, onAddPhoto: (() -> Void)? = nil) {
         self.place = place; self.item = item; self.size = size; self.detail = detail; self.topInset = topInset; self.bottomInset = bottomInset
-        self.own = own; self.credited = credited; self.onAddPhoto = onAddPhoto
+        self.own = own; self.credited = credited; self.hasPhoto = hasPhoto; self.onAddPhoto = onAddPhoto
         _image = State(initialValue: PlaceImages.shared.ready(place, size: size))
     }
 
@@ -609,6 +611,7 @@ struct SpotHero: View {
                 KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, onAddPhoto: onAddPhoto).transition(.opacity)
             }
         }
+        .onChange(of: own != nil || image != nil, initial: true) { _, on in withAnimation(Weight.fade) { hasPhoto?.wrappedValue = on } }
         .task(id: place.id + (item == nil ? "" : "+")) {
             guard own == nil else { return }
             if image == nil { image = PlaceImages.shared.cached(place, size: size) }

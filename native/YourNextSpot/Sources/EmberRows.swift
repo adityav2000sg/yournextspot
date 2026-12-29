@@ -59,7 +59,7 @@ struct EmberChevron: View {
 
 /// A hairline between rows, starting under the text, not the icon.
 struct EmberHairline: View {
-    var inset: CGFloat = 52
+    var inset: CGFloat = 44
     var body: some View { Rectangle().fill(Ember.line).frame(height: 1).padding(.leading, inset) }
 }
 

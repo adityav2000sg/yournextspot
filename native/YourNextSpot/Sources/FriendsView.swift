@@ -220,7 +220,7 @@ struct FriendCodeCard: View {
     @State private var copied = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Poster(kicker: String(localized: "Add people"), line: String(localized: "Bring your people."))
+            Poster(line: String(localized: "Bring your people."))
             if let code = session.user?.inviteCode {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)

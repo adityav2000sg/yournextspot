@@ -140,42 +140,31 @@ struct EmberHeroNumbers: View {
     }
 }
 
-/// Hot Takes in season (and the November teaser): a full-bleed char band lit by an ember bloom, the year faint and giant.
+/// Hot Takes in season (and the November teaser): a flat red band, edge to edge.
 struct HotTakesBand: View {
     let year: Int
     var ready: Bool
     var action: () -> Void
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(ready ? "December only" : "\(WrappedData.daysToGo) days to go")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
-                    Text(WrappedData.title(year)).typo(.title).foregroundStyle(.white)
-                    Text(ready ? "Your year, ranked and roasted." : "Served 1 December. Every spot you log until then counts.")
-                        .scaledFont(15, cap: 1.8).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+                    Text(WrappedData.title(year)).typo(.section).foregroundStyle(Ember.paper)
+                    Text(ready ? String(localized: "Your year, ranked and roasted.") : String(localized: "Served 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.paper.opacity(0.88))
                 }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if ready {
-                    // On an ember band the button is the cream one, like Surprise me's icon: hot glyph, white glow.
-                    Image(systemName: "play.fill").scaledFont(20, .bold, cap: 1.35).foregroundStyle(Ember.ember)
-                        .offset(x: 2)
-                        .frame(width: 58, height: 58)
-                        .background(Circle().fill(.white))
+                    Image(systemName: "play.fill").scaledFont(18, .bold, cap: 1.35).foregroundStyle(Ember.emberLo)
+                        .offset(x: 1.5)
+                        .frame(width: 52, height: 52)
+                        .background(Circle().fill(Ember.paper))
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.vertical, 32)
+            .padding(.horizontal, Theme.margin).padding(.vertical, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(alignment: .trailing) {
-                Text(String(year)).font(Typo.fixedDisplay(150)).foregroundStyle(.white.opacity(0.12))   // design-ok: a drawing, fixed size
-                    .fixedSize().offset(x: 60).accessibilityHidden(true)
-            }
-            .background {
-                Rectangle().fill(Ember.emberLo)
-            }
-            .clipped()
+            .background(Ember.emberLo)
             .sameInBothModes()
         }
         .buttonStyle(.pressable)
@@ -183,50 +172,43 @@ struct HotTakesBand: View {
     }
 }
 
-/// Critic type: a poster with the word hot, then five capsule bars by verdict.
+/// What kind of critic you are: one sentence, the count behind it, then your verdicts ripening left to right.
 struct EmberCritic: View {
     let d: PassportData
     var filter: Experience? = nil
     @State private var grown = false
+    private static let tall: CGFloat = 140
     var body: some View {
         let top = d.topRating
-        let maxC = max(1, d.critic.max() ?? 1)
-        let word = Text(top.word.lowercased())
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Critic type").kicker()
-                (top == .obsessed ? Text("You're an \(word) kind of person.") : Text("You're a \(word) kind of person."))
-                    .typo(.title).foregroundStyle(Ember.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+        let maxC = max(1, d.critic.max() ?? 1), total = d.critic.reduce(0, +)
+        let word = top.word.lowercased()
+        VStack(alignment: .leading, spacing: 0) {
+            Text(top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
+                .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text("\(d.critic[top.rawValue - 1]) of your \(total) verdicts were \(top.word).")
+                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             HStack(alignment: .bottom, spacing: 12) {
                 ForEach(Rating.allCases) { r in
                     let c = d.critic[r.rawValue - 1]
                     VStack(spacing: 8) {
-                        Text("\(c)").typo(.group).foregroundStyle(r == top ? Ember.ink : Ember.ink2).monospacedDigit()
-                        VerdictBar(rating: r).opacity(c == 0 ? 0.4 : 1)
-                            .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 110 + 14 : 14)
-                            .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
-                        Text(r.short).scaledFont(13, r == top ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(r == top ? Ember.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
+                        Text("\(c)").typo(.section).foregroundStyle(c == 0 ? Ember.ink2 : Ember.ink).monospacedDigit()
+                        VerdictBar(rating: r, empty: c == 0)
+                            .frame(height: c == 0 || !grown ? 4 : max(16, CGFloat(c) / CGFloat(maxC) * Self.tall))
+                            .animation(Weight.settle.delay(0.1 + Double(r.rawValue) * 0.05), value: grown)
+                        Text(r.short).scaledFont(13, r == top ? .semibold : .regular, cap: 1.25)
+                            .foregroundStyle(r == top ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
+            .padding(.top, 24).padding(.bottom, 16)
             // One element for the chart: each verdict and how many.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Your verdicts")
             .accessibilityValue(Rating.allCases.map { "\($0.word), \(d.critic[$0.rawValue - 1])" }.joined(separator: "; "))
-            HStack(alignment: .firstTextBaseline) {
-                Text(d.criticLine).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                ZoomLink(value: Route.verdicts(filter)) {
-                    HStack(spacing: 4) { Text("Verdicts"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
-                }
-                .buttonStyle(.textLink)
-            }
+            Hairline()
+            ZoomLink(value: Route.verdicts(filter)) { PlainRowLabel(title: String(localized: "See all your verdicts")) }.buttonStyle(.row)
         }
         .onAppear { grown = true }
     }
@@ -235,7 +217,8 @@ struct EmberCritic: View {
 /// A verdict's bar, flat, in the verdict's own colour: the same one its mark and the Verdicts page use.
 struct VerdictBar: View {
     let rating: Rating
-    var body: some View { Capsule().fill(rating.color) }
+    var empty = false
+    var body: some View { RoundedRectangle(cornerRadius: empty ? 2 : 10, style: .continuous).fill(empty ? Ember.line : rating.color) }
 }
 
 /// Peak hunger: a poster line, then seven orbs, sized by visits. The busiest day is solid, the rest step back.
@@ -250,7 +233,7 @@ struct EmberHunger: View {
         let total = d.days.reduce(0, +)
         let dayName = Calendar.current.standaloneWeekdaySymbols[(peak + 1) % 7]
         VStack(alignment: .leading, spacing: 16) {
-            Poster(kicker: d.hungerTitle, line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".")
+            Poster(line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".")
             HStack(alignment: .center, spacing: 0) {
                 ForEach(Array(order.enumerated()), id: \.element) { n, i in
                     let share = Double(d.days[i]) / Double(maxD)
@@ -296,7 +279,7 @@ struct EmberCrave: View {
     var body: some View {
         let groups = d.orders.filter { (filter == nil || $0.kind == filter) && !$0.dishes.isEmpty }
         VStack(alignment: .leading, spacing: 4) {
-            Text("What you order").kicker().padding(.bottom, 8)
+            EmberTitle(title: String(localized: "What you order")).padding(.bottom, 8)
             ForEach(Array(groups.enumerated()), id: \.element.kind) { i, g in
                 if i > 0 { Hairline() }
                 let x = g.dishes[0]
@@ -304,9 +287,9 @@ struct EmberCrave: View {
                     HStack(alignment: .center, spacing: 16) {
                         Text(label(g.kind)).scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).frame(width: 46, alignment: .leading)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(x.name).typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                            FullName(x.name, step: .section).foregroundStyle(Ember.ink)
                             if !x.topPlace.isEmpty {
-                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(3)
+                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         Spacer(minLength: 8)
@@ -337,8 +320,7 @@ struct EmberCities: View {
         // started never shows as a lone sliver.
         let most = max(1, rows.map(\.row.spots).max() ?? 1)
         VStack(alignment: .leading, spacing: 16) {
-            Poster(kicker: String(localized: "Your world"),
-                   line: [String(localized: "\(rows.count) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
+            Poster(line: [String(localized: "\(rows.count) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
             WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
@@ -415,8 +397,7 @@ struct EmberAreas: View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            Poster(kicker: filter == .coffee ? String(localized: "Cafés, by area") : filter == .bar ? String(localized: "Areas you've drunk in") : String(localized: "Areas you've explored"),
-                   line: String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home."))
+            Poster(line: String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home."))
             FlowLayout(spacing: 8) {
                 ForEach(Array(ranked.prefix(18).enumerated()), id: \.element.stamp.id) { i, a in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: a.stamp.area, areaCity: a.stamp.city))) {
@@ -429,7 +410,7 @@ struct EmberAreas: View {
                         .padding(.horizontal, 16).frame(minHeight: 34)
                         .background {
                             if i == 0 { EmberFill(shape: Capsule()) }
-                            else { GlassFill(shape: Capsule(), shadow: false) }
+                            else { Capsule().fill(Ember.wash) }
                         }
                     }
                     .buttonStyle(.pressable)
@@ -461,7 +442,7 @@ struct EmberBests: View {
     var body: some View {
         let cells = Array(d.bests.prefix(4))
         VStack(alignment: .leading, spacing: 16) {
-            Text("Personal bests").kicker().accessibilityAddTraits(.isHeader)
+            EmberTitle(title: String(localized: "Personal bests"))
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(0..<((cells.count + 1) / 2), id: \.self) { row in
                     if row > 0 { Hairline().gridCellColumns(2) }
@@ -472,8 +453,8 @@ struct EmberBests: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                                     // One size for all four, small enough for a two-word name; a longer one takes a second line.
-                                    Text(cells[i].1).typo(.group).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.85)
-                                    Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
+                                    FullName(cells[i].1, step: .group).foregroundStyle(Ember.ink)
+                                    Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityElement(children: .combine)
@@ -496,7 +477,7 @@ struct EmberCrew: View {
     let d: PassportData
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(d.crewTitle).kicker().accessibilityAddTraits(.isHeader)
+            EmberTitle(title: d.crewTitle)
             HStack(spacing: 16) {
                 Group {
                     if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 52) }
@@ -507,7 +488,7 @@ struct EmberCrew: View {
                 .padding(8)
                 .overlay(Circle().strokeBorder(Ember.yes, lineWidth: 2.5))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(d.crewName).typo(.large).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                    FullName(d.crewName, step: .title).foregroundStyle(Ember.ink)
                     Text(d.crewDetail).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
                 }
             }

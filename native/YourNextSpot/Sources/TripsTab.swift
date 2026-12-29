@@ -211,7 +211,7 @@ extension BuiltTrip {
     func words(_ shows: (TripDayPlan) -> Bool) -> String {
         var out = ["\(title), \(dates)"]
         for d in days where shows(d) && !d.meals.isEmpty {
-            out.append(([d.day.full] + d.meals.map { m in
+            out.append(([d.day.heading] + d.meals.map { m in
                 switch m.what { case .spot(let s): "\(TripWords.slot(m.slot, s.kind)): \(s.name)"; case .booked(_, let n, _): "\(TripWords.slot(m.slot, nil)): \(n)" }
             }).joined(separator: "\n"))
         }
@@ -311,7 +311,7 @@ private struct NextTripCard: View {
     @StateObject private var scene = TripSceneModel()
     private var when: String {
         let n = TripDay(.now, .current).days(to: trip.first)
-        return n < 0 ? String(localized: "You're there now") : n == 0 ? String(localized: "It starts today") : n == 1 ? String(localized: "It starts tomorrow") : String(localized: "\(n) days to go")
+        return n < 0 ? String(localized: "You're there now") : n == 0 ? String(localized: "It starts today") : n == 1 ? String(localized: "It starts tomorrow") : String(localized: "\(n) days to go").lineStart
     }
     var body: some View {
         NavigationLink(value: Route.built(trip.id)) {

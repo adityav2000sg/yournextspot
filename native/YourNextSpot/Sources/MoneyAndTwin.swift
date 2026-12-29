@@ -448,11 +448,14 @@ final class TasteTwins: ObservableObject {
     static let shared = TasteTwins()
     @Published private(set) var twin: TasteTwin.Twin?
     private var loaded = Date.distantPast
+    /// Sign-out: your twin is one of your friends, not the next person's.
+    func reset() { twin = nil; loaded = .distantPast }
     /// Quietly nothing when the server doesn't have it yet, you're offline, or no friend has three spots in common.
     func load(force: Bool = false) async {
         guard !AppConfig.demo, force || Date.now.timeIntervalSince(loaded) > 600 else { return }
         loaded = .now
-        if let r: TasteTwin = try? await API.call("GET", "/me/taste-twin") { twin = r.twin.flatMap { $0.shared >= 3 ? $0 : nil } }
+        let who = Store.shared.owner
+        if let r: TasteTwin = try? await API.call("GET", "/me/taste-twin"), Store.shared.owner == who { twin = r.twin.flatMap { $0.shared >= 3 ? $0 : nil } }
     }
 }
 

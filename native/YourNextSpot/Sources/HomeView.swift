@@ -809,7 +809,7 @@ struct FullMapView: View {
         }
         // Apple's own map, light by day and dark at night, the same as Home's, and a globe once you're far enough out. Up close, its food and drink spots show
         // too, and tapping one brings up its card.
-        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: MapSpots.points(level, filter, drawn: street.drawn)))
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: MapSpots.points(level, filter)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)

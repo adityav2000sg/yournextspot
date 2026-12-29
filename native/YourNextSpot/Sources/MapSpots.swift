@@ -15,10 +15,8 @@ enum MapSpots {
     /// cafés' names off it (seven of them on one square in Naples).
     /// Right up close there's room for everything, so nothing Apple has is held back: a café it files as a shop, a hotel
     /// or nothing at all shows as well. Only what is never somewhere to eat or drink stays out.
-    /// `drawn`: Chili's own pins stand for the food and drink here, so Apple's would show each place twice.
-    static func points(_ level: Level, _ kind: Experience?, drawn: Bool = false) -> PointOfInterestCategories {
-        if drawn { return level == .closest && kind == nil ? .excluding(PlaceSearch.neverFood + food) : .excludingAll }
-        return switch level {
+    static func points(_ level: Level, _ kind: Experience?) -> PointOfInterestCategories {
+        switch level {
         case .far: .excludingAll
         case .close: shown(kind)
         case .closest: kind == nil ? .excluding(PlaceSearch.neverFood) : shown(kind)
@@ -31,7 +29,6 @@ enum MapSpots {
         (33.0...38.6).contains(c.latitude) && (124.5...131.0).contains(c.longitude) && !(c.latitude < 34.8 && c.longitude > 129.1)
     }
 
-    private static let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife, .foodMarket]
     /// Food markets too: Apple files some cafés there.
     static func shown(_ kind: Experience?) -> PointOfInterestCategories {
         switch kind {
@@ -90,22 +87,34 @@ final class StreetPins: ObservableObject {
     }
 
     @Published private var places: [Place] = []
-    /// Chili's pins are up, close in: Apple's own can step aside.
-    @Published private(set) var drawn = false
-    /// Where the word searches have been: a small move needn't ask again.
-    private static var asked: [(at: CLLocation, radius: Double)] = []
     private var region = MKCoordinateRegion()
     private var task: Task<Void, Never>?
+    /// The last answer, kept: the maps ask on every redraw.
+    private var kept: (key: Int, marks: [Mark])?
 
-    /// The map in squares of about 440 m, each asked for once: Apple's answer is cut short, so one wide question leaves
-    /// whole streets out.
-    private static var squares: [String: [Place]] = [:]
-    /// What the word searches added, by the square it's in.
-    private static var extras: [String: [Place]] = [:]
-    private static func square(_ p: Place) -> String { "\(Int((p.lat / high).rounded(.down))),\(Int((p.lng / wide).rounded(.down)))" }
+    /// A piece of the map, about 440 m across at the first size and half that at each one after. Apple's answer is cut
+    /// short at about 50 places, so a piece that comes back full is asked again in quarters (Shibuya: 47, then 619).
+    private struct Piece: Hashable {
+        let size: Int, y: Int, x: Int
+        var high: Double { 0.004 / Double(1 << size) }
+        var wide: Double { 0.005 / Double(1 << size) }
+        var centre: CLLocationCoordinate2D { .init(latitude: (Double(y) + 0.5) * high, longitude: (Double(x) + 0.5) * wide) }
+        /// To its corners, and a little over.
+        var radius: Double { 360 / Double(1 << size) }
+        var quarters: [Piece] { [0, 1].flatMap { a in [0, 1].map { b in Piece(size: size + 1, y: y * 2 + a, x: x * 2 + b) } } }
+        static func holding(_ p: Place) -> Piece { Piece(size: 0, y: Int((p.lat / 0.004).rounded(.down)), x: Int((p.lng / 0.005).rounded(.down))) }
+        func touches(_ r: MKCoordinateRegion) -> Bool {
+            abs(centre.latitude - r.center.latitude) < (high + r.span.latitudeDelta) / 2 && abs(centre.longitude - r.center.longitude) < (wide + r.span.longitudeDelta) / 2
+        }
+    }
+    private static var pieces: [Piece: (places: [Place], full: Bool)] = [:]
+    /// What the word searches added, by the piece it's in, and where they've been: a small move needn't ask again.
+    private static var extras: [Piece: [Place]] = [:]
+    private static var asked: [(at: CLLocation, radius: Double)] = []
     /// Grocers and corner shops: they wait until you're right up close, so they never take a café's room.
     private static var grocers: Set<String> = []
-    private static let high = 0.004, wide = 0.005
+    /// Which came first, the doubtful ones after the rest: pins keep their places while more arrive and while you pan.
+    private static var turns: [String: Int] = [:]
 
     /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
     /// screen; right up close, all of them, with places in one building set side by side so each can be tapped, clear
@@ -113,6 +122,14 @@ final class StreetPins: ObservableObject {
     func marks(beside mine: [Place], pins: [CLLocationCoordinate2D], _ kind: Experience? = nil) -> [Mark] {
         let span = region.span
         guard !places.isEmpty, span.latitudeDelta > 0, span.longitudeDelta > 0 else { return [] }
+        var h = Hasher()
+        for v in [region.center.latitude, region.center.longitude, span.latitudeDelta, span.longitudeDelta] { h.combine(v) }
+        for p in places { h.combine(p.id) }
+        for p in mine { h.combine(p.id) }
+        for p in pins { h.combine(p.latitude); h.combine(p.longitude) }
+        h.combine(kind)
+        let key = h.finalize()
+        if let kept, kept.key == key { return kept.marks }
         // Degrees to a point of screen, by the map's width: a card opening at the foot changes only its height.
         let narrow = Self.narrow(region), point = Self.point(region)
         let close = point < 0.0000038
@@ -122,10 +139,20 @@ final class StreetPins: ObservableObject {
         }
         // Where a pin already is, counted in pins from the middle.
         func at(_ p: CLLocationCoordinate2D) -> CGPoint { CGPoint(x: (p.longitude - region.center.longitude) / across, y: (p.latitude - region.center.latitude) / cell) }
-        let yours = pins.filter(near).map(at)
-        var drawn: [CGPoint] = [], out: [Mark] = []
+        // By the square they're in, so a crowded mall is still quick to lay out.
+        struct Square: Hashable { let x: Int, y: Int }
+        func square(_ c: CGPoint) -> Square { Square(x: Int((c.x / 1.3).rounded(.down)), y: Int((c.y / 1.3).rounded(.down))) }
+        var taken: [Square: [(at: CGPoint, room: Double)]] = [:]
+        for c in pins.filter(near).map(at) { taken[square(c), default: []].append((c, close ? 1.25 : 0.7)) }
+        var out: [Mark] = []
         func free(_ c: CGPoint) -> Bool {
-            !drawn.contains { hypot($0.x - c.x, $0.y - c.y) < 0.95 } && !yours.contains { hypot($0.x - c.x, $0.y - c.y) < (close ? 1.25 : 0.7) }
+            let s = square(c)
+            for x in (s.x - 1)...(s.x + 1) {
+                for y in (s.y - 1)...(s.y + 1) {
+                    for t in taken[Square(x: x, y: y)] ?? [] where hypot(t.at.x - c.x, t.at.y - c.y) < t.room { return false }
+                }
+            }
+            return true
         }
         for p in places where (kind == nil || p.experience == kind) && near(p.coordinate) && (close || !Self.grocers.contains(p.id)) {
             let same = mine.contains { m in
@@ -137,7 +164,7 @@ final class StreetPins: ObservableObject {
             if spot == nil {
                 guard close else { continue }
                 // The nearest free place around it.
-                rings: for ring in 1...5 {
+                rings: for ring in 1...16 {
                     for step in 0..<(8 * ring) {
                         let turn = Double(step) * .pi / Double(4 * ring), away = Double(ring) * 0.7
                         let t = CGPoint(x: c.x + cos(turn) * away, y: c.y + sin(turn) * away)
@@ -146,9 +173,10 @@ final class StreetPins: ObservableObject {
                 }
             }
             let to = spot ?? c
-            drawn.append(to)
+            taken[square(to), default: []].append((to, 0.95))
             out.append(Mark(place: p, at: to == c ? p.coordinate : .init(latitude: region.center.latitude + to.y * cell, longitude: region.center.longitude + to.x * across)))
         }
+        kept = (key, out)
         return out
     }
 
@@ -170,81 +198,90 @@ final class StreetPins: ObservableObject {
         // name. So the last of the zoom has Chili's pins in every city.
         guard Self.point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) else {
             if !places.isEmpty { places = [] }
-            if drawn { drawn = false }
             return
         }
         task = Task {
-            let squares = inSight(r)
-            show(squares)
+            show(r)
             try? await Task.sleep(for: .milliseconds(400))
-            // Nearest the middle first, a few at a time: Apple limits how often a phone can ask.
-            let missing = Array(squares.filter { Self.squares[$0.key] == nil }.prefix(16))
-            for start in stride(from: 0, to: missing.count, by: 4) {
-                guard !Task.isCancelled else { return }
-                await withTaskGroup(of: Void.self) { g in
-                    for q in missing[start..<min(start + 4, missing.count)] {
-                        g.addTask { @MainActor in
-                            let found = await PlaceSearch.listed(q.centre, radius: 330)
-                            if !found.isEmpty { Self.squares[q.key] = Self.kept(found) }
-                        }
-                    }
-                }
-                guard !Task.isCancelled else { return }
-                show(squares)
-            }
+            await fill(r, deep: false)
             // Up close, the word searches too: they know places the list leaves out.
             guard Self.point(r) < 0.000011, !Task.isCancelled else { return }
             let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
             let centre = CLLocation(latitude: r.center.latitude, longitude: r.center.longitude)
-            if Self.asked.contains(where: { $0.at.distance(from: centre) < radius / 3 && abs($0.radius - radius) < 60 }) { settle(); return }
-            let more = await PlaceSearch.around(r.center, radius: radius)
-            guard !Task.isCancelled else { return }
-            if !more.isEmpty { Self.asked.append((centre, radius)) }
-            // Kept by square, so they stay when you zoom back out.
-            for p in Self.kept(more) {
-                let key = Self.square(p)
-                if Self.extras[key, default: []].contains(where: { $0.id == p.id }) { continue }
-                Self.extras[key, default: []].append(p)
+            if !Self.asked.contains(where: { $0.at.distance(from: centre) < radius / 3 && abs($0.radius - radius) < 60 }) {
+                let more = await PlaceSearch.around(r.center, radius: radius)
+                guard !Task.isCancelled else { return }
+                if !more.isEmpty { Self.asked.append((centre, radius)) }
+                // Kept by piece, so they stay when you zoom back out.
+                for p in Self.sorted(more) {
+                    let piece = Piece.holding(p)
+                    if Self.extras[piece, default: []].contains(where: { $0.id == p.id }) { continue }
+                    Self.extras[piece, default: []].append(p)
+                }
+                show(r)
             }
-            show(squares)
-            settle()
+            // The last of the zoom: nothing left out.
+            if Self.point(r) < 0.0000038 { await fill(r, deep: true) }
         }
     }
 
-    private func settle() {
-        #if DEBUG
-        let hides = Launch.has("-pinsAlone")
-        #else
-        let hides = false
-        #endif
-        let on = hides && Self.point(region) < 0.000003 && !places.isEmpty
-        if drawn != on { drawn = on }
+    /// Asks for the pieces in view that haven't been, nearest the middle first and a few at a time: Apple limits how often a
+    /// phone can ask.
+    private func fill(_ r: MKCoordinateRegion, deep: Bool) async {
+        var refused = Set<Piece>(), left = deep ? 32 : 16
+        while left > 0, !Task.isCancelled {
+            let next = Array(inSight(r, deep: deep).filter { Self.pieces[$0] == nil && !refused.contains($0) }.prefix(min(4, left)))
+            guard !next.isEmpty else { return }
+            left -= next.count
+            await withTaskGroup(of: Void.self) { g in
+                for q in next {
+                    g.addTask { @MainActor in
+                        if let found = await PlaceSearch.listed(q.centre, radius: q.radius) {
+                            Self.pieces[q] = (Self.sorted(found.items), found.full)
+                        }
+                    }
+                }
+            }
+            guard !Task.isCancelled else { return }
+            for q in next where Self.pieces[q] == nil { refused.insert(q) }
+            // Turned away twice over: the next move of the map asks again.
+            if refused.count >= 4 { return }
+            show(r)
+        }
     }
 
-    private static func kept(_ items: [MKMapItem]) -> [Place] {
+    private static func sorted(_ items: [MKMapItem]) -> [Place] {
         items.map { i in
             let p = Place(item: i)
             if PlaceSearch.isGrocer(i) { grocers.insert(p.id) }
+            if turns[p.id] == nil { turns[p.id] = turns.count + (PlaceSearch.unsure(i) ? 1_000_000 : 0) }
             return p
         }
     }
 
-    private func show(_ squares: [(key: String, centre: CLLocationCoordinate2D)]) {
+    private func show(_ r: MKCoordinateRegion) {
+        let here = inSight(r, deep: true)
         var seen = Set<String>()
-        let all = (squares.flatMap { Self.squares[$0.key] ?? [] } + squares.flatMap { Self.extras[$0.key] ?? [] }).filter { seen.insert($0.id).inserted }
-        if all.map(\.id) != places.map(\.id) || all.isEmpty != places.isEmpty { places = all } else { objectWillChange.send() }
+        let all = (here.flatMap { Self.pieces[$0]?.places ?? [] } + here.flatMap { Self.extras[$0] ?? [] }).filter { seen.insert($0.id).inserted }
+            .sorted { Self.turns[$0.id, default: 0] < Self.turns[$1.id, default: 0] }
+        if all.map(\.id) != places.map(\.id) { places = all } else { objectWillChange.send() }
     }
 
-    private func inSight(_ r: MKCoordinateRegion) -> [(key: String, centre: CLLocationCoordinate2D)] {
+    /// The pieces that make up what's on screen, big ones first. `deep`: with the quarters of any that came back full.
+    private func inSight(_ r: MKCoordinateRegion, deep: Bool) -> [Piece] {
         func range(_ mid: Double, _ span: Double, _ size: Double) -> ClosedRange<Int> { Int(((mid - span / 2) / size).rounded(.down))...Int(((mid + span / 2) / size).rounded(.down)) }
-        var out: [(key: String, centre: CLLocationCoordinate2D)] = []
-        for y in range(r.center.latitude, r.span.latitudeDelta, Self.high) {
-            for x in range(r.center.longitude, r.span.longitudeDelta, Self.wide) {
-                out.append(("\(y),\(x)", .init(latitude: (Double(y) + 0.5) * Self.high, longitude: (Double(x) + 0.5) * Self.wide)))
-            }
+        func off(_ p: Piece) -> Double { abs(p.centre.latitude - r.center.latitude) + abs(p.centre.longitude - r.center.longitude) }
+        var now: [Piece] = [], out: [Piece] = []
+        for y in range(r.center.latitude, r.span.latitudeDelta, 0.004) {
+            for x in range(r.center.longitude, r.span.longitudeDelta, 0.005) { now.append(Piece(size: 0, y: y, x: x)) }
         }
-        func off(_ c: CLLocationCoordinate2D) -> Double { abs(c.latitude - r.center.latitude) + abs(c.longitude - r.center.longitude) }
-        return out.sorted { off($0.centre) < off($1.centre) }
+        while !now.isEmpty {
+            out += now.sorted { off($0) < off($1) }
+            guard deep else { break }
+            // Down to about 28 m across.
+            now = now.filter { $0.size < 4 && Self.pieces[$0]?.full == true }.flatMap(\.quarters).filter { $0.touches(r) }
+        }
+        return out
     }
 }
 

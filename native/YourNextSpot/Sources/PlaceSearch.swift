@@ -61,8 +61,9 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// Boss's rule: whatever Apple Maps offers, Chili shows. So a list never drops a place; grocers and things Apple
     /// can't say are food go to the end of it.
+    static func unsure(_ i: MKMapItem) -> Bool { isGrocer(i) || !eats(i) }
     static func unsureLast(_ items: [MKMapItem]) -> [MKMapItem] {
-        let doubtful = items.map { isGrocer($0) || !eats($0) }
+        let doubtful = items.map(unsure)
         return zip(items, doubtful).filter { !$0.1 }.map(\.0) + zip(items, doubtful).filter { $0.1 }.map(\.0)
     }
 
@@ -433,15 +434,20 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     private static var asked: [String: (at: Date, items: [MKMapItem])] = [:]
 
     /// Apple turns a phone away when it asks too often. That isn't "nothing there": wait a moment and ask again.
-    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] {
+    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] { await answer(search) ?? [] }
+
+    /// Nil when Apple gave no answer, which isn't the same as nothing being there.
+    private static func answer(_ search: () -> MKLocalSearch) async -> [MKMapItem]? {
         for wait in [1.5, 4, 0] {
             do { return try await search().start().mapItems } catch {
-                guard (error as? MKError)?.code == .loadingThrottled, wait > 0, !Task.isCancelled else { return [] }
+                let code = (error as? MKError)?.code
+                if code == .placemarkNotFound { return [] }
+                guard code == .loadingThrottled, wait > 0, !Task.isCancelled else { return nil }
                 try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled else { return [] }
+                guard !Task.isCancelled else { return nil }
             }
         }
-        return []
+        return nil
     }
 
     /// Food and drink spots right around a point (a photo's location, a calendar booking).
@@ -487,10 +493,12 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     /// One question to Apple: what's listed around here. The sure ones first. Fast, but cut short in busy places: `around` asks more.
-    static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+    static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> (items: [MKMapItem], full: Bool)? {
         let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
         r.pointOfInterestFilter = nearFilter
-        return unsureLast(merged(await ask { MKLocalSearch(request: r) }))
+        guard let found = await answer({ MKLocalSearch(request: r) }) else { return nil }
+        // About 50 is all it gives, however many there are.
+        return (unsureLast(merged(found)), found.count >= 45)
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.

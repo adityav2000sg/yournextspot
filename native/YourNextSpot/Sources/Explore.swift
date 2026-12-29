@@ -1185,7 +1185,7 @@ struct ExploreView: View {
                 }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil, drawn: street.drawn)))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)

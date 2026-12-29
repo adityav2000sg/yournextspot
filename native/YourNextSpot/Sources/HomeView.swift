@@ -621,7 +621,9 @@ struct FullMapView: View {
     /// Zoomed in far enough for Apple's own spots to show, and the one you tapped.
     @State private var level = MapSpots.Level.far
     @StateObject private var street = StreetPins()
-    @State private var tapped: MapFeature?
+    @State private var tapped: MapSelection<MapPick>?
+    /// A finger held on a pin, and just after: its lift isn't a tap as well.
+    @State private var held = Date.distantPast
     @State private var searching = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
     var opening: MKCoordinateRegion? = nil
@@ -688,13 +690,20 @@ struct FullMapView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(isPresented: $searching) { SearchAddView() }
-        .onChange(of: tapped) { _, f in
-            guard let f else { return }
+        .onChange(of: tapped) { _, t in
+            guard let t else { return }
+            guard held.timeIntervalSinceNow < -0.4 else { tapped = nil; return }
+            if let pick = t.value {
+                tapped = nil   // so the same pin can be tapped again
+                act(pick)
+                return
+            }
+            guard let f = t.feature else { return }
             taps += 1
             rating = nil
             Task {
                 let p = await MapSpots.place(f, store: store)
-                if tapped == f { selected = p }
+                if tapped == t { selected = p }
             }
         }
         // Closing the card, or picking one of your own pins, lets go of Apple's.
@@ -755,23 +764,24 @@ struct FullMapView: View {
         let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
-        return Map(position: $position, selection: $tapped) {
+        return MapReader { proxy in
+          Map(position: $position, selection: $tapped) {
             UserAnnotation()
             ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
                 let p = mark.place
                 Annotation(p.name, coordinate: mark.at, anchor: .center) {
-                    Button { taps += 1; rating = nil; selected = p } label: { StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(p.name)
+                    StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1)
+                        .pinVoice(p.name) { act(.street(p)) }
                 }
+                .tag(MapSelection(MapPick.street(p)))
             }
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
-                    Button { taps += 1; withAnimation(.smooth(duration: 0.6)) { position = .region(b.region) } } label: { CountPin(count: b.places.count).tapTarget() }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(b.places.count) spots here. Zooms in.")
+                    CountPin(count: b.places.count).tapTarget()
+                        .pinVoice(String(localized: "\(b.places.count) spots here. Zooms in.")) { act(.zoom(b.region)) }
                 }
                 .annotationTitles(.hidden)
+                .tag(MapSelection(MapPick.zoom(b.region)))
             }
             ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
@@ -779,19 +789,21 @@ struct FullMapView: View {
                         Pin(experience: p.experience)
                             .scaleEffect(selected?.id == p.id ? 1.5 : 1)
                     }
-                    .onTapGesture { taps += 1; focus(p) }
-                    .pinHold(p) { rating = $0; selected = nil }
+                    .pinVoice(p.name) { act(.place(p)) }
+                    .accessibilityAction(named: Text("How was it?")) { rating = p; selected = nil }
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+                .tag(MapSelection(MapPick.place(p)))
             }
             ForEach(wants.filter { alone.contains($0.id) && !beenIDs.contains($0.id) }) { p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     Pin(experience: p.experience, hollow: true)
                         .scaleEffect(selected?.id == p.id ? 1.5 : 1)
-                        .onTapGesture { taps += 1; focus(p) }
-                        .pinHold(p) { rating = $0; selected = nil }
+                        .pinVoice(p.name) { act(.place(p)) }
+                        .accessibilityAction(named: Text("How was it?")) { rating = p; selected = nil }
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+                .tag(MapSelection(MapPick.place(p)))
             }
         }
         // Apple's own map, light by day and dark at night, the same as Home's, and a globe once you're far enough out. Up close, its food and drink spots show
@@ -807,6 +819,27 @@ struct FullMapView: View {
         .onMapCameraChange(frequency: .continuous) { named.moving($0.camera) }
         .mapControls { MapUserLocationButton(); MapCompass() }
         .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
+          .gesture(PinHold(ended: { if held == .distantFuture { held = .now } }) { finger in
+              // The nearest of your own pins under the finger.
+              func off(_ p: Place) -> CGFloat {
+                  proxy.convert(p.coordinate, to: .global).map { hypot($0.x - finger.x, $0.y - finger.y) } ?? .infinity
+              }
+              let mine = (placesVisited + wants).filter { alone.contains($0.id) }
+              guard let p = mine.min(by: { off($0) < off($1) }), off(p) < 26 else { return }
+              held = .distantFuture
+              rating = p; selected = nil
+          })
+        }
+    }
+
+    /// A pin was tapped, by a finger or by VoiceOver.
+    private func act(_ pick: MapPick) {
+        taps += 1
+        switch pick {
+        case .place(let p): rating = nil; focus(p)
+        case .street(let p): rating = nil; selected = p
+        case .zoom: if let r = pick.region { withAnimation(.smooth(duration: 0.6)) { position = .region(r) } }
+        }
     }
 
     /// Pull back until every city you've eaten in is on screen at once.

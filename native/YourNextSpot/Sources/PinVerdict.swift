@@ -2,15 +2,27 @@ import SwiftUI
 
 /// Press and hold a map pin: the five verdicts come up on a solid card at the foot of the map. Tap one to log it, with
 /// Undo. A tick as each verdict lights, a thump when it's logged.
-extension View {
-    func pinHold(_ place: Place, _ hold: @escaping (Place) -> Void) -> some View {
-        // Sequenced with a drag so MapKit hands the touch over once the hold is recognised (a bare long press
-        // inside an annotation never fired).
-        simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0))
-                // `.first(true)` arrives as the finger lands, so a plain tap used to ask for a verdict. Held is `.second`.
-                .onChanged { if case .second(true, nil) = $0 { hold(place) } }
-        )
+/// It listens on the whole map and says where the finger is, so a pin never keeps a pinch or a drag from the map.
+struct PinHold: UIGestureRecognizerRepresentable {
+    var ended: () -> Void
+    var hold: (CGPoint) -> Void
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let g = UILongPressGestureRecognizer()
+        g.minimumPressDuration = 0.35
+        g.cancelsTouchesInView = false
+        g.delegate = context.coordinator
+        return g
+    }
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+        switch g.state {
+        case .began: hold(context.converter.location(in: .global))
+        case .ended, .cancelled, .failed: ended()
+        default: break
+        }
+    }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 

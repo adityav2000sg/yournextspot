@@ -387,7 +387,7 @@ struct EmberHunger: View {
         let maxD = max(1, d.days.max() ?? 1)
         let total = d.days.reduce(0, +)
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".")
+            if d.peak != nil { Poster(line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".") }
             HStack(alignment: .center, spacing: 0) {
                 ForEach(Array(order.enumerated()), id: \.element) { n, i in
                     let share = Double(d.days[i]) / Double(maxD)

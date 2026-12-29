@@ -254,7 +254,10 @@ struct SDFace: View {
     var ring: Color? = nil
     var body: some View {
         let p = SDPlayer(id: name, name: name, swiped: false, offered: 0)
-        Monogram(initial: p.initial, hue: p.hue, size: size)
+        // A friend looks the way they do everywhere else: their photo, or their own colour.
+        Group {
+            if let f = Store.shared.friend(named: name) { Avatar(friend: f, size: size) } else { Monogram(initial: p.initial, hue: p.hue, size: size) }
+        }
             .overlay { if let ring { Circle().strokeBorder(ring, lineWidth: 3).padding(-4) } }
     }
 }
@@ -862,9 +865,6 @@ struct SDFinalsScreen: View {
             Text(waiting && i == 0 ? String(localized: "The top four") : name).typo(.title).accessibilityAddTraits(.isHeader)
             Text(waiting ? "Get ready…" : "Tap the one you want. Everyone's voting live.")
                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
-            if !waiting {
-                FirstUseHint("showdown", String(localized: "Pick the one you'd go back to.")).fixedSize().padding(.top, 4)
-            }
         }
         .frame(maxWidth: .infinity)
     }

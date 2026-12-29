@@ -94,9 +94,14 @@ enum Facts {
     // MARK: Your regular, and the one you're most obsessed with
 
     /// The place you keep going back to: the most visits, at least two, and not one you've since called Never again.
+    /// Between places you've been to as often, one you've since called Meh gives way to one you still like.
     static func regular(_ vs: [Visit]) -> (place: Place, visits: Int)? {
         let gone = Set(spots(vs).filter { $0.rating == .never }.map(\.key))
-        return most(vs.map { (Outlet.key($0.place), $0) }).first { !gone.contains($0.key) }.flatMap { $0.n > 1 ? ($0.last.place, $0.n) : nil }
+        let meh = Set(spots(vs).filter { $0.rating == .meh }.map(\.key))
+        let often = most(vs.map { (Outlet.key($0.place), $0) }).filter { !gone.contains($0.key) }
+        guard let top = often.first, top.n > 1 else { return nil }
+        let pick = often.first { $0.n == top.n && !meh.contains($0.key) } ?? top
+        return (pick.last.place, pick.n)
     }
     /// The place you've called Obsessed the most times.
     static func obsession(_ vs: [Visit]) -> (place: Place, times: Int)? {
@@ -108,22 +113,26 @@ enum Facts {
     struct Peak: Equatable {
         /// 0 is Monday.
         let weekday: Int
-        let moment: String
+        /// Nil when it's only the day that's a habit.
+        let moment: String?
         let visits: Int
-        /// "Friday dinner".
-        @MainActor var label: String { Facts.dayName(weekday) + " " + loc(moment).lowercased() }
+        /// "Friday dinner", or "Friday".
+        @MainActor var label: String { Facts.dayName(weekday) + (moment.map { " " + loc($0).lowercased() } ?? "") }
     }
-    /// The day and the moment you're out together the most: at least twice, or there's no habit to name.
+    /// The day and the moment you're out together the most: three times at least. Under that, the day alone if it has three.
+    /// Under that too, there's no habit to name.
     static func peak(_ vs: [Visit]) -> Peak? {
         struct Slot: Hashable { let day: Int; let moment: String }
-        return most(vs.compactMap { v in moment(v).map { (Slot(day: v.weekday, moment: $0), v) } }).first
-            .flatMap { $0.n > 1 ? Peak(weekday: $0.key.day, moment: $0.key.moment, visits: $0.n) : nil }
+        if let s = most(vs.compactMap { v in moment(v).map { (Slot(day: v.weekday, moment: $0), v) } }).first, s.n > 2 {
+            return Peak(weekday: s.key.day, moment: s.key.moment, visits: s.n)
+        }
+        return most(vs.map { ($0.weekday, $0) }).first.flatMap { $0.n > 2 ? Peak(weekday: $0.key, moment: nil, visits: $0.n) : nil }
     }
     /// "You're a dinner person": only when that's the moment you're out the most, at a third of your visits or more, and
     /// it's the moment of your peak too, so the two can't name different times.
     static func person(_ vs: [Visit]) -> (moment: String, share: Int)? {
         guard let p = peak(vs), let top = most(vs.compactMap { v in moment(v).map { ($0, v) } }).first,
-              top.key == p.moment, top.n * 3 >= vs.count else { return nil }
+              p.moment == nil || top.key == p.moment, top.n * 3 >= vs.count else { return nil }
         return (top.key, Int((Double(top.n) / Double(vs.count) * 100).rounded()))
     }
     private static func moment(_ v: Visit) -> String? {
@@ -342,7 +351,7 @@ extension Facts {
                 "open: " + overall(open, after: whole).prefix(3).map(\.place.name).joined(separator: ", "),
                 "regular: \(regular(vs)?.place.name ?? "") \(regular(vs)?.visits ?? 0)",
                 "obsession: \(obsession(vs)?.place.name ?? "") \(obsession(vs)?.times ?? 0)",
-                "peak: \(peak(vs).map { "\($0.weekday) \($0.moment) \($0.visits)" } ?? "none")",
+                "peak: \(peak(vs).map { "\($0.weekday) \($0.moment ?? "any") \($0.visits)" } ?? "none")",
                 "person: \(person(vs).map { "\($0.moment) \($0.share)" } ?? "none")",
                 "month: \(busiestMonth(vs).map { "\($0.month.year)-\($0.month.month) \($0.visits)" } ?? "none")",
                 "new: \(newestMonth(vs).map { "\($0.month.year)-\($0.month.month) \($0.spots)" } ?? "none")",
@@ -358,7 +367,7 @@ extension Facts {
             "overall: Secret Bar 1 obsessed, Kiln - Borough 2 obsessed, Septime 1 obsessed, Monmouth 1 goBack, Brat 2 solid, Den 1 solid, Roadside Grill 1 meh",
             "2026: Secret Bar, Kiln - Borough, Monmouth, Brat, Den",
             "open: Kiln - Borough, Septime, Monmouth",
-            "regular: Brat 2", "obsession: Secret Bar 1", "peak: 6 Lunch 2", "person: Lunch 33",
+            "regular: Brat 2", "obsession: Secret Bar 1", "peak: none", "person: none",
             "month: 2026-5 2", "new: 2026-3 1".replacingOccurrences(of: "2026-3 1", with: "2026-12 1"),
             "mix: 6 1 2 = 67 11 22", "cities: London, Paris",
             "areas: Soho 2, Borough 2, Shoreditch 2, Chinatown, London 1, Chinatown, Paris 1", "cuisines: Basque 2, Thai 2, French 1",
@@ -388,6 +397,16 @@ extension Facts {
         if overall([before], after: whole).first?.rating != .obsessed { failed.insert("2025 keeps what 2025 said") }
         if overall([june], after: whole).first?.rating != .never { failed.insert("2026 keeps what 2026 said") }
         if regular([march, june]) != nil { failed.insert("Never again isn't your regular") }
+        // Two spots with two visits each: the one you've gone off gives way, though you were there last.
+        let liked = p("Liked"), off = p("Gone off")
+        let tie = [v(liked, "2026-01-01", "Dinner", .solid), v(liked, "2026-01-02", "Dinner", .goBack), v(off, "2026-02-01", "Dinner", .obsessed), v(off, "2026-02-02", "Dinner", .meh)]
+        if regular(tie)?.place.name != "Liked" { failed.insert("a tie goes to the one you still like") }
+        if regular(tie + [v(off, "2026-02-03", "Dinner", .meh)])?.place.name != "Gone off" { failed.insert("more visits still win") }
+        // Fridays: two dinners name nothing, a third visit at lunch names the day, a third dinner names both.
+        let fri = [v(liked, "2026-05-01", "Dinner", .solid), v(liked, "2026-05-08", "Dinner", .solid)]
+        if peak(fri) != nil { failed.insert("two dinners aren't a habit") }
+        if peak(fri + [v(liked, "2026-05-15", "Lunch", .solid)]) != Peak(weekday: 4, moment: nil, visits: 3) { failed.insert("three Fridays name the day") }
+        if peak(fri + [v(liked, "2026-05-15", "Dinner", .solid)]) != Peak(weekday: 4, moment: "Dinner", visits: 3) { failed.insert("three Friday dinners name both") }
         if obsession([march, june])?.times != 1 { failed.insert("a visit keeps its own verdict") }
         if cities(all).contains(saved.cityKey) { failed.insert("a saved city counted") }
         for ns in [[1, 1, 1], [6, 4, 3], [0, 0, 0], [1, 0, 0], [2, 1, 4]] {

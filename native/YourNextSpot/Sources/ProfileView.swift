@@ -629,8 +629,9 @@ struct AboutPage: View {
                 // and the "good to know" details come from it.
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City counts, opening hours and spot details © OpenStreetMap contributors.")
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading)
                 }
-                .font(Typo.caption).foregroundStyle(Ember.ink2)
+                .buttonStyle(.plain)   // small print, not a row
             }
         }
     }

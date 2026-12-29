@@ -1092,7 +1092,7 @@ struct LogVisitView: View {
 
     private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
         VStack(spacing: 8) {
-            avatar
+            avatar.pickedFace(on)
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {
@@ -1104,7 +1104,7 @@ struct LogVisitView: View {
                     }
                 }
             Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
-                .foregroundStyle(Theme.ink).lineLimit(1)
+                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1)
         }
         .frame(width: 62)
     }

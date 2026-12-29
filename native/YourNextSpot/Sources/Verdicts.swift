@@ -98,10 +98,16 @@ struct VerdictsView: View {
                     BarMark(x: .value("Verdict", r.short), y: .value("Visits", counts[r.rawValue - 1]))
                         .foregroundStyle(focus == nil || focus == r ? r.color : r.color.opacity(0.25))
                         .cornerRadius(8)
+                        .annotation(position: .top, spacing: 8) {
+                            let c = counts[r.rawValue - 1]
+                            Text("\(c)").typo(.section).foregroundStyle(c == 0 ? Ember.ink2 : Ember.ink).monospacedDigit()
+                        }
                 }
             }
             .chartXScale(domain: Rating.allCases.map(\.short))
-            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
+            // The number over each bar says it: no scale, no lines.
+            .chartYAxis(.hidden)
+            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.system(.footnote)).foregroundStyle(Ember.ink2) } }
             .frame(height: 220)
             .chartOverlay { proxy in
                 GeometryReader { g in
@@ -133,7 +139,7 @@ struct VerdictsView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Rating.allCases.map { "\($0.word): \(counts[$0.rawValue - 1])" }.joined(separator: ", "))
 
-            Text(focus == nil ? "Press and hold to scrub. Tap a bar to keep it." : locked != nil && scrubbed == nil ? "Tap the bar again to see everything." : " ")
+            Text(focus == nil ? "Hold and slide along the bars, or tap one to keep it." : locked != nil && scrubbed == nil ? "Tap the bar again to see everything." : " ")
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
         }
         .padding(.top, 4)
@@ -263,11 +269,11 @@ struct VerdictsView: View {
                 .chartYScale(domain: 1...5)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: [1, 3, 5]) { v in
-                        AxisGridLine()
                         AxisValueLabel { if let i = v.as(Int.self), let r = Rating(rawValue: i) { Text(r.short) } }
                     }
                 }
-                .chartXAxis { AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
+                // Every month with a point has its name under it: its first letter once there are too many to fit.
+                .chartXAxis { AxisMarks(values: points.map(\.0)) { _ in AxisValueLabel(format: .dateTime.month(points.count > 6 ? .narrow : .abbreviated), centered: true) } }
                 .frame(height: 160)
                 if let first = points.first, let last = points.last {
                     let delta = last.1 - first.1

@@ -92,6 +92,8 @@ targets:
               public.mime-type: [application/x-chili-backup]
         NSSupportsGroupActivities: true
         UIBackgroundModes: [fetch]
+        # 120 frames a second where the screen has it (Ask's living shape). Everything else is unchanged.
+        CADisableMinimumFrameDurationOnPhone: true
         BGTaskSchedulerPermittedIdentifiers: [com.adityavaidya.chili.refresh]
         NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp, _chili-clink._tcp, _chili-clink._udp]
         UILaunchScreen:

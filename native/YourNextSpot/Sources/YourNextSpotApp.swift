@@ -132,6 +132,10 @@ struct RootView: View {
     var body: some View {
         if Launch.has("-logos") {
             LogoBoardView()
+        } else if Launch.has("-askShape") {
+            #if DEBUG && !APPCLIP
+            AskShapeLab()
+            #endif
         } else {
             // Home comes in whole underneath and only the setup fades, off the top. Fading Home in as well left a moment
             // where it showed but took no taps.

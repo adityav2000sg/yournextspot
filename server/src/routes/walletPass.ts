@@ -214,7 +214,7 @@ walletPassRouter.get("/pass-sample/:key", async (req, res) => {
   }, c.bg, artFiles(key, "cards-2"));
 });
 
-walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
+walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) => {
   if (!env.passCertP12) return res.status(503).json({ error: "The Chili card isn't switched on yet." });
   const user = await prisma.user.findUnique({ where: { id: me(req).userId } });
   if (!user) return res.status(401).json({ error: "Account not found." });
@@ -240,8 +240,8 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
   const cityCount = Math.max(cities, spots ? 1 : 0);
-  // ?card=2 is the one Chili card (from app 1.3.6): four things only, and First Edition for the people who have it.
-  const v2 = req.query.card === "2";
+  // /me/pass/2 is the one Chili card (from app 1.3.6): four things only, and First Edition for the people who have it.
+  const v2 = req.path.endsWith("/2");
   const edition = v2 ? editionNumber(user) : null;
   const finish = edition ? "first" : finishFor(user, a.key);
   const colour = v2 ? CARD_2[finish] ?? CARD_2.loyalist : colourFor(finish);

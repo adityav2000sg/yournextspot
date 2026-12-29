@@ -184,22 +184,21 @@ final class AskUITests: XCTestCase {
     /// reading, and once a day whatever else is let through.
     func testAnOfferAfterAUsefulAnswer() {
         diary(); open(["-ask.offered", "0"]); sleep(3)
-        ask("That tiramisu I had"); found(); sleep(6); XCTAssertFalse(has(Self.offer), "It came up over the answer")
-        visitAndBack(); XCTAssertTrue(has(Self.offer), "Nothing came up"); shot("a42 after a useful answer")
+        ask("That tiramisu I had"); found(); sleep(6); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "It came up over the answer")
+        visitAndBack(); XCTAssertTrue(id("pro.buy").waitForExistence(timeout: 3), "Nothing came up"); shot("a42 after a useful answer")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); XCTAssertTrue(id("ask.action").isHittable, "The answer is gone")
-        app.terminate(); open(["-keepOffered"]); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "Another one the same day")
+        app.terminate(); open(["-keepOffered"]); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "Another one the same day")
     }
     /// Not in the visit where they were told the free ones are gone.
     func testNoOfferAfterTheLimit() {
         diary(); open(["-picks", "2", "-ask.offered", "0"]); sleep(3)
         ask("That tiramisu I had"); found(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12))
-        ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "The limit and an offer in one visit")
+        ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "The limit and an offer in one visit")
     }
-    private static let offer = "Your log, map and friends are always free"
     /// The visit from the answer, closed, and back to the answer. Long enough there for the prices to come in.
     private func visitAndBack() {
         XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); id("ask.action").tap(); sleep(6)
-        for _ in 0..<3 where !(id("ask.field").exists && id("ask.field").isHittable) && !app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.offer)).firstMatch.exists {
+        for _ in 0..<3 where !(id("ask.field").exists && id("ask.field").isHittable) && !id("pro.buy").exists {
             let close = app.buttons["Close"].firstMatch, back = app.navigationBars.buttons.firstMatch
             if close.exists && close.isHittable { close.tap() } else if back.exists { back.tap() }
             sleep(2)

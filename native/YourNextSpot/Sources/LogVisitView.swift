@@ -58,6 +58,7 @@ struct LogVisitView: View {
     @State private var putIn: [BillSplitEditor.Person] = []
     /// Who the shared copy of an earlier visit that day has on it.
     @State private var sameDayPeople: [String] = []
+    @State private var sameDayBill: OutingBill?
     /// How a whole-table bill is split, and each person's % or amount as typed.
     @State private var splitMode: OutingBill.Mode = .even
     @State private var splitValues: [String: String] = [:]
@@ -902,6 +903,9 @@ struct LogVisitView: View {
                 Text(v.moment.isEmpty ? "What you've added here goes on your earlier visit. Its verdict stays."
                      : "What you've added here goes on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if let costs = twoBills(v) {
+                    Text(costs).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
                 let left = leftOut(v)
                 if !left.isEmpty {
                     Text("This bill leaves out \(Outing.list(left)). You can change the split on the visit.")
@@ -910,7 +914,7 @@ struct LogVisitView: View {
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             // Who's on it may not be on this phone yet, right after signing in.
-            .task(id: v.id) { if let id = v.outingId, let o = await OutingStore.shared.get(id) { sameDayPeople = o.people.map(\.name) + o.guestNames } }
+            .task(id: v.id) { if let id = v.outingId, let o = await OutingStore.shared.get(id) { sameDayPeople = o.people.map(\.name) + o.guestNames; sameDayBill = o.bill } }
             PrimaryButton(title: saving ? String(localized: "Adding…") : String(localized: "Add to that visit")) { addToSameDay(v) }
                 .disabled(saving || splitProblem != nil)
             Button("Log separately") { separate = true; sameDay = nil; save() }
@@ -919,6 +923,22 @@ struct LogVisitView: View {
                 .disabled(saving || splitProblem != nil)
         }
         .transition(.opacity)
+    }
+
+    /// Something typed here and something on that visit already: a visit keeps one. Drinks after dinner took the place of the
+    /// dinner's bill, for everyone, without a word.
+    private func twoBills(_ v: Visit) -> String? {
+        let new = costAnswers()
+        guard let typed = (new["costTable"] ?? new["cost"]).flatMap(Money.parse) else { return nil }
+        let shared = v.outingId.flatMap { OutingStore.shared.byId[$0]?.bill } ?? sameDayBill ?? v.bill
+        guard let there = shared.map({ (symbol: $0.currency, value: $0.total) }) ?? (v.answers["costTable"] ?? v.answer("cost")).flatMap(Money.parse), there.value > 0 else { return nil }
+        let amount = Money.exact(there.symbol, there.value, country: v.place.country)
+        // As addToSameDay does: a bill for the table stays unless this one is for the table too.
+        if currentBill == nil, shared != nil || v.answers["costTable"] != nil {
+            return String(localized: "The \(amount) bill already on it stays. Log separately to keep both.")
+        }
+        if typed.symbol == there.symbol, Self.sameMoney(typed.value, there.value) { return nil }
+        return String(localized: "This replaces the \(amount) already on it. Log separately to keep both.")
     }
 
     /// People already on that visit who aren't in the bill on this form: their share isn't made up for them, it's said.

@@ -194,7 +194,7 @@ struct CurrencyPicker: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR…")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR")
             .navigationTitle("Paid in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }

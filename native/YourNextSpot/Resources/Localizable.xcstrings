@@ -37486,35 +37486,6 @@
         }
       }
     },
-    "Date night, laptop cafés…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cita romántica, cafés con portátil…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encontro a dois, cafés para trabalhar…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noite a dois, cafés para portátil…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Randka, kawiarnie na laptopa…"
-          }
-        }
-      }
-    },
     "Date night, sorted.": {
       "extractionState": "manual",
       "localizations": {
@@ -41839,35 +41810,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Flara"
-          }
-        }
-      }
-    },
-    "Flat white, iced latte, karak, a croissant…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, latte helado, karak, un cruasán…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, latte gelado, karak, um croissant…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, galão, latte gelado, um croissant…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, mrożona latte, karak, croissant…"
           }
         }
       }
@@ -54026,35 +53968,6 @@
         }
       }
     },
-    "Negroni, a pint, something alcohol-free…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, una pinta, algo sin alcohol…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, um chope, algo sem álcool…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, uma imperial, algo sem álcool…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, duże piwo, coś bez alkoholu…"
-          }
-        }
-      }
-    },
     "Neon Noir": {
       "extractionState": "manual",
       "localizations": {
@@ -64010,35 +63923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skieruj aparat na witrynę lub menu, żeby znaleźć miejsce i je zapisać"
-          }
-        }
-      }
-    },
-    "Pounds, yen, EUR…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libras, yenes, EUR…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Real, libra, EUR…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libras, ienes, EUR…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Funty, jeny, EUR…"
           }
         }
       }
@@ -97134,35 +97018,6 @@
         }
       }
     },
-    "Yours for good. It can't be changed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuyo para siempre. No se puede cambiar."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu para sempre. Não dá para mudar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Teu para sempre. Não pode ser alterado."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja na zawsze. Nie można jej zmienić."
-          }
-        }
-      }
-    },
     "You only pick once, so choose one you'll keep.": {
       "extractionState": "manual",
       "localizations": {
@@ -97188,35 +97043,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wybierasz tylko raz, więc weź taką, którą chcesz zachować."
-          }
-        }
-      }
-    },
-    "@%@ is yours for good. You can't change it later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "@%@ es tuyo para siempre. No podrás cambiarlo después."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "@%@ é seu para sempre. Não dá para mudar depois."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "@%@ é teu para sempre. Não o podes mudar depois."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "@%@ zostaje z tobą na zawsze. Później jej nie zmienisz."
           }
         }
       }
@@ -108423,6 +108249,354 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zobacz swoją w Paszporcie"
+          }
+        }
+      }
+    },
+    "Need a different one?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Necesitas otro?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precisa de outro?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precisas de outro?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potrzebujesz innej?"
+          }
+        }
+      }
+    },
+    "Why? (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Por qué? (opcional)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por quê? (opcional)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porquê? (opcional)"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dlaczego? (opcjonalnie)"
+          }
+        }
+      }
+    },
+    "Only Chili can change it. Tell us which one you'd like, and we'll say yes or no.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo Chili puede cambiarlo. Dinos cuál quieres y te diremos sí o no."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o Chili pode mudar. Diga qual você quer e respondemos sim ou não."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o Chili o pode mudar. Diz-nos qual queres e respondemos sim ou não."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko Chili może ją zmienić. Napisz, jaką chcesz, a odpowiemy tak lub nie."
+          }
+        }
+      }
+    },
+    "You asked for @%@. We'll get back to you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has pedido @%@. Te responderemos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você pediu @%@. Vamos responder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pediste @%@. Vamos responder-te."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prosisz o @%@. Damy ci znać."
+          }
+        }
+      }
+    },
+    "We couldn't change it to @%@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hemos podido cambiarlo a @%@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível mudar para @%@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível mudar para @%@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zmienić na @%@."
+          }
+        }
+      }
+    },
+    "Please say why in other words.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explica el motivo con otras palabras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explique o motivo com outras palavras."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explica o motivo por outras palavras."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podaj powód innymi słowami."
+          }
+        }
+      }
+    },
+    "Ask for a different username": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir otro nombre de usuario"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir outro nome de usuário"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir outro nome de utilizador"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poproś o inną nazwę użytkownika"
+          }
+        }
+      }
+    },
+    "@%@ is yours for good. After this, only Chili can change it, and you'd have to ask.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ es tuyo para siempre. Después solo Chili puede cambiarlo, y tendrías que pedirlo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ é seu para sempre. Depois disso, só o Chili pode mudar, e você teria que pedir."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ é teu para sempre. Depois disto, só o Chili o pode mudar, e terias de pedir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ zostaje z tobą na zawsze. Potem zmieni ją tylko Chili, na twoją prośbę."
+          }
+        }
+      }
+    },
+    "Flat white, iced latte, karak": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, latte helado, karak"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, latte gelado, karak"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, galão, latte gelado"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, mrożona latte, karak"
+          }
+        }
+      }
+    },
+    "Negroni, a pint, a soda": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, una caña, un refresco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, um chope, um refrigerante"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, uma imperial, um sumo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, piwo, coś bez alkoholu"
+          }
+        }
+      }
+    },
+    "Date night, laptop cafés": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cita romántica, cafés con portátil"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontro a dois, cafés para trabalhar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noite a dois, cafés para portátil"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Randka, kawiarnie na laptopa"
+          }
+        }
+      }
+    },
+    "Pounds, yen, EUR": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libras, yenes, EUR"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Real, libra, EUR"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libras, ienes, EUR"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funty, jeny, EUR"
           }
         }
       }

@@ -16,7 +16,10 @@ struct LogVisitView: View {
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
     @State private var result: LogResult?
-    @State private var rating: Rating = .goBack
+    /// Nil until you say. Nothing is ever saved with a verdict nobody gave.
+    @State private var rating: Rating?
+    /// Save tapped with no verdict yet: goes back up to the question.
+    @State private var asked = 0
     @State private var rank: Int? = nil
     /// You answered "Which one wins?" on this form: only then is the ranking worth a line afterwards.
     @State private var compared = false
@@ -93,7 +96,7 @@ struct LogVisitView: View {
     }
 
     private var fingerprint: String {
-        [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
+        [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
          String(costIsTable), String(tableSize), splitMode.rawValue, splitValues.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ","), kind?.rawValue ?? "", justMe == true ? "me" : ""].joined(separator: "\u{2}")
@@ -337,7 +340,7 @@ struct LogVisitView: View {
     private var isEdit: Bool { editing != nil }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     header.staggerIn(0)
@@ -346,13 +349,14 @@ struct LogVisitView: View {
                     } else {
                         field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
                     }
-                    scoreCard.staggerIn(2)
+                    scoreCard.staggerIn(2).id("verdict")
+                        .onChange(of: asked) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("verdict", anchor: .center) } }
                     field(String(localized: "When'd you go?")) {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
-                                    .frame(width: 36, height: 36).quiet(Corner.shape(10))
+                                    .frame(width: 28)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
                                     Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
@@ -532,6 +536,11 @@ struct LogVisitView: View {
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
                     }
+                    if asked > 0, rating == nil {
+                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.link)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .transition(.opacity)
+                    }
                     if let sameDay {
                         sameDayStep(sameDay)
                     } else {
@@ -541,6 +550,7 @@ struct LogVisitView: View {
                 }
                 .animation(Weight.settle, value: splitProblem)
                 .animation(Weight.fade, value: sameDay?.id)
+                .animation(Weight.settle, value: asked > 0 && rating == nil)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
                 } else {
@@ -611,7 +621,7 @@ struct LogVisitView: View {
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
                 Task { @MainActor in if baseline == nil { baseline = fingerprint } }
             }
-        }
+        } }
         .interactiveDismissDisabled(changed && savedVisit == nil)
         .sessionErrors()
     }
@@ -661,6 +671,7 @@ struct LogVisitView: View {
             }
             #endif
             #if DEBUG
+            if let n = Launch.value("-picked").flatMap(Int.init) { rating = Rating(rawValue: n) }
             if Launch.has("-moment") { result = DemoMoment.result(store); savedVisit = DemoMoment.visit(spot, moment: moment) }
             #endif
         }
@@ -821,6 +832,12 @@ struct LogVisitView: View {
 
     private func save() {
         guard !saving else { return }
+        guard rating != nil else {
+            asked += 1
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            AccessibilityNotification.Announcement(String(localized: "Say how it was first.")).post()
+            return
+        }
         // A name still being typed in the split counts: the last one first, as naming one moves up those after it.
         if costIsTable {
             for (id, name) in splitNames.sorted(by: { $0.key.localizedStandardCompare($1.key) == .orderedDescending }) { nameInSplit(id, name) }
@@ -839,6 +856,7 @@ struct LogVisitView: View {
     }
 
     private func finishSave(files: [String]) {
+        guard let rating else { saving = false; return }
         if let editing {
             Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) })
             Videos.delete(editing.videoFiles.filter { !keptVideos.contains($0) })
@@ -901,9 +919,9 @@ struct LogVisitView: View {
             PlaceThumb(place: spot, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text(spot.name).typo(.section)
-                Text(spot.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 Button { choosingKind = true } label: {
-                    Text("\(loc(spot.experience.single).capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         .frame(minHeight: 30)
                 }
                 .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
@@ -918,16 +936,11 @@ struct LogVisitView: View {
 
     private var scoreCard: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 12) {
-                RatingSlider(rating: $rating)
-                FirstUseHint("verdict", String(localized: "Five verdicts, from Never again to Obsessed. Drag across the card to pick one."))
-            }
-            CardBox(padding: 18) {
-                VStack(alignment: .leading, spacing: 12) {
-                    RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank, compared: $compared).id(spot.experience)
-                    Button("Not the same kind of place?") { choosingKind = true }
-                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 32)
-                }
+            RatingSlider(rating: $rating)
+            // Where it stands follows from the verdict, so it waits for one.
+            if let rating {
+                RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank, compared: $compared).id(spot.experience)
+                    .transition(.opacity)
             }
         }
     }
@@ -1289,14 +1302,16 @@ enum VibeWords {
         case .bar: ["Weak drinks", "Overpriced", "Too loud", "Too crowded", "Slow service"]
         }
     }
-    static func low(_ r: Rating) -> Bool { r == .meh || r == .never }
+    static func low(_ r: Rating?) -> Bool { r == .meh || r == .never }
 
     /// Everything not an occasion: what a change of score clears when it no longer fits.
-    static func vibes(_ e: Experience, rating: Rating) -> [String] {
+    static func vibes(_ e: Experience, rating: Rating?) -> [String] {
         let occ = Set(occasionWords).union(oldOccasions)
         let neutral = e.vibes.filter { !occ.contains($0) && !praise.contains($0) }
         let good = e.vibes.filter { praise.contains($0) }
         switch rating {
+        // No verdict yet: only the words that fit any night.
+        case nil: return neutral
         case .meh, .never: return gripes(e) + neutral
         case .solid:
             let mild = good.filter { ["Great value", "Good food", "Great coffee", "Great service"].contains($0) }

@@ -488,7 +488,7 @@ struct MySpotsView: View {
                 Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35)
             }
             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.selectedText)
-            .padding(.horizontal, 14).frame(minHeight: 34)
+            .padding(.horizontal, 16).frame(minHeight: 34)
             .background(Ember.selectedFill, in: Capsule())
             .contentShape(Capsule()).tapTarget()
         }

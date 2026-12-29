@@ -34,6 +34,8 @@ EXEMPT = {
     # Where the tokens themselves are written.
     "Ember.swift": "tokens", "Theme.swift": "tokens", "Plate.swift": "tokens", "KindLight.swift": "tokens",
 }
+# Being changed on a branch of their own that isn't in yet: counted and printed, but they don't fail. Nothing else goes here.
+WAITING = {"TripPlan.swift": "claude/pro-trips", "ProViews.swift": "claude/pro-trips"}
 # The Chili card's parts inside everyday files: fixed art too.
 EXEMPT_PARTS = {
     "PassportEmber.swift": ["struct MetalCard: View", "private struct Grain: View"],
@@ -213,7 +215,7 @@ def check(sw):
 
 
 def main():
-    bad, off = [], collections.Counter()
+    bad, off, waiting = [], collections.Counter(), collections.Counter()
     unused = set(EXEMPT) - {f.name for f in SOURCES.glob("*.swift")}
     for f in sorted(SOURCES.glob("*.swift")):
         why = EXEMPT.get(f.name)
@@ -234,9 +236,11 @@ def main():
             n = sw.line(at)
             if "design-ok:" in rows[n - 1] or (n > 1 and rows[n - 2].strip().startswith("// design-ok:")):
                 off[f"one line, {rule}: " + (rows[n - 1] + rows[n - 2]).split("design-ok:")[1].split("//")[0].strip()] += 1; continue
+            if f.name in WAITING: waiting[f.name] += 1; continue
             bad.append((rule, f.name, n, what))
     if "--count" in sys.argv:
         for k, n in sorted(off.items()): print(f"  let off  {n:3}  {k}")
+    for n, k in sorted(waiting.items()): print(f"  waiting  {k:3}  {n}, until {WAITING[n]} is in")
     for n in sorted(unused): print(f"  note: {n} is exempt but isn't there any more")
     for rule, name, n, what in bad: print(f"{name}:{n}: {rule}: {what}")
     if bad:

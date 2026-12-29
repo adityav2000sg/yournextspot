@@ -3,8 +3,11 @@ import SwiftUI
 // Your ranking, country by country (the rules are in RankOrder.swift).
 
 extension String {
-    /// "of your 12 restaurants · United Kingdom". Unchanged when you've only ranked in one country.
-    func inCountry(_ country: String?) -> String { country.map { self + " · " + $0 } ?? self }
+    /// "of your 12 restaurants in Singapore". Unchanged when you've only ranked in one country.
+    func inCountry(_ country: String?) -> String {
+        guard let country else { return self }
+        return String(localized: "rank.in", defaultValue: "\(self) in \(country)", comment: "Second of your 7 restaurants, in Singapore.")
+    }
     /// The same for a whole sentence: its full stop makes way for the country.
     func sentenceInCountry(_ country: String?) -> String {
         guard let country else { return self }

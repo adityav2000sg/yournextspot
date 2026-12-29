@@ -1,5 +1,5 @@
 #!/bin/zsh
-# The main paths, tapped through on a simulator: first open, log, edit, delete, search, map, and the free picks and test purchases, and shared visits as two people.
+# The main paths, tapped through on a simulator: first open, log (with a photo), edit, delete, search, map, and the free picks and test purchases, and shared visits as two people.
 #   native/YourNextSpot/scripts/ui-check.sh [simulator id]
 # Uses a simulator that's already booted unless you name one. The shared-visit tests need our server running on this Mac
 # (server/, not production) at CHILI_API, http://localhost:8099 by default; without it they're skipped, and this says so.
@@ -13,7 +13,7 @@ curl -s -m 3 -o /dev/null "$api" || echo "note: no server at $api, so the shared
 xcodegen -q
 echo "Tapping through the main paths (about 30 minutes)…"
 if ! TEST_RUNNER_CHILI_API=$api xcodebuild test -project YourNextSpot.xcodeproj -scheme YourNextSpot -destination "id=$sim" \
-    -only-testing:ChiliUITests/FirstOpenUITests -only-testing:ChiliUITests/ProPicksUITests -only-testing:ChiliUITests/SharedVisitUITests > "$log" 2>&1; then
+    -only-testing:ChiliUITests/FirstOpenUITests -only-testing:ChiliUITests/ProPicksUITests -only-testing:ChiliUITests/SharedVisitUITests -only-testing:ChiliUITests/LogVisitUITests > "$log" 2>&1; then
   grep -E "error:|Test Case .*failed" "$log" | sort -u | head -20 || true
   echo "The main paths don't all work. Full log: $log"
   exit 1

@@ -115,9 +115,9 @@ extension Rating {
 }
 
 /// The rating card fills with the verdict's colour; the word is the hero.
-/// Drag anywhere on the card. Snaps to five steps with a haptic tick each.
+/// Drag anywhere on the card. Snaps to five steps with a haptic tick each. Until you've said, it only asks: nothing is picked for you.
 struct RatingSlider: View {
-    @Binding var rating: Rating
+    @Binding var rating: Rating?
     /// The first screen's one-at-a-time verdicts: a finger down, then the let-go that settles it.
     var onTouch: (() -> Void)? = nil
     var onSettle: (() -> Void)? = nil
@@ -135,67 +135,9 @@ struct RatingSlider: View {
         GeometryReader { g in
             let w = g.size.width - 40, thumb: CGFloat = 30
             let step = (w - thumb) / 4
-            let x = drag ?? CGFloat(rating.rawValue - 1) * step
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    // The chili warms with the verdict and gives a little jump at the top.
-                    ChiliWarmth(rating: rating, jump: rating == .obsessed ? pulse : 0, still: still)
-                    Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).opacity(0.8)
-                    Spacer()
-                    // The heat meter: one more flame per level.
-                    HStack(spacing: 4) {
-                        ForEach(1..<5, id: \.self) { i in
-                            Image(systemName: "flame.fill").scaledFont(14, .semibold, cap: 1.35)
-                                .opacity(rating.rawValue > i ? 1 : 0.28)
-                                .scaleEffect(rating.rawValue == i + 1 ? 1.15 : 1)
-                        }
-                    }
-                    .animation(.spring(duration: 0.3, bounce: 0.5), value: rating)
-                    .accessibilityHidden(true)
-                }
-                Spacer(minLength: 12)
-                HStack(spacing: 12) {
-                    RatingMark(rating: rating, size: 40, inverted: true)
-                        .id("mark-\(rating.rawValue)")
-                        .transition(.opacity)
-                Text(rating.word)
-                    .typo(.hero)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .id(rating)
-                    .transition(.push(from: .bottom))
-                    .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
-                        SpringKeyframe(1.06, duration: 0.1)
-                        SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
-                    }
-                }
-                Text(rating.line).scaledFont(17, cap: 1.8).opacity(0.85)
-                    .id("line-\(rating.rawValue)")
-                    .transition(.opacity)
-                Spacer(minLength: 16)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(rating.on.opacity(0.28)).frame(height: 6)
-                    Capsule().fill(rating.on).frame(width: x + thumb / 2, height: 6)
-                    ForEach(0..<5, id: \.self) { i in
-                        Circle().fill(rating.on).frame(width: 6, height: 6)
-                            .offset(x: CGFloat(i) * step + thumb / 2 - 3)
-                    }
-                    Circle().fill(rating.on)
-                        .frame(width: thumb, height: thumb)
-                        .shadow(color: Ember.shadow.opacity(0.2), radius: 6, y: 2)
-                        .scaleEffect(drag == nil ? 1 : 1.25)
-                        .offset(x: x)
-                }
-                .frame(height: thumb)
-                HStack { Text("Never again"); Spacer(); Text("Obsessed") }
-                    .scaledFont(13, .medium, cap: 1.8).opacity(0.75).padding(.top, 8)
+            Group {
+                if let rating { face(rating, x: drag ?? CGFloat(rating.rawValue - 1) * step, step: step, thumb: thumb) } else { asking(step: step, thumb: thumb) }
             }
-            .foregroundStyle(rating.on)
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)
-                    .fill(rating.color)
-            )
             .contentShape(Rectangle())
             // Sideways moves the slider and a tap picks a spot on it. Up and down belongs to the page:
             // scrolling past the card must never change a verdict.
@@ -211,22 +153,108 @@ struct RatingSlider: View {
                 withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?()
             }
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
-            .sensoryFeedback(trigger: rating) { _, r in Self.thump(r) }
+            .sensoryFeedback(trigger: rating) { _, r in r.flatMap(Self.thump) }
         }
         .frame(height: 250)
         // VoiceOver can't drag the card: it's one adjustable control instead (swipe up or down for the next verdict).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Verdict")
-        .accessibilityValue("\(rating.word). \(rating.line)")
+        .accessibilityValue(rating.map { Text("\($0.word). \($0.line)") } ?? Text("Not picked yet"))
         .accessibilityHint("Five verdicts, from Never again to Obsessed. Swipe up or down to change it.")
         .accessibilityAdjustableAction { dir in
+            // The first swipe starts in the middle.
             let next: Rating? = switch dir {
-            case .increment: Rating(rawValue: rating.rawValue + 1)
-            case .decrement: Rating(rawValue: rating.rawValue - 1)
+            case .increment: rating.map { Rating(rawValue: $0.rawValue + 1) } ?? .solid
+            case .decrement: rating.map { Rating(rawValue: $0.rawValue - 1) } ?? .solid
             @unknown default: nil
             }
             if let next { withAnimation(.easeInOut(duration: 0.35)) { rating = next }; pulse += 1 }
         }
+    }
+
+    /// Before you've said: the question, and the five answers where the slider will stop.
+    private func asking(step: CGFloat, thumb: CGFloat) -> some View {
+        // Big enough to tap; the first and last sit on the card's own edges.
+        let mark: CGFloat = 44, between = step + (thumb - mark) / 4
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("So, how was it?").typo(.title).lineLimit(2).minimumScaleFactor(0.7)
+            Text("Tap one, or slide.").scaledFont(17, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 4)
+            Spacer(minLength: 16)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Ember.ink.opacity(0.14)).frame(height: 6).padding(.horizontal, 8)
+                ForEach(Rating.allCases) { r in RatingMark(rating: r, size: mark).offset(x: CGFloat(r.rawValue - 1) * between) }
+            }
+            .frame(height: mark)
+            HStack { Text("Never again"); Spacer(); Text("Obsessed") }
+                .scaledFont(13, .medium, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 8)
+        }
+        .foregroundStyle(Ember.ink)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .quiet(Corner.shape(Corner.hero))
+    }
+
+    private func face(_ rating: Rating, x: CGFloat, step: CGFloat, thumb: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                // The chili warms with the verdict and gives a little jump at the top.
+                ChiliWarmth(rating: rating, jump: rating == .obsessed ? pulse : 0, still: still)
+                Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).opacity(0.8)
+                Spacer()
+                // The heat meter: one more flame per level.
+                HStack(spacing: 4) {
+                    ForEach(1..<5, id: \.self) { i in
+                        Image(systemName: "flame.fill").scaledFont(14, .semibold, cap: 1.35)
+                            .opacity(rating.rawValue > i ? 1 : 0.28)
+                            .scaleEffect(rating.rawValue == i + 1 ? 1.15 : 1)
+                    }
+                }
+                .animation(.spring(duration: 0.3, bounce: 0.5), value: rating)
+                .accessibilityHidden(true)
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 12) {
+                RatingMark(rating: rating, size: 40, inverted: true)
+                    .id("mark-\(rating.rawValue)")
+                    .transition(.opacity)
+            Text(rating.word)
+                .typo(.hero)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .id(rating)
+                .transition(.push(from: .bottom))
+                .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
+                    SpringKeyframe(1.06, duration: 0.1)
+                    SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
+                }
+            }
+            Text(rating.line).scaledFont(17, cap: 1.8).opacity(0.85)
+                .id("line-\(rating.rawValue)")
+                .transition(.opacity)
+            Spacer(minLength: 16)
+            ZStack(alignment: .leading) {
+                Capsule().fill(rating.on.opacity(0.28)).frame(height: 6)
+                Capsule().fill(rating.on).frame(width: x + thumb / 2, height: 6)
+                ForEach(0..<5, id: \.self) { i in
+                    Circle().fill(rating.on).frame(width: 6, height: 6)
+                        .offset(x: CGFloat(i) * step + thumb / 2 - 3)
+                }
+                Circle().fill(rating.on)
+                    .frame(width: thumb, height: thumb)
+                    .shadow(color: Ember.shadow.opacity(0.2), radius: 6, y: 2)
+                    .scaleEffect(drag == nil ? 1 : 1.25)
+                    .offset(x: x)
+            }
+            .frame(height: thumb)
+            HStack { Text("Never again"); Spacer(); Text("Obsessed") }
+                .scaledFont(13, .medium, cap: 1.8).opacity(0.75).padding(.top, 8)
+        }
+        .foregroundStyle(rating.on)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)
+                .fill(rating.color)
+        )
     }
 
     private func move(to at: CGFloat, step: CGFloat, end: CGFloat) {

@@ -97,22 +97,111 @@ private struct Grain: View {
     var body: some View { Image(uiImage: Self.image).resizable(resizingMode: .tile) }
 }
 
+/// The one number sized to the words beside it, not to the scale (docs/ember/SYSTEM.md, "The spot count"): its digits run
+/// from the top of the tallest letter on the first line to the baseline of the last, whatever the language, text size or
+/// number of lines. Drawn as an outline from the largest cut, so the edges are the digits' own and not a line box's.
+private struct BlockNumber<Words: View>: View {
+    let value: Int
+    let words: String
+    @ViewBuilder var beside: Words
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var shown = 0.0
+
+    /// The ink above the baseline on the first line, in the words' own face at the reader's text size.
+    private var ink: CGFloat {
+        let font = TypoStep.section.uiFont(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))
+        return Self.bounds(String(words.prefix { $0 != "\n" }), font).maxY
+    }
+    static func bounds(_ s: String, _ font: UIFont) -> CGRect {
+        CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.font: font])), .useGlyphPathBounds)
+    }
+
+    var body: some View {
+        let box = Digits.outline(value).boundingBoxOfPath
+        Beside(ink: ink, aspect: box.width / max(box.height, 1)) {
+            Digits(shown: shown, final: value).fill(Ember.ember)
+                .accessibilityElement().accessibilityLabel(Text("\(value)"))
+            beside
+        }
+        .onAppear { if still { shown = Double(value) } else { withAnimation(.easeOut(duration: 0.8).delay(0.1)) { shown = Double(value) } } }
+        .onChange(of: value) { _, v in withAnimation(still ? nil : Weight.settle) { shown = Double(v) } }
+    }
+
+    /// The digits' outline, filling the box the final number needs. Counts up as it animates.
+    struct Digits: Shape {
+        var shown: Double
+        let final: Int
+        var animatableData: Double { get { shown } set { shown = newValue } }
+
+        static func outline(_ n: Int) -> CGPath {
+            let size = BrandFace.drawn.last ?? 76
+            let font = UIFont(name: BrandFace.name(for: size), size: size) ?? .systemFont(ofSize: size, weight: .semibold)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: n.formatted(), attributes: [.font: font, .kern: BrandFace.tracking(size)]))   // design-ok: the spot count, sized to its words
+            let path = CGMutablePath()
+            for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+                let count = CTRunGetGlyphCount(run)
+                var glyphs = [CGGlyph](repeating: 0, count: count), at = [CGPoint](repeating: .zero, count: count)
+                CTRunGetGlyphs(run, CFRange(), &glyphs); CTRunGetPositions(run, CFRange(), &at)
+                for (g, p) in zip(glyphs, at) {
+                    if let o = CTFontCreatePathForGlyph(font, g, nil) { path.addPath(o, transform: CGAffineTransform(translationX: p.x, y: p.y)) }
+                }
+            }
+            return path
+        }
+        func path(in rect: CGRect) -> Path {
+            let end = Self.outline(final).boundingBoxOfPath
+            guard end.height > 0 else { return Path() }
+            let now = Self.outline(Int(shown.rounded())), k = rect.height / end.height
+            // Its first digit starts exactly on the margin.
+            let t = CGAffineTransform(a: k, b: 0, c: 0, d: -k, tx: rect.minX - now.boundingBoxOfPath.minX * k, ty: rect.maxY + end.minY * k)
+            return Path(now).applying(t)
+        }
+    }
+
+    /// The words at their own size, and the number in the room between their first line's ink and their last baseline.
+    struct Beside: Layout {
+        let ink: CGFloat, aspect: CGFloat
+        private func measure(_ s: Subviews) -> (words: CGSize, top: CGFloat, number: CGSize) {
+            let d = s[1].dimensions(in: .unspecified), first = d[.firstTextBaseline]
+            let h = d[.lastTextBaseline] - first + ink
+            return (CGSize(width: d.width, height: d.height), first - ink, CGSize(width: h * aspect, height: h))
+        }
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let m = measure(subviews)
+            return CGSize(width: m.number.width + 16 + m.words.width, height: m.words.height)
+        }
+        func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            let m = measure(subviews)
+            subviews[0].place(at: CGPoint(x: b.minX, y: b.minY + m.top), proposal: ProposedViewSize(m.number))
+            subviews[1].place(at: CGPoint(x: b.minX + m.number.width + 16, y: b.minY), proposal: ProposedViewSize(m.words))
+        }
+    }
+}
+
 /// A giant hot spot count, "spots, and a lot of opinions.", then visits, cities and areas split by hairlines.
 struct EmberHeroNumbers: View {
     let filter: Experience?
     let d: PassportData
     private var number: some View {
-        CountUp(value: d.spots, step: .poster).foregroundStyle(Ember.ember).lineLimit(1).fixedSize()
+        CountUp(value: spots, step: .poster).foregroundStyle(Ember.ember).lineLimit(1).fixedSize()
     }
-    private var opinions: some View {
-        Text(d.spots == 1 ? "spot,\nand an\nopinion." : "spots,\nand a lot\nof opinions.").typo(.section).foregroundStyle(Ember.ink)
+    private var spots: Int {
+        #if DEBUG
+        if let n = Launch.value("-heroSpots").flatMap(Int.init) { return n }
+        #endif
+        return d.spots
     }
+    private var words: String {
+        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "spots,\nand a lot\nof opinions.")
+    }
+    private var opinions: some View { Text(words).typo(.section).foregroundStyle(Ember.ink) }
     var body: some View {
         ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
             VStack(alignment: .leading, spacing: 16) {
-                // Side by side while the number is short; a long one stands on its own line. Never shrunk.
+                // Side by side the number is exactly as tall as the words; when they don't fit beside it, it stands on its own line.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 16) { number; opinions.fixedSize() }
+                    BlockNumber(value: spots, words: words) { opinions.fixedSize() }
                     VStack(alignment: .leading, spacing: 8) { number; opinions }
                 }
                 HStack(spacing: 0) {

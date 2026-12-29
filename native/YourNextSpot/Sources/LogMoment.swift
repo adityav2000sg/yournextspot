@@ -27,6 +27,7 @@ struct MomentView: View {
     @State private var cover: String?
     @State private var added: [String] = []
     @State private var picked: PhotosPickerItem?
+    @State private var picking = false
     @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
 
     private enum Stage: Int, Comparable {
@@ -55,7 +56,7 @@ struct MomentView: View {
                 .opacity(stage >= .words ? 1 : 0)
                 .padding(.top, 0)
                 // Solid from its first frame: it comes up from below the screen, never through a fade.
-                card.padding(.top, 18)
+                card.padding(.top, 16)
                     // Moves as one piece: nothing inside it lags behind on the way up.
                     .geometryGroup()
                     .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
@@ -79,6 +80,8 @@ struct MomentView: View {
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
+        // On the page, not in the row: a picker built into a row that arrives late never opened.
+        .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
         .onChange(of: picked) { _, item in if let item { Task { await add(item) } } }
         .task { await play() }
     }
@@ -116,10 +119,10 @@ struct MomentView: View {
             VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
         }
         .font(.system(.subheadline)).opacity(0.9)
-        .padding(.bottom, 18)
+        .padding(.bottom, 16)
     }
     private var logged: some View {
-        HStack(spacing: 6) { Image(systemName: "checkmark").font(.system(.footnote, weight: .bold)); Text("Logged") }
+        HStack(spacing: 8) { Image(systemName: "checkmark").font(.system(.footnote, weight: .bold)); Text("Logged") }
             .accessibilityElement(children: .combine)
     }
     /// "Monday dinner", or the date when it was more than a week ago.
@@ -142,7 +145,7 @@ struct MomentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(visit.rating.word).typo(.section)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.trailing, 88).padding(.top, 8).padding(.bottom, 10)
+                    .padding(.trailing, 88).padding(.top, 8).padding(.bottom, 12)   // design-ok: clears the badge
                 ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                     VStack(alignment: .leading, spacing: 0) {
                         Hairline()
@@ -151,7 +154,7 @@ struct MomentView: View {
                     .opacity(rows > i ? 1 : 0)
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 6)
+            .padding(.horizontal, 20).padding(.bottom, 8)
         }
         .foregroundStyle(Ember.ink)
         .background(Ember.paper)
@@ -213,10 +216,10 @@ struct MomentView: View {
     @ViewBuilder private func row(_ e: Entry) -> some View {
         switch e.kind {
         case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
-        case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10)
-        case .covers: covers.padding(.vertical, 10)
+        case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
+        case .covers: covers.padding(.vertical, 12)
         case .photo:
-            PhotosPicker(selection: $picked, matching: .images) {
+            Button { picking = true } label: {
                 pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
             }
             .buttonStyle(.row)
@@ -235,7 +238,7 @@ struct MomentView: View {
             }
         }
         .font(.system(.body))
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
     }
 
@@ -343,7 +346,7 @@ struct MomentView: View {
                 .buttonStyle(.pressable)
             }
         }
-        .padding(.horizontal, Theme.margin).padding(.top, 34).padding(.bottom, UIScreen.main.bounds.height < 700 ? 14 : 4)
+        .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, UIScreen.main.bounds.height < 700 ? 12 : 4)
         .readableColumn()
         .background {
             // The foot of the light, darkened with the rest of the screen for a Never.

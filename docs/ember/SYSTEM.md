@@ -15,6 +15,10 @@ Exempt, because they are drawn at a fixed size: share posters, the Wallet card, 
 | `Typo.group` | 20 | BricolageChili20 | 0 | a group on a form or sheet, a small number |
 
 Never squeeze further by hand: tracking belongs to the token (`.typo(.title)` sets font and tracking together).
+One exception, and only this one. **The spot count** at the top of Passport is sized to the words beside it, not to the scale:
+its digits run from the top of the tallest letter on the first line ("spots,") to the baseline of the last ("of opinions."),
+drawn from the 76 cut (`BlockNumber` in PassportEmber.swift). Where the words don't fit beside it, it stacks at `Typo.poster`.
+
 All six follow the reader's text size. Two sizes never sit next to each other with less than one step between them.
 
 ## Text: SF, four sizes

@@ -29,8 +29,8 @@ struct UsernameStep: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("This is you on Chili.").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("This is you on Chili.").typo(.large).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text("Friends find you by this name. You only pick once, so change it now if you'd like another.")
@@ -40,7 +40,7 @@ struct UsernameStep: View {
                     if let line {
                         Text(line.text).font(Typo.secondary).foregroundStyle(line.bad ? Ember.link : Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 18).padding(.top, -6)
+                            .padding(.horizontal, 16).padding(.top, -8)
                             .accessibilityIdentifier("usernameLine")
                     }
                 }
@@ -49,7 +49,7 @@ struct UsernameStep: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 PrimaryButton(title: saving ? String(localized: "Saving…") : name.isEmpty ? String(localized: "Continue") : String(localized: "Keep @\(name)")) { keep() }
                     .disabled(!ready || saving || leaving)
                     .opacity(ready ? 1 : 0.45)
@@ -75,7 +75,7 @@ struct UsernameStep: View {
     }
 
     private var field: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {
             Text(verbatim: "@").foregroundStyle(Ember.ink2).accessibilityHidden(true)
             TextField("yourname", text: $text)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
@@ -89,8 +89,8 @@ struct UsernameStep: View {
                 .accessibilityIdentifier("username")
                 .disabled(saving || leaving)
         }
-        .font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
-        .padding(.horizontal, 18).frame(minHeight: 56)
+        .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+        .padding(.horizontal, 16).frame(minHeight: 56)
         .glass(Capsule())
         .contentShape(Capsule())
         .onTapGesture { typing = true }

@@ -1065,7 +1065,7 @@ struct BillSplitEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            line(8) {
+            line(8).callAsFunction {
                 ForEach(OutingBill.Mode.allCases, id: \.self) { m in
                     Button {
                         taps += 1
@@ -1084,7 +1084,7 @@ struct BillSplitEditor: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                    line(12) {
+                    line(12).callAsFunction {
                         who(p)
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         if mode == .even {

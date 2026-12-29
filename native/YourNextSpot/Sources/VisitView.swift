@@ -137,7 +137,8 @@ struct MediaViewer: View {
             TabView(selection: $page) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                     Group {
-                        if item.kind == .video { VideoPage(item: item, active: page == i) }
+                        // Below Close and the count: a player's own buttons sit in its top corners, right where those are.
+                        if item.kind == .video { VideoPage(item: item, active: page == i).padding(.top, 60) }
                         else { ZoomablePhoto(item: item, zoomed: $zoomed, onPull: { drop = $0 }, onDismiss: close) }
                     }
                     .tag(i)
@@ -270,20 +271,34 @@ private struct ZoomingImage: UIViewRepresentable {
     }
 }
 
-/// One full-screen video: plays when you land on it, pauses when you swipe away.
+/// One full-screen video: plays when you land on it, pauses when you swipe away. Until it moves you see its first
+/// frame: a player on its own is plain black for as long as the video takes to start.
 private struct VideoPage: View {
     let item: MediaItem
     let active: Bool
     @State private var player: AVPlayer?
+    @State private var moving = false
 
     var body: some View {
-        Group {
+        ZStack {
             if let player { VideoPlayer(player: player) }
-            else { ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if !moving {
+                ZStack {
+                    Color.black
+                    MediaPicture(item: item, fill: false)
+                    ProgressView().tint(.white).padding(16).background(.black.opacity(0.4), in: Circle())
+                }
+                .allowsHitTesting(false)
+            }
         }
         .task(id: item.id) {
             if player == nil, let url = item.url { player = AVPlayer(playerItem: AVPlayerItem(asset: MediaFetch.asset(url))) }
             if active { player?.play() }
+            // It can't be played (no signal, say): the player shows that itself.
+            while let p = player, !moving, !Task.isCancelled {
+                if p.currentTime().seconds > 0.05 || p.currentItem?.status == .failed { moving = true; return }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
         .onChange(of: active) { _, on in if on { player?.play() } else { player?.pause() } }
         .onDisappear { player?.pause() }

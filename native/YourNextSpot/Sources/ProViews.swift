@@ -56,7 +56,10 @@ struct ChiliProView: View {
     /// What they were after, for the count of what sells Pro.
     var from: ProFrom = .other
     @ObservedObject private var pro = Pro.shared
+    /// 25% off for having brought three friends.
+    @ObservedObject private var friends = FriendsOffer.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.purchase) private var purchase
     @Environment(\.dynamicTypeSize) private var size
     private enum Step { case offer, moment, welcome, finishes }
@@ -96,6 +99,7 @@ struct ChiliProView: View {
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(busy)
         .task { if step == .offer { ProNudge.shared.priceShown(); if from != .open { ProSeen.count(.seen, from: from) } } }
+        .task { await friends.load(); if friends.redeem != nil || friends.underway != nil { ProNudge.shared.discountShown() } }
         .task { canRemind = await Pro.canRemind(); if pro.plans.isEmpty { await pro.loadPlans() } }
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
@@ -132,7 +136,7 @@ struct ChiliProView: View {
     private var offer: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     // Beside the close button on a small iPhone, under it on the rest.
                     .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : 64)
                 VStack(alignment: .leading, spacing: short ? 6 : 12) {
@@ -142,6 +146,7 @@ struct ChiliProView: View {
                     perk(String(localized: "Your own guide, metal cards, new icons"))
                 }
                 .padding(.top, short ? 12 : 20)
+                if short || size.isAccessibilitySize { nearly.padding(.top, 12) }
                 if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 16)
@@ -160,6 +165,18 @@ struct ChiliProView: View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Circle().fill(Ember.ember).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }.accessibilityHidden(true)
             Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// On the way to the friends discount.
+    @ViewBuilder private var nearly: some View {
+        if let o = friends.underway {
+            HStack(spacing: 12) {
+                FriendSlots(joined: o.joined, need: o.need, height: 28)
+                Text("\(o.need - o.joined) more friends take 25% off.").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -183,6 +200,7 @@ struct ChiliProView: View {
                 if let y = pro.plans.first(where: \.yearly) { year(y) }
                 let others = pro.plans.filter { !$0.yearly }
                 if !others.isEmpty { row { ForEach(others) { tile($0) } }.fixedSize(horizontal: false, vertical: true) }
+                if !short, !size.isAccessibilitySize { nearly }
             }
             .sensoryFeedback(.selection, trigger: picked)
         }
@@ -192,14 +210,15 @@ struct ChiliProView: View {
     private func year(_ p: Pro.Plan) -> some View {
         let on = p.id == plan?.id
         let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
-        let note = [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? String(localized: "First week free.") : nil].compactMap { $0 }.joined(separator: " ")
+        let mine = friends.redeem != nil
+        let note = mine ? String(localized: "The usual price. Yours is a quarter less.") : [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? String(localized: "First week free.") : nil].compactMap { $0 }.joined(separator: " ")
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     Text("Yearly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
                     Spacer(minLength: 8)
-                    if let s = p.saves {
-                        Text("Save \(s)%").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
+                    if let s = mine ? String(localized: "25% off your first year") : p.saves.map({ String(localized: "Save \($0)%") }) {
+                        Text(s).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
                     }
                 }
                 Text(p.price).font(Typo.display(short ? 40 : 50)).tracking(-2).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 6)
@@ -272,9 +291,11 @@ struct ChiliProView: View {
 
     /// The button says what the chosen plan does.
     private func word(_ p: Pro.Plan) -> String {
-        p.trial ? String(localized: "Try a week free") : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Give me the year") : String(localized: "Start for \(p.price)")
+        if p.yearly, friends.redeem != nil { return String(localized: "Give me the year") }
+        return p.trial ? String(localized: "Try a week free") : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Give me the year") : String(localized: "Start for \(p.price)")
     }
     private func terms(_ p: Pro.Plan) -> String {
+        if p.yearly, friends.redeem != nil { return String(localized: "Apple shows your exact price before you pay. After the first year, \(p.price) a year.") }
         if p.trial {
             let until = (Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now).formatted(.dateTime.day().month(.wide))
             return String(localized: "Free until \(until), then \(p.price) a year.") + " " + (canRemind ? String(localized: "We'll remind you before then.") : String(localized: "Change your mind any time."))
@@ -285,6 +306,8 @@ struct ChiliProView: View {
 
     private func buy(_ p: Pro.Plan) async {
         guard !busy else { return }
+        // Apple's own sheet, at the lower price. What's bought there comes in by itself (Pro.start).
+        if p.yearly, let link = friends.redeem { openURL(link); return }
         guard let product = p.product else {
             #if DEBUG
             pro.buyDemo()

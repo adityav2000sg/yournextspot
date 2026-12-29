@@ -172,6 +172,9 @@ struct InviteLadderCard: View {
                 .padding(.top, 4)
                 .accessibilityElement(children: .combine)
             }
+            #if !APPCLIP
+            FriendsOfferRow()
+            #endif
             LadderRows(count: n, coloursGot: InviteReward.unlocked, tryColours: { trying = InviteReward.tryOn(store) })
                 .padding(.top, 6)
             InviteShareLink { Label("Invite a friend", systemImage: "person.badge.plus") }

@@ -63,6 +63,7 @@ struct TripsView: View {
     @ObservedObject private var desk = TripDesk.shared
     @EnvironmentObject private var store: Store
     @State private var sentence = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var typing: Bool
     @State private var allComing = false
     @State private var allFinished = false
@@ -79,6 +80,7 @@ struct TripsView: View {
     }
 
     var body: some View {
+        ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 20) {
@@ -107,15 +109,24 @@ struct TripsView: View {
             .readableColumn()
         }
         .scrollDismissesKeyboard(.interactively)
+        // On a small iPhone the keyboard covered half the field and its button: once it's up, both sit above it.
+        .onChange(of: typing) { _, on in
+            guard on else { return }
+            Task { try? await Task.sleep(for: .seconds(0.35)); withAnimation(reduceMotion ? nil : Weight.settle) { page.scrollTo("trips.say", anchor: .bottom) } }
+        }
         .background(Theme.ground)
         // Nothing scrolls up under the clock.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top) }
+        }
     }
 
     private func say(_ hint: String, _ title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
-            EmberButton(title: title) { make() }
+            VStack(alignment: .leading, spacing: 12) {
+                TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
+                EmberButton(title: title) { make() }
+            }
+            .padding(.bottom, 12).id("trips.say").padding(.bottom, -12)
             if !pro.active { Text(rule).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }

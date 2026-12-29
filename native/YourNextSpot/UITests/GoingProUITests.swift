@@ -1,6 +1,6 @@
 import XCTest
 
-/// The moment someone goes Pro: a gift is held open and ends on what's new, a purchase carries on, and Home answers afterwards.
+/// The moment someone goes Pro (GoingPro.swift): a gift is held open and ends on what's new, a purchase carries on, and Home answers afterwards.
 final class GoingProUITests: XCTestCase {
     private var app: XCUIApplication!
     private var go: XCUIElement { app.buttons["goingPro.go"] }

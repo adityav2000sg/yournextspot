@@ -521,9 +521,14 @@ struct RootView: View {
         await OutingStore.shared.load()
         guard !Task.isCancelled, let o = OutingInviteNudge.next(OutingStore.shared.invites),
               !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
-              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented else { return }
+              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !Self.somethingOpen else { return }
         OutingInviteNudge.opened(o.id)
         router.openOuting = OutingRef(id: o.id)
+    }
+
+    /// A page or sheet is up (a visit half typed, your profile): opening another here would close it. It's asked again in half a minute.
+    private static var somethingOpen: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }

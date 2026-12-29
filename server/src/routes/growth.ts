@@ -4,7 +4,7 @@ import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
-import { PERSON_SOURCES, SOURCES, cohorts, kFactor, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
+import { PERSON_SOURCES, SOURCES, cohorts, kFactor, loggers, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
 import { findByCode, normaliseCode } from "./native.js";
 import { SETUP_FLOWS, SETUP_STEPS, countSetupStep, setupFunnel } from "../lib/setupSteps.js";
 import { proNumbers } from "../lib/pro.js";
@@ -103,7 +103,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
   await snapshotGrowth().catch(() => 0);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d] = await Promise.all([
+  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log] = await Promise.all([
     prisma.growthDay.findMany({ orderBy: { day: "asc" } }),
     cohorts(12),
     prisma.user.groupBy({ by: ["source"], where: { createdAt: { gte: since30 } }, _count: { _all: true } }),
@@ -120,6 +120,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     proNumbers(),
     setupFunnel(30),
     proFunnel(30),
+    loggers(),
   ]);
   const mau = (mauRow?.data as { mau?: number } | null)?.mau ?? 0;
   const sources30d: Record<string, number> = {};
@@ -128,6 +129,8 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     generatedAt: new Date().toISOString(),
     days: days.map((d) => d.data),
     cohorts: weekly,
+    // People who log a visit, not just open the app (without Chili's editors and the demo friend).
+    loggers: log,
     kFactor30d: kFactor(broughtIn, mau),
     sources30d,
     // Chili Pro now: free trials, paying, and what they pay a month before Apple's share.

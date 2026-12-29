@@ -6,7 +6,7 @@ import { prisma } from "../prisma.js";
  * well-known spots. Created once at startup; safe to run on every boot.
  */
 export const DEMO_FRIEND_CODE = "CHILIDEMO";
-const DEMO_EMAIL = "demo-friend@users.yournextspot.app";
+export const DEMO_EMAIL = "demo-friend@users.yournextspot.app";
 
 const SPOTS: {
   name: string; experience: "restaurant" | "coffee" | "bar"; cuisine: string; area: string; city: string; country: string;

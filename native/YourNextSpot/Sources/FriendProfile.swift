@@ -564,7 +564,7 @@ struct CompactVisitRow: View {
         HStack(spacing: 12) {
             PlaceThumb(place: visit.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 4) {
-                Text(showName ? "\(visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name) · \(visit.place.name)" : visit.place.name)
+                Text(showName ? "\(visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name), \(visit.place.name)" : visit.place.name)
                     .font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4)
                 // The rest goes onto a second line when there isn't room, rather than pushing the row off the screen.
                 FlowLayout(spacing: 4) {
@@ -598,7 +598,7 @@ struct BothBeenRow: View {
             guard let v, let r = Rating(rawValue: v) else { return nil }
             return "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")
         }
-        return [part(String(localized: "You"), both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: " · ")
+        return [part(String(localized: "You"), both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: ", ")
     }
     var body: some View {
         HStack(spacing: 12) {

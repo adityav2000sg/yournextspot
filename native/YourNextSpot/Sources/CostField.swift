@@ -198,7 +198,7 @@ struct CurrencyPicker: View {
                 Text(Currency.symbol(c)).scaledFont(17, .bold, design: .rounded, cap: 1.35).frame(minWidth: 44, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Currency.name(c)).foregroundStyle(Theme.ink)
-                    Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
+                    Text(note.map { "\(c), \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }

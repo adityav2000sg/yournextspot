@@ -1108,7 +1108,8 @@ struct ExploreView: View {
     private func map(_ list: [ExploreSpot]) -> some View {
         Map(position: $camera, selection: $tapped) {
             UserAnnotation()
-            ForEach(list) { s in
+            ForEach(PinCluster.make(list, in: mapRegion, keep: selected)) { g in
+                if let s = g.only {
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
                     Button {
                         taps += 1
@@ -1121,6 +1122,20 @@ struct ExploreView: View {
                     .accessibilityLabel(s.place.name)
                 }
                 .annotationTitles(.hidden)
+                } else {
+                Annotation("", coordinate: g.center, anchor: .center) {
+                    Button { taps += 1; withAnimation(Weight.settle) { camera = .region(g.region) } } label: {
+                        Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(Ember.selectedFill))
+                            .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
+                            .tapTarget()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(g.spots.count) spots here. Zooms in.")
+                }
+                .annotationTitles(.hidden)
+                }
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: zoomedIn ? MapSpots.shown(nil) : .excludingAll))
@@ -1170,7 +1185,7 @@ struct ExploreView: View {
                     Spacer(minLength: 8)
                 }
                 Text(m.loading ? String(localized: "Looking around…")
-                     : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) with a vote")].joined(separator: " · "))
+                     : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) with a vote")].joined(separator: ", "))
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 12)
@@ -1423,7 +1438,7 @@ struct ExploreRow: View {
     static func meta(_ s: ExploreSpot, origin: CLLocation) -> String {
         let area = s.place.areaName ?? s.place.area
         return [loc(s.place.realCuisine ?? s.place.experience.single), area.isEmpty ? nil : area, distance(s.place, from: origin)]
-            .compactMap { $0 }.joined(separator: " · ")
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     private var openText: (String, Bool)? {
@@ -1540,5 +1555,41 @@ enum ExplorePlaceholder {
         }
         .frame(height: 72)
         .accessibilityHidden(true)
+    }
+}
+
+/// Pins that would sit on top of each other at this zoom, as one counted pin. It splits as you zoom in.
+struct PinCluster: Identifiable {
+    let spots: [ExploreSpot]
+    var id: String { only?.id ?? "group-" + spots.map(\.id).sorted().joined(separator: "+") }
+    var only: ExploreSpot? { spots.count == 1 ? spots[0] : nil }
+    var center: CLLocationCoordinate2D {
+        let n = Double(spots.count)
+        return CLLocationCoordinate2D(latitude: spots.reduce(0) { $0 + $1.place.coordinate.latitude } / n,
+                                      longitude: spots.reduce(0) { $0 + $1.place.coordinate.longitude } / n)
+    }
+    /// Close enough in to pull them apart.
+    var region: MKCoordinateRegion {
+        let la = spots.map(\.place.coordinate.latitude), lo = spots.map(\.place.coordinate.longitude)
+        let span = max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0), 0.0006)
+        return MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span * 2.4, longitudeDelta: span * 2.4))
+    }
+
+    /// Best first, so a cluster forms around the better spot. The one you've picked always stands alone.
+    static func make(_ list: [ExploreSpot], in region: MKCoordinateRegion?, keep: String?) -> [PinCluster] {
+        guard let region, region.span.longitudeDelta > 0 else { return list.map { PinCluster(spots: [$0]) } }
+        let perDegree = UIScreen.main.bounds.width / region.span.longitudeDelta
+        let squash = cos(region.center.latitude * .pi / 180)
+        var groups: [[ExploreSpot]] = [], alone: [PinCluster] = []
+        for s in list {
+            if s.id == keep { alone.append(PinCluster(spots: [s])); continue }
+            let c = s.place.coordinate
+            // About a pin's width apart on screen.
+            if let i = groups.firstIndex(where: { g in
+                let o = g[0].place.coordinate
+                return hypot((o.longitude - c.longitude) * perDegree, (o.latitude - c.latitude) * perDegree / max(squash, 0.1)) < 30
+            }) { groups[i].append(s) } else { groups.append([s]) }
+        }
+        return groups.map { PinCluster(spots: $0) } + alone
     }
 }

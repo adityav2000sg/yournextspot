@@ -691,7 +691,7 @@ struct PlaceResultRow: View {
         let area = (pm.flatMap { Precinct.name(at: $0.coordinate, street: $0.thoroughfare) }) ?? place.areaName ?? place.area
         let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? nil : area, street]
         var seen = Set<String>()
-        return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: " · ")
+        return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ", ")
     }
 
     private var distance: String? {
@@ -744,7 +744,7 @@ struct OutletGroupRow: View {
                     .frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4)
-                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)

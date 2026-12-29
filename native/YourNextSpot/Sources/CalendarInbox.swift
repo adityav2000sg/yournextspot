@@ -95,7 +95,7 @@ private struct BookingCard: View {
         // Midnight on the dot is an all-day event: no meal to name.
         if h == 0 && (c.minute ?? 0) == 0 { return day }
         let meal = h < 11 ? String(localized: "Breakfast") : h < 15 ? String(localized: "Lunch") : h < 17 ? String(localized: "Afternoon") : h < 22 ? String(localized: "Dinner") : String(localized: "Late")
-        return "\(day) · \(meal)"
+        return "\(day), \(meal)"
     }
 
     var body: some View {

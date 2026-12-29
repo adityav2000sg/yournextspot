@@ -574,7 +574,7 @@ struct CalendarBookingRow: View {
     }
     private var subtitle: String {
         let d = booking.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-        if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { return "\(d) · \(t)" }
+        if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { return "\(d), \(t)" }
         return d
     }
 }
@@ -655,7 +655,7 @@ struct CalendarFindsView: View {
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 8) {
                             ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.ember)
-                            Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? " · " + String(localized: "about \(watch.minutesLeft) min left") : ""))
+                            Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? ", " + String(localized: "about \(watch.minutesLeft) min left") : ""))
                                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                         .padding(.vertical, 4)

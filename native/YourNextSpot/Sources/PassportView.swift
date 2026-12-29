@@ -281,13 +281,13 @@ struct PassportData {
         case nil:
             craveTitle = "Your usuals"
             if let c = top(vs.compactMap { $0.place.realCuisine ?? PlaceInfoStore.shared.cached($0.place)?.cuisineName }).first, c.1 > 1 {
-                crave.append((c.0, "Top cuisine · " + plural(c.1, "visits")))
+                crave.append((c.0, "Top cuisine, " + plural(c.1, "visits")))
             }
             for x in Experience.allCases {
                 let d = Dishes.tally(vs.filter { $0.place.experience == x })
                 if let top = d.first, top.count > 1 {
                     let label = x == .restaurant ? "Top dish" : x == .coffee ? "Top café order" : "Top drink"
-                    crave.append((top.name, "\(label) · " + plural(top.count, "times")))
+                    crave.append((top.name, "\(label), " + plural(top.count, "times")))
                 }
             }
             if crave.isEmpty, let latest = dishes.sorted(by: { $0.last > $1.last }).first {
@@ -641,7 +641,7 @@ struct AllAreasSheet: View {
                         Circle().fill(st.experience.color).frame(width: 8, height: 8)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(st.area).font(Typo.headline)
-                            Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary)
+                            Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)

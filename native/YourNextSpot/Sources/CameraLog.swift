@@ -55,7 +55,7 @@ struct CameraLogView: View {
         case .scanning:
             VStack(alignment: .leading, spacing: 12) {
                 Text("Point at the sign or the menu").typo(.group).foregroundStyle(Ember.ink)
-                Text(lines.isEmpty ? "Tap the name when it's highlighted, or let us guess." : "Reading: \(lines.prefix(2).joined(separator: " · "))")
+                Text(lines.isEmpty ? "Tap the name when it's highlighted, or let us guess." : "Reading: \(lines.prefix(2).joined(separator: ", "))")
                     .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(2)
                 EmberButton(title: String(localized: "Find this place"), icon: "viewfinder") { Task { await look(lines) } }
                     .disabled(lines.isEmpty)
@@ -103,7 +103,7 @@ struct CameraLogView: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                    Text([loc(p.experience.single), (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(p.kindLine)
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

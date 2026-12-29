@@ -444,7 +444,7 @@ struct ListSpotRow: View {
 
     private var what: String {
         let area = (place.areaName ?? place.area).ifEmpty(place.city)
-        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// "Open until 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
@@ -465,7 +465,7 @@ struct ListSpotRow: View {
     private func ticked(_ v: Visit) -> some View {
         let thisYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
         let day = v.visitDate.formatted(thisYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
-        return Label { Text(verbatim: v.rating.word + " · " + day) } icon: { Image(systemName: "checkmark") }
+        return Label { Text(verbatim: v.rating.word + ", " + day) } icon: { Image(systemName: "checkmark") }
             .labelStyle(TightLabel())
             .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
             .lineLimit(2).fixedSize(horizontal: false, vertical: true)

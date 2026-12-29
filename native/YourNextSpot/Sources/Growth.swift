@@ -78,7 +78,7 @@ struct ChiliStatsView: View {
                     Section("Growth") {
                         if let v = s.firstWeekThreePlus { LabeledContent("3+ spots in their first week", value: v.formatted(.percent.precision(.fractionLength(0)))) }
                         if let sent = s.invitesSent7d {
-                            LabeledContent("Invites this week", value: "\(sent) sent · \(s.invitesJoined7d ?? 0) joined")
+                            LabeledContent("Invites this week", value: "\(sent) sent, \(s.invitesJoined7d ?? 0) joined")
                         }
                         if let r = s.d28Retention { LabeledContent("Still active after 4 weeks", value: r.formatted(.percent.precision(.fractionLength(0)))) }
                         ForEach(s.sources ?? []) { src in LabeledContent("From \(src.source)", value: src.users.formatted()) }

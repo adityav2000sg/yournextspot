@@ -51,7 +51,7 @@ enum HistorySearch {
             if let r = reason(v, w, names), !lines.contains(r) { lines.append(r) }
             if lines.count == 2 { break }
         }
-        return lines.isEmpty ? v.place.subtitle.ifEmpty(loc(v.place.experience.single)) : lines.joined(separator: " · ")
+        return lines.isEmpty ? v.place.subtitle.ifEmpty(loc(v.place.experience.single)) : lines.joined(separator: ", ")
     }
 
     private static func reason(_ v: Visit, _ q: String, _ names: [String: String]) -> String? {
@@ -89,7 +89,7 @@ struct HistoryHitRow: View {
                 VisitPhoto(visit: v, corner: 12).frame(width: 56, height: 56).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
-                    Text([v.date, loc(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([v.date, loc(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: ", "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     Text(hit.why).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }

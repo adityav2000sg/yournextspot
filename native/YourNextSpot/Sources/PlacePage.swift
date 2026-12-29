@@ -721,7 +721,7 @@ struct VisitPoster<Actions: View>: View {
                     Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()
                 }
                 if !visit.vibes.isEmpty {
-                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2)
+                    Text(visit.vibes.map(loc).joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
             .padding(16)
@@ -767,7 +767,7 @@ struct VisitPoster<Actions: View>: View {
                 .padding(.horizontal, 12).padding(.vertical, 4)
                 .background(.white, in: Capsule())
                 .foregroundStyle(Theme.inkOnLight)
-                Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
+                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
             }
             .padding(16)
             .allowsHitTesting(false)

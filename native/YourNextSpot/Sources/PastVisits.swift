@@ -345,7 +345,7 @@ private struct PastVisitRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(suggestion.place.isEmpty ? place?.name ?? String(localized: "A past visit") : suggestion.place)
                         .font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text([date, why].compactMap { $0 }.joined(separator: " · "))
+                    Text([date, why].compactMap { $0 }.joined(separator: ", "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2)
                     FlowLayout(spacing: 12) {
                         ForEach(suggestion.friends) { p in

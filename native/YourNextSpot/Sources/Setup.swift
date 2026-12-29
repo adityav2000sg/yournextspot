@@ -85,20 +85,20 @@ struct SetupSection: View {
                 Button("Show these on Home again") { withAnimation { skippedRaw = "" } }
                     .foregroundStyle(Theme.primaryText)
             }
-        } header: { Text("Get set up") }
+        }
         .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
     }
 
     private var calendarNote: String {
         switch calendarStatus {
-        case .fullAccess: watch.unlogged.isEmpty ? String(localized: "Connected") : String(localized: "Connected · \(watch.unlogged.count) to log")
+        case .fullAccess: watch.unlogged.isEmpty ? String(localized: "Connected") : String(localized: "Connected, \(watch.unlogged.count) to log")
         case .notDetermined: String(localized: "Spot your bookings and get reminded to log them")
         default: String(localized: "Turned off. Tap to allow it in Settings")
         }
     }
     private var phoneNote: String {
         if !session.signedIn { return String(localized: "Sign in first") }
-        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { String(localized: "On · number ending \($0)") } ?? String(localized: "On") }
+        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { String(localized: "On, number ending \($0)") } ?? String(localized: "On") }
         return String(localized: "Confirm your number with a one-time code")
     }
 

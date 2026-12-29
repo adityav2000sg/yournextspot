@@ -249,7 +249,7 @@ struct RequestRow: View {
     private var first: String { TasteMatch.first(friend.name) }
 
     /// "3 friends in common · 42 spots"
-    static func line(_ f: Friend) -> String { facts(f).joined(separator: " · ").ifEmpty(String(localized: "Wants to be friends")) }
+    static func line(_ f: Friend) -> String { facts(f).joined(separator: ", ").ifEmpty(String(localized: "Wants to be friends")) }
     private static func facts(_ f: Friend) -> [String] {
         let shared = f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil }
         let spots = f.spots.flatMap { $0 > 0 ? String(localized: "\($0) spots") : nil }

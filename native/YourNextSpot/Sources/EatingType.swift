@@ -189,7 +189,7 @@ struct EatingTypeView: View {
             Text(title).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
             FlowLayout(spacing: 8) {
                 ForEach(rows, id: \.0) { name, n in
-                    Text("\(name) · \(n)").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink)
+                    Text("\(name), \(n)").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(Ember.ink.opacity(0.07), in: Capsule())
                 }

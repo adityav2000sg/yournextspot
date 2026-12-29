@@ -70,7 +70,7 @@ final class TalkedAbout: ObservableObject {
     static func credit(_ t: Item.Top?) -> String? {
         guard let t else { return nil }
         guard let s = t.publishedAt, let d = ISO8601DateFormatter.withFractions.date(from: s) ?? ISO8601DateFormatter().date(from: s) else { return t.source }
-        return "\(t.source) · \(d.formatted(.relative(presentation: .named)))"
+        return "\(t.source), \(d.formatted(.relative(presentation: .named)))"
     }
 }
 

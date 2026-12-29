@@ -329,7 +329,7 @@ struct CrewsSection: View {
     private func subtitle(_ c: CrewSummary) -> String {
         let turn: String? = c.nextPicker.map { crews.isMe($0) ? String(localized: "Your turn to pick") : String(localized: "\(TasteMatch.first($0.name))'s turn to pick") }
         let places = c.places == 0 ? nil : String(localized: "\(c.places) places on the list")
-        return [turn, places].compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "\(c.members.count) of you"))
+        return [turn, places].compactMap { $0 }.joined(separator: ", ").ifEmpty(String(localized: "\(c.members.count) of you"))
     }
 }
 
@@ -652,7 +652,7 @@ struct CrewView: View {
     private func rowLine(_ item: CrewDetail.Item, _ c: CrewDetail) -> String {
         let by = item.addedBy.flatMap { id in c.members.first { $0.id == id } }
         let who = by.map { crews.isMe($0) ? String(localized: "Added by you") : String(localized: "Added by \(TasteMatch.first($0.name))") }
-        return [item.place.subtitle.isEmpty ? nil : item.place.subtitle, who].compactMap { $0 }.joined(separator: " · ")
+        return [item.place.subtitle.isEmpty ? nil : item.place.subtitle, who].compactMap { $0 }.joined(separator: ", ")
     }
 
     // MARK: The map: where the crew has been (members who share their spots)

@@ -42,7 +42,7 @@ struct SDCard: Codable, Identifiable, Hashable {
     var verdict: Rating? { rating.flatMap(Rating.init(rawValue:)) }
     /// The colour a win is celebrated in: the best verdict anyone gave it, else chilli.
     var colour: Color { verdict?.color ?? Theme.primary }
-    var line: String { [cuisine.map(loc), area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city ?? loc(experience.single)) }
+    var line: String { [cuisine.map(loc), area].compactMap { $0 }.joined(separator: ", ").ifEmpty(city ?? loc(experience.single)) }
 }
 
 struct SDPlayer: Codable, Identifiable, Hashable {
@@ -160,6 +160,12 @@ final class Showdown: ObservableObject {
     /// True while I'm in the game on my own code.
     var onMyCode: Bool { room != nil && !myCode.isEmpty && room?.code == myCode }
     var me: SDPlayer? { room?.players.first { $0.id == meID } }
+    /// "Your game" when it's yours; the host's name when they've set one.
+    var gameName: String {
+        if isHost { return String(localized: "Your game") }
+        guard let name = host?.name, !name.isEmpty, name != String(localized: "Me"), name != "Me" else { return String(localized: "This game") }
+        return String(localized: "\(name)'s game")
+    }
     var host: SDPlayer? { room?.players.first { $0.id == room?.hostId } }
     /// Server time now, in ms.
     var now: Double { Date.now.timeIntervalSince1970 * 1000 + clockOffset }

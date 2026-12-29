@@ -1276,7 +1276,10 @@ enum OrderText {
 enum PhotoLoad {
     static func image(_ item: PhotosPickerItem, maxSide: Int = 2048) async -> UIImage? {
         guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
-        return await Task.detached(priority: .userInitiated) { () -> UIImage? in
+        return await image(data, maxSide: maxSide)
+    }
+    static func image(_ data: Data, maxSide: Int = 2048) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return UIImage(data: data) }
             let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                          kCGImageSourceCreateThumbnailWithTransform: true,

@@ -293,7 +293,7 @@ struct YearHabitsView: View {
                     PlaceThumb(place: f.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 0)
                     EmberChevron()

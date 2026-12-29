@@ -78,7 +78,7 @@ struct HotRightNowShelf: View {
         let f = (s.friends ?? []).map { $0.split(separator: " ").first.map(String.init) ?? $0 }
         guard !f.isEmpty else { return who }
         let names = f.count == 1 ? f[0] : f.count == 2 ? String(localized: "\(f[0]) and \(f[1])") : String(localized: "\(f[0]), \(f[1]) and \(f.count - 2) more")
-        return String(localized: "\(who) · \(names) went")
+        return String(localized: "\(who), \(names) went")
     }
 
     private func row(_ s: HotRightNow.Spot) -> some View {
@@ -90,7 +90,7 @@ struct HotRightNowShelf: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         .multilineTextAlignment(.leading)
-                    Text([loc(p.realCuisine ?? p.experience.single), (p.areaName ?? p.area)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(p.kindLine)
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     HStack(spacing: 4) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(width: 12, height: 12)

@@ -163,7 +163,7 @@ struct SDNearbyGames: View {
                         HStack(spacing: 12) {
                             SDFace(name: g.host, size: 42)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("\(g.host)'s game").font(Typo.headline).foregroundStyle(Theme.ink)
+                                Text(verbatim: g.host == String(localized: "Me") || g.host.isEmpty ? String(localized: "A game near you") : String(localized: "\(g.host)'s game")).font(Typo.headline).foregroundStyle(Theme.ink)
                                 Text("Code \(g.code)").font(Typo.secondary).foregroundStyle(Ember.ink2)
                             }
                             Spacer()
@@ -370,7 +370,7 @@ struct SDLobbyScreen: View {
                     Text("Friends type this under Got a code and land in your game, wherever they are. It never changes.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
-                    Text(sd.host.map { "\($0.name)'s game" } ?? "This game").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text(verbatim: sd.gameName).font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text(sd.isHost ? "Friends type this under Got a code to join, wherever they are." : "Pass this code on to bring more people in.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 }
@@ -633,7 +633,7 @@ struct SDSwipeScreen: View {
                 .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Would you go?").typo(.section)
-                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count) · \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count), \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
             }
@@ -727,7 +727,7 @@ struct SDSwipeCard: View {
                 // What it is, always: the kind of spot and its cuisine, so nobody swipes blind.
                 HStack(spacing: 8) {
                     card.experience.glyph(color: card.experience.onColor).frame(width: 14, height: 14)
-                    Text([card.experience.single, card.cuisine].compactMap { $0.map(loc) }.joined(separator: " · "))
+                    Text([card.experience.single, card.cuisine].compactMap { $0.map(loc) }.joined(separator: ", "))
                 }
                 .scaledFont(15, .semibold).foregroundStyle(card.experience.onColor)
                 .padding(.horizontal, 12).padding(.vertical, 8)

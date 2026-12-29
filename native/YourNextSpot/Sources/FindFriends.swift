@@ -218,7 +218,7 @@ struct FindFriendsView: View {
                     .listRowBackground(Theme.card)
                 }
             } header: {
-                Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").kicker().textCase(nil)
+                Text(model.onChili.isEmpty ? "On Chili" : "On Chili, \(model.onChili.count)").kicker().textCase(nil)
             } footer: {
                 Text("Found by phone number (for people who turned on \"Let friends find me by phone\") and email address. Not here? Send them your friend code.")
             }

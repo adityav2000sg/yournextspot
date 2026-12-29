@@ -250,7 +250,7 @@ struct BestDishPlacesView: View {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")
                     }
-                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: ", "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
             }

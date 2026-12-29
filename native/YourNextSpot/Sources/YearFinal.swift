@@ -103,7 +103,7 @@ struct YearFinalView: View {
 
     @ViewBuilder private func question(_ e: Experience) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: "\(e.name) · #\(run.picks.count + 1)").kicker().contentTransition(.numericText())
+            Text(verbatim: "\(e.name), #\(run.picks.count + 1)").kicker().contentTransition(.numericText())
             title(String(localized: "Which one wins?"))
             Text("Your best from each country, head to head.").font(Typo.body).foregroundStyle(Ember.ink2)
         }
@@ -152,7 +152,7 @@ struct YearFinalView: View {
             PlaceThumb(place: p, size: CGSize(width: 140, height: 140), corner: 16).frame(width: 64, height: 64).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
-                Text(line.filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(line.filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing()

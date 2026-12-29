@@ -26,7 +26,6 @@ struct MomentView: View {
     /// The photo you picked for the cover, and any added from here.
     @State private var cover: String?
     @State private var added: [String] = []
-    @State private var picked: PhotosPickerItem?
     @State private var picking = false
     @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
 
@@ -80,9 +79,8 @@ struct MomentView: View {
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
-        // On the page, not in the row: a picker built into a row that arrives late never opened.
-        .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
-        .onChange(of: picked) { _, item in if let item { Task { await add(item) } } }
+        // Apple's picker in a sheet of its own. SwiftUI's .photosPicker rebuilt this cover as it opened, and closed with it.
+        .sheet(isPresented: $picking) { OnePhoto { data in picking = false; if let data { Task { await add(data) } } }.ignoresSafeArea() }
         .task { await play() }
     }
 
@@ -270,14 +268,13 @@ struct MomentView: View {
         }
     }
 
-    private func add(_ item: PhotosPickerItem) async {
-        guard let img = await PhotoLoad.image(item) else { return }
+    private func add(_ data: Data) async {
+        guard let img = await PhotoLoad.image(data) else { return }
         guard let file = await Task.detached(priority: .userInitiated, operation: { Photos.save(img) }).value else { return }
         var v = store.visits.first { $0.id == visit.id } ?? visit
         v.photoFiles.append(file)
         store.log(v, rankPosition: nil)
         withAnimation(Weight.settle) { added.append(file) }
-        picked = nil
     }
 
     // MARK: Numbers
@@ -302,32 +299,52 @@ struct MomentView: View {
         }
         var out = [all]
         if !c.name.isEmpty, inCity != all.n || all.n < 3 { out.append(city) }
+        #if DEBUG
+        // -mStats 1…3 and -mCity "…": the row with fewer numbers, or a long city name.
+        if let m = Launch.value("-mCity") { out = [all, Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) in \(m)") }] }
+        #endif
         for s in here >= 3 ? [times, area, kind] : result.newArea || areas >= kinds ? [area, kind] : [kind, area] where out.count < 3 && s.n > 0 { out.append(s) }
+        #if DEBUG
+        if let n = Launch.value("-mStats").flatMap(Int.init) { return Array(out.prefix(n)) }
+        #endif
         return out
     }
 
+    /// Equal columns across exactly the card's width, everything centred, a hairline on each boundary.
     @ViewBuilder private var numbers: some View {
         let list = stats
         if type.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 16) { ForEach(list) { stat($0) } }
+            VStack(spacing: 24) { ForEach(list) { stat($0) } }.frame(maxWidth: .infinity)
         } else {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
-                    if i > 0 { Rectangle().fill(Ember.paper.opacity(0.25)).frame(width: 1).padding(.trailing, 16) }
-                    stat(s).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(list) { stat($0).padding(.horizontal, 8).frame(maxWidth: .infinity) }
+            }
+            .overlay {
+                GeometryReader { g in
+                    ForEach(1..<max(list.count, 1), id: \.self) { i in
+                        Rectangle().fill(Ember.paper.opacity(0.25)).frame(width: 1, height: g.size.height)
+                            .position(x: g.size.width * CGFloat(i) / CGFloat(list.count), y: g.size.height / 2)
+                    }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
     private func stat(_ s: Stat) -> some View {
         let n = stage >= .numbers ? s.n : s.from
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("\(n)").typo(.large).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(n)))
+        return VStack(spacing: 4) {
+            Text("\(n)").typo(.large).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(n)))
+                .offset(x: inkShift(s.n))
             Text(s.words(s.n).trimmingCharacters(in: CharacterSet.letters.inverted)).font(.system(.subheadline)).opacity(0.9)
-                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(s.words(s.n))
+    }
+    /// A 1 carries more empty room on one side than the other: moved so the digits you see are what's centred.
+    private func inkShift(_ n: Int) -> CGFloat {
+        let font = TypoStep.large.uiFont(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type)))
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: n.formatted(), attributes: [.font: font, .kern: TypoStep.large.tracking]))
+        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        return CTLineGetTypographicBounds(line, nil, nil, nil) / 2 - ink.midX
     }
 
     // MARK: Buttons
@@ -410,6 +427,8 @@ struct MomentView: View {
     }
 
     private func play() async {
+        // Once. Coming back from the photo picker or the share screen isn't a second landing.
+        guard stage == .start, frozen == nil else { return }
         let s = store.standing(of: place, place.experience)
         frozen = (s, work(s))
         if still {
@@ -451,6 +470,29 @@ struct MomentView: View {
             guard !Task.isCancelled, !sharing else { return }
             ReviewAsk.asked()
             requestReview()
+        }
+    }
+}
+
+/// Apple's photo picker, one picture. Hands back its data, or nil when it's closed without one.
+private struct OnePhoto: UIViewControllerRepresentable {
+    var done: (Data?) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var c = PHPickerConfiguration()
+        c.filter = .images; c.selectionLimit = 1
+        let v = PHPickerViewController(configuration: c)
+        v.delegate = context.coordinator
+        return v
+    }
+    func updateUIViewController(_ v: PHPickerViewController, context: Context) {}
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let done: (Data?) -> Void
+        init(done: @escaping (Data?) -> Void) { self.done = done }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            guard let p = results.first?.itemProvider, p.hasItemConformingToTypeIdentifier("public.image") else { done(nil); return }
+            let done = self.done
+            p.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in DispatchQueue.main.async { done(data) } }
         }
     }
 }

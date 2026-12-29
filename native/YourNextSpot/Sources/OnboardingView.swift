@@ -709,7 +709,7 @@ private struct RateStep: View {
                 VStack(alignment: .leading, spacing: 4) {
                     FullName(p.name, step: .title).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text([loc(p.experience.single), p.areaName ?? p.area, p.city].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }.joined(separator: " · "))
+                    Text([loc(p.experience.single), p.areaName ?? p.area, p.city].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }.joined(separator: ", "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 16)

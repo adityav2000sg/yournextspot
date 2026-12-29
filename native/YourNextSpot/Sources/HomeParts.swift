@@ -595,7 +595,7 @@ struct TonightCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
                             Text(place.name).typo(.title).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.8)
-                            Text(swapped?.place == place && !store.visited(place) ? "New to you · \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
+                            Text(swapped?.place == place && !store.visited(place) ? "New to you, \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites, \(place.area.ifEmpty(place.city))" : "On your hit list, \(place.area.ifEmpty(place.city))")
                                 .font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                         }
                         .padding(16)
@@ -733,7 +733,7 @@ struct BestOfCard: View {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(3))
             let best = store.bestRatings
-            let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, best[p.id]?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+            let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, best[p.id]?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
                     EmberTitle(title: store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)"))

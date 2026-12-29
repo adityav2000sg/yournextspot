@@ -68,9 +68,7 @@ struct ProfileView: View {
                         }
                     }
                     if setupIncomplete {
-                        EmberSection(title: String(localized: "Get set up")) {
-                            page("sparkles", String(localized: "Get set up"), setupNote ?? String(localized: "A few steps left")) { SetupPage() }
-                        }
+                        page("sparkles", String(localized: "Get set up"), setupNote ?? String(localized: "A few steps left")) { SetupPage() }
                     }
                     if let code = session.user?.inviteCode {
                         EmberSection(title: String(localized: "You"), footer: session.user?.hasFinalUsername == true
@@ -497,7 +495,7 @@ struct DataPage: View {
                 Button { importing = true } label: { Label("Bring your lists", systemImage: "square.and.arrow.down.on.square") }
             } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
             Section {
-                Text(String(localized: "\(store.spotCount) spots") + " · " + String(localized: "\(store.visits.count) visits"))
+                Text(String(localized: "\(store.spotCount) spots") + ", " + String(localized: "\(store.visits.count) visits"))
                     .foregroundStyle(Ember.ink2)
             } footer: { Text("Backed up to your account when you're signed in.") }
         }

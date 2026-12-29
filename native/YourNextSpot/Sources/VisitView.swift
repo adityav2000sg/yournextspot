@@ -413,7 +413,7 @@ struct VisitDetailView: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .quiet(Capsule())
-                Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
             if visit.isJustMe {
                 Label("Just me", systemImage: "lock.fill").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)

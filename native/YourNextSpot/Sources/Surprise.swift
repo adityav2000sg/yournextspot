@@ -156,7 +156,7 @@ enum Surprise {
                 .sorted { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
             let p = pool.prefix(max(6, pool.count / 2)).randomElement()!
             let close = here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 1500
-            let reason = tiers.tier(p.id).map { String(localized: "From your list · \($0.label)") } ?? (close ? String(localized: "It's on your hit list, and it's close") : String(localized: "It's on your hit list"))
+            let reason = tiers.tier(p.id).map { String(localized: "From your list, \($0.label)") } ?? (close ? String(localized: "It's on your hit list, and it's close") : String(localized: "It's on your hit list"))
             return Pick(place: p, reason: reason, vouch: tiers.tier(p.id).map { SmartPicks.Vouch(kind: "favourite", line: String(localized: "You did: on your own list as a \($0.label)")) }
                         ?? SmartPicks.Vouch(kind: "favourite", line: reason))
         }

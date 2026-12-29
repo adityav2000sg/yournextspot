@@ -388,7 +388,7 @@ struct FriendVisitView: View {
     private var dateLine: String {
         let sameYear = Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
         let d = sameYear ? date.formatted(.dateTime.weekday(.wide).day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year())
-        if let m = detail?.moment, !m.isEmpty { return "\(d) · \(loc(m))" }
+        if let m = detail?.moment, !m.isEmpty { return "\(d), \(loc(m))" }
         return d
     }
 

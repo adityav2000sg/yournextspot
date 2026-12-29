@@ -283,6 +283,7 @@ final class SharedVisitUITests: XCTestCase {
         mine.firstMatch.tapWhenReady()
         app.buttons["Log round 2"].tapWhenReady()
         XCTAssertTrue(app.buttons["Kind of place: Café. Change"].waitForExistence(timeout: 8))
+        pickVerdict()
         app.buttons.matching(identifier: "Log it").allElementsBoundByIndex.first(where: \.isHittable)!.tapWhenReady()   // Home has one too, behind this
         until("two visits") { self.visits(self.ana).count == 2 }
         for v in visits(ana) { XCTAssertEqual((v["place"] as? [String: Any])?["experience"] as? String, "coffee") }
@@ -354,6 +355,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch.tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
+        pickVerdict()
         app.buttons["Log it"].tapWhenReady()
         app.buttons["Done"].tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
@@ -386,12 +388,19 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20) || !more.isEmpty)
     }
 
+    /// The form opens with no verdict: "Would go back", on the slider.
+    private func pickVerdict() {
+        let v = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
+        XCTAssertTrue(v.waitForExistence(timeout: 10))
+        v.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.76)).tap()
+    }
+
     private func openVisit(as p: Someone, _ name: String, moment: String? = "Dinner") {
         open(as: p, "-visits")
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
         // The place's page, then the visit's card on it.
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* [0-9]+ [A-Z][a-z]+ · .*'" : "label ENDSWITH %@", "· " + (moment ?? ""))).firstMatch).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* [0-9]+ [A-Z][a-z]+, .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

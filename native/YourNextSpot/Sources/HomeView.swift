@@ -673,7 +673,7 @@ struct FullMapView: View {
                     if let last {
                         HStack(spacing: 4) {
                             RatingMark(rating: last.rating, size: 15)
-                            Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            Text("\(last.rating.word), \(last.date)").font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                     } else if store.wantToGo.contains(p) {
                         Text("On your hit list").font(Typo.caption).foregroundStyle(Ember.ink2)

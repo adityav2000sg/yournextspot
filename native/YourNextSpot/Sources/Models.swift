@@ -110,7 +110,7 @@ struct Place: Identifiable, Hashable, Codable {
         let c = cuisine.trimmingCharacters(in: .whitespaces)
         return c.isEmpty || Experience.allCases.contains { $0.single == c } ? nil : c
     }
-    var subtitle: String { [realCuisine.map(loc), area.isEmpty ? nil : area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city) }
+    var subtitle: String { [realCuisine.map(loc), area.isEmpty ? nil : area].compactMap { $0 }.joined(separator: ", ").ifEmpty(city) }
 }
 
 struct Visit: Identifiable, Hashable, Codable {

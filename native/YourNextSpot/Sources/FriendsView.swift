@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct FriendsView: View {
+    /// Scrolled to the Showdown card at the bottom: its red carries on past the end.
+    @State private var atEnd = false
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var profiles = FriendProfiles.shared
@@ -120,6 +122,7 @@ struct FriendsView: View {
             }
             #endif
             }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.containerSize.height > $0.contentSize.height - 40 } action: { _, on in atEnd = on }
             .refreshable {
                 await ActivityStore.shared.load(force: true)
                 await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
@@ -134,7 +137,7 @@ struct FriendsView: View {
             .background {
                 VStack(spacing: 0) {
                     Theme.ground
-                    if session.signedIn { Ember.emberLo } else { Theme.ground }
+                    if session.signedIn, atEnd { Ember.emberLo } else { Theme.ground }
                 }
                 .ignoresSafeArea()
             }

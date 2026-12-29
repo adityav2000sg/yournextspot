@@ -1246,7 +1246,7 @@ private struct ImportRowView: View {
                     ForEach(row.options.indices, id: \.self) { i in
                         let o = row.options[i]
                         Button { row.pick = i; row.on = true } label: {
-                            Label("\(o.name ?? String(localized: "Place")) · \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
+                            Label("\(o.name ?? String(localized: "Place")), \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
                                   systemImage: i == row.pick ? "checkmark" : "mappin")
                         }
                     }
@@ -1266,7 +1266,7 @@ private struct ImportRowView: View {
                             } else if !row.candidate.query.isEmpty, HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
                                 Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
                             } else if let t = row.candidate.tier {
-                                Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: " · "))
+                                Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: ", "))
                                     .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                             }
                         }

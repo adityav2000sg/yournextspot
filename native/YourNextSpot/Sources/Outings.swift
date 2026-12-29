@@ -526,7 +526,7 @@ struct OutingInviteSheet: View {
 
     private func when(_ o: Outing) -> String {
         let d = o.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        return [d, o.moment.map(loc)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+        return [d, o.moment.map(loc)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
     }
 }
 
@@ -792,7 +792,7 @@ struct OutingBillCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("The bill").font(.system(.headline)).foregroundStyle(Ember.ink)
                 Spacer()
-                Text(Money.format(bill.currency, bill.total) + " · " + (bill.mode == .even ? String(localized: "split evenly")
+                Text(Money.format(bill.currency, bill.total) + ", " + (bill.mode == .even ? String(localized: "split evenly")
                      : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
@@ -944,7 +944,7 @@ struct BillSplitEditor: View {
                         }
                         ShareLink(item: invite.text) { Label("Send link", systemImage: "paperplane") }
                     } label: {
-                        (Text("Not on Chili yet").foregroundStyle(Ember.ink2) + Text(verbatim: " · ").foregroundStyle(Ember.ink2)
+                        (Text("Not on Chili yet").foregroundStyle(Ember.ink2) + Text(verbatim: ", ").foregroundStyle(Ember.ink2)
                          + Text("Invite").fontWeight(.semibold).foregroundStyle(Ember.link))
                             .font(.system(.footnote)).lineLimit(1)
                             .frame(minHeight: 28).contentShape(Rectangle())

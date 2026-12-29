@@ -372,7 +372,7 @@ struct GuideBookView: View {
     }
 
     private func subtitle(_ r: GuideProgress.Row) -> String {
-        if r.been, let d = r.firstAt { return String(localized: "\(r.city) · first went \(d.formatted(.dateTime.month(.abbreviated).year()))") }
+        if r.been, let d = r.firstAt { return String(localized: "\(r.city), first went \(d.formatted(.dateTime.month(.abbreviated).year()))") }
         return r.city
     }
 }

@@ -448,7 +448,7 @@ struct TypePageView: View {
                 .padding(.vertical, 6)
             VStack(spacing: 6) {
                 Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
-                Text(first ? String(localized: "One of only 50. There won't be any more.")
+                Text(first ? String(localized: "You were here at the start.")
                      : finish != a.key ? String(localized: "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.")
                      : String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)

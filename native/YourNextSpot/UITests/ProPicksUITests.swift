@@ -125,7 +125,8 @@ final class ProPicksUITests: XCTestCase {
         // The App Store may have said so already; otherwise Restore does.
         let on = app.buttons["goingPro.go"]
         if !on.waitForExistence(timeout: 15), offer.exists { offer.tap() }
-        if on.exists { sleep(1); on.tap() }
+        let end = Date.now + 60
+        while Date.now < end, !another.exists { if on.exists, on.isHittable { on.tap() }; usleep(500_000) }
         XCTAssertTrue(another.waitForExistence(timeout: 25), "Restore didn't go on to the pick")
     }
 

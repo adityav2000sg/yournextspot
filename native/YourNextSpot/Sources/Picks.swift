@@ -103,8 +103,9 @@ final class PickCount: ObservableObject {
 
 #if !APPCLIP
 /// Where Recommend's top pick would be, once the free ones are used: one quiet row. Everything under it is as it was.
+/// The page puts up the offer, not this row: the row goes the moment you're Pro, and would take the going-Pro moment with it.
 struct MorePicksRow: View {
-    @State private var offering = false
+    @Binding var offering: Bool
     var body: some View {
         Button { offering = true } label: {
             VStack(spacing: 0) {
@@ -126,7 +127,6 @@ struct MorePicksRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("morePicks")
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
     }
 }
 #endif

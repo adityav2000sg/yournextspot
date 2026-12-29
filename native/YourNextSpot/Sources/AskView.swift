@@ -34,12 +34,10 @@ struct AskView: View {
     @State private var offering: ProFrom?
     /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
     /// `ready`: the one the account and prices were read for. `limited`: told in this visit that the free ones are gone.
-    /// `since`: when this visit to Chili began, if it was left long enough to be a new one.
     @State private var thanking = false
     @State private var opened = 0
     @State private var ready = 0
     @State private var limited = false
-    @State private var since = Date.distantPast
     @AppStorage("ask.offered") private var offeredAt = 0.0
     @State private var left: Date?
     @Environment(\.scenePhase) private var phase
@@ -75,7 +73,8 @@ struct AskView: View {
         .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
         .onChange(of: phase) { _, p in
             if p == .background { left = .now }
-            if p == .active { if AskOffer.isNewVisit(away: left, now: .now) { limited = false; since = .now }; left = nil }
+            // The same visit for as long as ProNudge says so.
+            if p == .active { if let l = left, Date.now.timeIntervalSince(l) >= ProTiming.away { limited = false }; left = nil }
         }
         .onChange(of: isOn && path.isEmpty && planning == nil, initial: true) { _, on in AskPage.shared.isOpen = on }
         .onChange(of: talk.turn) { landedAnswer() }
@@ -441,8 +440,8 @@ struct AskView: View {
             try? await Task.sleep(for: .seconds(0.6))
             guard let r = reply else { return }
             let busy = talk.turn != turn || !isBare || writing || !text.isEmpty || phase != .active || !GoingPro.nothingOpen
-            let shown = ProSeen.shownAt.map { $0 >= since } ?? false, last = offeredAt > 0 ? Date(timeIntervalSinceReferenceDate: offeredAt) : nil
-            guard AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, shown: shown, last: last,
+            let last = offeredAt > 0 ? Date(timeIntervalSinceReferenceDate: offeredAt) : nil
+            guard AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, last: last,
                                        allowed: ProNudge.shared.mayOffer, ready: ready == turn, busy: busy), now: .now) else { return }
             offeredAt = Date.now.timeIntervalSinceReferenceDate
             thanking = true

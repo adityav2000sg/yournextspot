@@ -16,11 +16,9 @@ enum AskOffer {
         var opened: Bool
         /// Told in this visit to Chili that the free ones are gone.
         var limited: Bool
-        /// The price has been up in this visit: when Chili opened, at a limit, or because they looked.
-        var shown: Bool
         /// When Ask last brought it up by itself.
         var last: Date?
-        /// ProNudge says one may come up at all.
+        /// ProNudge says one may come up at all: not with Pro, before their third place, or when the price has been up in this visit.
         var allowed: Bool
         /// Their account and the prices were read while they were on the place's page. Later would land on them mid-sentence.
         var ready: Bool
@@ -30,9 +28,6 @@ enum AskOffer {
 
     static func shows(_ m: Moment, now: Date, calendar: Calendar = .current) -> Bool {
         let today = m.last.map { calendar.isDate($0, inSameDayAs: now) } ?? false
-        return m.answered && !m.cautious && m.opened && !m.limited && !m.shown && !today && m.allowed && m.ready && !m.busy
+        return m.answered && !m.cautious && m.opened && !m.limited && !today && m.allowed && m.ready && !m.busy
     }
-
-    /// Back within five minutes, it's still the same visit to Chili, as in ProNudge.
-    static func isNewVisit(away: Date?, now: Date) -> Bool { away.map { now.timeIntervalSince($0) > 300 } ?? false }
 }

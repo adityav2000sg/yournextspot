@@ -134,7 +134,7 @@ final class TripUITests: XCTestCase {
     // MARK: Steps
 
     private func open(_ calendar: String?, _ sentence: String, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tripAccess", access, "-openTrips"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tripAccess", access, "-openTrips"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
         let f = app.descendants(matching: .any)["tripSentence"].firstMatch

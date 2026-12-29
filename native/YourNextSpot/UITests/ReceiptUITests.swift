@@ -21,7 +21,7 @@ final class ReceiptUITests: XCTestCase {
             "visitDate": when.ISO8601Format(), "verdict": 5, "moment": "Dinner", "vibes": [String](), "answers": ["_day": when.formatted(.iso8601.year().month().day())], "withNames": [String](), "note": ""])
         XCTAssertTrue((200..<300).contains(r.0), "\(r)")
         // Once to fetch the visit, then again straight onto logging there.
-        let base = ["-api", Self.api, "-localToken", token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", "home"]
+        let base = ["-api", Self.api, "-localToken", token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", "home"]
         app.launchArguments = base; app.launch(); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40)); sleep(6); app.terminate()
         app.launchArguments = base + ["-place", "t-cicheti", "-log", "-receiptBlank"]; app.launch()
         let snap = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch

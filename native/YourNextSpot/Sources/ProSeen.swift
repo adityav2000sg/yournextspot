@@ -10,11 +10,7 @@ enum ProSeen {
     enum Did: String { case seen, trial, bought }
     private struct Body: Encodable { let from: String, did: String, first: Bool }
 
-    /// When the price screen was last up since Chili started, asked for or not. Ask looks before bringing it up itself.
-    @MainActor private(set) static var shownAt: Date?
-
     @MainActor static func count(_ did: Did, from: ProFrom) {
-        if did == .seen { shownAt = .now }
         guard !AppConfig.demo, API.token != nil, let me = Session.shared.user?.id else { return }
         // The first time ever for this person on this phone, so people can be counted apart from visits.
         let key = "pro.seen.\(did.rawValue).\(me)"

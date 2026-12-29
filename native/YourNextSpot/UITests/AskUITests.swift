@@ -183,15 +183,15 @@ final class AskUITests: XCTestCase {
     /// Pro comes up by itself once a place has been opened from an answer and they're back: once, never over an answer they're
     /// reading, and once a day whatever else is let through.
     func testAnOfferAfterAUsefulAnswer() {
-        diary(); open(Self.due + ["-ask.offered", "0"]); sleep(3)
+        diary(); open(["-ask.offered", "0"]); sleep(3)
         ask("That tiramisu I had"); found(); sleep(6); XCTAssertFalse(has(Self.offer), "It came up over the answer")
         visitAndBack(); XCTAssertTrue(has(Self.offer), "Nothing came up"); shot("a42 after a useful answer")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); XCTAssertTrue(id("ask.action").isHittable, "The answer is gone")
-        app.terminate(); open(Self.due); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "Another one the same day")
+        app.terminate(); open(["-keepOffered"]); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "Another one the same day")
     }
     /// Not in the visit where they were told the free ones are gone.
     func testNoOfferAfterTheLimit() {
-        diary(); open(["-picks", "2", "-ask.offered", "0"] + Self.due); sleep(3)
+        diary(); open(["-picks", "2", "-ask.offered", "0"]); sleep(3)
         ask("That tiramisu I had"); found(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12))
         ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "The limit and an offer in one visit")
     }
@@ -205,14 +205,6 @@ final class AskUITests: XCTestCase {
             sleep(2)
         }
     }
-    /// What the phone remembers of Pro offers, given at launch: three places long ago, and the last one shown then.
-    private static var due: [String] { ["-pro.nudge", nudge(shown: nil)] }
-    private static func nudge(shown: Date?) -> String {
-        let third = Date.now.addingTimeInterval(-86_400 * 40).timeIntervalSinceReferenceDate
-        let json = "{\"third\":\(third),\"nos\":0" + (shown.map { ",\"last\":\($0.timeIntervalSinceReferenceDate)" } ?? "") + "}"
-        return "<" + json.utf8.map { String(format: "%02x", $0) }.joined() + ">"
-    }
-
     func testWithProNothingIsHeld() { diary(); open(["-picks", "3", "-pro"]); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists) }
 
     // MARK: Text size, motion, the other tabs
@@ -241,11 +233,11 @@ final class AskUITests: XCTestCase {
     // MARK: Steps
 
     private func launch(_ more: [String], tab: String = "ask") {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
             // The free three are counted on the phone, so the tests before this one would have used them up.
             + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"])
             // An offer that comes by itself only in the tests about it.
-            + (more.contains("-pro.nudge") ? [] : ["-pro.nudge", Self.nudge(shown: .now), "-ask.offered", "\(Date.now.timeIntervalSinceReferenceDate)"]) + more
+            + (more.contains("-ask.offered") || more.contains("-keepOffered") ? [] : ["-ask.offered", "\(Date.now.timeIntervalSinceReferenceDate)"]) + more
         app.launch()
     }
     private func open(_ more: [String] = []) { launch(more); XCTAssertTrue(id("ask.field").waitForExistence(timeout: 40), "Ask never opened"); sleep(3) }

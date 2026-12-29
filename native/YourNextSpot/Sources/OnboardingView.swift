@@ -290,6 +290,8 @@ private struct HookStep: View {
     @State private var still = true
     @State private var words = false
     @State private var way = false
+    /// Where the words begin, so the logo can keep clear of them.
+    @State private var wordsTop: CGFloat?
     @State private var score = FilmScore()
     @State private var rolling: Task<Void, Never>?
 
@@ -304,7 +306,7 @@ private struct HookStep: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FirstOpenFilm(still: still, started: began, done: way, markY: size >= .xxLarge ? 0.24 : 0.33)
+            FirstOpenFilm(still: still, started: began, done: way, markY: size >= .xxLarge ? 0.24 : 0.33, wordsTop: wordsTop)
             VStack(alignment: .leading, spacing: 16) {
                 if let invite {
                     // Someone sent you: their face first.
@@ -367,6 +369,8 @@ private struct HookStep: View {
                 .opacity(way ? 1 : 0)
                 .offset(y: way || reduce ? 0 : 26)
             }
+            // The whole block, not the lines that slide up inside it: this is where they come to rest.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { wordsTop = $0 }
             .padding(.horizontal, Theme.margin + 4)
             .padding(.bottom, 8)
             .readableColumn()   // iPad: the film fills the screen, the words and buttons keep to a column

@@ -113215,35 +113215,6 @@
         }
       }
     },
-    "To understand you, Chili sends the words you type to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para entenderte, Chili envía las palabras que escribes a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para entender você, o Chili envia as palavras que você digita ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para te entender, o Chili envia as palavras que escreves ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Żeby cię zrozumieć, Chili wysyła wpisane przez ciebie słowa do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
-          }
-        }
-      }
-    },
     "Sounds good": {
       "extractionState": "manual",
       "localizations": {
@@ -113331,35 +113302,6 @@
         }
       }
     },
-    "Chili sends the words you type in Ask to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili envía las palabras que escribes en Pregunta a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili envia as palavras que você digita no Pergunte ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili envia as palavras que escreves no Pergunta ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili wysyła słowa wpisane w Zapytaj do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
-          }
-        }
-      }
-    },
     "Claude has to read your question for that. You can let it in Profile, under Privacy.": {
       "extractionState": "manual",
       "localizations": {
@@ -113414,6 +113356,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Czeka na twoją odpowiedź"
+          }
+        }
+      }
+    },
+    "To understand you, Chili sends the words you type and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entenderte, Chili envía las palabras que escribes y la fecha de hoy a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entender você, o Chili envia as palavras que você digita e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para te entender, o Chili envia as palavras que escreves e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby cię zrozumieć, Chili wysyła wpisane przez ciebie słowa i dzisiejszą datę do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
+          }
+        }
+      }
+    },
+    "Chili sends the words you type in Ask and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili envía las palabras que escribes en Pregunta y la fecha de hoy a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia as palavras que você digita no Pergunte e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia as palavras que escreves no Pergunta e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili wysyła słowa wpisane w Zapytaj i dzisiejszą datę do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
           }
         }
       }

@@ -14,6 +14,7 @@ import FoundationModels
 // 3. The receipt checks itself: items should add up to the subtotal, and the subtotal plus each charge (service
 //    charge, GST, VAT, tips, discounts, rounding, all listed on their own) to the total. Anything we couldn't read
 //    clearly is marked "Check this" instead of being guessed silently.
+// The photo never leaves the phone. One it can't read is typed in by hand, in the same sheet.
 // Receipts come from the document camera or from Photos (a picture taken earlier, or a screenshot).
 // 4. You check the list in a sheet, fix or add anything, and (for a shared bill) split it evenly or pick what you had.
 
@@ -65,30 +66,7 @@ enum ReceiptReader {
                 return rows(req.results ?? [])
             }.value
         }
-        let local = await readOnPhone(lines)
-        // Phones without Apple's on-device model (before iPhone 15 Pro) go straight to the backup reader, which reads
-        // messy receipts far better than our rules. If it's off, capped or offline, the phone's own read stands.
-        guard needsBackup(local) || !hasOnPhoneModel, let cloud = await CloudReceipt.read(images) else { return local }
-        // Keep whichever read is more complete.
-        return (cloud.total != nil && local.total == nil) || cloud.items.count >= local.items.count ? cloud : local
-    }
-
-    /// Apple Intelligence phones (iPhone 15 Pro and newer, on iOS 26) can tidy receipts on the phone.
-    static var hasOnPhoneModel: Bool {
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
-        #endif
-        return false
-    }
-
-    /// The phone's own read failed its checks: nothing usable, no total, items that don't add up, or lots of guesses.
-    static func needsBackup(_ r: ReceiptRead) -> Bool {
-        if r.unreadable || r.total == nil { return true }
-        let sum = r.items.map(\.price).reduce(0, +)
-        if let sub = r.subtotal, abs(sum - sub) > 0.05 { return true }
-        if let t = r.total, sum > t + 0.05 || sum < t / 1.32 { return true }
-        if let t = r.total, !r.charges.isEmpty, abs(sum + r.charges.map(\.price).reduce(0, +) - t) > 0.05 { return true }
-        return r.items.filter(\.unsure).count >= 2
+        return await readOnPhone(lines)
     }
 
     private static func readOnPhone(_ lines: [ReceiptLine]) async -> ReceiptRead {
@@ -243,43 +221,6 @@ extension CGImagePropertyOrientation {
     }
 }
 
-/// Backup reader on our server (Gemini Flash-Lite, capped per day). Only called when the phone's read failed its
-/// checks, and only when signed in. Returns nil if it's off, capped, offline or no better.
-enum CloudReceipt {
-    private struct Out: Decodable {
-        struct Item: Decodable { let name: String; let price: Double; let unsure: Bool? }
-        let items: [Item]; let charges: [Item]?; let subtotal: Double?; let total: Double?; let currency: String?
-    }
-
-    static func read(_ images: [UIImage]) async -> ReceiptRead? {
-        guard API.token != nil, !AppConfig.demo, await Session.shared.user?.ai == true, let jpeg = stitched(images) else { return nil }
-        struct Body: Encodable { let jpeg: String }
-        guard let o: Out = try? await API.call("POST", "/receipt/read", body: Body(jpeg: jpeg.base64EncodedString())) else { return nil }
-        let items = o.items.map { ReceiptItem(name: $0.name, price: $0.price, unsure: $0.unsure ?? false) }
-        guard !items.isEmpty || o.total != nil else { return nil }
-        let charges = (o.charges ?? []).map { ReceiptItem(name: $0.name, price: $0.price, unsure: $0.unsure ?? false) }
-        return ReceiptRead(items: items, total: o.total, currency: o.currency ?? "", subtotal: o.subtotal, charges: charges)
-    }
-
-    /// The parts of a long receipt, one under the other, shrunk to keep the upload small (about 300 KB).
-    private static func stitched(_ images: [UIImage]) -> Data? {
-        guard !images.isEmpty else { return nil }
-        let width: CGFloat = 1100
-        let sized = images.map { CGSize(width: width, height: $0.size.height * width / max($0.size.width, 1)) }
-        var height = sized.map(\.height).reduce(0, +)
-        let scale = min(1, 3600 / max(height, 1))
-        height *= scale
-        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
-        let out = UIGraphicsImageRenderer(size: CGSize(width: width * scale, height: height), format: fmt).image { _ in
-            var y: CGFloat = 0
-            for (img, sz) in zip(images, sized) {
-                img.draw(in: CGRect(x: 0, y: y, width: sz.width * scale, height: sz.height * scale)); y += sz.height * scale
-            }
-        }
-        return out.jpegData(compressionQuality: 0.7)
-    }
-}
-
 /// The document camera, which finds the receipt's edges and flattens it.
 struct ReceiptCamera: UIViewControllerRepresentable {
     var onScan: ([UIImage]) -> Void
@@ -330,6 +271,8 @@ struct ReceiptButton: View {
                                           ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
                                   total: 89.28, currency: "$", subtotal: 82,
                                   charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)])
+            } else if Self.blankForTests {
+                readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
             } else if VNDocumentCameraViewController.isSupported {
                 choosing = true
             } else {
@@ -397,6 +340,13 @@ struct ReceiptButton: View {
         }
         .sensoryFeedback(.success, trigger: result)
     }
+
+    /// UI tests: `-receiptBlank` hands over a picture with nothing on it, in place of the camera.
+    #if DEBUG
+    private static let blankForTests = Launch.has("-receiptBlank")
+    #else
+    private static let blankForTests = false
+    #endif
 
     private func readImages(_ imgs: [UIImage]) {
         guard !imgs.isEmpty else { reading = false; return }

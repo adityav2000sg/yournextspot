@@ -55,6 +55,7 @@ struct LogVisitView: View {
     @State private var splitNames: [String: String] = [:]
     @State private var picking = false
     @State private var photoItems: [PhotosPickerItem] = []
+    @State private var pickingPhotos = false
     @State private var photos: [UIImage] = []
     /// Photos picked but still coming in from the library: shown as placeholders so nothing seems stuck.
     @State private var loadingPhotos = 0
@@ -616,7 +617,9 @@ struct LogVisitView: View {
                 Task { @MainActor in if baseline == nil { baseline = fingerprint } }
             }
         } }
-        // Outside the form: opening the photo picker makes iOS refresh the form, and a card attached in there was rebuilt with it.
+        // Both outside the form: opening the photo picker makes iOS refresh the form, and what's attached in there is rebuilt with it.
+        .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
+                      matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
             MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
                 savedVisit = nil; dismiss()
@@ -1096,8 +1099,7 @@ struct LogVisitView: View {
         VStack(alignment: .leading, spacing: 12) {
             if photos.isEmpty && keptPhotos.isEmpty && loadingPhotos == 0 && videos.isEmpty && keptVideos.isEmpty && loadingVideos == 0 {
                 // Nothing yet: one big, full-width place to drop them.
-                PhotosPicker(selection: $photoItems, maxSelectionCount: 10 + Videos.perVisit, selectionBehavior: .ordered,
-                             matching: .any(of: [.images, .videos])) {
+                Button { pickingPhotos = true } label: {
                     VStack(spacing: 8) {
                         Image(systemName: "photo.badge.plus").scaledFont(28, .medium, cap: 1.35)
                         Text("Add photos or videos").font(Typo.headline)
@@ -1166,8 +1168,7 @@ struct LogVisitView: View {
                                 .transition(.opacity)
                         }
                         if photoRoom + videoRoom > 0 {
-                            PhotosPicker(selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
-                                         matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images) {
+                            Button { pickingPhotos = true } label: {
                                 VStack(spacing: 8) {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)

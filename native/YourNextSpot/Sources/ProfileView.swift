@@ -585,8 +585,8 @@ struct SignInButtons: View {
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
-                        Text("G").font(.system(.body, weight: .bold)).accessibilityHidden(true)
-                        Text("Continue with Google").font(.system(.body, weight: .medium))
+                        Text("G").font(.system(.title3, weight: .bold)).accessibilityHidden(true)   // design-ok: the size Apple draws its own button in, just above
+                        Text("Continue with Google").font(.system(.title3, weight: .medium))   // design-ok: as above
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)

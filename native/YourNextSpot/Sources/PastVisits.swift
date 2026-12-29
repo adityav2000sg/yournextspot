@@ -404,12 +404,10 @@ struct PastVisitsRow: View {
     var body: some View {
         let n = past.open.count
         Button { past.presented = true } label: {
-            EmberRowLabel(icon: "link", title: String(localized: "Link past visits with friends"),
+            PlainRowLabel(title: String(localized: "Link past visits"),
                           subtitle: n == 1 ? String(localized: "One time you were out together") : String(localized: "\(n) times you were out together"))
-                .padding(.horizontal, 16)
-                .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.row)
         .accessibilityHint("Shows past visits you could share with friends who were there")
     }
 }

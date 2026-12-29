@@ -105,7 +105,7 @@ struct ActivityButton: View {
     var body: some View {
         let n = activity.unseen
         NavigationLink(value: ActivityPage()) {
-            IconCircleLabel(icon: n > 0 ? "heart.fill" : "heart", size: 40)
+            IconCircleLabel(icon: "heart", size: 44)
                 .overlay(alignment: .topTrailing) {
                     if n > 0 {
                         Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
@@ -248,6 +248,7 @@ struct FriendFeedPage: Hashable {}
 
 struct FriendFeedView: View {
     @EnvironmentObject var store: Store
+    @State private var reporting: FriendVisit?
     @State private var older: [FriendVisit] = []
     @State private var cursor: String?
     @State private var done = AppConfig.demo
@@ -271,8 +272,19 @@ struct FriendFeedView: View {
                     HStack(spacing: 0) {
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v, showName: true) }
                             .buttonStyle(.row)
+                            .contextMenu {
+                                if !store.visited(v.place) {
+                                    let on = store.wantToGo.contains(v.place)
+                                    Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") { store.wantFrom(v) }
+                                }
+                                Button("Report post", systemImage: "flag") { reporting = v }
+                            }
                         ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(TasteMatch.first(v.friend.name))'s"))
+                        ZoomLink(value: Route.friendVisit(v)) { CommentCount(visitId: v.id, fallback: v.social) }
+                            .buttonStyle(.circle(.light))
+                            .accessibilityHint("Opens \(TasteMatch.first(v.friend.name))'s take and its comments")
                     }
+                    .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                 }
                 if failed {
                     LoadFailedRow { await more() }.padding(.horizontal, 16).padding(.top, 12)
@@ -293,6 +305,11 @@ struct FriendFeedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .refreshable { await store.pullFriends() }
+        .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+            ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
+            }
+        }
     }
 
     private func more() async {

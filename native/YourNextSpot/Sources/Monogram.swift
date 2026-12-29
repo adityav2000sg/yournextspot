@@ -33,7 +33,36 @@ struct Monogram: View {
 extension Monogram {
     /// The same hue the rest of the app gives this id or name (Friend.hue's formula).
     static func hue(for id: String) -> Double {
-        Double(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 1000) / 1000
+        PersonColour.hue(id)
+    }
+}
+
+/// Which of the discs a person wears. You're always ink. A friend's comes from their id, then moves on to the next one free
+/// if another friend has it already, and is kept, so two friends in one list don't look like the same person.
+enum PersonColour {
+    private static let key = "person.colours"
+    nonisolated(unsafe) private static var kept: [String: Int] = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] ?? [:]
+
+    /// Your own id, once you're signed in.
+    nonisolated(unsafe) static var me: String?
+
+    static func hue(_ id: String) -> Double {
+        if id == me || id == "me" { return 0.1 }
+        if let k = kept[id] { return (Double(k) + 0.5) / 5 }
+        return (Double(own(id)) + 0.5) / 5
+    }
+    /// 1 to 4: chili, honey, green, brown.
+    private static func own(_ id: String) -> Int { 1 + Int(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 4) }
+
+    static func settle(_ friends: [String]) {
+        var next = kept.filter { friends.contains($0.key) }
+        for id in friends where next[id] == nil {
+            let used = Dictionary(grouping: next.values, by: { $0 }).mapValues(\.count)
+            next[id] = (0..<4).map { 1 + (own(id) - 1 + $0) % 4 }.min { (used[$0] ?? 0) < (used[$1] ?? 0) }
+        }
+        guard next != kept else { return }
+        kept = next
+        UserDefaults.standard.set(next, forKey: key)
     }
 }
 

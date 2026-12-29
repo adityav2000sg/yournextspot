@@ -91,15 +91,21 @@ struct FriendListRow: View {
         }
     }
 
+    /// What they did last: "With you at Bar Cicheti", "Level33, yesterday".
+    static func line(_ row: Row) -> String {
+        if row.friend.muted == true { return String(localized: "Muted") }
+        guard row.summary.sharing else { return String(localized: "Keeps their visits private") }
+        guard let v = row.last else { return String(localized: "Nothing logged yet") }
+        return v.withYou == true ? String(localized: "With you at \(v.place.name)") : String(localized: "\(v.place.name), \(ago(v.visitDate))")
+    }
+
     var body: some View {
         let s = row.summary
-        let line: String = row.friend.muted == true ? String(localized: "Muted") : !s.sharing ? String(localized: "Keeps their visits private")
-            : row.last.map { [$0.place.name, $0.withYou == true ? String(localized: "with you") : nil, Self.ago($0.visitDate)].compactMap { $0 }.joined(separator: " · ") } ?? String(localized: "Nothing logged yet")
         HStack(spacing: 16) {
             Avatar(friend: row.friend, size: 38)
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
+                Text(row.friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Text(Self.line(row)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if s.sharing {

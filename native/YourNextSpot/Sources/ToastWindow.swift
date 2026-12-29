@@ -34,3 +34,47 @@ final class ToastWindow {
         }
     }
 }
+
+/// Turns the clock and the battery light while something dark is under them on a light page. iOS asks the top window what
+/// colour they should be, and SwiftUI has no way to say it for one screen, so this is a clear window that only answers that.
+@MainActor
+enum LightClock {
+    private static var window: UIWindow?
+    private static var asking: Set<UUID> = []
+
+    static func set(_ on: Bool, _ id: UUID) {
+        if on { asking.insert(id) } else { asking.remove(id) }
+        if window == nil, on, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState != .unattached }) {
+            let w = UIWindow(windowScene: scene)
+            w.windowLevel = .normal + 1
+            w.rootViewController = Clock()
+            w.backgroundColor = .clear
+            w.isUserInteractionEnabled = false
+            w.accessibilityElementsHidden = true
+            window = w
+        }
+        window?.isHidden = asking.isEmpty
+    }
+
+    private final class Clock: UIViewController {
+        override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+        override func loadView() { let v = UIView(); v.backgroundColor = .clear; v.isUserInteractionEnabled = false; view = v }
+    }
+}
+
+private struct LightClockModifier: ViewModifier {
+    let on: Bool
+    @State private var id = UUID()
+    @State private var here = false
+    func body(content: Content) -> some View {
+        content
+            .onAppear { here = true; LightClock.set(on, id) }
+            .onDisappear { here = false; LightClock.set(false, id) }
+            .onChange(of: on) { _, now in if here { LightClock.set(now, id) } }
+    }
+}
+
+extension View {
+    /// The clock is light while this is on screen and `on`.
+    func lightClock(_ on: Bool) -> some View { modifier(LightClockModifier(on: on)) }
+}

@@ -285,8 +285,8 @@ struct Friend: Identifiable, Hashable, Codable {
     /// "@maya", when they've picked one.
     var username: String? = nil
     var initials: String { String(name.prefix(1)).uppercased() }
-    /// The same colour every launch (Swift's hashValue changes each time the app starts).
-    var hue: Double { Double(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 1000) / 1000 }
+    /// The same colour every launch, and not one another friend already wears while there are enough to go round.
+    var hue: Double { PersonColour.hue(id) }
 }
 
 struct FriendVisit: Identifiable, Codable {
@@ -529,7 +529,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = []
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -952,6 +952,7 @@ final class Store: ObservableObject {
     /// spots of its kind in its country.
     @discardableResult
     func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
+        let stood = standing(of: visit.place, visit.place.experience)?.pos
         let area = visit.place.areaName
         let newArea = area != nil && !visits.contains { $0.place.cityKey == visit.place.cityKey && $0.place.areaName == area && $0.id != visit.id }
         // Another outlet of a place you've been is "back again", at a new location, not a new spot.
@@ -997,7 +998,7 @@ final class Store: ObservableObject {
                          ticked: ListTick.line(hitList: !wanted.isEmpty, lists: onLists.map { l in
                              let p = progress(l.id)
                              return ListTick(name: l.name, done: p.done.count, total: p.total)
-                         }))
+                         }), stood: stood)
     }
 
     /// Makes one of a visit's photos its cover (the first), the one on its card and its poster.
@@ -2072,6 +2073,8 @@ struct LogResult {
     var newOutlet = false
     /// "Ticked off your Hit list", when the place was on one of your lists.
     var ticked: String? = nil
+    /// Where it stood in its country's ranking before this visit, from 0. Nil: it wasn't ranked.
+    var stood: Int? = nil
 }
 
 /// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.

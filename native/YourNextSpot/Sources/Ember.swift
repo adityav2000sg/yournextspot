@@ -483,6 +483,44 @@ struct Segment<T: Hashable>: View {
     }
 }
 
+/// A line of tabs: words on a hairline, the chosen one in ink with a rule under it. Something else can sit at the right.
+struct LineTabs<T: Hashable, Trailing: View>: View {
+    let options: [(T, String)]
+    @Binding var selection: T
+    @ViewBuilder var trailing: Trailing
+    @Namespace private var ns
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 0) { tabs.fixedSize(); Spacer(minLength: 16); trailing }
+            VStack(alignment: .leading, spacing: 0) { trailing; tabs.fixedSize() }
+            VStack(alignment: .leading, spacing: 0) { trailing; ScrollView(.horizontal, showsIndicators: false) { tabs } }
+        }
+        .background(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 2) }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+    private var tabs: some View {
+        HStack(spacing: 20) {
+            ForEach(options, id: \.0) { value, title in
+                let on = selection == value
+                Button { withAnimation(Weight.settle) { selection = value } } label: {
+                    // Semibold keeps its room, so nothing moves when you choose.
+                    Text(title).font(.system(.body, weight: .semibold)).lineLimit(1).fixedSize().hidden()
+                        .overlay(alignment: .leading) {
+                            Text(title).font(.system(.body, weight: on ? .semibold : .regular)).lineLimit(1).fixedSize().foregroundStyle(on ? Ember.ink : Ember.ink2)
+                        }
+                        .frame(minHeight: 48)
+                        .overlay(alignment: .bottom) {
+                            if on { Rectangle().fill(Ember.ink).frame(height: 2).matchedGeometryEffect(id: "rule", in: ns) }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
 /// A poster line: a small kicker, then one big Bricolage line with attitude.
 struct Poster: View {
     var kicker: String? = nil

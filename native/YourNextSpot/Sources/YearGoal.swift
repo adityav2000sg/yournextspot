@@ -481,9 +481,7 @@ struct YearGoalMoment: View {
             if let h = hit {
                 if h.count == h.goal { done(h) } else {
                     Text(h.count < h.goal ? "Spot \(h.count) of \(h.goal)" : "Spot \(h.count), past your goal of \(h.goal)")
-                        .font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
-                        .padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(.white.opacity(0.16), in: Capsule())
+                        .font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

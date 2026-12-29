@@ -256,7 +256,7 @@ struct AuthResponse: Decodable { let token: String; let user: MeUser }
 @MainActor
 final class Session: NSObject, ObservableObject {
     static let shared = Session()
-    @Published var user: MeUser?
+    @Published var user: MeUser? { didSet { PersonColour.me = user?.id } }
     @Published var busy = false
     @Published var error: String?
     /// The Google sign-in sheet is up: a second tap mustn't open another.

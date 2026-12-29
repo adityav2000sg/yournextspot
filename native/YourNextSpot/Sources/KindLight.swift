@@ -125,6 +125,21 @@ struct BigName: View {
     }
 }
 
+/// A headline of a few words, set tight and never cut or broken mid-word, across whatever width it's given.
+struct PosterText: View {
+    let text: String
+    let step: TypoStep
+    init(_ text: String, step: TypoStep) { self.text = text; self.step = step }
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var width: CGFloat = 0
+    var body: some View {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
+        BigName(name: text, fit: .fit(text, from: step, width: width > 0 ? width : UIScreen.main.bounds.width - Theme.margin * 2, height: .infinity, maxLines: 3, traits: traits))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
 /// A spot with no photo, at any size: its light, its name at the foot, what and where it is, and Add photo at the right.
 struct KindLightArt: View {
     let place: Place

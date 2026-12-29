@@ -33,6 +33,24 @@ extension EmberRowLabel where Trailing == EmberChevron {
     }
 }
 
+/// A title, a line under it and a chevron, and nothing else.
+struct PlainRowLabel: View {
+    let title: String
+    var subtitle: String? = nil
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                if let subtitle, !subtitle.isEmpty { Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            EmberChevron()
+        }
+        .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
+    }
+}
+
 struct EmberChevron: View {
     var body: some View {
         Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)

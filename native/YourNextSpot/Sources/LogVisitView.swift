@@ -1197,10 +1197,9 @@ struct LogVisitView: View {
 
 // MARK: - The moment (after saving)
 
-/// The celebration: the screen fills with the rating's colour, the picture lands, the count rolls over,
-/// and a little scoreboard explains what this visit did to your stats.
+/// After you save: the screen in the verdict's own colour, one headline, one sentence, and one result, the spot's place
+/// in your ranking between its neighbours. Then one button and Done.
 struct MomentView: View {
-    @Environment(\.accessibilityReduceMotion) private var still
     let visit: Visit
     var rank: Int? = nil
     var result: LogResult
@@ -1215,7 +1214,8 @@ struct MomentView: View {
 
     private var place: Place { visit.place }
     private var bg: Color { visit.rating.color }
-    /// The photo you've swiped to: it becomes the cover, on the card and the poster.
+    private var ink: Color { visit.rating.pale ? Theme.inkOnLight : Ember.paper }
+    /// The photo you picked for the cover, on the card and the poster.
     @State private var cover: String?
     private var shown: Visit {
         var v = visit
@@ -1225,357 +1225,196 @@ struct MomentView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                HStack {
-                    // The running count lives here now: the headline is the news.
-                    HStack(spacing: 0) {
-                        Label("Logged", systemImage: "checkmark.circle.fill")
-                        if result.firstTime {
-                            Text(" · Spot ")
-                            Text("\(count)").contentTransition(.numericText(value: Double(count)))
-                        }
-                    }
-                    .scaledFont(15, .semibold)
-                    .lineLimit(1).fixedSize()   // the date beside it gives way, never "Logged"
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(.white.opacity(0.18), in: Capsule())
-                    Spacer(minLength: 8)
-                    Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + loc(visit.moment))
-                        .scaledFont(15, .medium).opacity(0.85)
-                        .lineLimit(1).minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) { logged.fixedSize(); Spacer(minLength: 16); Text(when).fixedSize() }
+                    VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
                 }
-                .opacity(stage >= 1 ? 1 : 0)
+                .font(.system(.subheadline)).opacity(0.86)
 
-                // The fireworks sit behind the card without taking up room of their own (they used to add 170pt of gap).
-                hero
-                    .opacity(stage >= 1 ? 1 : 0)
-                    // Fireworks are for a visit worth celebrating, not a Meh.
-                    .background { if !VibeWords.low(visit.rating) { Celebration(on: stage >= 1).allowsHitTesting(false) } }
-                    .padding(.top, 16)
+                PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .large : .poster)
+                    .padding(.top, 32)
+                    .accessibilityAddTraits(.isHeader)
+                Text(news.line).font(.system(.body)).opacity(0.9)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
 
-                VStack(spacing: 8) {
-                    Text(shownHeadline.title)
-                        .typo(.large)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3).minimumScaleFactor(0.75)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(shownHeadline.sub).font(.system(.body, weight: .medium)).opacity(0.9)
-                        .multilineTextAlignment(.center)
-                    // A milestone that wasn't the headline (a bad night on spot 50) still gets its moment.
-                    if result.firstTime, shownHeadline.kind != .milestone, let m = Milestone.line(result.spotNumber) {
-                        Text(m).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
-                            .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(.white.opacity(0.16), in: Capsule())
-                            .padding(.top, 8)
-                    }
-                    // It was on one of your lists: say it's done.
-                    if let ticked = result.ticked {
-                        Label(ticked, systemImage: "checkmark").font(.system(.subheadline, weight: .semibold))
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(.white.opacity(0.16), in: Capsule())
-                            .padding(.top, 8)
+                Group {
+                    if let s = placed, s.list.count > 1 {
+                        RankResult(place: place, line: cardLine, ranked: s.list, stood: result.stood, color: visit.rating.markInk, ink: ink, photo: ownPhoto, go: stage >= 2)
+                    } else {
+                        plainCard
                     }
                 }
-                .padding(.top, 16)
+                .padding(.top, 40)
                 .opacity(stage >= 2 ? 1 : 0)
 
-                // A new place this year, with a goal set: "Spot 9 of 27".
-                if result.firstTime {
-                    YearGoalMoment(visit: visit, go: stage >= 3).padding(.top, 12).opacity(stage >= 2 ? 1 : 0)
+                VStack(alignment: .leading, spacing: 16) {
+                    if visit.photoFiles.count > 1, !coverPrefs.usesVenue(place.id) { coverRow }
+                    // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
+                    if result.firstTime { YearGoalMoment(visit: visit, go: stage >= 3) }
+                    // It was on one of your lists: say it's done.
+                    if let ticked = result.ticked { Text(ticked).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true) }
                 }
-
-                // The Drop: a new place climbs your ranking to where it landed.
-                if climbs {
-                    RankClimb(place: place, ranked: standing?.list ?? [], country: standing?.country, go: stage >= 2)
-                        .padding(.top, 16)
-                        .opacity(stage >= 2 ? 1 : 0)
-                }
-
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
-                        MomentTile(value: t.value, label: t.label, icon: t.icon)
-                            .opacity(stage >= 3 ? 1 : 0)
-                            .animation(Weight.settle.delay(Double(i) * 0.07), value: stage)
-                    }
-                }
-                .padding(.top, 16)
-
-                if !details.isEmpty {
-                    FlowLayout(spacing: 8) {
-                        ForEach(details, id: \.self) { d in
-                            Text(d).font(.system(.subheadline, weight: .medium))
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(.white.opacity(0.14), in: Capsule())
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 12)
-                    .opacity(stage >= 3 ? 1 : 0)
-                    .animation(.easeOut(duration: 0.4).delay(0.3), value: stage)
-                }
+                .padding(.top, 20)
+                .opacity(stage >= 3 ? 1 : 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 8)
+            .padding(.top, 16)
             .padding(.bottom, 24)
+            .readableColumn()
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 12) {
+            VStack(spacing: 4) {
+                NudgeAsk(tint: bg).padding(.bottom, 8)
                 // Just me: nothing here asks you to show it to anyone.
-                if !visit.isJustMe { Button { sharing = true } label: {
-                    HStack(spacing: 12) {
-                        ShareCardView(content: posterContent, link: ShareLinks.download(session))
-                            .scaleEffect(36.0 / 360.0)
-                            .frame(width: 36, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(VibeWords.low(visit.rating) ? "Warn your friends" : "Show it off").font(Typo.headline)
-                            Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.footnote).opacity(0.7)
-                        }
-                        Spacer()
-                        Image(systemName: "arrow.up.right").scaledFont(15, .bold, cap: 1.35)
+                if visit.isJustMe {
+                    Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
+                } else {
+                    Button { sharing = true } label: { mainLabel(VibeWords.low(visit.rating) ? String(localized: "Warn your friends") : String(localized: "Share the poster")) }
+                        .buttonStyle(.pressable)
+                    Button(action: onDone) {
+                        Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
                     }
-                    .foregroundStyle(bg)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(.white, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                    .buttonStyle(.pressable)
                 }
-                .buttonStyle(.pressable) }
-                NudgeAsk(tint: bg)
-                Button(action: onDone) {
-                    Text("Done").font(Typo.headline).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                }
-                .buttonStyle(.pressable)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 12)
             .padding(.bottom, 8)
-            .background {
-                // Solid behind the buttons so scrolled content never shows through them.
-                LinearGradient(colors: [bg.opacity(0), bg, bg], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -24)
-                    .ignoresSafeArea()
-            }
+            .readableColumn()
+            .background { bg.ignoresSafeArea() }
             .opacity(stage >= 3 ? 1 : 0)
         }
-        .foregroundStyle(.white)
-        .background {
-            // The visit's own photo, blown up and blurred, washed in the rating's colour: every
-            // celebration looks like the place you were at, not like a template.
-            ZStack {
-                bg
-                Color.clear
-                    .overlay(VisitPhoto(visit: visit, corner: 0))
-                    .scaleEffect(1.35)
-                    .blur(radius: 50)
-                    .opacity(0.55)
-                    .clipped()
-                LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
-            }
-            .ignoresSafeArea()
-        }
-        // The rating's colour fills the screen in both modes, so the clock stays white.
-        .preferredColorScheme(.dark)
+        .foregroundStyle(ink)
+        .background { bg.ignoresSafeArea() }
+        // The verdict's colour fills the screen in both modes, so the clock follows it.
+        .preferredColorScheme(visit.rating.pale ? .light : .dark)
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         .task { await play() }
     }
 
-    /// The photo, with the name laid over it like a magazine cover.
-    private var hero: some View {
-        Group {
-            if visit.photoFiles.count > 1, !coverPrefs.usesVenue(place.id) {
-                // Several photos: swipe to choose the cover.
-                TabView(selection: Binding(get: { cover ?? visit.photoFiles[0] }, set: { f in
-                    cover = f
-                    store.setCover(f, of: visit.id)
-                })) {
-                    ForEach(visit.photoFiles, id: \.self) { f in
-                        VisitHeroCard(visit: { var v = visit; v.photoFiles = [f]; return v }(), corner: 30, respectCover: false).tag(f)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-                .overlay(alignment: .top) {
-                    HStack(spacing: 4) {
-                        ForEach(visit.photoFiles, id: \.self) { f in
-                            Circle().fill(.white.opacity(f == (cover ?? visit.photoFiles[0]) ? 1 : 0.45)).frame(width: 6, height: 6)
-                        }
-                        Text("Swipe for the cover").font(.system(.footnote, weight: .semibold)).padding(.leading, 4)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(.black.opacity(0.35), in: Capsule())
-                    .padding(.top, 12)
-                    .allowsHitTesting(false)
-                }
-                .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
-            } else {
-                VisitHeroCard(visit: visit, corner: 30)
+    private func mainLabel(_ t: String) -> some View {
+        Text(t).font(.system(.body, weight: .semibold))
+            .foregroundStyle(visit.rating.pale ? Ember.paper : bg)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(visit.rating.pale ? Theme.inkOnLight : Ember.paper, in: Capsule())
+    }
+
+    /// "Spot 12, logged"
+    @ViewBuilder private var logged: some View {
+        if result.firstTime {
+            Text("Spot \(count), logged").monospacedDigit().contentTransition(.numericText(value: Double(count)))
+        } else {
+            Text("Logged")
+        }
+    }
+    /// "Monday dinner", or the date when it was more than a week ago.
+    private var when: String {
+        let d = visit.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
+        let day = d.formatted(recent ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
+        let m = loc(visit.moment).lowercased()
+        return m.isEmpty ? day : String(localized: "moment.when", defaultValue: "\(day) \(m)", comment: "Monday dinner: a day, then a time of day")
+    }
+    /// "Obsessed. Second time here."
+    private var cardLine: String {
+        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
+        let times = switch here {
+        case 1: result.newOutlet ? String(localized: "First time at this location.") : String(localized: "First time here.")
+        case 2: String(localized: "Second time here.")
+        case 3: String(localized: "Third time here.")
+        default: String(localized: "\(here) times now.")
+        }
+        return visit.rating.word + ". " + times
+    }
+
+    /// Not ranked (a Meh, or your very first): the same card, without a number.
+    private var plainCard: some View {
+        HStack(spacing: 16) {
+            RatingMark(rating: visit.rating, size: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                FullName(place.name, step: .title).foregroundStyle(Theme.inkOnLight)
+                Text(cardLine).font(.system(.subheadline)).foregroundStyle(Theme.inkOnLight.opacity(0.68)).fixedSize(horizontal: false, vertical: true)
+            }
+            if let ownPhoto {
+                Image(uiImage: ownPhoto).resizable().scaledToFill().frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             }
         }
-            .frame(height: 250)
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        RatingMark(rating: visit.rating, size: 16)
-                        Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+        .background(Ember.paper, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+    }
+
+    private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
+
+    /// Several photos: tap the one that leads.
+    private var coverRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Pick the cover").font(.system(.subheadline)).opacity(0.9)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(visit.photoFiles.enumerated()), id: \.element) { i, f in
+                        let on = f == (cover ?? visit.photoFiles[0])
+                        Button { withAnimation(Weight.fade) { cover = f }; store.setCover(f, of: visit.id) } label: {
+                            Color.clear.overlay { if let img = PhotoCache.large(f) { Image(uiImage: img).resizable().scaledToFill() } }
+                                .frame(width: 56, height: 56)
+                                .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(ink, lineWidth: on ? 3 : 0))
+                                .opacity(on ? 1 : 0.7)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Photo \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(.white, in: Capsule())
-                    // Always dark text on the white pill: Theme.ink turns white in dark mode.
-                    .foregroundStyle(Theme.inkOnLight)
-                    Text(place.name).typo(.title).lineLimit(4).minimumScaleFactor(0.7)
-                    Text([place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .scaledFont(15).opacity(0.85).lineLimit(1)
                 }
-                .padding(16)
-                .allowsHitTesting(false)
             }
+        }
     }
 
-    /// Worked out once, so the climb doesn't vanish if the ranking shifts while you look at it.
-    @State private var climbFrozen: Bool?
-    /// Where it stands among your spots of its kind in its country.
+    /// Where it stands among your spots of its kind in its country, worked out once, so nothing here changes while you look at it.
     private var standing: Standing? { store.standing(of: place, place.experience) }
-    private var climbs: Bool {
-        climbFrozen ?? (result.firstTime && RankClimb.worthShowing(rating: visit.rating, place: place, ranked: standing?.list ?? []))
-    }
+    @State private var frozen: (Standing?, (title: String, line: String))?
+    private var placed: Standing? { frozen.map(\.0) ?? standing }
+    private var news: (title: String, line: String) { frozen?.1 ?? work(standing) }
 
-    /// The poster says exactly what the scoreboard says.
-    private var posterContent: ShareCardContent {
-        var c = ShareCardContent.make(place: place, visit: shown, store: store)
-        if let r = shownTiles.first?.poster { c.rankLine = r }
-        return c
-    }
-
-    private struct Tile {
-        let value: String; let label: String; let icon: String
-        /// The rank tile, as the share poster words it.
-        var poster: String? = nil
-    }
-    /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
-    @State private var frozen: [Tile] = []
-    private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
-    @State private var frozenHeadline: MomentHeadline?
-    private var shownHeadline: MomentHeadline { frozenHeadline ?? headline }
-
-    /// The best news this log made (see MomentHeadline).
-    private var headline: MomentHeadline {
-        let e = place.experience
-        let s = standing
+    /// The best news this log made (see MomentHeadline), then one sentence that's true of the ranking.
+    private func work(_ s: Standing?) -> (title: String, line: String) {
         let c = store.city(for: place)
-        return MomentHeadline.make(.init(
+        let h = MomentHeadline.make(.init(
             rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
-            newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: e,
+            newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: place.experience,
             rankPos: s?.pos ?? rank.map { $0 - 1 }, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
             here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
             moment: visit.moment, with: visit.with, vibes: visit.vibes))
+        // These already say it: the headline is the ranking, or there's no ranking to be proud of.
+        if [.favourite, .topThree, .low].contains(h.kind) { return (h.title, h.sub) }
+        return (h.title, s.flatMap { RankSentence.make(place.name, place.experience, pos: $0.pos, of: $0.list.count, stood: result.stood, country: $0.country) } ?? h.sub)
     }
 
-    /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
-    private var tiles: [Tile] {
-        let e = place.experience
-        var out: [Tile] = []
-        if let s = standing {
-            let n = s.list.count
-            out.append(Tile(value: "#\(s.pos + 1)", label: (n > 1 ? e.ofYours(n) : e.yourFirst).inCountry(s.country), icon: "trophy.fill",
-                            poster: (n > 1 ? e.rankLine(s.pos + 1, of: n) : "#\(s.pos + 1) " + e.yourFirst).inCountry(s.country)))
-        } else if let rank {
-            out.append(Tile(value: "#\(rank)", label: e.amongYours, icon: "trophy.fill", poster: "#\(rank) " + e.amongYours))
-        }
-        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
-        out.append(here > 1 ? Tile(value: "\(here)×", label: countWord(here, String(localized: "\(here) visits here so far")), icon: "arrow.counterclockwise")
-                            : Tile(value: String(localized: "New"), label: result.newOutlet ? String(localized: "first time at this location") : String(localized: "first time here"), icon: "sparkles"))
-        let month = result.visitsThisMonth
-        let monthName = visit.visitDate.formatted(.dateTime.month(.wide))
-        let sameMonth = Calendar.current.isDate(visit.visitDate, equalTo: .now, toGranularity: .month)
-        out.append(Tile(value: "\(month)", label: countWord(month, sameMonth ? String(localized: "\(month) visits in \(monthName) so far")
-                                                                          : String(localized: "\(month) visits in \(monthName)")), icon: "calendar"))
-        let c = store.city(for: place)
-        let spots = store.spots(in: c)
-        // A new area that's already the headline doesn't need saying twice.
-        if result.newArea && !place.area.isEmpty && headline.kind != .area {
-            out.append(Tile(value: place.area, label: String(localized: "new area unlocked"), icon: "map.fill"))
-        } else {
-            out.append(Tile(value: "\(spots)", label: countWord(spots, c.name.isEmpty ? String(localized: "\(spots) spots in this city")
-                                                                             : String(localized: "\(spots) spots in \(c.name)")), icon: "map.fill"))
-        }
-        return Array(out.prefix(4))
-    }
-
-    /// What you had, who with, the vibe: the bits you just typed, played back.
-    private var details: [String] {
-        var d: [String] = []
-        if let o = OrderText.summary(visit.order) { d.append(String(localized: "Had the \(o.prefix(1).lowercased() + String(o.dropFirst()))")) }
-        if !visit.with.isEmpty { d.append(String(localized: "With \(visit.with.joined(separator: ", "))")) }
-        d += visit.vibes.prefix(3).map(loc)
-        return d
-    }
+    private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store) }
 
     private func play() async {
         count = max(0, result.spotNumber - 1)
-        frozen = tiles
-        frozenHeadline = headline
-        climbFrozen = climbs
+        let s = standing
+        frozen = (s, work(s))
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(Weight.settle) { stage = 1 }
         Haptics.verdictSaved()
-        try? await Task.sleep(for: .milliseconds(380))
-        withAnimation(Weight.settle) { stage = 2 }
-        try? await Task.sleep(for: .milliseconds(250))
-        withAnimation(Weight.settle) { count = result.spotNumber }
-        try? await Task.sleep(for: .milliseconds(200))
+        try? await Task.sleep(for: .milliseconds(180))
+        withAnimation(Weight.settle) { stage = 2; count = result.spotNumber }
+        try? await Task.sleep(for: .milliseconds(300))
         withAnimation(Weight.settle) { stage = 3 }
         if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
         // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
         if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
-            try? await Task.sleep(for: .milliseconds(550))
+            try? await Task.sleep(for: .milliseconds(900))
             guard !Task.isCancelled, !sharing else { return }
             ReviewAsk.asked()
             requestReview()
         }
-    }
-}
-
-struct MomentTile: View {
-    let value: String, label: String, icon: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                CountText(text: value, font: TypoStep.section.font).lineLimit(1).minimumScaleFactor(0.5)
-                Spacer(minLength: 4)
-                Image(systemName: icon).scaledFont(13, .semibold, cap: 1.35).opacity(0.7)
-            }
-            Text(label).font(.subheadline).opacity(0.8).lineLimit(2, reservesSpace: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-    }
-}
-
-/// The visit's picture as a card: your photo, or the venue's own photo, or the street view.
-struct VisitHeroCard: View {
-    let visit: Visit
-    var corner: CGFloat = 28
-    /// Off when the card is one page of your own photos (the swipe-for-cover pager).
-    var respectCover = true
-    @ObservedObject private var cover = CoverPrefs.shared
-    var body: some View {
-        Group {
-            if !(respectCover && cover.usesVenue(visit.place.id)), let f = visit.photoFiles.first, let img = PhotoCache.large(f) {
-                Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
-            } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true, words: 0.5)
-            }
-        }
-        .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
     }
 }
 

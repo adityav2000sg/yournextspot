@@ -105,6 +105,7 @@ struct PlacePage: View {
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
         .toolbarColorScheme(pastHero ? nil : .dark, for: .navigationBar)
+        .lightClock(!pastHero && sheet == nil && sharing == nil)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .principal) {

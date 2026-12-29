@@ -42,7 +42,8 @@ struct MomentView: View {
     private var artHeight: CGFloat {
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
         let spare = (room - head - note - tail - 40).rounded(.down)   // 40: 8 over the words, 16 over the card, 8 each side of the picture
-        return spare >= artBase ? min(340, spare) : spare >= artBase * 0.78 ? spare : artBase
+        // A short phone gives up more: the ask for alerts takes a row there (NudgeAsk).
+        return spare >= artBase ? min(340, spare) : spare >= artBase * (UIScreen.main.bounds.height < 700 ? 0.65 : 0.78) ? spare : artBase
     }
 
     private enum Stage: Int, Comparable {
@@ -281,7 +282,9 @@ struct MomentView: View {
 
     private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
     /// The name at 30 over a photo, 56 on its own. A step up in a taller picture, where it fits.
-    private var ownStep: SpotHero.Steps { artHeight > artBase + 40 ? .init(photo: .large, plain: .poster) : .init(photo: .title, plain: .hero) }
+    private var ownStep: SpotHero.Steps {
+        artHeight > artBase + 40 ? .init(photo: .large, plain: .poster) : .init(photo: .title, plain: artHeight < artBase * 0.78 ? .title : .hero)
+    }
 
     /// Several photos: tap the one that leads.
     private var covers: some View {
@@ -405,13 +408,20 @@ struct MomentView: View {
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
                 NudgeAsk()
-                Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
-                Button(action: onDone) {
-                    Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
+                // Side by side on a short phone, which leaves the card a whole button's height.
+                let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
+                let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
+                pair {
+                    Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
+                    Button(action: onDone) {
+                        Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
                 }
-                .buttonStyle(.pressable)
             }
         }
+        // Its own height always: at the largest text the pill was squashed to fit.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, UIScreen.main.bounds.height < 700 ? 12 : 4)
         .readableColumn()
         .background {

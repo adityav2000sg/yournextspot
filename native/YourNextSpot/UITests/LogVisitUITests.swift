@@ -46,7 +46,9 @@ final class LogVisitUITests: XCTestCase {
             if let out = ProcessInfo.processInfo.environment["LOG_OUT"] { try? app.debugDescription.write(toFile: out + "/picker.txt", atomically: true, encoding: .utf8) }
             return XCTFail("No photos to pick from")
         }
-        photo.tap()
+        // Apple's picker runs in a process of its own, so its pictures never count as hittable: tap the spot instead.
+        sleep(2)
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(add.waitForNonExistence(timeout: 20), "The photo didn't land on the card")
         sleep(2); shot("5-photo")
 

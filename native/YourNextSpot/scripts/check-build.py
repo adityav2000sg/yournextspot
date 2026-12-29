@@ -9,6 +9,8 @@
 3. With --derived: every text the code can show is translated in the part that shows it. The compiler writes the list
    (SWIFT_EMIT_LOC_STRINGS). English on purpose goes in scripts/english-only.txt.
 
+4. This version has a what's new entry (Sources/WhatsNew.swift).
+
 Prints each problem and exits 1 if there are any. Archive with scripts/archive.sh, which runs this for you.
 """
 import argparse, json, pathlib, plistlib, re, sys
@@ -60,6 +62,14 @@ def versions(app):
         if None not in want and got != tuple(want):
             bad(f"{target} is {got[0]} ({got[1]}), project.yml says {want[0]} ({want[1]})")
     return want
+
+
+def whats_new(version):
+    """People see what changed the first time each version opens (Sources/WhatsNew.swift), so every version needs an entry."""
+    src = (HERE.parent / "Sources/WhatsNew.swift").read_text()
+    listed = re.findall(r'NewsRelease\(version: "([\d.]+)"', src)
+    if version and version not in listed:
+        bad(f"What's new has nothing for {version}. Add it to NewsRelease.all in Sources/WhatsNew.swift")
 
 
 def permissions(app):
@@ -138,6 +148,7 @@ def main():
     a = p.parse_args()
     app = find_app(a.build)
     version, build = versions(app)
+    whats_new(version)
     n = permissions(app)
     t = translations(app, a.derived) if a.derived else None
     for x in problems:

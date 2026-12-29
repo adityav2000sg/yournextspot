@@ -571,12 +571,6 @@ struct LogVisitView: View {
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: $with, friendIds: $withIds).environmentObject(store)
             }
-            .fullScreenCover(item: $savedVisit) { v in
-                MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
-                    savedVisit = nil; dismiss()
-                    PastVisits.shared.logScreenClosed()
-                }
-            }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
                 // re-adds or reshuffles earlier picks. Photos come in one by one, shrunk off the main thread.
@@ -622,6 +616,13 @@ struct LogVisitView: View {
                 Task { @MainActor in if baseline == nil { baseline = fingerprint } }
             }
         } }
+        // Outside the form: opening the photo picker makes iOS refresh the form, and a card attached in there was rebuilt with it.
+        .fullScreenCover(item: $savedVisit) { v in
+            MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
+                savedVisit = nil; dismiss()
+                PastVisits.shared.logScreenClosed()
+            }
+        }
         .interactiveDismissDisabled(changed && savedVisit == nil)
         .sessionErrors()
     }

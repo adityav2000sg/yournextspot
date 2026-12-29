@@ -259,33 +259,42 @@ final class AppNews: ObservableObject {
 
     /// The newer version on the App Store, when there is one you haven't waved away.
     @Published private(set) var available: String?
-    /// This version's highlights, the first time someone who already had Chili opens it.
-    @Published private(set) var whatsNew: [String] = []
+    #if !APPCLIP
+    /// The first time an updated Chili opens: what's new, instead of going straight to Home (WhatsNew.swift).
+    @Published private(set) var opening: NewsShow?
+    #endif
 
     private let d = UserDefaults.standard
     /// Had Chili before this launch (finished onboarding): a fresh install isn't told what's "new".
     let hadChili = UserDefaults.standard.bool(forKey: "onboarded")
 
-    /// The best two or three changes in each version, written for people who'll skim them.
-    /// By version: "1.4": [String(localized: "…")]. Translate each line; a version with none shows no card.
-    private static let notes: [String: [String]] = [
-        "1.3.6": [String(localized: "Crew links: drop one link in the group chat and everyone's in."),
-                  String(localized: "27 in 2027: pick how many new places you'll try, and watch it fill."),
-                  String(localized: "Clink: hold two phones together and you're friends.")],
-    ]
-
     init() {
         if d.object(forKey: "install.firstSeen") == nil { d.set(Date.now, forKey: "install.firstSeen") }
-        let v = Self.version
-        if d.string(forKey: "whatsnew.seen") != v {
-            if hadChili, !AppConfig.demo, let n = Self.notes[v] { whatsNew = n } else { d.set(v, forKey: "whatsnew.seen") }
+        #if !APPCLIP
+        #if DEBUG
+        // -whatsNew: the opening with all its scenes, -whatsNew small: a small update's.
+        if Launch.has("-whatsNew") {
+            opening = Launch.value("-whatsNew") == "small" ? NewsShow(features: [], note: .init(title: "Same Chili, faster.", line: "Test words for a small update."))
+                : Launch.value("-whatsNew") == "built" ? NewsRelease.latest : NewsShow(features: NewsFeature.allCases)
+            return
         }
+        #endif
+        let seen = d.string(forKey: "whatsnew.seen")
+        guard seen != Self.version else { return }
+        // Shared to Chili while it was closed: that's what they came for. What's new waits for the next open.
+        if hadChili, !AppConfig.demo, let show = NewsRelease.show(since: seen, now: Self.version) {
+            if ShareInbox.read().isEmpty { opening = show }
+        } else { markSeen() }
+        #endif
     }
 
-    func dismissWhatsNew() {
-        d.set(Self.version, forKey: "whatsnew.seen")
-        whatsNew = []
-    }
+    private func markSeen() { d.set(Self.version, forKey: "whatsnew.seen") }
+
+    #if !APPCLIP
+    /// Played through, skipped or left: not again for this version.
+    func sawWhatsNew() { markSeen() }
+    func closeWhatsNew() { opening = nil }
+    #endif
 
     func dismissUpdate() {
         if let available { d.set(available, forKey: "update.dismissed") }
@@ -311,7 +320,7 @@ final class AppNews: ObservableObject {
     }
 
     /// "1.10" is newer than "1.9".
-    static func newer(_ a: String, than b: String) -> Bool {
+    nonisolated static func newer(_ a: String, than b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
         for i in 0..<max(x.count, y.count) {
             let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
@@ -321,7 +330,7 @@ final class AppNews: ObservableObject {
     }
 }
 
-/// Home's top cards: an update waiting on the App Store, then what's new in this one. Each fades away when closed.
+/// Home's top card: an update waiting on the App Store. It fades away when closed.
 struct AppNewsCards: View {
     @ObservedObject private var news = AppNews.shared
     @Environment(\.openURL) private var openURL
@@ -338,21 +347,8 @@ struct AppNewsCards: View {
                     .buttonStyle(.pressable).padding(.top, 4)
                 }
             }
-            if !news.whatsNew.isEmpty {
-                card(icon: "sparkles", title: String(localized: "New in Chili \(AppNews.version)"), close: { news.dismissWhatsNew() }) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(news.whatsNew, id: \.self) { line in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Circle().fill(Theme.primary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                                Text(line).font(Typo.secondary).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                }
-            }
         }
         .animation(Weight.fade, value: news.available)
-        .animation(Weight.fade, value: news.whatsNew)
         .task { await news.check() }
     }
 

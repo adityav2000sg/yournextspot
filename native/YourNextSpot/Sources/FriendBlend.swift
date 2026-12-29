@@ -99,15 +99,15 @@ struct FriendPickFace: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 Avatar(friend: friend, size: size)
-                    .overlay(Circle().strokeBorder(on ? Ember.ember : Color.clear, lineWidth: 3).padding(-5))
+                    .overlay(Circle().strokeBorder(on ? Ember.ember : Color.clear, lineWidth: 3).padding(-4))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "checkmark.circle.fill").scaledFont(20, .semibold, cap: 1.3)
                             .foregroundStyle(.white, Ember.ember)
-                            .background(Circle().fill(Theme.ground).padding(2))
+                            .background(Circle().fill(Theme.ground).padding(4))
                             .offset(x: 4, y: 4)
                             .opacity(on ? 1 : 0)
                     }
-                    .padding(5)
+                    .padding(4)
                 Text(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)
                     .font(.system(.footnote, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Ember.ink : Ember.ink2)

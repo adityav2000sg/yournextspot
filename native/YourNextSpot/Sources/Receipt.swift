@@ -339,7 +339,7 @@ struct ReceiptButton: View {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text.viewfinder").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(tint)
                     .frame(width: 40, height: 40).quiet(Circle())
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(result ?? String(localized: "Scan it, or pick a photo you took earlier."))
                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
@@ -565,13 +565,13 @@ struct ReceiptSheet: View {
                     }
                     // Your share, big: the number the whole sheet is for.
                     Section {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text("Your share").kicker()
-                            Text(Money.format(cur, myShare)).font(Typo.display(48)).tracking(-1.4).monospacedDigit()
-                                .foregroundStyle(Ember.hot).contentTransition(.numericText())
+                            Text(Money.format(cur, myShare)).typo(.hero).monospacedDigit()
+                                .foregroundStyle(Ember.ember).contentTransition(.numericText())
                                 .animation(Weight.settle, value: myShare)
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 8)
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -629,7 +629,7 @@ struct ReceiptSheet: View {
             }
         case .over(let have, let want):
             Section {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Label("Doesn't add up", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
                     Text("The lines come to \(Money.format(cur, have)), more than the \(Money.format(cur, want)) printed. A price was probably misread. Check the highlighted ones.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -666,7 +666,7 @@ struct ReceiptSheet: View {
         HStack(spacing: 12) {
             Image(systemName: on ? "largecircle.fill.circle" : "circle").scaledFont(22, cap: 1.35).foregroundStyle(on ? tint : Ember.ink3)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
@@ -681,7 +681,7 @@ private struct PriceField: View {
     let currency: String
     @State private var text = ""
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {
             if !currency.isEmpty { Text(currency).foregroundStyle(Ember.ink2) }
             TextField("0.00", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 .frame(width: 72)
@@ -711,7 +711,7 @@ struct AddReceiptItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(charge ? "Add a charge" : "Add an item").font(Typo.title)
+            Text(charge ? "Add a charge" : "Add an item").typo(.section)
             if charge {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -721,7 +721,7 @@ struct AddReceiptItem: View {
                                 discount = p == "Discount"
                             } label: {
                                 Text(loc(p)).font(Typo.secondary).foregroundStyle(name == loc(p) ? Ember.selectedText : Theme.ink)
-                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
                                     .background(name == loc(p) ? Ember.selectedFill : Ember.solidGlass, in: Capsule())
                             }
                             .buttonStyle(.plain)
@@ -730,12 +730,12 @@ struct AddReceiptItem: View {
                 }
             }
             TextField(charge ? "Service charge 10%" : "What was it?", text: $name).focused($focus)
-                .font(Typo.body).padding(14).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                .font(Typo.body).padding(16).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             HStack {
                 Text(currency.isEmpty ? String(localized: "Price") : currency).foregroundStyle(Ember.ink2)
                 TextField("0.00", text: $price).keyboardType(.decimalPad)
             }
-            .font(Typo.body).padding(14).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+            .font(Typo.body).padding(16).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if charge {
                 Toggle("Takes money off (a discount)", isOn: $discount).tint(tint).font(Typo.secondary)
             }

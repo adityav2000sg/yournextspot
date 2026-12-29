@@ -89,8 +89,8 @@ struct YearHabitsRow: View {
             VStack(spacing: 0) {
                 Hairline()
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Year on year").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Year on year").typo(.section).foregroundStyle(Ember.ink)
                         Text("What changed in how you eat and drink").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -124,9 +124,9 @@ struct YearHabitsView: View {
     var body: some View {
         let d = made?.d
         ScrollView {
-            VStack(alignment: .leading, spacing: 40) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("\(String(year)) against \(last)").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
+            VStack(alignment: .leading, spacing: 48) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("\(String(year)) against \(last)").typo(.title).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     if running {
                         Text("Both up to \(Date.now.formatted(.dateTime.day().month(.wide))), so it's fair.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -139,7 +139,7 @@ struct YearHabitsView: View {
                     if pro.active { rest(d) } else { locked }
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
@@ -185,9 +185,9 @@ struct YearHabitsView: View {
         }
     }
     private func fact(_ title: String, _ now: String, _ before: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
-            Text(now).font(Typo.display(36)).tracking(-1).hotText().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+            Text(now).typo(.large).foregroundStyle(Ember.ember).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
             Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,7 +210,7 @@ struct YearHabitsView: View {
                 if !d.before.favourites.isEmpty {
                     let names = d.before.favourites.prefix(3).map(\.place.name).formatted(.list(type: .and))
                     Text("In \(last): \(names).").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                        .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                 }
             }
         }
@@ -230,14 +230,14 @@ struct YearHabitsView: View {
                 ForEach(0..<12, id: \.self) { m in
                     let on = month == nil || month == m + 1
                     Button { withAnimation(Weight.fade) { month = month == m + 1 ? nil : m + 1 } } label: {
-                        VStack(spacing: 6) {
-                            HStack(alignment: .bottom, spacing: 2) {
+                        VStack(spacing: 8) {
+                            HStack(alignment: .bottom, spacing: 4) {
                                 Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)
                                 Capsule().fill(d.months[m].now > 0 ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.ink.opacity(0.12))).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
                             }
                             .frame(height: 92, alignment: .bottom)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, month == m + 1 ? .bold : .regular, cap: 1.3)
-                                .foregroundStyle(month == m + 1 ? Ember.link : Ember.ink3)
+                                .foregroundStyle(month == m + 1 ? Ember.link : Ember.ink2)
                         }
                         .opacity(on ? 1 : 0.4)
                         .frame(maxWidth: .infinity)
@@ -256,7 +256,7 @@ struct YearHabitsView: View {
         }
     }
     private func key(_ c: Color, _ t: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Circle().fill(c).frame(width: 9, height: 9)
             Text(t).font(.system(.footnote)).foregroundStyle(Ember.ink2)
         }
@@ -289,16 +289,16 @@ struct YearHabitsView: View {
     private func favourite(_ f: HabitSpan.Favourite) -> some View {
         ZoomLink(value: Route.place(f.place)) {
             VStack(spacing: 0) {
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     PlaceThumb(place: f.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 52, height: 52)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 0)
                     EmberChevron()
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 12)
                 Hairline()
             }
             .contentShape(Rectangle())
@@ -312,8 +312,8 @@ struct YearHabitsView: View {
     private var locked: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    Text("The rest of the story").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                HStack(spacing: 12) {
+                    Text("The rest of the story").typo(.section).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     ProPill()
                 }

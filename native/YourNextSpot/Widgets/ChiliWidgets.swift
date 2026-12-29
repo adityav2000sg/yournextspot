@@ -83,13 +83,13 @@ struct ShowdownLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShowdownAttributes.self) { ctx in
             HStack(spacing: 14) {
-                Text("VS").font(.custom("BricolageDisplay-SemiBold", size: 18)).foregroundStyle(.white)
+                Text("VS").font(WEmber.display(18)).foregroundStyle(.white)
                     .frame(width: 48, height: 48).background(Self.emberDisc, in: Circle())
                     .shadow(color: OutStyle.ember.opacity(0.6), radius: 10)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ctx.state.winner == nil ? "Chili Showdown · \(ctx.state.players) playing" : "The group has spoken")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                    Text(ctx.state.winner ?? ctx.state.stage).font(.custom("BricolageDisplay-SemiBold", size: 21))
+                    Text(ctx.state.winner ?? ctx.state.stage).font(WEmber.display(21))
                         .foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -108,13 +108,13 @@ struct ShowdownLiveActivity: Widget {
         } dynamicIsland: { ctx in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text("VS").font(.custom("BricolageDisplay-SemiBold", size: 15)).foregroundStyle(.white)
+                    Text("VS").font(WEmber.display(15)).foregroundStyle(.white)
                         .frame(width: 40, height: 40).background(Self.emberDisc, in: Circle())
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ctx.state.winner == nil ? "Showdown" : "Winner").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                        Text(ctx.state.winner ?? ctx.state.stage).font(.custom("BricolageDisplay-SemiBold", size: 18)).lineLimit(1)
+                        Text(ctx.state.winner ?? ctx.state.stage).font(WEmber.display(18)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -125,7 +125,7 @@ struct ShowdownLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Text("VS").font(.custom("BricolageDisplay-SemiBold", size: 12)).foregroundStyle(OutStyle.ember)
+                Text("VS").font(WEmber.display(12)).foregroundStyle(OutStyle.ember)
             } compactTrailing: {
                 if ctx.state.winner == nil, let end = ctx.state.endsAt, end > .now {
                     Text(timerInterval: Date.now...end, countsDown: true).monospacedDigit().frame(width: 40).foregroundStyle(OutStyle.ember)

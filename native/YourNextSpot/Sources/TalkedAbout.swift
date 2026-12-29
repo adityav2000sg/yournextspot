@@ -106,7 +106,7 @@ struct TalkedAboutShelf: View {
 
     /// A headline row: who wrote it and when, the headline in Bricolage, and the spot's photo.
     private func row(_ f: TalkedAbout.Found) -> some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
                     Button { article = url } label: {
@@ -116,11 +116,11 @@ struct TalkedAboutShelf: View {
                     .accessibilityHint("Opens the article")
                 }
                 ZoomLink(value: Route.place(f.place)) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(f.item.top?.title ?? f.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(f.item.top?.title ?? f.place.name).typo(.group).foregroundStyle(Ember.ink)
                             .lineLimit(3).multilineTextAlignment(.leading)
                         if f.item.top != nil {
-                            Text(f.place.name).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
+                            Text(f.place.name).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,7 +132,7 @@ struct TalkedAboutShelf: View {
             }
             .buttonStyle(.pressable)
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
     }
 }
 
@@ -186,7 +186,7 @@ struct WordOnTheStreet: View {
                 if !w.found {
                     Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
-                    Text("What people are saying").font(Typo.section).tracking(-0.4)
+                    Text("What people are saying").typo(.group)
                     line(String(localized: "Loved for"), w.love); line(String(localized: "Order"), w.order); line(String(localized: "Heads-up"), w.headsUp); line(String(localized: "Vibe"), w.vibe)
                     if !w.sources.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
@@ -213,7 +213,7 @@ struct WordOnTheStreet: View {
 
     @ViewBuilder private func line(_ label: String, _ text: String) -> some View {
         if !text.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                 Text(text).font(Typo.body).fixedSize(horizontal: false, vertical: true)
             }

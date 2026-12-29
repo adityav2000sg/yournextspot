@@ -131,23 +131,23 @@ struct MoneyEntryCard: View {
             let each = spends.isEmpty ? 0 : total / Double(spends.count)
             VStack(alignment: .leading, spacing: 16) {
                 Text("Money").kicker()
-                HStack(alignment: .center, spacing: 14) {
-                    Text((approx ? "≈ " : "") + Money.format(sym, total)).font(Typo.display(76)).tracking(-2.5).hotText()
+                HStack(alignment: .center, spacing: 16) {
+                    Text((approx ? "≈ " : "") + Money.format(sym, total)).typo(.poster).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.4)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year")
                         if each > 0 { Text("\(Money.format(sym, each)) a go") }
                     }
-                    .scaledFont(14, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize()
+                    .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize()
                 }
-                HStack(alignment: .bottom, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 8) {
                     ForEach(0..<12, id: \.self) { m in
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             Capsule()
                                 .fill(m == peak && months[m] > 0 ? Ember.yes : months[m] > 0 ? Ember.yes.opacity(0.4) : Ember.ink.opacity(0.12))
                                 .frame(height: 6 + 84 * months[m] / maxM)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, m == peak ? .semibold : .regular, cap: 1.3)
-                                .foregroundStyle(m == peak ? Ember.link : Ember.ink3)
+                                .foregroundStyle(m == peak ? Ember.link : Ember.ink2)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -156,11 +156,11 @@ struct MoneyEntryCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     if months[peak] > 0 {
                         Text("\(cal.standaloneMonthSymbols[peak]) did the damage: \(Money.format(sym, months[peak])).")
-                            .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
+                            .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)
                     NavigationLink { MoneyView() } label: {
-                        HStack(spacing: 3) { Text("Money"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
+                        HStack(spacing: 4) { Text("Money"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
                     }
                     .buttonStyle(.textLink)
                 }
@@ -268,10 +268,10 @@ struct MoneyView: View {
                     let shown = allCountries ? rows : Array(rows.prefix(5))
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
                         if i > 0 { Hairline().padding(.vertical, 8) }
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             let flag = City.flag(r.country)
-                            Text(flag.isEmpty ? "·" : flag).font(.title3)
-                            VStack(alignment: .leading, spacing: 1) {
+                            Text(flag.isEmpty ? "·" : flag).font(.body)
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(Locale.current.localizedString(forRegionCode: r.country) ?? (r.country.isEmpty ? String(localized: "Somewhere") : r.country))
                                     .font(Typo.headline).lineLimit(1)
                                 Text(r.local).font(Typo.caption).opacity(0.6).lineLimit(1).minimumScaleFactor(0.8)
@@ -305,7 +305,7 @@ struct MoneyView: View {
 
         Block(fill: Ember.ember, ink: .white) {
             Kicker(text: String(localized: "Spent in \(scopeName)"))
-            Text(pre + Money.format(c.symbol, total)).font(Typo.display(48)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(pre + Money.format(c.symbol, total)).typo(.hero).lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: total))
             Text("\(thisYear.count) costed visits, \(pre + Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
                 .scaledFont(15).opacity(0.85).contentTransition(.numericText(value: total))
@@ -319,11 +319,11 @@ struct MoneyView: View {
                 ForEach(Experience.allCases) { e in
                     let s = (month == nil ? c.spends : thisYear).filter { $0.visit.place.experience == e }
                     let avg = s.isEmpty ? 0 : s.map(\.value).reduce(0, +) / Double(s.count)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(e.name).font(Typo.caption).opacity(0.6)
                         // Counts up and down when you switch currency or tap a month, like the total.
                         Text(s.isEmpty ? "–" : Money.format(c.symbol, avg))
-                            .font(Typo.display(22)).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.textColor)
+                            .typo(.group).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.textColor)
                             .lineLimit(1).minimumScaleFactor(0.6)
                             .contentTransition(.numericText(value: avg))
                     }
@@ -339,7 +339,7 @@ struct MoneyView: View {
             let now = cal.component(.month, from: .now)
             Block(fill: Theme.card) {
                 Kicker(text: String(localized: "By month"))
-                HStack(alignment: .bottom, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 8) {
                     ForEach(0..<12, id: \.self) { i in
                         let picked = month == i + 1
                         let fill: Double = month != nil ? (picked ? 1 : 0.18) : (i + 1 == now ? 1 : i + 1 > now ? 0.1 : 0.45)
@@ -460,14 +460,14 @@ struct TasteTwinCard: View {
     @EnvironmentObject var store: Store
     private func twinSpot(_ label: String, _ name: String, _ line: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
-            HStack(spacing: 10) {
+            Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+            HStack(spacing: 12) {
                 if let p = store.visits.first(where: { $0.place.name == name })?.place {
                     PlaceThumb(place: p, size: CGSize(width: 100, height: 100), corner: 12).frame(width: 44, height: 44)
                 }
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                    Text(line).scaledFont(12.5, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(line).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
             }
         }
@@ -482,17 +482,17 @@ struct TasteTwinCard: View {
                     Text("Taste twin").kicker()
                     ZoomLink(value: Route.friend(t.friend)) {
                         HStack(alignment: .center, spacing: 16) {
-                            HStack(spacing: -14) {
+                            HStack(spacing: -16) {
                                 MyFace(size: 52).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
                                 Avatar(friend: t.friend, size: 52).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
                             }
-                            Text("\(t.agreement)%").font(Typo.display(76)).tracking(-2.5).hotText()
+                            Text("\(t.agreement)%").typo(.poster).foregroundStyle(Ember.ember)
                                 .lineLimit(1).minimumScaleFactor(0.5)
                         }
                     }
                     .buttonStyle(.pressable)
                     Text("You and \(first) agree on \(t.agreement)% of the \(t.shared) spots you've both been to.")
-                        .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .top, spacing: 16) {
                         if let s = t.bothLoved.first {
                             twinSpot(String(localized: "You both love"), s.name, String(localized: "Obsessed, both"))

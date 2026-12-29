@@ -464,7 +464,7 @@ struct StoryShareSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Share your card").font(Typo.display(24)).foregroundStyle(Ember.ink)
+                Text("Share your card").typo(.section).foregroundStyle(Ember.ink)
                 Spacer()
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 32) { dismiss() }
             }

@@ -414,10 +414,10 @@ struct OutingInviteSheet: View {
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
-                        .frame(maxWidth: .infinity).padding(.top, 80)
+                        .frame(maxWidth: .infinity).padding(.top, 48)
                 } else {
                     // A steady stand-in while the shared visit loads: no spinner.
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 16) {
                         Corner.shape(Corner.hero).fill(Ember.wash).frame(height: 260)
                         PlaceholderLines(lines: 3)
                     }
@@ -474,12 +474,12 @@ struct OutingInviteSheet: View {
     }
 
     @ViewBuilder private func ask(_ o: Outing) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Were you there?").font(Typo.display(28)).tracking(-0.6).foregroundStyle(Ember.ink)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Were you there?").typo(.title).foregroundStyle(Ember.ink)
             Text(o.names.count > 1 ? String(localized: "\(o.inviterName) added you, with \(others(o)).") : String(localized: "\(o.inviterName) added you."))
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button("Wasn't me") {
                 Task { await outings.decline(o.id); dismiss() }
             }
@@ -489,8 +489,8 @@ struct OutingInviteSheet: View {
     }
 
     @ViewBuilder private func rate(_ o: Outing) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("How was it?").font(Typo.display(28)).tracking(-0.6).foregroundStyle(Ember.ink)
+        VStack(alignment: .leading, spacing: 16) {
+            Text("How was it?").typo(.title).foregroundStyle(Ember.ink)
             VerdictButtons(picked: picked) { r in
                 picked = r
                 Haptics.verdictSaved()
@@ -580,7 +580,7 @@ struct PeopleFaces: View {
                 Text("+\(people.count - Self.most)").font(.system(size: size * 0.4, weight: .bold)).monospacedDigit()
                     .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
                     .frame(width: size, height: size)
-                    .background(Color(uiColor: UIColor(hex: 0x1E1A16)), in: Circle())
+                    .background(Theme.inkOnLight, in: Circle())
                     .overlay(Circle().strokeBorder(ring, lineWidth: 1.5))
             }
         }
@@ -639,7 +639,7 @@ struct TogetherSection: View {
             // Everyone else has deleted theirs: nobody to show, so no heading over nothing.
             if let o = outing, !o.people.isEmpty || !o.guestNames.isEmpty || !(o.media ?? []).isEmpty || o.bill != nil {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Together").font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    Text("Together").typo(.section).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
                     if !o.people.isEmpty || !o.guestNames.isEmpty { people(o) }
                     if !(o.media ?? []).isEmpty { photos(o) }
@@ -690,7 +690,7 @@ struct TogetherSection: View {
                 } label: {
                     HStack(spacing: 12) {
                         Avatar(friend: m.friend, size: 40)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(m.first).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                             if m.joined, let r = m.rating {
                                 Text(r.word).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -702,27 +702,27 @@ struct TogetherSection: View {
                         if m.joined, let r = m.rating { RatingMark(rating: r, size: 26) }
                         if m.joined, m.visitId != nil { EmberChevron() }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.row)
                 .disabled(!m.joined || m.visitId == nil)
                 .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take" : "\(m.first) hasn't rated it yet")
-                if i < o.people.count - 1 { Hairline().padding(.leading, 66) }
+                if i < o.people.count - 1 { Hairline().padding(.leading, 16) }
             }
             ForEach(o.guestNames, id: \.self) { g in
-                Hairline().padding(.leading, 66)
+                Hairline().padding(.leading, 16)
                 HStack(spacing: 12) {
                     Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
                         .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         Text("Not on Chili yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer()
                     GuestLinkButton(visitID: visit.id, name: g)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 12)
+                .padding(.horizontal, 16).padding(.vertical, 12)
             }
         }
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -731,15 +731,15 @@ struct TogetherSection: View {
     private func photos(_ o: Outing) -> some View {
         let items = media(o)
         let all = o.media ?? []
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Everyone's photos").font(.system(.headline)).foregroundStyle(Ember.ink)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         let m = all.first { $0.id == item.id }
                         let who = m?.mine == true ? String(localized: "You") : (o.people.first { $0.id == m?.userId }?.first ?? "")
                         Button { opening = i } label: {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 8) {
                                 Color.clear.frame(width: 120, height: 150)
                                     .overlay { MediaPicture(item: item, maxSide: 600) }
                                     .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
@@ -749,7 +749,7 @@ struct TogetherSection: View {
                                                 .frame(width: 26, height: 26).background(.black.opacity(0.45), in: Circle()).padding(8)
                                         }
                                     }
-                                Text(who).font(.system(.caption, weight: .medium)).foregroundStyle(Ember.ink2)
+                                Text(who).font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2)
                             }
                         }
                         .buttonStyle(.plain)
@@ -788,7 +788,7 @@ struct OutingBillCard: View {
                 : (s.userId.flatMap { id in o.people.first { $0.id == id }?.first } ?? s.name.map(Self.shown) ?? String(localized: "Someone"))
             return (who, s.amount)
         }
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("The bill").font(.system(.headline)).foregroundStyle(Ember.ink)
                 Spacer()
@@ -804,8 +804,8 @@ struct OutingBillCard: View {
                         Text(Money.format(bill.currency, r.1)).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular).monospacedDigit())
                             .foregroundStyle(Ember.ink)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 12)
-                    if i < rows.count - 1 { Hairline().padding(.leading, 14) }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    if i < rows.count - 1 { Hairline().padding(.leading, 16) }
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -864,7 +864,7 @@ struct BillSplitEditor: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         who(p)
                         Spacer(minLength: 8)
                         if mode == .even {
@@ -882,22 +882,22 @@ struct BillSplitEditor: View {
                                     .accessibilityIdentifier("share." + p.label)
                                 if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                             }
-                            .padding(.horizontal, 10).frame(minHeight: 36)
+                            .padding(.horizontal, 12).frame(minHeight: 36)
                             .background(Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityLabel("\(p.label)'s share")
                         }
                     }
-                    .padding(.horizontal, 14).frame(minHeight: 52)
-                    if i < people.count - 1 { Hairline().padding(.leading, 14) }
+                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    if i < people.count - 1 { Hairline().padding(.leading, 16) }
                 }
                 if people.count < 20 {
-                    Hairline().padding(.leading, 14)
+                    Hairline().padding(.leading, 16)
                     Button { taps += 1; withAnimation(Weight.settle) { onAdd() } } label: {
                         Label("Add someone", systemImage: "plus")
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.textLink)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 16)
                 }
             }
             .onChange(of: naming) { old, _ in if let old { commit(old) } }
@@ -908,13 +908,13 @@ struct BillSplitEditor: View {
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if mode != .even {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                     Text(problem ?? (mode == .amount ? String(localized: "Comes to \(Money.format(currency, total ?? 0)). The total follows your shares.") : String(localized: "Adds up to 100%")))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(.subheadline, weight: .medium))
-                .foregroundStyle(problem == nil ? Color(red: 0.24, green: 0.55, blue: 0.3) : Ember.ember)
+                .foregroundStyle(problem == nil ? Ember.good : Ember.ember)
                 .animation(Weight.settle, value: problem)
             }
         }
@@ -933,7 +933,7 @@ struct BillSplitEditor: View {
                 .onSubmit { commit(p.id) }
                 .frame(minHeight: 44)
         } else {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(p.label).font(.system(.body, weight: p.id == "me" ? .semibold : .regular)).foregroundStyle(Ember.ink)
                     .lineLimit(1)
                 if p.stranger, let invite {
@@ -982,7 +982,7 @@ struct GuestLinkButton: View {
                 make { text, url in RichShare.present(image: nil, url: url, text: text, title: String(localized: "Add your rating on Chili")) }
             }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if busy { ProgressView().controlSize(.small) } else { Image(systemName: "paperplane") }
                 Text("Send link")
             }
@@ -1016,13 +1016,13 @@ struct GuestLinksSection: View {
 
     var body: some View {
         if visit.outingId == nil, !guests.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Not on Chili yet").font(.system(.headline)).foregroundStyle(Ember.ink)
                 Text("Send them a link to add their own rating. They'll see your visit when they open it.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(guests.enumerated()), id: \.offset) { i, g in
-                        if i > 0 { Hairline().padding(.leading, 66) }
+                        if i > 0 { Hairline().padding(.leading, 16) }
                         HStack(spacing: 12) {
                             Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
                                 .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
@@ -1030,7 +1030,7 @@ struct GuestLinksSection: View {
                             Spacer()
                             GuestLinkButton(visitID: visit.id, name: g)
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
                     }
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))

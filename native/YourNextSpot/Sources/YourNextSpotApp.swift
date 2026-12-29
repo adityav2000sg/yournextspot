@@ -574,12 +574,12 @@ struct UndoToast: View {
             Spacer(minLength: 8)
             Button { undo() } label: {
                 Text("Undo").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .padding(.horizontal, 14).frame(minHeight: 36)
+                    .padding(.horizontal, 16).frame(minHeight: 36)
             }
             .buttonStyle(.pressable)
             .sensoryFeedback(.impact(weight: .medium), trigger: text)
         }
-        .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 6)
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
         .glass(Capsule(), dark: true)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Undo") { undo() }
@@ -591,18 +591,18 @@ struct RetryToast: View {
     let text: String
     var retry: () -> Void
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Ember.ink)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink).lineLimit(2)
             Spacer(minLength: 8)
             Button { retry() } label: {
                 Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
             }
             .buttonStyle(.pressable)
             .sensoryFeedback(.impact(weight: .medium), trigger: text)
         }
-        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4)
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
         .glass(Capsule(), dark: true)
         .transition(.opacity)
         .accessibilityElement(children: .contain)
@@ -615,7 +615,7 @@ struct Toast: View {
     let icon: String
     let text: String
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(Theme.primaryText)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -643,20 +643,20 @@ struct TopBar: View {
 
     var body: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
                         Image(systemName: "location.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                        Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(title).typo(.large).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
                     .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
                 } else {
-                    Text(title).font(Typo.largeTitle)
+                    Text(title).typo(.large)
                 }
             }
             Spacer()
@@ -668,7 +668,7 @@ struct TopBar: View {
                     Group {
                         if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
                     }
-                    .scaledFont(16, .semibold)
+                    .scaledFont(17, .semibold)
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .emberFill(Circle())

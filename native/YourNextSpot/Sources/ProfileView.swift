@@ -57,13 +57,13 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
                     header
                     if session.user == nil && !AppConfig.demo {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Back up and add friends").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Back up and add friends").typo(.group).foregroundStyle(Ember.ink)
                             SignInButtons()
-                            Text("Everything you've logged so far comes with you, photos included.").font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                            Text("Everything you've logged so far comes with you, photos included.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                         }
                     }
                     if setupIncomplete {
@@ -129,7 +129,7 @@ struct ProfileView: View {
                         }
                     }
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                        .font(.system(.footnote)).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 4)
@@ -163,11 +163,11 @@ struct ProfileView: View {
     private var header: some View {
         HStack(spacing: 16) {
             ProfilePhotoButton(size: 68)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 if session.user != nil {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         TextField("Your name", text: $name)
-                            .font(Typo.display(26)).tracking(-0.6)
+                            .typo(.section)
                             .foregroundStyle(Ember.ink)
                             .submitLabel(.done)
                             .focused($editingName)
@@ -177,7 +177,7 @@ struct ProfileView: View {
                             .accessibilityLabel("Edit your name")
                     }
                 } else {
-                    Text("Not signed in").font(Typo.display(26)).foregroundStyle(Ember.ink)
+                    Text("Not signed in").typo(.section).foregroundStyle(Ember.ink)
                 }
                 let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
                 Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -195,7 +195,7 @@ struct WalletRow: View {
     @ObservedObject private var types = ArchetypeStore.shared
     @State private var added = false
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Group {
                 if let a = types.current {
                     // Laid out at full card size (300 x 189, the card's 1.586 ratio) and only then scaled down to
@@ -212,7 +212,7 @@ struct WalletRow: View {
             .frame(width: 60, height: 38)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Text(types.current?.title ?? String(localized: "Your eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
@@ -442,7 +442,7 @@ extension PrivacyPage {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: open ? "person.2.fill" : "lock.fill").scaledFont(15, .semibold, cap: 1.35)
                     .foregroundStyle(on ? Ember.ember : Ember.ink2).frame(width: 24)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text(detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
@@ -554,7 +554,7 @@ struct SignInButtons: View {
     @EnvironmentObject var session: Session
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             SignInWithAppleButton(.continue) { req in
                 req.requestedScopes = [.fullName, .email]
             } onCompletion: { result in
@@ -566,8 +566,8 @@ struct SignInButtons: View {
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
-                        Text("G").font(.system(.title3, weight: .bold))
-                        Text("Continue with Google").font(.system(.title3, weight: .medium))
+                        Text("G").font(.system(.body, weight: .bold))
+                        Text("Continue with Google").font(.system(.body, weight: .medium))
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -603,7 +603,7 @@ struct SyncLine: View {
             }
         }
         .scaledFont(13, .medium, cap: 1.8)
-        .foregroundStyle(Ember.ink3)
+        .foregroundStyle(Ember.ink2)
         .animation(Weight.fade, value: n)
         .accessibilityElement(children: .combine)
     }

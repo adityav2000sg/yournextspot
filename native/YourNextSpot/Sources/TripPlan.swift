@@ -98,7 +98,7 @@ struct TripsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Going somewhere?").font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
+                    Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
                     Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
@@ -170,7 +170,7 @@ struct TripPlanView: View {
                 let hits = store.wantToGo.filter { matches($0, p.city) }
                 VStack(alignment: .leading, spacing: 36) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(p.city.label).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                        Text(p.city.label).typo(.large).foregroundStyle(Ember.ink)
                         Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         if trips.failed.contains(id) {

@@ -70,7 +70,7 @@ private struct IconLook: View {
             HStack { Spacer(); CloseButton { dismiss() } }
             IconPreview(name: choice.preview, corner: 32).frame(width: 136, height: 136).accessibilityHidden(true)
             HStack(spacing: 10) {
-                Text(choice.name).font(Typo.display(26)).tracking(-0.6).foregroundStyle(Ember.ink)
+                Text(choice.name).typo(.section).foregroundStyle(Ember.ink)
                 ProPill()
             }
             .accessibilityElement(children: .combine)

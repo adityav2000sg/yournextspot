@@ -894,8 +894,8 @@ struct ExploreView: View {
     // MARK: Bar: search, area and kind, filters
 
     private var bar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
                     TextField("Search an area or a spot", text: $m.query)
@@ -912,7 +912,7 @@ struct ExploreView: View {
                         .accessibilityLabel("Clear the search")
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .quiet(Capsule())
                 if typing {
@@ -961,13 +961,13 @@ struct ExploreView: View {
                  (m.cuisine.map(loc) ?? String(localized: "Cuisine"), "fork.knife", m.cuisine != nil),
                  (price ?? String(localized: "Price"), "creditcard", price != nil)], id: \.1) { title, icon, on in
             Button { taps += 1; filtering = true } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: icon).font(.system(.caption, weight: .bold))
                     Text(title).lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(.caption2, weight: .bold))
                 }
                 .font(.system(.subheadline, weight: .semibold))
-                .padding(.horizontal, 14).frame(minHeight: 34)
+                .padding(.horizontal, 16).frame(minHeight: 34)
                 .foregroundStyle(on ? Ember.selectedText : Ember.ink)
                 .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
                 .contentShape(Capsule())
@@ -985,12 +985,12 @@ struct ExploreView: View {
             if let a = m.areaName {
                 removable(loc(a), icon: "mappin")
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: "location.fill").font(.system(.caption, weight: .bold))
                     Text("Near me")
                 }
                 .font(.system(.subheadline, weight: .semibold))
-                .padding(.horizontal, 14).frame(minHeight: 34)
+                .padding(.horizontal, 16).frame(minHeight: 34)
                 // Without a location it isn't on: a tap tries again.
                 .foregroundStyle(m.unplaced ? Ember.ink : Ember.selectedText)
                 .background { if m.unplaced { GlassFill(shape: Capsule(), dark: true, shadow: false) } else { Capsule().fill(Ember.selectedFill) } }
@@ -1003,13 +1003,13 @@ struct ExploreView: View {
 
     /// A selected chip with a cross: the area, or a typed search.
     private func removable(_ title: String, icon: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Image(systemName: icon).font(.system(.caption, weight: .bold))
             Text(title).lineLimit(1)
             Image(systemName: "xmark").font(.system(.caption2, weight: .bold))
         }
         .font(.system(.subheadline, weight: .semibold))
-        .padding(.horizontal, 14).frame(minHeight: 34)
+        .padding(.horizontal, 16).frame(minHeight: 34)
         .foregroundStyle(Ember.selectedText)
         .background(Capsule().fill(Ember.selectedFill))
         .contentShape(Capsule())
@@ -1070,7 +1070,7 @@ struct ExploreView: View {
     private func suggestionRow(icon: String, title: String, subtitle: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
                 if !subtitle.isEmpty { Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2) }
             }
@@ -1163,26 +1163,26 @@ struct ExploreView: View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
         let rest = list.filter { !$0.vouched }
         return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Capsule().fill(Ember.ghost).frame(width: 38, height: 5).frame(maxWidth: .infinity).padding(.top, 8)
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(Typo.display(24)).foregroundStyle(Ember.ink).lineLimit(2)
+                    Text(title).typo(.section).foregroundStyle(Ember.ink).lineLimit(2)
                     Spacer(minLength: 8)
                 }
                 Text(m.loading ? String(localized: "Looking around…")
                      : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) with a vote")].joined(separator: " · "))
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 10)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 12)
             .accessibilityAddTraits(.isHeader)
         } content: {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("results.top")
-                        if !store.friends.isEmpty { withFriends.padding(.top, 14) }
+                        if !store.friends.isEmpty { withFriends.padding(.top, 16) }
                         if let n = m.note {
-                            Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 14)
+                            Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 16)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let top {
@@ -1206,7 +1206,7 @@ struct ExploreView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .buttonStyle(.plain)
-                            .padding(.top, 14)
+                            .padding(.top, 16)
                         }
                         if m.loading && list.isEmpty {
                             ForEach(0..<4, id: \.self) { _ in ExplorePlaceholder.row; Hairline() }
@@ -1214,7 +1214,7 @@ struct ExploreView: View {
                         }
                         if !m.loading && list.isEmpty { empty }
                         if !vouched.isEmpty {
-                            Text(top == nil ? "With a vote" : "More with a vote").font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink)
+                            Text(top == nil ? "With a vote" : "More with a vote").typo(.group).foregroundStyle(Ember.ink)
                                 .padding(.top, 24).padding(.bottom, 4)
                             ForEach(vouched) { s in row(s) }
                         }
@@ -1243,7 +1243,7 @@ struct ExploreView: View {
         let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
         return VStack(alignment: .leading, spacing: 8) {
             if !sharing.isEmpty {
-                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink)
+                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).typo(.group).foregroundStyle(Ember.ink)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(sharing) { f in
@@ -1258,10 +1258,10 @@ struct ExploreView: View {
     }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Text("Nothing here yet. Try a wider area or another kind.")
-                .font(Typo.display(20)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
+                .typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
                 if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil {
                     GlassButton(title: String(localized: "Clear filters"), icon: "line.3.horizontal.decrease") {
                         taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = nil; m.setCuisine(nil)
@@ -1315,7 +1315,7 @@ struct ExploreTopPick: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Text("Top pick").kicker()
                 Spacer(minLength: 8)
                 Button { turns += 1; onAnother() } label: {
@@ -1334,11 +1334,11 @@ struct ExploreTopPick: View {
                 Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Button(action: onOpen) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     PlaceThumb(place: place, item: spot.item, size: CGSize(width: 900, height: 560), corner: 18, hero: true, googleMark: true)
                         .frame(height: 170)
                         .frame(maxWidth: .infinity)
-                    Text(place.name).font(Typo.display(26)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+                    Text(place.name).typo(.section).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1349,7 +1349,7 @@ struct ExploreTopPick: View {
             if let mine = spot.mine, !spot.vouches.contains(where: { $0.kind == .mine }) {
                 Label("You: \(mine.word)", systemImage: mine.symbol).font(Typo.caption.weight(.semibold)).foregroundStyle(mine.emberText)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 EmberButton(title: String(localized: "Go"), icon: "arrow.triangle.turn.up.right.diamond.fill", height: 46) {
                     let m = spot.item ?? { let i = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate)); i.name = place.name; return i }()
                     m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
@@ -1377,7 +1377,7 @@ struct ExploreTopPick: View {
     }
 
     private func vouchLine(_ v: ExploreVouch) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 12) {
             if !v.friends.isEmpty {
                 HStack(spacing: -8) {
                     ForEach(v.friends.prefix(3), id: \.id) { f in
@@ -1387,11 +1387,11 @@ struct ExploreTopPick: View {
             } else {
                 Image(systemName: v.icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 26)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(v.line).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 if let u = v.url.flatMap(URL.init(string:)) {
                     Button { taps += 1; article = WebPage(url: u) } label: {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 4) {
                             Text(v.source ?? u.host() ?? String(localized: "Source"))
                             Image(systemName: "arrow.up.right").font(.system(.caption2, weight: .bold))
                         }
@@ -1448,7 +1448,7 @@ struct ExploreRow: View {
                         if closedPlaces.isClosed(spot.place) {
                             ClosedForGoodLabel()
                         } else if let o = openText {
-                            Text(o.0).font(Typo.caption.weight(.semibold)).foregroundStyle(o.1 ? Theme.green : Ember.ink3)
+                            Text(o.0).font(Typo.caption.weight(.semibold)).foregroundStyle(o.1 ? Theme.green : Ember.ink2)
                         }
                         ForEach(spot.vouches.sorted { $0.strength > $1.strength }, id: \.self) { v in badge(v) }
                         if let mine = spot.mine, !spot.vouches.contains(where: { $0.kind == .mine }) {
@@ -1484,9 +1484,9 @@ struct ExploreRow: View {
 
     /// Who vouched: friends' faces, or the kind of vote, in a line. Not a pill: nothing to tap.
     private func badge(_ v: ExploreVouch) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             if !v.friends.isEmpty {
-                HStack(spacing: -6) {
+                HStack(spacing: -8) {
                     ForEach(v.friends.prefix(3), id: \.id) { f in
                         Avatar(friend: f, size: 18).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 1.5))
                     }

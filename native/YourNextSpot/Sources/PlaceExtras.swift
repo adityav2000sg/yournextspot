@@ -784,8 +784,8 @@ struct PlaceThumb: View {
                     .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
                     // On the right: names and dates sit bottom left on these photos.
                     .overlay(alignment: .bottomTrailing) {
-                        Text("Apple Maps").scaledFont(9, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.75))
-                            .padding(.trailing, 12).padding(.bottom, 7)
+                        Text("Apple Maps").scaledFont(11, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.75))
+                            .padding(.trailing, 12).padding(.bottom, 8)
                     }
                     .transition(.opacity)
             } else if hero, image == nil || !real {
@@ -800,8 +800,8 @@ struct PlaceThumb: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if googleMark, fromGoogle, image != nil {
-                Text("Google").scaledFont(9, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.7))
-                    .padding(.trailing, 8).padding(.bottom, 5)
+                Text("Google").scaledFont(11, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.7))
+                    .padding(.trailing, 8).padding(.bottom, 4)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
@@ -873,7 +873,7 @@ struct Shimmer: View {
             ZStack {
                 tint.opacity(0.10)
                 // A warm sweep in the brand's colours, not a grey one.
-                LinearGradient(colors: [.clear, tint.opacity(0.10), Color(red: 1, green: 0.93, blue: 0.85).opacity(0.5), tint.opacity(0.10), .clear],
+                LinearGradient(colors: [.clear, tint.opacity(0.10), Ember.cream.opacity(0.5), tint.opacity(0.10), .clear],
                                startPoint: .leading, endPoint: .trailing)
                     .frame(width: g.size.width * 0.6)
                     .offset(x: phase * g.size.width)
@@ -881,6 +881,6 @@ struct Shimmer: View {
             }
         }
         .clipped()
-        .onAppear { guard !still else { return }; withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.4 } }
+        .onAppear { guard !still else { return }; withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.4 } }   // design-ok: shown only while something loads
     }
 }

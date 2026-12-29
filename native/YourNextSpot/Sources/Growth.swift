@@ -69,7 +69,7 @@ struct ChiliStatsView: View {
                         tile(s.visits, "spots logged", sub: "+\(s.visits7d) this week")
                         tile(s.friendships, "friendships", sub: "\(s.publicLists) public pages")
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     if let r = s.d7Retention {
                         LabeledContent("Back within 7 days", value: r.formatted(.percent.precision(.fractionLength(0))))
                     }
@@ -133,8 +133,8 @@ struct ChiliStatsView: View {
     }
 
     private func tile(_ n: Int, _ label: String, sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(n.formatted()).font(Typo.display(28)).foregroundStyle(Theme.ink)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(n.formatted()).typo(.title).foregroundStyle(Theme.ink)
             Text(label).font(Typo.secondary).foregroundStyle(Theme.ink)
             Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
@@ -189,14 +189,14 @@ struct InviteAskCard: View {
         ScrollView {
         VStack(spacing: 16) {
             Avatar(friend: Friend(id: ask.code, name: crew?.first ?? name ?? "?"), size: 64)
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 if let c = crew?.crew {
-                    Text("\(who) wants you in \(c.name)").font(Typo.display(24)).foregroundStyle(Theme.ink)
+                    Text("\(who) wants you in \(c.name)").typo(.section).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                     Text(String(localized: "\(c.count) of you so far.") + " " + String(localized: "You'll be friends with \(who) and share a list, a map and whose turn it is to pick."))
                         .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
-                    Text("\(who) wants to be friends on Chili").font(Typo.display(24)).foregroundStyle(Theme.ink)
+                    Text("\(who) wants to be friends on Chili").typo(.section).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                     Text("Say yes and you'll see each other's spots. You can remove a friend any time.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
@@ -327,7 +327,7 @@ struct AppNewsCards: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             if let v = news.available {
                 card(icon: "arrow.down.app.fill", title: String(localized: "Chili \(v) is out"), close: { news.dismissUpdate() }) {
                     Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -340,7 +340,7 @@ struct AppNewsCards: View {
             }
             if !news.whatsNew.isEmpty {
                 card(icon: "sparkles", title: String(localized: "New in Chili \(AppNews.version)"), close: { news.dismissWhatsNew() }) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(news.whatsNew, id: \.self) { line in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Circle().fill(Theme.primary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
@@ -357,9 +357,9 @@ struct AppNewsCards: View {
     }
 
     private func card<C: View>(icon: String, title: String, close: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             Image(systemName: icon).scaledFont(22, cap: 1.35).foregroundStyle(Theme.primaryText)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(Typo.headline)
                 content()
             }
@@ -381,11 +381,11 @@ struct AppNewsCards: View {
 struct UpdateRequiredView: View {
     @Environment(\.openURL) private var openURL
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             Spacer()
             Image("Logo").resizable().scaledToFill().frame(width: 72, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-            Text("Update Chili to keep going").font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+            Text("Update Chili to keep going").typo(.title).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
             Text("This version's had a good run. The new one has everything you've logged, waiting where you left it.")
                 .font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             Spacer()
@@ -396,7 +396,7 @@ struct UpdateRequiredView: View {
             }
             .buttonStyle(.pressable)
         }
-        .padding(28)
+        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground.ignoresSafeArea())
         .interactiveDismissDisabled()
@@ -413,8 +413,8 @@ struct PhotoShareAsk: View {
             Image(systemName: "photo.on.rectangle.angled")
                 .scaledFont(30, .semibold, cap: 1.2).foregroundStyle(Ember.ember)
                 .frame(width: 64, height: 64).background(Ember.ember.opacity(0.12), in: Circle())
-            VStack(spacing: 6) {
-                Text("Make your account public?").font(Typo.display(24)).foregroundStyle(Theme.ink)
+            VStack(spacing: 8) {
+                Text("Make your account public?").typo(.section).foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                 Text("Friends would see the photos and videos on your visits, and could open your friends list. You can change this any time in Privacy.")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)

@@ -337,7 +337,7 @@ struct LogVisitView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
                     header.staggerIn(0)
                     if let joining, !changingWho, !joining.names.isEmpty {
                         field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
@@ -351,7 +351,7 @@ struct LogVisitView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
                                     .frame(width: 36, height: 36).quiet(Corner.shape(10))
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
                                     Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
                                 }
@@ -407,7 +407,7 @@ struct LogVisitView: View {
                     }
                     field(String(localized: "The bill")) {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { costIsTable = false }
                             billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
                         }
@@ -415,7 +415,7 @@ struct LogVisitView: View {
                             Stepper(value: $tableSize, in: max(2, with.count + 1)...20) {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
                             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
@@ -458,7 +458,7 @@ struct LogVisitView: View {
                             } else {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
-                                    .padding(14)
+                                    .padding(16)
                                     .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             }
                         }
@@ -468,14 +468,14 @@ struct LogVisitView: View {
                         TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                             .lineLimit(3...6)
                             .font(Typo.body)
-                            .padding(14)
+                            .padding(16)
                             .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     }
                     // Only worth asking when friends could see it at all (or it's already yours alone).
                     // Not while adding your rating to a friend's shared visit: that one is for the people who came.
                     if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
                         field(String(localized: "Who can see this?")) {
-                            HStack(spacing: 10) {
+                            HStack(spacing: 12) {
                                 option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
                                 option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
                             }
@@ -719,10 +719,10 @@ struct LogVisitView: View {
         let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
             : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
             : String(localized: "You logged this on \(date). Add to that visit?")
-        return VStack(spacing: 10) {
-            VStack(spacing: 3) {
+        return VStack(spacing: 12) {
+            VStack(spacing: 4) {
                 Text(ask)
-                    .font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                    .typo(.group).foregroundStyle(Ember.ink)
                 Text(v.moment.isEmpty ? "Your new photos, notes and dishes go on your earlier visit. Its verdict stays."
                      : "Your new photos, notes and dishes go on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -895,10 +895,10 @@ struct LogVisitView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             PlaceThumb(place: spot, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(spot.name).font(Typo.title)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(spot.name).typo(.section)
                 Text(spot.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Button { choosingKind = true } label: {
                     Text("\(loc(spot.experience.single).capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
@@ -916,12 +916,12 @@ struct LogVisitView: View {
 
     private var scoreCard: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 RatingSlider(rating: $rating)
                 FirstUseHint("verdict", String(localized: "Five verdicts, from Never again to Obsessed. Drag across the card to pick one."))
             }
             CardBox(padding: 18) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank).id(spot.experience)
                     Button("Not the same kind of place?") { choosingKind = true }
                         .font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 32)
@@ -961,7 +961,7 @@ struct LogVisitView: View {
     private var withRow: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: 16) {
                     ForEach(rowFriends) { f in
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
@@ -992,7 +992,7 @@ struct LogVisitView: View {
                         .accessibilityHint("Takes them off")
                     }
                     Button { picking = true } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
                                 .quiet(Circle())
@@ -1024,7 +1024,7 @@ struct LogVisitView: View {
     }
 
     private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             avatar
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
@@ -1077,7 +1077,7 @@ struct LogVisitView: View {
     }
 
     private var photoRow: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if photos.isEmpty && keptPhotos.isEmpty && loadingPhotos == 0 && videos.isEmpty && keptVideos.isEmpty && loadingVideos == 0 {
                 // Nothing yet: one big, full-width place to drop them.
                 PhotosPicker(selection: $photoItems, maxSelectionCount: 10 + Videos.perVisit, selectionBehavior: .ordered,
@@ -1093,7 +1093,7 @@ struct LogVisitView: View {
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         ForEach(keptPhotos, id: \.self) { f in
                             if let img = PhotoCache.thumb(f) {
                                 Image(uiImage: img).resizable().scaledToFill()
@@ -1152,7 +1152,7 @@ struct LogVisitView: View {
                         if photoRoom + videoRoom > 0 {
                             PhotosPicker(selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
                                          matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images) {
-                                VStack(spacing: 6) {
+                                VStack(spacing: 8) {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)
                                 }
@@ -1188,8 +1188,8 @@ struct LogVisitView: View {
     }
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -1211,7 +1211,6 @@ struct MomentView: View {
     @State private var stage = 0
     @State private var count = 0
     @State private var sharing = false
-    @State private var breathe = false
     @Environment(\.requestReview) private var requestReview
 
     private var place: Place { visit.place }
@@ -1238,7 +1237,7 @@ struct MomentView: View {
                     }
                     .scaledFont(15, .semibold)
                     .lineLimit(1).fixedSize()   // the date beside it gives way, never "Logged"
-                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.white.opacity(0.18), in: Capsule())
                     Spacer(minLength: 8)
                     Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + loc(visit.moment))
@@ -1252,11 +1251,11 @@ struct MomentView: View {
                     .opacity(stage >= 1 ? 1 : 0)
                     // Fireworks are for a visit worth celebrating, not a Meh.
                     .background { if !VibeWords.low(visit.rating) { Celebration(on: stage >= 1).allowsHitTesting(false) } }
-                    .padding(.top, 14)
+                    .padding(.top, 16)
 
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Text(shownHeadline.title)
-                        .font(Typo.display(40))
+                        .typo(.large)
                         .multilineTextAlignment(.center)
                         .lineLimit(3).minimumScaleFactor(0.75)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1265,7 +1264,7 @@ struct MomentView: View {
                     // A milestone that wasn't the headline (a bad night on spot 50) still gets its moment.
                     if result.firstTime, shownHeadline.kind != .milestone, let m = Milestone.line(result.spotNumber) {
                         Text(m).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
-                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
                             .background(.white.opacity(0.16), in: Capsule())
                             .padding(.top, 8)
                     }
@@ -1273,12 +1272,12 @@ struct MomentView: View {
                     if let ticked = result.ticked {
                         Label(ticked, systemImage: "checkmark").font(.system(.subheadline, weight: .semibold))
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
                             .background(.white.opacity(0.16), in: Capsule())
                             .padding(.top, 8)
                     }
                 }
-                .padding(.top, 14)
+                .padding(.top, 16)
                 .opacity(stage >= 2 ? 1 : 0)
 
                 // A new place this year, with a goal set: "Spot 9 of 27".
@@ -1289,11 +1288,11 @@ struct MomentView: View {
                 // The Drop: a new place climbs your ranking to where it landed.
                 if climbs {
                     RankClimb(place: place, ranked: standing?.list ?? [], country: standing?.country, go: stage >= 2)
-                        .padding(.top, 18)
+                        .padding(.top, 16)
                         .opacity(stage >= 2 ? 1 : 0)
                 }
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                     ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
                         MomentTile(value: t.value, label: t.label, icon: t.icon)
                             .opacity(stage >= 3 ? 1 : 0)
@@ -1323,7 +1322,7 @@ struct MomentView: View {
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 // Just me: nothing here asks you to show it to anyone.
                 if !visit.isJustMe { Button { sharing = true } label: {
                     HStack(spacing: 12) {
@@ -1332,7 +1331,7 @@ struct MomentView: View {
                             .frame(width: 36, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(VibeWords.low(visit.rating) ? "Warn your friends" : "Show it off").font(Typo.headline)
                             Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.footnote).opacity(0.7)
                         }
@@ -1340,7 +1339,7 @@ struct MomentView: View {
                         Image(systemName: "arrow.up.right").scaledFont(15, .bold, cap: 1.35)
                     }
                     .foregroundStyle(bg)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(.white, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 }
                 .buttonStyle(.pressable) }
@@ -1371,8 +1370,7 @@ struct MomentView: View {
                 bg
                 Color.clear
                     .overlay(VisitPhoto(visit: visit, corner: 0))
-                    // Only the zoom breathes: animating the whole background also animated its width, leaving bars at the sides.
-                    .animation(.easeInOut(duration: 6).repeatForever()) { $0.scaleEffect(breathe ? 1.5 : 1.35) }
+                    .scaleEffect(1.35)
                     .blur(radius: 50)
                     .opacity(0.55)
                     .clipped()
@@ -1402,13 +1400,13 @@ struct MomentView: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                 .overlay(alignment: .top) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         ForEach(visit.photoFiles, id: \.self) { f in
                             Circle().fill(.white.opacity(f == (cover ?? visit.photoFiles[0]) ? 1 : 0.45)).frame(width: 6, height: 6)
                         }
-                        Text("Swipe for the cover").font(.system(.caption, weight: .semibold)).padding(.leading, 4)
+                        Text("Swipe for the cover").font(.system(.footnote, weight: .semibold)).padding(.leading, 4)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.black.opacity(0.35), in: Capsule())
                     .padding(.top, 12)
                     .allowsHitTesting(false)
@@ -1421,20 +1419,20 @@ struct MomentView: View {
             .frame(height: 250)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         RatingMark(rating: visit.rating, size: 16)
                         Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .padding(.horizontal, 12).padding(.vertical, 4)
                     .background(.white, in: Capsule())
                     // Always dark text on the white pill: Theme.ink turns white in dark mode.
-                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                    Text(place.name).font(Typo.display(30)).lineLimit(4).minimumScaleFactor(0.7)
+                    .foregroundStyle(Theme.inkOnLight)
+                    Text(place.name).typo(.title).lineLimit(4).minimumScaleFactor(0.7)
                     Text([place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
                         .scaledFont(15).opacity(0.85).lineLimit(1)
                 }
-                .padding(18)
+                .padding(16)
                 .allowsHitTesting(false)
             }
     }
@@ -1523,7 +1521,6 @@ struct MomentView: View {
         frozen = tiles
         frozenHeadline = headline
         climbFrozen = climbs
-        breathe = !still
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(Weight.settle) { stage = 1 }
         Haptics.verdictSaved()
@@ -1549,14 +1546,14 @@ struct MomentTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                CountText(text: value, font: Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
+                CountText(text: value, font: TypoStep.section.font).lineLimit(1).minimumScaleFactor(0.5)
                 Spacer(minLength: 4)
                 Image(systemName: icon).scaledFont(13, .semibold, cap: 1.35).opacity(0.7)
             }
             Text(label).font(.subheadline).opacity(0.8).lineLimit(2, reservesSpace: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
@@ -1579,20 +1576,6 @@ struct VisitHeroCard: View {
         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
-    }
-}
-
-struct MomentLine: View {
-    let icon: String
-    let text: String
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 22)
-            Text(text).font(Typo.body)
-            Spacer()
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
     }
 }
 

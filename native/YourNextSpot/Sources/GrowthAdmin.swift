@@ -173,11 +173,11 @@ private struct FounderSection: View {
     var body: some View {
         EmberSection(title: "No. 0001", footer: done ? "" : "Taking it makes you Chili's founder: No. 0001, the Founding stamp and every card finish. Whoever has the number now gets yours.") {
             if info != nil {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     Text(line).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                     if !done { EmberButton(title: taking ? "Taking it…" : "Take No. 0001") { asking = true }.disabled(taking) }
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else if failed {
                 LoadFailedRow(title: "Couldn't load who has it.") { await load() }
@@ -231,7 +231,7 @@ struct GrowthAdminView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 24) {
                 if let r = report {
                     headline(r)
                     rangePicker
@@ -250,7 +250,7 @@ struct GrowthAdminView: View {
                         .buttonStyle(.row)
                     }
                     if let at = r.generatedAt {
-                        Text("Updated \(updated(at))").font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                        Text("Updated \(updated(at))").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                     }
                 } else if let failure {
                     EmberRowGroup {
@@ -260,10 +260,10 @@ struct GrowthAdminView: View {
                             LoadFailedRow(title: "Couldn't load the numbers.", subtitle: failure) { await load() }
                         }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 2)
+                    .padding(.horizontal, 16).padding(.vertical, 4)
                     .plate(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 } else {
-                    HStack { Spacer(); ProgressView(); Spacer() }.padding(.top, 80)
+                    HStack { Spacer(); ProgressView(); Spacer() }.padding(.top, 48)
                 }
             }
             .padding(.horizontal, Theme.margin)
@@ -297,7 +297,7 @@ struct GrowthAdminView: View {
 
     private func headline(_ r: GrowthReport) -> some View {
         let l = r.latest
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             tile((l?.users ?? 0).formatted(), "people", "+\(r.newThisWeek) this week")
             tile((l?.mau ?? 0).formatted(), "active this month", "\(l?.wau ?? 0) this week · \(l?.dau ?? 0) today")
             tile((l?.visits ?? 0).formatted(), "spots logged", "+\(r.newVisitsThisWeek) this week")
@@ -311,13 +311,13 @@ struct GrowthAdminView: View {
     }
 
     private func tile(_ value: String, _ label: String, _ sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(Typo.display(28)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value).typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
             Text(sub).font(.system(.footnote)).foregroundStyle(Ember.ink2).lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(16)
         .plate(Corner.shape(Corner.card))
         .accessibilityElement(children: .combine)
     }
@@ -333,12 +333,12 @@ struct GrowthAdminView: View {
     }
 
     private func chartCard<C: View>(_ title: String, footer: String? = nil, @ViewBuilder _ chart: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             chart()
-                .padding(14)
+                .padding(16)
                 .plate(Corner.shape(Corner.card))
-            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
+            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2).padding(.horizontal, 4) }
         }
     }
 
@@ -389,11 +389,11 @@ struct GrowthAdminView: View {
             chartCard("Where new people came from", footer: "Sign-ups in the last 30 days, by the link that first opened Chili.") {
                 Chart(s, id: \.name) { item in
                     BarMark(x: .value("People", item.count), y: .value("Source", item.name))
-                        .foregroundStyle(Ember.fill)
+                        .foregroundStyle(Ember.ember)
                         .clipShape(Capsule())
                         .annotation(position: .trailing, alignment: .leading) {
                             Text("\(item.count) · \((Double(item.count) / Double(total)).formatted(.percent.precision(.fractionLength(0))))")
-                                .font(.system(.caption, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink2)
+                                .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink2)
                         }
                 }
                 .chartXAxis(.hidden)
@@ -405,14 +405,14 @@ struct GrowthAdminView: View {
 
     @ViewBuilder private func retention(_ r: GrowthReport) -> some View {
         if !r.cohorts.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Who comes back").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Who comes back").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                 Grid(alignment: .trailing, horizontalSpacing: 8, verticalSpacing: 6) {
                     GridRow {
                         Text("Week of").gridColumnAlignment(.leading)
                         Text("People"); Text("Day 1"); Text("Day 7"); Text("Day 30")
                     }
-                    .font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.ink2)
+                    .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2)
                     ForEach(r.cohorts.reversed()) { c in
                         GridRow {
                             Text(short(c.week)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
@@ -423,10 +423,10 @@ struct GrowthAdminView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .padding(14)
+                .padding(16)
                 .plate(Corner.shape(Corner.card))
                 Text("Share of each week's sign-ups seen again after 1, 7 and 30 days. Blank until the whole week has had the time.")
-                    .font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4)
+                    .font(.system(.footnote)).foregroundStyle(Ember.ink2).padding(.horizontal, 4)
             }
         }
     }
@@ -439,7 +439,7 @@ struct GrowthAdminView: View {
                 .frame(minWidth: 52, minHeight: 32)
                 .background(Ember.ember.opacity(0.12 + 0.8 * min(1, v)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
-            Text("–").font(.system(.subheadline)).foregroundStyle(Ember.ink3).frame(minWidth: 52, minHeight: 32)
+            Text("–").font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(minWidth: 52, minHeight: 32)
                 .accessibilityLabel("Not yet")
         }
     }
@@ -448,11 +448,11 @@ struct GrowthAdminView: View {
     @ViewBuilder private func firstOpen(_ r: GrowthReport) -> some View {
         if let steps = r.setup30d.first(where: { $0.flow == "first-open" })?.steps, let top = steps.map(\.count).max(), top > 0 {
             chartCard("First open", footer: "Phones that reached each screen in 30 days, counted once each and never tied to a person. Someone who skips naming places, or already has an account, jumps ahead.") {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
                         let before = i > 0 ? steps[i - 1].count : 0
                         let lost = before > 0 ? max(0, 1 - Double(s.count) / Double(before)) : 0
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(Self.screenName(s.step)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                                 Spacer(minLength: 8)
@@ -489,12 +489,12 @@ struct GrowthAdminView: View {
     }
 
     private func viral(_ r: GrowthReport) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Viral factor").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Viral factor").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(r.kFactor30d.formatted(.number.precision(.fractionLength(2))))
-                    .font(Typo.display(52)).foregroundStyle(Ember.hot)
-                VStack(alignment: .leading, spacing: 3) {
+                    .typo(.hero).foregroundStyle(Ember.ember)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(kLine(r.kFactor30d)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text("People who joined through someone's invite, list, guest link, Hot Takes, Showdown or App Clip in 30 days, per person active this month.")
                         .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -567,20 +567,20 @@ struct GrowthAdminView: View {
 struct ChiliInNumbersCard: View {
     let report: GrowthReport
     private let ink = Ember.cream
-    private let bg = Color(uiColor: UIColor(hex: 0x0B0807))
-    private let card = Color(uiColor: UIColor(hex: 0x1D1716))
+    private let bg = Ember.night
+    private let card = Ember.nightCard
 
     var body: some View {
         let l = report.latest
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Image("Logo").resizable().scaledToFill().frame(width: 26, height: 26)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                Text("chili").font(Typo.fixedDisplay(20)).foregroundStyle(ink)
+                Text("chili").font(Typo.fixedDisplay(20)).foregroundStyle(ink)   // design-ok: share poster
                 Spacer()
-                Text(Date.now.formatted(.dateTime.day().month(.wide).year())).font(.system(size: 12, weight: .semibold)).foregroundStyle(ink.opacity(0.6))
+                Text(Date.now.formatted(.dateTime.day().month(.wide).year())).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.opacity(0.6))
             }
-            Text("Chili in numbers").font(Typo.fixedDisplay(34)).tracking(-0.8).foregroundStyle(Ember.hotNight)
+            Text("Chili in numbers").font(Typo.fixedDisplay(34)).foregroundStyle(Ember.cream)   // design-ok: share poster
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 stat(l?.users ?? 0, "people")
                 stat(l?.visits ?? 0, "spots logged")
@@ -599,7 +599,7 @@ struct ChiliInNumbersCard: View {
                 .frame(maxHeight: .infinity)
                 if let first = report.firstDate {
                     Text("People on Chili since \(first.formatted(.dateTime.month(.wide).year()))")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(ink.opacity(0.6))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.opacity(0.6))
                 }
             } else {
                 Spacer(minLength: 0)
@@ -622,10 +622,10 @@ struct ChiliInNumbersCard: View {
 
     private func stat(_ v: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(v.formatted()).font(Typo.fixedDisplay(28)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.5)
+            Text(v.formatted()).font(Typo.fixedDisplay(28)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.5)   // design-ok: share poster
             Text(label).font(.system(size: 13)).foregroundStyle(ink.opacity(0.65)).lineLimit(1)
         }
-        .padding(.horizontal, 12).padding(.vertical, 9)
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(card, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
     }

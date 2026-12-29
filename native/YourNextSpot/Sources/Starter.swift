@@ -149,7 +149,7 @@ struct StarterTile: View {
     var body: some View {
         let p = place
         Button(action: tap) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     ExperienceIcon(experience: p.experience, color: on ? .white : Ember.ink2).frame(width: 18, height: 18)
                     Spacer()
@@ -157,11 +157,11 @@ struct StarterTile: View {
                         .foregroundStyle(on ? .white : Ember.ink3)
                 }
                 Spacer(minLength: 4)
-                FullName(p.name, size: 17).foregroundStyle(on ? .white : Ember.ink)
-                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                FullName(p.name).foregroundStyle(on ? .white : Ember.ink)
+                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.footnote).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(on ? .white.opacity(0.85) : Ember.ink2)
             }
-            .padding(14)
+            .padding(16)
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
             .background {
                 let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)

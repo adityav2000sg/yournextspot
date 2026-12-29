@@ -98,15 +98,15 @@ struct CityLabel: View {
         let live = where_.city?.label ?? (AppConfig.demo ? store.city.name : nil)
         let name = live ?? (store.city.id.isEmpty ? nil : store.city.name)
         if let name {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: live == nil ? "map.fill" : "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
                     .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
-                Text(name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+                Text(name).typo(.section).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .contentTransition(.opacity)
                 if opens { Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.3).foregroundStyle(Ember.ink2) }
             }
-            .padding(.leading, 8).padding(.trailing, 18).frame(minHeight: 44)
+            .padding(.leading, 8).padding(.trailing, 16).frame(minHeight: 44)
             .glass(Capsule(), dark: false)
             .animation(Weight.fade, value: name)
             .accessibilityElement(children: .ignore)
@@ -126,7 +126,7 @@ struct AwayCard: View {
             HStack(spacing: 12) {
                 Image(systemName: "location.slash.fill").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 38, height: 38).glass(Circle(), shadow: false)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)
                     Text("Showing \(store.city.name), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
@@ -205,7 +205,7 @@ struct CoverageView: View {
         let cityCount = countries.flatMap(\.cities).count, countryCount = countries.filter { !$0.code.isEmpty }.count
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("How much you've covered").kicker().padding(.bottom, 10)
+                Text("How much you've covered").kicker().padding(.bottom, 12)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     stat("\(store.spotCount)", countLabel(String(localized: "\(store.spotCount) spots overall")), hot: true)
                     stat("\(cityCount)", countLabel(String(localized: "\(cityCount) cities")))
@@ -216,11 +216,11 @@ struct CoverageView: View {
                 ForEach(countries) { c in
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(c.name).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink)
+                            Text(c.name).typo(.title).foregroundStyle(Ember.ink)
                                 .lineLimit(1).minimumScaleFactor(0.7)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer(minLength: 8)
-                            Text("\(c.spots) spots").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink3)
+                            Text("\(c.spots) spots").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
                         }
                         .padding(.bottom, 4)
                         // Cities get the full breakdown. Villages and small towns (a few hundred spots in all)
@@ -233,16 +233,16 @@ struct CoverageView: View {
                         if !small.isEmpty {
                             if !big.isEmpty { Hairline() }
                             Text(big.isEmpty ? "Towns" : "And smaller towns").font(.system(.footnote, weight: .semibold))
-                                .foregroundStyle(Ember.ink3).padding(.top, 14).padding(.bottom, 4)
+                                .foregroundStyle(Ember.ink2).padding(.top, 16).padding(.bottom, 4)
                             ForEach(small) { r in townRow(r) }
                         }
                     }
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 24)
                 }
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .padding(.bottom, 130)   // clear of the tab bar
+            .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
             .readableColumn()
         }
         .background(Theme.ground)
@@ -256,8 +256,8 @@ struct CoverageView: View {
 
     private func stat(_ v: String, _ l: String, hot: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(v).font(Typo.display(48)).tracking(-1.6).monospacedDigit()
-                .foregroundStyle(hot ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink))
+            Text(v).typo(.hero).monospacedDigit()
+                .foregroundStyle(hot ? Ember.ember : Ember.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
         }
@@ -279,10 +279,10 @@ struct CoverageView: View {
     }
 
     private func cityRow(_ r: Coverage.CityRow) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(loc(r.city.name)).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(loc(r.city.name)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     if let i = r.index, i.total > 0 {
                         Text("\(r.spots) of \(i.total.formatted()) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     } else {
@@ -292,7 +292,7 @@ struct CoverageView: View {
                 }
                 Spacer(minLength: 8)
                 if let i = r.index, let p = Coverage.percent(r.spots, of: i.total) {
-                    Text(p).font(Typo.display(30)).tracking(-0.8).monospacedDigit().foregroundStyle(Ember.hot)
+                    Text(p).typo(.title).monospacedDigit().foregroundStyle(Ember.ember)
                 }
             }
             if let i = r.index, i.total > 0 {
@@ -300,7 +300,7 @@ struct CoverageView: View {
                 GeometryReader { g in
                     let share = min(1, Double(r.spots) / Double(i.total))
                     Capsule().fill(Ember.wash).overlay(alignment: .leading) {
-                        Capsule().fill(Ember.hot).frame(width: max(r.spots > 0 ? 6 : 0, g.size.width * share))
+                        Capsule().fill(Ember.ember).frame(width: max(r.spots > 0 ? 6 : 0, g.size.width * share))
                     }
                 }
                 .frame(height: 4)
@@ -308,11 +308,11 @@ struct CoverageView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     ForEach(Experience.allCases.filter { i.count($0) > 0 }) { e in
                         let n = r.byKind[e] ?? 0
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(e.name).font(.system(.caption, weight: .medium)).foregroundStyle(Ember.ink2)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(e.name).font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2)
                             Text(n > 0 ? (Coverage.percent(n, of: i.count(e)) ?? "–") : "–")
-                                .font(.system(.headline)).monospacedDigit().foregroundStyle(n > 0 ? e.textColor : Ember.ink3)
-                            Text("\(n) of \(i.count(e).formatted())").font(.caption2).foregroundStyle(Ember.ink3).lineLimit(1)
+                                .font(.system(.headline)).monospacedDigit().foregroundStyle(n > 0 ? e.textColor : Ember.ink2)
+                            Text("\(n) of \(i.count(e).formatted())").font(.caption2).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)

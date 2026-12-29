@@ -295,7 +295,7 @@ private struct HookStep: View {
                         Text("Never forget").foregroundStyle(Ember.ink)
                         Text("a good spot.").foregroundStyle(Ember.ember)
                     }
-                    .font(Typo.display(56)).tracking(-2)
+                    .typo(.hero)
                     .minimumScaleFactor(0.6).lineLimit(1)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
@@ -413,7 +413,7 @@ private struct NameStep: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
                 if !tight {
-                    Text("Name three places you love.").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                    Text("Name three places you love.").typo(.large).foregroundStyle(Ember.ink)
                         .lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
                         .accessibilityAddTraits(.isHeader)
@@ -506,7 +506,7 @@ private struct NameStep: View {
                             Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.75))
                         }
                         Spacer(minLength: 2)
-                        FullName(p.name, size: 15).foregroundStyle(.white)
+                        FullName(p.name).foregroundStyle(.white)
                     }
                     .padding(11)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -584,7 +584,7 @@ private struct NameStep: View {
             ExperienceIcon(experience: p.experience, color: Ember.ink).frame(width: 18, height: 18)
                 .frame(width: 36, height: 36).background(p.experience.color.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                FullName(p.name, size: 17).foregroundStyle(Ember.ink)
+                FullName(p.name).foregroundStyle(Ember.ink)
                 Text(whereabouts(p)).font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -637,7 +637,7 @@ private struct NamedPin: View {
     @State private var on = false
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        EmberPin(experience: place.experience, rating: .goBack, breathe: false).scaleEffect(1.3)
+        EmberPin(experience: place.experience, rating: .goBack).scaleEffect(1.3)
             .offset(y: on || still ? 0 : -46)
             .opacity(on ? 1 : 0)
             .onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.7).delay(still ? 0 : delay)) { on = true } }
@@ -671,7 +671,7 @@ private struct RateStep: View {
                         }
                     }
                 VStack(alignment: .leading, spacing: 2) {
-                    FullName(p.name, size: 34, display: true).foregroundStyle(Ember.ink)
+                    FullName(p.name, step: .title).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text([loc(p.experience.single), p.areaName ?? p.area, p.city].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -739,7 +739,7 @@ private struct RevealStep: View {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Your type so far").kicker()
-                        Text(type.0).font(Typo.display(52)).tracking(-1.8).hotText().lineLimit(type.0.contains("-") ? 1 : 2).minimumScaleFactor(0.6)
+                        Text(type.0).typo(.hero).foregroundStyle(Ember.ember).lineLimit(type.0.contains("-") ? 1 : 2).minimumScaleFactor(0.6)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                         Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -888,7 +888,7 @@ private struct SaveStep: View {
                 }
                 VStack(alignment: .leading, spacing: 14) {
                     Text(count > 0 ? "Keep your \(count) spots." : "Keep your spots.")
-                        .font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                        .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text("Backed up, private to you, back on any phone you pick up next, and ready to swap with friends.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -923,7 +923,7 @@ private struct SaveStep: View {
 private struct SignInSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Welcome back.").font(Typo.display(32)).tracking(-0.8).foregroundStyle(Ember.ink)
+            Text("Welcome back.").typo(.title).foregroundStyle(Ember.ink)
             Text("Sign in and your map comes straight back.").font(Typo.body).foregroundStyle(Ember.ink2)
             SignInButtons()
         }

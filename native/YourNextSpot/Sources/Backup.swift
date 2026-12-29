@@ -216,7 +216,7 @@ struct BackupRows: View {
     private func row(_ icon: String, _ title: String, _ sub: String, _ spinning: Bool) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(Ember.ember).frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.body).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
@@ -282,21 +282,21 @@ struct BackupRestoreView: View {
         let n = newVisits
         let photos = b.photos?.count ?? 0
         return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(n == 0 ? "You're all caught up." : "\(n) visits to bring back.")
-                        .font(Typo.display(30)).foregroundStyle(Theme.ink)
+                        .typo(.title).foregroundStyle(Theme.ink)
                     Text("Backed up \(b.exportedAt.formatted(.dateTime.day().month(.wide).year())). Anything already on this phone stays as it is.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 VStack(spacing: 0) {
                     line("fork.knife", String(localized: "\(b.visits.count) visits"), n == b.visits.count ? String(localized: "All new here") : String(localized: "\(n) new here"))
-                    Hairline().padding(.leading, 52)
+                    Hairline()
                     line("bookmark.fill", String(localized: "\(b.wantToGo.count) on your hit list"), nil)
-                    Hairline().padding(.leading, 52)
+                    Hairline()
                     line("list.bullet", String(localized: "\(b.lists.count) lists"), nil)
                     if photos > 0 {
-                        Hairline().padding(.leading, 52)
+                        Hairline()
                         line("photo.on.rectangle", String(localized: "\(photos) photos"), nil)
                     }
                 }
@@ -311,7 +311,7 @@ struct BackupRestoreView: View {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     result = BackupFile.restore(b, into: store)
                 }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
             }
             .background(Theme.ground)
         }
@@ -328,9 +328,9 @@ struct BackupRestoreView: View {
     }
 
     private func done(_ r: (visits: Int, lists: Int, wants: Int, photos: Int)) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(r.visits + r.lists + r.wants == 0 ? "Nothing missing." : "Back where it belongs.")
-                .font(Typo.display(30)).foregroundStyle(Theme.ink)
+                .typo(.title).foregroundStyle(Theme.ink)
             if r.visits > 0 { Label("\(r.visits) visits back on your map", systemImage: "fork.knife") }
             if r.wants > 0 { Label("\(r.wants) on your hit list", systemImage: "bookmark.fill") }
             if r.lists > 0 { Label("\(r.lists) lists added", systemImage: "list.bullet") }
@@ -344,8 +344,8 @@ struct BackupRestoreView: View {
     }
 
     private var notABackup: some View {
-        VStack(spacing: 10) {
-            Text("That isn't a Chili backup.").font(Typo.display(26)).foregroundStyle(Theme.ink)
+        VStack(spacing: 12) {
+            Text("That isn't a Chili backup.").typo(.section).foregroundStyle(Theme.ink)
             Text("Pick a .chili file made from Settings, Your data, Back up to a file.").font(Typo.body).foregroundStyle(Ember.ink2)
                 .multilineTextAlignment(.center)
         }

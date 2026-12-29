@@ -90,7 +90,7 @@ struct LovedOnChiliRow: View {
         } label: {
             HStack(spacing: 12) {
                 IconTile(icon: "heart.fill", side: 32, glyph: 15)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Tell them they're loved on Chili").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text("\(loved.obsessed) people called it Obsessed. Send the venue their sticker.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

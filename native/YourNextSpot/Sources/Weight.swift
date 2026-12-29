@@ -75,7 +75,7 @@ struct HeavyPressStyle: ButtonStyle {
 struct PlaceholderLines: View {
     var lines = 3
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(0..<lines, id: \.self) { i in
                 Capsule().fill(Ember.wash)
                     .frame(maxWidth: i == lines - 1 ? 180 : .infinity)

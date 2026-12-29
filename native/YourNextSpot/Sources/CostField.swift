@@ -81,10 +81,10 @@ struct CostField: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button { choosing = true } label: {
-                HStack(spacing: 5) {
-                    Text(Currency.symbol(code)).scaledFont(20, .bold, design: .rounded, cap: 1.35)
+                HStack(spacing: 4) {
+                    Text(Currency.symbol(code)).scaledFont(17, .semibold, cap: 1.35)
                     Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
                     Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
@@ -99,9 +99,9 @@ struct CostField: View {
                 .accessibilityIdentifier("cost")
                 .keyboardType(.decimalPad)
                 .focused($focused)
-                .scaledFont(26, .semibold, design: .rounded)
+                .typo(.section)
                 .monospacedDigit()
-                .padding(.horizontal, 14).frame(minHeight: 52)
+                .padding(.horizontal, 16).frame(minHeight: 52)
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 .onChange(of: amount) { _, new in
                     let clean = Self.clean(new)
@@ -196,7 +196,7 @@ struct CurrencyPicker: View {
         } label: {
             HStack(spacing: 12) {
                 Text(Currency.symbol(c)).scaledFont(17, .bold, design: .rounded, cap: 1.35).frame(minWidth: 44, alignment: .leading)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(Currency.name(c)).foregroundStyle(Theme.ink)
                     Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }

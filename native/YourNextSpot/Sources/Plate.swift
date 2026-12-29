@@ -76,7 +76,7 @@ struct QuietButtonStyle: ButtonStyle {
             .scaledFont(17, .semibold, cap: 1.6)
             .foregroundStyle(Ember.ink)
             .lineLimit(2).minimumScaleFactor(0.8)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height)
             .quiet(Capsule())
             .contentShape(Capsule())
@@ -128,7 +128,7 @@ struct VerdictButtons: View {
 
     private func face(_ r: Rating, tall: Bool) -> some View {
         let on = picked == r
-        let layout = tall ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 8))
+        let layout = tall ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
             Image(systemName: on ? r.symbol : r.symbol.replacingOccurrences(of: ".fill", with: ""))
                 .scaledFont(22, on ? .semibold : .regular, cap: 1.35)
@@ -172,8 +172,8 @@ struct QuestionCard<Lead: View, Answer: View>: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(title). \(subtitle)")
             .accessibilityAddTraits(.isButton)
-            VStack(alignment: .leading, spacing: 13) { answer }
-                .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 16)
+            VStack(alignment: .leading, spacing: 12) { answer }
+                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 16)
         }
         .questionPlate(behind: behind)
     }
@@ -193,14 +193,14 @@ struct PlaceHero<Lead: View>: View {
             .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.28), .init(color: .black.opacity(0.55), location: 0.7),
                                             .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom))
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 5) {
-                    lead.padding(.bottom, 5)
-                    Text(title).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 4) {
+                    lead.padding(.bottom, 4)
+                    Text(title).typo(.title).foregroundStyle(.white)
                         .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
                     Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(.white.opacity(0.84))
                         .lineLimit(2).multilineTextAlignment(.leading)
                 }
-                .padding(.horizontal, 20).padding(.bottom, 17)
+                .padding(.horizontal, 20).padding(.bottom, 16)
             }
             .frame(height: height)
             .clipped()
@@ -227,7 +227,7 @@ struct QuestionLine: View {
             .opacity(hidden ? 0 : 1)
             .disabled(hidden)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 8)
     }
 }
 
@@ -241,7 +241,7 @@ extension View {
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.1)), lineWidth: 1).allowsHitTesting(false))
             .background {
                 ZStack(alignment: .bottom) {
-                    if backs > 1 { PlateFill(shape: shape, depth: 2).frame(height: 90).padding(.horizontal, 26).offset(y: 20) }
+                    if backs > 1 { PlateFill(shape: shape, depth: 2).frame(height: 90).padding(.horizontal, 24).offset(y: 20) }
                     if backs > 0 { PlateFill(shape: shape, depth: 1).frame(height: 90).padding(.horizontal, 12).offset(y: 10) }
                     PlateFill(shape: shape)
                 }

@@ -32,7 +32,12 @@ Numbers in a column are tabular and right-aligned in a fixed column.
 - Light and shine belong to the Chili card only.
 - The one other gradient: a spot with no photo wears its kind's colour, lit from the top right, all inside one hue (`KindLight`).
 - Text is `ink` or `ink2`. `ink3` is for shapes, never for words (2.6:1 on cream).
-- Verdicts ripen like a chili: ash, pale straw, honey, hot red, deep red. None of them is green: green reads as good.
+- Two families of colour, and they share honey and red:
+  - Kind: red restaurant, honey café, green bar. On map pins, chips and a spot with no photo.
+  - Verdict: ash, pale straw, honey, hot red, deep red, ripening like a chili. None of them is green: green reads as good.
+- So a verdict's colour never appears alone: its symbol or its word is always right beside it. No bare dots, no bare bars.
+- Symbols and words on straw and honey are dark ink (`rating.on`), never white.
+- The heading face is Bricolage throughout. It is named in one file, `Shared/BrandFace.swift`; no screen names a font.
 
 ## Pictures for a spot, in order
 

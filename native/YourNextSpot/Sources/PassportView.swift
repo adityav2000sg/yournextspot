@@ -63,7 +63,7 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
-                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 36)
+                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 32)
                         if WrappedData.season && recapReady {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(32)
                         } else if WrappedData.teaser {
@@ -95,7 +95,7 @@ struct PassportView: View {
                         }
                     }
                 }
-                .padding(.bottom, 40)
+                .padding(.bottom, 48)
                 // No red aura behind the top: it read as a stray dot and stopped in a hard line under the status bar (gone from Friends too).
                 .animation(Weight.settle, value: filter)
                 .readableColumn()
@@ -140,14 +140,14 @@ struct PassportView: View {
 
     /// No title over a card: a filter pill on the left, share and profile on the right.
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Menu {
                 Picker("Show", selection: $filter) {
                     Text("Everything").tag(Experience?.none)
                     ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
                 }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Text(filter?.name ?? String(localized: "Everything"))
                     Image(systemName: "chevron.down").scaledFont(11, .bold, cap: 1.35)
                 }
@@ -177,7 +177,7 @@ struct PassportView: View {
     @MainActor private func renderShare() {
         guard let a = ArchetypeStore.shared.current else { shareImage = nil; return }
         let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
-        let view = MetalCard(a: a, name: first, number: [session.memberNumberText, String(localized: "\(store.spotCount) spots")].compactMap { $0 }.joined(separator: " · ")).frame(width: 340).padding(30).background(Ember.char)
+        let view = MetalCard(a: a, name: first, number: [session.memberNumberText, String(localized: "\(store.spotCount) spots")].compactMap { $0 }.joined(separator: " · ")).frame(width: 340).padding(32).background(Ember.char)
             .environment(\.colorScheme, .dark)
         let r = ImageRenderer(content: view)
         r.scale = 3
@@ -193,9 +193,9 @@ struct Block<Content: View>: View {
     var ink: Color = Theme.ink
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) { content }
+        VStack(alignment: .leading, spacing: 16) { content }
             .foregroundStyle(ink)
-            .padding(22)
+            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 // A card-coloured block is a plate; any other colour keeps its fill.
@@ -445,328 +445,6 @@ struct PassportData {
 
 // MARK: - Blocks
 
-struct HeroBlock: View {
-    let accent: Color
-    let filter: Experience?
-    let d: PassportData
-    var body: some View {
-        ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) { card }
-            .buttonStyle(.pressable)
-            .accessibilityHint("Shows every spot")
-    }
-
-    private var card: some View {
-        Block(fill: accent, ink: .white) {
-            HStack {
-                Kicker(text: filter == nil ? "Everything so far" : "Your \(filter!.name.lowercased()) so far")
-                Spacer()
-                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.7)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                CountUp(value: d.spots, font: Typo.display(104))
-                Text("spots").font(Typo.display(30))
-            }
-            .padding(.vertical, -10)
-            HStack(spacing: 22) {
-                HeroFact(value: "\(d.visits)", label: "visits")
-                HeroFact(value: "\(d.cities.count)", label: "cities")
-                HeroFact(value: "\(d.areas)", label: "new areas")
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-    }
-}
-
-struct HeroFact: View {
-    let value: String, label: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(Typo.display(26))
-            Text(label).font(.subheadline).opacity(0.8)
-        }
-    }
-}
-
-struct CriticBlock: View {
-    let d: PassportData
-    let accent: Color
-    var filter: Experience? = nil
-    @State private var grown = false
-    var body: some View {
-        ZoomLink(value: Route.verdicts(filter)) { card }
-            .buttonStyle(.pressable)
-            .accessibilityHint("Opens your verdicts")
-    }
-
-    private var card: some View {
-        let top = d.topRating
-        let maxC = max(1, d.critic.max() ?? 1)
-        return Block(fill: Theme.peach) {
-            HStack {
-                Kicker(text: "Critic type")
-                Spacer()
-                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.6)
-            }
-            Text("You're \("aeiou".contains(top.word.lowercased().prefix(1)) ? "an" : "a") \u{201C}\(top.word.lowercased())\u{201D} kind of person").font(Typo.display(28))
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .bottom, spacing: 8) {
-                ForEach(Rating.allCases) { r in
-                    let c = d.critic[r.rawValue - 1]
-                    VStack(spacing: 6) {
-                        Text("\(c)").scaledFont(15, .semibold).monospacedDigit()
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(r == top ? r.color : r.color.opacity(0.3))
-                            .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 96 + 8 : 8)
-                            .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
-                        Text(r.short).font(.system(.footnote, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(r.word)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            Text(d.criticLine).font(.subheadline).opacity(0.75)
-        }
-        .onAppear { grown = true }
-    }
-}
-
-struct CraveBlock: View {
-    let d: PassportData
-    let accent: Color
-    var filter: Experience? = nil
-    @State private var open: Experience?
-
-    private func label(_ e: Experience) -> String { e == .restaurant ? "Food" : e == .coffee ? "Café" : "Drinks" }
-    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? "Food you order" : e == .coffee ? "Your café orders" : "Your drinks" }
-
-    var body: some View {
-        let groups = d.orders.filter { filter == nil || $0.kind == filter }
-        Block(fill: Theme.card) {
-            Kicker(text: "What you order")
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(groups, id: \.kind) { g in
-                    Button { open = g.kind } label: { group(g.kind, g.dishes) }
-                        .buttonStyle(.pressable)
-                        .accessibilityHint("Shows everything in \(label(g.kind).lowercased())")
-                }
-            }
-        }
-        .sheet(item: $open) { e in
-            AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? [])
-        }
-    }
-
-    private func group(_ e: Experience, _ dishes: [Dish]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: e.icon).scaledFont(12, .bold, cap: 1.35).foregroundStyle(e.textColor)
-                    .frame(width: 26, height: 26).background(e.color.opacity(0.14), in: Circle())
-                Text(label(e)).font(Typo.headline).foregroundStyle(Theme.ink)
-                Spacer()
-                Text(dishes.count == 1 ? "1 thing" : "\(dishes.count) things").font(Typo.secondary).foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
-            }
-            ForEach(Array(dishes.prefix(3).enumerated()), id: \.element.id) { i, x in
-                HStack(alignment: .firstTextBaseline) {
-                    Text(x.name).font(Typo.display(i == 0 ? 24 : 19)).foregroundStyle(i == 0 ? accent : Theme.ink)
-                        .lineLimit(1).truncationMode(.tail)
-                    Spacer(minLength: 8)
-                    Text("\(x.count)×").font(Typo.secondary.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.ink).fixedSize()
-                }
-                if !x.topPlace.isEmpty {
-                    Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(Typo.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).padding(.top, -6)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-}
-
-struct HungerBlock: View {
-    let d: PassportData
-    let accent: Color
-    @State private var grown = false
-    /// Days run from Monday in the data; show them from the week's first day where you live.
-    private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
-    private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
-    var body: some View {
-        let peak = d.days.indices.max { d.days[$0] < d.days[$1] } ?? 5
-        let maxD = max(1, d.days.max() ?? 1)
-        Block(fill: Color(uiColor: UIColor(hex: 0x1E1A16)), ink: .white) {
-            Kicker(text: d.hungerTitle)
-            Text(d.hungerMoment).font(Typo.display(34))
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(Array(order.enumerated()), id: \.element) { n, i in
-                    VStack(spacing: 6) {
-                        Capsule().fill(i == peak ? accent : .white.opacity(0.18))
-                            .frame(width: 22, height: grown ? CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8 : 8)
-                            .animation(Weight.settle.delay(Double(n) * 0.05), value: grown)
-                        Text(label(i)).font(.footnote).opacity(0.7)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .onAppear { grown = true }
-    }
-}
-
-struct CitiesBlock: View {
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var session: Session
-    let d: PassportData
-    var filter: Experience? = nil
-    let accent: Color
-    var body: some View {
-        Block(fill: Theme.card) {
-            Kicker(text: d.citiesTitle)
-            ForEach(d.cities, id: \.id) { row in
-                let c = store.cities.first { $0.id == row.id } ?? .anywhere
-                ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: row.id))) {
-                let share = min(1, Double(row.spots) / Double(max(row.index, 1)))
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(24))
-                        Spacer()
-                        if row.index > 0 {
-                            Text(share, format: .percent.precision(.fractionLength(share < 0.01 ? 2 : 1)))
-                                .font(Typo.display(24)).foregroundStyle(accent)
-                        }
-                    }
-                    Text(cityLine(row, c))
-                        .scaledFont(15).opacity(0.6)
-                    if row.index > 0 {
-                        GeometryReader { g in
-                            Capsule().fill(Theme.ink.opacity(0.08))
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(accent).frame(width: max(8, g.size.width * min(1, share)))
-                                }
-                        }
-                        .frame(height: 8)
-                    }
-                }
-                .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .task { await store.loadIndex(for: c) }
-            }
-            ZoomLink(value: Route.coverage) {
-                Label("By country, and by kind", systemImage: "chart.pie.fill").font(Typo.headline).foregroundStyle(accent)
-                    .frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func cityLine(_ row: (id: String, spots: Int, index: Int), _ c: City) -> String {
-        let n = row.spots == 1 ? "1 spot" : "\(row.spots) spots"
-        if row.index > 0 {
-            if row.spots >= row.index { return "\(n). You've done the lot. Respect." }
-            if Double(row.spots) / Double(row.index) > 0.95 { return "\(row.spots) of \(row.index.formatted()) spots. Nearly the whole city." }
-            return "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush."
-        }
-        if !session.signedIn { return "\(n) so far. Sign in and we'll count the rest of \(c.name)." }
-        if store.indexUnavailable.contains(c.id) { return "\(n) so far." }
-        return "\(n) so far. Counting the rest of \(c.name)…"
-    }
-}
-
-struct StampsBlock: View {
-    @EnvironmentObject var store: Store
-    let filter: Experience?
-    @State private var showAll = false
-    var body: some View {
-        let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
-        Block(fill: Theme.peach.opacity(0.55)) {
-            HStack(alignment: .firstTextBaseline) {
-                Kicker(text: filter == .coffee ? "Cafés you've tried, by area" : filter == .bar ? "Areas you've drunk in" : "Areas you've eaten in")
-                Spacer()
-                Text("\(stamps.count)").font(Typo.display(24))
-            }
-            // A tidy two-column grid that always fits the card: the newest six, then a count of the rest.
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                ForEach(stamps.prefix(6)) { st in
-                    ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: st.area, areaCity: st.city))) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Circle().fill(st.experience.color).frame(width: 8, height: 8)
-                        Text(st.area).font(Typo.headline).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
-                        // City and month on their own lines so neither gets cut off in a half-width cell.
-                        if let city = store.cities.first(where: { $0.id == st.city })?.name, !city.isEmpty {
-                            Text(city).font(Typo.caption).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        Text(st.date).font(Typo.caption).opacity(0.7).lineLimit(1)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                    .foregroundStyle(Theme.ink)
-                    }
-                    .buttonStyle(.pressable)
-                }
-            }
-            if stamps.count > 6 {
-                Button { showAll = true } label: {
-                    HStack(spacing: 6) { Text("All \(stamps.count) areas"); Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35) }
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
-                }
-                .buttonStyle(.pressable)
-            }
-        }
-        .sheet(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }
-    }
-}
-
-struct BestsBlock: View {
-    let d: PassportData
-    var body: some View {
-        Block(fill: Theme.card) {
-            Kicker(text: "Personal bests")
-            VStack(spacing: 0) {
-                ForEach(Array(d.bests.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Hairline().padding(.vertical, 10) }
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(r.0).font(.body).opacity(0.75)
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(r.1).font(Typo.display(20))
-                            Text(r.2).font(Typo.caption).opacity(0.6)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct CrewBlock: View {
-    @EnvironmentObject var store: Store
-    let d: PassportData
-    let accent: Color
-    var body: some View {
-        Block(fill: accent, ink: .white) {
-            Kicker(text: d.crewTitle)
-            HStack(spacing: 14) {
-                Group {
-                    if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 44) }
-                    else if let f = d.crewFriend { Avatar(friend: f, size: 56) }
-                    else {
-                        Text("A").font(.system(.title2, weight: .semibold)).foregroundStyle(accent)
-                            .frame(width: 56, height: 56).background(.white, in: Circle())
-                            .environment(\.colorScheme, .light) // the accent's light shade reads on white
-                    }
-                }
-                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(d.crewName).font(Typo.display(34))
-                    Text(d.crewDetail).font(.subheadline).opacity(0.85)
-                }
-            }
-            Text(d.crewFoot).font(.subheadline).opacity(0.85)
-        }
-    }
-}
-
 /// Nothing logged yet (or nothing in this category): a peek at the pages you'll unlock.
 struct EmptyPassport: View {
     let filter: Experience?
@@ -778,28 +456,28 @@ struct EmptyPassport: View {
         switch filter { case .restaurant: restaurant; case .coffee: coffee; case .bar: bar; case nil: any }
     }
     var body: some View {
-        VStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 14) {
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
                 Poster(kicker: line(String(localized: "Your Passport"), String(localized: "Your restaurants"), String(localized: "Your cafés"), String(localized: "Your bars")),
-                       line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."), size: 40)
+                       line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."))
                 Text(line(String(localized: "Every spot you log unlocks a page. Here's what's waiting."), String(localized: "Every restaurant you log unlocks a page. Here's what's waiting."), String(localized: "Every café you log unlocks a page. Here's what's waiting."), String(localized: "Every bar you log unlocks a page. Here's what's waiting.")))
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 6)
+                EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 8)
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, 12)
 
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
-                Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
+            LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
+                Text("You're a \u{201C}would go back\u{201D} kind of person").typo(.section)
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
             
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"), unlock: String(localized: "Unlocks after 3")) {
-                Text("Friday dinner").font(Typo.display(30))
+            LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"), unlock: String(localized: "Unlocks after 3")) {
+                Text("Friday dinner").typo(.title)
                 FakeBars(count: 7, color: accent, height: 60)
             }
             
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: filter == .coffee ? String(localized: "How much of each city you've sipped") : filter == .bar ? String(localized: "How much of each city you've drunk") : String(localized: "How much of each city you've eaten"), unlock: firstUnlock) {
-                Text("Your city  0.4%").font(Typo.display(24))
+            LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "How much of each city you've sipped") : filter == .bar ? String(localized: "How much of each city you've drunk") : String(localized: "How much of each city you've eaten"), unlock: firstUnlock) {
+                Text("Your city  0.4%").typo(.section)
                 Capsule().fill(Theme.ink.opacity(0.08)).frame(height: 8)
                     .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 60, height: 8) }
             }
@@ -818,14 +496,14 @@ struct LockedBlock<Content: View>: View {
     var body: some View {
         Block(fill: fill, ink: ink) {
             Kicker(text: title)
-            VStack(alignment: .leading, spacing: 14) { content }
+            VStack(alignment: .leading, spacing: 16) { content }
                 .blur(radius: 5)
                 .opacity(0.55)
                 .overlay {
                     Label(unlock, systemImage: "lock.fill")
                         .scaledFont(15, .semibold)
                         .foregroundStyle(ink)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .padding(.horizontal, 16).padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
         }
@@ -843,15 +521,13 @@ struct FakeBars: View {
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(0..<count, id: \.self) { i in
                 let a = 0.25 + 0.6 * abs(sin(Double(i) * 1.7 + 0.4))
-                let b = 0.25 + 0.6 * abs(cos(Double(i) * 1.3 + 0.9))
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(i == count / 2 ? color : color.opacity(0.35))
-                    .frame(height: height * (phase ? a : b))
+                    .frame(height: height * a)
                     .frame(maxWidth: .infinity)
             }
         }
         .frame(height: height, alignment: .bottom)
-        .onAppear { if still { return }; withAnimation(.easeInOut(duration: 1.8).repeatForever()) { phase = true } }
     }
 }
 
@@ -941,12 +617,12 @@ struct AllDishesView: View {
                 }
                 ForEach(shown) { d in
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(d.name).font(Typo.headline)
                             Text(d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primaryText)
+                        Text("\(d.count)×").typo(.group).foregroundStyle(Theme.primaryText)
                     }
                     .listRowBackground(emberRow)
                 }
@@ -973,7 +649,7 @@ struct AllAreasSheet: View {
                 NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter, area: st.area, areaCity: st.city))) {
                     HStack(spacing: 12) {
                         Circle().fill(st.experience.color).frame(width: 8, height: 8)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(st.area).font(Typo.headline)
                             Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary)
                         }

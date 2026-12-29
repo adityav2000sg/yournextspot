@@ -101,7 +101,7 @@ struct RankCompare: View {
     @State private var duel = RankDuel(count: 0)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             if let table {
                 if let rank { settled(rank, table) } else if !duel.settled { question(table) }
             }
@@ -127,7 +127,7 @@ struct RankCompare: View {
         let e = place.experience
         let line = (t.list.isEmpty ? e.yourFirst : e.ofYours(t.list.count + 1)).inCountry(t.country)
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: "#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
+            Text(verbatim: "#\(rank + 1)").typo(.large).foregroundStyle(Theme.primaryText)
             Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -142,7 +142,7 @@ struct RankCompare: View {
         let i = duel.rival { cuisine != nil && t.list[t.pool[$0]].realCuisine == cuisine }
         let rival = t.list[t.pool[i]]
         VStack(alignment: .leading, spacing: 4) {
-            Text("Which one wins?").font(Typo.display(24)).foregroundStyle(Theme.ink)
+            Text("Which one wins?").typo(.section).foregroundStyle(Theme.ink)
             Text(t.verdict.word.inCountry(t.country)).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .accessibilityElement(children: .combine)
@@ -183,8 +183,8 @@ struct RankContender: View {
                 PlaceThumb(place: place, size: CGSize(width: 340, height: 280), corner: 18, hero: true)
                     .frame(maxWidth: .infinity).frame(height: 132)
                     .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(Typo.display(18)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(place.name).typo(.group).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1) }
                 }

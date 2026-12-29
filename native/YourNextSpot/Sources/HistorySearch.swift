@@ -85,9 +85,9 @@ struct HistoryHitRow: View {
     var body: some View {
         let v = hit.visit
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 VisitPhoto(visit: v, corner: 12).frame(width: 56, height: 56).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
                     Text([v.date, loc(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
@@ -97,8 +97,8 @@ struct HistoryHitRow: View {
                 VisitFaces(visit: v, size: 22, ring: Theme.ground)
                 RatingMark(rating: v.rating, size: 16)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            Hairline().padding(.leading, 84)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            Hairline().padding(.leading, 16)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

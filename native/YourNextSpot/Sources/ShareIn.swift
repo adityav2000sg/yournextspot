@@ -275,7 +275,7 @@ struct ShareInSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(SpotFinder.shown(model.source)).font(.subheadline.weight(.semibold)).foregroundStyle(Ember.kicker)
                     Spacer()
@@ -297,14 +297,14 @@ struct ShareInSheet: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .reading:
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Finding the spot…").font(Typo.display(28)).foregroundStyle(Ember.ink)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Finding the spot…").typo(.title).foregroundStyle(Ember.ink)
                 captionLine
                 ProgressView().tint(Ember.ink)
             }
         case .found(let items):
             VStack(alignment: .leading, spacing: 16) {
-                Text(items.count == 1 ? "Is this the one?" : "Which one is it?").font(Typo.display(28)).foregroundStyle(Ember.ink)
+                Text(items.count == 1 ? "Is this the one?" : "Which one is it?").typo(.title).foregroundStyle(Ember.ink)
                 captionLine
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.offset) { i, item in
@@ -324,8 +324,8 @@ struct ShareInSheet: View {
                 if searching { searchField }
             }
         case .nothing:
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Couldn't spot a place in that.").font(Typo.display(28)).foregroundStyle(Ember.ink)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Couldn't spot a place in that.").typo(.title).foregroundStyle(Ember.ink)
                 captionLine
                 Text("Type the name and we'll look it up.").font(.body).foregroundStyle(Ember.ink2)
                 searchField
@@ -340,7 +340,7 @@ struct ShareInSheet: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             TextField("Restaurant, café or bar", text: $typed)
                 .focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .padding(.horizontal, 16).frame(minHeight: 48)
@@ -354,8 +354,8 @@ struct ShareInSheet: View {
     private func matchRow(_ item: MKMapItem, on: Bool, tap: @escaping () -> Void) -> some View {
         let p = Place(item: item)
         return Button(action: tap) {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text([loc(p.experience.single), (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)

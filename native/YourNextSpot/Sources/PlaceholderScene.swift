@@ -174,7 +174,7 @@ struct KindScenesPreview: View {
                     HStack(spacing: 12) {
                         PlaceholderScene(kind: k).frame(width: 56, height: 56)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(k == .restaurant ? "Kiln" : k == .coffee ? "Nylon Coffee" : "Jigger & Pony").font(Typo.headline).foregroundStyle(Theme.ink)
                             Text(k.single).font(Typo.secondary).foregroundStyle(.secondary)
                         }
@@ -182,7 +182,7 @@ struct KindScenesPreview: View {
                     }
                 }
             }
-            .padding(16).padding(.top, 40)
+            .padding(16).padding(.top, 48)
         }
         .background(Theme.ground.ignoresSafeArea())
     }

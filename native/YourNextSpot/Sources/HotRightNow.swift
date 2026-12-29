@@ -84,15 +84,15 @@ struct HotRightNowShelf: View {
     private func row(_ s: HotRightNow.Spot) -> some View {
         let p = s.place.place
         return ZoomLink(value: Route.place(p)) {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 16) {
                 PlaceThumb(place: p, size: CGSize(width: 160, height: 160), corner: 14).frame(width: 64, height: 64)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         .multilineTextAlignment(.leading)
                     Text([loc(p.realCuisine ?? p.experience.single), (p.areaName ?? p.area)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(width: 12, height: 12)
                             .foregroundStyle(Ember.ember).accessibilityHidden(true)
                         Text(line(s)).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(2)

@@ -130,10 +130,10 @@ struct VenueTableCard: View {
             HStack(spacing: 10) {
                 Image("Logo").resizable().scaledToFill().frame(width: 40, height: 40)
                     .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                Text("chili").font(Typo.display(28))
+                Text("chili").font(Typo.fixedDisplay(28))
             }
             Text("Rated on Chili").font(.system(size: 15, weight: .semibold)).opacity(0.8)
-            Text(place.name).font(Typo.display(34)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
+            Text(place.name).font(Typo.fixedDisplay(34)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
             if let rating {
                 HStack(spacing: 8) {
                     RatingMark(rating: rating, size: 20)

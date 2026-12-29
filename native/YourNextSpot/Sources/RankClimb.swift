@@ -38,7 +38,7 @@ struct RankClimb: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(place.experience.rankingTitle.inCountry(country)).font(.system(.subheadline, weight: .semibold)).opacity(0.8)
                 Spacer()
@@ -46,13 +46,13 @@ struct RankClimb: View {
                     .font(.system(.subheadline, weight: .semibold)).monospacedDigit()
                     .contentTransition(.numericText())
             }
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 ForEach(Array(order.enumerated()), id: \.element) { i, id in
                     if let p = byID[id] { rung(p, number: lo + i + 1, isNew: id == place.id) }
                 }
             }
         }
-        .padding(14)
+        .padding(16)
         .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
         .onAppear { setUp() }
@@ -65,7 +65,7 @@ struct RankClimb: View {
     private func rung(_ p: Place, number: Int, isNew: Bool) -> some View {
         HStack(spacing: 12) {
             Text("\(number)")
-                .font(.custom("BricolageDisplay-SemiBold", fixedSize: 22)).monospacedDigit()
+                .typo(.group).monospacedDigit()
                 .frame(width: 30, alignment: .leading)
                 .opacity(isNew ? 1 : 0.55)
                 .contentTransition(.numericText(value: Double(number)))
@@ -75,13 +75,13 @@ struct RankClimb: View {
             Spacer(minLength: 0)
             if isNew {
                 Text(landed ? String(localized: "New") : String(localized: "Climbing"))
-                    .font(.system(.caption, weight: .bold))
+                    .font(.system(.footnote, weight: .bold))
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.white, in: Capsule())
-                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
+                    .foregroundStyle(Theme.inkOnLight)
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .background {
             if isNew {
                 RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(.white.opacity(0.22))

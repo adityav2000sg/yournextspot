@@ -202,8 +202,8 @@ struct SparkCanvas: View {
                 ctx.draw(s.warm > 0.6 || i == 0 ? hot : dot, in: CGRect(x: p.x - px / 2, y: p.y - px / 2, width: px, height: px))
             }
         } symbols: {
-            Self.glow(core: Ember.c(0xFFC09A), Ember.ember).tag(0)
-            Self.glow(core: Ember.c(0xFFF1E2), Ember.c(0xFF8A4A)).tag(1)
+            Self.glow(core: Ember.c(0xFFC09A), Ember.ember).tag(0)   // design-ok: a spark in the film
+            Self.glow(core: Ember.c(0xFFF1E2), Ember.c(0xFF8A4A)).tag(1)   // design-ok: a spark in the film
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -258,7 +258,7 @@ struct FirstOpenFilm: View {
                     }
                     Image("ChiliMark").renderingMode(.template).resizable().scaledToFit()
                         .frame(width: side, height: side)
-                        .foregroundStyle(Ember.hotNight)
+                        .foregroundStyle(Ember.cream)
                         .shadow(color: Ember.glow.opacity(still ? 0 : 0.6 * (1 - settled)), radius: 26)
                         .position(x: box.midX, y: box.midY)
                         .opacity(landed)

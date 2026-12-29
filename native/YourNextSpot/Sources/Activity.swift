@@ -109,7 +109,7 @@ struct ActivityButton: View {
                 .overlay(alignment: .topTrailing) {
                     if n > 0 {
                         Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18)
                             .background(Ember.ember, in: Capsule())
                             .offset(x: 4, y: -4)
                             .transition(.opacity)
@@ -139,7 +139,7 @@ struct ActivityView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let items, !items.isEmpty {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                        if i > 0 { EmberHairline(inset: 58) }
+                        if i > 0 { EmberHairline() }
                         row(a).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
                     }
                 } else if items != nil {
@@ -152,7 +152,7 @@ struct ActivityView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
@@ -170,14 +170,14 @@ struct ActivityView: View {
 
     private func row(_ a: ActivityItem) -> some View {
         Button { open(a) } label: {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 16) {
                 Avatar(friend: a.by, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     words(a).font(.system(.body)).foregroundStyle(Ember.ink)
                     if let t = a.text, !t.isEmpty {
                         Text(t).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
-                    Text(FriendListRow.ago(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                    Text(FriendListRow.ago(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -267,7 +267,7 @@ struct FriendFeedView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, v in
-                    if i > 0 { EmberHairline(inset: 70) }
+                    if i > 0 { EmberHairline() }
                     HStack(spacing: 0) {
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v, showName: true) }
                             .buttonStyle(.row)
@@ -275,17 +275,17 @@ struct FriendFeedView: View {
                     }
                 }
                 if failed {
-                    LoadFailedRow { await more() }.padding(.horizontal, 14).padding(.top, 12)
+                    LoadFailedRow { await more() }.padding(.horizontal, 16).padding(.top, 12)
                 } else if !done {
                     // Comes into view at the end of the list, and brings the next page in. A new page makes a new one.
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                         .id(cursor ?? "first")
                         .onAppear { Task { await more() } }
                 } else if rows.isEmpty {
-                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(14)
+                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(16)
                 }
             }
-            .padding(.horizontal, 6).padding(.bottom, 40)
+            .padding(.horizontal, 8).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)

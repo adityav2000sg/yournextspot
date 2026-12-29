@@ -10,9 +10,9 @@ struct EmberRowLabel<Trailing: View>: View {
     var subtitle: String? = nil
     @ViewBuilder var trailing: () -> Trailing
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             IconTile(icon: icon)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
@@ -69,14 +69,14 @@ struct EmberSection<Content: View>: View {
     var footer: String? = nil
     @ViewBuilder var content: () -> Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader)
             EmberRowGroup(content: content)
-                .padding(.horizontal, 14).padding(.vertical, 2)
+                .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
-            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
+            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2).padding(.horizontal, 4) }
         }
     }
 }
@@ -98,7 +98,7 @@ struct LoadFailedRow: View {
                 if trying { ProgressView().tint(Ember.ink3) }
                 else { Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
             }
-            .padding(.horizontal, 14).padding(.vertical, 2)
+            .padding(.horizontal, 16).padding(.vertical, 4)
             .plate(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)

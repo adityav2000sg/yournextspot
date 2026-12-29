@@ -13,15 +13,15 @@ struct EatingTypeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Poster(kicker: String(localized: "Your habits"), line: String(localized: "How you go out"), size: 34)
+            VStack(alignment: .leading, spacing: 20) {
+                Poster(kicker: String(localized: "Your habits"), line: String(localized: "How you go out"))
                 mix
                 when
                 goesFor
                 company
                 friendsTypes
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
             .readableColumn()
             .opacity(shown ? 1 : 0)
         }
@@ -47,11 +47,11 @@ struct EatingTypeView: View {
             let byMonth = months.map { m in Experience.allCases.map { e in visits.filter { cal.isDate($0.visitDate, equalTo: m, toGranularity: .month) && $0.place.experience == e }.count } }
             let top = max(1, byMonth.map { $0.reduce(0, +) }.max() ?? 1)
             section(String(localized: "Your mix")) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 8) {
                         ForEach(counts, id: \.0) { e, n in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(n)").font(Typo.display(26)).foregroundStyle(e.textColor)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(n)").typo(.section).foregroundStyle(e.textColor)
                                 Text(e.name).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 Text("\(Int((Double(n) / Double(total) * 100).rounded()))%").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink)
                             }
@@ -59,10 +59,10 @@ struct EatingTypeView: View {
                         }
                     }
                     if byMonth.joined().contains(where: { $0 > 0 }) {
-                        HStack(alignment: .bottom, spacing: 10) {
+                        HStack(alignment: .bottom, spacing: 12) {
                             ForEach(months.indices, id: \.self) { i in
                                 VStack(spacing: 4) {
-                                    VStack(spacing: 2) {
+                                    VStack(spacing: 4) {
                                         ForEach(Array(Experience.allCases.enumerated().reversed()), id: \.offset) { j, e in
                                             if byMonth[i][j] > 0 {
                                                 RoundedRectangle(cornerRadius: 3, style: .continuous).fill(e.color)
@@ -117,7 +117,7 @@ struct EatingTypeView: View {
             let peakDay = days.indices.max { days[$0] < days[$1] } ?? 0
             let dayNames = cal.weekdaySymbols.indices.map { cal.weekdaySymbols[($0 + 1) % 7] }
             section(String(localized: "When you go")) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     strip(Self.slots, bySlot, peak: peakSlot)
                     strip(cal.veryShortWeekdaySymbols.indices.map { cal.shortWeekdaySymbols[($0 + 1) % 7] }, days, peak: peakDay)
                     Text("Most often: \(Self.slots[peakSlot].lowercased()) on \(dayNames[peakDay])s.")
@@ -129,14 +129,14 @@ struct EatingTypeView: View {
 
     private func strip(_ labels: [String], _ counts: [Int], peak: Int) -> some View {
         let top = max(1, counts.max() ?? 1)
-        return HStack(spacing: 6) {
+        return HStack(spacing: 8) {
             ForEach(labels.indices, id: \.self) { i in
                 let tile = heat(counts[i] == 0 ? nil : Double(counts[i]) / Double(top))
                 VStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(tile.fill)
                         .frame(height: 34)
-                        .overlay(Text("\(counts[i])").font(.system(.caption, weight: .semibold)).monospacedDigit().foregroundStyle(tile.ink))
+                        .overlay(Text("\(counts[i])").font(.system(.footnote, weight: .semibold)).monospacedDigit().foregroundStyle(tile.ink))
                     Text(labels[i]).font(.system(.caption2, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity)
@@ -159,7 +159,7 @@ struct EatingTypeView: View {
         func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         let lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
         let onWhite = 1.05 / (lum + 0.05), onInk = (lum + 0.05) / 0.061   // ink is #1E1A16
-        return (Color(red: rgb[0], green: rgb[1], blue: rgb[2]), onWhite >= onInk ? .white : Color(red: 0x1E / 255, green: 0x1A / 255, blue: 0x16 / 255))
+        return (Color(red: rgb[0], green: rgb[1], blue: rgb[2]), onWhite >= onInk ? .white : Theme.inkOnLight)   // design-ok: a step on the heat map's scale
     }
 
     // MARK: What you go for
@@ -175,7 +175,7 @@ struct EatingTypeView: View {
         let cities = tally(visits.map(\.place.cityName)).prefix(5)
         if !cuisines.isEmpty || !areas.isEmpty || !cities.isEmpty {
             section(String(localized: "What you go for")) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     if !cuisines.isEmpty { ranked(String(localized: "Cuisines"), cuisines.map { (loc($0.0), $0.1) }) }
                     if !areas.isEmpty { ranked(String(localized: "Areas"), Array(areas)) }
                     if cities.count > 1 { ranked(String(localized: "Cities"), Array(cities)) }
@@ -185,12 +185,12 @@ struct EatingTypeView: View {
     }
 
     private func ranked(_ title: String, _ rows: [(String, Int)]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
-            FlowLayout(spacing: 6) {
+            FlowLayout(spacing: 8) {
                 ForEach(rows, id: \.0) { name, n in
                     Text("\(name) · \(n)").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(Ember.ink.opacity(0.07), in: Capsule())
                 }
             }
@@ -247,7 +247,7 @@ struct EatingTypeView: View {
                         ZoomLink(value: Route.friend(pair.0)) {
                             HStack(spacing: 12) {
                                 Avatar(friend: pair.0, size: 36)
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(pair.0.name).font(Typo.headline).foregroundStyle(Ember.ink)
                                     Text(loc(pair.1.name)).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 }
@@ -265,9 +265,9 @@ struct EatingTypeView: View {
 
     /// Ember: a hairline and a display line, then the content straight on the page. No title over a box.
     private func section<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Hairline()
-            Text(title).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+            Text(title).typo(.section).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader)
             c().frame(maxWidth: .infinity, alignment: .leading)
         }

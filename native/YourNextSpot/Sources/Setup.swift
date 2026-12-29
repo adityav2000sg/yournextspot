@@ -12,16 +12,16 @@ struct PhoneFindCard: View {
     @State private var verifying = false
     var body: some View {
         if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
                 IconTile(icon: "person.crop.circle.badge.checkmark", side: 44, glyph: 20)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Let friends find you").font(Typo.headline)
                     Text("Friends who have your number can add you in one tap. We never keep the number itself.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Button("Add my number") { verifying = true }
                             .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
+                            .padding(.horizontal, 16).padding(.vertical, 8).emberFill(Capsule())
                         Button("Not now") {
                             // A saved setting changes outside the animation, so the card used to blink out.
                             withAnimation(Weight.settle) { leaving = true } completion: { hidden = true }
@@ -106,7 +106,7 @@ struct SetupSection: View {
         Button(action: tap) {
             HStack(spacing: 12) {
                 IconTile(icon: icon, side: 32, glyph: 15)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }

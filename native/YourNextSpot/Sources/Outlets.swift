@@ -40,9 +40,9 @@ struct OtherOutlets: View {
                 Text("Also at").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                 ForEach(others) { o in
                     ZoomLink(value: Route.place(o)) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Image(systemName: "mappin.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(place.experience.textColor)
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(o.area.ifEmpty(o.name)).font(Typo.headline).foregroundStyle(Theme.ink)
                                 let n = store.visits(at: o).count
                                 Text(n == 0 ? "On your list" : n == 1 ? "You've been once" : "You've been \(n)×").font(Typo.caption).foregroundStyle(Ember.ink2)

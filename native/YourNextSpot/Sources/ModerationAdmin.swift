@@ -35,16 +35,16 @@ struct ModerationAdminView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 24) {
                 if let reports {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: "Reports", count: reports.isEmpty ? nil : "\(reports.count)")
-                        if reports.isEmpty { Text("Nothing to look at.").font(Typo.body).foregroundStyle(Ember.ink2).padding(.top, 6) }
+                        if reports.isEmpty { Text("Nothing to look at.").font(Typo.body).foregroundStyle(Ember.ink2).padding(.top, 8) }
                         ForEach(reports) { row($0); Hairline() }
                     }
                 } else if let failure {
                     LoadFailedRow(title: "Couldn't load the reports.", subtitle: failure) { await load() }
-                } else { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+                } else { ProgressView().frame(maxWidth: .infinity).padding(.top, 48) }
                 if drillKnown {
                     VStack(alignment: .leading, spacing: 8) {
                         EmberTitle(title: "Backup check")
@@ -89,7 +89,7 @@ struct ModerationAdminView: View {
     }
 
     private func row(_ r: ModerationReport) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text([r.kind.capitalized, r.reportedUser?.name].compactMap { $0 }.joined(separator: " by ")).font(Typo.headline).foregroundStyle(Ember.ink)
                 if let t = r.commentText, !t.isEmpty { Text("\u{201C}\(t)\u{201D}").font(Typo.body).foregroundStyle(Ember.ink) }
@@ -109,7 +109,7 @@ struct ModerationAdminView: View {
             }
             .disabled(working != nil)
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
     }
 
     private func act(_ r: ModerationReport, _ method: String, _ path: String, clearing user: String? = nil, keep: Bool = false) {

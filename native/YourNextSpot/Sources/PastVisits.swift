@@ -219,10 +219,10 @@ struct PastVisitsSheet: View {
         let rows = past.open
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Been out with friends before?")
-                            .font(Typo.display(30)).tracking(-0.6).foregroundStyle(Ember.ink)
+                            .typo(.title).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                         Text("These look like times you were together. Link them and they show up for both of you.")
@@ -258,7 +258,7 @@ struct PastVisitsSheet: View {
             VStack(spacing: 0) {
                 ForEach(0..<3, id: \.self) { i in
                     if i > 0 { Hairline() }
-                    PlaceholderRow(height: 84).padding(.horizontal, 14)
+                    PlaceholderRow(height: 84).padding(.horizontal, 16)
                 }
             }
             .emberSurface(shape)
@@ -269,7 +269,7 @@ struct PastVisitsSheet: View {
                 .font(Typo.body).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 84)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .emberSurface(shape)
                 .transition(.opacity)
         } else {
@@ -307,7 +307,7 @@ struct PastVisitsSheet: View {
                     .disabled(!past.loaded)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
         }
         .background(Theme.ground)
     }
@@ -347,9 +347,9 @@ private struct PastVisitRow: View {
                         .font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
                     Text([date, why].compactMap { $0 }.joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2)
-                    FlowLayout(spacing: 10) {
+                    FlowLayout(spacing: 12) {
                         ForEach(suggestion.friends) { p in
-                            HStack(spacing: 6) {
+                            HStack(spacing: 8) {
                                 Avatar(friend: p.friend, size: 24)
                                 Text(p.first).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
                             }
@@ -359,10 +359,10 @@ private struct PastVisitRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 Button(action: onLink) {
                     Text("Link").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                        .padding(.horizontal, 18).frame(minHeight: 36)
+                        .padding(.horizontal, 16).frame(minHeight: 36)
                         .background(Ember.ink.opacity(0.07), in: Capsule())
                         .contentShape(Capsule())
                 }
@@ -378,7 +378,7 @@ private struct PastVisitRow: View {
             }
             .frame(maxWidth: stacked ? .infinity : nil, alignment: .trailing)
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .accessibilityElement(children: .contain)
     }
 
@@ -406,7 +406,7 @@ struct PastVisitsRow: View {
         Button { past.presented = true } label: {
             EmberRowLabel(icon: "link", title: String(localized: "Link past visits with friends"),
                           subtitle: n == 1 ? String(localized: "One time you were out together") : String(localized: "\(n) times you were out together"))
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.pressable)
@@ -425,7 +425,7 @@ struct PastVisitLine: View {
                 past.link(s)
                 Store.shared.banner = String(localized: "Linked with \(s.firsts). They'll see it too.")
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     HStack(spacing: -8) {
                         ForEach(s.friends.prefix(3)) { p in
                             Avatar(friend: p.friend, size: 28)
@@ -436,11 +436,11 @@ struct PastVisitLine: View {
                     Text(line(s)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
                     Image(systemName: "link").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.link)
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
+                .padding(.horizontal, 12).padding(.vertical, 12)
                 .frame(minHeight: 48)
                 .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))

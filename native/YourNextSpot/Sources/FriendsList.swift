@@ -39,7 +39,7 @@ struct AllFriendsView: View {
                     }
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
             .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reporting)
         }
@@ -95,9 +95,9 @@ struct FriendListRow: View {
         let s = row.summary
         let line: String = row.friend.muted == true ? String(localized: "Muted") : !s.sharing ? String(localized: "Keeps their visits private")
             : row.last.map { [$0.place.name, $0.withYou == true ? String(localized: "with you") : nil, Self.ago($0.visitDate)].compactMap { $0 }.joined(separator: " · ") } ?? String(localized: "Nothing logged yet")
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Avatar(friend: row.friend, size: 38)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(row.friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
             }
@@ -176,7 +176,7 @@ struct AddFriendsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 28) {
+                VStack(spacing: 24) {
                     if search.isEmpty { UsernameCard() }
                     PeopleSearch(query: $search)
                     // Out of the way while you're searching.
@@ -249,26 +249,26 @@ struct RequestRow: View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
                 Avatar(friend: friend, size: 48)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                     // On one line with a dot between when it fits, else a line each: never a dot left hanging.
                     ViewThatFits(in: .horizontal) {
                         Text(Self.line(friend)).lineLimit(1)
-                        VStack(alignment: .leading, spacing: 1) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
+                        VStack(alignment: .leading, spacing: 4) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
                     }
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 YesNoButton(yes: false, label: String(localized: "Not now, \(friend.name)")) { withAnimation(Weight.fade) { store.dropRequest(friend) } }
                     .accessibilityHint("Hides the request. They aren't told.")
                 YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { accept() }
             }
             .disabled(working)
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
         .transition(.opacity)
     }
 
@@ -294,7 +294,7 @@ struct RequestsCard: View {
         let n = store.incoming.count
         VStack(alignment: .leading, spacing: 4) {
             if n > 0 {
-                EmberTitle(title: String(localized: "\(n) people want to be friends")).padding(.bottom, 2)
+                EmberTitle(title: String(localized: "\(n) people want to be friends")).padding(.bottom, 4)
                 ForEach(Array(store.incoming.prefix(2).enumerated()), id: \.element.id) { i, f in
                     if i > 0 { Hairline() }
                     RequestRow(friend: f, onAccepted: onAccepted)
@@ -331,7 +331,7 @@ struct FriendAlertsRow: View {
         Group {
             if status == .notDetermined || status == .denied {
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("Friend alerts are off").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         Text("Hear when someone asks or says yes.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
@@ -375,7 +375,7 @@ struct RequestsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     EmberTitle(title: String(localized: "Want to be friends"), count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
                     if store.incoming.isEmpty {
-                        Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 6)
+                        Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8)
                     }
                     ForEach(Array(store.incoming.enumerated()), id: \.element.id) { i, f in
                         if i > 0 { Hairline() }
@@ -389,7 +389,7 @@ struct RequestsView: View {
                             if i > 0 { Hairline() }
                             HStack(spacing: 12) {
                                 Avatar(friend: f, size: 44)
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                                     Text("Waiting for a yes").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
@@ -407,7 +407,7 @@ struct RequestsView: View {
                     EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus") { adding = true }
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)

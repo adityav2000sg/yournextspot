@@ -51,8 +51,8 @@ struct HomeView: View {
             }
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
                         ZoomLink(value: Route.list(Store.hitListKey)) {
                             // This city first, then everywhere else.
                             let hit = store.progress(Store.hitListKey)
@@ -128,7 +128,7 @@ struct HomeView: View {
                         // A newer Chili on the App Store, or what's new in this one.
                         AppNewsCards().padding(.horizontal, Theme.margin)
                         // A friend tagged you before you'd logged anything: it waits here too, above the invitation to start.
-                        OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(28)
+                        OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(24)
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
                         NextUpCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, listsAsked: true).padding(.horizontal, Theme.margin)
                         listsShelf
@@ -143,10 +143,10 @@ struct HomeView: View {
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)
 
                     HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
-                        .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
+                        .padding(.horizontal, 12).staggerIn(1).gapAbove(20)
 
                     // "27 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
-                    if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(28) }
+                    if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(24) }
 
                     // Spots near you that friends have logged and you haven't: one tap on a verdict.
                     BeenThereCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -154,7 +154,7 @@ struct HomeView: View {
                     // One thing at a time after the first open (your list, a friend, what you don't eat); once those are
                     // answered or waved away, a new account's first restaurant, café and bar.
                     NextOrFirstThree(onImport: { showImport = true }, onSignIn: { showProfile = true }, onSearch: { e in searchFilter = e; showSearch = true })
-                        .padding(.horizontal, Theme.margin).gapAbove(28)
+                        .padding(.horizontal, Theme.margin).gapAbove(24)
 
                     // Where you've been lately, as photos, then every visit as a strip of days.
                     if !store.visits.isEmpty {
@@ -170,7 +170,7 @@ struct HomeView: View {
                             .buttonStyle(.plain)
                             .padding(.horizontal, Theme.margin)
                             LatelyCarousel()
-                            if !store.justStarted { VisitStrip().padding(.horizontal, Theme.margin).padding(.top, 14) }
+                            if !store.justStarted { VisitStrip().padding(.horizontal, Theme.margin).padding(.top, 16) }
                         }
                         .gapAbove(Self.section)
                     }
@@ -260,44 +260,6 @@ struct HomeView: View {
     }
 }
 
-struct MiniMap: View {
-    let city: City
-    let visits: [Visit]
-    let wants: [Place]
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
-                ForEach(visits) { v in
-                    Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
-                        .annotationTitles(.hidden)
-                }
-                ForEach(wants) { p in
-                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
-                        .annotationTitles(.hidden)
-                }
-            }
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-            .allowsHitTesting(false)
-            .id(city.id)
-
-            HStack(spacing: 14) {
-                ForEach(Experience.allCases) { e in
-                    HStack(spacing: 5) {
-                        Circle().fill(e.color).frame(width: 9, height: 9)
-                        Text(e.name).font(Typo.caption)
-                    }
-                }
-                Spacer()
-                Image(systemName: "arrow.up.left.and.arrow.down.right").scaledFont(13, .semibold, cap: 1.35)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(.regularMaterial)
-        }
-        .frame(height: 300)
-        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-    }
-}
-
 /// A map marker: the category icon in a solid colour disc with a white rim. Hollow = on your hit list.
 struct Pin: View {
     let experience: Experience
@@ -309,29 +271,6 @@ struct Pin: View {
             .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
             .overlay(Circle().strokeBorder(hollow ? experience.color : .white.opacity(0.9), lineWidth: 1.25))
             .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
-    }
-}
-
-struct MonthLine: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        let cal = Calendar.current
-        let month = store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
-        // Places you'd been to before this month, in one pass (not a scan of every visit for each place).
-        let monthStart = cal.dateInterval(of: .month, for: .now)?.start ?? .now
-        let before = Set(store.visits.lazy.filter { $0.visitDate < monthStart }.map(\.place.id))
-        let firsts = Set(month.map(\.place.id)).subtracting(before)
-        let stamps = store.stamps.filter { cal.isDate($0.earned, equalTo: .now, toGranularity: .month) }.count
-        VStack(alignment: .leading, spacing: 8) {
-            Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(Ember.ink2)
-            HStack(spacing: 0) {
-                MonthStat(value: month.count, label: countWord(month.count, String(localized: "\(month.count) visits")))
-                MonthStat(value: firsts.count, label: countWord(firsts.count, String(localized: "\(firsts.count) first-timers")))
-                MonthStat(value: stamps, label: countWord(stamps, String(localized: "\(stamps) new areas")))
-            }
-        }
-        .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -395,57 +334,20 @@ extension Experience {
     }
 }
 
-struct MonthStat: View {
-    let value: Int, label: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            CountUp(value: value, font: Typo.stat)
-            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct UpNextCard: View {
-    let place: Place
-    var body: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "bookmark.fill").scaledFont(13, .semibold, cap: 1.35)
-                    Text("Top of your hit list").font(Typo.caption)
-                }
-                .foregroundStyle(Theme.primaryText)
-                Text(place.name).font(Typo.title)
-                Text(place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(18)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            place.experience.glyph(color: Ember.ink)
-                .frame(width: 17, height: 17)
-                .frame(width: 34, height: 34).quiet(Circle())
-                .padding(16)
-        }
-    }
-}
-
 /// First launch: nothing logged, nothing saved. A map waiting for its first pins.
 struct HomeEmpty: View {
     var onSearch: (Experience?) -> Void
     var onImport: () -> Void = {}
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             EmptyMapHero().frame(height: 220).staggerIn(0)
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your map's looking hungry.").font(Typo.display(32)).fixedSize(horizontal: false, vertical: true)
+                Text("Your map's looking hungry.").typo(.title).fixedSize(horizontal: false, vertical: true)
                 Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
                     .font(Typo.body).foregroundStyle(Ember.ink2)
             }
             .staggerIn(1)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 QuickStart(experience: .restaurant, title: String(localized: "Last meal"), sub: String(localized: "Restaurants")) { onSearch(.restaurant) }
                 QuickStart(experience: .coffee, title: String(localized: "Last café"), sub: String(localized: "Cafés")) { onSearch(.coffee) }
                 QuickStart(experience: .bar, title: String(localized: "Last drink"), sub: String(localized: "Bars")) { onSearch(.bar) }
@@ -460,7 +362,7 @@ struct HomeEmpty: View {
             .tint(Theme.primaryText)
             .staggerIn(4)
         }
-        .padding(18)
+        .padding(16)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
     }
 }
@@ -476,7 +378,7 @@ struct QuickStart: View {
             VStack(alignment: .leading, spacing: 0) {
                 experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
                     .frame(width: 38, height: 38).quiet(Circle())
-                Spacer(minLength: 14)
+                Spacer(minLength: 16)
                 // One fixed size for all three so their baselines line up (no per-tile shrinking).
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
                     .lineLimit(1).fixedSize()
@@ -484,7 +386,7 @@ struct QuickStart: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .frame(minHeight: 118)
-            .padding(.vertical, 14).padding(.horizontal, 11)
+            .padding(.vertical, 16).padding(.horizontal, 12)
             .quiet(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
@@ -562,7 +464,7 @@ struct GlobeHero: View {
             }
             try? await Task.sleep(for: .seconds(3.2))
             withAnimation(Weight.settle) { landed = true }
-            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
+            withAnimation(.easeOut(duration: 1.8)) { pulse = true }
             // Then one gentle turn around you, and it settles.
             var heading = 28.0
             for _ in 0..<9 where !Task.isCancelled {
@@ -576,48 +478,6 @@ struct GlobeHero: View {
     }
 }
 
-struct VisitCard: View {
-    let visit: Visit
-    var body: some View {
-        HStack(spacing: 14) {
-            VisitPhoto(visit: visit)
-                .frame(width: 76, height: 76)
-                .overlay(alignment: .bottomTrailing) {
-                    if visit.photos > 1 {
-                        Text("\(visit.photos)").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(.black.opacity(0.35), in: Capsule()).padding(5)
-                    }
-                }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(visit.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
-                Text([visit.date, loc(visit.moment), visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                ScoreBadge(rating: visit.rating)
-                if let v = visit.vibes.first {
-                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                        .accessibilityLabel("Vibe: \(loc(v))")
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-    }
-}
-
-struct WantCard: View {
-    let place: Place
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
-            Text(place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
-            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-        }
-        // Every card the same size, top-aligned, whatever the name or area.
-        .frame(width: 150, alignment: .topLeading)
-    }
-}
-
 /// Full-screen map with experience filters. Its own Ember header (back, title, kind pills), so nothing the system
 /// does to a navigation bar over a map can hide it.
 struct FullMapView: View {
@@ -628,8 +488,6 @@ struct FullMapView: View {
     @State private var selected: Place?
     /// Held a pin: its verdicts are up at the foot of the map.
     @State private var rating: Place?
-    /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
-    @State private var fresh: Set<String> = []
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
     @State private var framed = false
@@ -657,7 +515,7 @@ struct FullMapView: View {
                 fitButton
                     .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
                     .padding(.leading, 12)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
             }
         }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
@@ -666,11 +524,6 @@ struct FullMapView: View {
             guard !framed else { return }
             framed = true
             position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
-            let seen = MapPins.seen
-            let all = Set(store.visits.map(\.place.id))
-            // The very first time it's all new, so nothing pulses; pins just drop in.
-            fresh = seen.isEmpty ? [] : all.subtracting(seen)
-            MapPins.seen = seen.union(all)
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom) {
@@ -701,11 +554,11 @@ struct FullMapView: View {
 
     /// Back, the title, and the kind pills on the Ember ground, always there.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ZStack {
                 Text(store.cities.count > 1 ? String(localized: "Your spots") : store.city.name)
-                    .font(Typo.display(20)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(1)
-                    .padding(.horizontal, 60)
+                    .typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
+                    .padding(.horizontal, 48)
                 HStack {
                     Button { taps += 1; dismiss() } label: {
                         Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
@@ -724,7 +577,7 @@ struct FullMapView: View {
                     .accessibilityLabel("Find a spot")
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: String(localized: "All"), selected: filter == nil) }
@@ -735,7 +588,7 @@ struct FullMapView: View {
                     }
                 }
                 .buttonStyle(.pressable)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
             }
             .scrollClipDisabled()
         }
@@ -749,7 +602,7 @@ struct FullMapView: View {
         Map(position: $position, selection: $tapped) {
             ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                    DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {
+                    DropPin(delay: min(Double(i) * 0.025, 0.6)) {
                         Pin(experience: p.experience)
                             .scaleEffect(selected?.id == p.id ? 1.5 : 1)
                     }
@@ -785,14 +638,14 @@ struct FullMapView: View {
                 position = .region(MKCoordinateRegion(center: w.centre, span: .init(latitudeDelta: w.span, longitudeDelta: w.span)))
             }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: "globe.europe.africa.fill").scaledFont(12, .bold, cap: 1.35)
                 Text("Everywhere").font(.system(.subheadline, weight: .semibold))
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 12).frame(minHeight: 32)
             .glass(Capsule(), shadow: false)
-            .padding(.vertical, 6).contentShape(Rectangle())
+            .padding(.vertical, 8).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Fit every city")
@@ -813,11 +666,11 @@ struct FullMapView: View {
           ZoomLink(value: Route.place(p)) {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     if let last {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             RatingMark(rating: last.rating, size: 15)
                             Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(Ember.ink2)
                         }

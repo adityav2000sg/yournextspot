@@ -127,7 +127,7 @@ struct EmberBestDishes: View {
             }
             if dishes.count > Self.shown {
                 NavigationLink { AllBestDishesView(dishes: dishes) } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Text("See all \(dishes.count)")
                         EmberChevron()
                     }
@@ -149,18 +149,18 @@ struct BestDishRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             if let rank {
-                Text("\(rank)").font(Typo.display(rank < 10 ? 26 : 22)).tracking(-0.6).monospacedDigit()
-                    .foregroundStyle(rank <= 3 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3))
+                Text("\(rank)").typo(.section).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(rank <= 3 ? Ember.ember : Ember.ink2)
                     .frame(width: 36, alignment: .leading)
                     .accessibilityLabel("Number \(rank)")
             }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if dish.starred {
                         Image(systemName: "star.fill").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")
                     }
-                    Text(dish.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                    Text(dish.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 }
                 Text(dish.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
             }
@@ -184,7 +184,7 @@ struct AllBestDishesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Poster(kicker: String(localized: "\(dishes.count) dishes, best first"), line: String(localized: "What you'd order again"), size: 32)
+                Poster(kicker: String(localized: "\(dishes.count) dishes, best first"), line: String(localized: "What you'd order again"))
                     .padding(.bottom, 16)
                 ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
@@ -194,7 +194,7 @@ struct AllBestDishesView: View {
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .padding(.bottom, 130)   // clear of the tab bar
+            .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
         }
         .background(Theme.ground)
         .navigationTitle("Your best dishes")
@@ -211,7 +211,7 @@ struct BestDishPlacesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(dish.name).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                Text(dish.name).typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text(dish.times == 1 ? String(localized: "Had once") : String(localized: "Had \(dish.times) times") + ", " + String(localized: "at \(dish.spots.count) places"))
@@ -225,7 +225,7 @@ struct BestDishPlacesView: View {
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .padding(.bottom, 40)
+            .padding(.bottom, 48)
         }
         .background(Theme.ground)
         .navigationTitle(dish.name)
@@ -240,9 +240,9 @@ struct BestDishPlacesView: View {
             PlaceThumb(place: s.place, size: CGSize(width: 112, height: 112), corner: 14)
                 .frame(width: 56, height: 56)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")

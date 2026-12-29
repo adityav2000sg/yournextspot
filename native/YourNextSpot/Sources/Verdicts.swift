@@ -23,8 +23,8 @@ struct VerdictsView: View {
         let counts = Rating.allCases.map { r in vs.filter { $0.rating == r }.count }
         ScrollView {
             // Ember: one poster line, then each part straight on the page with a hairline between. No boxes.
-            VStack(alignment: .leading, spacing: 22) {
-                Poster(kicker: String(localized: "Your verdicts"), line: critic(vs), size: 34)
+            VStack(alignment: .leading, spacing: 20) {
+                Poster(kicker: String(localized: "Your verdicts"), line: critic(vs))
                 if kinds.count > 1 { pills }
                 chartCard(vs, counts)
                 spots(vs)
@@ -32,7 +32,7 @@ struct VerdictsView: View {
                 trend(vs)
                 firstVisits(vs)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
             .readableColumn()
             .opacity(shown ? 1 : 0)
         }
@@ -69,24 +69,24 @@ struct VerdictsView: View {
 
     private func chartCard(_ vs: [Visit], _ counts: [Int]) -> some View {
         let total = max(1, vs.count)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             // The callout: what's under your finger, or the overall line when nothing is.
             Group {
                 if let r = focus {
                     let c = counts[r.rawValue - 1]
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(r.word).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(c)").font(Typo.display(56)).tracking(-1.8).contentTransition(.numericText()).foregroundStyle(r.color)
+                            Text("\(c)").typo(.hero).contentTransition(.numericText()).foregroundStyle(r.pale ? Ember.ink : r.color)
                             Text(countWord(c, String(localized: "\(c) visits"))).font(Typo.headline)
                             Text(Double(c) / Double(total), format: .percent.precision(.fractionLength(0))).font(Typo.headline).foregroundStyle(Ember.ink2)
                         }
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("All verdicts").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(vs.count)").font(Typo.display(56)).tracking(-1.8).contentTransition(.numericText()).foregroundStyle(Ember.hot)
+                            Text("\(vs.count)").typo(.hero).contentTransition(.numericText()).foregroundStyle(Ember.ember)
                             Text(countWord(vs.count, String(localized: "\(vs.count) visits"))).font(Typo.headline)
                         }
                     }
@@ -163,7 +163,7 @@ struct VerdictsView: View {
                             ZoomLink(value: Route.place(s.place)) {
                                 HStack(spacing: 12) {
                                     PlaceThumb(place: s.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
-                                    VStack(alignment: .leading, spacing: 3) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                                         Text([loc(s.place.experience.single), (s.place.areaName ?? s.place.area).ifEmpty(s.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                                             .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
@@ -173,10 +173,10 @@ struct VerdictsView: View {
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                                 }
-                                .padding(.vertical, 10).contentShape(Rectangle())
+                                .padding(.vertical, 12).contentShape(Rectangle())
                             }
                             .buttonStyle(.pressable)
-                            if i < list.count - 1 { Hairline().padding(.leading, 64) }
+                            if i < list.count - 1 { Hairline().padding(.leading, 16) }
                         }
                     }
 
@@ -202,7 +202,7 @@ struct VerdictsView: View {
             Text("By kind").kicker()
             ForEach(rows, id: \.0) { e, c, _ in
                 let total = max(1, c.reduce(0, +))
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(e.name).font(Typo.secondary.weight(.semibold))
                         Spacer()
@@ -210,7 +210,7 @@ struct VerdictsView: View {
                     }
                     GeometryReader { g in
                         let gaps = CGFloat(max(0, c.filter { $0 > 0 }.count - 1)) * 2
-                        HStack(spacing: 2) {
+                        HStack(spacing: 4) {
                             ForEach(Rating.allCases) { r in
                                 let n = c[r.rawValue - 1]
                                 if n > 0 { Rectangle().fill(r.color).frame(width: max(3, (g.size.width - gaps) * CGFloat(n) / CGFloat(total))) }
@@ -219,6 +219,19 @@ struct VerdictsView: View {
                     }
                     .frame(height: 12)
                     .clipShape(Capsule())
+                    // A verdict's colour never stands alone: its mark and count sit under the bar.
+                    HStack(spacing: 16) {
+                        ForEach(Rating.allCases) { r in
+                            let n = c[r.rawValue - 1]
+                            if n > 0 {
+                                HStack(spacing: 4) {
+                                    RatingMark(rating: r, size: 16)
+                                    Text("\(n)").font(Typo.caption.monospacedDigit()).foregroundStyle(Ember.ink2)
+                                }
+                                .accessibilityElement(children: .ignore).accessibilityLabel("\(r.word), \(n)")
+                            }
+                        }
+                    }
                 }
             }
             if let generous, let harsh, generous.0 != harsh.0 {
@@ -241,7 +254,7 @@ struct VerdictsView: View {
             return (m, Double(inM.map(\.rating.rawValue).reduce(0, +)) / Double(inM.count))
         }
         if points.count >= 2 {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Your average, month by month").kicker()
                 Chart(points, id: \.0) { p in
                     LineMark(x: .value("Month", p.0, unit: .month), y: .value("Average", p.1))
@@ -275,10 +288,10 @@ struct VerdictsView: View {
         if firsts.count >= 3 {
             let hits = firsts.filter { $0.rating == .goBack || $0.rating == .obsessed }.count
             let share = Double(hits) / Double(firsts.count)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("First impressions").kicker()
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(share, format: .percent.precision(.fractionLength(0))).font(Typo.display(48)).tracking(-1.4).foregroundStyle(Ember.hot)
+                    Text(share, format: .percent.precision(.fractionLength(0))).typo(.hero).foregroundStyle(Ember.ember)
                     Text("of first visits were a Go back or Obsessed").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }

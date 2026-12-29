@@ -108,7 +108,7 @@ struct UsernamePage: View {
                     }
                     .disabled(checking || !Username.valid(name))
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         if let problem { Text(problem).foregroundStyle(Color.red) }
                         if let mine = session.user?.username {
                             Text("You're @\(mine) for now. Keep it or change it, then it's yours for good.").fontWeight(.semibold)
@@ -156,20 +156,20 @@ private struct UsernameConfirm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(verbatim: "@" + name).font(Typo.display(38)).tracking(-1).hotText()
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(verbatim: "@" + name).typo(.large).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.5)
                     Text("@\(name) is yours for good. You can't change it later.")
                         .font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 }
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     EmberButton(title: saving ? String(localized: "Saving…") : String(localized: "Confirm")) { confirm() }
                     Button { dismiss() } label: { Text("Go back").frame(maxWidth: .infinity) }
                         .buttonStyle(.glass(height: 50))
                 }
                 .disabled(saving)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 36).padding(.bottom, 24)
+            .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -209,15 +209,15 @@ struct UsernameCard: View {
         // Stays while its sheet is open, so saving a username doesn't pull the sheet away mid-close.
         Group {
             if session.signedIn, let u = session.user, wanted || picking, !AppConfig.demo, !resting, !leaving {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(u.username.map { String(localized: "Keep @\($0)?") } ?? String(localized: "Set your username"))
-                            .font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                            .typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         Text(u.username == nil ? "It's how friends find you on Chili. You only pick once, so get yours before someone else does."
                                                : "Your username isn't final yet. Keep it or change it, then it's yours for good.")
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         EmberButton(title: u.username == nil ? String(localized: "Pick yours") : String(localized: "Keep or change"), icon: "at", height: 44, wide: false) { picking = true }
                         Button("Not now") {
                             // A saved setting changes outside the animation, so it's written once the card has gone.
@@ -250,8 +250,8 @@ struct PeopleSearch: View {
     private var long: Bool { Username.clean(q).count >= 2 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
                 TextField("Search name or username", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
@@ -264,7 +264,7 @@ struct PeopleSearch: View {
                     .accessibilityLabel("Clear")
                 }
             }
-            .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2)
+            .padding(.leading, 16).padding(.trailing, query.isEmpty ? 16 : 4)
             .frame(minHeight: 48)
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             if !query.isEmpty { results }

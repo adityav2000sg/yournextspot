@@ -225,7 +225,7 @@ struct MySpotsView: View {
     var body: some View {
         let visits = matching()
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 searchField
                 if kinds.count > 1 { pills }
                 verdictBar
@@ -240,7 +240,7 @@ struct MySpotsView: View {
                     header(summary(list.count))
                     if let cut {
                         Text(Self.bestFor(cut.word))
-                            .font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink)
+                            .typo(.title).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                             .transition(.opacity)
@@ -250,13 +250,13 @@ struct MySpotsView: View {
                     else if group == .none { spotList(list) }
                     else {
                         ForEach(sections(list), id: \.title) { s in
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(s.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(s.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
                                     Spacer(minLength: 8)
                                     Text("\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
-                                .padding(.top, 6)
+                                .padding(.top, 8)
                                 spotList(s.rows)
                             }
                         }
@@ -389,7 +389,7 @@ struct MySpotsView: View {
 
     /// Search, as a glass capsule like Home's.
     private var searchField: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 .accessibilityHidden(true)
             TextField("", text: $query, prompt: Text(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}").foregroundStyle(Ember.ink2))
@@ -420,7 +420,7 @@ struct MySpotsView: View {
             Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 .contentTransition(.numericText())
         }
-        .padding(.top, 2)
+        .padding(.top, 4)
     }
 
     /// Every verdict, on screen with its count: tap to show only those, tap more to add them.
@@ -435,8 +435,8 @@ struct MySpotsView: View {
                     taps += 1
                     withAnimation(Weight.fade) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
                 } label: {
-                    VStack(spacing: 6) {
-                        HStack(spacing: 6) {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
                             RatingMark(rating: r, size: 18)
                             Text(verbatim: "\(n)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
                                 .foregroundStyle(on ? Ember.selectedText : Ember.ink)
@@ -444,7 +444,7 @@ struct MySpotsView: View {
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
-                        Text(r.short).scaledFont(12.5, on ? .semibold : .regular, cap: 1.2).foregroundStyle(on ? Ember.ink : Ember.ink2)
+                        Text(r.short).scaledFont(13, on ? .semibold : .regular, cap: 1.2).foregroundStyle(on ? Ember.ink : Ember.ink2)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .opacity(n == 0 && !on ? 0.5 : 1)
@@ -494,7 +494,7 @@ struct MySpotsView: View {
     private var pills: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { pillButtons(inset: 14) }.fixedSize()
-            HStack(spacing: 6) { pillButtons(inset: 11) }.fixedSize()
+            HStack(spacing: 8) { pillButtons(inset: 11) }.fixedSize()
             FlowLayout(spacing: 8) { pillButtons(inset: 14) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -561,12 +561,12 @@ struct MySpotsView: View {
             HStack(spacing: 8) {
                 ForEach(filter.chips) { c in
                     Button { taps += 1; withAnimation(Weight.fade) { filter.remove(c.id) } } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             Text(c.label)
                             Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                         }
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .padding(.horizontal, 14).frame(minHeight: 34)
+                        .padding(.horizontal, 16).frame(minHeight: 34)
                         .glass(Capsule(), shadow: false)
                         .contentShape(Capsule())
                     }
@@ -575,7 +575,7 @@ struct MySpotsView: View {
                 }
                 Button("Clear all") { taps += 1; withAnimation(Weight.fade) { filter = SpotFilter() } }
                     .buttonStyle(.textLink)
-                    .padding(.horizontal, 6).frame(minHeight: 34)
+                    .padding(.horizontal, 8).frame(minHeight: 34)
             }
             .padding(.horizontal, Theme.margin)
         }
@@ -613,7 +613,7 @@ struct MySpotsView: View {
                         .addToList { saving = r.place },
                     ])
                 }
-                if i < rows.count - 1 { EmberHairline(inset: (numbered ? gutter + 14 : 0) + 56 + 16 + (selecting ? 42 : 0)) }
+                if i < rows.count - 1 { EmberHairline() }
             }
         }
     }
@@ -627,11 +627,11 @@ struct MySpotsView: View {
             ForEach(all) { day in
                 if !day.title.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(day.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                        Text(day.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
                         Spacer(minLength: 8)
                         if day.visits.count > 1 { Text("\(day.visits.count) visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                     }
-                    .padding(.top, day.id == all.first?.id ? 0 : 18).padding(.bottom, 2)
+                    .padding(.top, day.id == all.first?.id ? 0 : 16).padding(.bottom, 4)
                 }
                 ForEach(Array(day.visits.enumerated()), id: \.element.id) { i, v in
                     if selecting {
@@ -645,7 +645,7 @@ struct MySpotsView: View {
                             .delete { withAnimation(Weight.settle) { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } },
                         ])
                     }
-                    if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16 + (selecting ? 42 : 0)) }
+                    if i < day.visits.count - 1 { EmberHairline() }
                 }
             }
         }
@@ -657,21 +657,21 @@ struct MySpotsView: View {
             VisitPhoto(visit: v).frame(width: 64, height: 64)
                 .overlay(alignment: .bottomTrailing) {
                     if v.photos > 1 {
-                        Text("\(v.photos)").font(.system(.caption, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
+                        Text("\(v.photos)").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.black.opacity(0.4), in: Capsule()).padding(4)
                     }
                 }
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(v.place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                     VisitFaces(visit: v, size: 24, ring: Theme.ground)
                 }
                 Text([dated ? v.date : "", loc(v.moment), v.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     RatingMark(rating: v.rating, size: 15)
                     Text(([v.rating.word] + v.vibes.prefix(2).map { loc($0) }).joined(separator: " · "))
                         .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
@@ -686,13 +686,13 @@ struct MySpotsView: View {
     }
 
     private func row(_ r: Row, number: Int?, gutter: CGFloat) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             if let number {
                 Group {
                     if number == 1 {
-                        Text("1").font(Typo.display(40)).tracking(-1.2).hotText()
+                        Text("1").typo(.title).foregroundStyle(Ember.ember)
                     } else {
-                        Text("\(number)").font(Typo.display(number >= 100 ? 30 : 40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3))
+                        Text("\(number)").typo(.title).foregroundStyle(Ember.ink.opacity(0.3))
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -702,11 +702,11 @@ struct MySpotsView: View {
             HStack(spacing: 16) {
                 PlaceThumb(place: r.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(r.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(r.place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text([loc(r.place.realCuisine ?? r.place.experience.single), r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         RatingMark(rating: r.rating, size: 15)
                         Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
                             .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(2)

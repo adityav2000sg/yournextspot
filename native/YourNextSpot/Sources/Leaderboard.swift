@@ -180,14 +180,14 @@ struct FriendsLeaderboard: View {
         let rows = board.sorted(by: metric)
         // Settings answers first, so the caption goes the moment you flip the switch.
         let youShow = session.user?.leaderboards ?? board.youShow
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 16) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center) {
                     EmberTitle(title: p.title)
                     Spacer(minLength: 8)
                     periodSwitch
                 }
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     EmberTitle(title: p.title)
                     periodSwitch
                 }
@@ -200,7 +200,7 @@ struct FriendsLeaderboard: View {
             .id("\(periodRaw)-\(metricRaw)")
             .transition(.opacity)
             .opacity(loading ? 0.45 : 1)
-            Text(metric.explain(p)).font(.system(.footnote)).foregroundStyle(Ember.ink3)
+            Text(metric.explain(p)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             if !youShow {
                 Text("Friends don't see you on this. Turn it on in Settings, Privacy.")
@@ -226,7 +226,7 @@ struct FriendsLeaderboard: View {
                 Text(m.label).font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(metric == m ? Ember.selectedText : Ember.ink)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: 40)
                     .background {
                         if metric == m { Capsule().fill(Ember.selectedFill) } else { Capsule().fill(Ember.ink.opacity(0.06)) }
@@ -261,12 +261,12 @@ struct FriendsLeaderboard: View {
                 .foregroundStyle(Ember.ink).lineLimit(1).fixedSize()
             EmberChevron()
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .frame(minHeight: 56)
         .background {
             if r.me {
                 RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Ember.wash)
-                    .padding(.horizontal, -10)
+                    .padding(.horizontal, -12)
             }
         }
         .contentShape(Rectangle())

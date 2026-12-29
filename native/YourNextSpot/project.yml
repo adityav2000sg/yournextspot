@@ -127,7 +127,7 @@ targets:
   ChiliWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared, Resources/Fonts/BricolageDisplay-SemiBold.ttf, L10n/Extensions]
+    sources: [Widgets, Shared, Resources/Fonts/BricolageChili20-SemiBold.ttf, Resources/Fonts/BricolageChili24-SemiBold.ttf, Resources/Fonts/BricolageChili30-SemiBold.ttf, Resources/Fonts/BricolageChili40-SemiBold.ttf, Resources/Fonts/BricolageChili56-SemiBold.ttf, L10n/Extensions]
     entitlements:
       path: Widgets/ChiliWidgets.entitlements
       properties:
@@ -154,7 +154,7 @@ targets:
   ChiliShare:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/ShareInbox.swift, Resources/Fonts/BricolageDisplay-SemiBold.ttf, L10n/Extensions]
+    sources: [Share, Shared/ShareInbox.swift, Shared/BrandFace.swift, Resources/Fonts/BricolageChili30-SemiBold.ttf, L10n/Extensions]
     entitlements:
       path: Share/ChiliShare.entitlements
       properties:
@@ -277,7 +277,11 @@ targets:
       - Watch
       - L10n/Extensions
       - path: Shared/WatchPayload.swift
-      - path: Resources/Fonts/BricolageDisplay-SemiBold.ttf
+      - path: Shared/BrandFace.swift
+      - path: Resources/Fonts/BricolageChili20-SemiBold.ttf
+      - path: Resources/Fonts/BricolageChili24-SemiBold.ttf
+      - path: Resources/Fonts/BricolageChili30-SemiBold.ttf
+      - path: Resources/Fonts/BricolageChili40-SemiBold.ttf
     dependencies:
       - target: ChiliWatchWidgets
     entitlements:
@@ -291,7 +295,7 @@ targets:
         CFBundleDisplayName: Chili
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.adityavaidya.chili
-        UIAppFonts: [BricolageDisplay-SemiBold.ttf]
+        UIAppFonts: [BricolageChili20-SemiBold.ttf, BricolageChili24-SemiBold.ttf, BricolageChili30-SemiBold.ttf, BricolageChili40-SemiBold.ttf]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili.watchkitapp

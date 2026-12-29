@@ -39,10 +39,10 @@ struct CameraLogView: View {
                 Spacer()
             }
             panel
-                .padding(18)
+                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.ground, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-                .padding(.horizontal, 10).padding(.bottom, 10)
+                .padding(.horizontal, 12).padding(.bottom, 12)
                 .animation(Weight.fade, value: phase)
         }
         .background(.black)
@@ -54,7 +54,7 @@ struct CameraLogView: View {
         switch phase {
         case .scanning:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Point at the sign or the menu").font(Typo.display(22)).foregroundStyle(Ember.ink)
+                Text("Point at the sign or the menu").typo(.group).foregroundStyle(Ember.ink)
                 Text(lines.isEmpty ? "Tap the name when it's highlighted, or let us guess." : "Reading: \(lines.prefix(2).joined(separator: " · "))")
                     .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(2)
                 EmberButton(title: String(localized: "Find this place"), icon: "viewfinder") { Task { await look(lines) } }
@@ -70,7 +70,7 @@ struct CameraLogView: View {
             .transition(.opacity)
         case .found(let items):
             VStack(alignment: .leading, spacing: 12) {
-                Text(items.count == 1 ? "Is this it?" : "Which one?").font(Typo.display(22)).foregroundStyle(Ember.ink)
+                Text(items.count == 1 ? "Is this it?" : "Which one?").typo(.group).foregroundStyle(Ember.ink)
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                         if i > 0 { Hairline().padding(.leading, 16) }
@@ -90,7 +90,7 @@ struct CameraLogView: View {
             .transition(.opacity)
         case .nothing:
             VStack(alignment: .leading, spacing: 12) {
-                Text("No spot by that name nearby.").font(Typo.display(22)).foregroundStyle(Ember.ink)
+                Text("No spot by that name nearby.").typo(.group).foregroundStyle(Ember.ink)
                 Text("Get a little closer to the name, or search by typing it.").font(.subheadline).foregroundStyle(Ember.ink2)
                 GlassButton(title: String(localized: "Try again"), height: 48, wide: true) { reset() }
             }
@@ -100,8 +100,8 @@ struct CameraLogView: View {
 
     private func row(_ p: Place, on: Bool, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text([loc(p.experience.single), (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)

@@ -215,7 +215,7 @@ private struct BrandTag: View {
         HStack(spacing: 6) {
             Image("Logo").resizable().scaledToFill().frame(width: 20, height: 20)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            Text("chili").font(Typo.display(15)).foregroundStyle(cream)
+            Text("chili").font(Typo.fixedDisplay(15)).foregroundStyle(cream)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .background(.black.opacity(0.35), in: Capsule())
@@ -246,7 +246,7 @@ struct WalkPastCard: View {
                     Pill(text: badge)
                     if let minutes { Pill(text: String(localized: "\(minutes) min walk"), fill: .white.opacity(0.22)) }
                 }
-                Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.6)
+                Text(place.name).font(Typo.fixedDisplay(34)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.6)
                 Text(detail).font(.system(size: 14, weight: .medium)).foregroundStyle(cream.opacity(0.85)).lineLimit(1)
             }
             .padding(20)
@@ -272,13 +272,8 @@ struct HowWasItCard: View {
             CardBackdrop(experience: place.experience, photo: photo)
             VStack(alignment: .leading, spacing: 8) {
                 Pill(text: String(localized: "How was it?"))
-                Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.6)
-                HStack(spacing: 0) {
-                    ForEach(Rating.allCases, id: \.self) { r in
-                        Capsule().fill(r.color).frame(height: 6).padding(.horizontal, 2)
-                    }
-                }
-                .frame(width: 180)
+                Text(place.name).font(Typo.fixedDisplay(34)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.6)
+                HStack(spacing: 8) { ForEach(Rating.allCases, id: \.self) { RatingMark(rating: $0, size: 28) } }
             }
             .padding(20)
         }
@@ -306,7 +301,7 @@ struct ArrivalCard: View {
             }
             VStack(alignment: .leading, spacing: 10) {
                 Pill(text: pill, fill: .white.opacity(0.2))
-                Text(city).font(Typo.display(44)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
+                Text(city).font(Typo.fixedDisplay(44)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
                 if !lines.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in

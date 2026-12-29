@@ -19,7 +19,7 @@ struct OutNowLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(ctx.state.verdict == nil ? "Out at" : "Logged").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                        Text(ctx.attributes.name).font(.custom("BricolageDisplay-SemiBold", size: 19)).lineLimit(1).foregroundStyle(.white)
+                        Text(ctx.attributes.name).font(WEmber.display(19)).lineLimit(1).foregroundStyle(.white)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -48,7 +48,7 @@ private struct OutNowLock: View {
                 OutMark(kind: ctx.attributes.kind, size: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ctx.state.verdict == nil ? "How is it?" : "Logged").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                    Text(ctx.attributes.name).font(.custom("BricolageDisplay-SemiBold", size: 22)).lineLimit(1).foregroundStyle(.white)
+                    Text(ctx.attributes.name).font(WEmber.display(22)).lineLimit(1).foregroundStyle(.white)
                 }
                 Spacer(minLength: 0)
                 if ctx.state.verdict == nil {

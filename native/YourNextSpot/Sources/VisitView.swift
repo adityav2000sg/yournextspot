@@ -58,13 +58,13 @@ struct PageDots: View {
     let count: Int
     let page: Int
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule().fill(.white.opacity(i == page ? 1 : 0.5))
                     .frame(width: i == page ? 16 : 6, height: 6)
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
+        .padding(.horizontal, 8).padding(.vertical, 8)
         .background(.black.opacity(0.25), in: Capsule())
         .animation(Weight.fade, value: page)
         .accessibilityElement()
@@ -150,7 +150,7 @@ struct MediaViewer: View {
                     Text("\(page + 1) of \(items.count)")
                         .font(.system(.subheadline, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(.black.opacity(0.35), in: Capsule())
                 }
                 Spacer()
@@ -317,7 +317,7 @@ struct VisitDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 top
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 24) {
                     heading
                     if !occasions.isEmpty { chips(String(localized: "What it was"), occasions) }
                     if !vibes.isEmpty { chips(String(localized: "The vibe"), vibes) }
@@ -333,20 +333,20 @@ struct VisitDetailView: View {
                         }
                     }
                     if !visit.note.isEmpty {
-                        Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
+                        Text("\u{201C}\(visit.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     // Friends' chilis and comments on it, once there are any.
                     OwnVisitConversation(clientKey: visit.id)
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         CreamButton(title: String(localized: "Share"), icon: "square.and.arrow.up") { onShare() }
                         CreamButton(title: String(localized: "Delete"), icon: "trash") { onDelete() }
                     }
                     .padding(.top, 4)
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, 22)
-                .padding(.bottom, 40)
+                .padding(.top, 20)
+                .padding(.bottom, 48)
             }
             .readableColumn()
         }
@@ -368,12 +368,12 @@ struct VisitDetailView: View {
             .overlay {
                 if scrolled {
                     Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
-                        .padding(.horizontal, 104)
+                        .frame(maxWidth: 170)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
             .background {
                 if scrolled {
                     VStack(spacing: 0) { Theme.ground; Hairline() }
@@ -400,16 +400,16 @@ struct VisitDetailView: View {
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(visit.place.name).font(Typo.display(32)).tracking(-0.8).foregroundStyle(Ember.ink)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(visit.place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     RatingMark(rating: visit.rating, size: 18)
                     Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                 }
-                .padding(.horizontal, 11).padding(.vertical, 6)
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .quiet(Capsule())
                 Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
@@ -421,12 +421,12 @@ struct VisitDetailView: View {
     }
 
     private func chips(_ title: String, _ words: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             FlowLayout(spacing: 8) {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
-                        .padding(.horizontal, 13).padding(.vertical, 8)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                         .quiet(Capsule())
                 }
             }
@@ -447,7 +447,7 @@ struct VisitDetailView: View {
                         Spacer(minLength: 12)
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 13)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                     if i < rows.count - 1 { Hairline().padding(.leading, 48) }
                 }
             }
@@ -461,8 +461,8 @@ struct VisitDishes: View {
     let items: [OrderItem]
     var title: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, d in
                     HStack(spacing: 12) {
@@ -470,8 +470,8 @@ struct VisitDishes: View {
                         Spacer(minLength: 12)
                         Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < items.count - 1 { Hairline().padding(.leading, 14) }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    if i < items.count - 1 { Hairline().padding(.leading, 16) }
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))

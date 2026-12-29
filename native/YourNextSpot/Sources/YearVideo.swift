@@ -318,7 +318,7 @@ enum YearVideo {
         }
 
         private func text(_ s: String, at p: CGPoint, size: CGFloat, color: UIColor, weight: UIFont.Weight = .regular, display: Bool = false) {
-            let font = display ? (UIFont(name: "BricolageDisplay-SemiBold", size: size) ?? .systemFont(ofSize: size, weight: .semibold))
+            let font = display ? (UIFont(name: BrandFace.name(for: size), size: size) ?? .systemFont(ofSize: size, weight: .semibold))
                 : UIFont.systemFont(ofSize: size, weight: weight)
             let para = NSMutableParagraphStyle(); para.lineBreakMode = .byTruncatingTail
             NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .kern: display ? -size * 0.03 : 0, .paragraphStyle: para])
@@ -387,7 +387,7 @@ struct YearVideoSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(file == nil ? "Drawing your year on the map" : "Your video is ready").font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+            Text(file == nil ? "Drawing your year on the map" : "Your video is ready").typo(.section).foregroundStyle(Ember.ink)
             Text("15 seconds, every city in the order you went, ending on your Chili card. Made for Reels, TikTok and Stories.")
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             if let failure {

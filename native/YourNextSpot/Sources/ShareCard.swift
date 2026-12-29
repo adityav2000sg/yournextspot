@@ -135,7 +135,7 @@ struct ShareCardView: View {
                 HStack(spacing: 8) {
                     Image("Logo").resizable().scaledToFill().frame(width: 28, height: 28)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    Text("chili").font(Typo.display(20))
+                    Text("chili").font(Typo.fixedDisplay(20))
                     Spacer()
                     if let d = content.dateLine { Text(d).font(.system(size: 13, weight: .semibold)) }
                 }
@@ -164,7 +164,7 @@ struct ShareCardView: View {
                 if content.rating == nil {
                     Text(content.kicker).font(.system(size: 15, weight: .semibold)).opacity(0.85).padding(.bottom, 2)
                 }
-                Text(content.place.name).font(Typo.display(nameSize))
+                Text(content.place.name).font(Typo.fixedDisplay(nameSize))
                     .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
                 Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                     .font(.system(size: 15)).opacity(0.8).lineLimit(1)

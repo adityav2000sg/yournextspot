@@ -145,10 +145,10 @@ struct JoinedSheet: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             Avatar(friend: person, size: 84)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(person.name) just joined Chili").font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(person.name) just joined Chili").typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("They're in your contacts. Add them and see where they've been eating.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

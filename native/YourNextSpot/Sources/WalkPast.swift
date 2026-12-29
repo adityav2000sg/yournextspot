@@ -302,35 +302,3 @@ struct WalkPastSettings: View {
     }
 }
 
-/// A one-time invitation on Home, once you have a few saved spots.
-struct WalkPastPrimer: View {
-    @EnvironmentObject var store: Store
-    @ObservedObject private var walk = WalkPast.shared
-    @AppStorage("walkPastPrimerDismissed") private var dismissed = false
-    @State private var leaving = false
-    var body: some View {
-        if !walk.enabled && !dismissed && !leaving && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "location.north.circle.fill").scaledFont(26, cap: 1.35).foregroundStyle(Theme.primaryText)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Let Chili do the remembering").font(Typo.headline)
-                    Text("After you've been somewhere, a nudge to rate it. Near a hit-list spot, a heads-up. Your location stays on your phone.")
-                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    HStack(spacing: 10) {
-                        Button { walk.setEnabled(true) } label: {
-                            Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                                .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
-                        }
-                        Button("Not now") { withAnimation(Weight.settle) { leaving = true } completion: { dismissed = true } }
-                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    }
-                    .padding(.top, 4)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(16)
-            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            .transition(.opacity)
-        }
-    }
-}

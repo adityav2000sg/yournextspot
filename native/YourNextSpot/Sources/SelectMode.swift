@@ -44,12 +44,12 @@ struct SelectBar: View {
     var onDelete: () -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Text(count == 0 ? "Tick the ones you want" : noun.many == "visits" ? "\(count) visits ticked" : "\(count) spots ticked")
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .contentTransition(.numericText())
                 .animation(Weight.fade, value: count)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onMove) {
                     Label(moveTitle, systemImage: "folder.badge.plus").labelStyle(TightLabel()).frame(maxWidth: .infinity)
                 }
@@ -117,7 +117,7 @@ struct ListPickerSheet: View {
                     }
                     .buttonStyle(.row)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 2)
+                .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)

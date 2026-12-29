@@ -29,8 +29,8 @@ struct FriendsView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 TidyStack(spacing: 0) {
-                    HStack(alignment: .center, spacing: 10) {
-                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .center, spacing: 12) {
+                        Text("Friends").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if session.signedIn { ActivityButton() }
                         if session.signedIn {
@@ -47,7 +47,7 @@ struct FriendsView: View {
                     if !session.signedIn {
                         FriendsEmpty(title: String(localized: "Eating's better with friends"), text: String(localized: "Sign in to swap spots with friends. Your visits stay private until you add someone."),
                                      button: String(localized: "Sign in")) { showProfile = true }
-                            .padding(.horizontal, Theme.margin).gapAbove(28)
+                            .padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
@@ -64,19 +64,19 @@ struct FriendsView: View {
                         }
                         if store.friends.isEmpty && store.friendsLoadFailed {
                             LoadFailedRow(title: String(localized: "Couldn't load your friends.")) { await store.pullFriends() }
-                                .padding(.horizontal, Theme.margin).gapAbove(28)
+                                .padding(.horizontal, Theme.margin).gapAbove(24)
                         } else if store.friends.isEmpty {
                             FriendsEmpty(title: String(localized: "No friends yet. Fixable."), text: String(localized: "Send your invite link. When they open it and say yes, their spots show up here."),
                                          share: "invite")
-                                .padding(.horizontal, Theme.margin).gapAbove(28)
+                                .padding(.horizontal, Theme.margin).gapAbove(24)
                         } else {
                             // People first, then how the month's going, crews, and only then what everyone's been eating.
                             yourFriends
                                 .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reportingFriend)
-                                .padding(.horizontal, Theme.margin).gapAbove(28)
-                            FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
+                                .padding(.horizontal, Theme.margin).gapAbove(24)
+                            FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(48).id("board")
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
-                                .padding(.horizontal, Theme.margin).gapAbove(44)
+                                .padding(.horizontal, Theme.margin).gapAbove(48)
                             VStack(alignment: .leading, spacing: 16) {
                                 EmberTitle(title: String(localized: "Latest from friends")).padding(.horizontal, Theme.margin)
                                 friendCards
@@ -98,16 +98,16 @@ struct FriendsView: View {
                                     PastVisitsRow().padding(.horizontal, Theme.margin).transition(.opacity)
                                 }
                             }
-                            .gapAbove(44)
+                            .gapAbove(48)
                             BothWantSection().gapAbove(48)
                         }
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         // The invite ladder, one card: 1 friend a Founding stamp, 3 Ember and Saffron, 10 the Scoville finish.
                         InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
-                        ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(52)
+                        ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(48)
                     }
                 }
-                .padding(.bottom, session.signedIn ? 0 : 40)
+                .padding(.bottom, session.signedIn ? 0 : 48)
                 .readableColumn()
                 // The page itself is cream (or char); only past the end, under the tab bar, is the Showdown red.
                 .background(Theme.ground)
@@ -152,7 +152,7 @@ struct FriendsView: View {
             .background {
                 VStack(spacing: 0) {
                     Theme.ground
-                    if session.signedIn { Ember.bandA } else { Theme.ground }
+                    if session.signedIn { Ember.emberLo } else { Theme.ground }
                 }
                 .ignoresSafeArea()
             }
@@ -284,7 +284,7 @@ struct FriendsView: View {
         let order = byFriend.values.sorted { ($0.map(\.createdAt).max() ?? .distantPast) > ($1.map(\.createdAt).max() ?? .distantPast) }
         return VStack(alignment: .leading, spacing: 0) {
             if order.isEmpty {
-                Text("Quiet in here. Nobody's logged anything in the last month.").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
+                Text("Quiet in here. Nobody's logged anything in the last month.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
             } else {
                 // A few lines, so the page stays short; the rest open in place.
                 ForEach(Array((allNews ? order : Array(order.prefix(3))).enumerated()), id: \.offset) { i, vs in
@@ -312,11 +312,11 @@ struct FriendsView: View {
             } label: {
                 HStack(alignment: .center, spacing: 12) {
                     Avatar(friend: f, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         (thisWeek ? Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this week")
                                   : Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this month"))
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink)
-                        Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4)
+                        Text(listed).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4)
                     }
                     Spacer(minLength: 0)
                     PlaceThumb(place: vs[0].place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
@@ -378,14 +378,14 @@ struct FriendSpotCard: View {
             .frame(width: 152, height: 200).clipped()
             LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 if visit?.withYou == true {
-                    Text("With you").scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))
+                    Text("With you").scaledFont(13, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))
                 }
-                FullName(visit?.place.name ?? String(localized: "Nothing yet"), size: 22, display: true).foregroundStyle(.white)
+                FullName(visit?.place.name ?? String(localized: "Nothing yet"), step: .group).foregroundStyle(.white)
                 if let visit {
-                    Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
-                        .padding(.horizontal, 10).frame(height: 24)
+                    Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
+                        .padding(.horizontal, 12).frame(height: 24)
                         .background {
                             // Solid, not glass: glass turns pale over a bright photo and the white word vanishes.
                             if visit.rating == .obsessed { EmberFill(shape: Capsule(), glow: false) }
@@ -398,11 +398,11 @@ struct FriendSpotCard: View {
         .frame(width: 152, height: 200)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // a fixed photo tile: the name still fits at the largest sizes
         .overlay(alignment: .topLeading) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Avatar(friend: friend, size: 28).overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
-                Text(first).scaledFont(13.5, .semibold, cap: 1.3).foregroundStyle(.white).lineLimit(1)
+                Text(first).scaledFont(13, .semibold, cap: 1.3).foregroundStyle(.white).lineLimit(1)
             }
-            .padding(10)
+            .padding(12)
         }
         .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
@@ -435,13 +435,13 @@ struct FriendCodeCard: View {
         VStack(alignment: .leading, spacing: 16) {
             Poster(kicker: String(localized: "Add people"), line: String(localized: "Bring your people."))
             if let code = session.user?.inviteCode {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    Text(code).font(Typo.display(50)).tracking(-1.5).hotText()
+                    Text(code).typo(.hero).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .textSelection(.enabled)
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     InviteShareLink {
                         Label("Share invite link", systemImage: "square.and.arrow.up")
                     }
@@ -458,28 +458,15 @@ struct FriendCodeCard: View {
                     .accessibilityLabel(copied ? "Copied" : "Copy your code")
                 }
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 GlassButton(title: String(localized: "From contacts"), icon: "person.crop.circle.badge.plus", action: onContacts)
                 GlassButton(title: String(localized: "Enter a code"), icon: "number", action: onEnterCode)
             }
             Text("Anyone with your code can send you a request. You say yes.")
-                .scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
+                .scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .aura(0.28, size: 380)
-    }
-}
-
-struct FaceButton: View {
-    let icon: String, label: String
-    var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).scaledFont(22, .medium, cap: 1.35)
-                .foregroundStyle(Theme.primaryText)
-                .frame(width: 60, height: 60)
-                .glass(Circle(), shadow: false)
-            Text(label).font(Typo.caption).foregroundStyle(Theme.primaryText)
-        }
     }
 }
 
@@ -491,7 +478,7 @@ struct FriendsEmpty: View {
     var action: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: title, size: 36)
+            Poster(line: title, step: .large)
             Text(text).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             Group {
                 if share != nil {
@@ -503,61 +490,6 @@ struct FriendsEmpty: View {
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Three friends' spots floating together, each a category icon, bobbing gently out of step.
-struct FriendsCluster: View {
-    @Environment(\.accessibilityReduceMotion) private var still
-    @State private var bob = false
-    var body: some View {
-        HStack(spacing: -14) {
-            ForEach(Array(Experience.allCases.enumerated()), id: \.offset) { i, e in
-                e.glyph(color: e.onColor).frame(width: 26, height: 26)
-                    .frame(width: 64, height: 64)
-                    .background(e.color, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.deepGreen, lineWidth: 4))
-                    .offset(y: bob ? (i % 2 == 0 ? -6 : 6) : (i % 2 == 0 ? 6 : -6))
-                    .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.2), value: bob)
-            }
-            Image(systemName: "plus").scaledFont(20, .bold, cap: 1.35).foregroundStyle(Theme.deepGreen)
-                .frame(width: 64, height: 64).background(.white, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.deepGreen, lineWidth: 4))
-                .scaleEffect(bob ? 1.06 : 0.94)
-                .animation(.easeInOut(duration: 1.6).repeatForever(), value: bob)
-        }
-        .onAppear { bob = !still }
-    }
-}
-
-struct FriendVisitCard: View {
-    let visit: FriendVisit
-    var body: some View {
-        CardBox {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Avatar(friend: visit.friend, size: 36)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(visit.withYou == true ? "\(visit.friend.name) went with you to" : "\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                        Text(visit.place.name).font(Typo.headline)
-                    }
-                    Spacer()
-                    Text(visit.when).font(Typo.caption).foregroundStyle(Ember.ink2)
-                }
-                HStack(spacing: 12) {
-                    PlaceThumb(place: visit.place, size: CGSize(width: 150, height: 150), corner: 12)
-                        .frame(width: 72, height: 72)
-                    VStack(alignment: .leading, spacing: 6) {
-                        ScoreBadge(rating: visit.rating)
-                        if !visit.note.isEmpty { Text("“\(visit.note)”").font(Typo.secondary).lineLimit(2) }
-                    }
-                }
-                HStack(spacing: 6) {
-                    Circle().fill(visit.place.experience.color).frame(width: 8, height: 8)
-                    Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2)
-                }
-            }
-        }
     }
 }
 
@@ -594,22 +526,22 @@ struct ClinkEntry: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 ZStack {
                     Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1).frame(width: 46, height: 46)
                     Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.2).frame(width: 32, height: 32)
                     Image(systemName: "iphone.gen3.radiowaves.left.and.right").font(.system(size: 17, weight: .semibold))
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Clink").font(Typo.display(22))
-                    Text("Hold phones together. Friends in a second.").scaledFont(14, cap: 1.6).opacity(0.8)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Clink").typo(.group)
+                    Text("Hold phones together. Friends in a second.").scaledFont(15, cap: 1.6).opacity(0.8)
                 }
-                Spacer(minLength: 6)
+                Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).opacity(0.7)
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .padding(.horizontal, 16).padding(.vertical, 16)
+            .background(Ember.yes, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .shadow(color: Ember.shadow.opacity(0.18), radius: 10, y: 5)
         }
         .buttonStyle(.pressable)

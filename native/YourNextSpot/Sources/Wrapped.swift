@@ -262,7 +262,7 @@ struct WrappedView: View {
                     if index < s.count - 1 { index += 1 }
                 }
                 HStack(spacing: 10) {
-                    Text("Chili \(WrappedData.name)").font(Typo.display(19)).tracking(-0.5)
+                    Text("Chili \(WrappedData.name)").font(Typo.fixedDisplay(19)).tracking(-0.5)
                     Spacer()
                     if RecapMusic.available {
                         Button { music.toggleMute() } label: {
@@ -339,11 +339,11 @@ struct WrappedView: View {
         }) {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text("Your").font(Typo.display(40)).tracking(-1.2)
-                Text(String(d.year)).font(Typo.display(168)).tracking(-7).foregroundStyle(Ember.hotNight)
+                Text("Your").font(Typo.fixedDisplay(40)).tracking(-1.2)
+                Text(String(d.year)).font(Typo.fixedDisplay(168)).tracking(-7).foregroundStyle(Ember.hotNight)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .shadow(color: Ember.ember.opacity(0.55), radius: 30)
-                Text("in restaurants, cafés and bars.").font(Typo.display(30)).tracking(-0.9)
+                Text("in restaurants, cafés and bars.").font(Typo.fixedDisplay(30)).tracking(-0.9)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Tap through. No skipping the good bits.").font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 16)
                 Spacer(); Spacer()
@@ -355,10 +355,10 @@ struct WrappedView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
                 HTKicker(text: String(localized: "This year you went out"))
-                CountUp(value: d.visits, font: Typo.display(170)).foregroundStyle(Ember.hotNight)
+                CountUp(value: d.visits, fixed: 170).foregroundStyle(Ember.hotNight)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .shadow(color: Ember.ember.opacity(0.45), radius: 26)
-                Text("times, to \(d.spots) different spots.").font(Typo.display(30)).tracking(-0.9)
+                Text("times, to \(d.spots) different spots.").font(Typo.fixedDisplay(30)).tracking(-0.9)
                     .fixedSize(horizontal: false, vertical: true)
                 if d.firstTimers > 0 {
                     Text("\(d.firstTimers) of them brand new to you. Adventurous.").font(Typo.body).foregroundStyle(HT.cream2)
@@ -379,9 +379,9 @@ struct WrappedView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Spacer()
                     HTKicker(text: String(localized: "Cuisine of the year"), color: Ember.c(0xFFC49A))
-                    Text(loc(c.name)).font(Typo.display(92)).tracking(-3.5).lineLimit(2).minimumScaleFactor(0.45)
+                    Text(loc(c.name)).font(Typo.fixedDisplay(92)).tracking(-3.5).lineLimit(2).minimumScaleFactor(0.45)
                     Text(c.count >= 5 ? "\(c.count) times. At this point it's a personality trait." : "\(c.count) times. A pattern is forming.")
-                        .font(Typo.display(24)).tracking(-0.6).foregroundStyle(HT.cream.opacity(0.85))
+                        .font(Typo.fixedDisplay(24)).tracking(-0.6).foregroundStyle(HT.cream.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(); Spacer()
                 }
@@ -408,10 +408,10 @@ struct WrappedView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Spacer()
                     HTKicker(text: String(localized: "Your number one"))
-                    Text("1").font(Typo.display(180)).tracking(-6).foregroundStyle(Ember.hotNight)
+                    Text("1").font(Typo.fixedDisplay(180)).tracking(-6).foregroundStyle(Ember.hotNight)
                         .shadow(color: Ember.ember.opacity(0.55), radius: 26)
                         .padding(.bottom, -18)
-                    Text(n1.place.name).font(Typo.display(44)).tracking(-1.4).lineLimit(4).minimumScaleFactor(0.6)
+                    Text(n1.place.name).font(Typo.fixedDisplay(44)).tracking(-1.4).lineLimit(4).minimumScaleFactor(0.6)
                     Text(n1.visits > 1 ? "\(n1.visits) visits and still \(n1.rating.word.lowercased()). Loyal." : "Rated \(n1.rating.word.lowercased()). Go back soon.")
                         .font(Typo.body).foregroundStyle(HT.cream2)
                     Spacer().frame(height: 90)
@@ -431,7 +431,7 @@ struct WrappedView: View {
                     Spacer()
                     HTKicker(text: String(localized: "Your world"))
                     Text(d.cities.count == 1 ? "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
-                        .font(Typo.display(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+                        .font(Typo.fixedDisplay(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                     HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
                     Spacer(); Spacer()
                 }
@@ -444,10 +444,10 @@ struct WrappedView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Spacer()
                     HTKicker(text: String(localized: "Peak hunger"))
-                    Text("You're a").font(Typo.display(34)).tracking(-1)
-                    Text(loc(m.name).lowercased()).font(Typo.display(96)).tracking(-4).foregroundStyle(Ember.hotNight)
+                    Text("You're a").font(Typo.fixedDisplay(34)).tracking(-1)
+                    Text(loc(m.name).lowercased()).font(Typo.fixedDisplay(96)).tracking(-4).foregroundStyle(Ember.hotNight)
                         .lineLimit(1).minimumScaleFactor(0.45)
-                    Text("person. \(m.share)% of your outings.").font(Typo.display(28)).tracking(-0.8)
+                    Text("person. \(m.share)% of your outings.").font(Typo.fixedDisplay(28)).tracking(-0.8)
                     if d.months.count == 12, d.months.contains(where: { $0 > 0 }) {
                         HTMonths(months: d.months).padding(.top, 30)
                         if let mo = d.month {
@@ -465,7 +465,7 @@ struct WrappedView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Spacer()
                 HTKicker(text: String(localized: "Critic type"))
-                Text(loc(d.critic) + ".").font(Typo.display(58)).tracking(-2).lineLimit(2).minimumScaleFactor(0.6)
+                Text(loc(d.critic) + ".").font(Typo.fixedDisplay(58)).tracking(-2).lineLimit(2).minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
                 if d.verdicts.count == 5, d.verdicts.contains(where: { $0 > 0 }) {
                     HTVerdicts(counts: d.verdicts).padding(.top, 20)
@@ -475,7 +475,7 @@ struct WrappedView: View {
                 if let c = d.crew {
                     VStack(alignment: .leading, spacing: 2) {
                         HTKicker(text: String(localized: "Partner in crime"))
-                        Text(c.name).font(Typo.display(30)).tracking(-0.9)
+                        Text(c.name).font(Typo.fixedDisplay(30)).tracking(-0.9)
                         Text("\(c.visits) outings together.").font(Typo.body).foregroundStyle(HT.cream2)
                     }
                     .padding(.top, 22)
@@ -525,7 +525,7 @@ struct WrappedView: View {
 struct WrappedBigNumber: View {
     let value: Int
     let color: Color
-    var body: some View { CountUp(value: value, font: Typo.display(130)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.5) }
+    var body: some View { CountUp(value: value, fixed: 130).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.5) }
 }
 
 /// Restaurants, cafés and bars as three glowing bars, with their counts under them.
@@ -549,7 +549,7 @@ private struct HTSplit: View {
             HStack(alignment: .firstTextBaseline, spacing: 26) {
                 ForEach(items, id: \.0) { item in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(item.1)").font(Typo.display(32)).foregroundStyle(HT.kind(item.0))
+                        Text("\(item.1)").font(Typo.fixedDisplay(32)).foregroundStyle(HT.kind(item.0))
                         Text(item.0.name).font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream2)
                     }
                 }
@@ -569,10 +569,10 @@ private struct HTCities: View {
             ForEach(Array(cities.enumerated()), id: \.offset) { i, c in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(26)).tracking(-0.7).lineLimit(1)
+                        Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.fixedDisplay(26)).tracking(-0.7).lineLimit(1)
                             .minimumScaleFactor(0.7)
                         Spacer(minLength: 10)
-                        Text("\(c.spots)").font(Typo.display(26)).foregroundStyle(Ember.hotNight)
+                        Text("\(c.spots)").font(Typo.fixedDisplay(26)).foregroundStyle(Ember.hotNight)
                     }
                     GeometryReader { g in
                         Capsule().fill(Color.white.opacity(0.08))
@@ -642,7 +642,7 @@ private struct HTVerdicts: View {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 ForEach(given.reversed()) { r in
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(counts[r.rawValue - 1])").font(Typo.display(24)).foregroundStyle(Ember.c(Self.texts[r.rawValue - 1]))
+                        Text("\(counts[r.rawValue - 1])").font(Typo.fixedDisplay(24)).foregroundStyle(Ember.c(Self.texts[r.rawValue - 1]))
                         Text(r.short).font(.system(size: 13, weight: .medium)).foregroundStyle(HT.cream2).lineLimit(1).minimumScaleFactor(0.8)
                     }
                 }
@@ -658,7 +658,7 @@ struct WrappedSummaryCard: View {
     let d: WrappedData
     /// Your Hot Takes page, without the scheme. Takes the place of the "Get Chili" line.
     var link: String? = nil
-    private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
+    private func heading(_ s: CGFloat) -> Font { Typo.fixedDisplay(s) }
 
     /// One line under a ranked name: the facts that fit, then the verdict in the kicker colour.
     private func posterFacts(_ facts: [String], _ t: (place: Place, visits: Int, rating: Rating)) -> some View {
@@ -734,7 +734,7 @@ struct WrappedSummaryCard: View {
 struct WrappedFactsCard: View {
     let d: WrappedData
     var link: String? = nil
-    private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
+    private func heading(_ s: CGFloat) -> Font { Typo.fixedDisplay(s) }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -785,13 +785,13 @@ struct RecapTeaserCard: View {
         let days = WrappedData.daysToGo
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(WrappedData.title(year)).font(Typo.display(24)).foregroundStyle(.white)
+                Text(WrappedData.title(year)).typo(.section).foregroundStyle(.white)
                 Text("Served 1 December. Every spot you log until then counts.")
                     .font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             VStack(spacing: 0) {
-                Text("\(days)").font(Typo.display(30)).foregroundStyle(.white).contentTransition(.numericText())
+                Text("\(days)").typo(.title).foregroundStyle(.white).contentTransition(.numericText())
                 Text(days == 1 ? "day" : "days").font(Typo.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
             }
             .frame(width: 64, height: 64)
@@ -816,7 +816,7 @@ struct WrappedEntryCard: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(WrappedData.title(year)).font(Typo.display(26)).foregroundStyle(.white)
+                    Text(WrappedData.title(year)).typo(.section).foregroundStyle(.white)
                     Text("Your year in food and drink is ready").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)

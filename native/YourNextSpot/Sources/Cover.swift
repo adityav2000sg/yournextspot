@@ -21,13 +21,13 @@ struct CoverChoice: View {
     var tint: Color = Theme.primary
     @ObservedObject private var prefs = CoverPrefs.shared
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Text("Cover").font(Typo.secondary).foregroundStyle(.secondary)
             HStack(spacing: 0) {
                 option(String(localized: "Your photo"), on: !prefs.usesVenue(placeID)) { prefs.set(venue: false, for: placeID) }
                 option(String(localized: "The venue's"), on: prefs.usesVenue(placeID)) { prefs.set(venue: true, for: placeID) }
             }
-            .padding(2)
+            .padding(4)
             .background(Theme.ink.opacity(0.07), in: Capsule())
             .sensoryFeedback(.selection, trigger: prefs.usesVenue(placeID))
         }
@@ -36,9 +36,9 @@ struct CoverChoice: View {
         Button { withAnimation(Weight.settle) { tap() } } label: {
             Text(t).font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(on ? Ember.selectedText : Theme.ink.opacity(0.7))
-                .padding(.horizontal, 11).padding(.vertical, 6)
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(on ? Ember.selectedFill : .clear, in: Capsule())
-                .padding(.vertical, 7).contentShape(Rectangle())
+                .padding(.vertical, 8).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

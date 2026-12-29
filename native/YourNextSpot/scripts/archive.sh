@@ -15,6 +15,8 @@ trap 'rm -rf "$derived"' EXIT
 [[ -z "$(git status --porcelain -- .)" ]] || echo "note: there are uncommitted changes, so this archive isn't exactly $commit"
 
 if [[ "${CHILI_UI_CHECKED:-}" == 1 ]]; then echo "note: skipping the simulator check, as asked"; else scripts/ui-check.sh; fi
+# Every everyday screen is on the design system's scale (docs/ember/SYSTEM.md).
+python3 scripts/design-check.py
 xcodegen -q
 echo "Archiving Chili $version ($build)…"
 if ! xcodebuild archive -project YourNextSpot.xcodeproj -scheme YourNextSpot -configuration Release \

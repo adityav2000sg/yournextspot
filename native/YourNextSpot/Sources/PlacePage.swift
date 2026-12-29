@@ -61,10 +61,10 @@ struct PlacePage: View {
 
     /// Closed for good: one quiet line, and a way to say it's still going.
     private var closedNote: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             ClosedForGoodLabel()
             Text(closedPlaces.saidClosed(place) ? "You said so. It's left out of picks." : "People on Chili say so. It's left out of picks.")
-                .font(.system(.footnote)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
+                .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if closedPlaces.saidClosed(place) {
                 Button("Still open") { Task { await closedPlaces.unflag(place) } }
@@ -83,14 +83,14 @@ struct PlacePage: View {
             // Ember: the photo edge to edge, the name where it fades, plain round actions, then rows, not boxes.
             TidyStack(spacing: 0) {
                 hero
-                actions.padding(.horizontal, Theme.margin).gapAbove(22)
-                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(18).transition(.opacity) }
-                if let take { friendTake(take).padding(.horizontal, Theme.margin).gapAbove(30) }
-                rows.padding(.horizontal, Theme.margin).gapAbove(26)
-                OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(28)
-                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(40)
-                infoCard.padding(.horizontal, Theme.margin).gapAbove(40)
-                if !history.isEmpty { historySection.padding(.horizontal, Theme.margin).gapAbove(44) }
+                actions.padding(.horizontal, Theme.margin).gapAbove(20)
+                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(16).transition(.opacity) }
+                if let take { friendTake(take).padding(.horizontal, Theme.margin).gapAbove(32) }
+                rows.padding(.horizontal, Theme.margin).gapAbove(24)
+                OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
+                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(48)
+                infoCard.padding(.horizontal, Theme.margin).gapAbove(48)
+                if !history.isEmpty { historySection.padding(.horizontal, Theme.margin).gapAbove(48) }
             }
             .padding(.bottom, 24)
             .readableColumn()
@@ -159,11 +159,11 @@ struct PlacePage: View {
             HStack(spacing: 12) {
                 PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = .log }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 6)
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
             .readableColumn()
             .background {
                 LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -18).ignoresSafeArea()
+                    .padding(.top, -16).ignoresSafeArea()
             }
         }
         .mapItemDetailSheet(item: $placeCard)
@@ -244,29 +244,29 @@ struct PlacePage: View {
             .overlay(alignment: .bottomTrailing) {
                 if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 1000)), PlaceImages.isReal(src) {
                     Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 1000)) ?? "Google") : src == .website ? String(localized: "Their website") : "Wikimedia")
-                        .scaledFont(10, .medium).foregroundStyle(Ember.ink3)
+                        .scaledFont(11, .medium).foregroundStyle(Ember.ink2)
                         .padding(.horizontal, Theme.margin).padding(.bottom, 8)
                 }
             }
             if !showStreet {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(place.name).font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.6)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(place.name).typo(.large).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.6)
                     Text([loc(place.experience.single), loc(enriched.realCuisine ?? ""), place.area.ifEmpty(place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
-                    if diet.fitsClearly(enriched) { FitsYouChip().padding(.top, 2).transition(.opacity) }
+                    if diet.fitsClearly(enriched) { FitsYouChip().padding(.top, 4).transition(.opacity) }
                     if let v = history.first {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             RatingMark(rating: v.rating, size: 18)
                             Text(v.rating.word).foregroundStyle(Ember.ink)
                             Text("· " + (history.count == 1 ? String(localized: "been once") : String(localized: "been \(history.count) times"))).foregroundStyle(Ember.ink2)
                         }
                         .font(.system(.subheadline, weight: .medium))
-                        .padding(.top, 2)
+                        .padding(.top, 4)
                     }
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.bottom, 14)
+                .padding(.bottom, 16)
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
@@ -296,14 +296,14 @@ struct PlacePage: View {
                 Hairline()
                 // Tap a friend to see their visit here.
                 ZoomLink(value: Route.friendVisit(f)) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Text(i == 0 ? "Friends" : "").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
                         Avatar(friend: f.friend, size: 28)
                         Text("\(f.friend.name.split(separator: " ").first.map(String.init) ?? f.friend.name) · \(f.rating.word)")
                             .font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(1)
                     }
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 16)
                 }
                 .buttonStyle(.row)
                 .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
@@ -326,30 +326,25 @@ struct PlacePage: View {
         let name = v.friend.name.split(separator: " ").first.map(String.init) ?? v.friend.name
         let sameYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
         let date = sameYear ? v.visitDate.formatted(.dateTime.day().month(.wide)) : v.visitDate.formatted(.dateTime.day().month(.wide).year())
-        let hot = v.rating == .obsessed
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 16) {
             ZoomLink(value: Route.friendVisit(v)) {
                 HStack(spacing: 12) {
                     Avatar(friend: v.friend, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(name)'s take").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(name)'s take").typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
                         Text("Went \(date)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     EmberChevron()
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.row)
             .accessibilityHint("Opens \(name)'s visit")
-            HStack(spacing: 7) {
-                Circle().fill(hot ? AnyShapeStyle(Color.white) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)
-                Text(v.rating.word).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hot ? Color.white : Ember.ink)
-            }
-            .padding(.horizontal, 14).frame(minHeight: 34)
-            .background {
-                if hot { EmberFill(shape: Capsule(), glow: false) } else { Capsule().fill(Ember.wash) }
+            HStack(spacing: 8) {
+                RatingMark(rating: v.rating, size: 20)
+                Text(v.rating.word).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("\(name)'s verdict: \(v.rating.word)")
@@ -373,10 +368,10 @@ struct PlacePage: View {
 
     /// A place with a booking page gets a full-width button to it, opened inside Chili; the rest get the round Book.
     private var actions: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             roundActions
             if let l = bookLink {
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     EmberButton(title: String(localized: "Book a table"), icon: "calendar") { sheet = .web(l.url) }
                         .accessibilityHint("Opens \(l.platform)")
                     Text("On \(l.platform). Chili never charges for this.").font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -507,7 +502,7 @@ struct PlacePage: View {
         if order != nil || !stats.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 if let order {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(order.label).font(Typo.caption).foregroundStyle(Ember.ink2)
                         Text(order.text).font(Typo.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     }
@@ -517,7 +512,7 @@ struct PlacePage: View {
                     HStack(spacing: 0) {
                         ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
                             if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(st.label).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                                 Text(st.value).font(.system(.body, weight: .semibold)).foregroundStyle(st.color)
                                     .lineLimit(1).minimumScaleFactor(0.7)
@@ -528,7 +523,7 @@ struct PlacePage: View {
                     }
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 14)
+            .padding(.horizontal, 16).padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .transition(.opacity)
@@ -569,7 +564,7 @@ struct PlacePage: View {
                 FlowLayout(spacing: 8) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
                         Label(loc(f.text), systemImage: f.icon)
-                            .scaledFont(14, .medium, cap: 1.8).foregroundStyle(Ember.ink)
+                            .scaledFont(15, .medium, cap: 1.8).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 12).frame(minHeight: 34)
                             .glass(Capsule(), shadow: false)
                             .staggerIn(i, step: 0.04)
@@ -602,15 +597,15 @@ struct PlacePage: View {
                             HStack {
                                 Text(row.day).frame(width: 48, alignment: .leading)
                                 Spacer()
-                                Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink3 : Ember.ink)
+                                Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink2 : Ember.ink)
                             }
                             .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
                             .foregroundStyle(i == today ? Ember.link : Ember.ink2)
                         }
-                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
                     }
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 16)
                     .transition(.opacity)
                 }
             }
@@ -691,40 +686,21 @@ struct PlacePage: View {
     }
 }
 
-struct ActionTile: View {
-    let icon: String, title: String
-    var disabled = false
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: icon).scaledFont(18, cap: 1.35).frame(height: 22).foregroundStyle(Theme.primaryText)
-                Text(title).font(Typo.caption.weight(.medium)).foregroundStyle(.primary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 66)
-            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(disabled ? 0.45 : 1)
-    }
-}
-
 struct InfoRow: View {
     let icon: String, label: String, value: String
     var chevron = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                     Text(value).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 if chevron { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3) }
             }
-            .padding(.vertical, 14)
+            .padding(.vertical, 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.row)
@@ -855,7 +831,7 @@ private extension View {
     /// The pill style for the badges on a place's photo: white text on a solid colour, always readable.
     func heroBadge(_ fill: Color) -> some View {
         self.font(Typo.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, 12).padding(.vertical, 4)
             .background(fill, in: Capsule())
     }
 }
@@ -883,14 +859,14 @@ struct VisitPoster<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 if !dishes.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
-                        FlowLayout(spacing: 6) {
+                        FlowLayout(spacing: 8) {
                             ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
                                 Text(d).font(.system(.subheadline, weight: .medium))
-                                    .padding(.horizontal, 11).padding(.vertical, 7)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
                                     .quiet(Capsule())
                             }
                         }
@@ -950,22 +926,22 @@ struct VisitPoster<Actions: View>: View {
             }
             LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
                 .allowsHitTesting(false)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
                     RatingMark(rating: visit.rating, size: 16)
                     Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                 }
-                .padding(.horizontal, 10).padding(.vertical, 5)
+                .padding(.horizontal, 12).padding(.vertical, 4)
                 .background(.white, in: Capsule())
-                .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
+                .foregroundStyle(Theme.inkOnLight)
                 Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
             }
-            .padding(14)
+            .padding(16)
             .allowsHitTesting(false)
             if visit.photoFiles.count > 1 {
                 PageDots(count: visit.photoFiles.count, page: page)
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(14)
+                    .padding(16)
                     .allowsHitTesting(false)
             }
         }
@@ -976,8 +952,8 @@ struct VisitPoster<Actions: View>: View {
             // Clips live in the visit view: say there are some.
             if !visit.videoFiles.isEmpty {
                 Label("\(visit.videoFiles.count)", systemImage: "play.fill")
-                    .font(.system(.caption, weight: .bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .font(.system(.footnote, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.black.opacity(0.4), in: Capsule())
                     .padding(12)
                     .accessibilityLabel("\(visit.videoFiles.count) videos")
@@ -992,7 +968,7 @@ struct VisitPoster<Actions: View>: View {
                 }
                 .accessibilityLabel("Visit options")
             }
-            .padding(10)
+            .padding(12)
         }
     }
 

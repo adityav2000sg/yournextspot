@@ -54,7 +54,7 @@ struct FriendsOfFriendView: View {
                         .font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
             .readableColumn()
         }
@@ -136,9 +136,9 @@ struct FriendOfFriendRow: View {
     /// Side by side, or the button under the name once the text is very large.
     private func row<A: View>(@ViewBuilder _ trailing: () -> A) -> some View {
         let t = trailing()
-        let name = HStack(spacing: 14) {
+        let name = HStack(spacing: 16) {
             Avatar(friend: person.person, size: 44)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(person.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 if let u = person.username, !u.isEmpty {
                     Text(verbatim: "@" + u).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
@@ -148,12 +148,12 @@ struct FriendOfFriendRow: View {
         }
         return Group {
             if type.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 10) { name; t }
+                VStack(alignment: .leading, spacing: 12) { name; t }
             } else {
                 HStack(spacing: 12) { name; t.fixedSize() }
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .frame(minHeight: 64)
         .contentShape(Rectangle())
     }

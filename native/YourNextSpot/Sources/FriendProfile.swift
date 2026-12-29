@@ -235,7 +235,7 @@ struct FriendProfileView: View {
     var body: some View {
         let s = profiles.summary(friend, store: store)
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 20) {
                 header(s)
                 if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
                     typeHero(s)
@@ -337,11 +337,11 @@ struct FriendProfileView: View {
     }
 
     private func header(_ s: FriendSummary) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
                 Avatar(friend: friend, size: 72)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(friend.name).font(Typo.display(28)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(friend.name).typo(.title).lineLimit(2).minimumScaleFactor(0.7)
                     if let since = s.since, !s.partial {
                         Text("On Chili since \(since.formatted(.dateTime.month(.wide).year()))").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
@@ -357,7 +357,7 @@ struct FriendProfileView: View {
         let count = Text("\(n) friends").font(.system(.subheadline, weight: .semibold))
         if open {
             NavigationLink(value: Route.friendsOf(friend)) {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     count.foregroundStyle(Theme.primaryText)
                     Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Theme.primaryText)
                 }
@@ -366,7 +366,7 @@ struct FriendProfileView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens their friends list")
         } else {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 count.foregroundStyle(Ember.ink)
                 Label("Private account", systemImage: "lock.fill").font(.system(.footnote)).foregroundStyle(Ember.ink2)
             }
@@ -395,17 +395,17 @@ struct FriendProfileView: View {
             Divider().frame(height: 34)
             stat(s.monthSpots, String(localized: "this month"))
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .padding(.bottom, s.partial ? 22 : 0)
+        .padding(.bottom, s.partial ? 20 : 0)
         .overlay(alignment: .bottomLeading) {
-            if s.partial { Text("From their latest posts").font(.caption).foregroundStyle(Ember.ink2).padding(.leading, 14) }
+            if s.partial { Text("From their latest posts").font(.footnote).foregroundStyle(Ember.ink2).padding(.leading, 16) }
         }
     }
 
     private func stat(_ n: Int, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(n.formatted()).font(Typo.display(26)).foregroundStyle(Theme.ink)
+        VStack(spacing: 4) {
+            Text(n.formatted()).typo(.section).foregroundStyle(Theme.ink)
             Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity)
@@ -472,7 +472,7 @@ struct FriendProfileView: View {
                         Button {
                             withAnimation(Weight.settle) { city = on ? nil : c.name; showAll = false }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: 4) {
                                 let flag = City.flag(c.country ?? "")
                                 if !flag.isEmpty { Text(flag) }
                                 Text(c.name).font(.system(.subheadline, weight: .semibold))
@@ -508,7 +508,7 @@ struct FriendProfileView: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 70) }
+                    if i > 0 { Hairline().padding(.leading, 16) }
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
@@ -526,7 +526,7 @@ struct FriendProfileView: View {
                 VStack(spacing: 0) {
                     let shown = showAll ? visits : Array(visits.prefix(8))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
-                        if i > 0 { Hairline().padding(.leading, 60) }
+                        if i > 0 { Hairline() }
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
                             .swipeRow("profile-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
@@ -542,7 +542,7 @@ struct FriendProfileView: View {
 
     private func note(_ t: String) -> some View {
         Text(t).font(Typo.body).foregroundStyle(Ember.ink2)
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
@@ -563,12 +563,12 @@ struct CompactVisitRow: View {
     var body: some View {
         HStack(spacing: 12) {
             PlaceThumb(place: visit.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(showName ? "\(visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name) · \(visit.place.name)" : visit.place.name)
                     .font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4)
                 // The rest goes onto a second line when there isn't room, rather than pushing the row off the screen.
-                FlowLayout(spacing: 5) {
-                    HStack(spacing: 5) {
+                FlowLayout(spacing: 4) {
+                    HStack(spacing: 4) {
                         RatingMark(rating: visit.rating, size: 14)
                         Text(visit.rating.word).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
                     }
@@ -580,10 +580,10 @@ struct CompactVisitRow: View {
                 }
             }
             .layoutPriority(1)
-            Spacer(minLength: 6)
+            Spacer(minLength: 8)
             Text(shortWhen).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }
@@ -603,14 +603,14 @@ struct BothBeenRow: View {
     var body: some View {
         HStack(spacing: 12) {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                 Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }
@@ -629,7 +629,7 @@ struct BothBeenList: View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 70) }
+                    if i > 0 { Hairline().padding(.leading, 16) }
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }

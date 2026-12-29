@@ -41,7 +41,7 @@ struct YearFinalRow: View {
             }
             .buttonStyle(.row)
         }
-        .padding(.horizontal, 14).padding(.vertical, 2)
+        .padding(.horizontal, 16).padding(.vertical, 4)
         .plate(Corner.shape(Corner.card))
         .fullScreenCover(isPresented: $on) { YearFinalView().environmentObject(Store.shared) }
         #if DEBUG
@@ -100,12 +100,12 @@ struct YearFinalView: View {
     }
 
     private func title(_ s: String) -> some View {
-        Text(s).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+        Text(s).typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private func question(_ e: Experience) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: "\(e.name) · #\(run.picks.count + 1)").kicker().contentTransition(.numericText())
             title(String(localized: "Which one wins?"))
             Text("Your best from each country, head to head.").font(Typo.body).foregroundStyle(Ember.ink2)
@@ -121,7 +121,7 @@ struct YearFinalView: View {
                     }
                     .buttonStyle(.row)
                     .disabled(tapped != nil)
-                    if i < run.contenders.count - 1 { EmberHairline(inset: 80) }
+                    if i < run.contenders.count - 1 { EmberHairline() }
                 }
             }
         }
@@ -130,7 +130,7 @@ struct YearFinalView: View {
     }
 
     private var result: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 24) {
             title(YearFinal.title(YearFinal.year))
             ForEach(done, id: \.kind) { d in
                 VStack(alignment: .leading, spacing: 4) {
@@ -138,10 +138,10 @@ struct YearFinalView: View {
                     ForEach(Array(d.picks.enumerated()), id: \.element) { i, id in
                         if let p = store.place(id) {
                             row(p, line: [Store.countryName(store.countryKey(p))]) {
-                                Text(verbatim: "\(i + 1)").font(Typo.display(i == 0 ? 40 : 30))
-                                    .foregroundStyle(i == 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3))
+                                Text(verbatim: "\(i + 1)").typo(i == 0 ? .large : .title)
+                                    .foregroundStyle(i == 0 ? Ember.ember : Ember.ink2)
                             }
-                            if i < d.picks.count - 1 { EmberHairline(inset: 80) }
+                            if i < d.picks.count - 1 { EmberHairline() }
                         }
                     }
                 }
@@ -153,8 +153,8 @@ struct YearFinalView: View {
     private func row<T: View>(_ p: Place, line: [String], @ViewBuilder trailing: () -> T) -> some View {
         HStack(spacing: 16) {
             PlaceThumb(place: p, size: CGSize(width: 140, height: 140), corner: 16).frame(width: 64, height: 64).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                 Text(line.filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -652,16 +652,41 @@ final class Store: ObservableObject {
     struct UndoOffer: Equatable { let id = UUID(); let text: String }
     @Published private(set) var undoOffer: UndoOffer?
     private var undoRevert: (() -> Void)?
+    /// The Undo for a log while the after-log screen is up: that screen already says it's logged, and the message would
+    /// sit over its headline. It's offered when the screen closes, however it closes.
+    private var heldUndo: (offer: UndoOffer, revert: () -> Void, onScreen: Bool)?
     private struct Snap { let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
 
     /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
+    /// `held`: the after-log screen comes up next, so the offer waits until it closes (`releaseUndo`).
     @discardableResult
-    func undoable<T>(_ text: String, _ change: () -> T) -> T {
+    func undoable<T>(_ text: String, held: Bool = false, _ change: () -> T) -> T {
         let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
         let out = change()
-        undoRevert = { [weak self] in self?.restore(snap) }
-        undoOffer = UndoOffer(text: text)
+        let after = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+        let revert: () -> Void = { [weak self] in self?.restore(snap, changedTo: after) }
+        guard held else { undoRevert = revert; undoOffer = UndoOffer(text: text); return out }
+        // Whatever was on offer before this log goes: Undo takes back the newest change.
+        undoRevert = nil; undoOffer = nil
+        let offer = UndoOffer(text: text)
+        heldUndo = (offer, revert, false)
+        // The form was closed while its photos were still being saved: no screen came up to wait for.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            if let h = self?.heldUndo, h.offer == offer, !h.onScreen { self?.releaseUndo() }
+        }
         return out
+    }
+
+    /// The after-log screen is up: a held Undo waits for it to close.
+    func holdUndo() { heldUndo?.onScreen = true }
+
+    /// The after-log screen closed: the Undo that waited is offered now, for its own five seconds.
+    func releaseUndo() {
+        guard let h = heldUndo else { return }
+        heldUndo = nil
+        undoRevert = h.revert
+        withAnimation(Weight.settle) { undoOffer = h.offer }
     }
 
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
@@ -683,18 +708,31 @@ final class Store: ObservableObject {
         undoRevert = nil
     }
 
-    /// Puts things back as they were, and syncs only what differs.
-    private func restore(_ snap: Snap) {
+    /// Puts back what the change touched, and syncs only what differs. Anything that arrived since (a visit or a list
+    /// from another phone) stays: the offer can wait minutes behind the after-log screen.
+    private func restore(_ snap: Snap, changedTo after: Snap) {
         let now = Dictionary(visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let then = Dictionary(snap.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        visits = snap.visits
-        for id in now.keys where then[id] == nil { enqueue(.deleteVisit(id)) }
-        for (id, v) in then where now[id] != v { enqueue(.putVisit(id)) }
-        if wantToGo != snap.wantToGo { wantToGo = snap.wantToGo; enqueue(.putList(Self.hitListKey)) }
+        let made = Dictionary(after.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let touched = Set(then.keys).union(made.keys).filter { then[$0] != made[$0] }
+        visits = (visits.filter { !touched.contains($0.id) } + snap.visits.filter { touched.contains($0.id) }).sorted(by: Facts.newer)
+        for id in touched where then[id] == nil && now[id] != nil { enqueue(.deleteVisit(id)) }
+        for id in touched { if let v = then[id], now[id] != v { enqueue(.putVisit(id)) } }
+        if snap.wantToGo != after.wantToGo {
+            let had = Set(snap.wantToGo.map(\.id)), got = Set(after.wantToGo.map(\.id)), have = Set(wantToGo.map(\.id))
+            // In both before and after, but gone now: taken off since, so it stays off.
+            let back = wantToGo.filter { !had.contains($0.id) && !got.contains($0.id) }
+                + snap.wantToGo.filter { !got.contains($0.id) || have.contains($0.id) }
+            if back != wantToGo { wantToGo = back; enqueue(.putList(Self.hitListKey)) }
+        }
         let nowL = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // The spots and name go back; what the server knows (version, people, link) stays current, or the undo
         // would go up against an old version and be merged away.
-        let snapLists = snap.lists.map { l -> SpotList in
+        let listsThen = Dictionary(snap.lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let listsMade = Dictionary(after.lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let moved = Set(listsThen.keys).union(listsMade.keys).filter { listsThen[$0] != listsMade[$0] }
+        let snapLists = lists.filter { listsThen[$0.id] == nil && !moved.contains($0.id) } + snap.lists.compactMap { l -> SpotList? in
+            guard moved.contains(l.id) else { return nowL[l.id] }   // not this change's: as it is now
             guard let n = nowL[l.id] else { return l }
             var l = l
             l.serverId = n.serverId; l.shared = n.shared; l.shareUrl = n.shareUrl; l.role = n.role; l.owner = n.owner
@@ -1848,6 +1886,8 @@ final class Store: ObservableObject {
         retryTask?.cancel(); retryTask = nil
         // A save still being written belongs to the account going away: let it land, then remove the file.
         Self.writer.sync {}
+        // An Undo still on offer belongs to that account too.
+        undoOffer = nil; undoRevert = nil; heldUndo = nil
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         Reactions.shared.reset()
         ClosedPlaces.shared.reset()

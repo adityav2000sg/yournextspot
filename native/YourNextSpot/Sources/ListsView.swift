@@ -235,6 +235,16 @@ struct ListDetailView: View {
     }
 
     private var isHitList: Bool { listID == Store.hitListKey }
+    /// A list all in one city you know well enough to guide someone round: its Share offers the guide too.
+    private var guideCity: String? {
+        #if APPCLIP
+        return nil
+        #else
+        let ps = store.places(inList: listID)
+        guard let c = ps.first?.cityKey, ps.allSatisfy({ $0.cityKey == c }), GuideStore.cities().contains(c) else { return nil }
+        return c
+        #endif
+    }
 
     /// The list as shown: open ones only when Open now is on, nearest first when that's on.
     private func shown(_ all: [Place]) -> [Place] {
@@ -409,9 +419,18 @@ struct ListDetailView: View {
                             Button("Leave this list", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
                         } else {
                         // A public page for the list: anyone with the link sees it, Chili users can save it all.
+                        if let c = guideCity {
+                            Menu("Share", systemImage: "square.and.arrow.up") {
+                                Button("This list", systemImage: "list.bullet") { menuTaps += 1; Task { await PublicList.share(listID, store: store) } }
+                                #if !APPCLIP
+                                Button("Your guide to \(c)", systemImage: "map") { menuTaps += 1; AppRouter.shared.makeGuide = GuideRef(id: c) }
+                                #endif
+                            }
+                        } else {
                         Button("Share this list", systemImage: "square.and.arrow.up") {
                             menuTaps += 1
                             Task { await PublicList.share(listID, store: store) }
+                        }
                         }
                         if list?.isShared == true {
                             Button("Stop sharing", systemImage: "eye.slash") {

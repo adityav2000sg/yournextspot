@@ -333,6 +333,9 @@ struct RootView: View {
         }
         .sheet(item: $router.openJoined) { j in JoinedSheet(ref: j).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openSharedList) { r in SharedListView(token: r.id).environmentObject(store).environmentObject(session) }
+        #if !APPCLIP
+        .modifier(GuideSheets())
+        #endif
         .sheet(item: $router.openWeb) { w in SafariView(url: w.url).ignoresSafeArea() }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
@@ -418,6 +421,9 @@ struct RootView: View {
     private func waitForLater(_ url: URL) {
         Attribution.note(url)
         PublicList.wait(url)
+        #if !APPCLIP
+        GuideLink.wait(url)
+        #endif
         if let ask = InviteAsk(url: url) { InviteWaiting.save(ask) }
         // A visit somebody shared with you: kept as well, for once you're signed in.
         let parts = url.pathComponents.filter { $0 != "/" }
@@ -471,6 +477,12 @@ struct RootView: View {
             if onboarding { PublicList.wait(url) } else { router.openSharedList = SharedListRef(id: token) }
             return
         }
+        #if !APPCLIP
+        if let token = GuideLink.token(url) {
+            if onboarding { GuideLink.wait(url) } else { router.openGuide = GuideRef(id: token) }
+            return
+        }
+        #endif
         // Hot Takes: yours from the app's own link; someone else's page (…/h/<token>) in Safari, inside Chili, since
         // the app has no screen for another person's year.
         if url.scheme == "yournextspot", url.host() == "hottakes" { tab = "passport"; router.openRecap = true; return }
@@ -553,6 +565,9 @@ struct RootView: View {
 
     private func showWaitingInvite() {
         if !onboarding, let token = PublicList.takeWaiting() { router.openSharedList = SharedListRef(id: token) }
+        #if !APPCLIP
+        if !onboarding, let token = GuideLink.takeWaiting() { router.openGuide = GuideRef(id: token) }
+        #endif
         if API.token != nil, !onboarding, let guest = UserDefaults.standard.string(forKey: "outing.waiting") {
             UserDefaults.standard.removeObject(forKey: "outing.waiting")
             claimGuest(guest)

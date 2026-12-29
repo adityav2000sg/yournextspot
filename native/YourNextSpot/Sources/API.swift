@@ -561,6 +561,7 @@ enum LocalData {
         TripPlans.shared.reset()
         #if !APPCLIP
         BuiltTrips.shared.reset()
+        GuideStore.shared.reset()
         #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP

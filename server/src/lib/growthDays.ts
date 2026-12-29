@@ -1,8 +1,8 @@
 /** Pure helpers for lib/growth.ts (no database), so tests can load them. */
-export const SOURCES = ["invite", "guest", "list", "city", "hottakes", "venue", "showdown", "clip", "appstore", "other"] as const;
+export const SOURCES = ["invite", "guest", "list", "guide", "city", "hottakes", "venue", "showdown", "clip", "appstore", "other"] as const;
 export type Source = (typeof SOURCES)[number];
 /** Sources where an existing person brought the new one in: these feed the viral factor. */
-export const PERSON_SOURCES: Source[] = ["invite", "guest", "list", "hottakes", "showdown", "clip"];
+export const PERSON_SOURCES: Source[] = ["invite", "guest", "list", "guide", "hottakes", "showdown", "clip"];
 
 export const cleanSource = (raw: unknown): Source | null =>
   typeof raw === "string" && (SOURCES as readonly string[]).includes(raw) ? (raw as Source) : null;

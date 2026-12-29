@@ -50,6 +50,8 @@ test("a guide in someone's name: free shows five in one city, Pro shows it all, 
     assert.doesNotMatch(p.html, /Place 6</, "the web still stops at five");
     const inApp = (await fetch(`${base}/api/native/guides/open/${saved.token}`).then((r) => r.json())) as { places: unknown[] };
     assert.equal(inApp.places.length, 12);
+    const named = (await fetch(`${base}/api/native/guides/open/@${id}/singapore`).then((r) => r.json())) as { token: string };
+    assert.equal(named.token, saved.token, "the link in their name opens the same guide in the app");
     assert.equal((await put(a, { city: "Dubai", places: twelve })).status, 200);
     assert.equal((await put(a, { city: "Rome", places: [place(1, { verdict: 1 })] })).status, 400, "nowhere they disliked");
 

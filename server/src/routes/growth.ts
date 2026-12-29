@@ -74,7 +74,7 @@ growthRouter.post("/pro/seen", requireAuth, async (req, res) => {
 
 /**
  * Where this person came from: the link that first opened the app. Set once, in the first 7 days. `ref` is the
- * invite code, guest-link token, list token or Hot Takes token; we keep only the person it points to.
+ * invite code, guest-link token, list, guide or Hot Takes token; we keep only the person it points to.
  */
 growthRouter.post("/me/source", requireAuth, async (req, res) => {
   const body = z.object({ source: z.enum(SOURCES), ref: z.string().trim().max(120).optional() }).safeParse(req.body);
@@ -93,6 +93,7 @@ async function refOwner(source: string, ref: string | undefined): Promise<string
   if (source === "invite") return (await findByCode(normaliseCode(ref)))?.id ?? null;
   if (source === "guest") return (await prisma.outingGuest.findUnique({ where: { token: ref }, select: { invitedById: true } }))?.invitedById ?? null;
   if (source === "list") return (await prisma.placeList.findFirst({ where: { shareToken: ref }, select: { userId: true } }))?.userId ?? null;
+  if (source === "guide") return (await prisma.cityGuide.findUnique({ where: { token: ref }, select: { userId: true } }))?.userId ?? null;
   if (source === "hottakes") return (await prisma.hotTakesShare.findUnique({ where: { token: ref }, select: { userId: true } }))?.userId ?? null;
   return null;
 }

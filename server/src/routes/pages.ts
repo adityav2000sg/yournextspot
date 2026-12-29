@@ -141,7 +141,8 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
       details: [
         {
           appIDs: [...new Set([...env.appleBundleIds, "com.adityavaidya.chili"])].map((b) => `${env.appleTeamId}.${b}`),
-          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }, { "/": "/l/*" }, { "/": "/h/*" }],
+          // The guide's App Store button stays on the web, so its owner can see who it brought in.
+          components: [{ "/": "/g/*/get", exclude: true }, { "/": "/g/*" }, { "/": "/@*/*" }, { "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }, { "/": "/l/*" }, { "/": "/h/*" }],
         },
       ],
     },

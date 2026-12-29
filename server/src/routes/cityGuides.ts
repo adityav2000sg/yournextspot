@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { env, hasR2 } from "../env.js";
 import { isPro } from "../lib/appStore.js";
@@ -54,7 +54,7 @@ const body = z.object({
 });
 
 const slugOf = (city: string) => cityKey(city).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "city";
-const VERDICT: Record<number, string> = { 3: "Good", 4: "Would go back", 5: "Obsessed" };
+const VERDICT: Record<number, string> = { 3: "Solid", 4: "Would go back", 5: "Obsessed" };
 const firstName = (n: string | null | undefined) => (n ?? "").trim().split(/\s+/)[0] || "A friend";
 
 type Row = { token: string; slug: string; city: string; country: string | null; live: boolean; intro: string | null; places: unknown; updatedAt: Date };
@@ -137,16 +137,19 @@ const once = slidingWindow(1, 24 * 3_600_000);
 const BOT = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord|twitter|linkedin|embed|curl|wget|headless/i;
 
 /** Every place in a guide, for "Keep them all" in the app. Counts as a save only when they do (POST below). */
-cityGuidesApi.get("/guides/open/:token", async (req, res) => {
-  const g = await findGuide({ token: req.params.token.slice(0, 40) });
+const openGuide = async (ref: Parameters<typeof findGuide>[0], res: Response) => {
+  const g = await findGuide(ref);
   if (!g) return res.status(404).json({ error: "That guide isn't shared any more." });
   const places = visible(g.places as GuidePlace[], isPro(g.user));
   const photos = await photoUrls(g.user.id, places);
   res.set("Cache-Control", "private, max-age=60").json({
-    city: g.city, country: g.country, intro: g.intro, owner: { id: g.user.id, name: g.user.displayName ?? "Friend", username: g.user.username },
+    token: g.token, city: g.city, country: g.country, intro: g.intro, owner: { id: g.user.id, name: g.user.displayName ?? "Friend", username: g.user.username },
     places: places.map(({ photoId, ...p }) => ({ ...p, photo: photoId ? photos.get(photoId) ?? null : null })),
   });
-});
+};
+cityGuidesApi.get("/guides/open/:token", (req, res) => openGuide({ token: req.params.token.slice(0, 40) }, res));
+/** The same guide from its nicer link, /@username/<city>. */
+cityGuidesApi.get("/guides/open/:username/:slug", (req, res) => openGuide({ username: req.params.username.replace(/^@/, "").slice(0, 40), slug: req.params.slug.toLowerCase().slice(0, 120) }, res));
 cityGuidesApi.post("/guides/open/:token/saved", requireAuth, async (req, res) => {
   const g = await findGuide({ token: String(req.params.token).slice(0, 40) });
   if (g && g.user.id !== me(req).userId && once.take(`s|${g.id}|${me(req).userId}`)) await bump(g.id, "saves");

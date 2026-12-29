@@ -45,8 +45,16 @@ http.createServer((req, res) => {
       // About as long as the real reading takes, so the looking line is there to be seen.
       return setTimeout(() => { res.writeHead(200, { "content-type": "application/json" }); res.end(answer); }, 1500);
     }
-    const on = http.request({ host: server.hostname, port: server.port, method: req.method, path: req.url, headers: { ...req.headers, "content-length": body.length } }, (r) => {
-      res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res);
+    const on = http.request({ host: server.hostname, port: server.port, method: req.method, path: req.url, headers: { ...req.headers, "content-length": body.length, "accept-encoding": "identity" } }, (r) => {
+      if (!String(r.headers["content-type"]).includes("json")) { res.writeHead(r.statusCode ?? 502, r.headers); return r.pipe(res); }
+      const got = [];
+      r.on("data", (d) => got.push(d)).on("end", () => {
+        // The server is told never to bring up Pro. Here it may, so the offer after an answer can be tested; "hardly ever", so
+        // the one at opening still stays away.
+        const out = Buffer.from(Buffer.concat(got).toString().replace(/"proAskEvery":0\b/g, '"proAskEvery":9999'));
+        const { "transfer-encoding": _, ...headers } = r.headers;
+        res.writeHead(r.statusCode ?? 502, { ...headers, ...(r.statusCode === 304 || r.statusCode === 204 ? {} : { "content-length": out.length }) }); res.end(out);
+      });
     });
     on.on("error", () => { res.writeHead(502); res.end(); });
     on.end(body);

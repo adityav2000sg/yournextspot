@@ -5,6 +5,11 @@ cd "${0:A:h}/.."
 # Started earlier, so it could come up while the server did.
 xcrun simctl bootstatus "$SIM" -b >/dev/null
 xcrun simctl location "$SIM" set 25.2048,55.2708
+# Two photos of our own to pick from: a new simulator hasn't always unpacked Apple's by the time a test opens the picker.
+for i in 1 2 3 4 5; do
+  xcrun simctl addmedia "$SIM" Resources/Assets.xcassets/News/News-plates.imageset/plates.jpg Resources/Assets.xcassets/News/News-pizza.imageset/*.jpg && break
+  sleep 10
+done
 # A simulator's first minutes are slow enough to fail a test, so the app is opened once before the tests start.
 xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/YourNextSpot.app && xcrun simctl launch "$SIM" com.adityavaidya.chili -demo >/dev/null && sleep 45
 xcrun simctl uninstall "$SIM" com.adityavaidya.chili

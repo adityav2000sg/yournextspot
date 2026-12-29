@@ -152,9 +152,9 @@ struct ChiliProView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    // Beside the close button on a small iPhone, under it on the rest.
+                    // design-ok: beside the close button on a small iPhone, under it on the rest
                     .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : 64)
-                VStack(alignment: .leading, spacing: short ? 6 : 12) {
+                VStack(alignment: .leading, spacing: short ? 8 : 12) {
                     perk(String(localized: "Trips that plan themselves"))
                     perk(String(localized: "Ask Chili anything, any time"))
                     perk(String(localized: "As many picks as you like"))
@@ -179,7 +179,7 @@ struct ChiliProView: View {
     }
 
     private func perk(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Circle().fill(Ember.ember).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }.accessibilityHidden(true)
             Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
         }
@@ -243,24 +243,24 @@ struct ChiliProView: View {
                     Text("Yearly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
                     if !size.isAccessibilitySize { Spacer(minLength: 8) }
                     if let s = mine ? String(localized: "25% off your first year") : p.saves.map({ String(localized: "Save \($0)%") }) {
-                        Text(s).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
+                        Text(s).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Ember.wine).padding(.horizontal, 12).padding(.vertical, 4).background(Ember.cream, in: Capsule())
                     }
                 }
-                Text(tight: p.price, -2).font(Typo.display(short ? 40 : 50)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 6)
-                if !note.isEmpty { Text(note).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.9)).padding(.top, 2).fixedSize(horizontal: false, vertical: true) }
+                Text(tight: p.price, -2).typo(short ? .large : .hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 4)
+                if !note.isEmpty { Text(note).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.9)).padding(.top, 4).fixedSize(horizontal: false, vertical: true) }
             }
-            .padding(.horizontal, 20).padding(.vertical, short ? 12 : 18)
+            .padding(.horizontal, 20).padding(.vertical, short ? 12 : 16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 GeometryReader { g in
                     let w = g.size.width * 2.3
                     Image("Card-street-pro").resizable().interpolation(.high).frame(width: w, height: w / MetalCard.ratio).offset(x: -0.18 * w, y: -0.27 * w)
                         .frame(width: g.size.width, height: g.size.height, alignment: .topLeading).clipped()
-                        .overlay(LinearGradient(colors: [Ember.c(0x140305).opacity(0.75), Ember.c(0x140305).opacity(0.15)], startPoint: .leading, endPoint: .trailing))
+                        .overlay(LinearGradient(colors: [Color.black.opacity(0.75), Color.black.opacity(0.15)], startPoint: .leading, endPoint: .trailing))
                 }
             }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(on ? Ember.c(0xFFF3E8) : Ember.line, lineWidth: on ? 2.5 : 1))
+            .overlay(shape.strokeBorder(on ? Ember.cream : Ember.line, lineWidth: on ? 2.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.pressable)
@@ -273,15 +273,15 @@ struct ChiliProView: View {
         let on = p.id == plan?.id
         let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
         return Button { picked = p.id } label: {
-            VStack(alignment: .leading, spacing: short ? 0 : 3) {
+            VStack(alignment: .leading, spacing: short ? 0 : 4) {
                 Text(p.lifetime ? "For good" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
                 Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
                 Text(p.lifetime ? "once, never again" : "every month").font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 16).padding(.vertical, short ? 10 : 14)
+            .padding(.horizontal, 16).padding(.vertical, short ? 8 : 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(shape.fill(Ember.ink.opacity(0.055)))
-            .overlay(shape.strokeBorder(on ? Ember.c(0xFFF3E8) : Ember.line, lineWidth: on ? 2.5 : 1))
+            .overlay(shape.strokeBorder(on ? Ember.cream : Ember.line, lineWidth: on ? 2.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.pressable)

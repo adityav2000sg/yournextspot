@@ -300,8 +300,14 @@ final class Session: NSObject, ObservableObject {
     func save(_ u: MeUser?) {
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
-        if u?.founder == true, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
+        if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
             UserDefaults.standard.set("scoville", forKey: InviteLadder.finishKey)
+        }
+        // First Edition people start in First Edition. Before they could choose, the line above had put Scoville on their
+        // phones too, hidden under First Edition: that one is cleared, once. Scoville picked from now on stays.
+        if u?.edition != nil, !UserDefaults.standard.bool(forKey: "card.firstStart") {
+            UserDefaults.standard.set(true, forKey: "card.firstStart")
+            if CardWear.choice == "scoville" { UserDefaults.standard.set("", forKey: InviteLadder.finishKey) }
         }
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)

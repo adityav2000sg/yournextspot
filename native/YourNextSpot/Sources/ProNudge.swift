@@ -1,11 +1,12 @@
 #if !APPCLIP
 import SwiftUI
+import StoreKit
 
-// MARK: - What Chili brings up about Pro by itself
+// MARK: - What Chili asks for by itself when it opens
 //
 // One thing at most each time Chili opens, only on Home with nothing in the way, and never when it was opened for something
 // (a link, an alert, a widget) or What's new just played:
-//  - without Pro: the price screen, as often as ProTiming says,
+//  - the price screen (without Pro) and Apple's own rating request taking turns, as often as ProTiming says,
 //  - in a free week: on its fifth and sixth day, when it ends and what it did for them.
 // See them: -demo -onboarded YES -proNudge offer (or renewing, or leaving), with -proTally 2,14,31,62 for the counts.
 
@@ -66,12 +67,25 @@ final class ProNudge: ObservableObject {
             ending = w
             return
         }
-        guard mayOffer else { return }
-        // Pro given to the account since it was last open (First Edition, a free month).
-        await Session.shared.refresh()
-        if !Pro.shared.canBuy { await Pro.shared.loadPlans() }
-        guard mayOffer, Pro.shared.canBuy, calm() else { return }
-        offering = true
+        guard let first = turn else { return }
+        if first == .offer {
+            // Pro given to the account since it was last open (First Edition, a free month).
+            await Session.shared.refresh()
+            if !Pro.shared.canBuy { await Pro.shared.loadPlans() }
+        }
+        guard let now = turn, calm() else { return }
+        switch now {
+        case .offer:
+            guard Pro.shared.canBuy else { return }
+            offering = true
+        case .rate:
+            guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return }
+            // Apple decides whether it shows, and never says.
+            ReviewAsk.asked()
+            AppStore.requestReview(in: scene)
+        case .pass: break
+        }
+        var s = seen; s.asked = .now; s.rating = now == .offer; seen = s
     }
 
     // MARK: Offering
@@ -81,12 +95,18 @@ final class ProNudge: ObservableObject {
         set { if let v = try? JSONEncoder().encode(newValue) { d.set(v, forKey: "pro.nudge") } }
     }
     /// Anything about to put up the price screen without being asked checks this first, and says how it ended with `closed`.
-    var mayOffer: Bool {
-        guard !Pro.shared.active, !AppConfig.demo else { return false }
-        let n = Store.shared.spotCount
-        if n >= ProTiming.places, seen.third == nil { seen.third = .now }
-        return ProTiming.offers(seen, places: n, now: .now)
+    var mayOffer: Bool { !Pro.shared.active && !AppConfig.demo && ProTiming.offers(noted, places: Store.shared.spotCount, now: .now) }
+    private var turn: ProTiming.Turn? {
+        ProTiming.turn(noted, places: Store.shared.spotCount, sells: !Pro.shared.active, ratingDue: ReviewAsk.due(logs: Store.shared.visits.count), now: .now)
     }
+    private var noted: ProTiming.Seen {
+        if Store.shared.spotCount >= ProTiming.places, seen.third == nil { seen.third = .now }
+        return seen
+    }
+    /// Something has been asked today already: no rating after a visit they loved. (Also for the friends discount: a day it's
+    /// shown is a day without a rating.)
+    var askedToday: Bool { [seen.last, seen.asked].contains { $0.map { Calendar.current.isDateInToday($0) } ?? false } }
+    func countAsk() { if !AppConfig.demo { seen.asked = .now } }
     /// The price screen is up, asked for or not: none comes by itself for a while.
     func priceShown() { guard !AppConfig.demo else { return }; seen.last = .now }
     /// One that came by itself was closed.

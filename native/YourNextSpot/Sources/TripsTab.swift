@@ -204,10 +204,12 @@ struct TripsView: View {
 
 extension BuiltTrip {
     var isOver: Bool { last < TripDay(.now, .current) }
-    /// "3 – 8 Mar", and the year once it isn't this one.
+    /// "3–8 Mar", and the year once it isn't this one. The phone's region decides the order: "Mar 3 – 8" in the US.
     var dates: String {
         let y = TripDay(.now, .current).y
-        return first == last ? first.short + (last.y == y ? "" : " \(String(last.y))") : "\(first.short) – \(last.short)" + (last.y == y ? "" : " \(String(last.y))")
+        guard first < last else { return first.short + (last.y == y ? "" : " \(String(last.y))") }
+        let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
+        return (last.y == y && first.y == y ? style : style.year()).format(first.at(12, .current)..<last.at(12, .current))
     }
     /// The plan as words, to send to whoever is coming along. Only the days that are open.
     func words(_ shows: (TripDayPlan) -> Bool) -> String {

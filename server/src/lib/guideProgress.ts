@@ -26,7 +26,8 @@ export function guideTicks(visits: TickVisit[]): Map<string, Tick> {
     const m = `${name}|${v.customCategory ?? ""}|${city}`;
     let hits = memo.get(m);
     if (!hits) {
-      hits = guideEntriesFor(name, v.customCategory ?? "", city);
+      // Local favourites vouch for a pick; they are not a list to finish.
+      hits = guideEntriesFor(name, v.customCategory ?? "", city).filter((e) => !e.list.local);
       memo.set(m, hits);
     }
     for (const e of hits) {
@@ -101,6 +102,7 @@ export function guideBooks(visits: TickVisit[]): GuideBook[] {
   const yourCities = new Set(visits.map((v) => (v.city ? cityKey(v.city) : "")).filter(Boolean));
   const weight = new Map(GUIDE_LISTS.map((l) => [l.id, l.weight]));
   return GUIDE_LISTS
+    .filter((l) => !l.local)
     .map((l) => book(l.id, ticks.filter((t) => t.entry.list.id === l.id), yourCities))
     .filter((b): b is GuideBook => b !== null)
     .sort((a, b) => b.been - a.been || Number(b.yours) - Number(a.yours) || (weight.get(b.id) ?? 0) - (weight.get(a.id) ?? 0));

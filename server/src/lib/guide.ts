@@ -46,6 +46,9 @@ const CITY_ALIASES: Record<string, string> = {
   beyoglu: "istanbul", fatih: "istanbul", kadikoy: "istanbul", sisli: "istanbul", besiktas: "istanbul", uskudar: "istanbul", sariyer: "istanbul",
   // Asia, where Apple often names the district.
   "kyoto city": "kyoto", "osaka city": "osaka", "taipei city": "taipei", "da nang city": "da nang", "ha noi": "hanoi",
+  delhi: "new delhi", "south delhi": "new delhi", "central delhi": "new delhi", bombay: "mumbai", "greater mumbai": "mumbai",
+  "jongno gu": "seoul", "gangnam gu": "seoul", "mapo gu": "seoul", "yongsan gu": "seoul", "seongdong gu": "seoul", "seodaemun gu": "seoul",
+  "north kuta": "canggu", "kuta utara": "canggu", kerobokan: "seminyak", "city of cape town": "cape town", "abu dhabi city": "abu dhabi",
   "phuket town": "phuket", "mueang phuket": "phuket", "mueang chiang mai": "chiang mai", "george town": "penang", "georgetown penang": "penang",
 };
 export function cityKey(city: string): string {
@@ -102,7 +105,8 @@ function matches(e: Entry, name: string, kind: string): boolean {
   return false;
 }
 
-export type GuideVote = { weight: number; line: string; source: string; url: string; lists: number };
+/** `everyday`: where people go on a normal day (a local favourite, a Bib Gourmand), rather than an award. */
+export type GuideVote = { weight: number; line: string; source: string; url: string; lists: number; everyday: boolean };
 
 /** The guides that name this place in this city, folded into one vote: the strongest list's line, plus how many more. */
 export function matchGuide(name: string, kind: string, city: string): GuideVote | undefined {
@@ -117,13 +121,29 @@ export function matchGuide(name: string, kind: string, city: string): GuideVote 
   return {
     weight: top.list.weight + 0.5 * Math.min(2, more),
     line: top.list.line(top.rank) + (more > 0 ? `, and ${more} more list${more === 1 ? "" : "s"}` : ""),
-    source: top.list.label, url: top.list.url, lists: ids.size,
+    source: top.list.label, url: top.list.url, lists: ids.size, everyday: Boolean(top.list.local) || top.list.weight <= 2,
   };
 }
 
-export type GuidePlace = { name: string; kind: GuideKind; line: string; source: string; url: string; lists: number; weight: number };
+export type GuidePlace = { name: string; kind: GuideKind; line: string; source: string; url: string; lists: number; weight: number; everyday: boolean };
 
-/** Every place the guides name in a city, strongest first, one row per place. */
+/** Takes turns between an award and an everyday place, awards first, for as long as there are both. */
+export function takeTurns<T>(places: T[], everyday: (p: T) => boolean): T[] {
+  const awards = places.filter((p) => !everyday(p)), local = places.filter(everyday), out: T[] = [];
+  for (let i = 0; i < Math.max(awards.length, local.length); i++) {
+    if (awards[i]) out.push(awards[i]);
+    if (local[i]) out.push(local[i]);
+  }
+  return out;
+}
+
+/** Of all kinds at once: half restaurants, then cafés and bars, so the first screen is a city and not one kind of meal. */
+const TURNS: GuideKind[] = ["restaurant", "coffee", "restaurant", "bar"];
+
+/**
+ * Every place the guides name in a city, one row per place, strongest first and mixed: someone landing there sees
+ * where locals go next to what critics rate, in any slice from the top.
+ */
 export function guideFor(city: string, kind?: string): GuidePlace[] {
   const entries = (INDEX.get(cityKey(city)) ?? []).filter((e) => !kind || e.kind === kind);
   const seen = new Map<string, GuidePlace>();
@@ -133,7 +153,11 @@ export function guideFor(city: string, kind?: string): GuidePlace[] {
     const v = matchGuide(e.name, e.kind, city);
     if (v) seen.set(k, { name: e.name, kind: e.kind, ...v });
   }
-  return [...seen.values()].sort((a, b) => b.weight - a.weight);
+  const best = [...seen.values()].sort((a, b) => b.weight - a.weight);
+  const of = (k: GuideKind) => takeTurns(best.filter((p) => p.kind === k), (p) => p.everyday);
+  const left = { restaurant: of("restaurant"), coffee: of("coffee"), bar: of("bar") }, out: GuidePlace[] = [];
+  while (out.length < best.length) for (const k of TURNS) { const p = left[k].shift(); if (p) out.push(p); }
+  return out;
 }
 
 /** Cities any guide covers, for the app to know where the guide is worth asking for. */

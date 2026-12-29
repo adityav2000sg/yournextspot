@@ -75,6 +75,8 @@ const RULES: Rule[] = [
     es: `Bib Gourmand, Guía MICHELIN ${where(g, l)}`, "pt-BR": `Bib Gourmand, Guia MICHELIN ${where(g, l)}`,
     "pt-PT": `Bib Gourmand, Guia MICHELIN ${where(g, l)}`, pl: `Bib Gourmand, Przewodnik MICHELIN ${where(g, l)}`,
   })],
+  [/^A city favourite, from (.+)$/, ([, by]) => ({ es: `Favorito de la ciudad, según ${by}`, "pt-BR": `Favorito da cidade, segundo ${by}`, "pt-PT": `Favorito da cidade, segundo ${by}`, pl: `Ulubione miejsce w mieście, według ${by}` })],
+  [/^A local classic, from (.+)$/, ([, by]) => ({ es: `Un clásico local, según ${by}`, "pt-BR": `Um clássico local, segundo ${by}`, "pt-PT": `Um clássico local, segundo ${by}`, pl: `Lokalny klasyk, według ${by}` })],
   [/^No\. (\d+) on (?:the )?(.+)$/, ([, n, list]) => ({ es: `N.º ${n} en ${list}`, "pt-BR": `Nº ${n} em ${list}`, "pt-PT": `N.º ${n} em ${list}`, pl: `Nr ${n} na liście ${list}` })],
   [/^On (?:the )?(.+)$/, ([, list]) => ({ es: `En la lista ${list}`, "pt-BR": `Na lista ${list}`, "pt-PT": `Na lista ${list}`, pl: `Na liście ${list}` })],
   [/^Loved by (\d+) people on Chili$/, ([, n]) => ({

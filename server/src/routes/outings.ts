@@ -640,6 +640,25 @@ export async function joinOuting(userId: string, outingId: string, visit: { id: 
   return outingId;
 }
 
+/**
+ * You deleted your visit: the others still went with you. Someone who only joined yours, or linked one of their own, may not
+ * have your name on their visit, and then it said they went alone.
+ */
+export async function keepName(userId: string, outingId: string) {
+  const [member, person, visits] = await Promise.all([
+    prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } }, select: { status: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
+    prisma.visitEntry.findMany({ where: { outingId, userId: { not: userId } }, select: { id: true, withNames: true } }),
+  ]);
+  const called = person?.displayName?.trim();
+  if (member?.status !== "joined" || !called) return;
+  const first = lower(called.split(/\s+/)[0]);
+  for (const v of visits) {
+    if (v.withNames.some((n) => lower(n) === lower(called) || lower(n) === first)) continue;
+    await prisma.visitEntry.update({ where: { id: v.id }, data: { withNames: { push: called } } });
+  }
+}
+
 /** Your visit leaves a shared visit (you deleted it, or unlinked it). The others keep theirs; an empty one goes. */
 export async function leaveOuting(userId: string, outingId: string) {
   await prisma.outingMember.updateMany({ where: { outingId, userId }, data: { status: "left", visitClientKey: null } });

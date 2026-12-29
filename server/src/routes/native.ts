@@ -38,7 +38,7 @@ import { ALERT_GROUPS, hasPush, pushFollowEvent, pushFriendEvent, pushToUser, ty
 import { firstOf, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
-import { joinOuting, leaveOuting, correctKind, spreadShared } from "./outings.js";
+import { joinOuting, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { usernameTaken } from "../lib/usernameRequests.js";
 import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
@@ -733,7 +733,10 @@ nativeRouter.delete("/visits/:clientKey", requireAuth, async (req, res) => {
   const shared = await prisma.visitEntry.findMany({ where: { userId, clientKey: req.params.clientKey, outingId: { not: null } }, select: { outingId: true } });
   await prisma.visitEntry.deleteMany({ where: { userId, clientKey: req.params.clientKey } });
   await deleteCloudPhotos({ userId, visitClientKey: req.params.clientKey });
-  for (const s of shared) if (s.outingId) await leaveOuting(userId, s.outingId);
+  for (const s of shared) if (s.outingId) {
+    await keepName(userId, s.outingId);
+    await leaveOuting(userId, s.outingId);
+  }
   res.status(204).end();
 });
 

@@ -1,0 +1,20 @@
+// One light C, one grid; only the colour changes. plate = [behind the C, the card]. mode 0 light on dark, 1 light on cream, 2 metal.
+const F=[
+{key:'explorer',title:'The Explorer',name:'Volt',mode:0,plate:['#1E2B0A','#090D04'],front:['#4FA81A','#A6E82E','#F0F06A'],back:['#2C6A12','#9AC92A'],ink:'#F7F6EA',sub:'#B9C79A'},
+{key:'cafe',title:'The Café Hopper',name:'Honey',mode:0,plate:['#3A1E07','#140A03'],front:['#E8761A','#FFAE2E','#FFE39A'],back:['#9A4A0E','#E89A2A'],ink:'#FFF5E8',sub:'#D9B78C'},
+{key:'street',title:'The Street Food Purist',name:'Chili',mode:0,plate:['#5E0A10','#25030A'],front:['#E3202A','#FF5A2E','#FFC06A'],back:['#8E0F1C','#F0452E'],ink:'#FFF3EC',sub:'#E5A89C'},
+{key:'cocktail',title:'The Cocktail Scout',name:'Negroni',mode:0,plate:['#430A1A','#16030A'],front:['#F0336E','#FF6A5A','#FFC27A'],back:['#9A1240','#FF5A7A'],ink:'#FFF1EE',sub:'#DFA3A8'},
+{key:'gem',title:'The Gem Hunter',name:'Emerald',mode:0,plate:['#07301F','#02120B'],front:['#0FA860','#4FD98A','#D6FFC2'],back:['#0A5E38','#2EB872'],ink:'#F0F8F0',sub:'#93C6A6'},
+{key:'night',title:'The Night Owl',name:'Neon Noir',mode:0,plate:['#2A0710','#060304'],front:['#D81E46','#FF4A62','#FFB49A'],back:['#6E0A22','#D8304E'],ink:'#FFF2EE',sub:'#CFA0A0'},
+{key:'ritual',title:'The Morning Ritualist',name:'Crema',mode:0,plate:['#2E1B10','#100905'],front:['#A8622E','#E0A25E','#FFE6C2'],back:['#5E361C','#B8783E'],ink:'#FBEFE2',sub:'#CDAC8C',glow:.7},
+{key:'connoisseur',title:'The Connoisseur',name:'Black Gold',mode:0,plate:['#1E1A10','#080706'],front:['#8E6A26','#E0BC68','#FFF0C6'],back:['#4A3814','#A8843A'],ink:'#F6EAD0',sub:'#B8A478',glow:.55},
+{key:'globetrotter',title:'The Globetrotter',name:'Sunset',mode:0,plate:['#4A140E','#1A0504'],front:['#F0466E','#FF7A4A','#FFC46A'],back:['#A02A34','#FF6A4A'],ink:'#FFF3EA',sub:'#E2AC98'},
+{key:'loyalist',title:'The Loyalist',name:'Wine and Rose Gold',mode:0,plate:['#4A0C1C','#1C040B'],front:['#B06A50','#EBB496','#FFECDC'],back:['#6E3426','#C08468'],ink:'#FFF2EA',sub:'#D8AC9C',glow:.55},
+{key:'critic',title:'The Tough Critic',name:'Titanium',mode:0,plate:['#303033','#111113'],front:['#76767C','#C6C6CC','#FFFFFF'],back:['#3E3E42','#8E8E94'],ink:'#F5F4F2',sub:'#A9A8A6',glow:.45},
+{key:'enthusiast',title:'The Enthusiast',name:'Flare',mode:0,plate:['#E2481A','#A8240C'],front:['#FFA03A','#FFD86A','#FFF6D2'],back:['#FF6A2A','#FFB04A'],ink:'#FFF8EE',sub:'#FFD9BC',glow:.6},
+{key:'newcomer',title:'The Newcomer',name:'Spark',mode:1,plate:['#FFF9F2','#F5E8DA'],front:['#E0302E','#FF6A4A','#FFA27A'],back:['#C42428','#FF8A6A'],ink:'#211813',sub:'#7A6254'},
+{key:'brunch',title:'The Brunch Romantic',name:'Mimosa',mode:1,plate:['#FFEFD2','#F6CE94'],front:['#F0601A','#FF9A2A','#FFC94A'],back:['#D84A12','#FF8A2A'],ink:'#38200E',sub:'#80542A'},
+{key:'aesthete',title:'The Aesthete',name:'Opal',mode:1,plate:['#FFFDFA','#EEE6DE'],front:['#F07A9E','#FFB07A','#7ACFA6'],back:['#E05A86','#8ADAB4'],ink:'#211B18',sub:'#736862'},
+{key:'first',title:'First Edition',name:'First Edition',mode:2,dark:1,satin:['#F0C6AC','#D9A184','#F6D6C2','#D29A7E','#B07358'],plate:['#E9B79C','#B87860'],front:['#A5121E','#C21A28','#E23A3A'],back:['#7E0C18','#B0141F'],ink:'#34090C',sub:'#5E2620'},
+{key:'scoville',title:'',name:'Scoville',mode:0,plate:['#8A0C12','#3A040A'],front:['#FF3A22','#FF7A2A','#FFD88A'],back:['#C4141C','#FF5A2A'],ink:'#FFF3E8',sub:'#F2A88E'},
+];

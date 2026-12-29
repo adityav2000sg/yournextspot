@@ -420,7 +420,7 @@ struct GuideOpenView: View {
     }
     private func message(_ t: String, _ l: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Poster(line: t, size: 30)
+            Poster(line: t)
             if let l { Text(l).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24)

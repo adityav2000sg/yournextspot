@@ -790,8 +790,10 @@ nativeRouter.post("/lists/by-id/:id/leave", requireAuth, async (req, res) => {
 
 /** G2: a shared list by its public token, for "Save all to Chili". No sign-in needed (the page is public anyway). */
 nativeRouter.get("/lists/shared/:token", async (req, res) => {
+  // Apps up to 1.3.6 (74) encode "-" and "_" twice, so they arrive as "%2D" and "%5F": read those as the characters they mean.
+  const token = req.params.token.replace(/%2D/gi, "-").replace(/%5F/gi, "_").slice(0, 40);
   const l = await prisma.placeList.findUnique({
-    where: { shareToken: req.params.token.slice(0, 40) },
+    where: { shareToken: token },
     include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] }, user: { select: { id: true, displayName: true, avatarAt: true } } },
   });
   if (!l || !l.shared) return res.status(404).json({ error: "That list isn't shared any more." });

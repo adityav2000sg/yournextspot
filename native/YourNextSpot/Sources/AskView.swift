@@ -71,7 +71,7 @@ struct AskView: View {
             Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
         }
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
-        .background { Color.clear.fullScreenCover(isPresented: $thanking, onDismiss: ProNudge.shared.closed) { ChiliProView(from: .answer) } }
+        .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
         .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
         .onChange(of: phase) { _, p in
             if p == .background { left = .now }

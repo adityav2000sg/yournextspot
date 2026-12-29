@@ -266,7 +266,8 @@ struct AccountPage: View {
             Section {
                 Button("Sign out") { confirmSignOut = true }
                     .disabled(deleting)
-                    .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    .confirmationDialog(Store.shared.unsent ? "Sign out? Some changes aren't backed up yet. They stay on this phone and go up when you sign in here again."
+                                        : "Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { session.signOut(); close() }
                     }
             }

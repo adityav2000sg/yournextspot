@@ -2073,6 +2073,9 @@ final class Store: ObservableObject {
         try? FileManager.default.removeItem(at: Self.file)
     }
 
+    /// Something here isn't in the account yet, so nothing may say it's backed up.
+    var unsent: Bool { !pending.isEmpty || !rejected.isEmpty || PhotoSync.shared.unsent }
+
     /// Signing out with changes the server hasn't got yet (offline, or it was down): they're put aside for this
     /// account, not deleted, and come back the next time it signs in on this phone.
     func park(for id: String) {

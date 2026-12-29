@@ -84,11 +84,11 @@ struct ChiliProView: View {
             case .finishes: FinishPicker()
             }
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             if step == .offer || step == .welcome {
                 // Not CloseButton: outside a toolbar iOS 26 draws that as the word.
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40) { dismiss() }
-                    .padding(.trailing, Theme.margin).padding(.top, 8).disabled(busy)
+                    .padding(.leading, Theme.margin).padding(.top, 8).disabled(busy)
             }
         }
         .background(Ember.char.ignoresSafeArea())
@@ -136,10 +136,12 @@ struct ChiliProView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     (Text(verbatim: "Chili ").foregroundStyle(Ember.ink) + Text(verbatim: "Pro.").foregroundStyle(Ember.ember))
                         .typo(.large).accessibilityAddTraits(.isHeader)
+                        // Beside the close button when there's nothing above it.
+                        .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0)
                     Text("Your log, map and friends are always free.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                // Level with the close button when there's nothing above it.
+                // Level with the close button.
                 .padding(.top, short ? 8 : 4)
                 VStack(spacing: 0) {
                     perk("airplane", String(localized: "Trips that plan themselves, as many as you like"))
@@ -399,7 +401,7 @@ struct FinishPicker: View {
             .background(Theme.ground)
             .safeAreaInset(edge: .bottom) { action(key) }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         }
         .sensoryFeedback(.selection, trigger: looking)

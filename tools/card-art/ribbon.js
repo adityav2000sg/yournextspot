@@ -52,6 +52,14 @@ function cardArt(f,W,H,o={}){const c=document.createElement('canvas');c.width=W;
    const k=u*.80+v*.60,w=st(.38,.80,k)*(1-st(.80,1.22,k))*.78;c=lerp(c,glint,w*Math.pow(1-.86*vv,1.5));
    for(let m=0;m<3;m++)d[n+m]=Math.floor(c[m]*255+R());d[n+3]=255}
   x.putImageData(im,0,0);}
+ // Chili Pro: solid polished metal, the light at the top right. The same sums as the app's going-Pro moment (GoingPro.metal).
+ if(f.metal){const [lo,mid,hi,glint]=f.metal.map(H3),lerp=(A,B,k)=>A.map((v,i)=>v+(B[i]-v)*k),st=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
+  const im=x.createImageData(W,H),d=im.data;let q=0x1E3779B9;const R=()=>{q^=q<<13;q^=q>>>17;q^=q<<5;return(q>>>0)/4294967296};
+  for(let j=0,n=0;j<H;j++)for(let i=0;i<W;i++,n+=4){const u=i/W,v=j/H,t=.5+.62*(u-.5)-.70*(v-.5),k=u*.8+v*.84,lx=u-.8,ly=(v-.1)*1.4;
+   let c=t<.5?lerp(lo,mid,st(0,.5,t)):lerp(mid,hi,st(.5,1,t));
+   c=lerp(c,glint,Math.min(1,.72*Math.exp(-(lx*lx+ly*ly)*2.6)+.34*Math.exp(-((k-.8)**2)*26)*(1-.7*v)));
+   for(let m=0;m<3;m++)d[n+m]=Math.floor(c[m]*255+R());d[n+3]=255}
+  x.putImageData(im,0,0);}
  // o.foot and o.head: the edge settles into the card's own colour, so the plain part of a Wallet pass carries straight on.
  const settle=(y0,y1)=>{const p=x.createLinearGradient(0,y0,0,y1);for(let i=0;i<=16;i++){const t=i/16;p.addColorStop(t,f.plate[1]+Math.round(255*t*t*(3-2*t)).toString(16).padStart(2,'0'))}x.fillStyle=p;x.fillRect(0,Math.min(y0,y1),W,Math.abs(y1-y0))};
  // o.end: where it must be done, for the poster, whose lower part Wallet covers with its own footer.
@@ -59,7 +67,7 @@ function cardArt(f,W,H,o={}){const c=document.createElement('canvas');c.width=W;
  if(o.foot)foot(low-H*o.foot);if(o.head)settle(H*o.head,0);
  const rb=ribbon(W,H,Object.assign({},{phase:.8,twists:2.05,width:.215,a0:46,sweep:-278,r:.325,cx:cx+.035,cy},f,o,{cx:cx+.072,cy}));
  if(f.mode==0){x.globalCompositeOperation='screen';x.filter=`blur(${W*.11*halo}px)`;x.globalAlpha=.55*(f.glow??1);x.drawImage(rb,0,0);x.filter=`blur(${W*.028*halo}px)`;x.globalAlpha=.38*(f.glow??1);x.drawImage(rb,0,0);}
- else{x.globalCompositeOperation='multiply';x.filter=`blur(${W*.035*halo}px) ${f.satin?'brightness(.35)':light?'':'brightness(0)'}`;x.globalAlpha=light?.38:f.satin?.6:.75;x.drawImage(rb,0,H*.018);}
+ else{x.globalCompositeOperation='multiply';x.filter=`blur(${W*.035*halo}px) ${f.satin||f.dark&&f.metal?'brightness(.35)':light?'':'brightness(0)'}`;x.globalAlpha=light?.38:f.satin||f.dark&&f.metal?.6:.75;x.drawImage(rb,0,H*.018);}
  x.filter='none';x.globalAlpha=1;x.globalCompositeOperation='source-over';
  // Again, so the C's own glow or shadow fades out before the edge instead of stopping at it.
  if(o.foot)foot(low-H*(o.glowFoot??o.foot));if(o.head)settle(H*o.head,0);

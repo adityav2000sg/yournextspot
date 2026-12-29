@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 # Pixels per point. Wallet stretches the poster past its nominal size on the big iPhones, so its @3x file is really 4x.
-SIZES = {'card': {3: 4}, 'poster': {2: 2, 3: 4}, 'strip': {2: 2, 3: 3}, 'hero': {3: 4}, 'herolight': {3: 4}}
+SIZES = {'card': {3: 4}, 'cardpro': {3: 4}, 'poster': {2: 2, 3: 4}, 'strip': {2: 2, 3: 3}, 'hero': {3: 4}, 'herolight': {3: 4}}
 Image.MAX_IMAGE_PIXELS = None
 src, out = sys.argv[1:3]
 def one(n):

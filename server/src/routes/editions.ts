@@ -50,7 +50,7 @@ editionsRouter.post("/admin/editions/:id", requireAuth, async (req, res) => {
   if (foundingGrant(u)) return res.json({ person: shown(u) });
   const editionUntil = new Date();
   editionUntil.setUTCMonth(editionUntil.getUTCMonth() + 13);
-  const given = await prisma.user.update({ where: { id: u.id }, data: { editionUntil }, select });
+  const given = await prisma.user.update({ where: { id: u.id }, data: { editionUntil, giftSeenAt: null }, select });
   await refreshPro(u.id);
   res.json({ person: shown(given) });
 });

@@ -283,6 +283,13 @@ extension Store {
     /// Who came, as names: friends by full name, then the others. Empty when it was just you.
     func companyNames(_ v: Visit) -> [String] { company(v).map(\.name) }
 
+    /// The same, to show: on a shared visit it's whoever is on it now, so a guest a friend added is beside their face.
+    func shownCompany(_ v: Visit) -> [String] {
+        guard !v.isJustMe, let id = v.outingId, let o = OutingStore.shared.byId[id], !o.invited, !sharedPartWaiting(v.id) else { return companyNames(v) }
+        let me = Session.shared.user?.id
+        return o.people.filter { $0.id != me }.map { m in friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
+    }
+
     /// The names on a visit that aren't a friend: the people to send a link to. A name that is one of the
     /// friends tagged (or any friend at all) is never listed again as "not in your friends yet".
     func guestNames(_ names: [String], tagged ids: [String] = []) -> [String] {
@@ -771,13 +778,20 @@ final class Store: ObservableObject {
 
     private struct Snap { var id = UUID(); let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]]
         /// The bill on each shared visit as everyone saw it then; nil inside: it had none.
-        var bills: [String: OutingBill?] = [:] }
+        var bills: [String: OutingBill?] = [:]
+        /// Who was on it then, as everyone saw it: this phone's own copy may not know them all.
+        var people: [String: [(id: String, name: String, was: String?)]] = [:]
+        var guests: [String: [String]] = [:] }
 
     /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
     /// `held`: the after-log screen comes up next, so the offer waits until it closes (`releaseUndo`).
     @discardableResult
     func undoable<T>(_ text: String, held: Bool = false, _ change: () -> T) -> T {
-        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings, bills: OutingStore.shared.byId.mapValues(\.bill))
+        // A change of yours still on its way up is newer than what the others see: this phone's copy is the one to go back to.
+        let me = Session.shared.user?.id, waiting = Set(visits.filter { sharedPartWaiting($0.id) }.compactMap(\.outingId))
+        let seen = OutingStore.shared.byId.filter { !waiting.contains($0.key) }
+        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings, bills: seen.mapValues(\.bill),
+                        people: seen.mapValues { o in o.people.filter { $0.id != me }.map { (id: $0.id, name: $0.name, was: $0.was) } }, guests: seen.mapValues { $0.guestNames })
         newestChange = snap.id
         let deleting = queuedDeletes
         let out = change()
@@ -858,16 +872,33 @@ final class Store: ObservableObject {
             var v = v.edited(since: m, onto: n)
             v.photoFiles += n.photoFiles.filter { !m.photoFiles.contains($0) && !v.photoFiles.contains($0) }
             v.videoFiles += n.videoFiles.filter { !m.videoFiles.contains($0) && !v.videoFiles.contains($0) }
+            // Right after signing in, this phone's copy knows only some of who came. Whoever the form found on it and kept,
+            // or took off, was on it: without them Undo took them off for everyone.
+            if !v.isJustMe, let id = v.outingId, let there = snap.people[id] {
+                let kept = Set(m.withIds).union(Set(m.takenOff ?? []).subtracting(then[v.id]?.takenOff ?? []))
+                let named = Set(m.with).union(Set(m.namesOff ?? []).subtracting(then[v.id]?.namesOff ?? []))
+                // Taken off by somebody before that: Undo doesn't invite them again.
+                for w in v.withIds where !m.withIds.contains(w) && !there.contains(where: { $0.id == w }) {
+                    v.withIds.removeAll { $0 == w }
+                    if let f = friends.first(where: { $0.id == w }) { v.with.removeAll { $0 == f.name } }
+                }
+                for p in there where kept.contains(p.id) && !v.withIds.contains(p.id) {
+                    v.withIds.append(p.id)
+                    if !v.with.contains(where: { PastVisits.sameName($0, p.name) || $0 == p.was }) { v.with.append(friends.first { $0.id == p.id }?.name ?? p.name) }
+                }
+                for g in snap.guests[id] ?? [] where named.contains(g) && !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
+            }
             // Shared by the change: the server has it by now, so what's undone goes to everyone there too.
-            guard !v.isJustMe, v.withIds != n.withIds || v.with != n.with || v.bill != n.bill else { return v }
+            guard !v.isJustMe, Set(v.withIds) != Set(n.withIds) || Set(v.with) != Set(n.with) || v.bill != n.bill else { return v }
             if v.outingId == nil { v.outingId = n.outingId }
             guard v.outingId != nil || sharedPartWaiting(v.id) else { return v }
-            v.takenOff = Array(Set(n.takenOff ?? []).union(n.withIds).subtracting(v.withIds))
-            v.namesOff = Array(Set(n.namesOff ?? []).union(n.with).subtracting(v.with))
+            // Off goes who the change put on, and nobody else.
+            v.takenOff = Array(Set(n.takenOff ?? []).union(Set(m.withIds).subtracting(then[v.id]?.withIds ?? [])).subtracting(v.withIds))
+            v.namesOff = Array(Set(n.namesOff ?? []).union(Set(m.with).subtracting(then[v.id]?.with ?? [])).subtracting(v.with))
             // The bill it had, as everyone saw it. It only comes off when it's sure there was none.
             var none = then[v.id]?.outingId == nil
             if let id = v.outingId, let was = snap.bills[id] { v.bill = was; none = was == nil }
-            v.clearBill = none && v.bill == nil && n.bill != nil ? true : nil
+            v.clearBill = v.bill == nil && (none && n.bill != nil || then[v.id]?.clearBill == true) ? true : nil
             retag.insert(v.id)
             return v
         }

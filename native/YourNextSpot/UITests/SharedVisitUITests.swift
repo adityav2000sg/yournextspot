@@ -177,6 +177,33 @@ final class SharedVisitUITests: XCTestCase {
         shot("everyone's still there")
     }
 
+    /// A phone just signed in takes Cleo off a visit whose bill is only Ana's and Ben's: the bill stays theirs, and Undo
+    /// brings everyone back, with the guest Ben added.
+    func testEditingWhoCameLeavesTheBillAndUndoBringsEveryoneBack() {
+        let cleo = person("Cleo"); friends(ana, cleo)
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$40", "costTable": "S$80"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id, cleo.id], "guests": ["Mei"], "takenOff": [String](), "namesOff": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]] as [String: Any])
+        func on() -> Set<String> { Set((outings(ana).first?["people"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }) }
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons[cleo.name].firstMatch).tapWhenReady()
+        shot("Cleo off, the bill still for two")
+        app.buttons["Save changes"].tapWhenReady()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Saved with no way back")
+        until("Cleo off it") { !on().contains(cleo.id) }
+        XCTAssertEqual(savedShares(ana), [40, 40], "The bill changed for everyone")
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        until("Cleo back on it") { on().contains(cleo.id) }
+        sleep(4)
+        XCTAssertTrue(on().isSuperset(of: [ben.id, cleo.id]))
+        XCTAssertEqual(outings(ana).first?["guests"] as? [String], ["Mei"], "Undo took off somebody Ana never touched")
+        XCTAssertEqual(savedShares(ana), [40, 40])
+        XCTAssertEqual((visits(ana).first?["answers"] as? [String: Any])?["cost"] as? String, "S$40")
+        shot("everyone back")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {

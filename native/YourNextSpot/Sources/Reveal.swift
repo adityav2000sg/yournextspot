@@ -15,8 +15,9 @@ enum Reveal {
               takes.contains(where: { !$0.isMe && $0.rating != nil }) else { return }
         shown.insert(o.id)
         Task {
-            // Whatever you rated it from closes first, and the full form has its own moment after a log.
-            for _ in 0..<120 {
+            // Whatever you rated it from closes first, and the full form has its own moment after a log: ten
+            // minutes, for whoever stays there to share it.
+            for _ in 0..<1200 {
                 try? await Task.sleep(for: .milliseconds(500))
                 if free { AppRouter.shared.reveal = OutingRef(id: o.id); return }
             }

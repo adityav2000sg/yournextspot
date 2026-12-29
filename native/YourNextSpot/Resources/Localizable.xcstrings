@@ -104189,30 +104189,30 @@
         }
       }
     },
-    "Chili looks for flights, hotels and tables you've already booked. It stays on your phone.": {
+    "Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili busca vuelos, hoteles y mesas que ya has reservado. Todo se queda en tu teléfono."
+            "value": "Chili busca vuelos, hoteles y mesas que ya has reservado. Tu calendario se queda en tu teléfono."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili procura voos, hotéis e mesas que você já reservou. Tudo fica no seu telefone."
+            "value": "O Chili procura voos, hotéis e mesas que você já reservou. Seu calendário fica no seu telefone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili procura voos, hotéis e mesas que já reservaste. Fica tudo no teu telefone."
+            "value": "O Chili procura voos, hotéis e mesas que já reservaste. O teu calendário fica no teu telefone."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili szuka zarezerwowanych już lotów, hoteli i stolików. Wszystko zostaje w twoim telefonie."
+            "value": "Chili szuka zarezerwowanych już lotów, hoteli i stolików. Twój kalendarz zostaje w twoim telefonie."
           }
         }
       }
@@ -120686,35 +120686,6 @@
         }
       }
     },
-    "When friends rate it, or love a spot thanks to you.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando tus amigos lo valoren o les encante un sitio gracias a ti."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando amigos avaliarem ou amarem um lugar graças a você."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando os amigos avaliarem ou adorarem um sítio graças a ti."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdy znajomi to ocenią albo pokochają miejsce dzięki tobie."
-          }
-        }
-      }
-    },
     "goal.year": {
       "extractionState": "manual",
       "localizations": {
@@ -120746,6 +120717,63 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld em %@"
+          }
+        }
+      }
+    },
+    "When friends rate it, or love a spot thanks to you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando tus amigos lo valoren o les encante un sitio gracias a ti."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando amigos avaliarem ou amarem um lugar graças a você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando os amigos avaliarem ou adorarem um sítio graças a ti."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy znajomi to ocenią albo pokochają miejsce dzięki tobie."
+          }
+        }
+      }
+    },
+    "Accounts are for people aged 13 and over. What you log stays on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las cuentas son para personas de 13 años o más. Lo que registres se queda en este teléfono."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As contas são para quem tem 13 anos ou mais. O que você registrar fica neste telefone."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As contas são para quem tem 13 anos ou mais. O que registares fica neste telefone."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konta są dla osób, które mają co najmniej 13 lat. To, co zapiszesz, zostaje na tym telefonie."
           }
         }
       }

@@ -155,6 +155,82 @@ final class TripUITests: XCTestCase {
         id("trips.next").tap(); XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10))
     }
 
+    /// Kept with the account: there on a new phone, called off with no signal and sent later, changed and deleted on another phone.
+    /// The table from their calendar is never sent.
+    func testTripsAreKeptWithTheAccount() {
+        open("booked", "Italy food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); build(cities: "Milan and Rome")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
+        XCTAssertTrue(kept { $0.count == 1 && $0[0]["trip"] is [String: Any] }, "It never reached the account")
+        let sent = (try? JSONSerialization.data(withJSONObject: account())).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        XCTAssertTrue(sent.contains("Rome")); XCTAssertFalse(sent.contains("booked"), "A calendar table was sent"); app.terminate()
+        // A new phone.
+        app.launchArguments = arguments("none", pro: true, also: ["-tripsForget"]); app.launch()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 40), "It isn't on the new phone"); XCTAssertTrue(id("trips.next").label.contains("Milan and Rome")); sleep(2); shot("k1 new phone")
+        id("trips.next").tap(); sleep(2); shot("k2 its days"); app.terminate()
+        // No signal: called off here, sent once there's a signal.
+        app.launchArguments = arguments("none", pro: true).map { $0 == Self.api ? "http://localhost:9" : $0 }; app.launch()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30)); id("trips.next").press(forDuration: 1.2); app.buttons["Cancel trip"].tap()
+        XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 8)); app.terminate()
+        XCTAssertNil((account().first?["trip"] as? [String: Any])?["cancelled"])
+        app.launchArguments = arguments("none", pro: true); app.launch()
+        XCTAssertTrue(kept { ($0.first?["trip"] as? [String: Any])?["cancelled"] != nil }, "Called off with no signal, it was never sent"); shot("k3 called off")
+        // Brought back on another phone, then deleted there. Coming back to Chili is enough to see it.
+        guard let one = account().first, let tid = one["id"] as? String, var trip = one["trip"] as? [String: Any] else { return XCTFail("Nothing there") }
+        trip["cancelled"] = nil
+        let now = { Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
+        XCTAssertTrue((200..<300).contains(raw("PUT", "/me/trips/" + tid, me, ["changedAt": now(), "trip": trip]).0))
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 15), "The other phone's change never came"); shot("k4 brought back")
+        XCTAssertTrue((200..<300).contains(raw("DELETE", "/me/trips/" + tid + "?changedAt=" + now(), me).0))
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()
+        XCTAssertTrue(id("trips.next").waitForNonExistence(timeout: 15), "Deleted on the other phone, still here"); shot("k5 deleted there")
+        // Deleted here goes there as well.
+        say("Milan next week"); app.buttons["Plan my trip"].tap(); milan()
+        XCTAssertTrue(kept { $0.contains { $0["trip"] is [String: Any] } }); id("trips.next").press(forDuration: 1.2); app.buttons["Cancel trip"].tap()
+        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Milan'")).firstMatch; XCTAssertTrue(r.waitForExistence(timeout: 8)); r.press(forDuration: 1.2); app.buttons["Delete trip"].tap()
+        XCTAssertTrue(kept { !$0.contains { $0["trip"] is [String: Any] } }, "Deleted here, still with the account")
+    }
+    /// Where Apple has said someone is under 13, there's no way into an account, and a plain reason. 13 and over sign in as ever.
+    func testUnder13HasNoAccount() {
+        open("none", nil); signOut(); app.terminate()
+        app.launchArguments = arguments("none", as: nil) + ["-ageBand", "under13"]; app.launch()
+        say("Milan next week"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(head("Accounts are for people aged 13 and over.").waitForExistence(timeout: 20)); shot("a1 under 13")
+        XCTAssertFalse(app.buttons["Continue with Google"].exists); app.terminate()
+        app.launchArguments = arguments("none", as: nil) + ["-ageBand", "from13"]; app.launch()
+        say("Milan next week"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 20)); XCTAssertFalse(head("Accounts are for people aged 13").exists)
+    }
+
+    /// Made by the version before, it's there after the update and goes up. Changed on two phones, the later change stands on both.
+    /// Gone with a deleted account.
+    func testAnOlderTripAndTwoPhones() {
+        open("none", "Milan next week", also: ["-tripsOld"]); milan(); app.terminate()
+        XCTAssertTrue(account().isEmpty, "The version before sent it")
+        app.launchArguments = arguments("none"); app.launch()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30), "The update lost it"); XCTAssertTrue(id("trips.next").label.contains("Milan")); shot("k6 after the update")
+        XCTAssertTrue(kept { $0.count == 1 && $0[0]["trip"] is [String: Any] }, "It never reached the account"); app.terminate()
+        // Called off here with no signal, then changed on the other phone: the other phone was later.
+        let off = arguments("none").map { $0 == Self.api ? "http://localhost:9" : $0 }
+        app.launchArguments = off; app.launch()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30)); id("trips.next").press(forDuration: 1.2); app.buttons["Cancel trip"].tap()
+        XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 8)); app.terminate(); sleep(1)
+        guard let one = account().first, let tid = one["id"] as? String, let trip = one["trip"] as? [String: Any] else { return XCTFail("Nothing there") }
+        XCTAssertTrue((200..<300).contains(raw("PUT", "/me/trips/" + tid, me, ["changedAt": Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)), "trip": trip]).0))
+        app.launchArguments = arguments("none"); app.launch()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30), "The later change lost"); sleep(3); XCTAssertTrue(id("trips.next").exists); shot("k7 the later one")
+        XCTAssertNil((account().first?["trip"] as? [String: Any])?["cancelled"]); app.terminate()
+        // An older change arriving late changes nothing.
+        var late = trip; late["cancelled"] = 0
+        _ = raw("PUT", "/me/trips/" + tid, me, ["changedAt": Date.now.addingTimeInterval(-86_400).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)), "trip": late])
+        XCTAssertNil((account().first?["trip"] as? [String: Any])?["cancelled"], "An older change won")
+        XCTAssertTrue((200..<300).contains(raw("DELETE", "/me", me).0))
+        me = signIn(myName); XCTAssertTrue(account().isEmpty, "The trips outlived the account")
+    }
+    private func account() -> [[String: Any]] { (raw("GET", "/me/trips", me).1 as? [String: Any])?["trips"] as? [[String: Any]] ?? [] }
+    private func kept(_ so: ([[String: Any]]) -> Bool) -> Bool { for _ in 0..<20 { if so(account()) { return true }; sleep(1) }; return false }
+
     /// With no account it asks for one on the trip's own page, never says the connection failed, and carries on once they're in.
     func testATripWithNoAccountAsksThemToSignIn() {
         open("none", nil); signOut(); app.terminate()

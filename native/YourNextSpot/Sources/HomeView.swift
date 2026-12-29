@@ -756,8 +756,9 @@ struct FullMapView: View {
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         return Map(position: $position, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.beside(placesVisited + wants, filter)) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+            ForEach(street.marks(beside: placesVisited + wants, filter)) { mark in
+                let p = mark.place
+                Annotation(p.name, coordinate: mark.at, anchor: .center) {
                     Button { taps += 1; rating = nil; selected = p } label: { StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1) }
                         .buttonStyle(.plain)
                         .accessibilityLabel(p.name)

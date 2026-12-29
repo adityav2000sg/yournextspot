@@ -486,6 +486,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         return items
     }
 
+    /// One question to Apple: what's listed around here. The sure ones first. Fast, but cut short in busy places: `around` asks more.
+    static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+        let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
+        r.pointOfInterestFilter = nearFilter
+        return unsureLast(merged(await ask { MKLocalSearch(request: r) }))
+    }
+
     /// The name typed, looked for within a couple of kilometres of where you stand.
     private func nextDoor(_ text: String, across: Double = 3000, filter: MKPointOfInterestFilter = PlaceSearch.foodFilter) async -> [MKMapItem] {
         guard let here else { return [] }

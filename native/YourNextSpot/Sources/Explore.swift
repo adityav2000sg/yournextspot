@@ -1147,8 +1147,9 @@ struct ExploreView: View {
     private func map(_ list: [ExploreSpot]) -> some View {
         Map(position: $camera, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.beside(list.map(\.place))) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+            ForEach(street.marks(beside: list.map(\.place))) { mark in
+                let p = mark.place
+                Annotation(p.name, coordinate: mark.at, anchor: .center) {
                     Button { open(p) } label: { StreetPin(place: p) }.buttonStyle(.plain).accessibilityLabel(p.name)
                 }
             }

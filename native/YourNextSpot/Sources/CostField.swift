@@ -36,6 +36,15 @@ enum Currency {
         return symbols.first { $0.value == t && !["CNY", "LKR", "NPR"].contains($0.key) }?.key
     }
 
+    /// Money nobody pays in fractions of.
+    private static let whole: Set<String> = ["JPY", "KRW", "VND", "IDR", "CLP", "ISK", "PYG", "UGX", "XAF", "XOF", "RWF", "KMF",
+                                             "DJF", "GNF", "VUV", "XPF", "BIF"]
+    static func digits(code: String) -> Int { whole.contains(code) ? 0 : 2 }
+    /// How many decimals an amount in this currency shows. With no symbol, the country's own currency.
+    static func digits(_ symbol: String, country: String = "") -> Int {
+        digits(code: Self.code(forSymbol: symbol, country: country) ?? Self.code(forCountry: country) ?? "")
+    }
+
     static func name(_ code: String) -> String { Locale.current.localizedString(forCurrencyCode: code) ?? code }
 
     /// Every currency worth listing, by name.
@@ -77,14 +86,14 @@ struct CostField: View {
 
     private var composed: String {
         guard let v = Double(amount), v > 0 else { return "" }
-        return Money.format(Currency.symbol(code), v)
+        return Money.precise(Currency.symbol(code), v)
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button { choosing = true } label: {
-                HStack(spacing: 5) {
-                    Text(Currency.symbol(code)).scaledFont(20, .bold, design: .rounded, cap: 1.35)
+                HStack(spacing: 4) {
+                    Text(Currency.symbol(code)).scaledFont(17, .semibold, cap: 1.35)
                     Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
                     Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
@@ -95,23 +104,26 @@ struct CostField: View {
             .buttonStyle(.pressable)
             .accessibilityLabel("Currency, \(Currency.name(code))")
 
-            TextField("0.00", text: $amount)
+            TextField(Currency.digits(code: code) == 0 ? "0" : "0.00", text: $amount)
                 .accessibilityIdentifier("cost")
                 .keyboardType(.decimalPad)
                 .focused($focused)
-                .scaledFont(26, .semibold, design: .rounded)
+                .typo(.section)
                 .monospacedDigit()
-                .padding(.horizontal, 14).frame(minHeight: 52)
+                .padding(.horizontal, 16).frame(minHeight: 52)
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 .onChange(of: amount) { _, new in
-                    let clean = Self.clean(new)
+                    let clean = Self.clean(new, decimals: Currency.digits(code: code))
                     if clean != new { amount = clean }
                 }
         }
         .preference(key: NumberPadUp.self, value: focused)
         .onAppear(perform: load)
         .onChange(of: amount) { _, _ in push() }
-        .onChange(of: code) { _, _ in push() }
+        .onChange(of: code) { _, c in
+            amount = Self.clean(amount, decimals: Currency.digits(code: c))   // yen has no cents
+            push()
+        }
         // Something else filled it in (a receipt): show that.
         .onChange(of: text) { _, new in if new != composed { load() } }
         .sheet(isPresented: $choosing) {
@@ -137,15 +149,16 @@ struct CostField: View {
         if c != text { text = c }
     }
 
-    /// Digits and one decimal point, two places at most. A comma counts as the point.
-    static func clean(_ s: String) -> String {
+    /// Digits and one decimal point, two places at most (none in yen). A comma counts as the point.
+    static func clean(_ s: String, decimals places: Int = 2) -> String {
         var out = "", dot = false, decimals = 0
         for ch in s.replacingOccurrences(of: ",", with: ".") {
             if ch.isNumber, ch.isASCII {
-                if dot { guard decimals < 2 else { continue }; decimals += 1 }
+                if dot { guard decimals < places else { continue }; decimals += 1 }
                 out.append(ch)
             } else if ch == ".", !dot {
                 dot = true
+                guard places > 0 else { continue }
                 out.append(out.isEmpty ? "0." : ".")
             }
         }
@@ -181,7 +194,7 @@ struct CurrencyPicker: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR…")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR")
             .navigationTitle("Paid in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
@@ -196,9 +209,9 @@ struct CurrencyPicker: View {
         } label: {
             HStack(spacing: 12) {
                 Text(Currency.symbol(c)).scaledFont(17, .bold, design: .rounded, cap: 1.35).frame(minWidth: 44, alignment: .leading)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(Currency.name(c)).foregroundStyle(Theme.ink)
-                    Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
+                    Text(note.map { "\(c), \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }

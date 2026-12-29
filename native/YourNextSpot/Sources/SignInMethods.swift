@@ -94,7 +94,7 @@ struct SignInMethodsPage: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 SettingsIcon(icon)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(.body, weight: .semibold))
                     Text(on ? "Linked" : "Not linked yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
@@ -117,7 +117,7 @@ struct SignInMethodsPage: View {
                     .transition(.opacity)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .animation(Weight.fade, value: failure?.text)
     }
@@ -126,7 +126,7 @@ struct SignInMethodsPage: View {
         let on = have.contains("email")
         HStack(spacing: 12) {
             SettingsIcon("envelope.fill")
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Email code").font(.system(.body, weight: .semibold))
                 Text(!on ? String(localized: "Comes with a real email on your Apple or Google sign-in")
                      : session.user?.email.map { String(localized: "A code to \($0) gets you in") } ?? String(localized: "A code to your email gets you in"))
@@ -138,7 +138,7 @@ struct SignInMethodsPage: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 

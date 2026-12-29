@@ -44,12 +44,12 @@ struct SelectBar: View {
     var onDelete: () -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Text(count == 0 ? "Tick the ones you want" : noun.many == "visits" ? "\(count) visits ticked" : "\(count) spots ticked")
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .contentTransition(.numericText())
                 .animation(Weight.fade, value: count)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onMove) {
                     Label(moveTitle, systemImage: "folder.badge.plus").labelStyle(TightLabel()).frame(maxWidth: .infinity)
                 }
@@ -63,10 +63,7 @@ struct SelectBar: View {
         }
         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .background {
-            Theme.ground.ignoresSafeArea(edges: .bottom)
-                .overlay(alignment: .top) { Rectangle().fill(Ember.line).frame(height: 1) }
-        }
+        .bottomGround()
         .transition(.opacity)
     }
 }
@@ -109,7 +106,7 @@ struct ListPickerSheet: View {
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
-                            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
                             Spacer()
                         }
                         .padding(.vertical, 12)
@@ -117,7 +114,7 @@ struct ListPickerSheet: View {
                     }
                     .buttonStyle(.row)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 2)
+                .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
@@ -125,7 +122,7 @@ struct ListPickerSheet: View {
             .background(Theme.ground)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     let id = store.newList(name)

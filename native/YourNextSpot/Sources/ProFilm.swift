@@ -39,6 +39,14 @@ struct ProFilm: View {
     private func scenes(_ d: ProTally.Done) -> [Scene] {
         [d.picks > 0 ? .picks : nil, d.loved.isEmpty ? nil : .loved, d.cities.isEmpty ? nil : .trips, d.questions > 0 ? .questions : nil, d.opens > 0 ? .opens : nil, .end].compactMap { $0 }
     }
+    /// -proFilmHold: each scene stays till it's tapped, for a test on a slow machine that would miss it.
+    private static var held: Bool {
+        #if DEBUG
+        Launch.has("-proFilmHold")
+        #else
+        false
+        #endif
+    }
     private static let long: [Scene: Double] = [.picks: 4.2, .loved: 3.9, .trips: 3.6, .questions: 4, .opens: 3.4]
 
     var body: some View {
@@ -54,7 +62,7 @@ struct ProFilm: View {
                         scene(now, done, 9, size)
                     } else {
                         TimelineView(.animation(minimumInterval: nil, paused: phase == .background)) { tl in
-                            let t = clock.at(tl.date, at), long = Self.long[now] ?? 4
+                            let long = Self.long[now] ?? 4, t = min(clock.at(tl.date, at), Self.held ? long - 0.3 : .infinity)
                             scene(now, done, t, size)
                                 // Fades as one picture, or the art shows through its own shade on the way out.
                                 .compositingGroup()
@@ -140,9 +148,9 @@ struct ProFilm: View {
     private func number(_ n: Int, _ words: String, under: String?, _ t: Double, _ u: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             let shown = still ? n : Int((Double(n) * Ease.out(t, 0.1, 1.5)).rounded())
-            Text(verbatim: shown.formatted()).font(Typo.fixedDisplay(280 * u)).tracking(-14 * u).lineLimit(1).minimumScaleFactor(0.3).monospacedDigit()
+            Text(tight: shown.formatted(), -14 * u).font(Typo.fixedDisplay(280 * u)).lineLimit(1).minimumScaleFactor(0.3).monospacedDigit()
                 .foregroundStyle(metal(t))
-                .background { Text(verbatim: shown.formatted()).font(Typo.fixedDisplay(280 * u)).tracking(-14 * u).lineLimit(1).minimumScaleFactor(0.3).monospacedDigit().foregroundStyle(metal(t)).blur(radius: 30 * u).opacity(0.7).accessibilityHidden(true) }
+                .background { Text(tight: shown.formatted(), -14 * u).font(Typo.fixedDisplay(280 * u)).lineLimit(1).minimumScaleFactor(0.3).monospacedDigit().foregroundStyle(metal(t)).blur(radius: 30 * u).opacity(0.7).accessibilityHidden(true) }
                 .padding(.vertical, -34 * u)
                 .modifier(Come(q: Ease.out(t, 0, 0.7), from: 60 * u))
             said(words, u).modifier(Come(q: Ease.out(t, 0.7, 1.4), from: 24 * u))
@@ -155,7 +163,7 @@ struct ProFilm: View {
             Text("The ones you'd go back to").font(.system(.headline)).foregroundStyle(front(1)).modifier(Come(q: Ease.out(t, 0.1, 0.7), from: 18 * u)).padding(.bottom, 16 * u)
             ForEach(Array(d.loved.enumerated()), id: \.offset) { i, n in
                 let a = 0.25 + Double(i) * 0.26
-                Text(verbatim: n).font(Typo.fixedDisplay(60 * u)).tracking(-2.2 * u).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(Ember.ink)
+                Text(tight: n, -2.2 * u).font(Typo.fixedDisplay(60 * u)).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(Ember.ink)
                     .modifier(Come(q: Ease.out(t, a, a + 0.7), from: 34 * u))
             }
         }
@@ -165,7 +173,7 @@ struct ProFilm: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(d.cities.enumerated()), id: \.offset) { i, c in
                 let a = 0.05 + Double(i) * 0.35
-                Text(verbatim: c).font(Typo.fixedDisplay(124 * u)).tracking(-6 * u).lineLimit(1).minimumScaleFactor(0.3).foregroundStyle(metal(t)).padding(.vertical, -8 * u)
+                Text(tight: c, -6 * u).font(Typo.fixedDisplay(124 * u)).lineLimit(1).minimumScaleFactor(0.3).foregroundStyle(metal(t)).padding(.vertical, -8 * u)
                     .modifier(Come(q: Ease.out(t, a, a + 0.8), from: 50 * u))
             }
             said(String(localized: "Every day, planned."), u).padding(.top, 14 * u).modifier(Come(q: Ease.out(t, 1.1, 1.8), from: 24 * u))
@@ -173,7 +181,7 @@ struct ProFilm: View {
     }
 
     private func said(_ s: String, _ u: CGFloat) -> some View {
-        Text(s).font(Typo.fixedDisplay(42 * u)).tracking(-1.3 * u).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).frame(maxWidth: 330 * u, alignment: .leading)
+        Text(tight: s, -1.3 * u).font(Typo.fixedDisplay(42 * u)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).frame(maxWidth: 330 * u, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
     private func small(_ s: String) -> some View {
@@ -315,13 +323,10 @@ struct ProFilmTile: View {
     var body: some View {
         let d = tally.done
         if !d.isEmpty {
-            Section {
-                Button { playing = true } label: { tile(d) }
-                    .buttonStyle(.pressable)
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                    .accessibilityIdentifier("pro.film")
-            }
-            .fullScreenCover(isPresented: $playing) { ProFilm(ending: .page) }
+            Button { playing = true } label: { tile(d) }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("pro.film")
+                .fullScreenCover(isPresented: $playing) { ProFilm(ending: .page) }
         }
     }
 
@@ -331,7 +336,7 @@ struct ProFilmTile: View {
         let big = d.picks > 0 ? d.picks.formatted() : d.cities.first ?? (d.questions > 0 ? d.questions : d.opens).formatted()
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 72)
-            Text(verbatim: big).font(Typo.fixedDisplay(112)).tracking(-5).lineLimit(1).minimumScaleFactor(0.3)
+            Text(tight: big, -5).font(Typo.fixedDisplay(112)).lineLimit(1).minimumScaleFactor(0.3)
                 .foregroundStyle(LinearGradient(colors: [Ember.c(f[2]).mix(with: .white, by: 0.5), Ember.c(f[2]), Ember.c(f[1])], startPoint: .top, endPoint: .bottom))
                 .padding(.vertical, -10)
             Text("What Pro has done for you").typo(.group).foregroundStyle(Ember.ink)

@@ -210,6 +210,8 @@ final class Pro: ObservableObject {
         if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-picks") {
             out = [Plan(id: Self.yearlyID, price: "US$49.99", aMonth: "US$4.17", saves: 30, trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$5.99"), Plan(id: Self.lifetimeID, price: "US$149.99")]
         }
+        // Long prices, to see they fit: -longPrice.
+        if AppConfig.demo, Launch.has("-longPrice") { out = [Plan(id: Self.yearlyID, price: "AED 4,499.99", aMonth: "AED 374.99", saves: 30, trial: true), Plan(id: Self.monthlyID, price: "₹12,999.00"), Plan(id: Self.lifetimeID, price: "Rp 1.499.000")] }
         #endif
         plans = out
     }

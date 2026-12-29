@@ -53,8 +53,8 @@ final class GuideStore: ObservableObject {
     #if DEBUG
     /// -guidePhotos: a drawn plate stands in for the photo on every visit, private ones too, where the server keeps none.
     private static let drawn = Photos.save(UIGraphicsImageRenderer(size: .init(width: 1200, height: 900)).image { c in
-        UIColor(red: 0.45, green: 0.17, blue: 0.12, alpha: 1).setFill(); c.fill(.init(x: 0, y: 0, width: 1200, height: 900))
-        UIColor(red: 0.96, green: 0.91, blue: 0.84, alpha: 1).setFill(); c.cgContext.fillEllipse(in: .init(x: 300, y: 150, width: 600, height: 600))
+        UIColor(red: 0.45, green: 0.17, blue: 0.12, alpha: 1).setFill(); c.fill(.init(x: 0, y: 0, width: 1200, height: 900))   // design-ok: a test picture
+        UIColor(red: 0.96, green: 0.91, blue: 0.84, alpha: 1).setFill(); c.cgContext.fillEllipse(in: .init(x: 300, y: 150, width: 600, height: 600))   // design-ok: a test picture
     })
     private static func testPhoto(_ v: Visit) -> [String] { Launch.has("-guidePhotos") ? ["test-photo"] : [] }
     #else

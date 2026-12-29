@@ -9,59 +9,32 @@ import UserNotifications
 // then every section is its own shape: a photo row, a strip, a notification stack, a podium photo, decks, headlines, pills.
 
 extension Rating {
-    /// The verdict's word colour on char, hotter the better.
+    /// The verdict as a word on the page, hotter the better. Straw and ash are too pale for words, so those stay ink.
     var emberText: Color {
         switch self {
-        case .never: Ember.ink3
-        case .meh: Ember.d(UIColor(hex: 0xA89892), UIColor(hex: 0x7A6A62))
-        case .solid: Ember.d(UIColor(hex: 0xFFC46B), UIColor(hex: 0x9A5B0E))
-        case .goBack: Ember.d(UIColor(hex: 0xFF9A9A), UIColor(hex: 0xC2412A))
-        case .obsessed: Ember.d(UIColor(hex: 0xFF6A5A), UIColor(hex: 0xA3172B))
+        case .never, .meh: Ember.ink2
+        case .solid: Theme.coffeeText
+        case .goBack, .obsessed: Ember.link
         }
     }
 }
 
-extension Experience {
-    /// Map pins only: lit from the top-left.
-    var pinGradient: RadialGradient {
-        let stops: [UInt32] = switch self {
-        case .restaurant: [0xFFB199, 0xF0433A, 0xA3172B]
-        case .coffee: [0xFFE2A8, 0xF2A93B, 0xB8761A]   // honey
-        case .bar: [0xE6FFB4, 0xB6F03C, 0x6FA80F]      // electric lime
-        }
-        return RadialGradient(colors: stops.map(Ember.c), center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 12)
-    }
-    var pinGlow: Color { self == .restaurant ? Ember.glow : self == .coffee ? Ember.c(0xF2A93B) : Ember.c(0xB6F03C) }
-}
-
-/// A glowing map pin in the kind's colour. The better you rated it, the more it glows; it breathes.
+/// A map pin in the kind's colour. The better you rated it, the more it glows. It never moves by itself.
 struct EmberPin: View {
     let experience: Experience
     var rating: Rating? = nil
     var hollow = false
-    var breathe = true
-    @Environment(\.accessibilityReduceMotion) private var still
-    @State private var lit = false
-    private var heat: Double {
-        switch rating { case .obsessed?: 0.7; case .goBack?: 0.5; case .solid?: 0.35; default: 0.22 }
-    }
     var body: some View {
-        Group {
-            if hollow {
-                Circle().strokeBorder(experience.pinGlow, lineWidth: 2.5)
-                    .background(Circle().fill(Ember.char.opacity(0.6)))
-                    .frame(width: 14, height: 14)
-            } else {
-                Circle().fill(experience.pinGradient)
-                    .overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 2))
-                    .frame(width: 18, height: 18)
-                    .shadow(color: experience.pinGlow.opacity(lit ? min(1, heat + 0.25) : heat), radius: 8)
-                    .scaleEffect(lit ? 1.08 : 1)
-            }
-        }
-        .onAppear {
-            guard breathe, !still, !hollow else { return }
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(Double.random(in: 0...1.2))) { lit = true }
+        if hollow {
+            Circle().strokeBorder(experience.flat, lineWidth: 3).padding(1.5)   // design-ok: inside a pin
+                .background(Circle().fill(Ember.paper))
+                .frame(width: 18, height: 18)
+                .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
+        } else {
+            Circle().fill(experience.flat)
+                .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 2))
+                .frame(width: 18, height: 18)
+                .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
         }
     }
 }
@@ -77,15 +50,14 @@ struct PhotoBubble: View {
             Pin(experience: place.experience)
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
                     .transition(.opacity)
             }
         }
         .task(id: place.id) {
             let img = await PlaceImages.shared.image(for: place, size: Self.size)
-            guard PlaceImages.isReal(PlaceImages.shared.source(place, size: Self.size)) else { return }
-            withAnimation(Weight.fade) { photo = img }
+            if let img { withAnimation(Weight.fade) { photo = img } }
         }
     }
 }
@@ -113,6 +85,7 @@ struct HomeActions: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Everyone swipes and one spot wins")
         }
+        .modifier(RoundLabels(labels: [String(localized: "Log it"), String(localized: "Recommend"), String(localized: "Surprise"), String(localized: "Showdown")]))
     }
 }
 
@@ -122,17 +95,19 @@ struct LatelyTile: View {
     var elsewhere: String? = nil
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, poster: true)).frame(width: 132, height: 168).clipped()
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 2) {
-                if let elsewhere { Text(elsewhere).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
-                FullName(visit.place.name, size: 17, display: true).foregroundStyle(.white)
-                Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(visit.rating.emberText).accessibilityLabel(visit.rating.word)
+            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, words: 0.42)).frame(width: 132, height: 168).clipped()
+            VStack(alignment: .leading, spacing: 4) {
+                if let elsewhere { Text(elsewhere).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
+                FullName(visit.place.name, step: .group).foregroundStyle(.white)
+                HStack(spacing: 8) {
+                    RatingMark(rating: visit.rating, size: 18)
+                    Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.paper).accessibilityLabel(visit.rating.word)
+                }
             }
             .padding(12)
         }
         .frame(width: 132, height: 168)
-        .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(10) }
+        .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(12) }
         // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
@@ -164,7 +139,7 @@ struct VisitStrip: View {
         let counts: [Int] = (0..<Self.days).reversed().map { back in byDay[cal.date(byAdding: .day, value: -back, to: today)!] ?? 0 }
         let new = store.newThisMonth
         NavigationLink(value: Route.visits) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text("Every visit, day by day").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                     Spacer()
@@ -191,7 +166,7 @@ struct VisitStrip: View {
                     }
                     Text("Today")
                 }
-                .scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
+                .scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
             }
         }
         .buttonStyle(.row)
@@ -212,25 +187,27 @@ struct ListDeck: View {
     /// "With Priya", on a list you edit with friends.
     var byline: String? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .top) {
                 RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
                 RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
-                        PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
+                        ListCover(kind: p.experience, places: places)
                     } else {
                         RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
                     }
                 }
                 .frame(width: 136, height: 150)
+                // The list says its own name first: read out, the places on its cover came before it.
+                .accessibilityHidden(true)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                 .shadow(color: Ember.shadow.opacity(0.16), radius: 12, y: 6)
             }
             .padding(.top, 12)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 let n = count ?? places.count
                 Text(progress?.line ?? String(localized: "\(n) spots")).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
@@ -242,13 +219,62 @@ struct ListDeck: View {
     }
 }
 
+/// A list's cover: the photos of its first spots, up to four. With no photos, what's on it, written on the kind's light.
+private struct ListCover: View {
+    let kind: Experience
+    let places: [Place]
+    @State private var pictured: [Place] = []
+
+    private var found: [Place] { Array(places.prefix(8).filter { PlaceImages.shared.source($0) != nil }.prefix(4)) }
+
+    var body: some View {
+        Group {
+            switch pictured.count {
+            case 0: names
+            case 1: thumb(0, 280, 300)
+            case 2: VStack(spacing: 2) { thumb(0, 280, 150); thumb(1, 280, 150) }   // design-ok: the seam between photos
+            case 3: VStack(spacing: 2) { thumb(0, 280, 150); HStack(spacing: 2) { thumb(1, 140, 150); thumb(2, 140, 150) } }   // design-ok: the seam between photos
+            default: VStack(spacing: 2) { HStack(spacing: 2) { thumb(0, 140, 150); thumb(1, 140, 150) }; HStack(spacing: 2) { thumb(2, 140, 150); thumb(3, 140, 150) } }   // design-ok: the seam between photos
+            }
+        }
+        .background(Theme.ground)
+        .onAppear { pictured = found }
+        .onChange(of: places) { _, _ in pictured = found }
+        .onReceive(PlaceImages.shared.changed) { id in
+            if places.contains(where: { $0.id == id }) { withAnimation(Weight.fade) { pictured = found } }
+        }
+        .task(id: places.prefix(4).map(\.id)) { for p in places.prefix(4) { _ = await PlaceImages.shared.image(for: p, size: CGSize(width: 120, height: 120)) } }
+    }
+
+    private func thumb(_ i: Int, _ w: CGFloat, _ h: CGFloat) -> some View {
+        PlaceThumb(place: pictured[i], size: CGSize(width: w, height: h), corner: 0).frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+    }
+
+    private var names: some View {
+        GeometryReader { g in
+            KindLight(kind: kind, words: CGRect(x: 0, y: g.size.height * 0.4, width: g.size.width, height: g.size.height * 0.6))
+        }
+        .overlay(alignment: .bottomLeading) {
+            ViewThatFits(in: .vertical) {
+                ForEach([3, 2, 1], id: \.self) { n in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(places.prefix(n)) { Text($0.name).fixedSize(horizontal: false, vertical: true) }
+                    }
+                }
+            }
+            .scaledFont(17, .semibold, cap: 1.2).foregroundStyle(Ember.paper).multilineTextAlignment(.leading)
+            .padding(12)
+        }
+    }
+}
+
 /// A section title in Ember: Bricolage, with an optional count beside it.
 struct EmberTitle: View {
     let title: String
     var count: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
             if let count { Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
         }
         .accessibilityElement(children: .combine)
@@ -333,13 +359,14 @@ struct MakeItYoursPills: View {
                 if !InviteReward.debugLocked, colours || store.friends.count >= InviteReward.goal {
                     Button { tryingColours = InviteReward.tryOn(store) } label: {
                         EmberRowLabel(icon: "paintpalette", title: String(localized: "Ember and Saffron"), subtitle: String(localized: "Unlocked card colours, yours for good")) {
-                            HStack(spacing: -6) {
+                            HStack(spacing: -8) {
                                 ForEach([CardPaint.ember, .saffron]) { p in
                                     Circle().fill(p.fill(for: nil)).frame(width: 26, height: 26)
                                         .overlay(Circle().strokeBorder(Ember.char, lineWidth: 2))
                                 }
                             }
                             .accessibilityHidden(true)
+                            EmberChevron()
                         }
                     }
                     .buttonStyle(.row)
@@ -356,14 +383,5 @@ struct MakeItYoursPills: View {
         .task { await checkNotifications() }
         .onChange(of: phase) { _, p in if p == .active { Task { await checkNotifications() } } }
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
-    }
-}
-
-extension Store {
-    /// Each place's best verdict, by place id.
-    var bestRatings: [String: Rating] {
-        var best: [String: Rating] = [:]
-        for v in visits where (best[v.place.id]?.rawValue ?? 0) < v.rating.rawValue { best[v.place.id] = v.rating }
-        return best
     }
 }

@@ -124,7 +124,7 @@ enum MonthRecap {
     @MainActor static func schedule(visits: [Visit]) {
         guard !AppConfig.demo else { return }
         let center = UNUserNotificationCenter.current()
-        let cal = Calendar.current
+        let cal = Facts.calendar
         guard let month = cal.dateInterval(of: .month, for: .now),
               let nextMonth = cal.date(byAdding: .month, value: 1, to: month.start) else { return }
         // Each month's note has its own id. Opening the app on the 1st before 10am used to cancel last month's
@@ -142,14 +142,13 @@ enum MonthRecap {
         let this = visits.filter { month.contains($0.visitDate) }
         // On 1 December the month note makes way for the year's Hot Takes, once there's a year worth recapping.
         let year = cal.component(.year, from: month.start)
-        let yearSpots = Set(visits.filter { cal.component(.year, from: $0.visitDate) == year }.map(\.place.id)).count
+        let yearSpots = Facts.spots(visits.filter { $0.year == year }).count
         let hotTakes = cal.component(.month, from: month.start) == 11 && yearSpots >= 3
         guard !this.isEmpty || hotTakes else { return }
         let before = visits.filter { $0.visitDate < month.start }
-        let spots = Set(this.map(\.place.id)).count
-        let newPlaces = Set(this.map(\.place.id)).subtracting(before.map(\.place.id)).count
-        let oldAreas = Set(before.map { $0.place.cityKey + "|" + $0.place.area })
-        let newAreas = Set(this.filter { !$0.place.area.isEmpty }.map { $0.place.cityKey + "|" + $0.place.area }).subtracting(oldAreas).count
+        let spots = Facts.spots(this).count
+        let (y, m) = (year, cal.component(.month, from: month.start)), newPlaces = YearGoal.firsts(visits).filter { $0.isIn(year: y, month: m) }.count
+        let newAreas = Set(Facts.areas(this).map(\.key)).subtracting(Facts.areas(before).map(\.key)).count
         let obsessed = this.filter { $0.rating == .obsessed }.count
         let never = this.filter { $0.rating == .never }.count
 
@@ -211,8 +210,8 @@ enum WeekNotes {
         }
 
         // Hot Takes last call: 30 December at 6pm, only when this year's Hot Takes are ready.
-        let year = cal.component(.year, from: .now)
-        let ready = store.visits.filter { cal.component(.year, from: $0.visitDate) == year }.count >= 3
+        let year = Facts.thisYear
+        let ready = store.visits.filter { $0.year == year }.count >= 3
         if Notify.enabled(.lastCall), ready,
            let when = cal.date(from: DateComponents(year: year, month: 12, day: 30, hour: 18)), when > .now {
             let c = UNMutableNotificationContent()
@@ -402,10 +401,11 @@ struct NotificationSettings: View {
         Section {
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
                 Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if k == .friends { Task { await Push.upload() } } })) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(k.title)
                         Text(k.detail).font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
+                    .padding(.vertical, 8)
                 }
                 .tint(Ember.ember)
                 // What's in Friends, one by one.

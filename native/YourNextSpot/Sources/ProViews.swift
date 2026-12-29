@@ -4,6 +4,21 @@ import StoreKit
 
 // MARK: - Chili Pro's screens: the offer, the finish picker, and the welcome
 
+extension Text {
+    /// Big words set close together. The last letter of a line keeps its own room: closed up like the rest, the text is
+    /// measured narrower than it's drawn, and the last letter loses its right edge.
+    init(tight s: String, _ by: CGFloat) {
+        var a = AttributedString()
+        for (i, c) in s.enumerated() {
+            let next = s.dropFirst(i + 1).first
+            var one = AttributedString(String(c))
+            if let next, next != "\n" { one.tracking = by }
+            a += one
+        }
+        self.init(a)
+    }
+}
+
 /// "Pro", small, beside something it unlocks.
 struct ProPill: View {
     var body: some View {
@@ -223,14 +238,15 @@ struct ChiliProView: View {
         let note = mine ? String(localized: "The usual price. Yours is a quarter less.") : [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? String(localized: "First week free.") : nil].compactMap { $0 }.joined(separator: " ")
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
+                let top = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top))
+                top {
                     Text("Yearly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
-                    Spacer(minLength: 8)
+                    if !size.isAccessibilitySize { Spacer(minLength: 8) }
                     if let s = mine ? String(localized: "25% off your first year") : p.saves.map({ String(localized: "Save \($0)%") }) {
-                        Text(s).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
+                        Text(s).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
                     }
                 }
-                Text(p.price).font(Typo.display(short ? 40 : 50)).tracking(-2).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 6)
+                Text(tight: p.price, -2).font(Typo.display(short ? 40 : 50)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 6)
                 if !note.isEmpty { Text(note).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.9)).padding(.top, 2).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.horizontal, 20).padding(.vertical, short ? 12 : 18)
@@ -502,6 +518,7 @@ struct ProProfileRow: View {
 
 struct ProPage: View {
     @ObservedObject private var pro = Pro.shared
+    @ObservedObject private var tally = ProTally.shared
     @State private var managing = false
     @State private var picking = false
     @State private var restoring = false
@@ -528,8 +545,7 @@ struct ProPage: View {
     }
 
     var body: some View {
-        SettingsPage("Chili Pro") {
-            ProFilmTile()
+        SettingsPage("Chili Pro", lead: tally.done.isEmpty ? nil : AnyView(ProFilmTile())) {
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }

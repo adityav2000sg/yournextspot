@@ -88,7 +88,7 @@ struct FriendsOfferRow: View {
         .fullScreenCover(isPresented: $picking) { ChiliProView(from: .friends) }
     }
     private func row(_ title: String, _ line: String, _ joined: Int, _ need: Int) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Text(line).font(.system(.footnote)).foregroundStyle(Ember.ink2)

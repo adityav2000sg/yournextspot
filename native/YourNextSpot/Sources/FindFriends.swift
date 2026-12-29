@@ -123,8 +123,8 @@ struct FindFriendsView: View {
             Group {
                 switch model.state {
                 case .explain:
-                    VStack(alignment: .leading, spacing: 14) {
-                        Poster(kicker: String(localized: "Find friends"), line: String(localized: "Who's already on Chili?"), size: 34)
+                    VStack(alignment: .leading, spacing: 16) {
+                        Poster(line: String(localized: "Who's already on Chili?"))
                         Text("Chili checks your contacts against people on Chili. Your phone scrambles each number and email before anything is sent, and names never leave your phone.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         PrimaryButton(title: String(localized: "Find my friends"), icon: "person.2.fill") { Task { await model.start(allowed: true) } }
@@ -133,7 +133,7 @@ struct FindFriendsView: View {
                     .padding(Theme.margin)
                     .frame(maxHeight: .infinity, alignment: .top)
                 case .failed:
-                    VStack(spacing: 14) {
+                    VStack(spacing: 16) {
                         Image(systemName: "wifi.exclamationmark").scaledFont(34, cap: 1.35).foregroundStyle(Ember.ink2)
                         Text("Couldn't reach Chili").font(Typo.headline)
                         Text("Check your connection and try again.").font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -142,14 +142,14 @@ struct FindFriendsView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .idle, .asking, .loading:
-                    VStack(spacing: 14) {
+                    VStack(spacing: 16) {
                         ProgressView()
                         Text("Looking through your contacts…").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .denied:
-                    VStack(alignment: .leading, spacing: 14) {
-                        Poster(kicker: String(localized: "Contacts are off"), line: String(localized: "Chili can't see your contacts."), size: 30)
+                    VStack(alignment: .leading, spacing: 16) {
+                        Poster(line: String(localized: "Chili can't see your contacts."))
                         Text("Turn on Contacts for Chili in Settings to find friends who are already here. Or send your invite link instead.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         PrimaryButton(title: String(localized: "Open Settings"), icon: "gear") {
@@ -166,7 +166,8 @@ struct FindFriendsView: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Find friends")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .task { if model.state == .idle { await model.start() } }
             // Back from Settings with more access: look again.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
@@ -208,7 +209,7 @@ struct FindFriendsView: View {
                 ForEach(model.onChili, id: \.match.id) { item in
                     HStack(spacing: 12) {
                         Avatar(friend: item.match.friend, size: 40)
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(item.contact).font(Typo.headline).foregroundStyle(Ember.ink)
                             if item.contact != item.match.name { Text("\(item.match.name) on Chili").font(Typo.caption).foregroundStyle(Ember.ink2) }
                         }
@@ -218,7 +219,7 @@ struct FindFriendsView: View {
                     .listRowBackground(Theme.card)
                 }
             } header: {
-                Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").kicker().textCase(nil)
+                Text(model.onChili.isEmpty ? "On Chili" : "On Chili, \(model.onChili.count)").kicker().textCase(nil)
             } footer: {
                 Text("Found by phone number (for people who turned on \"Let friends find me by phone\") and email address. Not here? Send them your friend code.")
             }
@@ -250,13 +251,13 @@ struct FindFriendsView: View {
     @ViewBuilder private func statusButton(_ m: ContactMatch) -> some View {
         switch m.status {
         case "friends":
-            Label("Friends", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(Ember.ink2)
+            Label("Friends", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.ink2)
         case "requested":
             RequestedButton(friend: m.friend) { model.cancelled(m) }
         default:
             Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                .padding(.horizontal, 16).padding(.vertical, 7).emberFill(Capsule())
+                .padding(.horizontal, 16).padding(.vertical, 8).emberFill(Capsule())
                 .buttonStyle(.plain)
         }
     }

@@ -167,13 +167,13 @@ struct DietaryChips: View {
 struct DietarySettingsView: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 Text("Picks lean towards places that suit you, and away from ones that don't. Nothing is hidden: a place that clearly fits says so on its page.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 DietaryChips()
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
         }
         .background(Theme.ground)
         .navigationTitle("What you eat")
@@ -187,13 +187,13 @@ struct DietarySettingsView: View {
 /// On a place page, under its name, when the place itself says it suits what you eat.
 struct FitsYouChip: View {
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Image(systemName: "checkmark.seal.fill").accessibilityHidden(true)
             Text("Fits you")
         }
         .font(.system(.footnote, weight: .semibold))
         .foregroundStyle(Ember.ink)
-        .padding(.horizontal, 10).frame(minHeight: 26)
+        .padding(.horizontal, 12).frame(minHeight: 26)
         .background(Ember.ink.opacity(0.08), in: Capsule())
         .accessibilityLabel("Fits what you eat")
     }

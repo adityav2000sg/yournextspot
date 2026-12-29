@@ -128,7 +128,7 @@ final class ClosedPlaces: ObservableObject {
 struct ClosedForGoodLabel: View {
     var body: some View {
         Label("Closed for good", systemImage: "xmark.circle")
-            .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink3)
+            .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2)
             .accessibilityLabel("Closed for good")
     }
 }

@@ -75,7 +75,7 @@ struct HeavyPressStyle: ButtonStyle {
 struct PlaceholderLines: View {
     var lines = 3
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(0..<lines, id: \.self) { i in
                 Capsule().fill(Ember.wash)
                     .frame(maxWidth: i == lines - 1 ? 180 : .infinity)
@@ -133,6 +133,17 @@ enum Haptics {
             continuous(at: 0.01, for: 0.16, intensity: 0.5, sharpness: 0.05),
         ]) {
             impact(.heavy, 1)
+        }
+    }
+
+    /// The verdict landing on a finished visit. Obsessed hits hardest; the ones you didn't like barely touch down.
+    static func landed(_ r: Rating) {
+        switch r {
+        case .obsessed: verdictSaved()
+        case .goBack: play([transient(at: 0, intensity: 0.8, sharpness: 0.45), continuous(at: 0.01, for: 0.09, intensity: 0.35, sharpness: 0.05)]) { impact(.medium, 1) }
+        case .solid: play([transient(at: 0, intensity: 0.65, sharpness: 0.45)]) { impact(.medium, 0.75) }
+        case .meh: play([transient(at: 0, intensity: 0.35, sharpness: 0.3)]) { impact(.light, 0.7) }
+        case .never: play([transient(at: 0, intensity: 0.6, sharpness: 0)]) { impact(.soft, 0.9) }
         }
     }
 

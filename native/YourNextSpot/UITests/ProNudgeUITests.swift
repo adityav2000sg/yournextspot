@@ -84,7 +84,7 @@ final class ProNudgeUITests: XCTestCase {
     }
     /// The film to its end, by tapping: each scene is there, then the price, and Give me the year just closes.
     func testAFreeWeekThatCarriesOn() {
-        launch(["-pro", "-proNudge", "renewing", "-proTally", "full"])
+        launch(["-pro", "-proNudge", "renewing", "-proTally", "full", "-proFilmHold"])
         for (i, says) in ["picked for you", "The ones you'd go back to", "Every day, planned", "answered", "opened your guide"].enumerated() {
             XCTAssertTrue(text(says).waitForExistence(timeout: i == 0 ? 15 : 8), "No scene with: \(says)"); usleep(1_800_000); look("film \(i + 1)")
             if app.buttons["proFilm.scene"].exists, text(says).exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap() }

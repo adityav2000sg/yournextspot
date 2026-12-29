@@ -20,7 +20,7 @@ enum Sample {
                   visitDate: Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now)!, moment: moment, rating: r, rank: nil,
                   vibes: vibes, answers: order.isEmpty ? [:] : ["order": order], note: note, with: with)
         }
-        let visits = [
+        var visits = [
             v(cicheti, 2, "Dinner", .obsessed, ["Date night", "Worth the wait"], sg ? "Crab spaghettini was unreal. Sit at the counter next time." : "Cacio e pepe was unreal. Sit at the bar next time.", ["Priya"], order: d.mainDish),
             v(atlasBar, 4, "Evening", .obsessed, ["Cocktails", "Buzzy"], sg ? "The room alone is worth it. Martini from the trolley." : "Eight seats. Let him pick the herbs and grind them for you.", ["Priya"], order: sg ? "Atlas martini" : "Gimlet"),
             v(atlasCoffee, 6, "Morning", .goBack, ["Quiet", "Good food"], "Big windows, slow Sunday.", order: "Oat flat white"),
@@ -65,6 +65,9 @@ enum Sample {
             #endif
             return v
         }
+        #if DEBUG
+        visits += Launch.has("-messy") ? messy { v($0, $1, $2, $3, $4, $5, $6, order: $7) } : []
+        #endif
         let friends = [Friend(id: "f-priya", name: "Priya"), Friend(id: "f-arjun", name: "Arjun"), Friend(id: "f-mei", name: "Mei")]
         let feed = [
             FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: sg ? "The buah keluak fried rice. Go." : "The fried chicken, in a takeaway box. Go.", social: VisitSocial(chilis: 4, chilied: true, comments: 3)),
@@ -83,10 +86,41 @@ enum Sample {
             SpotList(id: "l3", name: "Cheap and cheerful", emoji: "🍜", places: [maxwell, bao, dishoom]),
             SpotList(id: "l4", name: "Laptop cafés", emoji: "💻", places: [commonMan, prufrock, atlasCoffee]),
         ]
-        store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: friends, feed: feed,
+        #if DEBUG
+        let noFriends = Launch.has("-noFriends")
+        #else
+        let noFriends = false
+        #endif
+        store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: noFriends ? [] : friends, feed: noFriends ? [] : feed,
                        indexes: ["Singapore": CityIndex(restaurant: 9_800, coffee: 2_600, bar: 1_800), "London": CityIndex(restaurant: 15_000, coffee: 4_600, bar: 4_200),
                                  "New York": CityIndex(restaurant: 24_000, coffee: 4_000, bar: 5_500), "Tokyo": CityIndex(restaurant: 80_000, coffee: 7_000, bar: 14_000)])
     }
+
+    #if DEBUG
+    /// -messy: the visits that trip up a count. A chain at two outlets (level on visits with Atlas Coffeehouse), a Just me visit,
+    /// a spot with no city, one that went from Obsessed to Never, and one either side of midnight on New Year's Eve.
+    private static func messy(_ v: (Place, Int, String, Rating, [String], String, [String], String) -> Visit) -> [Visit] {
+        func p(_ id: String, _ name: String, _ e: Experience, _ cuisine: String, _ area: String, _ lat: Double, _ lng: Double, _ city: String, _ country: String) -> Place {
+            Place(id: "messy-" + id, name: name, experience: e, cuisine: cuisine, area: area, lat: lat, lng: lng, city: city, country: country)
+        }
+        var secret = v(p("secret", "Just Me Bar", .bar, "Cocktail bar", "Hidden Lane", 1.3010, 103.8600, "Singapore", "SG"), 9, "Late night", .obsessed, ["Quiet"], "Nobody knows.", ["Mei"], "Secret sour")
+        secret.justMe = true
+        let turned = p("turned", "Turncoat", .restaurant, "Thai", "Joo Chiat", 1.3130, 103.9010, "Singapore", "SG")
+        let eve = p("eve", "Countdown", .restaurant, "Korean", "Marina Bay", 1.2830, 103.8600, "Singapore", "SG")
+        func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int) -> Date { Calendar.current.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: 30))! }
+        func when(_ d: Date, _ r: Rating, _ id: String) -> Visit {
+            Visit(id: id, place: eve, visitDate: d, moment: "Late night", rating: r, vibes: [], answers: [:], note: "", with: [])
+        }
+        return [
+            v(p("chain-a", "Ember Coffee (Raffles Place)", .coffee, "Specialty coffee", "Raffles Place", 1.2840, 103.8510, "Singapore", "SG"), 5, "Morning", .solid, [], "", [], ""),
+            v(p("chain-b", "Ember Coffee - Joo Chiat", .coffee, "Specialty coffee", "Joo Chiat", 1.3125, 103.9015, "Singapore", "SG"), 16, "Morning", .goBack, [], "", [], ""),
+            secret,
+            v(p("nowhere", "Beach Shack", .restaurant, "Seafood", "", 3.2000, 73.2200, "", ""), 25, "Lunch", .goBack, [], "", [], ""),
+            v(turned, 30, "Dinner", .obsessed, [], "", [], ""), v(turned, 3, "Dinner", .never, [], "", [], ""),
+            when(at(2025, 12, 31, 23), .solid, "messy-eve-1"), when(at(2026, 1, 1, 0), .goBack, "messy-eve-2"),
+        ]
+    }
+    #endif
 }
 
 /// The spots demo mode shows, wherever it shows them: Sample, shared visits, onboarding.

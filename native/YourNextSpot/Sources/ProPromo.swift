@@ -68,12 +68,12 @@ struct ProPromoView: View {
                 art(size)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(promo.big).font(Typo.fixedDisplay(promo.size * u)).tracking(-0.045 * promo.size * u)
+                        Text(tight: promo.big, -0.045 * promo.size * u).font(Typo.fixedDisplay(promo.size * u))
                             .modifier(SetClose(size: promo.size * u))
                             .minimumScaleFactor(0.4).foregroundStyle(metal).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {
-                            Text(then).font(Typo.fixedDisplay(42 * u)).tracking(-1.3 * u).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 10 * u)
+                            Text(tight: then, -1.3 * u).font(Typo.fixedDisplay(42 * u)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 10 * u)
                                 .frame(maxWidth: 342 * u, alignment: .leading)
                         }
                         Text(promo.line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.76)).fixedSize(horizontal: false, vertical: true).padding(.top, 12)

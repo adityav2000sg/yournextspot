@@ -22,7 +22,10 @@
 	<string>1</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>BricolageDisplay-SemiBold.ttf</string>
+		<string>BricolageChili20-SemiBold.ttf</string>
+		<string>BricolageChili24-SemiBold.ttf</string>
+		<string>BricolageChili30-SemiBold.ttf</string>
+		<string>BricolageChili40-SemiBold.ttf</string>
 	</array>
 	<key>WKApplication</key>
 	<true/>

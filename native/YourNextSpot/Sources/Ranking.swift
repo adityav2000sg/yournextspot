@@ -3,8 +3,11 @@ import SwiftUI
 // Your ranking, country by country (the rules are in RankOrder.swift).
 
 extension String {
-    /// "of your 12 restaurants · United Kingdom". Unchanged when you've only ranked in one country.
-    func inCountry(_ country: String?) -> String { country.map { self + " · " + $0 } ?? self }
+    /// "of your 12 restaurants in Singapore". Unchanged when you've only ranked in one country.
+    func inCountry(_ country: String?) -> String {
+        guard let country else { return self }
+        return String(localized: "rank.in", defaultValue: "\(self) in \(country)", comment: "Second of your 7 restaurants, in Singapore.")
+    }
     /// The same for a whole sentence: its full stop makes way for the country.
     func sentenceInCountry(_ country: String?) -> String {
         guard let country else { return self }
@@ -24,7 +27,7 @@ struct RankTable {
     /// Your ranking of its kind in its country, without it.
     let list: [Place]
     let country: String?
-    /// The verdict it's placed under: the best you've given it, counting the one being logged.
+    /// The verdict it's placed under: the last you've given it, counting the one being logged.
     let verdict: Rating
     /// Positions in `list` of the spots it could be asked about: the same verdict, best first.
     let pool: [Int]
@@ -68,12 +71,15 @@ extension Store {
     }
 
     /// Who to ask about for this place and verdict. `editing` is the visit being changed: its old verdict doesn't count.
-    func rankTable(for p: Place, verdict: Rating, editing: String?) -> RankTable {
+    /// `date` and `moment` are the visit's: one from before your last time there doesn't change what you think now.
+    func rankTable(for p: Place, verdict: Rating, editing: String?, date: Date, moment: String) -> RankTable {
         let e = p.experience, all = ranked(e, country: countryKey(p))
         let list = all.filter { !Outlet.same($0, p) }
-        let others = visits.filter { $0.id != editing && $0.place.experience == e && Outlet.same($0.place, p) }.map(\.rating.rawValue)
-        let tier = max(verdict.rawValue, others.max() ?? 0)
-        let tiers = list.map { bestVerdict($0).rawValue }
+        var this = Visit(id: editing ?? "new", place: p, visitDate: date, moment: moment, rating: verdict, vibes: [], answers: [:], note: "", with: [])
+        this.loggedAt = editing.map { id in visits.first { $0.id == id }?.loggedAt } ?? .now
+        let others = visits.filter { $0.id != editing && $0.place.experience == e && Outlet.same($0.place, p) }
+        let tier = Facts.spots(others + [this]).first?.rating.rawValue ?? verdict.rawValue
+        let tiers = list.map { verdictOrNever($0).rawValue }
         var pool = list.indices.filter { tiers[$0] == tier }
         // A tea, dessert or bakery spot is compared with its own sort (as soon as you have one), not with espresso bars.
         if e == .coffee {
@@ -84,7 +90,7 @@ extension Store {
         let here = all.firstIndex { Outlet.same($0, p) }
         return RankTable(list: list, country: countryShown(p, e), verdict: Rating(rawValue: tier) ?? verdict, pool: pool,
                          start: tiers.firstIndex { $0 <= tier } ?? list.count,
-                         current: here.flatMap { bestVerdict(p).rawValue == tier ? $0 : nil })
+                         current: here.flatMap { verdictOrNever(p).rawValue == tier ? $0 : nil })
     }
 }
 
@@ -94,14 +100,19 @@ struct RankCompare: View {
     let place: Place
     let verdict: Rating
     var editing: String? = nil
+    /// When the visit was: the last one there is the one that counts.
+    var date = Date.now
+    var moment = ""
     /// Position in this country's ranking, from 0 (best). Nil until placed.
     @Binding var rank: Int?
+    /// Placed by your own answers, not by us.
+    var compared: Binding<Bool> = .constant(false)
     @EnvironmentObject var store: Store
     @State private var table: RankTable?
     @State private var duel = RankDuel(count: 0)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             if let table {
                 if let rank { settled(rank, table) } else if !duel.settled { question(table) }
             }
@@ -111,28 +122,39 @@ struct RankCompare: View {
         .animation(Weight.settle, value: rank)
         .onAppear { if table == nil { deal() } }
         .onChange(of: verdict) { _, _ in deal() }
+        .onChange(of: date) { _, _ in deal() }
+        .onChange(of: moment) { _, _ in deal() }
     }
 
-    /// Works out who to ask about. A verdict change that doesn't move it (a Solid night at a place you're Obsessed with)
-    /// leaves the answers alone.
+    /// Works out who to ask about. A verdict that doesn't move it (an older visit than your last, or the same verdict
+    /// again) leaves the answers alone.
     private func deal() {
-        let t = store.rankTable(for: place, verdict: verdict, editing: editing)
+        let t = store.rankTable(for: place, verdict: verdict, editing: editing, date: date, moment: moment)
         if let table, table.verdict == t.verdict { return }
         table = t
         duel = RankDuel(count: t.pool.count)
         rank = t.current ?? (t.pool.isEmpty ? t.start : nil)
+        compared.wrappedValue = false
     }
 
     @ViewBuilder private func settled(_ rank: Int, _ t: RankTable) -> some View {
         let e = place.experience
         let line = (t.list.isEmpty ? e.yourFirst : e.ofYours(t.list.count + 1)).inCountry(t.country)
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: "#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
-            Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-        if !t.pool.isEmpty {
-            Button("Redo the ranking") { duel = RankDuel(count: t.pool.count); self.rank = nil }
+        // Only once you've said which one wins, only on the verdict you said it for, and never under a bad verdict:
+        // "#9 of your 9" isn't something to be told about a place you won't go back to.
+        if compared.wrappedValue, t.verdict == verdict, verdict.rawValue >= Rating.solid.rawValue {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: "#\(rank + 1)").typo(.large).foregroundStyle(Theme.primaryText)
+                Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            if !t.pool.isEmpty {
+                Button("Redo the ranking") { duel = RankDuel(count: t.pool.count); self.rank = nil }
+                    .font(Typo.secondary).foregroundStyle(Theme.primaryText)
+            }
+        } else if !t.pool.isEmpty, verdict.rawValue >= Rating.solid.rawValue {
+            // It has a place already, from before or from its verdict: moving it is still a tap away, and says what it does.
+            Button("Compare it with your others") { duel = RankDuel(count: t.pool.count); self.rank = nil }
                 .font(Typo.secondary).foregroundStyle(Theme.primaryText)
         }
     }
@@ -142,7 +164,7 @@ struct RankCompare: View {
         let i = duel.rival { cuisine != nil && t.list[t.pool[$0]].realCuisine == cuisine }
         let rival = t.list[t.pool[i]]
         VStack(alignment: .leading, spacing: 4) {
-            Text("Which one wins?").font(Typo.display(24)).foregroundStyle(Theme.ink)
+            Text("Which one wins?").typo(.section).foregroundStyle(Theme.ink)
             Text(t.verdict.word.inCountry(t.country)).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .accessibilityElement(children: .combine)
@@ -165,6 +187,7 @@ struct RankCompare: View {
         duel = d
         if d.settled {
             rank = t.position(d.spot)
+            compared.wrappedValue = true
             Haptics.ranked()
         } else {
             UISelectionFeedbackGenerator().selectionChanged()
@@ -180,14 +203,10 @@ struct RankContender: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                PlaceThumb(place: place, size: CGSize(width: 340, height: 280), corner: 18, hero: true)
-                    .frame(maxWidth: .infinity).frame(height: 132)
+                SpotHero(place: place, size: CGSize(width: 340, height: 400))
+                    .frame(maxWidth: .infinity).frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(Typo.display(18)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1) }
-                }
+                if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(Rectangle())

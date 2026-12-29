@@ -63,6 +63,8 @@ struct LogVisitView: View {
     @State private var splitValues: [String: String] = [:]
     /// Whose share you've set yourself, oldest first: the others make up the rest.
     @State private var splitTyped: [String] = []
+    /// Set once, and given way to a newer one since: still not a share for somebody new to take half of.
+    @State private var gaveWay: Set<String> = []
     /// By amount, the bill the shares are fitted to. Nil when no total was given: then the total follows the shares.
     @State private var splitWhole: Double?
     /// Names being typed for people in the split who don't have one yet.
@@ -278,7 +280,7 @@ struct LogVisitView: View {
     private func setSplitMode(_ m: OutingBill.Mode) {
         splitMode = m
         splitValues = [:]
-        splitTyped = []
+        splitTyped = []; gaveWay = []
         splitWhole = m == .amount ? tableTotal?.value : nil
         settleSplit()
     }
@@ -288,8 +290,37 @@ struct LogVisitView: View {
         guard costIsTable, splitMode != .even else { return }
         guard let whole = splitMode == .percent ? 100 : splitWhole else { return }
         let r = OutingBill.settle(splitPeople.map(\.id), values: splitValues, typed: splitTyped, editing: editing, whole: whole, mode: splitMode, digits: splitDigits)
+        if let editing { gaveWay = gaveWay.union(splitTyped).subtracting(r.typed).subtracting([editing]) }
         splitTyped = r.typed
         if r.values != splitValues { splitValues = r.values }
+    }
+
+    /// Somebody came into the split or left it. What's been typed for the others stays as it is: by amount, whoever leaves
+    /// takes their share off the total, and somebody new starts at nothing.
+    private func splitPeopleChanged() {
+        guard costIsTable, splitMode != .even, let whole = splitWhole ?? (splitMode == .percent ? 100 : nil) else { return }
+        let ids = splitPeople.map(\.id)
+        var typed = splitTyped.filter { ids.contains($0) }
+        // Somebody new: only the shares nobody has set make room for them.
+        if ids.contains(where: { splitValues[$0] == nil }) {
+            typed = ids.filter { gaveWay.contains($0) && !typed.contains($0) } + typed
+            splitTyped = typed
+        }
+        func sum(_ who: [String]) -> Double { who.reduce(0) { $0 + (OutingBill.share(splitValues[$1]) ?? 0) } }
+        if splitMode == .amount {
+            // Typed past the bill while somebody was at nothing: the total has followed the shares.
+            let all = sum(Array(splitValues.keys))
+            if all > whole + 0.005 { splitWhole = all }
+            if ids.allSatisfy(typed.contains) {
+                splitTyped = typed
+                splitWhole = sum(ids)
+                splitValues = splitValues.filter { ids.contains($0.key) }
+                return
+            }
+        }
+        settleSplit()
+        // Percentages still have to make 100, so one gives way, but it's no less yours for that.
+        if ids.allSatisfy(typed.contains) { splitTyped = typed }
     }
 
     /// The total was changed by hand (or by a receipt): the shares are fitted to the new one.
@@ -333,6 +364,7 @@ struct LogVisitView: View {
             splitValues[to] = splitValues[from]
             splitValues[from] = nil
             splitTyped = splitTyped.map { $0 == from ? to : $0 }
+            if gaveWay.remove(from) != nil { gaveWay.insert(to) }
             splitNames[to] = splitNames[from]
             splitNames[from] = nil
         }
@@ -427,6 +459,7 @@ struct LogVisitView: View {
         }
         notInBill = named.filter { !keys.contains($0.id) }
         splitValues = OutingBill.tidy(values, mode: b.mode, digits: Currency.digits(b.currency, country: spot.country))
+        gaveWay = []
         splitTyped = b.mode == .even ? [] : splitPeople.map(\.id).filter { values[$0] != nil }
         splitWhole = b.mode == .amount ? b.total : nil
         if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
@@ -555,12 +588,7 @@ struct LogVisitView: View {
                                                 names: $splitNames,
                                                 onSeen: { sumSeen = $0 })
                                     .padding(.top, 4)
-                                    .onChange(of: splitPeople.map(\.id)) { _, _ in
-                                        // Typed past the bill while somebody was at nothing: the total has followed the shares, and stays there.
-                                        let sum = splitValues.values.compactMap(OutingBill.share).reduce(0, +)
-                                        if splitMode == .amount, let w = splitWhole, sum > w + 0.005 { splitWhole = sum }
-                                        settleSplit()
-                                    }
+                                    .onChange(of: splitPeople.map(\.id)) { _, _ in splitPeopleChanged() }
                                     .onChange(of: tableTotal?.value) { _, t in totalChanged(t) }
                                     .onChange(of: splitValues) { _, _ in totalFollowsShares() }
                             }

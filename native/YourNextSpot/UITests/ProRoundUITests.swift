@@ -19,6 +19,7 @@ final class ProRoundUITests: XCTestCase {
     private func open(_ args: [String]) {
         app.terminate()
         app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + args
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
     }
     private func home(_ args: String...) {

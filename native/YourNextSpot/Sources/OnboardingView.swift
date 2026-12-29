@@ -1068,8 +1068,8 @@ struct NudgeAsk: View {
                         let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                         row {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Hear what your friends think").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                Text("When they rate it too, or love a spot because of you. Plus one check-in after you've been out.")
+                                Text("Hear what they think").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                Text("When friends rate it, or love a spot thanks to you.")
                                     .font(.system(.footnote)).foregroundStyle(Ember.ink2)
                             }
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

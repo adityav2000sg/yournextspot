@@ -606,7 +606,15 @@ struct RootView: View {
     }
 }
 
-/// "Logged Kiln. Undo": a dark glass pill with five seconds to take it back.
+private extension View {
+    /// Every message at the top of the app sits on the same solid plate: glass let the page's icons show through the words.
+    func toastSurface() -> some View {
+        emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
+    }
+}
+
+/// "Logged Kiln. Undo": five seconds to take it back.
 struct UndoToast: View {
     let text: String
     var undo: () -> Void
@@ -616,13 +624,14 @@ struct UndoToast: View {
             Spacer(minLength: 8)
             Button { undo() } label: {
                 Text("Undo").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .padding(.horizontal, 16).frame(minHeight: 36)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
             }
             .buttonStyle(.pressable)
             .sensoryFeedback(.impact(weight: .medium), trigger: text)
         }
-        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
-        .glass(Capsule(), dark: true)
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
+        .toastSurface()
+        .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Undo") { undo() }
     }
@@ -645,7 +654,7 @@ struct RetryToast: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: text)
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
-        .glass(Capsule(), dark: true)
+        .toastSurface()
         .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Retry") { retry() }
@@ -663,8 +672,7 @@ struct Toast: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
+        .toastSurface()
         // Fades in and out; nothing drops from the top.
         .transition(.opacity)
     }

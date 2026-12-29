@@ -45,13 +45,28 @@ final class BuiltTrips: ObservableObject {
     func remove(_ id: String) { all.removeAll { $0.id == id }; save() }
     func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; save() }
     func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; save() }
-    /// Sign-out: these were the last person's.
-    func reset() {
+    /// Sign-out: these were the last person's. They're put aside for that account, and are there again when it signs back in.
+    func reset(parkFor id: String? = nil) {
         #if DEBUG
         // A test signs in as someone new, which would clear the made-up ones.
         if Launch.has("-tripsMade") { return }
         #endif
+        if let id, !all.isEmpty, !AppConfig.demo, let d = try? JSONEncoder().encode(all) {
+            try? d.write(to: Self.parked(id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
         all = []; try? FileManager.default.removeItem(at: Self.file)
+    }
+    /// This account is back on this phone: so are its trips, beside any made before signing in.
+    func back(for id: String) {
+        guard let d = try? Data(contentsOf: Self.parked(id)), let t = try? JSONDecoder().decode([BuiltTrip].self, from: d) else { return }
+        all += t.filter { p in !all.contains { $0.id == p.id } }
+        save(); Self.discard(id)
+    }
+    /// The account is gone: nothing of it is kept.
+    static func discard(_ id: String) { try? FileManager.default.removeItem(at: parked(id)) }
+    private static func parked(_ id: String) -> URL {
+        let safe = String(id.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).prefix(64)
+        return .applicationSupportDirectory.appending(path: "trips-parked-\(safe).json")
     }
     private func save() {
         #if DEBUG

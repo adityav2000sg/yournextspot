@@ -1088,6 +1088,7 @@ struct NudgeAsk: View {
                     .buttonStyle(.pressable)
                     Button { buzz(); withAnimation(Weight.fade) { dismissed = true } } label: {
                         Image(systemName: "xmark").font(.system(.footnote, weight: .bold)).foregroundStyle(Ember.ink2)
+                            .accessibilityHidden(true)   // or it's a second item, "Close", inside the button
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

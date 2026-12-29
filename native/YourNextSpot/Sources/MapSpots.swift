@@ -15,8 +15,10 @@ enum MapSpots {
     /// cafés' names off it (seven of them on one square in Naples).
     /// Right up close there's room for everything, so nothing Apple has is held back: a café it files as a shop, a hotel
     /// or nothing at all shows as well. Only what is never somewhere to eat or drink stays out.
-    static func points(_ level: Level, _ kind: Experience?) -> PointOfInterestCategories {
-        switch level {
+    /// `drawn`: Chili's own pins stand for the food and drink here, so Apple's would show each place twice.
+    static func points(_ level: Level, _ kind: Experience?, drawn: Bool = false) -> PointOfInterestCategories {
+        if drawn { return level == .closest && kind == nil ? .excluding(PlaceSearch.neverFood + food) : .excludingAll }
+        return switch level {
         case .far: .excludingAll
         case .close: shown(kind)
         case .closest: kind == nil ? .excluding(PlaceSearch.neverFood) : shown(kind)
@@ -29,6 +31,7 @@ enum MapSpots {
         (33.0...38.6).contains(c.latitude) && (124.5...131.0).contains(c.longitude) && !(c.latitude < 34.8 && c.longitude > 129.1)
     }
 
+    private static let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife, .foodMarket]
     /// Food markets too: Apple files some cafés there.
     static func shown(_ kind: Experience?) -> PointOfInterestCategories {
         switch kind {
@@ -87,6 +90,10 @@ final class StreetPins: ObservableObject {
     }
 
     @Published private var places: [Place] = []
+    /// Chili's pins are up, close in: Apple's own can step aside.
+    @Published private(set) var drawn = false
+    /// Where the word searches have been: a small move needn't ask again.
+    private static var asked: [(at: CLLocation, radius: Double)] = []
     private var region = MKCoordinateRegion()
     private var task: Task<Void, Never>?
 
@@ -159,8 +166,11 @@ final class StreetPins: ObservableObject {
         }
         task?.cancel()
         region = r
-        guard Self.point(r) < 0.000018, MapSpots.unlabelled(r.center) else {
+        // Everywhere else Apple writes most places on its map, but not all: 14 in one spot in Istanbul, three with a
+        // name. So the last of the zoom has Chili's pins in every city.
+        guard Self.point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) else {
             if !places.isEmpty { places = [] }
+            if drawn { drawn = false }
             return
         }
         task = Task {
@@ -185,8 +195,11 @@ final class StreetPins: ObservableObject {
             // Up close, the word searches too: they know places the list leaves out.
             guard Self.point(r) < 0.000011, !Task.isCancelled else { return }
             let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
+            let centre = CLLocation(latitude: r.center.latitude, longitude: r.center.longitude)
+            if Self.asked.contains(where: { $0.at.distance(from: centre) < radius / 3 && abs($0.radius - radius) < 60 }) { settle(); return }
             let more = await PlaceSearch.around(r.center, radius: radius)
             guard !Task.isCancelled else { return }
+            if !more.isEmpty { Self.asked.append((centre, radius)) }
             // Kept by square, so they stay when you zoom back out.
             for p in Self.kept(more) {
                 let key = Self.square(p)
@@ -194,7 +207,18 @@ final class StreetPins: ObservableObject {
                 Self.extras[key, default: []].append(p)
             }
             show(squares)
+            settle()
         }
+    }
+
+    private func settle() {
+        #if DEBUG
+        let hides = Launch.has("-pinsAlone")
+        #else
+        let hides = false
+        #endif
+        let on = hides && Self.point(region) < 0.000003 && !places.isEmpty
+        if drawn != on { drawn = on }
     }
 
     private static func kept(_ items: [MKMapItem]) -> [Place] {

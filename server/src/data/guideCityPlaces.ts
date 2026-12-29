@@ -119,6 +119,7 @@ Manchester|GB|53.481|-2.237
 Marlow|GB|51.569|-0.774
 Newquay|GB|50.416|-5.073
 Nottingham|GB|52.954|-1.150
+Accra|GH|5.556|-0.197
 Athens|GR|37.984|23.728
 Santorini|GR|36.416|25.432
 Thessaloniki|GR|40.640|22.944
@@ -176,11 +177,13 @@ Kanazawa|JP|36.600|136.617
 Kyoto|JP|35.021|135.754
 Osaka|JP|34.694|135.502
 Tokyo|JP|35.690|139.692
+Nairobi|KE|-1.283|36.817
 Busan|KR|35.102|129.030
 Seoul|KR|37.566|126.978
 Kuwait City|KW|29.370|47.978
 Beirut|LB|33.893|35.502
 Marrakech|MA|31.6295|-7.9811
+Casablanca|MA|33.588|-7.611
 Monaco|MC|43.733|7.417
 Macau|MO|22.201|113.546
 Guadalajara|MX|20.667|-103.392
@@ -189,11 +192,13 @@ Monterrey|MX|25.675|-100.318
 Tijuana|MX|32.503|-117.004
 Kuala Lumpur|MY|3.141|101.687
 Penang|MY|5.4141|100.3288
+Lagos|NG|6.445|3.430
 Amsterdam|NL|52.374|4.890
 Rotterdam|NL|51.923|4.478
 The Hague|NL|52.077|4.299
 Utrecht|NL|52.091|5.122
 Oslo|NO|59.913|10.746
+Auckland|NZ|-36.849|174.764
 Panama City|PA|8.994|-79.520
 Cusco|PE|-13.523|-71.967
 Lima|PE|-12.043|-77.028
@@ -260,4 +265,5 @@ Da Nang|VN|16.068|108.221
 Hanoi|VN|21.024|105.841
 Ho Chi Minh City|VN|10.823|106.630
 Cape Town|ZA|-33.926|18.423
+Johannesburg|ZA|-26.170|28.045
 `;

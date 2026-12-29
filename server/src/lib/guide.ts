@@ -32,6 +32,14 @@ const CITY_ALIASES: Record<string, string> = {
   "ciudad de panama": "panama city", panama: "panama city", "guatemala": "guatemala city",
   "ciudad de guatemala": "guatemala city", "bogota d c": "bogota", "santiago de chile": "santiago", "caba": "buenos aires",
   "ciudad autonoma de buenos aires": "buenos aires", "miraflores": "lima", "barranco": "lima",
+  // Districts and local-script names Apple gives as the town, seen in the 29 December check.
+  "marrakesh": "marrakech", "مراكش": "marrakech", "القاهرة": "cairo", "new cairo": "cairo", "الدار البيضاء": "casablanca", "dar el beida": "casablanca",
+  "al kuwayt": "kuwait city", "kuwait": "kuwait city", "ad diriyah": "riyadh", "sandton": "johannesburg", "randburg": "johannesburg", "eti osa": "lagos",
+  "ikeja": "lagos", "lekki": "lagos", "victoria island": "lagos", "ikoyi": "lagos", "providencia": "santiago", "vitacura": "santiago",
+  "las condes": "santiago", "nunoa": "santiago", "la reina": "santiago", "hoan kiem": "hanoi", "cua nam": "hanoi", "ba dinh": "hanoi",
+  "dong da": "hanoi", "tay ho": "hanoi", "district 1": "ho chi minh city", "ben thanh": "ho chi minh city", "phu nhuan": "ho chi minh city", "sai gon": "ho chi minh city",
+  "an khanh": "ho chi minh city", "thao dien": "ho chi minh city", "wanhua district": "taipei", "daan district": "taipei", "xinyi district": "taipei",
+  "zhongzheng district": "taipei",
   // Europe, as Apple names cities in English and in the local language.
   warszawa: "warsaw", lisboa: "lisbon", "brighton and hove": "brighton", "saint helier": "st helier", leith: "edinburgh",
   "dublin city": "dublin", "city of edinburgh": "edinburgh", "glasgow city": "glasgow", "porto municipality": "porto",

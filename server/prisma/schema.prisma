@@ -144,6 +144,7 @@ model User {
   closedFlags            ClosedFlag[]
   hotTakesShares         HotTakesShare[]
   cityGuides             CityGuide[]
+  tripPlans              TripPlan[]
   crews                  CrewMember[]
   crewLinks     CrewLink[]
   listsShared            PlaceListMember[]
@@ -984,6 +985,18 @@ model SetupStepDay {
   count Int    @default(0)
 
   @@id([day, flow, step])
+}
+
+/// A trip Chili planned, as the app sent it. Null once it's deleted, so other phones drop it too.
+model TripPlan {
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  id        String
+  trip      Json?
+  changedAt DateTime
+  createdAt DateTime @default(now())
+
+  @@id([userId, id])
 }
 
 // "Your guide": one public page per city in someone's name (/@username/<slug>, or /g/<token>). `places` is a copy of

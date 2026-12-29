@@ -35,7 +35,12 @@ struct MomentView: View {
     @State private var rest: CGFloat = 0
     /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
     /// keeps the usual height and scrolls.
-    private var artHeight: CGFloat { room > 0 && rest > 0 ? max(artBase, min(340, room - rest)) : artBase }
+    /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
+    private var artHeight: CGFloat {
+        guard room > 0, rest > 0 else { return artBase }
+        let spare = room - rest
+        return spare >= artBase ? min(340, spare) : spare >= artBase * 0.78 ? spare : artBase
+    }
 
     private enum Stage: Int, Comparable {
         case start, card, badge, words, numbers, done
@@ -56,7 +61,7 @@ struct MomentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 top
                 Group {
-                    PosterText(news.title, step: .large).accessibilityAddTraits(.isHeader)
+                    PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .title : .large).accessibilityAddTraits(.isHeader)
                     Text(line).font(.system(.body)).opacity(0.92)
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                 }
@@ -89,7 +94,7 @@ struct MomentView: View {
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
-        // Apple's picker in a sheet of its own. SwiftUI's .photosPicker rebuilt this cover as it opened, and closed with it.
+        // Whoever shows this screen does it from outside a NavigationStack: iOS refreshes what's in there as the picker opens.
         .sheet(isPresented: $picking) { OnePhoto { picked in
             picking = false
             switch picked {

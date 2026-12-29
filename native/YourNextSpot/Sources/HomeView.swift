@@ -125,7 +125,7 @@ struct HomeView: View {
                         TopBar(title: where_.city?.label ?? (store.city.id.isEmpty ? String(localized: "Your spots") : store.city.name), subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                             .padding(.horizontal, Theme.margin)
                             .padding(.top, top + 8)
-                        // A newer Chili on the App Store, or what's new in this one.
+                        // A newer Chili on the App Store.
                         AppNewsCards().padding(.horizontal, Theme.margin)
                         // A friend tagged you before you'd logged anything: it waits here too, above the invitation to start.
                         OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(24)
@@ -137,7 +137,7 @@ struct HomeView: View {
                     // round actions; then each section its own shape. One with nothing in it isn't there at all.
                     HomeHero(top: top, showSearch: $showSearch, showProfile: $showProfile)
 
-                    // A newer Chili on the App Store, or what's new in this one.
+                    // A newer Chili on the App Store.
                     AppNewsCards().padding(.horizontal, Theme.margin).gapAbove(20)
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)

@@ -219,7 +219,7 @@ struct RatingSlider: View {
                     .transition(.opacity)
             Text(rating.word)
                 .typo(.hero)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(1).minimumScaleFactor(0.35)   // shrinks to fit: a verdict is never cut
                 .id(rating)
                 .transition(.push(from: .bottom))
                 .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in

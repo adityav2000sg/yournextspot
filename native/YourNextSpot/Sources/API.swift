@@ -55,7 +55,10 @@ final class Connectivity: ObservableObject {
             Task { @MainActor in
                 let was = Connectivity.shared.online
                 Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
-                if !was && path.status == .satisfied { await SignOutQueue.flush(); await Store.shared.flush() }
+                if !was && path.status == .satisfied {
+                    await SignOutQueue.flush(); await Store.shared.flush()
+                    await Session.shared.refreshIfHalf()
+                }
             }
         }
         monitor.start(queue: DispatchQueue(label: "connectivity"))
@@ -343,6 +346,9 @@ final class Session: NSObject, ObservableObject {
         #endif
         if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }
+
+    /// Signed in, and the connection went before the whole profile came (your perks are in it): asked for again.
+    func refreshIfHalf() async { if let user, user.invitedCount == nil { await refresh() } }
 
     func refresh() async {
         guard API.token != nil else { return }

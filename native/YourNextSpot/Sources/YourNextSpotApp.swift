@@ -345,7 +345,7 @@ struct RootView: View {
                 OutNow.tidy()
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
-                if Date.now.timeIntervalSince(lastMeRefresh) > 300 {
+                if Date.now.timeIntervalSince(lastMeRefresh) > 300 || (session.user != nil && session.user?.invitedCount == nil) {
                     lastMeRefresh = .now
                     Task { await session.refresh() }
                 }

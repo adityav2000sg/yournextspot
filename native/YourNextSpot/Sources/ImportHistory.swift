@@ -1042,7 +1042,7 @@ struct ImportHistoryView: View {
                 Hairline()
                 EmberButton(title: chosen.isEmpty ? String(localized: "Tick the places to add") : String(localized: "Add \(chosen.count) places"), icon: "checkmark") { commit() }
                     .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
-                    .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+                    .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
             }
             .background(Theme.ground)
         }

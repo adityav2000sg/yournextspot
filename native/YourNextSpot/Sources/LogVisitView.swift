@@ -896,7 +896,7 @@ struct LogVisitView: View {
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)")) {
             // You changed the kind here: every visit and list with this place follows.
-            if let kind { store.setExperience(kind, forPlace: place.id) }
+            if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank)
         }
         result?.compared = compared && rank != nil
@@ -1187,10 +1187,10 @@ struct LogVisitView: View {
                 }
             }
             Label {
-                Text(justMe == true ? "Only you can see this visit and its photos. We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
-                     : Session.shared.user?.photosShown == true
-                     ? "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
-                     : "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.")
+                Text(justMe == true ? "Private to you. Only you can see this visit."
+                     : !withIds.isEmpty || joining != nil ? "The friends you were with can see these photos."
+                     : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
+                     : "Private to you. Friends see photos only if you turn that on in Privacy.")
             } icon: { Image(systemName: "lock.fill") }
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)

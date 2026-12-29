@@ -70,11 +70,12 @@ extension View {
 /// The quieter of two answers: a flat capsule, the same height as the main one.
 struct QuietButtonStyle: ButtonStyle {
     var height: CGFloat = 52
+    var tint = Ember.ink
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(17, .semibold, cap: 1.6)
-            .foregroundStyle(Ember.ink)
+            .foregroundStyle(tint)
             .lineLimit(2).minimumScaleFactor(0.8)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: height)

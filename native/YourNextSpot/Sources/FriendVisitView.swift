@@ -408,7 +408,7 @@ struct FriendVisitView: View {
     /// Went with and Paid, only when they share them.
     @ViewBuilder private var facts: some View {
         let rows: [(String, String, String)] = [
-            (detail?.withNames ?? []).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), (detail?.withNames ?? []).joined(separator: ", ")),
+            (detail?.withNames ?? []).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Outing.list(detail?.withNames ?? [])),
             (detail?.spend ?? "").isEmpty ? nil : ("creditcard.fill", String(localized: "Paid"), detail?.spend ?? ""),
         ].compactMap { $0 }
         if !rows.isEmpty {

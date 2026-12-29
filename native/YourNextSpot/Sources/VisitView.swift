@@ -301,6 +301,7 @@ struct VisitDetailView: View {
     @State private var opening: Int?
     /// Past the photo: the buttons get a solid bar under them, so chips don't scroll through them half-cut.
     @State private var scrolled = false
+    @ObservedObject private var outings = OutingStore.shared
 
     private var media: [MediaItem] { MediaItem.of(visit) }
     private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
@@ -317,32 +318,34 @@ struct VisitDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 top
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 0) {
                     heading
-                    if !occasions.isEmpty { chips(String(localized: "What it was"), occasions) }
-                    if !vibes.isEmpty { chips(String(localized: "The vibe"), vibes) }
-                    if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had")) }
-                    facts
-                    // A shared visit: who else came, how they rated it, their photos and the split.
-                    if visit.outingId != nil { TogetherSection(visit: visit) } else {
-                        // A friend who looks like they were there: one tap links it for both of you. Never on a
-                        // visit that's just yours.
-                        if !visit.isJustMe {
-                            PastVisitLine(visitID: visit.id)
-                            GuestLinksSection(visit: visit)
-                        }
-                    }
+                    if !visit.vibes.isEmpty { chips.padding(.top, 16) }
                     if !visit.note.isEmpty {
                         Text("\u{201C}\(visit.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 20)
                     }
-                    // Friends' chilis and comments on it, once there are any.
-                    OwnVisitConversation(clientKey: visit.id)
-                    HStack(spacing: 12) {
-                        CreamButton(title: String(localized: "Share"), icon: "square.and.arrow.up") { onShare() }
-                        CreamButton(title: String(localized: "Delete"), icon: "trash") { onDelete() }
+                    TidyStack(spacing: 32) {
+                        if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had")) }
+                        facts
+                        // A shared visit: who else came, how they rated it, their photos and the split.
+                        if visit.outingId != nil { TogetherSection(visit: visit) } else {
+                            // A friend who looks like they were there: one tap links it for both of you. Never on a
+                            // visit that's just yours.
+                            if !visit.isJustMe {
+                                PastVisitLine(visitID: visit.id)
+                                GuestLinksSection(visit: visit)
+                            }
+                        }
+                        // Friends' chilis and comments on it, once there are any.
+                        OwnVisitConversation(clientKey: visit.id)
+                        HStack(spacing: 12) {
+                            Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 50))
+                            Button("Delete") { onDelete() }.buttonStyle(QuietButtonStyle(height: 50, tint: Ember.link))
+                        }
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 32)
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 20)
@@ -373,7 +376,7 @@ struct VisitDetailView: View {
                         .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
             .background {
                 if scrolled {
                     VStack(spacing: 0) { Theme.ground; Hairline() }
@@ -415,6 +418,11 @@ struct VisitDetailView: View {
                 .quiet(Capsule())
                 Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
+            if let o = outing, let e = o.edited, e.by.id != Session.shared.user?.id {
+                let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
+                Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
+                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
             if visit.isJustMe {
                 Label("Just me", systemImage: "lock.fill").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
                     .accessibilityLabel("Only you can see this visit")
@@ -422,23 +430,27 @@ struct VisitDetailView: View {
         }
     }
 
-    private func chips(_ title: String, _ words: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            FlowLayout(spacing: 8) {
-                ForEach(words, id: \.self) { w in
-                    Text(loc(w)).font(.system(.subheadline, weight: .medium))
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .quiet(Capsule())
-                }
+    /// What it was and how it felt, in one run of chips.
+    private var chips: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(occasions + vibes, id: \.self) { w in
+                Text(loc(w)).font(.system(.subheadline, weight: .medium))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .quiet(Capsule())
             }
         }
     }
 
+    /// The visit as everyone sees it, once it's shared and loaded.
+    private var outing: Outing? { visit.outingId.flatMap { outings.byId[$0] } }
+
     @ViewBuilder private var facts: some View {
+        // Said once: the bill and who came have their own parts further down.
+        let billed = outing?.bill != nil, together = outing.map { !$0.people.isEmpty || !$0.guestNames.isEmpty } ?? false
+        let company = Store.shared.companyNames(visit)
         let rows: [(String, String, String)] = [
-            cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
-            Store.shared.companyNames(visit).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Store.shared.companyNames(visit).joined(separator: ", ")),
+            billed ? nil : cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
+            together || company.isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Outing.list(company)),
         ].compactMap { $0 } + others.map { ("text.quote", $0.0, $0.1) }
         if !rows.isEmpty {
             VStack(spacing: 0) {
@@ -470,7 +482,7 @@ struct VisitDishes: View {
                     HStack(spacing: 12) {
                         Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
                         Spacer(minLength: 12)
-                        Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
+                        if d.qty > 1 { Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2) }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     if i < items.count - 1 { Hairline().padding(.leading, 16) }

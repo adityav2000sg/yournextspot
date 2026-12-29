@@ -125,7 +125,7 @@ struct ListPickerSheet: View {
             .background(Theme.ground)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     let id = store.newList(name)

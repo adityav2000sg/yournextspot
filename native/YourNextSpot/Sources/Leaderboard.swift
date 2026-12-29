@@ -198,8 +198,7 @@ struct FriendsRanking<Actions: View>: View {
             LineTabs(options: BoardPeriod.allCases.map { ($0, $0.short) }, selection: period) { measure }
             VStack(spacing: 0) {
                 ForEach(all.prefix(Self.most)) { r in
-                    row(r)
-                    Hairline()
+                    row(r).lineBelow()
                 }
             }
             .opacity(loading ? 0.45 : 1)
@@ -277,7 +276,7 @@ struct FriendRankRow<Face: View>: View {
                 if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             if let count {
                 Text("\(count)").typo(.section).monospacedDigit().foregroundStyle(Ember.ink).lineLimit(1).fixedSize()
             }

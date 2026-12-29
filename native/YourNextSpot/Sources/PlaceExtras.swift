@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import MapKit
 import CryptoKit
 import Network
@@ -307,6 +308,8 @@ final class PlaceImages {
     static let shared = PlaceImages()
     private let memory = NSCache<NSString, UIImage>()
     private let net = Net()
+    /// A place's photo turned up, or changed: every picture of it on screen follows, so no two screens disagree.
+    let changed = PassthroughSubject<String, Never>()
 
     enum Source: String { case own, website, wikimedia }
 
@@ -343,7 +346,7 @@ final class PlaceImages {
 
     /// Your own photo of the place, from your latest visit with one. Always first: it's yours.
     private func ownPhotoFile(_ p: Place) -> String? {
-        Store.shared.visits.first { $0.place.id == p.id && !$0.photoFiles.isEmpty }?.photoFiles.first
+        CoverPrefs.shared.usesVenue(p.id) ? nil : Store.shared.visits.first { $0.place.id == p.id && !$0.photoFiles.isEmpty }?.photoFiles.first
     }
 
     /// How long "nothing here" is believed: 30 days for a site we read, 3 for one that didn't answer.
@@ -421,8 +424,9 @@ final class PlaceImages {
         return keep(full, p, size, src)
     }
     private func keep(_ full: UIImage, _ p: Place, _ size: CGSize, _ src: Source) -> UIImage {
-        let img = Self.fill(full, size), k = key(p, size)
+        let img = Self.fill(full, size), k = key(p, size), new = source(p) != src
         memory.setObject(img, forKey: k as NSString)
+        defer { if new { changed.send(p.id) } }
         UserDefaults.standard.set(src.rawValue, forKey: "img5-src-" + p.id)
         UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "img5-cuts-" + p.id) ?? []).filter { $0 != k } + [k], forKey: "img5-cuts-" + p.id)
         if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
@@ -553,7 +557,7 @@ struct PlaceThumb: View {
         .contentShape(Rectangle())
         .overlay(alignment: .bottomTrailing) {
             if badge, image != nil {
-                ExperienceIcon(experience: place.experience, color: Ember.ink, solid: true).frame(width: 10, height: 10)
+                ExperienceIcon(experience: place.experience, color: Ember.ink).frame(width: 10, height: 10)
                     .frame(width: 20, height: 20).background(Theme.ground, in: Circle())
                     .offset(x: 5, y: 5)
             }
@@ -564,6 +568,14 @@ struct PlaceThumb: View {
             let img = await PlaceImages.shared.image(for: place, item: item, size: size)
             guard img != nil, !Task.isCancelled else { return }
             withAnimation(Weight.fade) { image = img }
+        }
+        // Another screen, or another size, found its photo (or you picked a different cover).
+        .onReceive(PlaceImages.shared.changed) { id in
+            guard id == place.id else { return }
+            Task {
+                let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+                if img !== image { withAnimation(Weight.fade) { image = img } }
+            }
         }
     }
 }

@@ -47,6 +47,36 @@ struct HomeHero: View {
         .fixedSize()
     }
 
+    @MapContentBuilder
+    private func pinned(wants: [Place], visited: [Place], crowds: [PinBunch], stars: [Place], fitted: Bool, best: [String: Rating]) -> some MapContent {
+        ForEach(wants) { p in
+            Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
+                .annotationTitles(.hidden)
+        }
+        ForEach(visited) { p in
+            Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                // A few spots: each says what it is. Once there are many, dots, or the map is all icons.
+                if fitted { Pin(experience: p.experience) } else { EmberPin(experience: p.experience, rating: best[p.id]) }
+            }
+            .annotationTitles(.hidden)
+        }
+        ForEach(crowds) { b in
+            Annotation("", coordinate: b.centre, anchor: .center) { CountPin(count: b.places.count) }.annotationTitles(.hidden)
+        }
+        ForEach(stars) { p in
+            Annotation(p.name, coordinate: p.coordinate, anchor: .center) { PhotoBubble(place: p) }
+                .annotationTitles(.hidden)
+        }
+    }
+
+    /// What the camera was last set for, as one word to compare.
+    private func seen(_ few: [Place], _ city: String, _ fitted: Bool, _ width: CGFloat, _ top: CGFloat) -> String {
+        let on = fitted ? few.map(\.id).joined(separator: "|") : city + "|" + String(where_.nearby == true)
+        return on + "|" + String(Int(width)) + "|" + String(Int(top))
+    }
+
+    private static func spoken(_ p: Place, _ r: Rating?) -> String { r.map { p.name + ", " + $0.word } ?? p.name }
+
     var body: some View {
         let city = store.city
         let pins = store.allPins
@@ -64,37 +94,36 @@ struct HomeHero: View {
         // A few spots: the map frames exactly those, clear of the search bar, and re-frames as you add more.
         let few = (pins.visited + pins.wants).filter { $0.cityKey == city.id }
         let fitted = few.count <= 12 && !few.isEmpty
+        let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
+                                        span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span))
         GeometryReader { g in
+        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top)) : PinFrame.rect(region)
+        let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
+        let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
+        let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
+            if starIDs.contains(p.id) { return 34 }
+            return fitted && best[p.id] != nil ? 26 : 18
+        }
+        let alone: Set<String> = Set(bunches.compactMap { $0.only?.id })
+        let crowds: [PinBunch] = bunches.filter { $0.only == nil }
+        let soloWants: [Place] = wants.filter { alone.contains($0.id) && !starIDs.contains($0.id) }
+        let soloVisited: [Place] = visited.filter { !starIDs.contains($0.id) && alone.contains($0.id) }
+        let soloStars: [Place] = stars.filter { alone.contains($0.id) }
         MapReader { proxy in
         ZStack(alignment: .top) {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(position: $camera) {
-                    ForEach(wants) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
-                            .annotationTitles(.hidden)
-                    }
-                    ForEach(visited.filter { !starIDs.contains($0.id) }) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                            // A few spots: each says what it is. Once there are many, dots, or the map is all icons.
-                            if fitted { Pin(experience: p.experience) } else { EmberPin(experience: p.experience, rating: best[p.id]) }
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                    ForEach(stars) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { PhotoBubble(place: p) }
-                            .annotationTitles(.hidden)
-                    }
-                }
+                Map(position: $camera) { pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted, best: best) }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .allowsHitTesting(false)
-                .onMapCameraChange(frequency: .onEnd) { _ in place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+                .onMapCameraChange(frequency: .onEnd) { _ in place(bunches, proxy, g.size) }
+                // Another kind picked, or a spot logged: the camera may not move, but the pins do.
+                .onChange(of: bunches.map(\.id)) { place(bunches, proxy, g.size) }
                 // The size is part of it: the first pass can come before there is one.
-                .onChange(of: "\(fitted ? few.map(\.id).joined(separator: "|") : "\(city.id)|\(where_.nearby == true)")|\(Int(g.size.width))|\(Int(top))", initial: true) {
+                .onChange(of: seen(few, city.id, fitted, g.size.width, top), initial: true) {
                     guard g.size.width > 0 else { return }
-                    camera = fitted ? .rect(PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top)))
-                        : .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
-                                                     span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span)))
+                    camera = fitted ? .rect(rect)
+                        : .region(region)
                 }
                 // Night only: a little darkness under the status bar. By day the map runs clean to the top.
                 .overlay(alignment: .top) {
@@ -110,13 +139,24 @@ struct HomeHero: View {
             .accessibilityHint("Opens the full map")
 
             // The pins themselves: the map underneath takes no touches, so each spot gets its own.
-            ForEach(stars + (visited + wants).filter { !starIDs.contains($0.id) }) { p in
+            ForEach(crowds) { b in
+                if let at = spots[b.id] {
+                    ZoomLink(value: Route.mapAt(lat: b.centre.latitude, lng: b.centre.longitude, span: b.region.span.latitudeDelta)) {
+                        Color.clear.frame(width: 46, height: 46).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(b.places.count) spots here. Zooms in.")
+                    .accessibilityIdentifier("crowd")
+                    .position(at)
+                }
+            }
+            ForEach(bunches.compactMap { $0.only }) { (p: Place) in
                 if let at = spots[p.id] {
                     ZoomLink(value: Route.place(p)) {
                         Color.clear.frame(width: 46, height: 46).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel([p.name, best[p.id]?.word].compactMap { $0 }.joined(separator: ", "))
+                    .accessibilityLabel(Self.spoken(p, best[p.id]))
                     .accessibilityIdentifier("pin")
                     .position(at)
                 }
@@ -166,8 +206,6 @@ struct HomeHero: View {
             }
         }
         .coordinateSpace(.named(Self.space))
-        .onChange(of: kind) { place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
-        .onChange(of: visited.count + wants.count) { place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
         }
         }
         .frame(height: Self.height)
@@ -181,12 +219,12 @@ extension HomeHero {
     private static let space = "homeHero"
 
     /// Finds the pins on screen. In a crowd, one that would sit under another's finger is left to the full map.
-    private func place(few: [Place], visited: [Place], wants: [Place], stars: [Place], _ proxy: MapProxy, _ size: CGSize) {
+    private func place(_ bunches: [PinBunch], _ proxy: MapProxy, _ size: CGSize) {
         var out: [String: CGPoint] = [:]
-        let crowded = visited.count + wants.count > 12
+        let crowded = bunches.count > 12
         let bounds = CGRect(origin: .zero, size: size)
-        for p in stars + visited + wants where out[p.id] == nil {
-            guard out.count < 40, let at = proxy.convert(p.coordinate, to: .named(Self.space)), bounds.contains(at) else { continue }
+        for p in bunches where out[p.id] == nil {
+            guard out.count < 40, let at = proxy.convert(p.centre, to: .named(Self.space)), bounds.contains(at) else { continue }
             if crowded, out.values.contains(where: { hypot($0.x - at.x, $0.y - at.y) < 44 }) { continue }
             out[p.id] = at
         }
@@ -196,6 +234,11 @@ extension HomeHero {
 
 /// Frames a handful of spots so every one sits in a given part of the screen, clear of whatever lies over the map.
 enum PinFrame {
+    static func rect(_ r: MKCoordinateRegion) -> MKMapRect {
+        let a = MKMapPoint(.init(latitude: r.center.latitude + r.span.latitudeDelta / 2, longitude: r.center.longitude - r.span.longitudeDelta / 2))
+        let b = MKMapPoint(.init(latitude: r.center.latitude - r.span.latitudeDelta / 2, longitude: r.center.longitude + r.span.longitudeDelta / 2))
+        return MKMapRect(x: a.x, y: a.y, width: abs(b.x - a.x), height: abs(b.y - a.y))
+    }
     /// The part of Home's map with nothing over it.
     static func home(_ size: CGSize, top: CGFloat) -> CGRect {
         let over: CGFloat = HomeHero.short ? 236 : 252
@@ -714,6 +757,36 @@ struct LatelyCarousel: View {
     }
 }
 
+/// Number one: tall over its photo, half that on the kind's light alone.
+private struct BestPicture: View {
+    let place: Place
+    let caption: String
+    @State private var pictured: Bool
+    init(place: Place, caption: String) {
+        self.place = place; self.caption = caption
+        _pictured = State(initialValue: PlaceImages.shared.source(place) != nil)
+    }
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: pictured ? 0.55 : 0.3))
+            HStack(alignment: .bottom, spacing: 12) {
+                Text("1").typo(.poster).foregroundStyle(Ember.paper).accessibilityLabel("Number 1")
+                    .padding(.bottom, -16)
+                VStack(alignment: .leading, spacing: 4) {
+                    FullName(place.name, step: .large).foregroundStyle(Ember.paper)
+                    Text(caption).scaledFont(13, cap: 1.5).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                }
+                .padding(.bottom, 8)
+            }
+            .padding(.horizontal, 20).padding(.bottom, 16)
+        }
+        .frame(height: pictured ? 300 : 180)
+        .onReceive(PlaceImages.shared.changed) { id in
+            if id == place.id { withAnimation(Weight.settle) { pictured = PlaceImages.shared.source(place) != nil } }
+        }
+    }
+}
+
 /// Your top three, per kind of spot.
 struct BestOfCard: View {
     @EnvironmentObject var store: Store
@@ -772,20 +845,7 @@ struct BestOfCard: View {
                 if let first = top.first {
                     // Number one: its photo as a card with clean edges, a giant hot "1", and the name on the shade.
                     ZoomLink(value: Route.place(first)) {
-                        ZStack(alignment: .bottomLeading) {
-                            Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: 0.55))
-                            HStack(alignment: .bottom, spacing: 12) {
-                                Text("1").typo(.poster).foregroundStyle(Ember.paper).accessibilityLabel("Number 1")
-                                    .padding(.bottom, -16)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    FullName(first.name, step: .large).foregroundStyle(Ember.paper)
-                                    Text(caption(first)).scaledFont(13, cap: 1.5).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-                                }
-                                .padding(.bottom, 8)
-                            }
-                            .padding(.horizontal, 20).padding(.bottom, 16)
-                        }
-                        .frame(height: 300)
+                        BestPicture(place: first, caption: caption(first)).id(first.id)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                         .contentShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                         .padding(.horizontal, Theme.margin)
@@ -813,11 +873,15 @@ struct BestOfCard: View {
                 // Every spot you've been to, everywhere: one tap, always here.
                 ZoomLink(value: Route.spots) {
                     HStack(spacing: 8) {
-                        Text("All \(store.spotCount) of your spots")
-                        Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
+                        Text("All your spots").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Spacer(minLength: 8)
+                        Text("\(store.spotCount)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
+                        Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                     }
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.row)
                 .padding(.horizontal, Theme.margin)
             }
         }

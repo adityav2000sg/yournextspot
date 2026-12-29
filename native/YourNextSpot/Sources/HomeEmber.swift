@@ -24,19 +24,17 @@ struct EmberPin: View {
     let experience: Experience
     var rating: Rating? = nil
     var hollow = false
-    private var heat: Double {
-        switch rating { case .obsessed?: 0.7; case .goBack?: 0.5; case .solid?: 0.35; default: 0.22 }
-    }
     var body: some View {
         if hollow {
-            Circle().strokeBorder(experience.pinGlow, lineWidth: 2.5)
-                .background(Circle().fill(Ember.char.opacity(0.6)))
-                .frame(width: 14, height: 14)
-        } else {
-            Circle().fill(experience.pinGradient)
-                .overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 2))
+            Circle().strokeBorder(experience.flat, lineWidth: 3).padding(1.5)   // design-ok: inside a pin
+                .background(Circle().fill(Ember.paper))
                 .frame(width: 18, height: 18)
-                .shadow(color: experience.pinGlow.opacity(heat), radius: 8)
+                .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
+        } else {
+            Circle().fill(experience.flat)
+                .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 2))
+                .frame(width: 18, height: 18)
+                .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
         }
     }
 }
@@ -52,7 +50,7 @@ struct PhotoBubble: View {
             Pin(experience: place.experience)
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
                     .transition(.opacity)
             }
@@ -87,6 +85,7 @@ struct HomeActions: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Everyone swipes and one spot wins")
         }
+        .modifier(RoundLabels(labels: [String(localized: "Log it"), String(localized: "Recommend"), String(localized: "Surprise"), String(localized: "Showdown")]))
     }
 }
 
@@ -194,7 +193,7 @@ struct ListDeck: View {
                 RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
-                        PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24, hero: true)
+                        ListCover(kind: p.experience, places: places)
                     } else {
                         RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
@@ -215,6 +214,55 @@ struct ListDeck: View {
         }
         .frame(width: 136, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A list's cover: the photos of its first spots, up to four. With no photos, what's on it, written on the kind's light.
+private struct ListCover: View {
+    let kind: Experience
+    let places: [Place]
+    @State private var pictured: [Place] = []
+
+    private var found: [Place] { Array(places.prefix(8).filter { PlaceImages.shared.source($0) != nil }.prefix(4)) }
+
+    var body: some View {
+        Group {
+            switch pictured.count {
+            case 0: names
+            case 1: thumb(0, 280, 300)
+            case 2: VStack(spacing: 2) { thumb(0, 280, 150); thumb(1, 280, 150) }   // design-ok: the seam between photos
+            case 3: VStack(spacing: 2) { thumb(0, 280, 150); HStack(spacing: 2) { thumb(1, 140, 150); thumb(2, 140, 150) } }   // design-ok: the seam between photos
+            default: VStack(spacing: 2) { HStack(spacing: 2) { thumb(0, 140, 150); thumb(1, 140, 150) }; HStack(spacing: 2) { thumb(2, 140, 150); thumb(3, 140, 150) } }   // design-ok: the seam between photos
+            }
+        }
+        .background(Theme.ground)
+        .onAppear { pictured = found }
+        .onChange(of: places) { _, _ in pictured = found }
+        .onReceive(PlaceImages.shared.changed) { id in
+            if places.contains(where: { $0.id == id }) { withAnimation(Weight.fade) { pictured = found } }
+        }
+        .task(id: places.prefix(4).map(\.id)) { for p in places.prefix(4) { _ = await PlaceImages.shared.image(for: p, size: CGSize(width: 120, height: 120)) } }
+    }
+
+    private func thumb(_ i: Int, _ w: CGFloat, _ h: CGFloat) -> some View {
+        PlaceThumb(place: pictured[i], size: CGSize(width: w, height: h), corner: 0).frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+    }
+
+    private var names: some View {
+        GeometryReader { g in
+            KindLight(kind: kind, words: CGRect(x: 0, y: g.size.height * 0.4, width: g.size.width, height: g.size.height * 0.6))
+        }
+        .overlay(alignment: .bottomLeading) {
+            ViewThatFits(in: .vertical) {
+                ForEach([3, 2, 1], id: \.self) { n in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(places.prefix(n)) { Text($0.name).fixedSize(horizontal: false, vertical: true) }
+                    }
+                }
+            }
+            .scaledFont(17, .semibold, cap: 1.2).foregroundStyle(Ember.paper).multilineTextAlignment(.leading)
+            .padding(12)
+        }
     }
 }
 
@@ -316,6 +364,7 @@ struct MakeItYoursPills: View {
                                 }
                             }
                             .accessibilityHidden(true)
+                            EmberChevron()
                         }
                     }
                     .buttonStyle(.row)

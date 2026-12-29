@@ -132,11 +132,14 @@ struct RankCompare: View {
     @ViewBuilder private func settled(_ rank: Int, _ t: RankTable) -> some View {
         let e = place.experience
         let line = (t.list.isEmpty ? e.yourFirst : e.ofYours(t.list.count + 1)).inCountry(t.country)
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: "#\(rank + 1)").typo(.large).foregroundStyle(Theme.primaryText)
-            Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        // Only once you've said which one wins, and only on the verdict you said it for.
+        if compared.wrappedValue, t.verdict == verdict {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: "#\(rank + 1)").typo(.large).foregroundStyle(Theme.primaryText)
+                Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
         if !t.pool.isEmpty {
             Button("Redo the ranking") { duel = RankDuel(count: t.pool.count); self.rank = nil }
                 .font(Typo.secondary).foregroundStyle(Theme.primaryText)

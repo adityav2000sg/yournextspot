@@ -200,16 +200,16 @@ struct EmberButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(height >= 46 ? 17 : 15, .semibold, cap: 1.6)
-            .foregroundStyle(.white)
+            .foregroundStyle(enabled ? .white : Ember.ink3)   // design-ok: a button that is off
             .multilineTextAlignment(.center)
             .padding(.horizontal, height >= 46 ? 20 : 16).padding(.vertical, wide ? 8 : 0)   // two lines at large text keep off the edges
             .lineLimit(wide ? nil : 1)   // a small button never breaks in two
             .fixedSize(horizontal: !wide, vertical: false)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
-            .emberFill(Capsule())
+            // Nothing to press yet: a quiet wash, never a paler red.
+            .background { if enabled { EmberFill(shape: Capsule()) } else { Capsule().fill(Ember.wash) } }
             .contentShape(Capsule())
             .environment(\.emberPressed, configuration.isPressed)
-            .opacity(enabled ? 1 : 0.45)
             .weightedPress(configuration.isPressed, feel: PressFeel.primary)
     }
 }
@@ -357,6 +357,25 @@ struct TextLink: View {
     }
 }
 
+/// A row of round actions: every label at one size, the largest at which the longest still fits.
+struct RoundLabels: ViewModifier {
+    let labels: [String]
+    var each: CGFloat = 86
+    @ScaledMetric(relativeTo: .footnote) private var own: CGFloat = 13
+    @State private var width: CGFloat = 0
+    private var size: CGFloat {
+        let size = min(own, 19.5)
+        guard width > 0, !labels.isEmpty else { return size }
+        let room = min(each, width / CGFloat(labels.count)) - 2, font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let longest = labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return longest > room ? max(10, size * room / longest) : size
+    }
+    func body(content: Content) -> some View {
+        content.environment(\.roundLabel, size).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+extension EnvironmentValues { @Entry var roundLabel: CGFloat? = nil }
+
 /// A round action with its label under it: ember for the main one, a quiet flat circle for the rest.
 struct RoundAction: View {
     let icon: String
@@ -365,6 +384,8 @@ struct RoundAction: View {
     var size: CGFloat = 56
     var overImagery = false
     var action: () -> Void
+    @Environment(\.roundLabel) private var shared
+    @ScaledMetric(relativeTo: .footnote) private var own: CGFloat = 13
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
@@ -376,7 +397,7 @@ struct RoundAction: View {
                         if primary { EmberFill(shape: Circle()) } else if overImagery { GlassFill(shape: Circle()) } else { Circle().fill(Ember.wash) }
                     }
                 Text(label)
-                    .scaledFont(13, .semibold, cap: 1.5)
+                    .font(.system(size: shared ?? min(own, 19.5), weight: .semibold))   // design-ok: one size along a row, the largest its longest word fits at
                     .foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }

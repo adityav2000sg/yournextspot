@@ -12,6 +12,7 @@ final class CoverPrefs: ObservableObject {
     func set(venue on: Bool, for placeID: String) {
         if on { venue.insert(placeID) } else { venue.remove(placeID) }
         UserDefaults.standard.set(Array(venue), forKey: Self.key)
+        PlaceImages.shared.changed.send(placeID)
     }
 }
 

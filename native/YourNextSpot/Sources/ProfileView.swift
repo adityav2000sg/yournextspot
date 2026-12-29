@@ -152,7 +152,7 @@ struct ProfileView: View {
             .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
                                   : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .navigationDestination(isPresented: $openGrowth) { GrowthAdminView() }
             .navigationDestination(isPresented: $openSignIns) { SignInMethodsPage() }
             .onAppear { name = session.user?.displayName ?? "" }
@@ -594,8 +594,10 @@ struct SignInButtons: View {
                     HStack(spacing: 8) {
                         Text("G").font(.system(.title3, weight: .bold)).accessibilityHidden(true)   // design-ok: the size Apple draws its own button in, just above
                         Text("Continue with Google").font(.system(.title3, weight: .medium))   // design-ok: as above
+                            .lineLimit(1).minimumScaleFactor(0.5)
                     }
                     .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))

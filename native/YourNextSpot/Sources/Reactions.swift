@@ -402,15 +402,14 @@ struct VisitConversation: View {
                 Button { Task { await send() } } label: {
                     Group {
                         if sending { ProgressView().tint(Ember.ink3) }
-                        else { Image(systemName: "arrow.up").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white) }
+                        else { Image(systemName: "arrow.up").scaledFont(15, .bold, cap: 1.35).foregroundStyle(empty ? Ember.ink3 : .white) }
                     }
                     .frame(width: 34, height: 34)
-                    .emberFill(Circle(), glow: false)
-                    .opacity(empty ? 0.4 : 1)
+                    .background { if empty || sending { Circle().fill(Ember.wash) } else { EmberFill(shape: Circle(), glow: false) } }
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.circle(.medium))
+                .buttonStyle(.pressable)
                 .disabled(empty || sending)
                 .accessibilityLabel("Send")
             }

@@ -47,28 +47,22 @@ struct HomeView: View {
             HStack {
                 EmberTitle(title: String(localized: "Your lists"))
                 Spacer()
-                EmberButton(title: String(localized: "New list"), icon: "plus", height: 36, wide: false) { namingList = true }
+                Button { namingList = true } label: {
+                    Label("New list", systemImage: "plus").labelStyle(TightLabel()).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.textLink)
+                .padding(.vertical, -8)
             }
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ZoomLink(value: Route.list(Store.hitListKey)) {
-                            // This city first, then everywhere else.
-                            let hit = store.progress(Store.hitListKey)
-                            ListDeck(name: String(localized: "Hit list"), places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id } + hit.done,
-                                     progress: hit, icon: "bookmark.fill")
-                        }
-                        .buttonStyle(.pressable)
-                        // Where now?: one tap, the Hit list's open spots, nearest first.
-                        if !store.wantToGo.isEmpty {
-                            Button { path.append(.whereNow) } label: {
-                                Label("Where now?", systemImage: "location.fill").labelStyle(TightLabel())
-                            }
-                            .buttonStyle(.glass(height: 36))
-                            .accessibilityHint("Shows your Hit list spots that are open now, nearest first")
-                        }
+                    ZoomLink(value: Route.list(Store.hitListKey)) {
+                        // This city first, then everywhere else.
+                        let hit = store.progress(Store.hitListKey)
+                        ListDeck(name: String(localized: "Hit list"), places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id } + hit.done,
+                                 progress: hit, icon: "bookmark.fill")
                     }
+                    .buttonStyle(.pressable)
                     ForEach(store.lists) { l in
                         ZoomLink(value: Route.list(l.id)) {
                             ListDeck(name: l.name, places: l.places, progress: store.progress(l.id), icon: l.isEditor ? "person.2.fill" : "folder.fill",
@@ -261,15 +255,68 @@ struct HomeView: View {
 }
 
 /// A map marker: the category icon in a solid colour disc with a white rim. Hollow = on your hit list.
+/// Several spots too close together to tell apart: how many, ink on cream.
+struct CountPin: View {
+    let count: Int
+    var body: some View {
+        Text("\(count)").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.inkOnLight)   // design-ok: fits its pin, like the marks
+            .frame(minWidth: 30, minHeight: 30)
+            .background(Circle().fill(Ember.paper))
+            .shadow(color: Ember.shadow.opacity(0.3), radius: 4, y: 2)
+    }
+}
+
+/// Pins that would overlap by more than a third, gathered into one.
+struct PinBunch: Identifiable {
+    var places: [Place]
+    var id: String { only?.id ?? "bunch-" + places.map(\.id).sorted().joined(separator: "+") }
+    var only: Place? { places.count == 1 ? places[0] : nil }
+    var centre: CLLocationCoordinate2D {
+        let n = Double(places.count)
+        return .init(latitude: places.reduce(0) { $0 + $1.coordinate.latitude } / n, longitude: places.reduce(0) { $0 + $1.coordinate.longitude } / n)
+    }
+    /// Close enough in to pull them apart.
+    var region: MKCoordinateRegion {
+        let la = places.map(\.coordinate.latitude), lo = places.map(\.coordinate.longitude)
+        let span = max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0), 0.002)
+        return .init(center: centre, span: .init(latitudeDelta: span * 2.4, longitudeDelta: span * 2.4))
+    }
+
+    /// `scale` is map points per point on screen, `width` how wide each spot's pin is drawn.
+    static func make(_ places: [Place], scale: Double, width: (Place) -> CGFloat) -> [PinBunch] {
+        guard scale > 0 else { return places.map { PinBunch(places: [$0]) } }
+        var out = places.map { PinBunch(places: [$0]) }
+        // A count can land on a neighbour, so it goes round until nothing touches.
+        var merged = true
+        while merged {
+            merged = false
+            search: for i in out.indices {
+                for j in out.indices where j > i {
+                    let a = MKMapPoint(out[i].centre), b = MKMapPoint(out[j].centre)
+                    let near = ((out[i].only.map(width) ?? 30) + (out[j].only.map(width) ?? 30)) / 2 * 2 / 3
+                    guard hypot(a.x - b.x, a.y - b.y) / scale < near else { continue }
+                    out[i].places += out[j].places
+                    out.remove(at: j)
+                    merged = true
+                    break search
+                }
+            }
+        }
+        return out
+    }
+}
+
 struct Pin: View {
     let experience: Experience
     var hollow = false
     var body: some View {
-        ExperienceIcon(experience: experience, color: hollow ? experience.color : experience.onColor)
+        // One look on every map, day and night: the kind's colour, a cream mark and a cream ring. Still to try is the
+        // other way round.
+        ExperienceIcon(experience: experience, color: hollow ? experience.flat : Ember.paper)
             .frame(width: 13, height: 13)
             .frame(width: 26, height: 26)
-            .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
-            .overlay(Circle().strokeBorder(hollow ? experience.color : .white.opacity(0.9), lineWidth: 1.25))
+            .background { if hollow { Circle().fill(Ember.paper).overlay(Circle().strokeBorder(experience.flat, lineWidth: 2).padding(1.5)) } else { Circle().fill(experience.flat) } }   // design-ok: inside a pin
+            .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 1.5))
             .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
     }
 }
@@ -497,6 +544,10 @@ struct FullMapView: View {
     @State private var close = false
     @State private var tapped: MapFeature?
     @State private var searching = false
+    /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
+    var opening: MKCoordinateRegion? = nil
+    /// Map points per point on screen, as the map last came to rest: how close together pins are.
+    @State private var scale: Double = 0
 
     private func recompute() {
         var seen = Set<String>()
@@ -524,7 +575,7 @@ struct FullMapView: View {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
             framed = true
-            position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+            position = .region(opening ?? MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom) {
@@ -578,7 +629,7 @@ struct FullMapView: View {
                     .accessibilityLabel("Find a spot")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: String(localized: "All"), selected: filter == nil) }
@@ -600,8 +651,20 @@ struct FullMapView: View {
     }
 
     private var map: some View {
-        Map(position: $position, selection: $tapped) {
-            ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
+        // The one you've picked always stands alone.
+        let beenIDs = Set(placesVisited.map(\.id)), picked = selected?.id
+        let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
+        let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
+        return Map(position: $position, selection: $tapped) {
+            ForEach(bunches.filter { $0.only == nil }) { b in
+                Annotation("", coordinate: b.centre, anchor: .center) {
+                    Button { taps += 1; withAnimation(.smooth(duration: 0.6)) { position = .region(b.region) } } label: { CountPin(count: b.places.count).tapTarget() }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(b.places.count) spots here. Zooms in.")
+                }
+                .annotationTitles(.hidden)
+            }
+            ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6)) {
                         Pin(experience: p.experience)
@@ -612,7 +675,7 @@ struct FullMapView: View {
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
-            ForEach(wants) { p in
+            ForEach(wants.filter { alone.contains($0.id) && !beenIDs.contains($0.id) }) { p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     Pin(experience: p.experience, hollow: true)
                         .scaleEffect(selected?.id == p.id ? 1.5 : 1)
@@ -626,7 +689,10 @@ struct FullMapView: View {
         // too, and tapping one brings up its card.
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(filter) : .excludingAll))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
-        .onMapCameraChange(frequency: .onEnd) { ctx in close = MapSpots.close(ctx.region) }
+        .onMapCameraChange(frequency: .onEnd) { ctx in
+            close = MapSpots.close(ctx.region)
+            withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
+        }
         .mapControls { MapUserLocationButton(); MapCompass() }
     }
 

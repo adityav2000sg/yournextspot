@@ -339,7 +339,7 @@ struct YearGoalView: View {
                 VStack(spacing: 0) {
                     Hairline()
                     EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
-                        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
                 }
                 .background(Theme.ground)
             }
@@ -455,7 +455,7 @@ struct YearGoalSheet: View {
                     Hairline()
                     EmberButton(title: String(localized: "Go for \(picked)")) { goals.set(picked, for: year); dismiss() }
                         .disabled(!valid)
-                        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
                 }
                 .background(Theme.ground)
             }

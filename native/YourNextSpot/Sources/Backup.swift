@@ -311,7 +311,7 @@ struct BackupRestoreView: View {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     result = BackupFile.restore(b, into: store)
                 }
-                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
             }
             .background(Theme.ground)
         }

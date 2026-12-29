@@ -223,6 +223,16 @@ struct MySpotsView: View {
         return String(localized: "Best for \(w)")
     }
 
+    /// "Best restaurants", on the ranking of one kind.
+    private var bestTitle: String? {
+        guard order == .ranked, let kind else { return nil }
+        return switch kind {
+        case .restaurant: String(localized: "Best restaurants")
+        case .coffee: String(localized: "Best cafés")
+        case .bar: String(localized: "Best bars")
+        }
+    }
+
     // MARK: The screen
 
     var body: some View {
@@ -275,7 +285,7 @@ struct MySpotsView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
         .sensoryFeedback(.selection, trigger: taps)
-        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? String(localized: "Your spots")) : String(localized: "Your visits"))
+        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? bestTitle ?? String(localized: "Your spots")) : String(localized: "Your visits"))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
@@ -568,7 +578,7 @@ struct MySpotsView: View {
     /// Under a day heading the date would only repeat it, so it shows only in the one undated block.
     private func visitRow(_ v: Visit, dated: Bool) -> some View {
         HStack(spacing: 16) {
-            VisitPhoto(visit: v).frame(width: 64, height: 64)
+            VisitPhoto(visit: v).frame(width: 56, height: 56)
                 .overlay(alignment: .bottomTrailing) {
                     if v.photos > 1 {
                         Text("\(v.photos)").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
@@ -846,10 +856,10 @@ struct SpotFilterSheet: View {
             .navigationTitle("Filter and sort")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Clear all") { filter = SpotFilter(); occasion = nil }.disabled(filter.isEmpty && occasion == nil)
                 }
-                ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)

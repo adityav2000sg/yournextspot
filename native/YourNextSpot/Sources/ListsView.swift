@@ -48,7 +48,7 @@ struct SaveToListSheet: View {
             .navigationTitle("Save \(place.name) to…")
             .toolbar { ToolbarItem(placement: .principal) { Text("Save \(place.name) to…").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     withAnimation(Weight.settle) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
@@ -277,7 +277,7 @@ struct ListDetailView: View {
                         let todo = shown(progress.todo), done = shown(progress.done)
                         let count = openNow ? String(localized: "\(todo.count + done.count) of \(progress.total) open now")
                             : progress.line ?? String(localized: "\(progress.total) spots")
-                        WantNowBar(openNow: $openNow, nearest: $nearest)
+                        WantNowBar(openNow: $openNow, nearest: $nearest, whereNow: isHitList)
                         Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .contentTransition(.numericText())
                         if !openNow, !progress.done.isEmpty {
@@ -365,7 +365,7 @@ struct ListDetailView: View {
                         Button("Rename", systemImage: "pencil") { renaming = true }
                         Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
                         }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .sensoryFeedback(.impact(weight: .light), trigger: menuTaps)
                     .accessibilityLabel("List options")
                     .confirmationDialog(list?.collaborators?.isEmpty == false ? "Delete this list? The people you edit it with lose it too."
@@ -403,7 +403,7 @@ struct ListDetailView: View {
 /// A spot on a list page, straight on the page: its photo, its name, what and where it is, then what's useful
 /// right now (open or not, from hours already on the phone; price; how far). Never a network call per row.
 struct ListSpotRow: View {
-    static let thumb: CGFloat = 72
+    static let thumb: CGFloat = 56
     let place: Place
     var been = false
     /// Done: the visit to show, your verdict and the day, in place of what's useful for going.
@@ -419,7 +419,7 @@ struct ListSpotRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            PlaceThumb(place: place, size: CGSize(width: Self.thumb * 2, height: Self.thumb * 2), corner: 16)
+            PlaceThumb(place: place, size: CGSize(width: 120, height: 120), corner: 16)
                 .frame(width: Self.thumb, height: Self.thumb)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
@@ -542,7 +542,7 @@ struct AddSpotsSheet: View {
             .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(Ember.ink2) } }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
         }
     }
 }

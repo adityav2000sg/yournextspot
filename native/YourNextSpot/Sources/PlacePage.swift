@@ -118,6 +118,7 @@ struct PlacePage: View {
             HeroBarItem(placement: .topBarLeading) {
                 Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel("Back")
+                    .offset(x: -HeroBarLabel.inset)
             }
             HeroBarItem(placement: .topBarTrailing) {
                 Menu {
@@ -150,12 +151,14 @@ struct PlacePage: View {
                     }
                 } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel("Share and more")
+                    .offset(x: HeroBarLabel.inset)
             }
             HeroBarItem(placement: .topBarTrailing) {
                 Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
                     .sensoryFeedback(.selection, trigger: store.isSaved(place))
                     .contentTransition(.symbolEffect(.replace))
+                    .offset(x: HeroBarLabel.inset)
             }
         }
         .tint(pastHero ? Ember.ink : Ember.paper)
@@ -165,9 +168,13 @@ struct PlacePage: View {
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
             .readableColumn()
+            // What scrolls under is gone before it reaches the button.
             .background {
-                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -16).ignoresSafeArea()
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                    Theme.ground
+                }
+                .padding(.top, -12).ignoresSafeArea().allowsHitTesting(false)
             }
         }
         .mapItemDetailSheet(item: $placeCard)
@@ -267,7 +274,7 @@ struct PlacePage: View {
         return VStack(spacing: 0) {
             if history.isEmpty { Hairline() }
             hoursRow
-            if let order { line(order.label, order.text); Hairline() }
+            if let order { dishes(order.label, order.items); Hairline() }
             if let sp = Usual(history).spend { line(history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp); Hairline() }
             if let w = history.first?.with, !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
             if let v = history.first { line(String(localized: "Last went"), v.date); Hairline() }
@@ -352,20 +359,20 @@ struct PlacePage: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// A place with a booking page gets a full-width button to it, opened inside Chili; the rest get the round Book.
+    /// Everything you had, on two lines at most, then "and 2 more".
+    private func dishes(_ label: String, _ items: [String]) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text(label).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize()
+            TwoLines(items: items)
+        }
+        .padding(.vertical, 16)
+        .accessibilityElement(children: .combine)
+    }
+
     private var actions: some View {
         VStack(spacing: 16) {
             roundActions
-            if let l = bookLink {
-                VStack(spacing: 8) {
-                    EmberButton(title: String(localized: "Book a table"), icon: "calendar") { sheet = .web(l.url) }
-                        .accessibilityHint("Opens \(l.platform)")
-                    Text("On \(l.platform). Chili never charges for this.").font(Typo.caption).foregroundStyle(Ember.ink2)
-                }
-                .transition(.opacity)
-            }
         }
-        .animation(Weight.fade, value: bookLink)
     }
 
     private var roundActions: some View {
@@ -376,7 +383,7 @@ struct PlacePage: View {
                     Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
                     Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
                 }
-            if place.experience != .coffee, bookLink == nil {
+            if place.experience != .coffee {
                 RoundAction(icon: "calendar", label: String(localized: "Book")) { booking = true }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
@@ -394,15 +401,17 @@ struct PlacePage: View {
                 .disabled(item?.url == nil)
                 .frame(maxWidth: .infinity)
         }
+        .modifier(RoundLabels(labels: [String(localized: "Directions")]
+            + (place.experience != .coffee ? [String(localized: "Book")] : []) + [String(localized: "Call"), siteLabel]))
     }
 
     /// What you had here, from your own visits: a dish you keep coming back for is "your usual";
     /// otherwise what you had last time, all of it.
-    private var usualOrder: (label: String, text: String)? {
+    private var usualOrder: (label: String, items: [String])? {
         let u = Usual(history)
         guard let o = u.topOrder else { return nil }
-        let had = u.orderCount > 1 ? o : (OrderText.summary(history.first { $0.order != nil }?.order) ?? o)
-        return (u.orderCount > 1 ? String(localized: "Your usual") : String(localized: "You had"), had)
+        let had = OrderText.items(history.first { $0.order != nil }?.order)
+        return u.orderCount > 1 || had.isEmpty ? (u.orderCount > 1 ? String(localized: "Your usual") : String(localized: "You had"), [o]) : (String(localized: "You had"), had)
     }
 
     /// Many venues list only a social page as their "website": say which.
@@ -517,7 +526,7 @@ struct PlacePage: View {
                         Text("Hours").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
                         let st = h.status(in: item?.timeZone)
-                        Text(st?.text ?? String(localized: "See the week")).font(.system(.body)).foregroundStyle(st?.open == false ? Ember.link : Ember.ink)
+                        Text(st?.text ?? String(localized: "See the week")).font(.system(.body)).foregroundStyle(st?.open == false ? Ember.ink2 : Ember.ink)
                         Image(systemName: "chevron.down").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                             .rotationEffect(.degrees(showWeek ? 180 : 0))
                     }
@@ -564,7 +573,9 @@ struct PlacePage: View {
             return lookupFailed ? String(localized: "Couldn't find the address. Tap to try again") : String(localized: "Finding the address…")
         }
         let line = [p.subThoroughfare, p.thoroughfare].compactMap { $0 }.joined(separator: " ")
-        return [line, p.locality, p.postalCode].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        // "17 Keong Saik Rd, Singapore 089119": the postcode belongs to the town, no comma between.
+        let town = [p.locality, p.postalCode].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        return [line, town].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Apple Maps' own entry, or a pin at the spot's coordinates when the lookup failed, so directions always work.
@@ -637,6 +648,30 @@ struct InfoRow: View {
     }
 }
 
+/// A list of dishes that never runs past two lines: as many as fit, then how many more.
+private struct TwoLines: View {
+    let items: [String]
+    @State private var width: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var type
+
+    private var words: String {
+        guard width > 0 else { return Outing.list(items) }
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type)))
+        for n in stride(from: items.count, through: 1, by: -1) {
+            let s = n == items.count ? Outing.list(items) : String(localized: "\(items.prefix(n).joined(separator: ", ")) and \(items.count - n) more")
+            let h = (s as NSString).boundingRect(with: CGSize(width: width - 2, height: .infinity), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height
+            if h <= font.lineHeight * 2.4 || n == 1 { return s }
+        }
+        return ""
+    }
+    var body: some View {
+        Text(words).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
 struct Avatar: View {
     let friend: Friend
     var size: CGFloat = 40
@@ -696,7 +731,7 @@ struct VisitPoster<Actions: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
+            if visit.photoFiles.isEmpty && visit.videoFiles.isEmpty { plainHeader } else { header }
             // Nothing written down: the picture is the whole card.
             if hasDetails { VStack(alignment: .leading, spacing: 16) {
                 if !dishes.isEmpty {
@@ -715,7 +750,7 @@ struct VisitPoster<Actions: View>: View {
                 if cost != nil || !company.isEmpty {
                     HStack(spacing: 16) {
                         if let cost { Label(cost, systemImage: "creditcard.fill") }
-                        if !company.isEmpty { Label("With \(company.joined(separator: ", "))", systemImage: "person.2.fill").fixedSize(horizontal: false, vertical: true) }
+                        if !company.isEmpty { Label("With \(Outing.list(company))", systemImage: "person.2.fill").fixedSize(horizontal: false, vertical: true) }
                     }
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
@@ -723,7 +758,7 @@ struct VisitPoster<Actions: View>: View {
                     (Text(q + ": ").foregroundStyle(Ember.ink2) + Text(a)).font(Typo.secondary)
                 }
                 if !visit.note.isEmpty {
-                    Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()
+                    Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body)
                 }
                 if !visit.vibes.isEmpty {
                     Text(visit.vibes.map(loc).joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -734,6 +769,25 @@ struct VisitPoster<Actions: View>: View {
         }
         .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+
+    /// No photo of that night: the verdict, the day and who came, on the card itself.
+    private var plainHeader: some View {
+        HStack(spacing: 12) {
+            RatingMark(rating: visit.rating, size: 24)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(visit.rating.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            VisitFaces(visit: visit, size: 30)
+            Menu { actions } label: {
+                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink).frame(width: 34, height: 34).tapTarget()
+            }
+            .accessibilityLabel("Visit options")
+        }
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, hasDetails ? 0 : 16)
     }
 
     private var header: some View {
@@ -760,10 +814,8 @@ struct VisitPoster<Actions: View>: View {
                     .accessibilityLabel("Play the video")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { onPhoto(0) }
-            } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true, words: 0.6)
             }
-            if !visit.photoFiles.isEmpty || !visit.videoFiles.isEmpty { PhotoShade(from: 0.6) }
+            PhotoShade(from: 0.6)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     RatingMark(rating: visit.rating, size: 16)
@@ -838,6 +890,8 @@ struct HeroBarItem<Content: View>: ToolbarContent {
 }
 
 struct HeroBarLabel: View {
+    /// The system's bar sets its buttons this much further in than the page's margin.
+    static var inset: CGFloat { if #available(iOS 26, *) { 6 } else { 0 } }
     let icon: String
     let quiet: Bool
     let past: Bool

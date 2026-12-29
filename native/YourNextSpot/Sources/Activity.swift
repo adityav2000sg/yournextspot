@@ -269,7 +269,7 @@ struct FriendFeedView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, v in
                     HStack(spacing: 0) {
-                        ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v, showName: true) }
+                        ZoomLink(value: Route.friendVisit(v)) { FeedVisitRow(visit: v) }
                             .buttonStyle(.row)
                             .contextMenu {
                                 if !store.visited(v.place) {
@@ -287,17 +287,17 @@ struct FriendFeedView: View {
                     .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                 }
                 if failed {
-                    LoadFailedRow { await more() }.padding(.horizontal, 16).padding(.top, 12)
+                    LoadFailedRow { await more() }.padding(.top, 12)
                 } else if !done {
                     // Comes into view at the end of the list, and brings the next page in. A new page makes a new one.
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                         .id(cursor ?? "first")
                         .onAppear { Task { await more() } }
                 } else if rows.isEmpty {
-                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(16)
+                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.vertical, 16)
                 }
             }
-            .padding(.horizontal, 8).padding(.bottom, 48)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)

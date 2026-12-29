@@ -26,7 +26,7 @@ struct ShowdownView: View {
             .transition(.opacity)
         }
         .animation(.easeOut(duration: 0.3), value: sd.room?.phase)
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             if sd.room?.phase != .done {
                 Button { sd.close() } label: {
                     Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
@@ -34,12 +34,27 @@ struct ShowdownView: View {
                         .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2).tapTarget()
                 }
                 .accessibilityLabel("Leave the game")
-                .padding(.trailing, 16).padding(.top, 8)
+                .padding(.leading, Theme.margin).padding(.top, 8)
             }
         }
         .alert("Hmm", isPresented: Binding(get: { sd.error != nil }, set: { if !$0 { sd.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(sd.error ?? "") }
+    }
+}
+
+/// The title between the close button and the edge; what scrolls under is gone before it reaches it.
+struct SDBar: View {
+    var body: some View {
+        Text("Showdown").font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity).frame(height: 52)
+            .background {
+                VStack(spacing: 0) {
+                    Theme.ground
+                    LinearGradient(colors: [Theme.ground, Theme.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                }
+                .padding(.bottom, -16).ignoresSafeArea(edges: .top).allowsHitTesting(false)
+            }
     }
 }
 
@@ -55,7 +70,6 @@ struct SDStartScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text("Can't decide where to go?").typo(.large).fixedSize(horizontal: false, vertical: true)
                     Text("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
@@ -75,7 +89,7 @@ struct SDStartScreen: View {
 
                 if session.user?.displayName == nil {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("What should we call you?").font(Typo.headline)
+                        Text("What should we call you?").typo(.group)
                         TextField("Your first name", text: $name)
                             .font(Typo.body).textContentType(.givenName)
                             .padding(16).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
@@ -89,14 +103,15 @@ struct SDStartScreen: View {
                 SDCodeEntry().staggerIn(4)
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 48)
+            .padding(.top, 8)
             .padding(.bottom, Theme.clearTabBar)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .top, spacing: 0) { SDBar() }
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(title: sd.busy ? String(localized: "Shuffling the deck…") : String(localized: "Start a game"), icon: "flame.fill") { Task { await sd.create() } }
                 .disabled(sd.busy)
-                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
+                .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
                 .background(Theme.ground)
         }
         .onAppear { name = sd.savedName; nearby.browse() }
@@ -113,7 +128,7 @@ struct SDCodeEntry: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Got a code?").typo(.section)
+                Text("Got a code?").typo(.group)
                 Text("Type a friend's code to join their game, from anywhere.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             ZStack {
@@ -157,7 +172,7 @@ struct SDNearbyGames: View {
         let games = nearby.games.filter { $0.code != sd.room?.code }
         if !games.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Happening near you").typo(.section)
+                Text("Happening near you").typo(.group)
                 ForEach(games) { g in
                     Button { Task { await sd.join(g.code) } } label: {
                         HStack(spacing: 12) {
@@ -190,7 +205,7 @@ struct SDStep: View {
                 Text(title).font(Typo.headline)
                 Text(text).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -271,10 +286,11 @@ struct SDLobbyScreen: View {
                     picks
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, 48)
+                .padding(.top, 8)
                 .padding(.bottom, Theme.clearTabBar)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top, spacing: 0) { SDBar() }
             .safeAreaInset(edge: .bottom) { bottom(room) }
             .onAppear { nearby.browse() }
             .task { await sd.updateHere() }
@@ -290,7 +306,6 @@ struct SDLobbyScreen: View {
 
     private func header(_ room: SDRoom) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Showdown").kicker()
             Text(room.players.count == 1 ? "Can't decide where to go?" : "Where are we going?")
                 .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             if room.players.count == 1 {
@@ -552,7 +567,7 @@ struct SDLobbyScreen: View {
                 .glass(Capsule(), shadow: false)
             }
         }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
         .background(Theme.ground)
     }
 }
@@ -829,7 +844,7 @@ struct SDFinalsScreen: View {
                         }
                     }
                 }
-                .padding(.top, 48).padding(.horizontal, 16).padding(.bottom, 12)
+                .padding(.top, 48).padding(.horizontal, Theme.margin).padding(.bottom, 12)
                 .animation(.spring(duration: 0.45, bounce: 0.2), value: waiting)
             }
         }
@@ -1018,8 +1033,7 @@ struct SDWinnerScreen: View {
                         // Fireworks behind the photo, never part of the layout or in the way of a tap.
                         .background { Celebration(on: fire).frame(width: 400).allowsHitTesting(false) }
                         .padding(.vertical, 20)
-                    Text(subline(room, w)).font(Typo.body).foregroundStyle(Ember.ink2)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    Balanced { Text(subline(room, w)).font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center) }
                         .padding(.horizontal, 32).padding(.top, 8).opacity(shown ? 1 : 0)
                     Spacer(minLength: 20)
                     actions(place, w)
@@ -1081,9 +1095,9 @@ struct SDWinnerScreen: View {
                 Button("Done") { sd.close() }
             }
             .buttonStyle(.textLink)
-            .padding(.horizontal, 8).padding(.top, 8)
+            .padding(.top, 8)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.margin)
         .appStoreOverlay(isPresented: $getChili) { ShareLinks.clipOverlay(.showdown) }
     }
     #else
@@ -1102,17 +1116,16 @@ struct SDWinnerScreen: View {
                     if !store.isSaved(place) { store.setHitList(place, on: true) }
                 }
             }
-            HStack {
+            HStack(spacing: 12) {
                 if sd.isHost {
                     Button("Play again") { Task { await sd.playAgain() } }
                 }
-                Spacer()
                 Button("Done") { sd.close() }
             }
-            .buttonStyle(.textLink)
-            .padding(.horizontal, 8).padding(.top, 8)
+            .buttonStyle(.quiet)
+            .padding(.top, 8)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.margin)
     }
     #endif
 
@@ -1214,15 +1227,13 @@ struct SDInviteSheet: View {
 
 // MARK: - The way in, from Home and Friends
 
-/// Friends: the Showdown as a full-bleed wine band with a faint giant "VS".
+/// Friends: the Showdown as a card like Clink's, with a faint giant "VS".
 struct ShowdownEntryCard: View {
     @EnvironmentObject var sd: Showdown
     var onCode: (() -> Void)? = nil
-    /// The last thing on the page: the red runs on under the tab bar and deepens to the bottom of the screen.
-    var closing = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Showdown").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.saffronText)
+            Text("Showdown").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.82))
             Text("Can't decide where to go?").typo(.large).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Everyone swipes, the top four fight it out, and Chili names a winner.")
@@ -1236,17 +1247,15 @@ struct ShowdownEntryCard: View {
             }
             .padding(.top, 8)
         }
-        .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, closing ? 48 : 32)
+        .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .topTrailing) {
             Text("VS").font(Typo.fixedDisplay(170))   // design-ok: a drawing behind the words, fixed size
                .foregroundStyle(.white.opacity(0.06))
                 .offset(x: 30, y: -10).accessibilityHidden(true)
         }
-        .background {
-            Ember.yes
-        }
-        .clipped()
+        .background(Ember.yes)
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
         .sameInBothModes()
     }
 }

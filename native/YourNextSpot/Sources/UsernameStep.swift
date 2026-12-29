@@ -52,7 +52,6 @@ struct UsernameStep: View {
             VStack(spacing: 8) {
                 PrimaryButton(title: saving ? String(localized: "Saving…") : name.isEmpty ? String(localized: "Continue") : String(localized: "Keep @\(name)")) { keep() }
                     .disabled(!ready || saving || leaving)
-                    .opacity(ready ? 1 : 0.45)
                     .accessibilityIdentifier("keepUsername")
                 TextLink(title: String(localized: "Later")) { leave() }.frame(maxWidth: .infinity, minHeight: 44)
                     .disabled(saving || leaving)

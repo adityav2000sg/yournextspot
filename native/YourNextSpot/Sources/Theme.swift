@@ -437,3 +437,22 @@ private struct ScaledFont: ViewModifier {
         content.font(.system(size: min(size, base * cap), weight: weight, design: design))
     }
 }
+
+/// Text set to the narrowest width that keeps its number of lines, so a short last word never sits alone.
+struct Balanced: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let v = subviews.first else { return .zero }
+        let full = v.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        guard let room = proposal.width, room.isFinite, room > 0 else { return full }
+        var low = room / 2, high = min(full.width, room)
+        guard low < high else { return full }
+        while high - low > 2 {
+            let mid = (low + high) / 2, s = v.sizeThatFits(ProposedViewSize(width: mid, height: nil))
+            if s.height <= full.height + 0.5, s.width <= mid + 0.5 { high = mid } else { low = mid }
+        }
+        return CGSize(width: high.rounded(.up), height: full.height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}

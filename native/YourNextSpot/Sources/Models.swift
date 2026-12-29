@@ -708,6 +708,7 @@ final class Store: ObservableObject {
         if let id = Launch.value("-tz"), let z = TimeZone(identifier: id) { NSTimeZone.default = z }
         #endif
         if demo { Sample.load(into: self) } else { load() }
+        if demo || (visits.isEmpty && wantToGo.isEmpty && lists.isEmpty) { KindRepair.nothingToRepair() }
         // Landed somewhere else: every visit stays on the day it was, wherever you are now.
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Store.shared.timeZoneChanged() }

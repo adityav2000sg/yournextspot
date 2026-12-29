@@ -66,8 +66,7 @@ struct MomentView: View {
                 top
                 Group {
                     PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .title : .large).accessibilityAddTraits(.isHeader)
-                    Text(line).font(.system(.body)).opacity(0.92)
-                        .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                    Balanced { Text(line).font(.system(.body)).opacity(0.92) }.padding(.top, 8)
                 }
                 .opacity(stage >= .words ? 1 : 0)
                 }

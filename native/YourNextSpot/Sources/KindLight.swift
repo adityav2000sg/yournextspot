@@ -22,17 +22,6 @@ extension Experience {
     var deep: Color { light[3] }
     /// The line under the name.
     var lightText: Color { Ember.c(self == .restaurant ? 0xFFE3DC : self == .coffee ? 0xFFEBCB : 0xEAF5CF) }
-
-    /// Map pins only: lit from the top-left.
-    var pinGradient: RadialGradient {
-        let stops: [UInt32] = switch self {
-        case .restaurant: [0xFFB199, 0xF0433A, 0xA3172B]
-        case .coffee: [0xFFE2A8, 0xF2A93B, 0xB8761A]   // honey
-        case .bar: [0xE6FFB4, 0xB6F03C, 0x6FA80F]      // electric lime
-        }
-        return RadialGradient(colors: stops.map(Ember.c), center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 12)
-    }
-    var pinGlow: Color { self == .restaurant ? Ember.glow : self == .coffee ? Ember.c(0xF2A93B) : Ember.c(0xB6F03C) }
 }
 
 /// The light itself. `words` is where the words are, in this view's own space.
@@ -179,7 +168,7 @@ struct KindLightArt: View {
                     VStack(alignment: .leading, spacing: 12) {
                         BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper)
                         if below > 0 {
-                            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                            HStack(alignment: .lastTextBaseline, spacing: 16) {
                                 if let detail {
                                     Text(detail).font(.system(.body)).foregroundStyle(photo == nil ? place.experience.lightText : Ember.paper.opacity(0.9))
                                         .fixedSize(horizontal: false, vertical: true)

@@ -582,7 +582,7 @@ private struct NameStep: View {
     private var field: some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ember.ink2).accessibilityHidden(true)
-            TextField("Search any restaurant, café or bar", text: $search.query)
+            TextField("Search any spot", text: $search.query)
                 .font(Typo.body).focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .accessibilityIdentifier("name")
             if search.loading { ProgressView().controlSize(.small) }

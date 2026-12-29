@@ -90,32 +90,31 @@ struct LadderRows: View {
                     .foregroundStyle(got ? .white : Ember.ink2)
             }
             .frame(width: 40, height: 40)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                // Yours or not, in words: the icon's colour alone didn't say.
+            .overlay(alignment: .bottomTrailing) {
+                // Earned: said by the tick, not by the colour alone.
                 if got {
-                    HStack(spacing: 4) {
-                        Image(systemName: "checkmark").font(.caption2.weight(.bold))
-                        Text("Earned").font(.footnote.weight(.semibold))
-                    }
-                    .foregroundStyle(Ember.kicker)
-                } else {
-                    Text("\(goal) friends").font(.footnote.weight(.semibold)).foregroundStyle(Ember.ink2)
+                    Image(systemName: "checkmark").font(.system(size: 9, weight: .black)).foregroundStyle(Theme.inkOnLight)   // design-ok: fits its badge
+                        .frame(width: 18, height: 18).background(Ember.paper, in: Circle())
+                        .shadow(color: Ember.shadow.opacity(0.2), radius: 2, y: 1)
+                        .offset(x: 4, y: 4)
                 }
-                Text(title).font(.headline).foregroundStyle(got ? Ember.ink : Ember.ink2)
-                Text(text).font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if got {
-                done()
-                if !actions { Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.ember).accessibilityHidden(true) }
-            } else {
-                HStack(spacing: 4) {
-                    Image(systemName: "lock.fill").font(.caption2)
-                    Text("\(goal - count) to go").font(.subheadline.weight(.semibold).monospacedDigit())
+            .accessibilityElement().accessibilityLabel(got ? "Earned" : "Locked")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    Text(title).font(.headline).foregroundStyle(got ? Ember.ink : Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if got { done().padding(.vertical, -12) } else {
+                        HStack(spacing: 4) {
+                            Image(systemName: "lock.fill").font(.caption2)
+                            Text("\(goal - count) to go").font(.subheadline.weight(.semibold).monospacedDigit())
+                        }
+                        .foregroundStyle(Ember.ink2)
+                        .fixedSize()
+                    }
                 }
-                .foregroundStyle(Ember.ink2)
-                .fixedSize()
+                Text(text).font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 12)
@@ -157,7 +156,7 @@ struct InviteLadderCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Bring friends, get perks").typo(.group).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(n == 0 ? "Nobody's joined through you yet. Be the first to bring someone."
+            Text(n == 0 ? "Bring someone in and these are yours."
                         : "\(n) people joined Chili through you.")
                 .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             if let invited, let names = invited.names(of: max(n, invited.count)) {

@@ -307,7 +307,7 @@ struct PastVisitsSheet: View {
                     .disabled(!past.loaded)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
         }
         .background(Theme.ground)
     }
@@ -331,8 +331,8 @@ private struct PastVisitRow: View {
     /// Why we think so, in a few words.
     private var why: String? {
         let w = Set(suggestion.friends.compactMap(\.why))
-        if w == ["same-day"] { return suggestion.friends.count == 1 ? String(localized: "Logged it the same day") : String(localized: "They logged it the same day") }
-        if w == ["named"] { return String(localized: "You named them on it") }
+        if w == ["same-day"] { return suggestion.friends.count == 1 ? String(localized: "logged it the same day") : String(localized: "they logged it the same day") }
+        if w == ["named"] { return String(localized: "you named them on it") }
         return nil
     }
 
@@ -359,18 +359,18 @@ private struct PastVisitRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(spacing: 4) {
+            VStack(spacing: 0) {
                 Button(action: onLink) {
                     Text("Link").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
                         .padding(.horizontal, 16).frame(minHeight: 36)
                         .background(Ember.ink.opacity(0.07), in: Capsule())
-                        .contentShape(Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(HeavyPressStyle())
                 .accessibilityLabel("Link \(suggestion.place) with \(suggestion.firsts)")
                 Button(action: onSkip) {
                     Text("Skip").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2)
-                        .frame(minWidth: 44, minHeight: 30)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)

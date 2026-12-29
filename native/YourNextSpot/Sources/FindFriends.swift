@@ -166,7 +166,7 @@ struct FindFriendsView: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Find friends")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .task { if model.state == .idle { await model.start() } }
             // Back from Settings with more access: look again.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in

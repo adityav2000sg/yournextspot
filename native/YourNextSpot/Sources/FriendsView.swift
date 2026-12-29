@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct FriendsView: View {
-    /// Scrolled to the Showdown card at the bottom: its red carries on past the end.
-    @State private var atEnd = false
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var profiles = FriendProfiles.shared
@@ -88,13 +86,11 @@ struct FriendsView: View {
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         // The invite ladder, one card: 1 friend a Host seal, 3 Ember and Saffron, 10 the Scoville finish.
                         InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
-                        ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(48)
+                        ShowdownEntryCard(onCode: { codingShowdown = true }).padding(.horizontal, Theme.margin).gapAbove(20)
                     }
                 }
-                .padding(.bottom, session.signedIn ? 0 : 48)
+                .padding(.bottom, 32)
                 .readableColumn()
-                // The page itself is cream (or char); only past the end, under the tab bar, is the Showdown red.
-                .background(Theme.ground)
             }
             #if !APPCLIP
             .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
@@ -122,7 +118,6 @@ struct FriendsView: View {
             }
             #endif
             }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.containerSize.height > $0.contentSize.height - 40 } action: { _, on in atEnd = on }
             .refreshable {
                 await ActivityStore.shared.load(force: true)
                 await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
@@ -133,14 +128,7 @@ struct FriendsView: View {
                 if session.signedIn, !store.friends.isEmpty { await past.load() }
                 await profiles.loadAll(store.friends)
             }
-            // Pulled past the end, the Showdown red carries on rather than a strip of cream.
-            .background {
-                VStack(spacing: 0) {
-                    Theme.ground
-                    if session.signedIn, atEnd { Ember.emberLo } else { Theme.ground }
-                }
-                .ignoresSafeArea()
-            }
+            .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             // A crew push (or -crew): open that crew on top of Friends.

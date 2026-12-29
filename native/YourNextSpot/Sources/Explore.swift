@@ -1155,8 +1155,8 @@ struct ExploreView: View {
         if s.vouched {
             Pin(experience: s.place.experience)
         } else {
-            Circle().fill(s.place.experience.color)
-                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+            Circle().fill(s.place.experience.flat)
+                .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 2))
                 .frame(width: 16, height: 16)
                 .frame(width: 30, height: 30)
                 .contentShape(Circle())

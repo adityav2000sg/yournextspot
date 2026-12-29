@@ -366,11 +366,12 @@ struct SearchAddView: View {
                     Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
                     Text("Nothing called that. Yet.").typo(.section)
-                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
             .padding(.top, 8)
             .transition(.opacity)
+            if Connectivity.shared.online { HStack(spacing: 12) { linkAndPhoto }.padding(.top, 8).transition(.opacity) }
         }
         // A filter shouldn't make a spot vanish: "Dishoom" with Coffee on still finds it, just flagged as not a café.
         if let filter, !apple.loading {
@@ -444,6 +445,11 @@ struct SearchAddView: View {
         }
     }
 
+    @ViewBuilder private var linkAndPhoto: some View {
+        Button(action: pasteLink) { WayTile(icon: "link", title: String(localized: "Paste a link"), sub: String(localized: "Maps, Google")) }.staggerIn(1)
+        PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: String(localized: "From a photo"), sub: String(localized: "We'll find it")) }.staggerIn(2)
+    }
+
     /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
         VStack(spacing: 12) {
@@ -459,7 +465,7 @@ struct SearchAddView: View {
                         .frame(width: 46, height: 46).background(.white, in: Circle())
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Surprise me").typo(.group).foregroundStyle(.white)
-                        Text("Somewhere new near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                        Text("Near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
@@ -469,8 +475,7 @@ struct SearchAddView: View {
             }
             .staggerIn(0)
             HStack(spacing: 12) {
-                Button(action: pasteLink) { WayTile(icon: "link", title: String(localized: "Paste a link"), sub: String(localized: "Maps, Google")) }.staggerIn(1)
-                PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: String(localized: "From a photo"), sub: String(localized: "We'll find it")) }.staggerIn(2)
+                linkAndPhoto
                 #if !APPCLIP
                 if CameraLog.supported {
                     Button { note = nil; focused = false; scanning = true } label: { WayTile(icon: "camera.viewfinder", title: String(localized: "Camera"), sub: String(localized: "Read the sign")) }
@@ -606,7 +611,7 @@ struct ResultGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { content }
-                .padding(.bottom, 0)   // hide the last row's divider under the card's edge
+                .padding(.bottom, -1)   // design-ok: hides a line
                 .clipShape(Corner.shape(Corner.card))
                 .emberSurface(Corner.shape(Corner.card))
         }
@@ -644,13 +649,10 @@ struct ResultRow: View {
     }
 }
 
+/// "Been", "Hit list": a quiet word at the end of a row.
 struct BadgePill: View {
     let text: String
-    var body: some View {
-        Text(text).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.primaryText)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .glass(Capsule(), shadow: false)
-    }
+    var body: some View { Text(text).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize() }
 }
 
 /// Every outlet of one name, e.g. five Saddles across Dubai.
@@ -709,7 +711,7 @@ struct PlaceResultRow: View {
                 PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12, badge: true)
                     .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
@@ -717,7 +719,7 @@ struct PlaceResultRow: View {
                 if let badge { BadgePill(text: badge) }
             }
             .padding(.leading, outlet ? 24 : 16).padding(.trailing, 16).padding(.vertical, 12)
-            Hairline().padding(.leading, outlet ? 24 : 16)
+            Hairline().padding(.leading, outlet ? 96 : 88)   // design-ok: where the words start
         }
         .contentShape(Rectangle())
     }
@@ -728,30 +730,27 @@ struct OutletGroupRow: View {
     var here: CLLocation?
     var open: Bool
     var onTap: () -> Void
+    /// "4 spots in Singapore".
+    private var where_: String {
+        group.cities.isEmpty ? String(localized: "\(group.items.count) spots") : String(localized: "\(group.items.count) spots in \(group.cities)")
+    }
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 0) {
                 HStack(spacing: 16) {
-                    ZStack {
-                        if group.items.count > 1 {
-                            PlaceThumb(place: Place(item: group.items[1]), item: group.items[1], size: CGSize(width: 120, height: 120), corner: 12)
-                                .frame(width: 50, height: 50).offset(x: 5, y: -5).opacity(0.6)
-                        }
-                        PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
-                            .frame(width: 56, height: 56)
-                            .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
-                    }
-                    .frame(width: 62, height: 62)
+                    PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
+                        .frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4)
-                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
+                        Text(group.name).font(Typo.headline).foregroundStyle(.primary)
+                        Text(where_).font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
+                Hairline().padding(.leading, 88)   // design-ok: where the words start
             }
             .contentShape(Rectangle())
         }

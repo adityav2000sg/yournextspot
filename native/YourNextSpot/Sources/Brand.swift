@@ -213,6 +213,9 @@ struct RatingSlider: View {
                 .accessibilityHidden(true)
             }
             Spacer(minLength: 12)
+            // As tall as the biggest word, so the line under it stays put when a long one shrinks.
+            ZStack(alignment: .leading) {
+            Text(verbatim: "S").typo(.hero).hidden()
             HStack(spacing: 12) {
                 RatingMark(rating: rating, size: 40, inverted: true)
                     .id("mark-\(rating.rawValue)")
@@ -226,6 +229,7 @@ struct RatingSlider: View {
                     SpringKeyframe(1.06, duration: 0.1)
                     SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
                 }
+            }
             }
             Text(rating.line).scaledFont(17, cap: 1.8).opacity(0.85)
                 .id("line-\(rating.rawValue)")

@@ -638,17 +638,16 @@ struct TogetherSection: View {
         VStack(alignment: .leading, spacing: 0) {
             // Everyone else has deleted theirs: nobody to show, so no heading over nothing.
             if let o = outing, !o.people.isEmpty || !o.guestNames.isEmpty || !(o.media ?? []).isEmpty || o.bill != nil {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Together").typo(.section).foregroundStyle(Ember.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    if !o.people.isEmpty || !o.guestNames.isEmpty { people(o) }
+                VStack(alignment: .leading, spacing: 32) {
+                    if !o.people.isEmpty || !o.guestNames.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Together").typo(.group).foregroundStyle(Ember.ink)
+                                .accessibilityAddTraits(.isHeader)
+                            people(o)
+                        }
+                    }
                     if !(o.media ?? []).isEmpty { photos(o) }
                     if let bill = o.bill { split(o, bill) }
-                    if let e = o.edited, e.by.id != Session.shared.user?.id {
-                        let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
-                        Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
-                            .font(Typo.caption).foregroundStyle(Ember.ink2)
-                    }
                 }
                 .transition(.opacity)
             }
@@ -732,7 +731,7 @@ struct TogetherSection: View {
         let items = media(o)
         let all = o.media ?? []
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Everyone's photos").font(.system(.headline)).foregroundStyle(Ember.ink)
+            Text("Everyone's photos").typo(.group).foregroundStyle(Ember.ink)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
@@ -790,7 +789,7 @@ struct OutingBillCard: View {
         }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("The bill").font(.system(.headline)).foregroundStyle(Ember.ink)
+                Text("The bill").typo(.group).foregroundStyle(Ember.ink)
                 Spacer()
                 Text(Money.format(bill.currency, bill.total) + ", " + (bill.mode == .even ? String(localized: "split evenly")
                      : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))

@@ -269,6 +269,7 @@ struct RequestRow: View {
                     }
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
+                .words()
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
@@ -307,8 +308,7 @@ struct RequestsCard: View {
             if n > 0 {
                 EmberTitle(title: String(localized: "\(n) people want to be friends")).padding(.bottom, 4)
                 ForEach(Array(store.incoming.prefix(2).enumerated()), id: \.element.id) { i, f in
-                    if i > 0 { Hairline() }
-                    RequestRow(friend: f, onAccepted: onAccepted)
+                    RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0)
                 }
                 if n > 2 || !store.outgoing.isEmpty { Hairline() }
             }
@@ -389,27 +389,27 @@ struct RequestsView: View {
                         Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8)
                     }
                     ForEach(Array(store.incoming.enumerated()), id: \.element.id) { i, f in
-                        if i > 0 { Hairline() }
-                        RequestRow(friend: f, onAccepted: onAccepted)
+                        RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0)
                     }
                 }
                 if !store.outgoing.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: String(localized: "Sent"), count: "\(store.outgoing.count)")
                         ForEach(Array(store.outgoing.enumerated()), id: \.element.id) { i, f in
-                            if i > 0 { Hairline() }
                             HStack(spacing: 12) {
-                                Avatar(friend: f, size: 44)
+                                Avatar(friend: f, size: 48)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                                     Text("Waiting for a yes").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
+                                .words()
                                 Spacer(minLength: 8)
                                 Button("Cancel") { withAnimation(Weight.fade) { store.dropRequest(f) } }
                                     .buttonStyle(.glass(height: 38))
                                     .accessibilityLabel("Cancel your request to \(f.name)")
                             }
                             .padding(.vertical, 12)
+                            .lineAbove(i > 0)
                         }
                     }
                 }

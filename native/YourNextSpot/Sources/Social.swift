@@ -287,7 +287,7 @@ struct TripListView: View {
             }
             .background(Theme.ground)
             .appDestinations()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
         }
     }
 

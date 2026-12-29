@@ -3,15 +3,12 @@ import SwiftUI
 // MARK: - Top-down glyphs: a plate, a cup and a glass, all seen from above.
 // Flat vector, our own, no emoji. Nothing is ever rotated for effect.
 
-/// The category mark: cutlery, a cup or a martini, drawn in one fine line. The filled drawing (Phosphor, MIT licence) is only
-/// for the smallest badges, where a fine line would vanish.
+/// The kind's mark: cutlery, a cup or a wine glass, filled. The same one on tiles, pins, chips and badges.
 struct ExperienceIcon: View {
     let experience: Experience
     var color: Color
-    var solid = false
     var body: some View {
-        Image("\(solid ? "exp" : "kind")-\(experience.rawValue)")
-            .renderingMode(.template)
+        Image(systemName: experience.icon)
             .resizable()
             .scaledToFit()
             .foregroundStyle(color)

@@ -26913,19 +26913,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos, %lld"
+            "value": "Todos %lld"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos os %lld"
+            "value": "Todos %lld"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos: %lld"
+            "value": "Todos %lld"
           }
         },
         "pl": {
@@ -27057,35 +27057,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "All %lld of your spots": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos tus sitios: %lld"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos os seus %lld lugares"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos os teus %lld sítios"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wszystkie twoje miejsca (%lld)"
           }
         }
       }
@@ -28960,131 +28931,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Średnio za wizytę"
-          }
-        }
-      }
-    },
-    "Averaged over %lld pairs of you with enough places in common.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Averaged over %lld pair of you with enough places in common."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Averaged over %lld pairs of you with enough places in common."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Media de %lld pareja del grupo con bastantes sitios en común."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Media de %lld parejas del grupo con bastantes sitios en común."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Media de %lld parejas del grupo con bastantes sitios en común."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Média de %lld dupla da turma com lugares suficientes em comum."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Média de %lld duplas da turma com lugares suficientes em comum."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Média de %lld duplas da turma com lugares suficientes em comum."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Média de %lld par do grupo com sítios suficientes em comum."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Média de %lld pares do grupo com sítios suficientes em comum."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Média de %lld pares do grupo com sítios suficientes em comum."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Średnia z %lld pary, która ma dość wspólnych miejsc."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Średnia z %lld par, które mają dość wspólnych miejsc."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Średnia z %lld par, które mają dość wspólnych miejsc."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Średnia z %lld pary, które mają dość wspólnych miejsc."
-                }
-              }
-            }
           }
         }
       }
@@ -42249,35 +42095,6 @@
         }
       }
     },
-    "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus amigos pueden ver las fotos y vídeos de tus visitas (lo activaste en Privacidad). Los guardamos de forma segura para que tengan copia, nunca los vendemos ni los usamos para anuncios, y puedes eliminarlos cuando quieras."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus amigos podem ver as fotos e os vídeos das suas visitas (você ativou isso em Privacidade). Guardamos tudo com segurança para ter backup, nunca vendemos nem usamos em anúncios, e você pode apagar quando quiser."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os amigos podem ver as fotos e os vídeos das tuas visitas (ligaste isso na Privacidade). Guardamo-los em segurança para teres uma cópia, nunca os vendemos nem os usamos para anúncios, e podes apagá-los quando quiseres."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Znajomi widzą zdjęcia i filmy z twoich wizyt (to ustawienie włączone w Prywatności). Przechowujemy je bezpiecznie jako kopię, nigdy nie sprzedajemy ani nie używamy do reklam, a ty możesz je usunąć w każdej chwili."
-          }
-        }
-      }
-    },
     "Friends don't see you on this. Turn it on in Settings, Privacy.": {
       "extractionState": "manual",
       "localizations": {
@@ -50579,35 +50396,6 @@
         }
       }
     },
-    "Logged it the same day": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo apuntó el mismo día"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrou no mesmo dia"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registou no mesmo dia"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisane tego samego dnia"
-          }
-        }
-      }
-    },
     "Logged with you": {
       "extractionState": "manual",
       "localizations": {
@@ -55157,35 +54945,6 @@
         }
       }
     },
-    "Nobody's joined through you yet. Be the first to bring someone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nadie ha llegado por ti todavía. Empieza por traer a alguien."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ninguém entrou por você ainda. Traga a primeira pessoa."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda ninguém entrou por tua causa. Começa por trazer alguém."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na razie nikt nie przyszedł od ciebie. Zaproś pierwszą osobę."
-          }
-        }
-      }
-    },
     "Nobody's said anything yet.": {
       "extractionState": "manual",
       "localizations": {
@@ -58236,35 +57995,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lista: %@, do tego na twojej liście życzeń"
-          }
-        }
-      }
-    },
-    "On %@. Chili never charges for this.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En %@. Chili nunca cobra por esto."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Via %@. O Chili nunca cobra por isso."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em %@. O Chili nunca cobra por isto."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przez %@. Chili nigdy nie pobiera za to opłat."
           }
         }
       }
@@ -62861,35 +62591,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wybierz miasto"
-          }
-        }
-      }
-    },
-    "Pick the one you went to": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige el sitio al que fuiste"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha aquele a que você foi"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolhe aquele a que foste"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz właściwe miejsce"
           }
         }
       }
@@ -72393,35 +72094,6 @@
         }
       }
     },
-    "Somewhere new near you, with a vote behind it": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un sitio nuevo cerca de ti, con alguien que lo avala"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um lugar novo perto de você, com indicação"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um sítio novo perto de ti, já com recomendação"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Coś nowego w pobliżu, z poleceniem"
-          }
-        }
-      }
-    },
     "Sort": {
       "extractionState": "manual",
       "localizations": {
@@ -75416,35 +75088,6 @@
         }
       }
     },
-    "Tap to see them all": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca para verlos todos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque para ver todos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca para ver todos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stuknij, żeby zobaczyć wszystkie"
-          }
-        }
-      }
-    },
     "Tap what you had": {
       "extractionState": "manual",
       "localizations": {
@@ -78267,35 +77910,6 @@
         }
       }
     },
-    "They logged it the same day": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo apuntaron el mismo día"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registraram no mesmo dia"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registaram no mesmo dia"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisane tego samego dnia"
-          }
-        }
-      }
-    },
     "They'll each get a notification to add their own rating.": {
       "extractionState": "manual",
       "localizations": {
@@ -80157,35 +79771,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spróbuj ponownie"
-          }
-        }
-      }
-    },
-    "Try the name plus the city, like “%@ Dubai”, or paste a Maps link.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prueba con el nombre y la ciudad, como “%@ Dubai”, o pega un enlace de Maps."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tente o nome com a cidade, como “%@ Dubai”, ou cole um link do Maps."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Experimenta o nome com a cidade, como “%@ Dubai”, ou cola um link do Maps."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spróbuj nazwy z miastem, np. „%@ Dubai”, albo wklej link z Map."
           }
         }
       }
@@ -87108,35 +86693,6 @@
         }
       }
     },
-    "You named them on it": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombraste a esa persona ahí"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você citou essa pessoa na visita"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puseste lá o nome"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To osoba wskazana przez ciebie"
-          }
-        }
-      }
-    },
     "You pick well before you even sit down.": {
       "extractionState": "manual",
       "localizations": {
@@ -90660,35 +90216,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopia zdjęć jest na twoim koncie. Znajomi widzą je przy twoich wizytach."
-          }
-        }
-      }
-    },
-    "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus fotos son privadas en tu cuenta. Las guardamos de forma segura para que tengan copia y nunca se las mostramos a nadie, ni a tus amigos, salvo que lo actives en Privacidad. No las vendemos ni las usamos para anuncios, y puedes eliminarlas cuando quieras."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suas fotos são privadas na sua conta. Guardamos tudo com segurança para ter backup e nunca mostramos a mais ninguém, nem aos amigos, a não ser que você ative isso em Privacidade. Não vendemos nem usamos em anúncios, e você pode apagar quando quiser."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As tuas fotos são privadas, só da tua conta. Guardamo-las em segurança para teres uma cópia, e nunca as mostramos a mais ninguém, amigos incluídos, a não ser que ligues isso na Privacidade. Não as vendemos nem as usamos para anúncios, e podes apagá-las quando quiseres."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje zdjęcia są prywatne. Przechowujemy je bezpiecznie jako kopię i nigdy nikomu nie pokazujemy, znajomym też nie, dopóki nie włączysz tego w Prywatności. Nie sprzedajemy ich ani nie używamy do reklam, a ty możesz je usunąć w każdej chwili."
           }
         }
       }
@@ -95970,35 +95497,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jest na twojej mapie i w Paszporcie, ale nigdzie, gdzie widzą to znajomi. Nikt, kto był z tobą, nie dostanie powiadomienia."
-          }
-        }
-      }
-    },
-    "Only you can see this visit and its photos. We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo tú puedes ver esta visita y sus fotos. Las guardamos de forma segura como copia, nunca las vendemos ni las usamos para anuncios, y puedes borrarlas cuando quieras."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Só você pode ver esta visita e as fotos. Guardamos tudo com segurança como backup, nunca vendemos nem usamos em anúncios, e você pode apagar quando quiser."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Só tu podes ver esta visita e as fotos. Guardamo-las em segurança como cópia, nunca as vendemos nem usamos em anúncios, e podes apagá-las quando quiseres."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tylko ty widzisz tę wizytę i jej zdjęcia. Przechowujemy je bezpiecznie jako kopię, nigdy ich nie sprzedajemy ani nie używamy w reklamach, a ty możesz je usunąć w każdej chwili."
           }
         }
       }
@@ -103625,35 +103123,6 @@
         }
       }
     },
-    "Search any restaurant, café or bar": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Busca un restaurante, café o bar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Szukaj restauracji, kawiarni lub baru"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Busque um restaurante, café ou bar"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Procura um restaurante, café ou bar"
-          }
-        }
-      }
-    },
     "See my map": {
       "extractionState": "manual",
       "localizations": {
@@ -108713,6 +108182,528 @@
           "stringUnit": {
             "state": "translated",
             "value": "Funty, jeny, EUR"
+          }
+        }
+      }
+    },
+    "Add a spot": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un sitio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar um lugar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar um sítio"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj miejsce"
+          }
+        }
+      }
+    },
+    "All your spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos tus sitios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os seus lugares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os teus sítios"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie twoje miejsca"
+          }
+        }
+      }
+    },
+    "Based on places two or more of you have been.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Según los sitios donde habéis estado dos o más."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com base nos lugares onde dois ou mais de vocês já foram."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com base nos sítios onde dois ou mais de vocês já foram."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na podstawie miejsc, w których były co najmniej dwie osoby z ekipy."
+          }
+        }
+      }
+    },
+    "Best bars": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejores bares"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhores bares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhores bares"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najlepsze bary"
+          }
+        }
+      }
+    },
+    "Best cafés": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejores cafeterías"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhores cafés"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhores cafés"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najlepsze kawiarnie"
+          }
+        }
+      }
+    },
+    "Best restaurants": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejores restaurantes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhores restaurantes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhores restaurantes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najlepsze restauracje"
+          }
+        }
+      }
+    },
+    "Bring someone in and these are yours.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trae a alguien y son tuyas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traga alguém e elas são suas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traz alguém e são tuas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaproś kogoś i są twoje."
+          }
+        }
+      }
+    },
+    "The friends you were with can see these photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los amigos con los que fuiste pueden ver estas fotos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos que foram com você podem ver estas fotos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos que foram contigo podem ver estas fotos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi, z którymi tam byliście, widzą te zdjęcia."
+          }
+        }
+      }
+    },
+    "Friends can see your photos. You can turn that off in Privacy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos pueden ver tus fotos. Puedes desactivarlo en Privacidad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos podem ver suas fotos. Você pode desativar isso em Privacidade."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos podem ver as tuas fotos. Podes desligar isso na Privacidade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi widzą twoje zdjęcia. Możesz to wyłączyć w Prywatności."
+          }
+        }
+      }
+    },
+    "Private to you. Friends see photos only if you turn that on in Privacy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo para ti. Tus amigos ven las fotos solo si lo activas en Privacidad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só para você. Seus amigos só veem as fotos se você ativar isso em Privacidade."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só para ti. Os amigos só veem as fotos se ligares isso na Privacidade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko dla ciebie. Znajomi zobaczą zdjęcia tylko, jeśli włączysz to w Prywatności."
+          }
+        }
+      }
+    },
+    "Private to you. Only you can see this visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo para ti. Nadie más puede ver esta visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só para você. Ninguém mais vê esta visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só para ti. Mais ninguém vê esta visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko dla ciebie. Nikt inny nie widzi tej wizyty."
+          }
+        }
+      }
+    },
+    "Locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zablokowane"
+          }
+        }
+      }
+    },
+    "Near you, with a vote behind it": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca de ti, con alguien que lo avala"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perto de você, com indicação"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perto de ti, já com recomendação"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W pobliżu, z poleceniem"
+          }
+        }
+      }
+    },
+    "Try the name plus the city, like “%@ Dubai”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba con el nombre y la ciudad, como “%@ Dubai”."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tente o nome com a cidade, como “%@ Dubai”."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimenta o nome com a cidade, como “%@ Dubai”."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spróbuj nazwy z miastem, np. „%@ Dubai”."
+          }
+        }
+      }
+    },
+    "%@, with you": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, contigo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, com você"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, contigo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, z tobą"
+          }
+        }
+      }
+    },
+    "logged it the same day": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lo apuntó el mismo día"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "registrou no mesmo dia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "registou no mesmo dia"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zapisane tego samego dnia"
+          }
+        }
+      }
+    },
+    "they logged it the same day": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lo apuntaron el mismo día"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "registraram no mesmo dia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "registaram no mesmo dia"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zapisane tego samego dnia"
+          }
+        }
+      }
+    },
+    "you named them on it": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nombraste a esa persona ahí"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "você citou essa pessoa na visita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "puseste lá o nome"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "to osoba wskazana przez ciebie"
           }
         }
       }

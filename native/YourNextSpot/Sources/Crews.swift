@@ -308,12 +308,12 @@ struct CrewsSection: View {
     private func row(_ c: CrewSummary) -> some View {
         Button { onOpen(c.id) } label: {
             HStack(spacing: 16) {
-                CrewFaces(people: c.members, size: 30, ring: Theme.card)
-                    .frame(minWidth: 38, alignment: .leading)
+                CrewPair(people: c.members)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading).words()
                 EmberChevron()
             }
@@ -330,6 +330,25 @@ struct CrewsSection: View {
         let turn: String? = c.nextPicker.map { crews.isMe($0) ? String(localized: "Your turn to pick") : String(localized: "\(TasteMatch.first($0.name))'s turn to pick") }
         let places = c.places == 0 ? nil : String(localized: "\(c.places) places on the list")
         return [turn, places].compactMap { $0 }.joined(separator: ", ").ifEmpty(String(localized: "\(c.members.count) of you"))
+    }
+}
+
+/// The first two faces in the space of a row's icon, so a crew's name starts where every other row's words do.
+private struct CrewPair: View {
+    let people: [Friend]
+    var body: some View {
+        ZStack {
+            if people.count > 1 {
+                Avatar(friend: people[0], size: 26).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Avatar(friend: people[1], size: 26).padding(2).background(Theme.card, in: Circle()).padding(-2)   // design-ok: a ring round a face
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            } else if let p = people.first {
+                Avatar(friend: p, size: 38)
+            }
+        }
+        .frame(width: 38, height: 38)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(people.map(\.name).joined(separator: ", "))
     }
 }
 
@@ -364,7 +383,8 @@ struct CrewPeopleGrid: View {
     var limit: Int
     @State private var taps = 0
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], alignment: .leading, spacing: 16) {
+        // Each face sits 6 in from its column's edge: the first one lands on the page's margin.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 12, alignment: .leading)], alignment: .leading, spacing: 16) {
             ForEach(friends) { f in
                 FriendPickFace(friend: f, on: chosen.contains(f.id)) {
                     taps += 1
@@ -374,6 +394,7 @@ struct CrewPeopleGrid: View {
                 }
             }
         }
+        .padding(.leading, -6)   // design-ok: takes back the 6 each face sits in
         .sensoryFeedback(.selection, trigger: taps)
     }
 }
@@ -436,8 +457,8 @@ struct CrewCreateSheet: View {
                 VStack(spacing: 0) {
                     Hairline()
                     EmberButton(title: saving ? String(localized: "Starting…") : String(localized: "Start the crew"), icon: "person.3.fill") { Task { await create() } }
-                        .disabled(!ready).opacity(ready ? 1 : 0.5)
-                        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+                        .disabled(!ready)
+                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
                 }
                 .background(Theme.ground)
             }
@@ -471,6 +492,9 @@ struct CrewView: View {
     @State private var leaving = false
     @State private var passing = false
     @State private var turns = 0
+    /// Map points per point on screen, so faces that would land on each other become a count.
+    @State private var mapScale: Double = 0
+    @State private var mapWidth: CGFloat = 0
 
     private var crew: CrewDetail? { crews.details[crewId] }
 
@@ -551,7 +575,7 @@ struct CrewView: View {
                     Text("\(m.agreement)%").typo(.poster).monospacedDigit().foregroundStyle(cream)
                         .lineLimit(1).minimumScaleFactor(0.5)
                     Text(v.name).typo(.section).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
-                    Text("Averaged over \(m.pairs) pairs of you with enough places in common.")
+                    Text("Based on places two or more of you have been.")
                         .font(.system(.footnote)).foregroundStyle(.white.opacity(0.62)).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("Not enough places in common yet. Eat out together and it turns up.")
@@ -611,8 +635,19 @@ struct CrewView: View {
             EmberRowGroup {
                 ForEach(c.list) { item in listRow(item, c) }
                 Button { adding = true } label: {
-                    EmberRowLabel(icon: "plus", title: String(localized: "Add a place"),
-                                  subtitle: c.list.isEmpty ? String(localized: "From your hit list, or search for any restaurant, café or bar") : nil)
+                    HStack(spacing: 16) {
+                        IconTile(icon: "plus").frame(width: c.list.isEmpty ? nil : 56)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Add a spot").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            if c.list.isEmpty {
+                                Text("From your hit list, or search for any restaurant, café or bar").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            }
+                        }
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading).words()
+                        EmberChevron()
+                    }
+                    .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
                 }
                 .buttonStyle(.row)
             }
@@ -624,12 +659,14 @@ struct CrewView: View {
     private func listRow(_ item: CrewDetail.Item, _ c: CrewDetail) -> some View {
         HStack(spacing: 12) {
             NavigationLink(value: Route.place(item.place)) {
-                HStack(spacing: 12) {
-                    PlaceThumb(place: item.place, size: CGSize(width: 96, height: 96), corner: 11).frame(width: 48, height: 48)
+                HStack(spacing: 16) {
+                    PlaceThumb(place: item.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(rowLine(item, c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                        if !item.place.subtitle.isEmpty { Text(item.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+                        if let by = addedBy(item, c) { Text(by).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
                     }
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading).words()
                 }
                 .padding(.vertical, 12)
@@ -649,10 +686,9 @@ struct CrewView: View {
         .accessibilityAction(named: "Take off the list") { Task { await crews.removePlace(crewId, item) } }
     }
 
-    private func rowLine(_ item: CrewDetail.Item, _ c: CrewDetail) -> String {
+    private func addedBy(_ item: CrewDetail.Item, _ c: CrewDetail) -> String? {
         let by = item.addedBy.flatMap { id in c.members.first { $0.id == id } }
-        let who = by.map { crews.isMe($0) ? String(localized: "Added by you") : String(localized: "Added by \(TasteMatch.first($0.name))") }
-        return [item.place.subtitle.isEmpty ? nil : item.place.subtitle, who].compactMap { $0 }.joined(separator: ", ")
+        return by.map { crews.isMe($0) ? String(localized: "Added by you") : String(localized: "Added by \(TasteMatch.first($0.name))") }
     }
 
     // MARK: The map: where the crew has been (members who share their spots)
@@ -683,13 +719,17 @@ struct CrewView: View {
         return VStack(alignment: .leading, spacing: 12) {
             EmberTitle(title: String(localized: "Where you've been"), count: "\(all.count)").accessibilityAddTraits(.isHeader)
             Map(initialPosition: framing(all)) {
-                ForEach(all) { p in
-                    Annotation(p.place.name, coordinate: p.place.coordinate, anchor: .center) {
-                        Avatar(friend: p.who, size: 24).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                ForEach(PinBunch.make(all.map(\.place), scale: mapScale) { _ in 28 }) { b in
+                    Annotation(b.only?.name ?? "", coordinate: b.centre, anchor: .center) {
+                        if let p = b.only, let who = all.first(where: { $0.id == p.id })?.who {
+                            Avatar(friend: who, size: 24).padding(2).background(Ember.paper, in: Circle())   // design-ok: a ring round a face
+                        } else { CountPin(count: b.places.count) }
                     }
                     .annotationTitles(.hidden)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mapWidth = $0 }
+            .onMapCameraChange { c in if mapWidth > 0 { mapScale = c.rect.width / mapWidth } }
             .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
             .allowsHitTesting(false)
             .frame(height: 240)
@@ -788,7 +828,7 @@ struct CrewAddPlaceSheet: View {
             .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search restaurants, cafés and bars")
             .navigationTitle("Add to the crew list")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sensoryFeedback(.selection, trigger: taps)
         }
         .presentationBackground(Theme.ground)
@@ -842,7 +882,7 @@ struct CrewRenameSheet: View {
                     .padding(.horizontal, 16).frame(minHeight: 52)
                     .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 EmberButton(title: String(localized: "Save")) { save() }
-                    .disabled(!ready).opacity(ready ? 1 : 0.5)
+                    .disabled(!ready)
                 Spacer()
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12)
@@ -907,7 +947,7 @@ struct CrewAddPeopleSheet: View {
                             Task { await crews.add(crewId, people: ids) }
                         }
                         .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
-                        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
                     }
                     .background(Theme.ground)
                 }

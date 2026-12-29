@@ -122,7 +122,13 @@ struct ShareCardView: View {
                 if let photo = content.photo {
                     Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
                 } else {
+                    // No photo: the name fills the room one would have, as it does on the spot's page.
                     KindLight(kind: content.place.experience)
+                    BigName(name: content.place.name, fit: NameFit.fit(content.place.name, from: .poster, width: 316, height: 240, maxLines: 4,
+                                                                      traits: UITraitCollection(preferredContentSizeCategory: .large)))
+                        .foregroundStyle(.white).dynamicTypeSize(.large)
+                        .padding(.horizontal, 22).padding(.bottom, content.rating == nil ? 16 : 44)
+                        .zIndex(1)
                 }
                 LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
                 // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
@@ -164,8 +170,10 @@ struct ShareCardView: View {
                 if content.rating == nil {
                     Text(content.kicker).font(.system(size: 15, weight: .semibold)).opacity(0.85).padding(.bottom, 2)
                 }
-                Text(content.place.name).font(Typo.fixedDisplay(nameSize))
-                    .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                if content.photo != nil {
+                    Text(content.place.name).font(Typo.fixedDisplay(nameSize))
+                        .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                }
                 Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                     .font(.system(size: 15)).opacity(0.8).lineLimit(1)
                     .padding(.top, 4)
@@ -397,7 +405,7 @@ struct ShareComposer: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Show it off")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     if let rendered {

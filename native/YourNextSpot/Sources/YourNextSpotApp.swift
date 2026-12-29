@@ -26,6 +26,7 @@ struct YourNextSpotApp: App {
             Session.shared.user = try? JSONDecoder().decode(MeUser.self, from: Data(#"{"id":"stand-in","displayName":"Sam","shareVisits":false}"#.utf8))
         }
         #endif
+        UITabBarItem.appearance().badgeColor = UIColor(Ember.ember)   // our red, not the system's
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
@@ -68,6 +69,8 @@ enum Launch {
 enum Route: Hashable {
     case place(Place)
     case map
+    /// The full map, framed on a crowd of pins from Home.
+    case mapAt(lat: Double, lng: Double, span: Double)
     case list(String)
     case visits
     case spots
@@ -348,11 +351,13 @@ struct RootView: View {
         .task { if Launch.once("-yearVideo") { try? await Task.sleep(for: .seconds(2)); await YearVideo.debugWrite(store: store, session: session) } }
         #endif
         .sheet(item: $router.openList) { l in
-            NavigationStack { ListDetailView(listID: l.id).appDestinations() }.environmentObject(store).environmentObject(session)
+            NavigationStack { ListDetailView(listID: l.id).appDestinations()
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session)
         }
         // "Show my best Japanese": the ranking, cut to that kind or cuisine.
         .sheet(item: $router.openBest) { b in
-            NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations() }
+            NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations()
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openBest = nil } } } }
                 .environmentObject(store).environmentObject(session)
         }
         .sheet(item: $router.openFriendVisit) { v in
@@ -729,6 +734,8 @@ extension View {
                 switch route {
                 case .place(let p): PlacePage(place: p)
                 case .map: FullMapView()
+                case .mapAt(let lat, let lng, let span):
+                    FullMapView(opening: MKCoordinateRegion(center: .init(latitude: lat, longitude: lng), span: .init(latitudeDelta: span, longitudeDelta: span)))
                 case .list(let id): ListDetailView(listID: id)
                 case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()

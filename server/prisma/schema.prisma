@@ -121,6 +121,8 @@ model User {
   rankings               Json?
   proSubscriptions       ProSubscription[]
   inviteOfferCode        InviteOfferCode?
+  // When they were first shown 25% off for bringing friends. It stays theirs, also after the hundredth person earned it.
+  inviteOfferSeenAt      DateTime?
   // Activity: items newer than this are "unseen".
   activitySeenAt         DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
@@ -870,7 +872,7 @@ model ProSubscription {
 }
 
 /// One App Store code each for 25% off Chili Pro's first year, for bringing friends (lib/inviteOffer.ts). Loaded by hand from
-/// App Store Connect: how many are loaded is how many people can earn it, and the first load is when friends start counting.
+/// App Store Connect, more than the hundred it's meant for (see there); the first load is when friends start counting.
 model InviteOfferCode {
   code      String    @id
   createdAt DateTime  @default(now())

@@ -524,7 +524,7 @@ final class Session: NSObject, ObservableObject {
             let _: API.Empty = try await API.call("DELETE", "/me")
             if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id); Parked.discard(id) }
             #if !APPCLIP
-            if let id = user?.id ?? Store.shared.owner { BuiltTrips.discard(id) }
+            if let id = user?.id ?? Store.shared.owner { BuiltTrips.discard(id); Kept.forget(id) }
             #endif
             Photos.deleteAll()
             Videos.deleteAll()
@@ -590,7 +590,7 @@ enum Parked {
         return d
     }
 
-    private static let tasteKeys = ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe", "taste.rejected", "money.home"]
+    static let tasteKeys = ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe", "taste.rejected", "money.home"]
     private static func key(_ id: String) -> String { "parked.taste.\(id)" }
     static func taste(for id: String) {
         guard !AppConfig.demo else { return }

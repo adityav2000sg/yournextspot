@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PLAN_LIMIT, buildPlan, tripCities } from "../server/src/lib/cityPlan.ts";
+
+const crowd = (name: string, weight = 2, kind = "restaurant") => ({ name, kind, hint: { lat: 1, lng: 1 }, vote: { kind: "crowd" as const, line: "4.6 on Google from 900 people" }, weight });
+
+test("votes for one place add up, and the strongest is the line shown", () => {
+  const place = { key: "I1", name: "Casa Oliva", experience: "restaurant", lat: 1, lng: 1 };
+  const plan = buildPlan([
+    crowd("Casa Oliva"), crowd("Tasca Nova", 3.5),
+    { name: "Casa Oliva", kind: "restaurant", place, vote: { kind: "friend", line: "Maya is obsessed with it" }, weight: 10 },
+  ]);
+  assert.deepEqual(plan.map((s) => s.name), ["Casa Oliva", "Tasca Nova"]);
+  assert.equal(plan[0].votes[0].kind, "friend");
+  assert.equal(plan[0].votes.length, 2);
+  assert.equal(plan[0].place?.key, "I1");
+});
+
+test("a country becomes its best cities, and friends' favourites lift or add one", () => {
+  const italy = tripCities("it", []).map((c) => c.name);
+  assert.deepEqual([...italy.slice(0, 3)].sort(), ["Florence", "Milan", "Rome"]);
+  assert.ok(tripCities("IT", []).every((c) => c.country === "IT" && c.lat > 35 && c.lat < 48 && c.lng > 6 && c.lng < 19));
+  const at = (city: string) => ({ city, lat: 41, lng: 17 });
+  const mine = tripCities("IT", [...Array.from({ length: 9 }, () => at("Bari")), at("Roma")]);
+  assert.equal(mine[0].name, "Bari");
+  assert.equal(mine.filter((c) => /^rom/i.test(c.name)).length, 1);
+  assert.deepEqual(tripCities("AQ", []), []);
+});
+
+test("nowhere you rated badly, whatever the outlet, and no more than the limit of a kind", () => {
+  assert.deepEqual(buildPlan([crowd("Casa Oliva (Chiado)"), crowd("Bar Azul", 2, "bar")], ["Casa Oliva - Baixa"]).map((s) => s.name), ["Bar Azul"]);
+  assert.equal(buildPlan(Array.from({ length: 60 }, (_, i) => crowd(`Café ${i}`, 2, "coffee"))).length, PLAN_LIMIT.coffee);
+});
+
+test("the guide over the real route: friends first, private visits never, two strangers never", { skip: !process.env.DATABASE_URL }, async () => {
+  const { prisma } = await import("../server/src/prisma.ts");
+  const { recsRouter } = await import("../server/src/routes/recs.ts");
+  const { signToken } = await import("../server/src/lib/auth.ts");
+  const { default: express } = await import("express");
+  const app = express();
+  app.use("/native", recsRouter);
+  const server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const tag = `plan-${Date.now()}`, city = `Testville ${Date.now()}`;
+  const make = (n: string, shareVisits = true) => prisma.user.create({ data: { email: `${tag}-${n}@example.com`, displayName: n, shareVisits } });
+  const [me, maya, s1, s2, s3, hidden] = [await make("Boss"), await make("Maya Khan"), await make("S1"), await make("S2"), await make("S3"), await make("Hidden", false)];
+  const log = (u: { id: string }, name: string, verdict: number, over = {}) => prisma.visitEntry.create({
+    data: { userId: u.id, customName: name, customCategory: "restaurant", applePlaceId: `${tag}-${name}`, city, country: "PT", lat: 38.7, lng: -9.1, verdict, visitDate: new Date(), ...over },
+  });
+  try {
+    await prisma.friendship.create({ data: { requesterId: me.id, addresseeId: maya.id, status: "accepted" } });
+    await log(maya, "Friend Place", 5);
+    await log(maya, "Secret Place", 5, { justMe: true });
+    for (const s of [s1, s2, s3]) await log(s, "Three Place", 4);
+    for (const s of [s1, s2, hidden]) await log(s, "Two Place", 5);
+    for (const s of [s1, s2, s3]) await log(s, "Bad Place", 5);
+    await log(me, "Bad Place", 1);
+    const get = async (qs: string) => {
+      const r = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/native/trip/guide?${qs}`, { headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}` } });
+      return { status: r.status, body: (await r.json()) as { crowd: boolean; friendCount: number; spots: { name: string; votes: { line: string }[] }[] } };
+    };
+    const { status, body } = await get(new URLSearchParams({ city, country: "PT" }).toString());
+    assert.equal(status, 200);
+    assert.deepEqual(body.spots.map((s) => [s.name, s.votes[0].line]), [["Friend Place", "Maya is obsessed with it"], ["Three Place", "Loved by 3 people on Chili"]]);
+    assert.equal(body.crowd, false);
+    assert.equal(body.friendCount, 1);
+    assert.equal((await get("")).status, 400);
+    const cities = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/native/trip/cities?country=pt`, { headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}` } }).then((r) => r.json()) as { cities: { name: string }[] };
+    assert.ok(cities.cities.some((c) => c.name === "Lisbon") && cities.cities.some((c) => c.name === city));
+    const lisbon = await get(new URLSearchParams({ city: "Lisbon", country: "PT" }).toString());
+    assert.ok(lisbon.body.spots.length >= 10, "Lisbon has the big lists");
+  } finally {
+    await prisma.user.deleteMany({ where: { email: { startsWith: tag } } });
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+    await prisma.$disconnect();
+  }
+});

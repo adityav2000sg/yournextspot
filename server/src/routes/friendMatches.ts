@@ -29,7 +29,7 @@ function person(u: { id: string; displayName: string | null; avatarAt?: Date | n
   return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null };
 }
 
-function visitPlace(v: {
+export function visitPlace(v: {
   applePlaceId: string | null; googlePlaceId: string | null; customName: string | null; id: string; customCategory: string | null;
   customCuisine: string | null; customArea: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null;
 }): MatchPlace | null {
@@ -68,13 +68,13 @@ function listPlace(placeKey: string, raw: unknown): MatchPlace | null {
   };
 }
 
-const visitSelect = {
+export const visitSelect = {
   id: true, userId: true, applePlaceId: true, googlePlaceId: true, customName: true, customCategory: true, customCuisine: true,
   customArea: true, city: true, country: true, lat: true, lng: true, verdict: true, visitDate: true, note: true,
 } as const;
 
 /** Friends who share their visits, minus anyone blocked either way. */
-async function sharingFriends(userId: string) {
+export async function sharingFriends(userId: string) {
   const [rows, blocks] = await Promise.all([
     prisma.friendship.findMany({
       where: { status: "accepted", OR: [{ requesterId: userId }, { addresseeId: userId }] },
@@ -162,7 +162,7 @@ const cityQuery = z.object({
 });
 
 /** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed". */
-async function cityFavourites(userId: string, city: string, country?: string) {
+export async function cityFavourites(userId: string, city: string, country?: string) {
   const q = { data: { city, country } };
   const friends = await sharingFriends(userId);
   const ids = [...friends.keys()];

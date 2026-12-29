@@ -117,7 +117,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; cardFinish?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionNo?: number | null; editionUntil?: Date | null; cardFinish?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -147,7 +147,9 @@ function serializeMe(user: {
     memberNo: user.memberNo ?? null,
     // Chili's founder, and founding creators (data/foundingCreators.ts): every invite reward (Founding stamp, colours,
     // Scoville) is theirs. No. 0001 stays with the founder alone.
-    founder: (user.founder ?? false) || Boolean(foundingGrant(user)),
+    founder: (user.founder ?? false) || Boolean(foundingGrant(user)?.byUsername),
+    // Given in the app (routes/editions.ts), First Edition is `edition` alone: 1.3.5 and older would turn `founder` into
+    // the old red card and a "Founding stamp", so there it shows nothing until they update.
     // "01 of 50" for a First Edition card, else null.
     edition: ((n) => (n ? editionText(n) : null))(editionNumber(user)),
     // @name for people search. Null until picked.

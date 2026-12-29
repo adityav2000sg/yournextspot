@@ -396,7 +396,7 @@ final class OutingStore: ObservableObject {
     /// The server's own sentence from an error answer, written for people.
     private static func message(_ data: Data, or fallback: String) -> String {
         struct E: Decodable { let error: String? }
-        return (try? JSONDecoder().decode(E.self, from: data))?.error ?? fallback
+        return (try? JSONDecoder().decode(E.self, from: data))?.error.map(loc) ?? fallback
     }
 
     /// A link that puts someone who isn't one of your friends yet on the visit, on Chili already or not. It can be made

@@ -80,7 +80,8 @@ enum APIError: LocalizedError {
         switch self {
         case .offline: String(localized: "You're offline. We'll sync when you're back.")
         case .unauthorized: String(localized: "You've been signed out. Sign in again to keep syncing.")
-        case .server(let m): m
+        // The server writes its refusals in English: here in the phone's language, for the ones we have.
+        case .server(let m): loc(m)
         case .decoding: String(localized: "Something went wrong on our side. Try again in a moment.")
         }
     }

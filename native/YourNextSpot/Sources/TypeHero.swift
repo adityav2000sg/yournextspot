@@ -83,10 +83,11 @@ struct TypeArt: View {
 /// Colours for text and accents on a type's hero, in either mode.
 enum TypeColours {
     static func finish(_ key: String, _ card: TypeCard?) -> CardFinish { CardFinish.of(key, card: card) }
-    /// While the art loads: the card's own colour (dark), a wash of it on the page (light).
+    /// While the art loads: the card's own colour (dark), a wash of it on the page (light). A pale card is a wash in dark
+    /// too: the words over it are cream there.
     @ViewBuilder static func fallback(key: String, card: TypeCard?, scheme: ColorScheme) -> some View {
         let f = finish(key, card)
-        if scheme == .dark { f.base } else { ZStack { Theme.ground; f.base.opacity(0.14) } }
+        if scheme == .dark, CardFinish.solidSub[key] == nil { f.base } else { ZStack { Theme.ground; f.base.opacity(0.14) } }
     }
     /// Big numbers on the type page: the card's label colour on dark, the card's own colour on light (labels are pale).
     static func accent(_ key: String, _ card: TypeCard?, _ scheme: ColorScheme) -> Color {

@@ -593,22 +593,26 @@ struct SpotHero: View {
     /// Told whether there's a real photo behind the words.
     var hasPhoto: Binding<Bool>? = nil
     var onAddPhoto: (() -> Void)? = nil
+    /// The name's size, when the caller has a say, and room at its right.
+    struct Steps { let photo: TypoStep, plain: TypoStep }
+    var step: Steps? = nil
+    var clearing: CGFloat = 0
     @State private var image: UIImage?
 
     init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 900, height: 1000), detail: String? = nil, topInset: CGFloat = 0, bottomInset: CGFloat = 0,
-         own: UIImage? = nil, credited: Bool = false, hasPhoto: Binding<Bool>? = nil, onAddPhoto: (() -> Void)? = nil) {
+         own: UIImage? = nil, credited: Bool = false, hasPhoto: Binding<Bool>? = nil, step: Steps? = nil, clearing: CGFloat = 0, onAddPhoto: (() -> Void)? = nil) {
         self.place = place; self.item = item; self.size = size; self.detail = detail; self.topInset = topInset; self.bottomInset = bottomInset
-        self.own = own; self.credited = credited; self.hasPhoto = hasPhoto; self.onAddPhoto = onAddPhoto
+        self.own = own; self.credited = credited; self.hasPhoto = hasPhoto; self.step = step; self.clearing = clearing; self.onAddPhoto = onAddPhoto
         _image = State(initialValue: PlaceImages.shared.ready(place, size: size))
     }
 
     var body: some View {
         ZStack {
             if let shown = own ?? image {
-                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, photo: shown, credit: own == nil && credited ? credit : nil)
+                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, photo: shown, credit: own == nil && credited ? credit : nil, step: step?.photo, clearing: clearing)
                     .transition(.opacity)
             } else {
-                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, onAddPhoto: onAddPhoto).transition(.opacity)
+                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, step: step?.plain, clearing: clearing, onAddPhoto: onAddPhoto).transition(.opacity)
             }
         }
         .onChange(of: own != nil || image != nil, initial: true) { _, on in withAnimation(Weight.fade) { hasPhoto?.wrappedValue = on } }

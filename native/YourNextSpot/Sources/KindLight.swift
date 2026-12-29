@@ -18,6 +18,8 @@ extension Experience {
     }
     /// The one flat colour, for a thumbnail. Cream reads 4.6:1 or better on it.
     var flat: Color { light[2] }
+    /// The foot of the light: what a button bar at the bottom sits on, and words on cream.
+    var deep: Color { light[3] }
     /// The line under the name.
     var lightText: Color { Ember.c(self == .restaurant ? 0xFFE3DC : self == .coffee ? 0xFFEBCB : 0xEAF5CF) }
 
@@ -151,6 +153,10 @@ struct KindLightArt: View {
     /// A real photo: it goes behind the same words, which step down to 40 over it.
     var photo: UIImage? = nil
     var credit: String? = nil
+    /// The biggest the name may be. Nil: worked out from the size of the picture.
+    var step: TypoStep? = nil
+    /// Room kept at the right of the line under the name, for something that overlaps there.
+    var clearing: CGFloat = 0
     var onAddPhoto: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var type
@@ -167,7 +173,7 @@ struct KindLightArt: View {
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
                 let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small ? 48 : 0
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
-                let top: TypoStep = small ? .group : g.size.width < 320 || photo != nil ? .large : .poster
+                let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || photo != nil ? .large : .poster)
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
                 NameOnLight(kind: place.experience, photo: photo, side: side, foot: foot) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -178,7 +184,7 @@ struct KindLightArt: View {
                                     Text(detail).font(.system(.body)).foregroundStyle(photo == nil ? place.experience.lightText : Ember.paper.opacity(0.9))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Spacer(minLength: 0)
+                                Spacer(minLength: clearing)
                                 if let credit { Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8)) }
                                 if let onAddPhoto {
                                     Button(action: onAddPhoto) {

@@ -3,7 +3,7 @@ import Foundation
 /// The big line on the "Logged" screen: the best news this log made, not a running count (Boss: "Spot 14" as the
 /// headline was "bland and not sexy"). Biggest first: a milestone, a new favourite, a new city, a new area, a
 /// straight-in top three, a regular. A night with no news gets a line about the night itself ("A late one with
-/// Anousha."). A bad night isn't celebrated. The count moves into the Logged pill.
+/// Anousha."). A bad night isn't celebrated. The count is one of the three numbers under the card.
 struct MomentHeadline: Equatable {
     enum Kind { case low, milestone, favourite, city, area, topThree, regular, night }
     let kind: Kind
@@ -135,31 +135,5 @@ struct MomentHeadline: Equatable {
         case 2: return String(localized: "\(phrase) with \(names[0]) and \(names[1]).")
         default: return String(localized: "\(phrase) with \(names[0]) and \(names.count - 1) others.")
         }
-    }
-}
-
-/// Where a log left the spot, in one true sentence. Nil when there's nothing true to say about a ranking.
-enum RankSentence {
-    static func make(_ name: String, _ e: Experience, pos: Int, of n: Int, stood: Int?, country: String?) -> String? {
-        let s: String
-        if n < 2 { return nil }
-        if pos == 0 {
-            switch (e, stood == 0) {
-            case (.restaurant, false): s = String(localized: "\(name) is now your number one restaurant.")
-            case (.coffee, false): s = String(localized: "\(name) is now your number one café.")
-            case (.bar, false): s = String(localized: "\(name) is now your number one bar.")
-            case (.restaurant, true): s = String(localized: "\(name) is still your number one restaurant.")
-            case (.coffee, true): s = String(localized: "\(name) is still your number one café.")
-            case (.bar, true): s = String(localized: "\(name) is still your number one bar.")
-            }
-        } else {
-            switch e {
-            case .restaurant: s = String(localized: "\(name) is number \(pos + 1) of your \(n) restaurants.")
-            case .coffee: s = String(localized: "\(name) is number \(pos + 1) of your \(n) cafés.")
-            case .bar: s = String(localized: "\(name) is number \(pos + 1) of your \(n) bars.")
-            }
-        }
-        guard let country else { return s }
-        return String(localized: "rank.in", defaultValue: "\(s.hasSuffix(".") ? String(s.dropLast()) : s) in \(country).", comment: "Bar Cicheti is now your number one restaurant in Singapore.")
     }
 }

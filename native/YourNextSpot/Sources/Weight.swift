@@ -136,6 +136,17 @@ enum Haptics {
         }
     }
 
+    /// The verdict landing on a finished visit. Obsessed hits hardest; the ones you didn't like barely touch down.
+    static func landed(_ r: Rating) {
+        switch r {
+        case .obsessed: verdictSaved()
+        case .goBack: play([transient(at: 0, intensity: 0.8, sharpness: 0.45), continuous(at: 0.01, for: 0.09, intensity: 0.35, sharpness: 0.05)]) { impact(.medium, 1) }
+        case .solid: play([transient(at: 0, intensity: 0.65, sharpness: 0.45)]) { impact(.medium, 0.75) }
+        case .meh: play([transient(at: 0, intensity: 0.35, sharpness: 0.3)]) { impact(.light, 0.7) }
+        case .never: play([transient(at: 0, intensity: 0.6, sharpness: 0)]) { impact(.soft, 0.9) }
+        }
+    }
+
     /// A ranking placed: two quick ticks, then it settles into its spot.
     static func ranked() {
         play([

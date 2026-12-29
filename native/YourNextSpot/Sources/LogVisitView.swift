@@ -18,6 +18,8 @@ struct LogVisitView: View {
     @State private var result: LogResult?
     @State private var rating: Rating = .goBack
     @State private var rank: Int? = nil
+    /// You answered "Which one wins?" on this form: only then is the ranking worth a line afterwards.
+    @State private var compared = false
     @State private var moment: String = ""
     @State private var momentTouched = false
     @State private var vibes: Set<String> = []
@@ -560,7 +562,7 @@ struct LogVisitView: View {
                 WhoWasThereSheet(selected: $with, friendIds: $withIds).environmentObject(store)
             }
             .fullScreenCover(item: $savedVisit) { v in
-                MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
+                MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
                     savedVisit = nil; dismiss()
                     PastVisits.shared.logScreenClosed()
                 }
@@ -658,10 +660,9 @@ struct LogVisitView: View {
                 sameDay = earlier
             }
             #endif
-            if Launch.has("-moment") {
-                savedVisit = Visit(id: "demo-moment", place: spot, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
-                                   vibes: ["Date night", "Worth the wait"], answers: [:], note: "", with: ["Priya"])
-            }
+            #if DEBUG
+            if Launch.has("-moment") { result = DemoMoment.result(store); savedVisit = DemoMoment.visit(spot, moment: moment) }
+            #endif
         }
         firstInRow = Set(withIds)
         initialTag = tagFingerprint
@@ -876,6 +877,7 @@ struct LogVisitView: View {
             if let kind { store.setExperience(kind, forPlace: place.id) }
             return store.log(visit, rankPosition: rank)
         }
+        result?.compared = compared && rank != nil
         if tag { store.shareOuting(visit.id) }
         if let joining { OutingStore.shared.joined(joining.id) }
         // Tagged a friend: offer to link the older visits with them too, once this screen closes.
@@ -922,7 +924,7 @@ struct LogVisitView: View {
             }
             CardBox(padding: 18) {
                 VStack(alignment: .leading, spacing: 12) {
-                    RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank).id(spot.experience)
+                    RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank, compared: $compared).id(spot.experience)
                     Button("Not the same kind of place?") { choosingKind = true }
                         .font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 32)
                 }
@@ -1191,232 +1193,6 @@ struct LogVisitView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
-        }
-    }
-}
-
-// MARK: - The moment (after saving)
-
-/// After you save: the screen in the verdict's own colour, one headline, one sentence, and one result, the spot's place
-/// in your ranking between its neighbours. Then one button and Done.
-struct MomentView: View {
-    let visit: Visit
-    var rank: Int? = nil
-    var result: LogResult
-    var onDone: () -> Void
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var session: Session
-    @ObservedObject private var coverPrefs = CoverPrefs.shared
-    @State private var stage = 0
-    @State private var count = 0
-    @State private var sharing = false
-    @Environment(\.requestReview) private var requestReview
-
-    private var place: Place { visit.place }
-    /// The daytime colour in both modes; for Obsessed it's the red every main button wears.
-    private var bg: Color {
-        visit.rating == .obsessed ? Ember.emberLo : Color(uiColor: UIColor(visit.rating.color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
-    }
-    private var ink: Color { visit.rating.pale ? Theme.inkOnLight : Ember.paper }
-    /// The photo you picked for the cover, on the card and the poster.
-    @State private var cover: String?
-    private var shown: Visit {
-        var v = visit
-        if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
-        return v
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline) { logged.fixedSize(); Spacer(minLength: 16); Text(when).fixedSize() }
-                    VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
-                }
-                .font(.system(.subheadline)).opacity(0.86)
-
-                PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .large : .poster)
-                    .padding(.top, 32)
-                    .accessibilityAddTraits(.isHeader)
-                Text(news.line).font(.system(.body)).opacity(0.9)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
-
-                Group {
-                    if let s = placed, s.list.count > 1 {
-                        RankResult(place: place, line: cardLine, ranked: s.list, stood: result.stood, color: visit.rating.pale ? Theme.inkOnLight : bg, ink: ink, photo: ownPhoto, go: stage >= 2)
-                    } else {
-                        plainCard
-                    }
-                }
-                .padding(.top, 40)
-                .opacity(stage >= 2 ? 1 : 0)
-
-                VStack(alignment: .leading, spacing: 16) {
-                    if visit.photoFiles.count > 1, !coverPrefs.usesVenue(place.id) { coverRow }
-                    // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
-                    if result.firstTime { YearGoalMoment(visit: visit, go: stage >= 3) }
-                    // It was on one of your lists: say it's done.
-                    if let ticked = result.ticked { Text(ticked).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true) }
-                }
-                .padding(.top, 20)
-                .opacity(stage >= 3 ? 1 : 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-            .readableColumn()
-        }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 4) {
-                NudgeAsk(tint: bg).padding(.bottom, 8)
-                // Just me: nothing here asks you to show it to anyone.
-                if visit.isJustMe {
-                    Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
-                } else {
-                    Button { sharing = true } label: { mainLabel(VibeWords.low(visit.rating) ? String(localized: "Warn your friends") : String(localized: "Share the poster")) }
-                        .buttonStyle(.pressable)
-                    Button(action: onDone) {
-                        Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressable)
-                }
-            }
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            .readableColumn()
-            .background { bg.ignoresSafeArea() }
-            .opacity(stage >= 3 ? 1 : 0)
-        }
-        .foregroundStyle(ink)
-        .background { bg.ignoresSafeArea() }
-        // The verdict's colour fills the screen in both modes, so the clock follows it.
-        .preferredColorScheme(visit.rating.pale ? .light : .dark)
-        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
-        .task { await play() }
-    }
-
-    private func mainLabel(_ t: String) -> some View {
-        Text(t).font(.system(.body, weight: .semibold))
-            .foregroundStyle(visit.rating.pale ? Ember.paper : bg)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(visit.rating.pale ? Theme.inkOnLight : Ember.paper, in: Capsule())
-    }
-
-    /// "Spot 12, logged"
-    @ViewBuilder private var logged: some View {
-        if result.firstTime {
-            Text("Spot \(count), logged").monospacedDigit().contentTransition(.numericText(value: Double(count)))
-        } else {
-            Text("Logged")
-        }
-    }
-    /// "Monday dinner", or the date when it was more than a week ago.
-    private var when: String {
-        let d = visit.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
-        let day = d.formatted(recent ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
-        let m = loc(visit.moment).lowercased()
-        return m.isEmpty ? day : String(localized: "moment.when", defaultValue: "\(day) \(m)", comment: "Monday dinner: a day, then a time of day")
-    }
-    /// "Obsessed. Second time here."
-    private var cardLine: String {
-        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
-        let times = switch here {
-        case 1: result.newOutlet ? String(localized: "First time at this location.") : String(localized: "First time here.")
-        case 2: String(localized: "Second time here.")
-        case 3: String(localized: "Third time here.")
-        default: String(localized: "\(here) times now.")
-        }
-        return visit.rating.word + ". " + times
-    }
-
-    /// Not ranked (a Meh, or your very first): the same card, without a number.
-    private var plainCard: some View {
-        HStack(spacing: 16) {
-            RatingMark(rating: visit.rating, size: 44)
-            VStack(alignment: .leading, spacing: 4) {
-                FullName(place.name, step: .title).foregroundStyle(Theme.inkOnLight)
-                Text(cardLine).font(.system(.subheadline)).foregroundStyle(Theme.inkOnLight.opacity(0.68)).fixedSize(horizontal: false, vertical: true)
-            }
-            if let ownPhoto {
-                Image(uiImage: ownPhoto).resizable().scaledToFill().frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-            }
-        }
-        .padding(.horizontal, 20).padding(.vertical, 16)
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-        .background(Ember.paper, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-    }
-
-    private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
-
-    /// Several photos: tap the one that leads.
-    private var coverRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pick the cover").font(.system(.subheadline)).opacity(0.9)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(visit.photoFiles.enumerated()), id: \.element) { i, f in
-                        let on = f == (cover ?? visit.photoFiles[0])
-                        Button { withAnimation(Weight.fade) { cover = f }; store.setCover(f, of: visit.id) } label: {
-                            Color.clear.overlay { if let img = PhotoCache.large(f) { Image(uiImage: img).resizable().scaledToFill() } }
-                                .frame(width: 56, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(ink, lineWidth: on ? 3 : 0))
-                                .opacity(on ? 1 : 0.7)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel("Photo \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-            }
-        }
-    }
-
-    /// Where it stands among your spots of its kind in its country, worked out once, so nothing here changes while you look at it.
-    private var standing: Standing? { store.standing(of: place, place.experience) }
-    @State private var frozen: (Standing?, (title: String, line: String))?
-    private var placed: Standing? { frozen.map(\.0) ?? standing }
-    private var news: (title: String, line: String) { frozen?.1 ?? work(standing) }
-
-    /// The best news this log made (see MomentHeadline), then one sentence that's true of the ranking.
-    private func work(_ s: Standing?) -> (title: String, line: String) {
-        let c = store.city(for: place)
-        let h = MomentHeadline.make(.init(
-            rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
-            newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: place.experience,
-            rankPos: s?.pos ?? rank.map { $0 - 1 }, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
-            here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
-            moment: visit.moment, with: visit.with, vibes: visit.vibes))
-        // These already say it: the headline is the ranking, or there's no ranking to be proud of.
-        if [.favourite, .topThree, .low].contains(h.kind) { return (h.title, h.sub) }
-        return (h.title, s.flatMap { RankSentence.make(place.name, place.experience, pos: $0.pos, of: $0.list.count, stood: result.stood, country: $0.country) } ?? h.sub)
-    }
-
-    private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store) }
-
-    private func play() async {
-        count = max(0, result.spotNumber - 1)
-        let s = standing
-        frozen = (s, work(s))
-        try? await Task.sleep(for: .milliseconds(120))
-        withAnimation(Weight.settle) { stage = 1 }
-        Haptics.verdictSaved()
-        try? await Task.sleep(for: .milliseconds(180))
-        withAnimation(Weight.settle) { stage = 2; count = result.spotNumber }
-        try? await Task.sleep(for: .milliseconds(300))
-        withAnimation(Weight.settle) { stage = 3 }
-        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
-        // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
-        if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
-            try? await Task.sleep(for: .milliseconds(900))
-            guard !Task.isCancelled, !sharing else { return }
-            ReviewAsk.asked()
-            requestReview()
         }
     }
 }

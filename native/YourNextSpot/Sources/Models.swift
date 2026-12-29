@@ -952,7 +952,6 @@ final class Store: ObservableObject {
     /// spots of its kind in its country.
     @discardableResult
     func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
-        let stood = standing(of: visit.place, visit.place.experience)?.pos
         let area = visit.place.areaName
         let newArea = area != nil && !visits.contains { $0.place.cityKey == visit.place.cityKey && $0.place.areaName == area && $0.id != visit.id }
         // Another outlet of a place you've been is "back again", at a new location, not a new spot.
@@ -998,7 +997,7 @@ final class Store: ObservableObject {
                          ticked: ListTick.line(hitList: !wanted.isEmpty, lists: onLists.map { l in
                              let p = progress(l.id)
                              return ListTick(name: l.name, done: p.done.count, total: p.total)
-                         }), stood: stood)
+                         }))
     }
 
     /// Makes one of a visit's photos its cover (the first), the one on its card and its poster.
@@ -2073,8 +2072,8 @@ struct LogResult {
     var newOutlet = false
     /// "Ticked off your Hit list", when the place was on one of your lists.
     var ticked: String? = nil
-    /// Where it stood in its country's ranking before this visit, from 0. Nil: it wasn't ranked.
-    var stood: Int? = nil
+    /// You placed it yourself, by answering which of two wins.
+    var compared = false
 }
 
 /// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.

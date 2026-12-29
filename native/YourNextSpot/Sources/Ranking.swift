@@ -96,6 +96,8 @@ struct RankCompare: View {
     var editing: String? = nil
     /// Position in this country's ranking, from 0 (best). Nil until placed.
     @Binding var rank: Int?
+    /// Placed by your own answers, not by us.
+    var compared: Binding<Bool> = .constant(false)
     @EnvironmentObject var store: Store
     @State private var table: RankTable?
     @State private var duel = RankDuel(count: 0)
@@ -121,6 +123,7 @@ struct RankCompare: View {
         table = t
         duel = RankDuel(count: t.pool.count)
         rank = t.current ?? (t.pool.isEmpty ? t.start : nil)
+        compared.wrappedValue = false
     }
 
     @ViewBuilder private func settled(_ rank: Int, _ t: RankTable) -> some View {
@@ -165,6 +168,7 @@ struct RankCompare: View {
         duel = d
         if d.settled {
             rank = t.position(d.spot)
+            compared.wrappedValue = true
             Haptics.ranked()
         } else {
             UISelectionFeedbackGenerator().selectionChanged()

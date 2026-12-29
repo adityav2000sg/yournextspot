@@ -1,0 +1,486 @@
+import SwiftUI
+import PhotosUI
+
+// MARK: - The moment (after saving)
+
+/// After you save: the visit, finished. The spot's own light behind, the news in a few words, then one cream card with
+/// the picture, the verdict landing on it, and everything you put in. Three numbers it moved, one button, and Done.
+struct MomentView: View {
+    let visit: Visit
+    var result: LogResult
+    var onDone: () -> Void
+    @EnvironmentObject var store: Store
+    @ObservedObject private var coverPrefs = CoverPrefs.shared
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.requestReview) private var requestReview
+    @State private var stage = Stage.start
+    @State private var sharing = false
+    /// The card's dip as the verdict lands, and the one wave of light it sends out.
+    @State private var dip: CGFloat = 0
+    @State private var wave: CGFloat = 0
+    @State private var waving = false
+    @State private var badgeAt = CGPoint.zero
+    @State private var fire = false
+    @State private var rows = 0
+    /// The photo you picked for the cover, and any added from here.
+    @State private var cover: String?
+    @State private var added: [String] = []
+    @State private var picked: PhotosPickerItem?
+    @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 172 : 208
+
+    private enum Stage: Int, Comparable {
+        case start, card, badge, words, numbers, done
+        static func < (a: Stage, b: Stage) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    private var place: Place { visit.place }
+    private var low: Bool { VibeWords.low(visit.rating) }
+    private var shown: Visit {
+        var v = visit
+        v.photoFiles += added
+        if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
+        return v
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                top
+                Group {
+                    PosterText(news.title, step: .large).accessibilityAddTraits(.isHeader)
+                    Text(news.sub).font(.system(.body)).opacity(0.92)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                }
+                .opacity(stage >= .words ? 1 : 0)
+                .padding(.top, 0)
+                card.padding(.top, 24)
+                    .offset(y: stage >= .card ? dip : 90)
+                    .opacity(stage >= .card ? 1 : 0)
+                numbers.padding(.top, 28)
+                    .opacity(stage >= .numbers ? 1 : 0)
+                // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
+                if result.firstTime {
+                    YearGoalMoment(visit: visit, go: stage >= .done).padding(.top, 20).opacity(stage >= .numbers ? 1 : 0)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 12).padding(.bottom, 24)
+            .readableColumn()
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) { buttons }
+        .foregroundStyle(Ember.paper)
+        .background { light }
+        // Deep colour behind cream words in both modes, so the clock is light.
+        .preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
+        .onChange(of: picked) { _, item in if let item { Task { await add(item) } } }
+        .task { await play() }
+    }
+
+    // MARK: Behind it all
+
+    private var light: some View {
+        GeometryReader { g in
+            let origin = g.frame(in: .global).origin
+            ZStack {
+                KindLight(kind: place.experience, words: CGRect(x: 0, y: 48, width: g.size.width, height: 200))
+                if waving {
+                    // One soft ring of warmer light, out from the verdict and gone.
+                    Circle()
+                        .fill(RadialGradient(colors: [.clear, Ember.glow.opacity(0.7), .clear], center: .center, startRadius: 120, endRadius: 300))
+                        .frame(width: 600, height: 600)
+                        .scaleEffect(0.2 + wave * 2.6)
+                        .opacity(1 - wave)
+                        .position(x: badgeAt.x - origin.x, y: badgeAt.y - origin.y)
+                }
+                // High up, over the top line, so they never sit behind the headline.
+                if fire { Celebration(on: true).frame(maxHeight: .infinity, alignment: .top).offset(y: -116).opacity(0.75) }
+                if visit.rating == .never { Color.black.opacity(stage >= .badge ? 0.2 : 0) }
+            }
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Words
+
+    private var top: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) { logged.fixedSize(); Spacer(minLength: 16); Text(when).fixedSize() }
+            VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
+        }
+        .font(.system(.subheadline)).opacity(0.9)
+        .padding(.bottom, 24)
+    }
+    private var logged: some View {
+        HStack(spacing: 6) { Image(systemName: "checkmark").font(.system(.footnote, weight: .bold)); Text("Logged") }
+            .accessibilityElement(children: .combine)
+    }
+    /// "Monday dinner", or the date when it was more than a week ago.
+    private var when: String {
+        let d = visit.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
+        let day = d.formatted(recent ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
+        let m = loc(visit.moment).lowercased()
+        return m.isEmpty ? day : String(localized: "moment.when", defaultValue: "\(day) \(m)", comment: "Monday dinner: a day, then a time of day")
+    }
+
+    // MARK: The card
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SpotHero(place: place, detail: place.kindLine, own: ownPhoto, step: ownStep, clearing: 88)
+                .frame(height: artHeight)
+                .clipShape(Corner.shape(Corner.hero - 8))
+                .padding(8)
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(place.name). \(place.kindLine)")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(visit.rating.word).typo(.section)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 88).padding(.top, 12).padding(.bottom, 12)
+                ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Hairline()
+                        row(e)
+                    }
+                    .opacity(rows > i ? 1 : 0)
+                }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 8)
+        }
+        .foregroundStyle(Ember.ink)
+        .background(Ember.paper)
+        .clipShape(Corner.shape(Corner.hero))
+        .overlay(alignment: .topTrailing) {
+            badge.padding(.trailing, 16).offset(y: artHeight + 8 - 36)
+        }
+        // Cream paper day and night.
+        .environment(\.colorScheme, .light)
+    }
+
+    private var badge: some View {
+        RatingMark(rating: visit.rating, size: 64)
+            .padding(4).background(Circle().fill(Ember.paper))
+            .onGeometryChange(for: CGPoint.self) { let f = $0.frame(in: .global); return CGPoint(x: f.midX, y: f.midY) } action: { badgeAt = $0 }
+            .scaleEffect(stage >= .badge ? 1 : landing.from)
+            .offset(y: stage >= .badge ? 0 : landing.drop)
+            .opacity(stage >= .badge ? 1 : 0)
+            .accessibilityHidden(true)
+    }
+
+    private struct Entry: Identifiable {
+        enum Kind { case value(String), note(String), covers, photo }
+        let id: String
+        var label = ""
+        let kind: Kind
+    }
+
+    /// Only what was put in, in the order you'd tell it.
+    private var entries: [Entry] {
+        var out: [Entry] = []
+        let had = visit.orderItems.map(\.label)
+        if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
+        else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
+        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(c))) }
+        // The headline has already said who, when it could name them all.
+        if !visit.with.isEmpty, !(news.kind == .night && visit.with.count <= 2) {
+            out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(visit.with))))
+        }
+        if !visit.vibes.isEmpty { out.append(.init(id: "was", label: String(localized: "It was"), kind: .value(visit.vibes.map { loc($0) }.joined(separator: ", ")))) }
+        let known: Set<String> = ["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"]
+        for (k, v) in visit.answers.sorted(by: { $0.key < $1.key }) where !known.contains(k) && !v.trimmingCharacters(in: .whitespaces).isEmpty {
+            out.append(.init(id: "a-" + k, label: Experience.answerLabel(k), kind: .value(loc(v))))
+        }
+        if let r = ranking { out.append(.init(id: "rank", kind: .note(r))) }
+        if let t = result.ticked { out.append(.init(id: "ticked", kind: .note(t))) }
+        if !visit.note.isEmpty { out.append(.init(id: "note", kind: .note("\u{201C}" + visit.note + "\u{201D}"))) }
+        if shown.photoFiles.count > 1 { out.append(.init(id: "covers", kind: .covers)) }
+        if shown.photoFiles.isEmpty { out.append(.init(id: "photo", label: String(localized: "Photo"), kind: .photo)) }
+        return out
+    }
+
+    /// Only when you answered "Which one wins?" for this spot, and the headline isn't already the ranking.
+    private var ranking: String? {
+        guard result.compared, let s = frozen?.standing, s.list.count > 1, news.kind != .favourite, news.kind != .topThree else { return nil }
+        return RankLine.make(place.experience, pos: s.pos, of: s.list.count, country: s.country)
+    }
+
+    @ViewBuilder private func row(_ e: Entry) -> some View {
+        switch e.kind {
+        case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
+        case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 14)
+        case .covers: covers.padding(.vertical, 14)
+        case .photo:
+            PhotosPicker(selection: $picked, matching: .images) {
+                pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+        }
+    }
+    @ViewBuilder private func pair(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {
+        let v = value().fixedSize(horizontal: false, vertical: true)
+        Group {
+            if type.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) { Text(label).foregroundStyle(Ember.ink2); v }.frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 24) {
+                    Text(label).foregroundStyle(Ember.ink2).fixedSize()
+                    v.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+        .font(.system(.body))
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
+    /// The name at 30 over a photo, 56 on its own.
+    private var ownStep: SpotHero.Steps { .init(photo: .title, plain: .hero) }
+
+    /// Several photos: tap the one that leads.
+    private var covers: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Pick the cover").font(.system(.body)).foregroundStyle(Ember.ink2)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    let files = visit.photoFiles + added
+                    ForEach(Array(files.enumerated()), id: \.element) { i, f in
+                        let on = f == (cover ?? files[0])
+                        Button { withAnimation(Weight.fade) { cover = f }; store.setCover(f, of: visit.id) } label: {
+                            Color.clear.overlay { if let img = PhotoCache.large(f) { Image(uiImage: img).resizable().scaledToFill() } }
+                                .frame(width: 56, height: 56)
+                                .clipShape(Corner.shape(Corner.small))
+                                .overlay(Corner.shape(Corner.small).strokeBorder(Ember.ink, lineWidth: on ? 3 : 0))
+                                .opacity(on ? 1 : 0.75)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Photo \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+            }
+        }
+    }
+
+    private func add(_ item: PhotosPickerItem) async {
+        guard let img = await PhotoLoad.image(item) else { return }
+        guard let file = await Task.detached(priority: .userInitiated, operation: { Photos.save(img) }).value else { return }
+        var v = store.visits.first { $0.id == visit.id } ?? visit
+        v.photoFiles.append(file)
+        store.log(v, rankPosition: nil)
+        withAnimation(Weight.settle) { added.append(file) }
+        picked = nil
+    }
+
+    // MARK: Numbers
+
+    private struct Stat: Identifiable { let id: String; let n: Int; let from: Int; let words: (Int) -> String }
+
+    /// Always good news, and never the same number twice.
+    private var stats: [Stat] {
+        let c = store.city(for: place), e = place.experience, new = result.firstTime ? 1 : 0
+        let inCity = store.spots(in: c), here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
+        let areas = store.stamps.count, kinds = Set(store.visits.filter { $0.place.experience == e }.map { Outlet.key($0.place) }).count
+        let all = Stat(id: "all", n: result.spotNumber, from: result.spotNumber - new) { String(localized: "\($0) spots so far") }
+        let city = Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) spots in \(c.name)") }
+        let times = Stat(id: "here", n: here, from: here - 1) { String(localized: "\($0) times here") }
+        let area = Stat(id: "areas", n: areas, from: areas - (result.newArea ? 1 : 0)) { String(localized: "\($0) areas") }
+        let kind = Stat(id: "kind", n: kinds, from: kinds - new) { n in
+            switch e {
+            case .restaurant: String(localized: "\(n) restaurants tried")
+            case .coffee: String(localized: "\(n) cafés tried")
+            case .bar: String(localized: "\(n) bars tried")
+            }
+        }
+        var out = [all]
+        if !c.name.isEmpty, inCity != all.n || all.n < 3 { out.append(city) }
+        for s in here >= 3 ? [times, area, kind] : result.newArea || areas >= kinds ? [area, kind] : [kind, area] where out.count < 3 && s.n > 0 { out.append(s) }
+        return out
+    }
+
+    @ViewBuilder private var numbers: some View {
+        let list = stats
+        if type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 16) { ForEach(list) { stat($0) } }
+        } else {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
+                    if i > 0 { Rectangle().fill(Ember.paper.opacity(0.25)).frame(width: 1).padding(.trailing, 16) }
+                    stat(s).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private func stat(_ s: Stat) -> some View {
+        let n = stage >= .numbers ? s.n : s.from
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("\(n)").typo(.large).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(n)))
+            Text(s.words(s.n).trimmingCharacters(in: CharacterSet.letters.inverted)).font(.system(.subheadline)).opacity(0.9)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(s.words(s.n))
+    }
+
+    // MARK: Buttons
+
+    private var buttons: some View {
+        VStack(spacing: 4) {
+            NudgeAsk(tint: place.experience.flat).padding(.bottom, 8)
+            // Just me: nothing here asks you to show it to anyone.
+            if visit.isJustMe {
+                Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
+            } else {
+                Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
+                Button(action: onDone) {
+                    Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+            }
+        }
+        .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 8)
+        .readableColumn()
+        .background {
+            // The foot of the light, darkened with the rest of the screen for a Never.
+            let foot = visit.rating == .never ? place.experience.deep.mix(with: .black, by: 0.2) : place.experience.deep
+            LinearGradient(stops: [.init(color: foot.opacity(0), location: 0), .init(color: foot, location: 0.2)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        }
+        .opacity(stage >= .done ? 1 : 0)
+    }
+    private func mainLabel(_ t: String) -> some View {
+        Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(place.experience.deep)
+            .frame(maxWidth: .infinity, minHeight: 54).background(Ember.paper, in: Capsule())
+    }
+
+    // MARK: The news
+
+    /// Worked out once, so nothing here changes while you look at it.
+    @State private var frozen: (standing: Standing?, news: MomentHeadline)?
+    private var news: MomentHeadline { frozen?.news ?? work(nil) }
+
+    private func work(_ s: Standing?) -> MomentHeadline {
+        let c = store.city(for: place)
+        // A ranking only counts as news when you said so yourself.
+        let s = result.compared ? s : nil
+        return MomentHeadline.make(.init(
+            rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
+            newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: place.experience,
+            rankPos: s?.pos, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
+            here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
+            moment: visit.moment, with: visit.with, vibes: visit.vibes))
+    }
+
+    private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store) }
+
+    // MARK: The two seconds
+
+    /// How each verdict comes down.
+    private var landing: (from: CGFloat, drop: CGFloat, spring: Animation, dip: CGFloat) {
+        switch visit.rating {
+        case .obsessed: (2.4, -30, .spring(response: 0.24, dampingFraction: 0.62), 9)
+        case .goBack: (1.8, -20, .spring(response: 0.28, dampingFraction: 0.72), 4)
+        case .solid: (1.5, -14, .spring(response: 0.3, dampingFraction: 0.8), 2)
+        case .meh: (1, -28, .easeIn(duration: 0.22), 0)
+        case .never: (1.12, 0, .easeOut(duration: 0.14), 0)
+        }
+    }
+
+    /// Only the rare ones: your first spot ever, the first in a new city, a milestone, the year's goal. Never on a low verdict.
+    private var rare: Bool {
+        guard !low, result.firstTime else { return false }
+        if result.spotNumber == 1 || news.kind == .milestone || news.kind == .city { return true }
+        let year = YearGoal.current(), spots = store.newSpots(in: year)
+        return YearGoal.shared.goal(year) == spots.count && spots.contains { $0.id == visit.id }
+    }
+
+    private func play() async {
+        let s = store.standing(of: place, place.experience)
+        frozen = (s, work(s))
+        if still {
+            stage = .done; rows = entries.count
+            Haptics.landed(visit.rating)
+        } else {
+            // Once the screen itself has finished sliding up, so the card's rise is seen.
+            try? await Task.sleep(for: .milliseconds(420))
+            // The rockets take a moment to climb: sent up now, they open as the verdict lands.
+            if rare { fire = true }
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.84)) { stage = .card }
+            try? await Task.sleep(for: .milliseconds(520))
+            withAnimation(landing.spring) { stage = .badge }
+            try? await Task.sleep(for: .milliseconds(visit.rating == .meh ? 200 : 110))
+            Haptics.landed(visit.rating)
+            if landing.dip > 0 {
+                withAnimation(.easeOut(duration: 0.09)) { dip = landing.dip } completion: {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.55)) { dip = 0 }
+                }
+            }
+            if visit.rating == .obsessed {
+                waving = true
+                withAnimation(.easeOut(duration: 1.1)) { wave = 1 } completion: { waving = false }
+            }
+            try? await Task.sleep(for: .milliseconds(260))
+            withAnimation(Weight.settle) { stage = .words }
+            for i in 0..<min(entries.count, 6) {
+                try? await Task.sleep(for: .milliseconds(80))
+                withAnimation(Weight.fade) { rows = i + 1 }
+            }
+            rows = max(rows, entries.count)
+            withAnimation(Weight.settle) { stage = .numbers }
+            try? await Task.sleep(for: .milliseconds(240))
+            withAnimation(Weight.settle) { stage = .done }
+        }
+        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
+        // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
+        if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled, !sharing else { return }
+            ReviewAsk.asked()
+            requestReview()
+        }
+    }
+}
+
+/// "Number 2 of your 7 restaurants in Singapore".
+enum RankLine {
+    static func make(_ e: Experience, pos: Int, of n: Int, country: String?) -> String {
+        let s = switch e {
+        case .restaurant: String(localized: "Number \(pos + 1) of your \(n) restaurants")
+        case .coffee: String(localized: "Number \(pos + 1) of your \(n) cafés")
+        case .bar: String(localized: "Number \(pos + 1) of your \(n) bars")
+        }
+        guard let country else { return s }
+        return String(localized: "rank.in", defaultValue: "\(s) in \(country)", comment: "Number 2 of your 7 restaurants, in Singapore.")
+    }
+}
+
+#if DEBUG
+/// Every ending of a log, for pictures: `-moment -verdict 1…5 -mWith "Priya,Arjun" -mHad "Crab" -mPaid "S$74" -mNote "…"
+/// -mVibes "Date night" -mSpot 25 -mMe -mCompared -mOwn -mTicked`.
+@MainActor enum DemoMoment {
+    static func visit(_ spot: Place, moment: String) -> Visit {
+        func list(_ k: String) -> [String] { Launch.value(k)?.components(separatedBy: ",").filter { !$0.isEmpty } ?? [] }
+        var a: [String: String] = [:]
+        if let p = Launch.value("-mPaid") { a["cost"] = p }
+        let had = list("-mHad").map { OrderItem(name: $0) }
+        if !had.isEmpty { a["dishes"] = OrderItem.encode(had); a["order"] = OrderItem.text(had) }
+        var spot = spot
+        if let n = Launch.value("-mName") { spot.name = n }
+        var v = Visit(id: "demo-moment", place: spot, visitDate: .now, moment: Launch.has("-mQuick") ? "" : moment,
+                      rating: Launch.value("-verdict").flatMap(Int.init).flatMap(Rating.init) ?? .obsessed,
+                      vibes: list("-mVibes"), answers: a, note: Launch.value("-mNote") ?? "", with: list("-mWith"))
+        if Launch.has("-mMe") { v.justMe = true }
+        // -mOwn /path/a.jpg,/path/b.jpg: as if you'd taken them there.
+        v.photoFiles = list("-mOwn").compactMap { UIImage(contentsOfFile: $0) }.compactMap(Photos.save)
+        return v
+    }
+    static func result(_ store: Store) -> LogResult {
+        LogResult(spotNumber: Launch.value("-mSpot").flatMap(Int.init) ?? store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1,
+                  ticked: Launch.has("-mTicked") ? String(localized: "Ticked off your Hit list") : nil, compared: Launch.has("-mCompared"))
+    }
+}
+#endif

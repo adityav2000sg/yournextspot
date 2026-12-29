@@ -75,6 +75,13 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         #endif
         if kind == "trip" || kind == "arrival" {
             let city = info["city"] as? String
+            #if !APPCLIP
+            // A trip Chili planned there: Trips, where it is.
+            if let city, await MainActor.run(body: { BuiltTrips.shared.next?.cities.contains { TripCities.fold($0.name) == TripCities.fold(city) } == true }) {
+                await MainActor.run { AppRouter.shared.tab = "trips" }
+                return
+            }
+            #endif
             Task { @MainActor in
                 await Social.shared.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 let store = Store.shared

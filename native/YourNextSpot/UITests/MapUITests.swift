@@ -32,9 +32,11 @@ final class MapUITests: XCTestCase {
         func look(_ s: String) { sleep(3); if seen.last != name.label { seen.append(name.label) }; shot(s) }
         for i in 0..<4 { big().pinch(withScale: 3, velocity: 3); look("m3 in \(i)") }
         let close = name.label
-        for i in 0..<12 where name.label != "World" { big().pinch(withScale: 0.3, velocity: -3); look("m4 out \(i)") }
+        // Two fingers tapped once is one step out. A pinch by the test slides the map instead.
+        for i in 0..<12 where name.label != "World" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
         print("NAMES", seen.joined(separator: " > "))
-        XCTAssertNotEqual(close, "Dubai", "No neighbourhood up close"); XCTAssertNotEqual(close, "World")
+        // Apple knows no neighbourhood here, only "Sector": the city's name stays. Brooklyn is looked at below.
+        XCTAssertEqual(close, "Dubai"); XCTAssertFalse(seen.contains("Sector"), "\(seen)")
         for n in ["Dubai", "United Arab Emirates", "World"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
         XCTAssertFalse(seen.contains("")); XCTAssertFalse(seen.contains { $0.contains("\u{2026}") })
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(map.waitForExistence(timeout: 8)); sleep(1); shot("m5 home again")
@@ -52,7 +54,7 @@ final class MapUITests: XCTestCase {
             app.terminate()
         }
         print("NAMES", seen.joined(separator: " > "))
-        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)")
+        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)"); XCTAssertTrue(seen[3].hasSuffix("Brooklyn"), "\(seen)")
     }
 
     // MARK: Steps

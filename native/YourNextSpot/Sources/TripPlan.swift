@@ -204,22 +204,22 @@ struct TripPlanView: View {
     /// The lists give a name and who vouched for it: tapping finds the place itself on Apple Maps.
     private func guideRow(_ g: TripPlan.Guide, _ c: HereCity) -> some View {
         HStack(spacing: 12) {
-                Button { Task { await find(g, c) } } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink)
-                        Text([g.source, g.line].compactMap { $0 }.joined(separator: ", ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    }
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            Button { Task { await find(g, c) } } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                    Text([g.source, g.line].compactMap { $0 }.joined(separator: ", ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
-                .buttonStyle(.plain)
-                if finding == g.name { ProgressView() }
-                else if let u = g.url.flatMap(URL.init(string:)), u.scheme?.hasPrefix("http") == true {
-                    Button { article = WebPage(url: u) } label: { IconCircleLabel(icon: "doc.text", size: 44) }
-                        .buttonStyle(.circle)
-                        .accessibilityLabel("Read about \(g.name)")
-                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            if finding == g.name { ProgressView() }
+            else if let u = g.url.flatMap(URL.init(string:)), u.scheme?.hasPrefix("http") == true {
+                Button { article = WebPage(url: u) } label: { IconCircleLabel(icon: "doc.text", size: 44) }
+                    .buttonStyle(.circle)
+                    .accessibilityLabel("Read about \(g.name)")
+            }
+        }
         .frame(minHeight: 60).padding(.vertical, 4)
     }
     private func find(_ g: TripPlan.Guide, _ c: HereCity) async {

@@ -157,7 +157,9 @@ final class MapName: ObservableObject {
     static func words(_ p: CLPlacemark, _ l: MapLevel) -> String? {
         let cc = p.isoCountryCode ?? "", at = p.location?.coordinate
         let city = Place.cityState(country: cc, lat: at?.latitude ?? 0, lng: at?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? p.country
-        return l == .area ? p.subLocality ?? city : city
+        guard l == .area else { return city }
+        // As places are named everywhere else: "Dempsey", and never "Sector", which is all Apple has for most of Dubai.
+        return at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc) ?? city
     }
 }
 

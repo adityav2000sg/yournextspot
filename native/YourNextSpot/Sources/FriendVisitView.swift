@@ -178,6 +178,9 @@ struct FriendVisitView: View {
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(scrolled ? .visible : .hidden, for: .navigationBar)
         .solidTopEdge(scrolled)
+        // Over the picture the clock and the buttons are light on dark, whatever the mode, as on a place's page.
+        .toolbarColorScheme(scrolled ? nil : .dark, for: .navigationBar)
+        .lightClock(!scrolled)
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)
         }

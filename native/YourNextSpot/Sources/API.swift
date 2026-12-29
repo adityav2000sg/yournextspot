@@ -243,7 +243,7 @@ struct MeUser: Codable, Equatable {
     var hasFinalUsername: Bool { username != nil && usernameLocked == true }
     /// Chili's founder: every invite perk is theirs.
     var founder: Bool?
-    /// "01 of 50" for a First Edition card, else nil.
+    /// Set for the people with First Edition, else nil. It has no number and no limit.
     var edition: String?
     /// People who joined Chili through you.
     var invitedCount: Int?

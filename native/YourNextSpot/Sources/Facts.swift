@@ -93,9 +93,10 @@ enum Facts {
 
     // MARK: Your regular, and the one you're most obsessed with
 
-    /// The place you keep going back to: the most visits, at least two.
+    /// The place you keep going back to: the most visits, at least two, and not one you've since called Never again.
     static func regular(_ vs: [Visit]) -> (place: Place, visits: Int)? {
-        most(vs.map { (Outlet.key($0.place), $0) }).first.flatMap { $0.n > 1 ? ($0.last.place, $0.n) : nil }
+        let gone = Set(spots(vs).filter { $0.rating == .never }.map(\.key))
+        return most(vs.map { (Outlet.key($0.place), $0) }).first { !gone.contains($0.key) }.flatMap { $0.n > 1 ? ($0.last.place, $0.n) : nil }
     }
     /// The place you've called Obsessed the most times.
     static func obsession(_ vs: [Visit]) -> (place: Place, times: Int)? {
@@ -386,6 +387,7 @@ extension Facts {
         let before = v(turned, "2025-10-01", "Dinner", .obsessed), whole = overall([before, june], place: [:])
         if overall([before], after: whole).first?.rating != .obsessed { failed.insert("2025 keeps what 2025 said") }
         if overall([june], after: whole).first?.rating != .never { failed.insert("2026 keeps what 2026 said") }
+        if regular([march, june]) != nil { failed.insert("Never again isn't your regular") }
         if obsession([march, june])?.times != 1 { failed.insert("a visit keeps its own verdict") }
         if cities(all).contains(saved.cityKey) { failed.insert("a saved city counted") }
         for ns in [[1, 1, 1], [6, 4, 3], [0, 0, 0], [1, 0, 0], [2, 1, 4]] {

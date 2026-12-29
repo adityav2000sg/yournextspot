@@ -30,7 +30,7 @@ struct ShowdownView: View {
             if sd.room?.phase != .done {
                 Button { sd.close() } label: {
                     Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
-                        .frame(width: 36, height: 36).glass(Circle(), shadow: false)
+                        .frame(width: 44, height: 44).glass(Circle(), shadow: false)
                         .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2).tapTarget()
                 }
                 .accessibilityLabel("Leave the game")
@@ -637,6 +637,11 @@ struct SDSwipeScreen: View {
             let leftMs = max(0, (room.swipeEndsAt ?? sd.now) - sd.now)
             let total = max(swipeTotal, leftMs, 1000)
             HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Would you go?").typo(.section)
+                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count), \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                }
+                Spacer()
                 ZStack {
                     Circle().stroke(Ember.ink.opacity(0.1), lineWidth: 6)
                     Circle().trim(from: 0, to: leftMs / total)
@@ -646,13 +651,9 @@ struct SDSwipeScreen: View {
                     Text("\(Int(ceil(leftMs / 1000)))").typo(.group).contentTransition(.numericText(countsDown: true))
                 }
                 .frame(width: 54, height: 54)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Would you go?").typo(.section)
-                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count), \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                }
-                Spacer()
             }
-            .padding(.horizontal, 20)
+            // Beside the X, which floats over the top left corner.
+            .padding(.leading, Theme.margin + 44 + 12).padding(.trailing, Theme.margin)
             .onChange(of: leftMs <= 0) { _, out in if out { Task { await sd.sendSwipes() } } }
         }
         .task(id: room.swipeEndsAt) { swipeTotal = max(1000, (room.swipeEndsAt ?? sd.now) - sd.now) }

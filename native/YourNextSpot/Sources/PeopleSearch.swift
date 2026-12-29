@@ -146,6 +146,7 @@ private struct UsernameAsk: View {
                 UsernameField(text: $text, answer: $answer, asking: true) { send() }.disabled(sending)
                 UsernameLine(name: name, answer: answer).font(.system(.footnote))
             }
+            .padding(.vertical, 8)
             TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
                 .accessibilityIdentifier("whyUsername")
                 // Return closes the keyboard: on a small iPhone it covers the button.

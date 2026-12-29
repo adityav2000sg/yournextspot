@@ -638,8 +638,11 @@ model Outing {
 // opened in the app it makes them friends with whoever sent it and tags them on the visit. One person, one use.
 model OutingGuest {
   token       String    @id
-  outing      Outing    @relation(fields: [outingId], references: [id], onDelete: Cascade)
-  outingId    String
+  // Null while the visit it's for is still being logged: then `clientKey` says which one, and `place` where.
+  outing      Outing?   @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  outingId    String?
+  clientKey   String?
+  place       Json?
   name        String
   invitedById String
   claimedById String?
@@ -647,6 +650,7 @@ model OutingGuest {
   createdAt   DateTime  @default(now())
 
   @@unique([outingId, name])
+  @@unique([invitedById, clientKey, name])
   @@index([invitedById])
 }
 

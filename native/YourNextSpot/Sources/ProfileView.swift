@@ -115,7 +115,7 @@ struct ProfileView: View {
                     }
                     EmberSection(title: String(localized: "Your data")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
-                        page("info.circle.fill", String(localized: "About Chili"), nil) { AboutPage() }
+                        page("info.circle.fill", String(localized: "About Chili"), nil) { AboutPage(close: { dismiss() }) }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
                             page("flag.fill", "Reports", "Reported comments and people, and the backup check") { ModerationAdminView() }
@@ -506,8 +506,32 @@ struct DataPage: View {
 }
 
 struct AboutPage: View {
+    /// Closes Settings: a tap in what's new goes to the real thing, behind it.
+    var close: () -> Void = {}
+    #if !APPCLIP
+    @State private var news: NewsShow?
+    #endif
     var body: some View {
         SettingsPage(String(localized: "About")) {
+            #if !APPCLIP
+            if let latest = NewsRelease.latest {
+                Section {
+                    Button { news = latest } label: { Label("See what's new again", systemImage: "play.circle") }
+                        .fullScreenCover(item: $news) { show in
+                            NewsOpening(show: show) { picked in
+                                news = nil
+                                guard let picked else { return }
+                                // The film goes first: two covers closing at once can leave one behind.
+                                Task {
+                                    try? await Task.sleep(for: .seconds(0.5))
+                                    close()
+                                    picked.open()
+                                }
+                            }
+                        }
+                }
+            }
+            #endif
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }

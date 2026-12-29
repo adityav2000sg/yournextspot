@@ -226,7 +226,7 @@ test("someone not on Chili: a name in the split, a link, then a person, once", {
   try {
     const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
     await t.befriend(a, b);
-    await a.log("a1");
+    await a.log("a1", { withNames: ["sam", "Anousha Rao"], note: "Late" });
     const parts = [{ userId: a.id, value: 30 }, { userId: b.id, value: 30 }, { name: "Sam", value: 40 }];
     const bill = { currency: "AED", total: 100, mode: "percent", parts };
     const { outing } = await a.tag("a1", { friendIds: [b.id], guests: ["Sam"], bill });
@@ -237,6 +237,8 @@ test("someone not on Chili: a name in the split, a link, then a person, once", {
     const token = link.url.split("/").pop();
     const claimed = await sam.call("POST", `/outings/claim/${token}`);
     assert.equal(claimed.outing.you.accepted, true);
+    const own = (await a.visits())[0];
+    assert.deepEqual([own.withNames, own.note], [["Anousha Rao", "Samuel Okoro"], "Late"], "the typed name is the person on the sender's own visit too");
     await sam.log("s1", { outingId: outing.id });
     assert.equal((await sam.waiting()).outings[0].yourShare, 40);
     // The sender's phone replays what it had before Sam joined: Sam stays one person, with the same share.
@@ -246,6 +248,60 @@ test("someone not on Chili: a name in the split, a link, then a person, once", {
     assert.equal((await sam.waiting()).outings[0].yourShare, 40);
     const late = await t.join("Someone Else");
     await late.call("POST", `/outings/claim/${token}`, undefined, 410);
+  } finally { await t.done(); }
+});
+
+test("adding to a visit from a phone that doesn't know who's on it keeps them; taking someone off still works", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo"), lim = await t.join("Ana Lim"), wee = await t.join("Ana Wee"), ben = await t.join("Ben Tan");
+    for (const f of [lim, wee, ben]) await t.befriend(a, f);
+    await a.log("k1");
+    const bill = (ids: string[]) => ({ total: 64, currency: "S$", mode: "even", parts: ids.map((userId) => ({ userId })) });
+    await a.tag("k1", { friendIds: [lim.id], guests: ["Omar"], bill: bill([a.id, lim.id]), takenOff: [], namesOff: [] });
+    // A fresh sign-in: the phone knows only who it's adding.
+    const names = (o: Json) => o.people.map((p: Json) => p.name).sort();
+    let { outing } = await a.tag("k1", { friendIds: [wee.id, ben.id], guests: ["Zoe"], takenOff: [], namesOff: [] });
+    assert.deepEqual(names(outing), ["Ana Lim", "Ana Wee", "Ben Tan"]);
+    assert.deepEqual(outing.guests, ["Omar", "Zoe"]);
+    assert.equal(outing.bill.parts.length, 2, "no bill sent: the one there stands");
+    assert.equal((await lim.waiting()).invites.length, 1, "the first friend's invitation is still there");
+    // Said again after a bad connection: nothing changes.
+    const at = outing.updatedAt;
+    ({ outing } = await a.tag("k1", { friendIds: [wee.id, ben.id], guests: ["Zoe"], takenOff: [], namesOff: [] }));
+    assert.equal(outing.updatedAt, at);
+    // Taken off on the form: they go, and only they.
+    ({ outing } = await a.tag("k1", { friendIds: [wee.id], guests: ["Zoe"], takenOff: [ben.id], namesOff: ["omar"] }));
+    assert.deepEqual(names(outing), ["Ana Lim", "Ana Wee"]);
+    assert.deepEqual(outing.guests, ["Zoe"]);
+    assert.equal((await ben.waiting()).invites.length, 0);
+    // Off and on again before it was sent: on.
+    ({ outing } = await a.tag("k1", { friendIds: [ben.id], guests: ["Omar"], takenOff: [ben.id], namesOff: ["Omar"] }));
+    assert.deepEqual(names(outing), ["Ana Lim", "Ana Wee", "Ben Tan"]);
+    assert.deepEqual(outing.guests, ["Zoe", "Omar"]);
+    // An app before 1.3.6 says who's left, as always.
+    ({ outing } = await a.tag("k1", { friendIds: [wee.id], guests: ["Zoe"] }));
+    assert.deepEqual(names(outing), ["Ana Wee"]);
+    assert.deepEqual(outing.guests, ["Zoe"]);
+  } finally { await t.done(); }
+});
+
+test("tidying a place from an old copy leaves the rating, the note and who came alone", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo"), b = await t.join("Ben Tan");
+    await t.befriend(a, b);
+    await a.log("p1");
+    await a.tag("p1", { friendIds: [b.id] });
+    await a.log("p1", { verdict: 1, note: "Cold", withNames: ["Ben Tan", "Zoe"], visitDate: nextDay });
+    await a.log("p1", { placeOnly: true, verdict: 5, withNames: [], place: { ...cafe, area: "Al Quoz", experience: "bar" } });
+    const v = (await a.visits())[0];
+    assert.deepEqual([v.verdict, v.note, v.withNames, v.visitDate, v.place.area, v.place.experience], [1, "Cold", ["Ben Tan", "Zoe"], nextDay, "Al Quoz", "bar"]);
+    assert.ok(v.outingId);
+    assert.equal((await b.waiting()).invites.length, 1);
+    // Deleted on another device: tidying doesn't bring it back.
+    await a.log("p2", { placeOnly: true }, 404);
+    assert.equal((await a.visits()).length, 1);
   } finally { await t.done(); }
 });
 

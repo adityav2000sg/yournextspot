@@ -648,7 +648,17 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   const body = visitSchema.safeParse(req.body);
   if (!clientKey.success || !body.success) return res.status(400).json({ error: "Check the visit details." });
   const userId = me(req).userId;
-  const { place, visitDate, ...rest } = body.data;
+  const { place, visitDate, placeOnly, ...rest } = body.data;
+  if (placeOnly) {
+    const kept = await prisma.visitEntry.findUnique({ where: { userId_clientKey: { userId, clientKey: clientKey.data } } });
+    if (!kept) return res.status(404).json({ error: "That visit isn't there any more." });
+    const visit = await prisma.visitEntry.update({ where: { id: kept.id }, data: {
+      customCategory: place.experience, customCuisine: place.cuisine ?? null, customArea: place.area ?? null, city: place.city ?? null, country: place.country ?? null,
+    } });
+    const o = visit.outingId ? await prisma.outing.findUnique({ where: { id: visit.outingId }, select: { creatorId: true, place: true } }) : null;
+    if (o) await correctKind(visit, o);
+    return res.json({ visit: serializeVisit(visit) });
+  }
   const data = {
     visitDate,
     verdict: rest.verdict,

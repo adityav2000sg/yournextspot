@@ -152,12 +152,22 @@ export type MemberState = { userId: string; status: "invited" | "joined" | "decl
  * Untagging only takes off people who haven't joined: someone with their own rating keeps their record. Someone who
  * said no, or deleted theirs, isn't tagged again (no second push).
  */
-export function reconcileTags(current: MemberState[], wanted: string[], editorId: string): { add: string[]; remove: string[] } {
+export function reconcileTags(current: MemberState[], wanted: string[], editorId: string, takenOff?: string[]): { add: string[]; remove: string[] } {
   const want = new Set(wanted.filter((id) => id && id !== editorId));
   const have = new Map(current.map((m) => [m.userId, m.status]));
   const add = [...want].filter((id) => !have.has(id)).slice(0, Math.max(0, MAX_TAGGED - current.filter((m) => m.userId !== editorId).length));
-  const remove = current.filter((m) => m.userId !== editorId && m.status === "invited" && !want.has(m.userId)).map((m) => m.userId);
+  const remove = current.filter((m) => m.userId !== editorId && m.status === "invited" && !want.has(m.userId) && (!takenOff || takenOff.includes(m.userId))).map((m) => m.userId);
   return { add, remove };
+}
+
+/** The typed names after an edit: what was there, less who was taken off, then who's new. Somebody else's guest that the editor's app hadn't heard of stays. */
+export function keepGuests(there: string[], sent: string[], off: string[]): string[] {
+  const low = (s: string) => s.trim().toLowerCase();
+  const listed = new Set(sent.map(low)), gone = new Set(off.map(low).filter((n) => !listed.has(n)));
+  const out = there.filter((n) => !gone.has(low(n)));
+  const have = new Set(out.map(low));
+  for (const n of sent) if (!have.has(low(n))) { have.add(low(n)); out.push(n); }
+  return out.slice(0, MAX_GUESTS);
 }
 
 /** JSON with keys in a fixed order, so a bill read back from Postgres (which reorders keys) compares equal. */

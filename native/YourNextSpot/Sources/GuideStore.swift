@@ -26,7 +26,15 @@ final class GuideStore: ObservableObject {
     private func write() {
         if let d = try? JSONEncoder().encode(saved) { try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
     }
-    func reset() { saved = Saved(); loaded = false; try? FileManager.default.removeItem(at: Self.file) }
+    /// Sign-out: what you chose for a guide is put aside for you, and back when you sign in again.
+    func reset(parkFor id: String? = nil) {
+        if !saved.choices.isEmpty { Parked.put(Self.file, for: id) }
+        saved = Saved(); loaded = false; try? FileManager.default.removeItem(at: Self.file)
+    }
+    func back(for id: String) {
+        guard let d = Parked.take(Self.file, for: id), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return }
+        saved.choices.merge(s.choices) { now, _ in now }
+    }
 
     var out: [Out] { saved.out }
     func out(_ city: String) -> Out? { saved.out.first { $0.city.caseInsensitiveCompare(city) == .orderedSame } }

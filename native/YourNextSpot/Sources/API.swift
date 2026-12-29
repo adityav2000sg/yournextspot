@@ -329,8 +329,9 @@ final class Session: NSObject, ObservableObject {
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)
         #if !APPCLIP
-        if let id = u?.id { BuiltTrips.shared.back(for: id) }
+        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id) }
         #endif
+        if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }
 
     func refresh() async {
@@ -521,7 +522,7 @@ final class Session: NSObject, ObservableObject {
     func deleteAccount() async -> Bool {
         do {
             let _: API.Empty = try await API.call("DELETE", "/me")
-            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id) }
+            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id); Parked.discard(id) }
             #if !APPCLIP
             if let id = user?.id ?? Store.shared.owner { BuiltTrips.discard(id) }
             #endif
@@ -569,6 +570,48 @@ enum SignOutQueue {
     }
 }
 
+/// What only this phone knows about someone who signs out: their old city plans, what they chose for a guide, their taste
+/// and every "Not for me". Put aside by account, so signing in again finds it. (Spots, lists and trips have their own.)
+@MainActor
+enum Parked {
+    private static func url(_ file: URL, _ id: String) -> URL {
+        let safe = String(id.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).prefix(64)
+        return .applicationSupportDirectory.appending(path: "parked-\(safe)-\(file.lastPathComponent)")
+    }
+    static func put(_ file: URL, for id: String?) {
+        guard let id, !AppConfig.demo, let d = try? Data(contentsOf: file) else { return }
+        try? d.write(to: url(file, id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    static func take(_ file: URL, for id: String) -> Data? {
+        guard !AppConfig.demo else { return nil }
+        let u = url(file, id)
+        guard let d = try? Data(contentsOf: u) else { return nil }
+        try? FileManager.default.removeItem(at: u)
+        return d
+    }
+
+    private static let tasteKeys = ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe", "taste.rejected", "money.home"]
+    private static func key(_ id: String) -> String { "parked.taste.\(id)" }
+    static func taste(for id: String) {
+        guard !AppConfig.demo else { return }
+        let d = UserDefaults.standard
+        let kept = Dictionary(uniqueKeysWithValues: tasteKeys.compactMap { k in d.object(forKey: k).map { (k, $0) } })
+        if !kept.isEmpty { d.set(kept, forKey: key(id)) }
+    }
+    static func tasteBack(for id: String) {
+        let d = UserDefaults.standard
+        guard !AppConfig.demo, let kept = d.dictionary(forKey: key(id)) else { return }
+        for (k, v) in kept where d.object(forKey: k) == nil { d.set(v, forKey: k) }
+        d.removeObject(forKey: key(id))
+    }
+
+    /// The account is gone: nothing of it is kept.
+    static func discard(_ id: String) {
+        UserDefaults.standard.removeObject(forKey: key(id))
+        for f in ["trip-plans.json", "guides.json"] { try? FileManager.default.removeItem(at: url(URL(filePath: f), id)) }
+    }
+}
+
 /// Everything this phone keeps for the person signed in, cleared together so the next account starts clean.
 @MainActor
 enum LocalData {
@@ -587,10 +630,10 @@ enum LocalData {
         TotalSurprise.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
-        TripPlans.shared.reset()
+        TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
-        GuideStore.shared.reset()
+        GuideStore.shared.reset(parkFor: id)
         #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP
@@ -601,6 +644,7 @@ enum LocalData {
         ReviewAsk.reset()
         // Things learned about this person, not this phone: taste and every "Not for me", their Showdown code
         // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.
+        if let id { Parked.taste(for: id) }
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
                     "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home"] {
@@ -656,6 +700,7 @@ enum Photos {
 
     static func load(_ name: String) -> UIImage? { UIImage(contentsOfFile: root.appendingPathComponent(name).path) }
     static func data(_ name: String) -> Data? { try? Data(contentsOf: root.appendingPathComponent(name)) }
+    static func has(_ name: String) -> Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path) }
 
     /// Stores already-encoded JPEG bytes (a photo coming back from the account) and returns its file name.
     static func write(_ data: Data) -> String? {

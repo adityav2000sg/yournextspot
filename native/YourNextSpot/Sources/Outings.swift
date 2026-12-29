@@ -529,7 +529,8 @@ struct OutingInviteSheet: View {
                 if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
             .clipShape(Corner.shape(Corner.hero))
-            if !o.invited {
+            // Not for the moment it takes to close after you've picked.
+            if !o.invited, picked == nil {
                 Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if saidYes || o.accepted {
                 rate(o).transition(.opacity)
@@ -845,7 +846,7 @@ struct TogetherSection: View {
                 if i < o.people.count - 1 { Hairline().padding(.leading, 16) }
             }
             ForEach(o.guestNames, id: \.self) { g in
-                Hairline().padding(.leading, 16)
+                if !o.people.isEmpty || g != o.guestNames.first { Hairline().padding(.leading, 16) }
                 // The mark goes before the word is broken up: beside the button there isn't always room for both.
                 ViewThatFits(in: .horizontal) {
                     guestRow(g, o, mark: true)

@@ -62,6 +62,7 @@ enum MediaFetch {
 }
 
 struct FriendVisitView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let visit: FriendVisit
     @EnvironmentObject var store: Store
     @State private var detail: FriendVisitDetail.Body?
@@ -113,7 +114,9 @@ struct FriendVisitView: View {
                 } else {
                     // No photos of their own: the place's picture, with its name on it.
                     ZoomLink(value: Route.place(visit.place)) {
-                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80).frame(height: 300).clipped()
+                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80)
+                            // Room for the name and the line under it at the largest text.
+                            .frame(height: typeSize.isAccessibilitySize ? 460 : 300).clipped()
                     }
                     .buttonStyle(HeavyPressStyle(shrink: false))
                     .accessibilityHint("Opens \(visit.place.name)")
@@ -234,7 +237,7 @@ struct FriendVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(rating.word).typo(.section).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.85)
             }
             Spacer(minLength: 0)
         }

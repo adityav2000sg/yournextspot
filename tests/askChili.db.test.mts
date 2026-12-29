@@ -24,9 +24,9 @@ test("bad shapes and impossible dates don't get through", () => {
   assert.equal(cleanFilters({ ...base, from: "2026-02-31" }, "x")!.from, "");
 });
 
-test("200 different questions, and each one's own answer would pass", () => {
-  assert.equal(CASES.length, 200);
-  assert.equal(new Set(CASES.map((c) => c[0] + JSON.stringify(c[3] ?? ""))).size, 200);
+test("220 different questions, and each one's own answer would pass", () => {
+  assert.equal(CASES.length, 220);
+  assert.equal(new Set(CASES.map((c) => c[0] + JSON.stringify(c[3] ?? ""))).size, 220);
   for (const c of CASES) {
     const first = (v: unknown): unknown => (typeof v === "string" ? v.split("|").at(-1) : Array.isArray(v) ? v.map(first) : v);
     const right = { ...base, intent: first(c[1]), ...Object.fromEntries(Object.entries(c[2] ?? {}).map(([k, v]) => [k, first(v)])) };
@@ -64,9 +64,9 @@ test("the check on our own questions runs once per version and stays inside the 
   await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
   const before = await spentThisMonth();
   await Promise.all([runAskCheck(pretend), runAskCheck(pretend)]);
-  assert.equal(calls, 200);
-  assert.equal(askCheck().asked, 200);
-  assert.ok(askCheck().understood < 200 && askCheck().misses.length === 200 - askCheck().understood);
-  assert.equal((await spentThisMonth()) - before, 200 * 150);
+  assert.equal(calls, 220);
+  assert.equal(askCheck().asked, 220);
+  assert.ok(askCheck().understood < 220 && askCheck().misses.length === 220 - askCheck().understood);
+  assert.equal((await spentThisMonth()) - before, 220 * 150);
   await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
 });

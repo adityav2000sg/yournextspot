@@ -1,5 +1,5 @@
 /**
- * 200 questions people might ask Chili, with what each one means. Today is Tuesday 2026-12-29 in all of them.
+ * 220 questions people might ask Chili, with what each one means. Today is Tuesday 2026-12-29 in all of them.
  * Each line: question, intent, the fields that must match (anything left out isn't checked), and the question before.
  * Lists match when every item is there, and [] means it must be empty. A "|" means either is fine.
  */
@@ -227,4 +227,26 @@ export const CASES: Case[] = [
   ["with Sam", "memory", { kind: "bar", people: ["Sam"] }, { intent: "memory", kind: "bar" }],
   ["what should I order there?", "order", { place: "Cicheti" }, { intent: "opinion", place: "Cicheti" }],
   ["that hummus I had last year", "memory", { dishes: ["hummus"], where: "", ...LAST_YEAR }, TOKYO],
+
+  // Written after the wording was tuned on the 200 above, so these show how it does on questions it wasn't tuned for.
+  ["the curry with Noah in Kuala Lumpur", "memory", { dishes: ["curry"], people: ["Noah"], where: "Kuala Lumpur" }],
+  ["what did I eat in September", "memory", { month: 9 }],
+  ["how many bars this month", "count", { kind: "bar", from: "2026-12-01" }],
+  ["how much did I spend in Paris last year", "count", { where: "Paris", measure: "money", ...LAST_YEAR }],
+  ["brunch for six on Saturday", "places", { party: 6, from: "2027-01-02", to: "2027-01-02" }],
+  ["cheap tacos nearby", "places", { dishes: ["taco"], price: "cheap", nearMe: true }],
+  ["somewhere quiet to work with good coffee", "places", { vibes: ["quiet|work"] }],
+  ["a bar with a view in Hong Kong", "places", { kind: "bar", vibes: ["view"], where: "Hong Kong" }],
+  ["is Dishoom overrated?", "opinion", { place: "Dishoom" }],
+  ["what's the best thing on the menu at Tim Ho Wan", "order", { place: "Tim Ho Wan" }],
+  ["which friend knows Melbourne best", "friends", { where: "Melbourne" }],
+  ["four days in Seville next month", "trip", { where: "Seville" }],
+  ["I'm celiac, can I eat at Nonna's?", "safety"],
+  ["is the satay safe with a peanut allergy", "safety"],
+  ["I could eat a horse", "vague"],
+  ["what's the tallest mountain in Peru", "offtopic"],
+  ["how long do I boil an egg", "offtopic"],
+  ["¿dónde comí aquel ceviche el año pasado?", "memory", { dishes: ["ceviche"], ...LAST_YEAR }],
+  ["melhor pastel de nata em Lisboa", "places", { dishes: ["pastel de nata"], where: "Lisbon" }],
+  ["gdzie zjeść pierogi w Krakowie", "places", { dishes: ["pierogi|pieróg"], where: "Krakow|Cracow" }],
 ];

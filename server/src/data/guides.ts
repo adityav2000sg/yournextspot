@@ -2778,6 +2778,928 @@ export const GUIDE_LISTS: GuideList[] = [
 |Le Braci|Warsaw`,
   },
   {
+    // The rank column holds the stars.
+    id: "michelin-dubai-2026", kind: "restaurant", label: "the MICHELIN Guide Dubai 2026", year: 2026, weight: 3,
+    url: "https://whatson.ae/2026/10/michelin-guide-dubai-2026/",
+    line: starLine("Dubai 2026"),
+    rows: `3|FZN by Björn Frantzén/FZN|Dubai
+3|Trèsind Studio/Tresind Studio|Dubai
+2|Orfali Bros/Orfali Bros Bistro|Dubai
+2|Il Ristorante - Niko Romito/Il Ristorante by Niko Romito|Dubai
+2|Row on 45|Dubai
+2|STAY by Yannick Alléno/Stay|Dubai
+1|Birch|Dubai
+1|KIGO|Dubai
+1|11 Woodfire|Dubai
+1|Al Muntaha|Dubai
+1|avatara|Dubai
+1|Dinner by Heston Blumenthal|Dubai
+1|Hakkasan Dubai/Hakkasan|Dubai
+1|Hōseki|Dubai
+1|Jamavar|Dubai
+1|Manāo|Dubai
+1|moonrise|Dubai
+1|Ossiano|Dubai
+1|Smoked Room|Dubai
+1|Tasca by José Avillez/Tasca|Dubai`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-abudhabi-2026", kind: "restaurant", label: "the MICHELIN Guide Abu Dhabi", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/ae-az/en/article/michelin-guide-ceremony/full-list-michelin-guide-abu-dhabi-selection",
+    line: starLine("Abu Dhabi"),
+    rows: `1|Erth|Abu Dhabi
+1|Hakkasan|Abu Dhabi
+1|Talea by Antonio Guida/Talea|Abu Dhabi`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-th-2026", kind: "restaurant", label: "the MICHELIN Guide Thailand 2027", year: 2027, weight: 3,
+    url: "https://www.visitthailandtoday.com/guides/michelin-restaurants-bangkok",
+    line: starLine("Thailand 2027"),
+    rows: `3|Sorn|Bangkok
+3|Sühring|Bangkok
+2|Mia|Bangkok
+2|Blue by Alain Ducasse|Bangkok
+2|Le Normandie by Anne-Sophie Pic/Anne-Sophie Pic at Le Normandie/Le Normandie|Bangkok
+2|INDDEE|Bangkok
+2|Gaa|Bangkok
+2|Baan Tepa|Bangkok
+2|Côte by Mauro Colagreco|Bangkok
+2|Chef's Table|Bangkok
+2|Mezzaluna|Bangkok
+1|Raan Jay Fai/Jay Fai|Bangkok
+1|Saneh Jaan|Bangkok
+1|Aksorn|Bangkok
+1|Chim by Siam Wisdom|Bangkok
+1|Coda|Bangkok
+1|etcha|Bangkok
+1|Juksunchae|Bangkok
+1|MACHRI|Bangkok
+1|THARN|Bangkok
+1|POTONG|Bangkok
+1|Nusara|Bangkok
+1|Le Du|Bangkok
+1|80/20|Bangkok
+1|Bo.lan|Bangkok
+1|R-Haan|Bangkok
+1|Nahm|Bangkok
+1|Samrub Samrub Thai|Bangkok
+1|Wana Yook|Bangkok
+1|NAWA|Bangkok
+1|GOAT|Bangkok
+1|Gaggan|Bangkok
+1|Haoma|Bangkok
+1|Signature|Bangkok
+1|Liana|Bangkok
+1|Elements/Elements, Inspired by Ciel Bleu|Bangkok
+1|IGNIV|Bangkok
+1|Maison Dunand|Bangkok
+1|AVANT|Bangkok
+1|Resonance|Bangkok
+1|Sushi Saito|Bangkok
+1|Cannubi by Umberto Bombana|Bangkok
+1|Sartoria by Paulo Airaudo|Bangkok
+1|The China House|Bangkok
+1|Duet by David Toutain|Bangkok
+1|I-SANG|Bangkok
+2|PRU|Phuket
+1|Jaras|Phuket
+1|Omemo|Phuket
+1|Belén by Paulo Airaudo|Chiang Mai`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-hk-2026", kind: "restaurant", label: "the MICHELIN Guide Hong Kong & Macau 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/hk/en/article/michelin-guide-ceremony/hong-kong-macau-full-list",
+    line: starLine("Hong Kong & Macau 2026"),
+    rows: `3|8½ Otto e Mezzo Bombana/8 ½ Otto e Mezzo - Bombana|Hong Kong
+3|Amber|Hong Kong
+3|Caprice|Hong Kong
+3|Forum|Hong Kong
+3|Sushi Shikon|Hong Kong
+3|Ta Vie|Hong Kong
+3|T'ang Court|Hong Kong
+2|Cristal Room by Anne-Sophie Pic|Hong Kong
+2|L'Atelier de Joël Robuchon|Hong Kong
+1|Ami|Hong Kong
+1|Andō|Hong Kong
+1|Arcane|Hong Kong
+1|Beefbar|Hong Kong
+1|Belon|Hong Kong
+1|Chaat|Hong Kong
+1|China Tang|Hong Kong
+1|Duddell's|Hong Kong
+1|Épure|Hong Kong
+1|Estro|Hong Kong
+1|Feuille|Hong Kong
+1|Fook Lam Moon|Hong Kong
+1|Fu Ho|Hong Kong
+1|Gaddi's|Hong Kong
+1|Godenya|Hong Kong
+1|Hansik Goo|Hong Kong
+1|Ho Hung Kee|Hong Kong
+1|I M Teppanyaki & Wine|Hong Kong
+1|Imperial Treasure Fine Chinese Cuisine|Hong Kong
+1|Kam's Roast Goose|Hong Kong
+1|Kappo Rin|Hong Kong
+1|Liu Yuan Pavilion|Hong Kong
+1|Loaf On|Hong Kong
+1|Louise|Hong Kong
+1|Man Ho|Hong Kong
+1|Man Wah|Hong Kong
+1|Mono|Hong Kong
+1|Mora|Hong Kong
+1|Nagamoto|Hong Kong
+1|Neighborhood|Hong Kong
+1|New Punjab Club|Hong Kong
+1|Pang's Kitchen|Hong Kong
+1|Petrus|Hong Kong
+1|Plaisance by Mauro Colagreco|Hong Kong
+1|Racines|Hong Kong
+1|Roganic|Hong Kong
+1|Ryota Kappou Modern|Hong Kong
+1|Seventh Son|Hong Kong
+1|Shang Palace|Hong Kong
+1|Spring Moon|Hong Kong
+1|Summer Palace|Hong Kong
+1|Sun Tung Lok|Hong Kong
+1|Sushi Takeshi|Hong Kong
+1|Sushi Wadatsumi|Hong Kong
+1|The Chairman|Hong Kong
+1|The Legacy House|Hong Kong
+1|Tosca di Angelo|Hong Kong
+1|Tuber Umberto Bombana|Hong Kong
+1|Vea|Hong Kong
+1|Whey|Hong Kong
+1|Xin Rong Ji|Hong Kong
+1|Yardbird|Hong Kong
+1|Yat Lok|Hong Kong
+1|Yat Tung Heen|Hong Kong
+1|Yè Shanghai|Hong Kong
+1|Yong Fu|Hong Kong
+1|Zhejiang Heen|Hong Kong`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-my-2026", kind: "restaurant", label: "the MICHELIN Guide Malaysia 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/my/en/article/michelin-guide-ceremony/full-list-michelin-guide-my-2026",
+    line: starLine("Malaysia 2026"),
+    rows: `2|Dewakan|Kuala Lumpur
+1|Akar|Kuala Lumpur
+1|Beta|Kuala Lumpur
+1|Chim by Chef Noom|Kuala Lumpur
+1|DC. by Darren Chin/DC Restaurant|Kuala Lumpur
+1|Molina|Kuala Lumpur
+1|Terra Dining|Kuala Lumpur
+1|Au Jardin|Penang
+1|Auntie Gaik Lean's Old School Eatery|Penang`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-tw-2026", kind: "restaurant", label: "the MICHELIN Guide Taiwan 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/tw/en/article/michelin-guide-ceremony/taiwan-full-list",
+    line: starLine("Taiwan 2026"),
+    rows: `3|Le Palais|Taipei
+3|Taïrroir|Taipei
+2|Eika|Taipei
+2|L'Atelier de Joël Robuchon|Taipei
+2|logy|Taipei
+2|Mizue|Taipei
+2|Molino de Urdániz|Taipei
+2|Mudan|Taipei
+2|NOBUO|Taipei
+2|Yu Kapo|Taipei
+1|ZEA|Taipei
+1|Ya Ge|Taipei
+1|Wok by O'BOND|Taipei
+1|Tien Hsiang Lo|Taipei
+1|The Guest House|Taipei
+1|T+T|Taipei
+1|Sushiyoshi|Taipei
+1|Sushi Ryu|Taipei
+1|Sushi Kajin|Taipei
+1|Sushi Akira|Taipei
+1|Silks House|Taipei
+1|Shin Yeh Taiwanese Signature|Taipei
+1|SENS|Taipei
+1|Restaurant 12|Taipei
+1|Mume|Taipei
+1|Mountain and Sea House|Taipei
+1|Motoichi|Taipei
+1|Mipon|Taipei
+1|Ming Fu|Taipei
+1|La Vie by Thomas Bühner|Taipei
+1|Kitcho|Taipei
+1|Kiku|Taipei
+1|Ken Anhe|Taipei
+1|INITA|Taipei
+1|Impromptu by Paul Lee|Taipei
+1|Hosu|Taipei
+1|Golden Formosa|Taipei
+1|Fujin Tree Taiwanese Cuisine & Champagne|Taipei
+1|FRASSI|Taipei
+1|de nuit|Taipei
+1|Chuan Ya|Taipei
+1|Ban Bo|Taipei
+1|aMaze|Taipei
+1|Ad Astra|Taipei
+1|A Cut|Taipei`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-vn-2026", kind: "restaurant", label: "the MICHELIN Guide Vietnam 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/en/article/michelin-guide-ceremony/michelin-guide-vietnam-2026",
+    line: starLine("Vietnam 2026"),
+    rows: `1|ONVIT|Hanoi
+1|Gia|Hanoi
+1|Hibana by Koki|Hanoi
+1|Tầm Vị|Hanoi
+1|Upstairs|Ho Chi Minh City
+1|Long Triều|Ho Chi Minh City
+1|Ănăn Saigon/Anan Saigon|Ho Chi Minh City
+1|Akuna|Ho Chi Minh City
+1|CieL|Ho Chi Minh City
+1|CoCo Dining|Ho Chi Minh City
+1|La Maison 1888|Da Nang`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-tr-2026", kind: "restaurant", label: "the MICHELIN Guide Türkiye 2026", year: 2026, weight: 3,
+    url: "https://blog.turkishairlines.com/en/a-gastronomic-perspective-on-travel-turkiyes-michelin-starred-restaurants/",
+    line: starLine("Türkiye 2026"),
+    rows: `2|TURK Fatih Tutak|Istanbul
+2|Vino Locale|Izmir
+1|Araf Istanbul/Araf|Istanbul
+1|Neolokal|Istanbul
+1|Arkestra|Istanbul
+1|Sankai by Nagaya|Istanbul
+1|Nicole|Istanbul
+1|Mikla|Istanbul
+1|Araka|Istanbul
+1|OD Urla|Izmir
+1|Teruar Urla|Izmir
+1|Mezra Yalıkavak|Bodrum
+1|Kitchen|Bodrum
+1|Maçakızı|Bodrum
+1|Revithia|Ürgüp`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-gr-2026", kind: "restaurant", label: "the MICHELIN Guide Greece 2027", year: 2027, weight: 3,
+    url: "https://www.travel.gr/en/food-and-drink-en/michelin-guide-greece-2027-all-62-restaurants-and-where-the-stars-landed/",
+    line: starLine("Greece 2027"),
+    rows: `2|Lycabettus|Santorini
+1|Aleria|Athens
+1|SENSE|Athens
+1|Simul|Athens
+1|Delta|Athens
+1|Selene|Santorini
+1|Lauda|Santorini
+1|Botrini's Santorini/Botrini's|Santorini`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-at-2026", kind: "restaurant", label: "the MICHELIN Guide Austria 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/at/en/article/michelin-guide-ceremony/all-starred-restaurants---michelin-guide-austria-2026",
+    line: starLine("Austria 2026"),
+    rows: `3|Amador|Vienna
+3|Steirereck im Stadtpark/Steirereck|Vienna
+2|Doubek|Vienna
+2|Konstantin Filippou|Vienna
+2|Mraz & Sohn|Vienna
+2|Silvio Nickol Gourmet Restaurant/Silvio Nickol|Vienna
+1|[aend]/aend|Vienna
+1|Addiert|Vienna
+1|APRON|Vienna
+1|Edvard|Vienna
+1|Esszimmer - Everybody's Darling|Vienna
+1|Glasswing by Alexandru Simon/Glasswing|Vienna
+1|Herzig|Vienna
+1|JOLA|Vienna
+1|OPUS|Vienna
+1|Pramerl & the Wolf|Vienna
+1|TIAN|Vienna
+1|Z'SOM|Vienna
+2|Ikarus|Salzburg
+2|SENNS.Restaurant/SENNS|Salzburg
+1|Esszimmer|Salzburg
+1|Pfefferschiff|Salzburg
+1|The Glass Garden|Salzburg
+1|Artis|Graz
+1|Genießerei am Markt|Graz
+1|Zur goldenen Birn|Graz`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-cz-2026", kind: "restaurant", label: "the MICHELIN Guide Czechia 2025", year: 2026, weight: 3,
+    url: "https://www.visitczechia.com/en-us/news/2025/11/n-michelin-guide-czechia-2025",
+    line: starLine("Czechia 2025"),
+    rows: `1|Taro|Prague
+1|Zlatá Praha|Prague
+1|Reason|Prague
+1|Salabka|Prague
+1|LEVITATE|Prague
+1|Casa De Carli|Prague
+1|Štangl|Prague
+1|Field|Prague
+1|La Degustation Bohême Bourgeoise|Prague`,
+  },
+  {
+    // The rank column holds the stars.
+    id: "michelin-jp-kansai-2026", kind: "restaurant", label: "the MICHELIN Guide Kyoto & Osaka 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/qa/en/article/michelin-guide-ceremony/michelin-guide-kyoto-osaka-2026-stars-reveal",
+    line: starLine("Kyoto & Osaka 2026"),
+    rows: `3|Miyamaso|Kyoto
+3|Kashiwaya Osaka Senriyama|Osaka
+2|Doppo|Kyoto
+2|Tokuha Motonari|Kyoto
+2|Higashiyama Yoshihisa|Kyoto
+2|Muromachi Yui|Kyoto
+2|Kodaiji Wakuden|Kyoto
+2|Teruya|Osaka
+1|Higashiyama Tsukasa|Kyoto
+1|Miyagawacho Hotta|Kyoto
+1|YOKOI|Kyoto
+1|Sokkon Fujimoto|Kyoto
+1|Germoglio|Kyoto
+1|KOGA|Kyoto
+1|MUBE|Kyoto
+1|Higashiyama Ogata|Kyoto
+1|Manjuji Hakuran|Kyoto
+1|ima|Kyoto
+1|LURRA|Kyoto
+1|Tosara|Osaka
+1|Numata Sou|Osaka
+1|atelier HANADA|Osaka
+1|Ukitacho Ima|Osaka
+1|Empathie|Osaka
+1|Sushi Shigenaga|Osaka
+1|Hachi|Osaka`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-dubai-2026", kind: "restaurant", label: "the MICHELIN Guide Dubai 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://whatson.ae/2026/10/michelin-guide-dubai-2026/",
+    line: () => "Bib Gourmand, MICHELIN Guide Dubai 2026",
+    rows: `|Middle Child|Dubai
+|S.E.A. Bistrot|Dubai
+|Three Bros|Dubai
+|YUBI|Dubai
+|21 Grams|Dubai
+|3Fils|Dubai
+|Al Khayma Heritage Restaurant/Al Khayma Heritage|Dubai
+|Bait Maryam|Dubai
+|Berenjak|Dubai
+|DUO Gastrobar|Dubai
+|Goldfish|Dubai
+|Harummanis|Dubai
+|Hawkerboi|Dubai
+|Khadak|Dubai
+|Kinoya|Dubai
+|Konjiki Hototogisu|Dubai
+|REIF Japanese Kushiyaki/Reif Kushiyaki|Dubai
+|Revelry|Dubai
+|Shabestan|Dubai
+|Sufret Maryam|Dubai`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-abudhabi-2026", kind: "restaurant", label: "the MICHELIN Guide Abu Dhabi Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/ae-az/en/article/michelin-guide-ceremony/full-list-michelin-guide-abu-dhabi-selection",
+    line: () => "Bib Gourmand, MICHELIN Guide Abu Dhabi",
+    rows: `|3Fils Abu Dhabi/3Fils|Abu Dhabi
+|Almayass|Abu Dhabi
+|Al Mrzab|Abu Dhabi
+|Beirut Sur Mer|Abu Dhabi
+|Bua Thai Café|Abu Dhabi
+|Goldfish|Abu Dhabi
+|Mika|Abu Dhabi
+|Otoro|Abu Dhabi
+|ryba|Abu Dhabi
+|ťazal|Abu Dhabi`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-th-2026", kind: "restaurant", label: "the MICHELIN Guide Thailand 2027 Bib Gourmands", year: 2027, weight: 2,
+    url: "https://www.thaiholidayguide.com/michelin-restaurants-thailand/",
+    line: () => "Bib Gourmand, MICHELIN Guide Thailand 2027",
+    rows: `|Krua Apsorn|Bangkok
+|Baan Pee Lek|Bangkok
+|Thien Duong|Bangkok
+|Maan Muang|Bangkok
+|Plu|Bangkok
+|Keawloon|Bangkok
+|Rung Rueang Tung Pork Noodle/Rung Rueang Pork Noodle|Bangkok
+|Lucky Seafood|Bangkok
+|Bunloet|Bangkok
+|Somsak Pu Ob|Bangkok
+|Janhom|Bangkok
+|Kin Kub Koi|Bangkok
+|Aunglo by Yangrak|Bangkok
+|Ann Tha Din Daeng|Bangkok
+|Kolun.h|Bangkok
+|No Name Noodle|Bangkok
+|Phed Phed Bistro|Bangkok
+|Thai Niyom|Bangkok
+|Bokkia Tha Din Daeng|Bangkok
+|Pad Thai Fai Ta Lu|Bangkok
+|K. Panich|Bangkok
+|Beer Hima|Bangkok
+|Samlor|Bangkok
+|Thai Tham|Bangkok
+|Ten Suns|Bangkok
+|Urai Braised Goose|Bangkok
+|Pae Brass Pot Porridge 38 Years|Bangkok
+|Gim Nguan Noodle|Bangkok
+|Hia Wan Khao Tom Pla|Bangkok
+|Prik-Yuak|Bangkok
+|Mae Thum Padthai Kheng|Bangkok
+|Mae Prapha Crispy Pancake|Bangkok
+|Duck Noodle House|Bangkok
+|Jay Ngor Beef Noodle|Bangkok
+|Kao Soy Prin/Khao Soi Prin|Bangkok
+|SANE|Bangkok
+|Gokfayuen|Bangkok
+|Kamkinsuk|Bangkok
+|Rue Poh|Bangkok
+|Jaan Joor|Chiang Mai
+|Huan Soontaree/Huen Soontaree|Chiang Mai
+|Roti Pa Day|Chiang Mai
+|Lung Khajohn Wat Ket|Chiang Mai
+|Meena/Meena Rice Based Cuisine|Chiang Mai
+|Tue Ka Ko Na Prince|Chiang Mai
+|Sanae|Chiang Mai
+|Khao Soi Mae Sai|Chiang Mai
+|Saiyut and Doctor Sai Kitchen|Chiang Mai
+|Lhongkhao Kitchen|Chiang Mai
+|Euang Kam Sai|Chiang Mai
+|Guay Jub Chang Moi Tat Mai|Chiang Mai
+|Gongkham|Chiang Mai
+|Dan Chicken Rice|Chiang Mai
+|Rasik Local Kitchen|Chiang Mai
+|Huen Jai Yong|Chiang Mai
+|Baan Nam Ngiew Wieng Kao|Chiang Mai
+|CHAWEE|Chiang Mai
+|Magnolia Café|Chiang Mai
+|Huen Muan Jai|Chiang Mai
+|lob-baan|Phuket
+|Phakakrong|Phuket
+|A Pong Mae Sunee|Phuket
+|Chuan Chim|Phuket
+|Go Benz|Phuket
+|Khao Tom Dibuk|Phuket
+|Kin-Kub-Ei/Kin Kub Ei|Phuket
+|Krua Baan Platong|Phuket
+|Krua Kao Kuk|Phuket
+|Krua Praya|Phuket
+|Mor Mu Dong|Phuket
+|Naam Yoi|Phuket
+|One Chun/One Chun Cafe & Restaurant|Phuket
+|Pathongko Mae Pranee|Phuket
+|Roti Chaofa|Phuket
+|Roti Thaew Nam|Phuket
+|Surf & Turf by Soul Kitchen|Phuket
+|The Charm Dining Gallery|Phuket
+|Toh Daeng|Phuket
+|Ton Mayom|Phuket`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-hk-2026", kind: "restaurant", label: "the MICHELIN Guide Hong Kong & Macau 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/hk/en/article/michelin-guide-ceremony/hong-kong-macau-full-list",
+    line: () => "Bib Gourmand, MICHELIN Guide Hong Kong & Macau 2026",
+    rows: `|Ah Chun Shandong Dumpling|Hong Kong
+|Ăn Chơi|Hong Kong
+|Art & Taste|Hong Kong
+|Ba Yi|Hong Kong
+|Banana Boy|Hong Kong
+|Café Hunan|Hong Kong
+|Cheung Hing Kee|Hong Kong
+|Chiu Ka Banquet|Hong Kong
+|Chiuchow Delicacies|Hong Kong
+|Din Tai Fung|Hong Kong
+|Dragon Inn|Hong Kong
+|Dragons' Den|Hong Kong
+|Eng Kee Noodle Shop|Hong Kong
+|Eton|Hong Kong
+|Fiata|Hong Kong
+|Fisholic|Hong Kong
+|Fung Shing|Hong Kong
+|Glorious Cuisine|Hong Kong
+|Hao Tang Hao Mian|Hong Kong
+|Heartwarming|Hong Kong
+|Ho Ho Chak|Hong Kong
+|Ho To Tai|Hong Kong
+|Hung's Delicacies|Hong Kong
+|Ju Xing Home|Hong Kong
+|Juno|Hong Kong
+|Kai Kai/Kai Kai Dessert|Hong Kong
+|Kau Kee|Hong Kong
+|Keung Kee|Hong Kong
+|Kung Wo Beancurd Factory|Hong Kong
+|Kwan Kee Bamboo Noodles|Hong Kong
+|Kwan Kee Clay Pot Rice|Hong Kong
+|Lai's Kitchen|Hong Kong
+|Lau Sum Kee|Hong Kong
+|Little Napoli|Hong Kong
+|Lucky Indonesia|Hong Kong
+|Lulu Baobao|Hong Kong
+|Mak Man Kee|Hong Kong
+|Megan's Kitchen|Hong Kong
+|Po Kee|Hong Kong
+|Putien|Hong Kong
+|Samsen|Hong Kong
+|Sang Kee|Hong Kong
+|Saya|Hong Kong
+|She Wong Leung|Hong Kong
+|Shek Kee Kitchen|Hong Kong
+|Ship Kee|Hong Kong
+|Shugetsu Ramen/Shugetsu|Hong Kong
+|Siaw|Hong Kong
+|Sing Kee|Hong Kong
+|Sister Wah|Hong Kong
+|Tai Wai Dining Room|Hong Kong
+|Tai Wing Wah|Hong Kong
+|Tai Woo|Hong Kong
+|Tak Kee|Hong Kong
+|Takeya|Hong Kong
+|Tasty|Hong Kong
+|Thai Pai Dong|Hong Kong
+|Tim Ho Wan|Hong Kong
+|Tin Hung|Hong Kong
+|Trusty Congee King|Hong Kong
+|Tsim Chai Kee|Hong Kong
+|Twins Liangpi|Hong Kong
+|Uncle Quek|Hong Kong
+|Wang Fu|Hong Kong
+|Wing Lai Yuen|Hong Kong
+|Yi Jia|Hong Kong
+|Yuan is Here|Hong Kong
+|Yue Kee|Hong Kong`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-my-2026", kind: "restaurant", label: "the MICHELIN Guide Malaysia 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/my/en/article/michelin-guide-ceremony/full-list-michelin-guide-my-2026",
+    line: () => "Bib Gourmand, MICHELIN Guide Malaysia 2026",
+    rows: `|Ah Hei Bak Kut Teh|Kuala Lumpur
+|Aliyaa|Kuala Lumpur
+|Anak Baba|Kuala Lumpur
+|Coast by Kayra|Kuala Lumpur
+|Congkak|Kuala Lumpur
+|De. Wan 1958/De Wan 1958|Kuala Lumpur
+|Foong Lian|Kuala Lumpur
+|Gulainya|Kuala Lumpur
+|Hai Kah Lang|Kuala Lumpur
+|Heun Kee Claypot Chicken Rice|Kuala Lumpur
+|Hing Kee Bakuteh|Kuala Lumpur
+|Hor Poh Cuisine|Kuala Lumpur
+|Jalan Ipoh Claypot Chicken Rice|Kuala Lumpur
+|Lai Foong Lala Noodles|Kuala Lumpur
+|Lama|Kuala Lumpur
+|Leen's|Kuala Lumpur
+|MTR 1924|Kuala Lumpur
+|Nam Heong Chicken Rice|Kuala Lumpur
+|Nasi Ayam Hainan Chee Meng|Kuala Lumpur
+|Nirwana|Kuala Lumpur
+|Roti by d'Tandoor|Kuala Lumpur
+|Sao Nam|Kuala Lumpur
+|Sek Yuen|Kuala Lumpur
+|Sin Kiew Yee Shin Kee Beef Noodles|Kuala Lumpur
+|Wong Mei Kee|Kuala Lumpur
+|Ah Boy Koay Teow Th'ng|Penang
+|Awesome Char Koay Teow|Penang
+|Bee Hwa Cafe|Penang
+|Bibik's Kitchen|Penang
+|Bridge Street Prawn Noodle|Penang
+|Communal Table by Gēn|Penang
+|Duck Blood Curry Mee|Penang
+|Ghee Lian|Penang
+|Green House Prawn Mee & Loh Mee|Penang
+|Hot Bowl White Curry Mee|Penang
+|Ivy's Nyonya Cuisine|Penang
+|Laksalicious|Penang
+|Ming Qin Charcoal Duck Egg Char Koay Teow|Penang
+|Moh Teng Pheow Nyonya Koay|Penang
+|My Own Café|Penang
+|Neighbourwood|Penang
+|Penang Road Famous Laksa|Penang
+|Rasa Rasa|Penang
+|Ravi's Famous Apom Manis|Penang
+|Sardaarji|Penang
+|Siam Road Char Koay Teow|Penang
+|Sifu|Penang
+|Sister Yao's Char Koay Kak|Penang
+|Taman Bukit Curry Mee|Penang
+|Teksen|Penang
+|Thara|Penang
+|Wan Dao Tou Assam Laksa|Penang
+|Winn's Cafe|Penang`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-jp-kansai-2026", kind: "restaurant", label: "the MICHELIN Guide Kyoto & Osaka 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/en/jp/kyoto-region/kyoto/restaurants/bib-gourmand",
+    line: () => "Bib Gourmand, MICHELIN Guide Kyoto & Osaka 2026",
+    rows: `|Kombu to Men Kiichi|Kyoto
+|Teuchisoba Kanei|Kyoto
+|Itsutsu|Kyoto
+|Ikkon Uehara|Kyoto
+|Noodle Shop Rennosuke|Kyoto
+|KOKAGE|Kyoto
+|Chikuyuan Taro no Atsumori|Kyoto
+|KASHIWAI|Kyoto
+|Saryo Tesshin|Kyoto
+|Shichiku Kiko|Kyoto
+|Bistro Cerisier|Kyoto
+|Sambongi Shoten|Kyoto
+|Eitaroya|Kyoto
+|Soba Rojina|Kyoto
+|UZU Kyoto|Kyoto
+|Sushizen|Kyoto
+|Fuyacho Kuraku|Kyoto
+|Bistro Yanagihara|Kyoto
+|Sumiyakisosaitoriya Hitomi|Kyoto
+|Ramenya Fujitora|Kyoto
+|Kyogoku Kaneyo|Kyoto
+|Washoku Haru|Kyoto
+|Deux Filles|Kyoto
+|Lapintaika|Kyoto
+|Izugen|Kyoto
+|Saketosakana DNA|Kyoto
+|Muromachi Kaji|Kyoto
+|Kanesho|Kyoto
+|Izuu|Kyoto
+|Bocca del Vino|Kyoto
+|Gombei|Kyoto
+|Komedokoro Inamoto|Kyoto
+|Oito|Kyoto
+|Tan|Kyoto
+|Gion Yorozuya|Kyoto
+|Choshoku Kishin|Kyoto
+|Ryoriya Otaya|Kyoto
+|Asperge Blanche|Kyoto
+|Juu-go|Kyoto
+|Canton Shunsai Ikki|Kyoto
+|Ramen Touhichi|Kyoto
+|sonoba|Kyoto
+|KORISU|Kyoto
+|Kikunoi Mugesambo|Kyoto
+|Muginoyoake|Kyoto
+|Shigetsu|Kyoto
+|Jukuseibuta Kawamura|Kyoto
+|Chukashunsai Morimoto|Osaka
+|Tonkatsu Minato|Osaka
+|PRESTAU|Osaka
+|Daidokoro Kamiya|Osaka
+|Macauda|Osaka
+|Ramen Kuon|Osaka
+|Sumibi Iwata|Osaka
+|Sumisho Mikuriya|Osaka
+|Ueroku wine|Osaka
+|Kyomachibori Nakamura|Osaka
+|AKA to SHIRO|Osaka
+|La bonne tâche|Osaka
+|il luogo di TAKEUCHI|Osaka
+|Sushidokoro Kaihara|Osaka
+|tanpopo|Osaka
+|Shokudo Akari|Osaka
+|Az|Osaka
+|Shuko Osaka Manpukudou|Osaka
+|Mugito Mensuke|Osaka
+|kushiage 010|Osaka
+|Ayamuya|Osaka
+|Oribe|Osaka
+|Oudon Yomogi|Osaka
+|Sakamoto Sushi|Osaka
+|Kamigata Rainbow|Osaka
+|Tonkatsu Fujii|Osaka
+|Tonkatsu KATSU Hana|Osaka
+|PITAK GOHAN|Osaka
+|Ramen Hayato|Osaka
+|Sobakiri Gaku|Osaka
+|DIVA|Osaka
+|Chukasoba Mugen|Osaka
+|Naniwa Okina|Osaka
+|Sobakiri Arabompu|Osaka
+|Suigyo Murabayashi|Osaka
+|Sushitsune|Osaka
+|Aozora blue|Osaka
+|Sobakiri Karani|Osaka
+|Benikurage|Osaka
+|gastroteka bimendi|Osaka
+|au soleil couchant|Osaka
+|Osteria La Cicerchia|Osaka
+|Sakeya Sakana Yoshimura|Osaka
+|Ayamedo|Osaka
+|Udondokoro Shigemi|Osaka
+|Mendokoro Subete|Osaka
+|bistrot neuf|Osaka
+|Tenboshi|Osaka`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-tokyo-2026", kind: "restaurant", label: "the MICHELIN Guide Tokyo 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/jp/en/article/michelin-guide-ceremony/michelin-guide-tokyo-2026-bib-gourmand",
+    line: () => "Bib Gourmand, MICHELIN Guide Tokyo 2026",
+    rows: `|Loiseau de France|Tokyo
+|Yaesu Unagi Hashimoto|Tokyo
+|Teuchi Asama|Tokyo
+|Biriyani Osawa|Tokyo
+|Sobakiri Suzuki|Tokyo
+|Shinrakuki|Tokyo
+|Night Market|Tokyo
+|Yoshoku Edoya|Tokyo
+|Zupperia Osteria Pitigliano|Tokyo
+|Ginza Katsukami II|Tokyo
+|Sobakappo Nagano|Tokyo
+|Shokudo Wata|Tokyo
+|Gigio|Tokyo
+|Ginza HARU CHAN Ramen|Tokyo
+|Shutei Tanaka|Tokyo
+|Teuchisoba Jiyusan|Tokyo`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-vn-2026", kind: "restaurant", label: "the MICHELIN Guide Vietnam 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/en/article/michelin-guide-ceremony/michelin-guide-vietnam-2026",
+    line: () => "Bib Gourmand, MICHELIN Guide Vietnam 2026",
+    rows: `|Bánh Cuốn Gia Truyền Thanh Vân|Hanoi
+|Mammom|Hanoi
+|Phở Hà Hàng Hòm|Hanoi
+|Bánh Canh Cua Bà Ba|Ho Chi Minh City
+|Bánh Cuốn Tây Hồ 127|Ho Chi Minh City
+|Bún Riêu Yến|Ho Chi Minh City
+|Chị Mơ|Ho Chi Minh City
+|La Lola|Ho Chi Minh City
+|Bà Vui|Da Nang
+|Bánh Bèo - Bánh Đập|Da Nang
+|Lê Gia Khang|Da Nang`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-tr-2026", kind: "restaurant", label: "the MICHELIN Guide Türkiye Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/kr/ko/selection/turkey/restaurants/bib-gourmand",
+    line: () => "Bib Gourmand, MICHELIN Guide Türkiye",
+    rows: `|Ali Ocakbaşı Karaköy/Ali Ocakbaşı|Istanbul
+|SADE Beş Denizler Mutfağı/Sade|Istanbul
+|Cuma|Istanbul
+|Foxy Nişantaşı/Foxy|Istanbul
+|Mahir Lokantası|Istanbul
+|Nazende Cadde|Istanbul
+|Tershane|Istanbul
+|Tavacı Recep Usta Bostancı/Tavacı Recep Usta|Istanbul
+|Pandeli|Istanbul
+|Casius Antioch Kitchen|Istanbul
+|Tatbak|Istanbul
+|Ahmet Ustam Ocakbaşı|Istanbul
+|mutfakkoz|Istanbul
+|Karaköy Lokantası|Istanbul
+|Yanyalı Fehmi Lokantası|Istanbul
+|Mandalya|Bodrum
+|Otantik Ocakbaşı|Bodrum
+|Bağarası|Bodrum
+|Beynel|Bodrum
+|Arka Ristorante Pizzeria|Bodrum
+|Kısmet Lokantası|Bodrum
+|Partal Kardeşler Balık Restorant/Partal Kardeşler|Izmir
+|Beğendik Abi|Izmir
+|Tavacı Recep Usta Alsancak/Tavacı Recep Usta|Izmir
+|Kemal'in Yeri|Izmir
+|Ayşa Boşnak Börekçisi|Izmir
+|Aslında Meyhane|Izmir
+|Adil Müftüoğlu|Izmir
+|LA Mahzen|Izmir
+|7 Kapı Ocakbaşı|Antalya
+|Volkan Şişçi Kadir'in Yeri|Antalya
+|Vahap Restaurant|Antalya
+|Sıralı Kebap|Antalya
+|Kasap Şeref Izgara|Antalya
+|Halis Erzurum Cağ Kebabı|Antalya
+|Boğaziçi Lokantası|Ankara
+|Düveroğlu|Ankara
+|Kebapçı Emin Usta|Ankara
+|Göksu Lokantası|Ankara
+|Afitap Meyhane Tunus|Ankara
+|Halden Bistro|Ankara
+|Mutlu Döner|Ankara
+|Taka Balık|Ankara
+|Old Greek House|Ürgüp
+|Aravan Evi|Ürgüp
+|Babayan Evi Restaurant/Babayan Evi|Ürgüp
+|Happena|Nevşehir
+|Topdeck Cave|Nevşehir
+|İmam Çağdaş|Gaziantep`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-gr-2026", kind: "restaurant", label: "the MICHELIN Guide Greece 2027 Bib Gourmands", year: 2027, weight: 2,
+    url: "https://www.travel.gr/en/food-and-drink-en/michelin-guide-greece-2027-all-62-restaurants-and-where-the-stars-landed/",
+    line: () => "Bib Gourmand, MICHELIN Guide Greece 2027",
+    rows: `|Zohos|Athens
+|Upon|Athens
+|Akra|Athens
+|Pharaoh|Athens
+|Nolan|Athens
+|Deka Trapezia|Thessaloniki
+|Menou me… Nou/Menou me Nou|Thessaloniki
+|+Trofi/Trofi|Thessaloniki
+|Tria Gourounakia|Thessaloniki
+|To Manitari|Thessaloniki`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-at-2026", kind: "restaurant", label: "the MICHELIN Guide Austria 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://www.1000thingsmagazine.com/de/a/2188854/bib-gourmand-oesterreich-2026/",
+    line: () => "Bib Gourmand, MICHELIN Guide Austria 2026",
+    rows: `|Gasthaus Tante Liesl|Vienna
+|Rosi|Vienna
+|TIAN Bistro am Spittelberg/TIAN Bistro|Vienna
+|Brandstätter|Salzburg
+|Rauch & Rebe|Graz`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-at-2025", kind: "restaurant", label: "the MICHELIN Guide Austria 2025 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/at/en/article/michelin-guide-ceremony/43-bib-gourmands-for-austria-guide-michelin",
+    line: () => "Bib Gourmand, MICHELIN Guide Austria 2025",
+    rows: `|Chez Bernard|Vienna
+|LOLA|Vienna
+|MAST Weinbistro/MAST|Vienna
+|Meierei im Stadtpark|Vienna
+|Mochi|Vienna
+|Woracziczky|Vienna
+|Mohrenwirt|Graz`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-cz-2026", kind: "restaurant", label: "the MICHELIN Guide Czechia Bib Gourmands", year: 2026, weight: 2,
+    url: "https://foodle.pro/restaurants/michelin-star-restaurants/bib-gourmand/c-czechia/prague/year-2026",
+    line: () => "Bib Gourmand, MICHELIN Guide Czechia",
+    rows: `|Biskup|Prague
+|Sugo Pasta Bar|Prague
+|SKÔ|Prague
+|Šnycl|Prague
+|PHO 100|Prague
+|U Matěje|Prague
+|Výčep|Prague
+|U Kalendů|Prague
+|The Eatery|Prague
+|Dejvická 34 by Tomáš Černý/Dejvická 34|Prague
+|Na Kopci|Prague
+|Alma|Prague
+|Bar ATELIER & Bistro/Atelier|Brno
+|Valoria|Brno`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-hu-2026", kind: "restaurant", label: "the MICHELIN Guide Hungary 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://www.offbeatbudapest.com/top10/michelin-bib-gourmand-restaurants-budapest/",
+    line: () => "Bib Gourmand, MICHELIN Guide Hungary 2026",
+    rows: `|N28 Wine and Kitchen/N28|Budapest
+|Cabrio|Budapest
+|Goli|Budapest`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-nl-2026", kind: "restaurant", label: "the MICHELIN Guide Netherlands 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://www.yourlittleblackbook.me/fr/nieuwe-bib-gourmand-restaurants-nederland-2026/",
+    line: () => "Bib Gourmand, MICHELIN Guide Netherlands 2026",
+    rows: `|FuLu Mandarin|Amsterdam
+|Utage|Amsterdam
+|Boon & De Koot|Amsterdam
+|Ramen Kitanoya|The Hague`,
+  },
+  {
+    // Good food at a fair price: the everyday tables beside the stars.
+    id: "bib-nl-2025", kind: "restaurant", label: "the MICHELIN Guide Netherlands 2025 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://guide.michelin.com/nl/nl/article/michelin-guide-ceremony/de-volledige-lijst-van-de-bib-gourmand-restaurants-in-de-michelin-gids-nederland-2025",
+    line: () => "Bib Gourmand, MICHELIN Guide Netherlands 2025",
+    rows: `|A-Fusion|Amsterdam
+|Alba|Amsterdam
+|Auberge|Amsterdam
+|Fa. Pekelhaaring/Pekelhaaring|Amsterdam
+|Gitane|Amsterdam
+|Marie|Amsterdam
+|Oriole|Amsterdam
+|Rijsel|Amsterdam
+|Scheepskameel|Amsterdam
+|Sea Palace|Amsterdam
+|Serre|Amsterdam
+|Wils Bakery Café|Amsterdam
+|Asian Glories|Rotterdam
+|Rotonde|Rotterdam
+|Vineum|Rotterdam
+|Basaal|The Hague
+|De Basiliek|The Hague
+|Restaurant ñ|The Hague
+|Resumé by 6&24/Resumé|The Hague
+|Tapisco|The Hague
+|Restaurant Blauw/Blauw|Utrecht
+|Héron|Utrecht`,
+  },
+  {
     id: "chili-picks-restaurant", group: "chili-picks", kind: "restaurant", label: "Chili's picks", year: 2026, weight: 2, url: "",
     line: () => "A Chili pick",
     rows: `|1-Atico/1-Altitude Atico|Singapore

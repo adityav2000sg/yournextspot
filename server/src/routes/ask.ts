@@ -47,13 +47,13 @@ const placesBody = z.object({
   lng: z.number().min(-180).max(180).optional(),
 }).refine((b) => (b.lat === undefined) === (b.lng === undefined) && (b.filters.nearMe ? b.lat !== undefined : b.city.length > 0));
 const placeAsks = slidingWindow(60, 24 * 3_600_000, "ask.places");
-const NEAR_M = 2_500, CITY_M = 7_000, NEXT_CITY_M = 200_000;
+const NEAR_M = 2_500, CITY_M = 7_000, NEXT_CITY_M = 100_000;
 
 /**
  * "Ramen in Tokyo", "a quiet bar near me": up to six places, best first, each with the vote behind it. Friends who
  * share their visits, three or more people on Chili, the big lists, then Google's crowd (one search, inside the caps).
  * `crowd: false` means Google wasn't asked. `unproven` is what was asked for that no vote here speaks to.
- * Nothing at all: `nearby` is the closest city that does have an answer to the same question, within 200 km, or null.
+ * Nothing at all: `nearby` is the closest city that does have an answer to the same question, within 100 km, or null.
  */
 askRouter.post("/ask/places", requireAuth, async (req, res) => {
   res.set("Cache-Control", "private, no-store");

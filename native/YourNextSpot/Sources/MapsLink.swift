@@ -108,6 +108,10 @@ enum MapsLink {
             .replacingOccurrences(of: "، ", with: ", ").trimmingCharacters(in: .whitespacesAndNewlines)
         if let m = t.prefixMatch(of: /[2-9CFGHJMPQRVWX]{4}[+ ][2-9CFGHJMPQRVWX]{2,3}[ ,]+/), m.0.contains(where: \.isNumber), m.range.upperBound < t.endIndex {
             t = String(t[m.range.upperBound...])
+        } else if let r = codeInAddress(t) {
+            // "شاي مخمخة, 6743+4QP - Al Wasl - Dubai": where there's no street, the code stands in for it. Looked up as an
+            // address it lands kilometres away, so it's read on its own (plusCode) and left out here.
+            t.replaceSubrange(r, with: "")
         }
         let dashes = t.components(separatedBy: " - ")
         let emirates: Set<String> = ["dubai", "abu dhabi", "sharjah", "ajman", "al ain", "ras al khaimah", "fujairah", "umm al quwain", "united arab emirates",
@@ -128,9 +132,18 @@ enum MapsLink {
         return split(t, at: ", ")
     }
 
+    /// A plus code further along the line, with the separator before it: ", 6743+4QP". The "+" can arrive as a space;
+    /// then it needs both a letter and a number, so a house number and a postcode aren't taken for one.
+    private static func codeInAddress(_ line: String) -> Range<String.Index>? {
+        line.matches(of: /(?:, | - |، )([2-9CFGHJMPQRVWX]{4}([+ ])[2-9CFGHJMPQRVWX]{2,3})(?=$|,|،| )/).first { m in
+            m.2 == "+" || (m.1.contains(where: \.isNumber) && m.1.contains(where: \.isLetter))
+        }?.range
+    }
+
     /// A short plus code (six or seven characters) as an offset inside a one-degree square.
     private static func plusCode(_ line: String) -> (lat: Double, lng: Double)? {
-        guard let m = line.prefixMatch(of: /([2-9CFGHJMPQRVWX]{4})[+ ]([2-9CFGHJMPQRVWX]{2})[2-9CFGHJMPQRVWX]?[ ,]/), m.0.contains(where: \.isNumber) else { return nil }
+        let code = codeInAddress(line).map { line[$0].drop { ", -،".contains($0) } + " " } ?? line[...]
+        guard let m = code.prefixMatch(of: /([2-9CFGHJMPQRVWX]{4})[+ ]([2-9CFGHJMPQRVWX]{2})[2-9CFGHJMPQRVWX]?[ ,]/), m.0.contains(where: \.isNumber) else { return nil }
         let d = (m.1 + m.2).compactMap { c in Array("23456789CFGHJMPQRVWX").firstIndex(of: c).map(Double.init) }
         guard d.count == 6 else { return nil }
         func offset(_ i: Int) -> Double { d[i] / 20 + d[i + 2] / 400 + (d[i + 4] + 0.5) / 8000 }

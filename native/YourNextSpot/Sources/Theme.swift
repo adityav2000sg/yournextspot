@@ -91,6 +91,9 @@ enum Typo {
     /// wears the cut nearest its size. Everyday screens use `.typo(_:)`.
     static func fixedDisplay(_ size: CGFloat) -> Font { BrandFace.fixed(size) }
 
+    /// Only for the Chili card's own parts (MetalCard, the Wallet card, the type cards), which are being redrawn elsewhere.
+    static func display(_ size: CGFloat) -> Font { .custom(BrandFace.name(for: size), size: size, relativeTo: size >= 30 ? .largeTitle : size >= 24 ? .title : .title3) }
+
     static let headline = Font.headline
     static let body = Font.body
     static let secondary = Font.subheadline

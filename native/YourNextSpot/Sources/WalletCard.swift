@@ -151,7 +151,7 @@ struct ChiliCardPreview: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 18)
-                        Text("Chili").font(Typo.fixedDisplay(18))
+                        Text("Chili").font(Typo.display(18))
                     }
                     if let number {
                         Text(number).font(.system(size: 10, weight: .semibold).monospacedDigit()).tracking(0.4).foregroundStyle(blush)
@@ -170,7 +170,7 @@ struct ChiliCardPreview: View {
                 RadialGradient(colors: [f.glow.opacity(0.6), .clear], center: .init(x: 0.85, y: 0.9), startRadius: 2, endRadius: 140)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(spots == 1 ? "Spot rated" : "Spots rated").font(.system(size: 11, weight: .semibold)).foregroundStyle(blush)
-                    Text("\(spots)").font(Typo.fixedDisplay(40)).contentTransition(.numericText())
+                    Text("\(spots)").font(Typo.display(40)).contentTransition(.numericText())
                 }
                 .padding(.horizontal, 16)
             }

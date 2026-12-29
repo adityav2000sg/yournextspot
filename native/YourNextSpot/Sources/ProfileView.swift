@@ -195,7 +195,7 @@ struct WalletRow: View {
     @ObservedObject private var types = ArchetypeStore.shared
     @State private var added = false
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             Group {
                 if let a = types.current {
                     // Laid out at full card size (300 x 189, the card's 1.586 ratio) and only then scaled down to
@@ -212,7 +212,7 @@ struct WalletRow: View {
             .frame(width: 60, height: 38)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Text(types.current?.title ?? String(localized: "Your eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }

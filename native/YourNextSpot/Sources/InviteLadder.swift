@@ -43,9 +43,9 @@ enum InviteLadder {
 
 extension CardFinish {
     /// Scoville: deep chili red falling into ember, a low ember light in the corner. Premium, not loud.
-    static let scoville = CardFinish(top: Color(uiColor: UIColor(hex: 0x9C1A1E)), base: Color(uiColor: UIColor(hex: 0x4A060C)),   // design-ok: Chili card finish
-                                     glow: Color(uiColor: UIColor(hex: 0xE8502E)), ink: Color(uiColor: UIColor(hex: 0xFFF3E8)),   // design-ok: Chili card finish
-                                     sub: Color(uiColor: UIColor(hex: 0xF2A88E)))   // design-ok: Chili card finish
+    static let scoville = CardFinish(top: Color(uiColor: UIColor(hex: 0x9C1A1E)), base: Color(uiColor: UIColor(hex: 0x4A060C)),
+                                     glow: Color(uiColor: UIColor(hex: 0xE8502E)), ink: Color(uiColor: UIColor(hex: 0xFFF3E8)),
+                                     sub: Color(uiColor: UIColor(hex: 0xF2A88E)))
 }
 
 /// The Founding stamp on the Chili card: a small seal, for the first friend you brought.
@@ -54,7 +54,7 @@ struct FoundingStamp: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "seal.fill").scaledFont(10, .bold, cap: 1.35)
-            Text("Founding").scaledFont(11, .semibold, cap: 1.5)
+            Text("Founding").scaledFont(11.5, .semibold, cap: 1.5)
         }
         .foregroundStyle(ink)
         .padding(.horizontal, 8).frame(height: 22)

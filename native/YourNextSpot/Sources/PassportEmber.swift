@@ -35,17 +35,17 @@ struct MetalCard: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("chili").font(Typo.fixedDisplay(24)).foregroundStyle(f.ink)   // design-ok: a drawing, fixed size
+                    Text("chili").font(Typo.fixedDisplay(24)).tracking(-0.8).foregroundStyle(f.ink)
                     Spacer()
-                    Text(number).font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(f.sub)
+                    Text(number).font(.system(size: 12.5, weight: .semibold).monospacedDigit()).foregroundStyle(f.sub)
                 }
                 Spacer(minLength: 20)
-                Text(a.title).typo(.title).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
+                Text(a.title).font(Typo.display(27)).tracking(-0.8).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 190, alignment: .leading)   // stays left of the C
                 if !name.isEmpty || InviteLadder.hasFounding {
-                    HStack(spacing: 12) {
-                        if !name.isEmpty { Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(f.sub) }
+                    HStack(spacing: 10) {
+                        if !name.isEmpty { Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub) }
                         if InviteLadder.hasFounding { FoundingStamp(ink: f.sub) }
                     }
                     .padding(.top, 4)

@@ -34,6 +34,13 @@ EXEMPT = {
     # Where the tokens themselves are written.
     "Ember.swift": "tokens", "Theme.swift": "tokens", "Plate.swift": "tokens", "KindLight.swift": "tokens",
 }
+# The Chili card's parts inside everyday files: fixed art too.
+EXEMPT_PARTS = {
+    "PassportEmber.swift": ["struct MetalCard: View", "private struct Grain: View"],
+    "InviteLadder.swift": ["extension CardFinish", "struct FoundingStamp: View"],
+    "ProfileView.swift": ["struct WalletRow: View"],
+    "TypeHero.swift": ["func yourCard", "func typeCard"],
+}
 # Which rules a token file is let off: it may write colours, but its own components still use the scale.
 TOKEN_RULES = {"hex", "glow"}
 # Theme.swift is where a title step becomes a font, so it alone may name one.
@@ -214,8 +221,16 @@ def main():
             off[f"whole file: {why}"] += 1; continue
         sw = Swift(f.read_text())
         rows = sw.text.split("\n")
+        parts = []
+        for d in EXEMPT_PARTS.get(f.name, []):
+            i = sw.text.find(d)
+            if i < 0:
+                print(f"  note: {f.name} has no {d!r} any more"); continue
+            parts.append((i, sw.match[sw.mask.index("{", i)]))
+        off["part of a file: Chili card"] += len(parts)
         for rule, at, what in check(sw):
             if why == "tokens" and rule in TOKEN_RULES_FOR.get(f.name, TOKEN_RULES): continue
+            if any(a <= at <= b for a, b in parts): continue
             n = sw.line(at)
             if "design-ok:" in rows[n - 1] or (n > 1 and rows[n - 2].strip().startswith("// design-ok:")):
                 off[f"one line, {rule}: " + (rows[n - 1] + rows[n - 2]).split("design-ok:")[1].split("//")[0].strip()] += 1; continue

@@ -441,10 +441,10 @@ struct TypePageView: View {
             .shadow(color: f.glow.opacity(0.45), radius: 34, y: 18)
             .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
             .accessibilityHidden(true)
-            VStack(spacing: 8) {
-                Text(finish.map { String(localized: "\($0) finish") } ?? String(localized: "Your finish")).typo(.group).foregroundStyle(Ember.ink)
+            VStack(spacing: 6) {
+                Text(finish.map { String(localized: "\($0) finish") } ?? String(localized: "Your finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
                 Text("Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -457,7 +457,7 @@ struct TypePageView: View {
             if let pass = card.pass, card.canAdd {
                 Group {
                     if added || card.inWallet {
-                        Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
+                        Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
                     } else {
                         AddPassToWalletButton([pass]) { ok in
                             if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
@@ -497,21 +497,21 @@ struct TypePageView: View {
         let info = CardFinish.types[key]
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(info?.finish ?? "").font(.system(.footnote, weight: .semibold)).foregroundStyle(f.sub).lineLimit(1)
+                Text(info?.finish ?? "").font(.system(.caption, weight: .semibold)).foregroundStyle(f.sub).lineLimit(1)
                 Spacer(minLength: 4)
                 if mine {
-                    Text("You").font(.system(.footnote, weight: .bold)).foregroundStyle(f.base)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
+                    Text("You").font(.system(.caption, weight: .bold)).foregroundStyle(f.base)
+                        .padding(.horizontal, 9).padding(.vertical, 3)
                         .background(f.ink, in: Capsule())
                 }
             }
             Spacer(minLength: 0)
-            Text(info?.title ?? key.capitalized).typo(.group).foregroundStyle(f.ink)
+            Text(info?.title ?? key.capitalized).font(Typo.display(21)).tracking(-0.5).foregroundStyle(f.ink)
                 .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             Text(info?.earns ?? "").font(.system(.footnote)).foregroundStyle(f.ink.opacity(0.78))
                 .lineLimit(4).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(14)
         .frame(width: 172, height: 232, alignment: .topLeading)
         .background(f.background(endRadius: 200))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

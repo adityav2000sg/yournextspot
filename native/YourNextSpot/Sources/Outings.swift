@@ -808,6 +808,11 @@ extension Store {
     /// Everyone on a visit but you, once each, with their photo when we have it. A shared visit can have people your
     /// own copy doesn't name yet (a friend tagged them later), so those come from the shared visit.
     func companyFaces(_ v: Visit, on outing: Outing?) -> [Friend] {
+        // Known here, and nothing of yours still on its way up: whoever everyone sees on it, in the same order.
+        if let o = outing, !v.isJustMe, !o.invited, !sharedPartWaiting(v.id) {
+            let me = Session.shared.user?.id
+            return o.faces.filter { $0.id != me }.map { f in friends.first { $0.id == f.id } ?? f }
+        }
         let members = outing?.people ?? []
         var out: [Friend] = []
         func add(_ f: Friend) { if !out.contains(where: { $0.id == f.id }) { out.append(f) } }

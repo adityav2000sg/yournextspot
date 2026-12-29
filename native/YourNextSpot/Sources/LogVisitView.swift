@@ -54,6 +54,8 @@ struct LogVisitView: View {
     @State private var openedBill: OutingBill?
     /// On the visit, but not in its bill: it stays that way until you add them to the split.
     @State private var notInBill: [BillSplitEditor.Person] = []
+    /// The ones you've put in the split since, so the minus takes them out again.
+    @State private var putIn: [BillSplitEditor.Person] = []
     /// Who the shared copy of an earlier visit that day has on it.
     @State private var sameDayPeople: [String] = []
     /// How a whole-table bill is split, and each person's % or amount as typed.
@@ -167,8 +169,24 @@ struct LogVisitView: View {
         tableSize = count + 1
     }
 
+    /// One fewer: a row without a name goes first, then whoever you put in last.
+    private func takeFromSplit() {
+        let count = people
+        if count <= seated.count {
+            guard let i = putIn.lastIndex(where: canLeave) else { return }
+            notInBill.append(putIn.remove(at: i))
+        }
+        tableSize = count - 1
+    }
+
+    private func canLeave(_ p: BillSplitEditor.Person) -> Bool { seated.contains { $0.id == p.id } }
+
+    /// The fewest the split can go down to.
+    private var fewest: Int { min(20, max(2, seated.count - putIn.filter(canLeave).count)) }
+
     private func putInBill(_ p: BillSplitEditor.Person) {
         let here = Set(onVisit.map(\.id))
+        putIn.append(p)
         notInBill.removeAll { $0.id == p.id || (!here.contains($0.id) && PastVisits.sameName($0.label, p.label)) }
     }
 
@@ -386,7 +404,7 @@ struct LogVisitView: View {
     /// A bill saved with the visit, back into the form.
     private func loadSplit(_ b: OutingBill) {
         costIsTable = true
-        notInBill = []
+        notInBill = []; putIn = []
         tableSize = max(2, b.parts.count)
         splitMode = b.mode
         var values: [String: String] = [:]
@@ -504,7 +522,7 @@ struct LogVisitView: View {
                             billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, seated.count) }
                         }
                         if costIsTable {
-                            Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else { tableSize = $0 } }), in: min(20, max(2, seated.count))...20) {
+                            Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
                             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -809,7 +827,7 @@ struct LogVisitView: View {
         guard let v = editing, let id = v.outingId, !AppConfig.demo else { return }
         let had = OutingStore.shared.byId[id].map { "\($0.updatedAt ?? .distantPast)" }
         guard let o = await OutingStore.shared.get(id), had != "\(o.updatedAt ?? .distantPast)", !changed, !numberPad else { return }
-        costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even; notInBill = []
+        costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even; notInBill = []; putIn = []
         with = v.with; withIds = v.withIds
         shownIds = []; shownNames = []
         takeShared(v)

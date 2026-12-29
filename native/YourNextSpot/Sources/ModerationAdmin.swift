@@ -18,14 +18,25 @@ struct ModerationReport: Decodable, Identifiable {
     }
 }
 
+/// Someone with a set username who'd like another one.
+struct UsernameChangeAsk: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let from: String
+    let to: String
+    let reason: String?
+    let free: Bool
+}
+
 struct ModerationAdminView: View {
     private struct Done: Decodable {}
     private struct Drill: Decodable { let at: String?; let ok: Bool?; let rows: Int? }
     private enum Ask: Identifiable {
-        case remove(ModerationReport), ban(ModerationReport)
-        var id: String { switch self { case .remove(let r): "r" + r.id; case .ban(let r): "b" + r.id } }
+        case remove(ModerationReport), ban(ModerationReport), rename(UsernameChangeAsk)
+        var id: String { switch self { case .remove(let r): "r" + r.id; case .ban(let r): "b" + r.id; case .rename(let u): "u" + u.id } }
     }
     @State private var reports: [ModerationReport]?
+    @State private var names: [UsernameChangeAsk] = []
     @State private var drill: Drill?
     @State private var drillKnown = false
     @State private var failure: String?
@@ -36,6 +47,12 @@ struct ModerationAdminView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                if !names.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        EmberTitle(title: "Username changes", count: "\(names.count)")
+                        ForEach(names) { nameRow($0); Hairline() }
+                    }
+                }
                 if let reports {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: "Reports", count: reports.isEmpty ? nil : "\(reports.count)")
@@ -64,11 +81,13 @@ struct ModerationAdminView: View {
             switch a {
             case .remove(let r): Button("Delete for good", role: .destructive) { act(r, "POST", "/admin/reports/\(r.id)/hide") }
             case .ban(let r): Button("Ban", role: .destructive) { if let u = r.reportedUser { act(r, "POST", "/admin/users/\(u.id)/ban", clearing: u.id) } }
+            case .rename(let u): Button("Change it") { answer(u, yes: true) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { a in
             switch a {
             case .remove(let r): Text(r.kind == "visit" ? "The whole visit is deleted from their account. This can't be undone." : "The comment is deleted. This can't be undone.")
+            case .rename(let u): Text("@\(u.from) stays held, so nobody else can take it. Links to their city guides with the old name stop working.")
             case .ban: Text("They can't use Chili until you lift it. Their open reports are closed.")
             }
         }
@@ -79,6 +98,7 @@ struct ModerationAdminView: View {
         switch asking {
         case .remove(let r): r.kind == "visit" ? "Delete this visit?" : "Delete this comment?"
         case .ban(let r): "Ban \(r.reportedUser?.name ?? "them")?"
+        case .rename(let u): "Make @\(u.from) @\(u.to)?"
         case nil: ""
         }
     }
@@ -86,6 +106,36 @@ struct ModerationAdminView: View {
         guard let d = drill else { return "No restore has been tested yet." }
         let day = d.at.map { String($0.prefix(10)) } ?? "an unknown day"
         return d.ok == true ? "Last restore worked: \((d.rows ?? 0).formatted()) rows on \(day)." : "The last restore failed, on \(day)."
+    }
+
+    private func nameRow(_ u: UsernameChangeAsk) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("@\(u.from) to @\(u.to)").font(Typo.headline).foregroundStyle(Ember.ink)
+                if let why = u.reason, !why.isEmpty { Text("\u{201C}\(why)\u{201D}").font(Typo.body).foregroundStyle(Ember.ink) }
+                Text(u.free ? u.name : "\(u.name) · @\(u.to) has been taken since").font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
+            FlowLayout(spacing: 8) {
+                if u.free { Button("Change it") { asking = .rename(u) }.buttonStyle(.glass(height: 38)) }
+                Button("Say no") { answer(u, yes: false) }.buttonStyle(.glass(height: 38))
+                if working == u.id { ProgressView() }
+            }
+            .disabled(working != nil)
+        }
+        .padding(.vertical, 16)
+    }
+
+    private func answer(_ u: UsernameChangeAsk, yes: Bool) {
+        guard working == nil else { return }
+        struct Body: Encodable { let username: String }
+        working = u.id
+        Task {
+            defer { working = nil }
+            do {
+                let _: Done = try await API.call("POST", "/admin/username-requests/\(u.id)/\(yes ? "approve" : "decline")", body: Body(username: u.to))
+                withAnimation(Weight.fade) { names.removeAll { $0.id == u.id } }
+            } catch { problem = (error as? LocalizedError)?.errorDescription ?? "Try again." }
+        }
     }
 
     private func row(_ r: ModerationReport) -> some View {
@@ -130,6 +180,8 @@ struct ModerationAdminView: View {
     private func load() async {
         struct R: Decodable { let reports: [ModerationReport] }
         struct B: Decodable { let drill: Drill? }
+        struct N: Decodable { let requests: [UsernameChangeAsk] }
+        if let n = try? await API.call("GET", "/admin/username-requests", as: N.self) { names = n.requests }
         do { reports = try await API.call("GET", "/admin/reports", as: R.self).reports; failure = nil }
         catch { failure = (error as? LocalizedError)?.errorDescription ?? "Pull down to try again." }
         if let b = try? await API.call("GET", "/admin/backups", as: B.self) { drill = b.drill; drillKnown = true }

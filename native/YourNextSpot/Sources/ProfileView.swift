@@ -85,11 +85,16 @@ struct ProfileView: View {
                                     }
                                 }
                             }
-                            // Confirmed once: after that it's shown, ready to copy, and there's nothing to open.
+                            // Confirmed once: after that it's shown, ready to copy, and the pencil opens the page to ask for another.
                             if session.user?.hasFinalUsername == true, let mine = session.user?.username {
                                 EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username, for good")) {
+                                    HStack(spacing: 8) {
                                     IconCircle(icon: copiedName ? "checkmark" : "doc.on.doc", label: copiedName ? String(localized: "Copied") : String(localized: "Copy your username"), size: 40) {
                                         UIPasteboard.general.string = "@" + mine; copiedName = true; copied = false
+                                    }
+                                    NavigationLink { UsernamePage() } label: { IconCircleLabel(icon: "pencil", size: 40) }
+                                        .buttonStyle(.circle)
+                                        .accessibilityLabel("Ask for a different username")
                                     }
                                 }
                             } else {

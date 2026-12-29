@@ -8,7 +8,11 @@ import PassKit
 @MainActor
 final class WalletCard: ObservableObject {
     static let shared = WalletCard()
+    /// The card you're wearing.
     @Published private(set) var pass: PKPass?
+    /// With First Edition there are two: this is the one you're not wearing. nil for everyone else.
+    @Published private(set) var other: PKPass?
+    var otherInWallet: Bool { other.map { PKPassLibrary().containsPass($0) } ?? false }
     @Published private(set) var loading = false
     private var lastSpots: Int {
         get { UserDefaults.standard.integer(forKey: "walletCard.spots") }
@@ -28,6 +32,7 @@ final class WalletCard: ObservableObject {
     /// Sign-out: the card was the last person's.
     func reset() {
         pass = nil
+        other = nil
         UserDefaults.standard.removeObject(forKey: "walletCard.inWallet")
         UserDefaults.standard.removeObject(forKey: "walletCard.spots")
         UserDefaults.standard.removeObject(forKey: "walletCard.type")
@@ -48,8 +53,22 @@ final class WalletCard: ObservableObject {
         guard canAdd, Session.shared.user != nil, !loading else { return }
         loading = true
         defer { loading = false }
-        guard let data = try? await API.data("/me/pass/2") else { pass = nil; return }
-        pass = try? PKPass(data: data)
+        guard CardWear.hasFirst else {
+            other = nil
+            pass = await Self.fetch("/me/pass/2")
+            return
+        }
+        async let edition = Self.fetch("/me/pass/2?card=first")
+        async let type = Self.fetch("/me/pass/2?card=type")
+        let (e, t) = await (edition, type)
+        let first = CardWear.worn(CardWear.choice, own: "") == CardWear.first
+        pass = first ? e : t
+        other = first ? t : e
+    }
+
+    private static func fetch(_ path: String) async -> PKPass? {
+        guard let data = try? await API.data(path) else { return nil }
+        return try? PKPass(data: data)
     }
 
     private var lastType: String {
@@ -73,7 +92,7 @@ final class WalletCard: ObservableObject {
         await load()
         guard let pass else { return }
         let lib = PKPassLibrary()
-        if lib.containsPass(pass) { _ = lib.replacePass(with: pass) }
+        for p in [pass, other].compactMap({ $0 }) where lib.containsPass(p) { _ = lib.replacePass(with: p) }
         lastSpots = spots
         lastType = type
         lastFinish = finish
@@ -83,7 +102,7 @@ final class WalletCard: ObservableObject {
     /// drawing, so it's swapped the next time Chili opens.
     private static var look: String {
         let u = Session.shared.user
-        return "2:" + (u?.edition ?? u?.cardFinish ?? "")
+        return "2:" + (u?.edition == nil ? "" : "first:") + (u?.cardFinish ?? "")
     }
 
     func added() {

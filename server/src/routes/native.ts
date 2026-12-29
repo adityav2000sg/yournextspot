@@ -162,6 +162,8 @@ function serializeMe(user: {
     usernameLocked: Boolean(user.usernameLockedAt),
     // Chili Pro, and the card finish picked with it (kept, but not worn, once Pro ends).
     pro: isPro(user),
+    // How often to ask as the app opens (PRO_ASK_EVERY in Railway): 1 every opening, N every Nth, 0 never.
+    proAskEvery: env.proAskEvery,
     cardFinish: user.cardFinish ?? null,
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],

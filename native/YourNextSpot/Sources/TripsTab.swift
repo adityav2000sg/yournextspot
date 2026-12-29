@@ -104,6 +104,8 @@ struct TripsView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.ground)
+        // Nothing scrolls up under the clock.
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top) }
     }
 
     private func say(_ hint: String, _ title: String) -> some View {

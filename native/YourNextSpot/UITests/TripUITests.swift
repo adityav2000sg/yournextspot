@@ -197,7 +197,7 @@ final class TripUITests: XCTestCase {
     func testATripUnderWay() {
         open("none", nil, also: ["-tripsMade", "now"])
         XCTAssertTrue(id("trips.next").label.contains("You're there now")); shot("s13 there now"); id("trips.next").tap()
-        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 10)); sleep(2); shot("s14 today")
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 10)); sleep(2); shot("s14 today")  // open to everyone: only the days to come are Pro's
     }
     /// Called off, brought back, called off again and deleted.
     func testCancelledAndBroughtBack() {

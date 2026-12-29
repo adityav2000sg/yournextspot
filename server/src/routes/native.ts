@@ -119,7 +119,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; cardFinish?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; cardFinish?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -166,6 +166,8 @@ function serializeMe(user: {
     proAskEvery: env.proAskEvery,
     // The Pro card on Home, for people without Pro: whether it's there, and its words when they're not the app's own.
     proBanner: env.proBanner,
+    // The country of their free trip (1.3.6+). Null until it's made.
+    tripCountry: user.tripCountry ?? null,
     cardFinish: user.cardFinish ?? null,
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],
@@ -452,6 +454,15 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   // A newcomer who just told us their name can now be announced to friends who have them in their contacts.
   if (body.data.displayName) void notifyContactsJoined(user.id);
   res.json({ user: serializeMe(body.data.displayName ? await ensureInviteCode(user.id, true) : user) });
+});
+
+/** The free trip was made, to this country. The first one counts for good; saying it again changes nothing. */
+nativeRouter.post("/me/trip-country", requireAuth, async (req, res) => {
+  const parsed = z.object({ country: z.string().regex(/^[A-Za-z]{2}$/) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Which country?" });
+  await prisma.user.updateMany({ where: { id: me(req).userId, tripCountry: null }, data: { tripCountry: parsed.data.country.toUpperCase() } });
+  const u = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { tripCountry: true } });
+  res.json({ tripCountry: u?.tripCountry ?? null });
 });
 
 // ---------- Profile photo ----------

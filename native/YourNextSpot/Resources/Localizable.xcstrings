@@ -98444,7 +98444,42 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld, miasto %@"
+            "value": "%lld w mieście %@"
+          }
+        }
+      }
+    },
+    "goal.year": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld w %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld em %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld em %@"
           }
         }
       }
@@ -119372,35 +119407,6 @@
         }
       }
     },
-    "Hear what your friends think": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entérate de lo que opinan tus amigos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saiba o que seus amigos acham"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sabe o que os teus amigos acham"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dowiedz się, co myślą znajomi"
-          }
-        }
-      }
-    },
     "Due another visit: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -119816,35 +119822,6 @@
         }
       }
     },
-    "When they rate it too, or love a spot because of you. Plus one check-in after you've been out.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando ellos también lo puntúen o les encante un sitio gracias a ti. Y un aviso después de salir."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando eles também avaliarem ou amarem um lugar por sua causa. E um lembrete depois que você sair."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando eles também avaliarem ou adorarem um sítio graças a ti. E um lembrete depois de saíres."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdy też ocenią albo pokochają miejsce dzięki tobie. I jedno przypomnienie po twoim wyjściu."
-          }
-        }
-      }
-    },
     "Think of the last good table, coffee or bar. Ten seconds and it's on your map.": {
       "extractionState": "manual",
       "localizations": {
@@ -120015,6 +119992,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Czy to jedno z tych?"
+          }
+        }
+      }
+    },
+    "Hear what friends think": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué opinan tus amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que os amigos acharam"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que os amigos acharam"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co myślą znajomi"
+          }
+        }
+      }
+    },
+    "When friends rate it, or love a spot thanks to you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando tus amigos lo valoren o les encante un sitio gracias a ti."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando amigos avaliarem ou amarem um lugar graças a você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando os amigos avaliarem ou adorarem um sítio graças a ti."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy znajomi to ocenią albo pokochają miejsce dzięki tobie."
           }
         }
       }

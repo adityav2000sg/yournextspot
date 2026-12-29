@@ -655,6 +655,46 @@ final class Store: ObservableObject {
     /// The Undo for a log while the after-log screen is up: that screen already says it's logged, and the message would
     /// sit over its headline. It's offered when the screen closes, however it closes.
     private var heldUndo: (offer: UndoOffer, revert: () -> Void, onScreen: Bool)?
+    /// Visits and lists deleted while Undo is on offer: their deletes stay queued until it goes. Sent straight away, the
+    /// server would call off a visit's shared part and drop its photos, or a list's link and the people on it, and Undo
+    /// couldn't bring those back.
+    private var heldDeletes: Set<String> = []
+
+    /// Holds these back until Undo goes, and lets go of any held for the offer before it. Never for long: if the message
+    /// isn't there to take itself down, they go up anyway.
+    private func holdDeletes(_ targets: Set<String>) {
+        let had = !heldDeletes.isEmpty
+        heldDeletes = targets
+        if had { Task { await flush() } }
+        guard !targets.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if let self, self.heldDeletes == targets { self.holdDeletes([]) }
+        }
+    }
+
+    /// Leaving Chili with a delete held back: it goes up now, with the time iOS gives for finishing off, and its Undo
+    /// goes with it. Closed before it's sent, it's still in the queue and goes at the next opening.
+    func sendHeldDeletes() {
+        guard !heldDeletes.isEmpty else { return }
+        undoOffer = nil; undoRevert = nil
+        heldDeletes = []
+        // On a very slow connection iOS's time can run out first: ending it then is what keeps iOS from closing Chili.
+        // The delete is still queued and goes at the next opening.
+        var bg = UIBackgroundTaskIdentifier.invalid
+        let end = { @MainActor in
+            guard bg != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(bg)
+            bg = .invalid
+        }
+        bg = UIApplication.shared.beginBackgroundTask(withName: "deletes") { MainActor.assumeIsolated { end() } }
+        Task {
+            while syncing { try? await Task.sleep(for: .milliseconds(100)) }   // one already going takes it along
+            await flush()
+            end()
+        }
+    }
+
     private struct Snap { let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
 
     /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
@@ -662,7 +702,9 @@ final class Store: ObservableObject {
     @discardableResult
     func undoable<T>(_ text: String, held: Bool = false, _ change: () -> T) -> T {
         let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+        let deleting = queuedDeletes
         let out = change()
+        holdDeletes(queuedDeletes.subtracting(deleting))
         let after = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
         let revert: () -> Void = { [weak self] in self?.restore(snap, changedTo: after) }
         guard held else { undoRevert = revert; undoOffer = UndoOffer(text: text); return out }
@@ -691,6 +733,7 @@ final class Store: ObservableObject {
 
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
+        holdDeletes([])
         undoRevert = revert
         undoOffer = UndoOffer(text: text)
     }
@@ -699,13 +742,15 @@ final class Store: ObservableObject {
         guard let r = undoRevert else { return }
         undoRevert = nil
         undoOffer = nil
-        r()
+        r()   // takes the held deletes off the queue
+        holdDeletes([])
     }
 
     func dropUndo(_ offer: UndoOffer) {
         guard undoOffer == offer else { return }
         undoOffer = nil
         undoRevert = nil
+        holdDeletes([])
     }
 
     /// Puts back what the change touched, and syncs only what differs. Anything that arrived since (a visit or a list
@@ -1520,6 +1565,18 @@ final class Store: ObservableObject {
         Task { await flush() }
     }
 
+    /// Visits and lists whose delete is still queued.
+    private var queuedDeletes: Set<String> {
+        Set(pending.filter { switch $0 { case .deleteVisit, .deleteList: true; default: false } }.map(\.target))
+    }
+
+    /// What was changed on this phone since `before` was noted, even if it has gone up in the meantime. An answer the
+    /// server was asked for back then may be older than these, so this phone's copy stands.
+    private func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
+        before.waiting.union(generation.filter { before.count[$0.key, default: 0] != $0.value }.keys)
+    }
+    private var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
+
     /// A visit that isn't on the server yet (still queued, or refused): photo backup waits for it.
     func onItsWay(_ visitID: String) -> Bool {
         let t = "v:" + visitID
@@ -1532,7 +1589,7 @@ final class Store: ObservableObject {
         syncing = true
         let who = owner
         defer { syncing = false; save() }
-        while let op = pending.first {
+        while let op = pending.first(where: { !($0.isDelete && heldDeletes.contains($0.target)) }) {
             guard owner == who, API.token != nil else { return }
             let sentAt = generation[op.target, default: 0]
             let status: Int
@@ -1756,7 +1813,7 @@ final class Store: ObservableObject {
     func pullEverything(waitForPhotos: Bool = true) async {
         guard !demo, !loadBlocked, API.token != nil else { return }
         await flush()
-        let who = owner
+        let who = owner, asked = changeMark
         do {
             struct VR: Decodable { let visits: Lossy<VisitDTO.Out> }
             struct LR: Decodable { let lists: Lossy<ListDTO.Out> }
@@ -1765,8 +1822,9 @@ final class Store: ObservableObject {
             // Not there on an older server: this phone's order stands.
             let order: RankingsBody? = try? await API.call("GET", "/rankings")
             guard owner == who else { return }   // signed out or switched account while this was loading
-            // What's still on its way up, worked out now, after the wait: something logged during it is kept.
-            let waiting = Set(pending.map(\.target)).union(rejected)
+            // What's still on its way up, worked out now, after the wait, and what went up during it: on a slow
+            // connection the server's answer can be from before you logged, so something logged meanwhile is kept.
+            let waiting = Set(pending.map(\.target)).union(rejected).union(changed(since: asked))
 
             let photoIndex = Dictionary(visits.map { ($0.id, $0.photoFiles) }, uniquingKeysWith: { a, _ in a })
             // Kept on this phone only: who was tagged by id, and the split as you set it.
@@ -1815,7 +1873,7 @@ final class Store: ObservableObject {
         struct FR: Decodable { let friends: [Friend]; let incoming: [Friend]; let outgoing: [Friend]? }
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
-        let who = owner
+        let who = owner, asked = changeMark
         let fr: FR? = try? await API.call("GET", "/friends")
         let feed: Feed? = try? await API.call("GET", "/feed")
         let br: BR? = try? await API.call("GET", "/blocks")
@@ -1824,7 +1882,10 @@ final class Store: ObservableObject {
         friendsLoadFailed = fr == nil
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
+        // The same for someone blocked, removed or unblocked while this was loading.
+        let meanwhile = Set(changed(since: asked).filter { $0.hasPrefix("f:") }.map { String($0.dropFirst(2)) })
         let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))
+            .union(meanwhile.filter { id in !friends.contains { $0.id == id } })
         if let fr {
             friends = fr.friends.filter { !gone.contains($0.id) }
             incoming = fr.incoming.filter { !gone.contains($0.id) }
@@ -1836,7 +1897,8 @@ final class Store: ObservableObject {
         }
         if let br {
             let unblocking = Set(pending.compactMap { op -> String? in if case .unblock(let id) = op { return id } else { return nil } })
-            let blocking = blocked.filter { f in pending.contains(.block(f.id)) && !br.blocked.contains { $0.id == f.id } }
+                .union(meanwhile.filter { id in !blocked.contains { $0.id == id } })
+            let blocking = blocked.filter { f in (pending.contains(.block(f.id)) || meanwhile.contains(f.id)) && !br.blocked.contains { $0.id == f.id } }
             blocked = br.blocked.filter { !unblocking.contains($0.id) } + blocking
         }
         save()
@@ -1887,7 +1949,7 @@ final class Store: ObservableObject {
         // A save still being written belongs to the account going away: let it land, then remove the file.
         Self.writer.sync {}
         // An Undo still on offer belongs to that account too.
-        undoOffer = nil; undoRevert = nil; heldUndo = nil
+        undoOffer = nil; undoRevert = nil; heldUndo = nil; heldDeletes = []
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         Reactions.shared.reset()
         ClosedPlaces.shared.reset()

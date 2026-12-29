@@ -147,7 +147,7 @@ extension Store {
 }
 
 /// "27 in 2027". The year goes in as text, so it never reads "2,027".
-@MainActor private func goalName(_ goal: Int, _ year: Int) -> String { String(localized: "\(goal) in \(String(year))") }
+@MainActor private func goalName(_ goal: Int, _ year: Int) -> String { String(localized: "goal.year", defaultValue: "\(goal) in \(String(year))", comment: "27 in 2027: places to try in a year, not in a city.") }
 
 /// How far along, as a filling ember bar.
 private struct GoalBar: View {

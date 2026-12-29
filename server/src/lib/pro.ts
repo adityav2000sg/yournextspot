@@ -1,5 +1,5 @@
 import { prisma } from "../prisma.js";
-import type { ProTransaction } from "./appStore.js";
+import { PRO_LIFETIME, type ProTransaction } from "./appStore.js";
 
 /** Sets User.proUntil from their subscriptions: the latest end of any that wasn't refunded. */
 async function refreshPro(userId: string) {
@@ -29,13 +29,16 @@ export async function proNumbers() {
     where: { sandbox: false, revokedAt: null, expiresAt: { gt: new Date() } },
     select: { productId: true, trial: true, priceMilli: true, currency: true },
   });
-  const paying = live.filter((s) => !s.trial);
-  // Before Apple's share, per currency; a yearly plan counts as a twelfth.
+  const forGood = live.filter((s) => s.productId === PRO_LIFETIME);
+  const paying = live.filter((s) => !s.trial && s.productId !== PRO_LIFETIME);
+  // Before Apple's share, per currency; a yearly plan counts as a twelfth. Bought for good isn't monthly
+  // income, so it's counted on its own.
   const monthly: Record<string, number> = {};
   for (const s of paying) {
     if (s.priceMilli === null || !s.currency) continue;
     monthly[s.currency] = (monthly[s.currency] ?? 0) + s.priceMilli / 1000 / (s.productId.endsWith(".yearly") ? 12 : 1);
   }
   for (const c of Object.keys(monthly)) monthly[c] = Math.round(monthly[c] * 100) / 100;
-  return { trials: live.length - paying.length, paying: paying.length, yearly: paying.filter((s) => s.productId.endsWith(".yearly")).length, monthly };
+  const trials = live.filter((s) => s.trial && s.productId !== PRO_LIFETIME).length;
+  return { trials, lifetime: forGood.length, paying: paying.length, yearly: paying.filter((s) => s.productId.endsWith(".yearly")).length, monthly };
 }

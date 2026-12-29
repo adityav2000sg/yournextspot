@@ -121,6 +121,18 @@ final class SharedVisitUITests: XCTestCase {
                       || app.staticTexts["3"].firstMatch.exists, "Passport doesn't count 3")
     }
 
+    /// As 1.3.5 saved it: typed by first name and tagged, on one visit. The place's page names him once.
+    func testTypedAndTaggedIsNamedOnce() {
+        log(ana, Self.cafe, with: ["Ben", ben.name], tag: [ben])
+        open(as: ana, "-visits")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+        let came = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'With, '"))
+        find(came.firstMatch)
+        XCTAssertEqual(Set(came.allElementsBoundByIndex.map(\.label)), ["With, " + ben.name])
+        shot("named once on the place's page")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {
@@ -441,12 +453,16 @@ final class SharedVisitUITests: XCTestCase {
         safari.open(page)
         let pick = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Obsessed'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 20), "No verdicts on the page")
-        pick.tap()
+        // A Safari opened for the first time can swallow a tap while it settles, so each one is made until it has landed.
+        let see = safari.webViews.buttons["See what Ana said"].firstMatch
+        XCTAssertTrue(see.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !see.isEnabled { pick.tap(); sleep(2) }
+        XCTAssertTrue(see.isEnabled, "Picking a verdict didn't light the button up")
         // Picked isn't sent: that takes the button, which shows Ana's too.
         XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.count ?? 0, 0, "Sent before they said so")
-        let see = safari.webViews.buttons["See what Ana said"].firstMatch
         if !see.isHittable { safari.swipeUp() }
         see.tapWhenReady()
+        if !see.waitForNonExistence(timeout: 10), see.isEnabled { see.tap() }
         // The five to pick from are gone, so these words are hers.
         XCTAssertTrue(see.waitForNonExistence(timeout: 10), "The page didn't take it")
         XCTAssertTrue(safari.webViews.staticTexts["Never again"].firstMatch.waitForExistence(timeout: 5), "Ana's rating never came")

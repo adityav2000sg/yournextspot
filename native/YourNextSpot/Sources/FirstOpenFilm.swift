@@ -227,11 +227,23 @@ struct FirstOpenFilm: View {
     private static let lobby: Color = Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
     /// Where the mark sits, down the screen.
     var markY: CGFloat = 0.33
+    /// The top of the words, down the screen, once laid out. The mark always ends clear of it, whatever joins the words:
+    /// an invite, the paste row, large text or a longer language.
+    var wordsTop: CGFloat? = nil
+
+    /// Where `markY` puts it, moved up and then made smaller only as far as the words need.
+    static func markBox(in size: CGSize, markY: CGFloat, wordsTop: CGFloat?) -> CGRect {
+        let ceiling = size.height * 0.09, floor = (wordsTop ?? size.height) - 32
+        let side = max(0, min(size.width * 0.46, size.height * 0.27, 300, floor - ceiling))
+        let y = max(ceiling, min(size.height * markY - side / 2, floor - side))
+        // Too little room left for it to read as the logo: better none than a scrap.
+        guard side >= 72 else { return CGRect(x: size.width / 2, y: y, width: 0, height: 0) }
+        return CGRect(x: (size.width - side) / 2, y: y, width: side, height: side)
+    }
 
     var body: some View {
         GeometryReader { g in
-            let side = min(g.size.width * 0.46, g.size.height * 0.27, 300)
-            let box = CGRect(x: (g.size.width - side) / 2, y: g.size.height * markY - side / 2, width: side, height: side)
+            let box = Self.markBox(in: g.size, markY: markY, wordsTop: wordsTop), side = box.width
             TimelineView(.animation(paused: done)) { tl in
                 let t = still ? FilmBeat.end + max(0, tl.date.timeIntervalSince(started)) : max(0, tl.date.timeIntervalSince(started))
                 let landed = min(1, max(0, (t - FilmBeat.land + 0.08) / 0.16))
@@ -242,7 +254,7 @@ struct FirstOpenFilm: View {
                     // The mark's own ground: one flat colour, the app's night, reached as the flash dies away.
                     Ember.char.opacity(still ? 1 : settled)
                     // The flash as it lands. It goes out completely: behind the mark there's no glow.
-                    RadialGradient(colors: [Ember.glow.opacity(0.55), Ember.emberLo.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: side * 1.7)
+                    RadialGradient(colors: [Ember.glow.opacity(0.55), Ember.emberLo.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: max(1, side * 1.7))
                         .frame(width: side * 3.4, height: side * 3.4)
                         .position(x: box.midX, y: box.midY)
                         .opacity(still ? 0 : landed * (1 - settled))

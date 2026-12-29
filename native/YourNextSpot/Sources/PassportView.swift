@@ -54,7 +54,7 @@ struct PassportView: View {
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
-                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -28)
+                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -28)   // design-ok: pulled up into the hero
                     } else {
                         topBar.padding(.top, topInset + 8)
                     }

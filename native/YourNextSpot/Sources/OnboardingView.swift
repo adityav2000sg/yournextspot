@@ -103,7 +103,7 @@ struct OnboardingView: View {
     // MARK: Chrome
 
     private var topBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             IconCircle(icon: "chevron.left", label: String(localized: "Back"), size: 40) { back() }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
@@ -118,7 +118,7 @@ struct OnboardingView: View {
             Color.clear.frame(width: 40, height: 40)
         }
         .padding(.horizontal, Theme.margin)
-        .padding(.top, 6)
+        .padding(.top, 8)
         .animation(.easeInOut(duration: 0.4), value: step)
     }
 
@@ -310,7 +310,7 @@ private struct HookStep: View {
                         InviterFace(name: inviter, size: 44)
                         Text(inviter.map { String(localized: "\($0) saved you a seat") } ?? String(localized: "A friend saved you a seat")).font(.system(.headline)).foregroundStyle(Ember.ink)
                     }
-                    .padding(.leading, 6).padding(.trailing, 18).frame(minHeight: 56)
+                    .padding(.leading, 8).padding(.trailing, 20).frame(minHeight: 56)
                     .glass(Capsule())
                     .transition(.opacity)
                     .task(id: invite) {
@@ -320,7 +320,7 @@ private struct HookStep: View {
                     .opacity(way ? 1 : 0)
                 }
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: -6) {
+                    VStack(alignment: .leading, spacing: -4) {
                         Text("Never forget").foregroundStyle(Ember.ink)
                         Text("a good spot.").foregroundStyle(Ember.ember)
                     }
@@ -333,14 +333,14 @@ private struct HookStep: View {
                 }
                 .opacity(words ? 1 : 0)
                 .offset(y: words || reduce ? 0 : 14)
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     EmberButton(title: startTitle, height: 58) {
                         UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
                         start()
                     }
                     if invite == nil && mayPaste {
                         // A link copied from Messages before the install: one tap to bring it in.
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                         Text("Got an invite link?").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         PasteButton(payloadType: String.self) { strings in
                             guard let found = strings.lazy.compactMap({ InviteAsk(text: $0) }).first else { return }
@@ -361,7 +361,7 @@ private struct HookStep: View {
                     }
                     TextLink(title: String(localized: "I already have an account")) { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .padding(.top, 6)
+                .padding(.top, 8)
                 .opacity(way ? 1 : 0)
                 .offset(y: way || reduce ? 0 : 26)
             }
@@ -445,7 +445,7 @@ private struct NameStep: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 20) {
                 if !tight {
                     Text("Name three places you love.").typo(.large).foregroundStyle(Ember.ink)
                         .lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
@@ -454,17 +454,17 @@ private struct NameStep: View {
                         .transition(.opacity)
                     if places.isEmpty {
                         Text("One is enough to start.").font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 4).padding(.top, -10).transition(.opacity)
+                            .padding(.horizontal, 4).padding(.top, -12).transition(.opacity)
                     }
                 }
                 slots
                 if !full { field.transition(.opacity) }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 18).padding(.bottom, 14)
+            .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 16)
             if full {
                 // All three, on one map: what you've just made.
                 NamedMap(places: places)
-                    .padding(.horizontal, Theme.margin).padding(.bottom, 14)
+                    .padding(.horizontal, Theme.margin).padding(.bottom, 16)
                     .transition(.opacity)
             } else {
                 ScrollView {
@@ -533,16 +533,16 @@ private struct NameStep: View {
             shape.fill(Ember.ink.opacity(0.045)).overlay(shape.strokeBorder(Ember.line, lineWidth: 1))
             if let p {
                 Button { toggle(p) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top) {
                             ExperienceIcon(experience: p.experience, color: .white).frame(width: 15, height: 15)
                             Spacer(minLength: 0)
                             Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.75))
                         }
-                        Spacer(minLength: 2)
+                        Spacer(minLength: 4)
                         FullName(p.name).foregroundStyle(.white)
                     }
-                    .padding(11)
+                    .padding(12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .background { EmberFill(shape: shape, glow: false) }
                     .contentShape(shape)
@@ -567,7 +567,7 @@ private struct NameStep: View {
     // MARK: Searching
 
     private var field: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ember.ink2).accessibilityHidden(true)
             TextField("Search any restaurant, café or bar", text: $search.query)
                 .font(Typo.body).focused($typing).submitLabel(.search).autocorrectionDisabled()
@@ -578,7 +578,7 @@ private struct NameStep: View {
                     .accessibilityLabel("Clear")
             }
         }
-        .padding(.horizontal, 18).frame(minHeight: 52)
+        .padding(.horizontal, 20).frame(minHeight: 52)
         .glass(Capsule())
         .contentShape(Capsule())
         .onTapGesture { typing = true }
@@ -603,7 +603,7 @@ private struct NameStep: View {
         }
         VStack(spacing: 0) {
             ForEach(Array(found.enumerated()), id: \.offset) { i, p in
-                if i > 0 { Hairline().padding(.leading, 64) }
+                if i > 0 { Hairline().padding(.leading, 60) }   // design-ok: starts where the words do
                 let on = places.contains { Self.same($0, p) }
                 Button { withAnimation { toggle(p) } } label: { row(p, on: on) }
                     .buttonStyle(.row)
@@ -614,17 +614,17 @@ private struct NameStep: View {
     }
 
     private func row(_ p: Place, on: Bool) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             ExperienceIcon(experience: p.experience, color: Ember.ink).frame(width: 18, height: 18)
                 .frame(width: 36, height: 36).background(p.experience.color.opacity(0.14), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 FullName(p.name).foregroundStyle(Ember.ink)
                 Text(whereabouts(p)).font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").font(.title3).foregroundStyle(on ? Ember.ember : Ember.ink3).accessibilityHidden(true)
         }
-        .padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 58)
+        .padding(.horizontal, 8).padding(.vertical, 8).frame(minHeight: 58)
     }
 
     // MARK: Tapping them
@@ -634,7 +634,7 @@ private struct NameStep: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(starter.city.isEmpty ? String(localized: "Or tap ones you love") : String(localized: "Or tap ones you love in \(starter.city)"))
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.horizontal, 4)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: type.isAccessibilitySize ? 1 : Pad.isPad ? 3 : 2), spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: type.isAccessibilitySize ? 1 : Pad.isPad ? 3 : 2), spacing: 12) {
                     ForEach(starter.tiles.prefix(12)) { t in
                         StarterTile(place: t.place, on: places.contains { Self.same($0, t.place) }) { withAnimation { toggle(t.place) } }
                             .accessibilityIdentifier("tile")
@@ -701,25 +701,25 @@ private struct RateStep: View {
                     .overlay(alignment: .topTrailing) {
                         if pool.count > 1 {
                             Text("\(i + 1) of \(pool.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Ember.ink)
-                                .padding(.horizontal, 14).frame(minHeight: 34).glass(Capsule(), shadow: false).padding(12).sameInBothModes()
+                                .padding(.horizontal, 16).frame(minHeight: 34).glass(Capsule(), shadow: false).padding(12).sameInBothModes()
                         }
                     }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     FullName(p.name, step: .title).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text([loc(p.experience.single), p.areaName ?? p.area, p.city].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 14)
+                .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 16)
                 RatingSlider(rating: Binding(get: { ratings[p.id] ?? .goBack }, set: { ratings[p.id] = $0 }),
                              onTouch: { moving?.cancel() }, onSettle: { settled(p) })
                 if voiceOver {
                     PrimaryButton(title: String(localized: "Next")) { settled(p) }.padding(.top, 12)
                 } else {
-                    Text("Slide it, then let go.").font(.subheadline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity).padding(.top, 14)
+                    Text("Slide it, then let go.").font(.subheadline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity).padding(.top, 16)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 14).padding(.bottom, 14)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 16)
             .dynamicTypeSize(...(UIScreen.main.bounds.height < 700 ? DynamicTypeSize.xxxLarge : .accessibility2))
             .id(p.id)
             .transition(.opacity)
@@ -769,7 +769,7 @@ private struct RevealStep: View {
         GeometryReader { g in
             let w = min(g.size.width - 2 * Theme.margin - 8, 400, g.size.height * 0.52)
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 24) {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Your type so far").kicker()
@@ -796,7 +796,7 @@ private struct RevealStep: View {
                     .accessibilityIdentifier("seeMap")
                     .accessibilityHidden(!rest)
                     .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 12)
-                    .overlay { Theme.ground.padding(.horizontal, -8).padding(.vertical, -36).opacity(rest ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true) }
+                    .overlay { Theme.ground.padding(.horizontal, -8).padding(.vertical, -36).opacity(rest ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true) }   // design-ok: a cover over the button and its shadow
             }
             .overlayPreferenceValue(CardFrame.self) { anchor in
                 GeometryReader { all in
@@ -826,7 +826,7 @@ private struct RevealStep: View {
                 ZStack {
                     // The dark lies over the art, the lettering and the edge alike, so they all come up together.
                     shape.fill(.black.opacity(0.84 * (1 - light)))
-                    shape.fill(RadialGradient(colors: [Ember.c(0xFFF1E2).opacity(0.95), Ember.emberHi.opacity(0.75), Ember.ember.opacity(0.3)],
+                    shape.fill(RadialGradient(colors: [Ember.c(0xFFF1E2).opacity(0.95), Ember.emberHi.opacity(0.75), Ember.ember.opacity(0.3)],   // design-ok: light on the Chili card
                                               center: .center, startRadius: 0, endRadius: 200))
                         .blendMode(.plusLighter).opacity(heat)
                 }
@@ -921,13 +921,13 @@ private struct SaveStep: View {
                         .ignoresSafeArea().allowsHitTesting(false)
                         .opacity(leaving ? 0 : 1)
                 }
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     Text(count > 0 ? "Keep your \(count) spots." : "Keep your spots.")
                         .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text("Backed up, private to you, back on any phone you pick up next, and ready to swap with friends.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         if settling {
                             ProgressView().frame(maxWidth: .infinity, minHeight: 58)
                         } else if signedIn {
@@ -938,7 +938,7 @@ private struct SaveStep: View {
                                 .accessibilityIdentifier("later")
                         }
                     }
-                    .padding(.top, 6)
+                    .padding(.top, 8)
                 }
                 .padding(.horizontal, Theme.margin + 4).padding(.bottom, 8)
                 .readableColumn()
@@ -1015,7 +1015,7 @@ struct NudgeAsk: View {
             if undecided && !dismissed && !AppConfig.demo {
                 HStack(spacing: 12) {
                     Image(systemName: "bell").scaledFont(17, .semibold, cap: 1.35)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text("Want a nudge next time you're out?").font(Typo.headline)
                         Text("One check-in after you've been somewhere. Never more.").font(.footnote).opacity(0.7)
                     }
@@ -1028,7 +1028,7 @@ struct NudgeAsk: View {
                         }
                     } label: {
                         Text("Yes").font(Typo.secondary.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 14).frame(height: 34)
+                            .padding(.horizontal, 16).frame(height: 34)
                             .emberFill(Capsule(), glow: false)
                     }
                     .buttonStyle(.pressable)
@@ -1038,7 +1038,7 @@ struct NudgeAsk: View {
                     .accessibilityLabel("No thanks")
                 }
                 .foregroundStyle(Ember.ink)
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .padding(.horizontal, 16).padding(.vertical, 12)
                 .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .transition(.opacity)
             }

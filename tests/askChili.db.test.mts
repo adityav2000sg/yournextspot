@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cleanFilters, costOf, reserve, settle, spentThisMonth, understand, worstCost, type AskFilters } from "../server/src/lib/askChili.ts";
 import { prisma } from "../server/src/prisma.ts";
-import { grade } from "./ask/grade.ts";
-import { CASES } from "./ask/questions.ts";
+import { grade } from "../server/src/askCheck/grade.ts";
+import { CASES } from "../server/src/askCheck/questions.ts";
 
 const base: AskFilters = { intent: "places", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
 
@@ -56,3 +56,17 @@ test("a normal question costs far less than is set aside, and no key means no an
   if (!process.env.ASK_AI_KEY) assert.equal(await understand("ramen", "2026-12-29"), null);
 });
 test.after(() => prisma.$disconnect());
+
+test("the check on our own questions runs once per version and stays inside the monthly limit", { skip: !process.env.DATABASE_URL }, async () => {
+  const { askCheck, runAskCheck } = await import("../server/src/askCheck/index.ts");
+  let calls = 0;
+  const pretend = { messages: { create: async () => { calls++; return { stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 100 }, content: [{ type: "text", text: JSON.stringify(base) }] }; } } } as never;
+  await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
+  const before = await spentThisMonth();
+  await Promise.all([runAskCheck(pretend), runAskCheck(pretend)]);
+  assert.equal(calls, 200);
+  assert.equal(askCheck().asked, 200);
+  assert.ok(askCheck().understood < 200 && askCheck().misses.length === 200 - askCheck().understood);
+  assert.equal((await spentThisMonth()) - before, 200 * 150);
+  await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
+});

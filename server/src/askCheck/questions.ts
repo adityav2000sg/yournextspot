@@ -3,7 +3,7 @@
  * Each line: question, intent, the fields that must match (anything left out isn't checked), and the question before.
  * Lists match when every item is there, and [] means it must be empty. A "|" means either is fine.
  */
-import type { AskFilters } from "../../server/src/lib/askChili.ts";
+import type { AskFilters } from "../lib/askChili.js";
 export const TODAY = "2026-12-29";
 export type Want = { [K in keyof Omit<AskFilters, "intent">]?: AskFilters[K] extends string ? string : AskFilters[K] };
 export type Case = [question: string, intent: string, want?: Want, previous?: Partial<AskFilters>];

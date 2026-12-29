@@ -353,7 +353,7 @@ struct RootView: View {
                 if onboarded && !onboarding { shareIn.check() }
                 #endif
             }
-            if p == .background { store.saveNow() }
+            if p == .background { store.sendHeldDeletes(); store.saveNow() }
             if p == .background && onboarded {
                 Retention.schedule(spots: store.spotCount)
                 CheckIn.schedule(visits: store.visits, spots: store.spotCount)

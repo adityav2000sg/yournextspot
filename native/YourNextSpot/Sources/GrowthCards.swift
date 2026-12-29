@@ -93,7 +93,7 @@ enum InviteReward {
 
     /// "Priya", "Priya and Arjun", "Priya, Arjun and Mei".
     static func names(_ friends: [Friend]) -> String {
-        let n = friends.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let n = friends.map { FirstName.of($0.name) }
         guard n.count > 1 else { return n.first ?? "" }
         return String(localized: "\(n.dropLast().joined(separator: ", ")) and \(n.last!)")
     }

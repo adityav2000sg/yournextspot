@@ -77,7 +77,7 @@ struct WaitingItem: Identifiable {
         switch kind {
         case .rate(let p, _, _, _): p.name
         case .invite(let o): o.place.name
-        case .friend(let f): f.name.split(separator: " ").first.map(String.init) ?? f.name
+        case .friend(let f): FirstName.of(f.name)
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): t.city
         }

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import os
 
 // MARK: - Three experiences
 
@@ -274,6 +275,42 @@ extension Store {
     }
 }
 
+/// What a friend is called: "Ana". Two people you know with that first name are "Ana W" and "Ana L", or by their whole
+/// names when that's the same too: with no photos, two faces both called Ana were impossible to tell apart.
+/// To show only. A visit keeps whole names, and matching goes by those.
+enum FirstName {
+    private struct Known { var friends: [String: String] = [:], met: [String: String] = [:] }   // id to name
+    private static let known = OSAllocatedUnfairLock(initialState: Known())
+
+    static func know(_ friends: [Friend]) {
+        known.withLock { k in
+            k.friends = Dictionary(friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            if friends.isEmpty { k.met = [:] }   // signed out: nobody from the last account
+        }
+    }
+    /// People on a visit with you who aren't your friends.
+    static func meet(_ people: [Friend]) {
+        known.withLock { k in for p in people { k.met[p.id] = p.name } }
+    }
+
+    static func of(_ name: String) -> String {
+        let all = known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }
+        return of(name, among: all)
+    }
+    static func of(_ name: String, among all: Set<String>) -> String {
+        let words = name.split(separator: " ")
+        guard let first = words.first.map(String.init) else { return name }
+        guard words.count > 1, let initial = words.last?.first, initial.isLetter else { return first }
+        func same(_ a: String, _ b: String) -> Bool { a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        let others = all.map { $0.split(separator: " ").map(String.init) }
+            .filter { $0.first.map { same($0, first) } == true && !same($0.joined(separator: " "), words.joined(separator: " ")) }
+        if others.isEmpty { return first }
+        // The other one goes by a first name alone: this one still says which.
+        let taken = others.contains { $0.count > 1 && $0.last?.first.map { same(String($0), String(initial)) } == true }
+        return taken ? name : "\(first) \(initial.uppercased())"
+    }
+}
+
 struct Friend: Identifiable, Hashable, Codable {
     let id: String
     let name: String
@@ -364,7 +401,7 @@ struct SpotList: Identifiable, Codable, Hashable {
     }
     /// "With Priya", "With Priya and Sam", "With Priya and 2 others". Nil for a list only you edit.
     func withLine(except me: String?) -> String? {
-        let names = people(except: me).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let names = people(except: me).map { FirstName.of($0.name) }
         switch names.count {
         case 0: return nil
         case 1: return String(localized: "With \(names[0])")
@@ -552,7 +589,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)) } }
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)); FirstName.know(friends) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -1425,7 +1462,7 @@ final class Store: ObservableObject {
             }
             InviteWaiting.clear(code: code)
             await self.pullFriends()
-            let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
+            let name = FirstName.of(r.friend.name)
             if r.status == "requested" { Push.askForFriends() }
             self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
                                                   : String(localized: "You and \(name) are now friends.")

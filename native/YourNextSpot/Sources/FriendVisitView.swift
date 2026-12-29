@@ -79,7 +79,7 @@ struct FriendVisitView: View {
     private var together: Bool { outingId != nil }
     private var myId: String? { Session.shared.user?.id }
 
-    private var name: String { visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name }
+    private var name: String { FirstName.of(visit.friend.name) }
     private var media: [MediaItem] {
         // Together: everyone's photos from the table (theirs and yours), when the server has them for you.
         if together, let all = outing?.media, !all.isEmpty {

@@ -734,7 +734,7 @@ final class SharedVisitUITests: XCTestCase {
                 // Scrolled too far, its middle is under the title bar, which would take the tap. A short drag, not a swipe:
                 // a swipe can send it off the bottom.
                 if e.frame.midY < 130 {
-                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4))
+                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.4))
                     from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: .slow, thenHoldForDuration: 0.2)
                     sleep(1)
                 }

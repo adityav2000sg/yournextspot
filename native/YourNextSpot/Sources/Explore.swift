@@ -459,31 +459,51 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     private var guideCity: City { City(id: cityKey, name: cityName, flag: "", lat: center.latitude, lng: center.longitude, span: 0.1) }
 
+    private var asked: [String: (at: Date, items: [MKMapItem])] = [:]
+    /// What Apple found, whether it answered at all ("nothing here" is an answer), and whether it turned us away for asking too often.
+    private nonisolated static func ask(_ search: MKLocalSearch) async -> (items: [MKMapItem], failed: Bool, away: Bool) {
+        do { return (try await search.start().mapItems, false, false) } catch {
+            let code = (error as? MKError)?.code
+            return ([], code != .placemarkNotFound, code == .loadingThrottled)
+        }
+    }
+
     /// Apple Maps: points of interest of the kind in the area, and a few searches that find the places people seek out.
     private func apple(kind k: Experience, text t: String?, center c: CLLocationCoordinate2D, radius r: Double) async -> [MKMapItem] {
         let region = MKCoordinateRegion(center: c, latitudinalMeters: r * 2, longitudinalMeters: r * 2)
         let cats = categories(k), style = t == nil ? cuisine : nil
         let qs = t.map { [$0] } ?? style.map { ["\($0) restaurant", "best \($0) restaurant"] } ?? queries(k)
-        var items: [MKMapItem] = []
-        await withTaskGroup(of: [MKMapItem].self) { g in
-            if t == nil, style == nil {
-                g.addTask {
-                    let req = MKLocalPointsOfInterestRequest(center: c, radius: min(r, 8000))
-                    req.pointOfInterestFilter = MKPointOfInterestFilter(including: k == .bar ? cats : cats + [.foodMarket])
-                    return (try? await MKLocalSearch(request: req).start().mapItems) ?? []
+        // Apple counts every ask: back to a kind just seen gets the same answer.
+        let key = String(format: "%.4f,%.4f,%.0f|", c.latitude, c.longitude, r) + "\(k)|\(t ?? "")|\(style ?? "")"
+        var items: [MKMapItem] = [], busy = false, whole = true
+        if let a = asked[key], a.at.timeIntervalSinceNow > -600 { items = a.items }
+        // Apple turns a phone away when it asks too often, as when somebody goes back and forth between kinds. That isn't
+        // "nothing here": with nothing at all to show, wait a little and ask again.
+        for wait in [0.0, 3, 8] where items.isEmpty && (wait == 0 || busy) {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled else { return [] }
+            busy = false; whole = true
+            await withTaskGroup(of: (items: [MKMapItem], failed: Bool, away: Bool).self) { g in
+                if t == nil, style == nil {
+                    g.addTask {
+                        let req = MKLocalPointsOfInterestRequest(center: c, radius: min(r, 8000))
+                        req.pointOfInterestFilter = MKPointOfInterestFilter(including: k == .bar ? cats : cats + [.foodMarket])
+                        return await Self.ask(MKLocalSearch(request: req))
+                    }
                 }
-            }
-            for q in qs {
-                g.addTask {
-                    let req = MKLocalSearch.Request()
-                    req.naturalLanguageQuery = q
-                    req.resultTypes = .pointOfInterest
-                    req.region = region
-                    return (try? await MKLocalSearch(request: req).start().mapItems) ?? []
+                for q in qs {
+                    g.addTask {
+                        let req = MKLocalSearch.Request()
+                        req.naturalLanguageQuery = q
+                        req.resultTypes = .pointOfInterest
+                        req.region = region
+                        return await Self.ask(MKLocalSearch(request: req))
+                    }
                 }
+                for await a in g { items += a.items; busy = busy || a.away; whole = whole && !a.failed }
             }
-            for await batch in g { items += batch }
         }
+        if whole, !Task.isCancelled, !items.isEmpty, (asked[key].map { $0.at.timeIntervalSinceNow <= -600 } ?? true) { asked[key] = (.now, items) }
         let origin = CLLocation(latitude: c.latitude, longitude: c.longitude)
         var seen = Set<String>()
         return items.filter { i in

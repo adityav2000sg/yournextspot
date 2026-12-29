@@ -157,7 +157,10 @@ final class ProPicksUITests: XCTestCase {
         app.buttons["Recommend"].tap()
         let next = app.buttons["Another pick"]
         func settled(_ what: String) {
-            XCTAssertTrue(next.waitForExistence(timeout: 40), "No top pick after \(what)")
+            if !next.waitForExistence(timeout: 40) {
+                let words = app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: " | ")
+                return XCTFail("No top pick after \(what). On screen: \(words)")
+            }
             sleep(4)
             XCTAssertFalse(app.buttons["morePicks"].exists, "Locked after \(what)")
         }

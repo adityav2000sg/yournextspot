@@ -72,10 +72,11 @@ final class ProRoundUITests: XCTestCase {
     /// Started: two alerts, on the right days, saying what's next. Cancelled: the same two, saying when Pro ends. Refunded: none.
     @MainActor func testFreeWeekAlerts() async throws {
         home("-picks", "3", "-proAlerts")
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        let ios = XCUIApplication(bundleIdentifier: "com.apple.springboard"), allow = ios.buttons["Allow"]
         // iOS's question can take a while on a slow Mac. Answered on an earlier try, it doesn't come at all.
         let end = Date.now + 90
         while Date.now < end, !line.exists || line.label == "asking" { if allow.exists { allow.tap() }; sleep(1) }
+        if line.label == "asking" { return XCTFail("iOS never got its answer. On screen: \(ios.alerts.buttons.allElementsBoundByIndex.map(\.label))") }
         XCTAssertTrue(alerts("Alerts before there's a free week") { $0 == "none" }.isEmpty)
 
         app.buttons["Surprise"].tap()

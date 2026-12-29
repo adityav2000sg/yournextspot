@@ -144,6 +144,7 @@ struct WhoWasThereSheet: View {
                             }
                         }
                         .padding(.vertical, 4)
+                        .listRowBackground(Theme.card)
                     }
                 }
                 if let typed {
@@ -153,6 +154,7 @@ struct WhoWasThereSheet: View {
                         Button { add(name); query = "" } label: {
                             Label("Add \(name)", systemImage: "plus.circle.fill").foregroundStyle(Ember.link)
                         }
+                        .listRowBackground(Theme.card)
                     }
                 }
                 section(String(localized: "Chili friends"), friends, faces: true)
@@ -190,6 +192,7 @@ struct WhoWasThereSheet: View {
                         } label: {
                             Label("Search your contacts here", systemImage: "magnifyingglass").foregroundStyle(Ember.link)
                         }
+                        .listRowBackground(Theme.card)
                     } footer: { Text("Names stay on your phone. The visit keeps the first name, and an initial if it needs one.") }
                 } else {
                     Section {
@@ -200,6 +203,7 @@ struct WhoWasThereSheet: View {
                         } } label: {
                             Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus").foregroundStyle(Ember.link)
                         }
+                        .listRowBackground(Theme.card)
                     }
                 }
             }

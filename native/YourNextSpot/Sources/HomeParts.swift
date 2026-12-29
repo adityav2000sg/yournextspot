@@ -893,7 +893,7 @@ struct BestOfCard: View {
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                                    Text(caption(p)).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                                    Text(caption(p)).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 0)
                             }

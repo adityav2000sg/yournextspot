@@ -270,7 +270,7 @@ struct CountPin: View {
     }
 }
 
-/// Pins that would overlap by more than a third, gathered into one.
+/// Pins that would overlap by more than a third, gathered into one. A count never covers any part of another pin.
 struct PinBunch: Identifiable {
     let places: [Place]
     let id: String
@@ -312,7 +312,7 @@ struct PinBunch: Identifiable {
             let m = MKMapPoint(e.0.coordinate), k = scale > 0 ? scale : 1
             return Group(x: m.x / k, y: m.y / k, width: e.1, at: [i])
         }
-        let reach = max(count, widths.max() ?? 0) * 2 / 3
+        let reach = max(count, widths.max() ?? 0)
         var merged = scale > 0
         while merged {
             merged = false
@@ -324,7 +324,7 @@ struct PinBunch: Identifiable {
                 var into: Int?
                 search: for dx in -1...1 {
                     for dy in -1...1 {
-                        for j in cells[Cell(x: cx + dx, y: cy + dy)] ?? [] where hypot(out[j].x - g.x, out[j].y - g.y) < (out[j].width + g.width) / 3 {
+                        for j in cells[Cell(x: cx + dx, y: cy + dy)] ?? [] where hypot(out[j].x - g.x, out[j].y - g.y) < (out[j].width + g.width) / (out[j].at.count + g.at.count > 2 ? 2 : 3) {
                             into = j
                             break search
                         }

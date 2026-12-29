@@ -60,11 +60,24 @@ enum PersonColour {
     /// 1 to 4: chili, honey, green, brown.
     private static func own(_ id: String) -> Int { 1 + Int(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 4) }
 
-    static func settle(_ friends: [String]) {
-        var next = kept.filter { friends.contains($0.key) }
-        for id in friends where next[id] == nil {
-            let used = Dictionary(grouping: next.values, by: { $0 }).mapValues(\.count)
-            next[id] = (0..<4).map { 1 + (own(id) - 1 + $0) % 4 }.min { (used[$0] ?? 0) < (used[$1] ?? 0) }
+    static func settle(_ friends: [Friend]) {
+        let had = kept.filter { k in friends.contains { $0.id == k.key } }
+        var next: [String: Int] = [:], letters: [String: [Int: Int]] = [:]
+        // Those with a colour keep it, unless somebody before them has the same letter on it: two friends called Ana both
+        // had a red A. They move to one that letter hasn't got.
+        for f in friends.sorted(by: { (had[$0.id] == nil ? 1 : 0, $0.id) < (had[$1.id] == nil ? 1 : 0, $1.id) }) {
+            let letter = f.name.prefix(1).lowercased()
+            var disc = had[f.id]
+            if disc == nil || letters[letter]?[disc!] != nil {
+                let used = Dictionary(grouping: Array(next.values) + friends.compactMap { next[$0.id] == nil && $0.id != f.id ? had[$0.id] : nil }, by: { $0 }).mapValues(\.count)
+                let same = letters[letter] ?? [:]
+                let turns = (0..<4).map { 1 + (own(f.id) - 1 + $0) % 4 }
+                let fresh = turns.min { (same[$0] ?? 0, used[$0] ?? 0) < (same[$1] ?? 0, used[$1] ?? 0) }!
+                // All four taken by that letter: whoever had a colour keeps it.
+                disc = disc != nil && (same[fresh] ?? 0) > 0 ? disc : fresh
+            }
+            next[f.id] = disc
+            letters[letter, default: [:]][disc!, default: 0] += 1
         }
         guard next != kept else { return }
         kept = next

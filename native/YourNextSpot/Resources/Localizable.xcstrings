@@ -73722,7 +73722,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuwaj dookoła"
+            "value": "Runda przesuwania"
           }
         }
       }
@@ -75037,6 +75037,1050 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie udało się. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open Showdown first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay ninguna partida con ese código. Puede que haya terminado o que el código esté mal. Si es de alguien que conoces, pídele que abra Showdown primero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há jogo com esse código agora. Talvez já tenha terminado, ou o código esteja errado. Se for de alguém que você conhece, peça para abrir o Showdown primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhum jogo com esse código agora. Pode já ter terminado, ou o código está errado. Se for de alguém que conheces, pede-lhe que abra o Showdown primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pod tym kodem nie ma teraz żadnej gry. Mogła się skończyć albo kod jest błędny. Jeśli to kod kogoś znajomego, poproś o otwarcie Showdown."
+          }
+        }
+      }
+    },
+    "This game is full.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta partida está completa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo está cheio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo está cheio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tej grze nie ma już miejsc."
+          }
+        }
+      }
+    },
+    "This round already started. Ask them to start another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ronda ya ha empezado. Pide que empiecen otra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rodada já começou. Peça para começarem outra."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ronda já começou. Pede que comecem outra."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta runda już trwa. Poproś o rozpoczęcie następnej."
+          }
+        }
+      }
+    },
+    "Need at least two spots to play. Add some from your hit list or pick a vibe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacen falta al menos dos sitios para jugar. Añade alguno de tu lista de antojos o elige un ambiente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São precisos pelo menos dois lugares para jogar. Adicione alguns da sua lista de desejos ou escolha um clima."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São precisos pelo menos dois sítios para jogar. Junta alguns da tua lista de desejos ou escolhe um ambiente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do gry potrzeba co najmniej dwóch miejsc. Dodaj coś z listy życzeń albo wybierz klimat."
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in a minute.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Prueba otra vez en un minuto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Tente de novo em um minuto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Tenta de novo daqui a um minuto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Spróbuj ponownie za minutę."
+          }
+        }
+      }
+    },
+    "Easy there. Try again in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con calma. Prueba otra vez en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calma aí. Tente de novo em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calma. Tenta de novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spokojnie. Spróbuj ponownie za kilka minut."
+          }
+        }
+      }
+    },
+    "That's a lot of invites. Try again in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchas invitaciones. Prueba otra vez en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitos convites. Tente de novo em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitos convites. Tenta de novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo zaproszeń. Spróbuj ponownie za kilka minut."
+          }
+        }
+      }
+    },
+    "%@ had %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pidió %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pediu %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pediu %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "That code isn't right. Check the email and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código no es correcto. Mira el correo y prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não está certo. Confira o e-mail e tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não está certo. Vê o email e tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten kod się nie zgadza. Sprawdź e-mail i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That code has expired. Ask for a new one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código ha caducado. Pide uno nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código expirou. Peça um novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código expirou. Pede um novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten kod wygasł. Poproś o nowy."
+          }
+        }
+      }
+    },
+    "Enter the 6-digit code from the email.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el código de 6 dígitos del correo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite o código de 6 dígitos do e-mail."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escreve o código de 6 dígitos do email."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz 6-cyfrowy kod z e-maila."
+          }
+        }
+      }
+    },
+    "Enter a valid email.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un correo válido."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite um e-mail válido."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escreve um email válido."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz poprawny adres e-mail."
+          }
+        }
+      }
+    },
+    "Too many tries. Ask for a new code in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Pide un código nuevo en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Peça um novo código em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Pede um código novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Poproś o nowy kod za kilka minut."
+          }
+        }
+      }
+    },
+    "Too many codes asked for. Try again in an hour.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados códigos pedidos. Prueba otra vez en una hora."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Códigos demais pedidos. Tente de novo em uma hora."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados códigos pedidos. Tenta de novo daqui a uma hora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo próśb o kod. Spróbuj ponownie za godzinę."
+          }
+        }
+      }
+    },
+    "We couldn't send the email. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos enviar el correo. Prueba otra vez en un momento."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para enviar o e-mail. Tente de novo daqui a pouco."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos enviar o email. Tenta de novo daqui a pouco."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wysłać e-maila. Spróbuj ponownie za chwilę."
+          }
+        }
+      }
+    },
+    "Apple sign-in could not be verified. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comprobar tu sesión de Apple. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar o login da Apple. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar o início de sessão da Apple. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić logowania przez Apple. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Google sign-in could not be verified. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comprobar tu sesión de Google. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar o login do Google. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar o início de sessão da Google. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić logowania przez Google. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That sign-in couldn't be verified. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comprobar esa sesión. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar esse login. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar esse início de sessão. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić tego logowania. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That code couldn't be confirmed. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar ese código. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar esse código. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar esse código. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić tego kodu. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That number couldn't be confirmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar ese número."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar esse número."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar esse número."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić tego numeru."
+          }
+        }
+      }
+    },
+    "That username is taken. Try another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese nombre de usuario ya está cogido. Prueba otro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse nome de usuário já tem dono. Tente outro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse nome de utilizador já está ocupado. Tenta outro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta nazwa użytkownika jest zajęta. Spróbuj innej."
+          }
+        }
+      }
+    },
+    "That has words Chili doesn't allow. Try saying it another way.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene palabras que Chili no permite. Dilo de otra forma."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem palavras que o Chili não permite. Diga de outro jeito."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem palavras que o Chili não permite. Diz de outra forma."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Są tu słowa, na które Chili nie pozwala. Napisz to inaczej."
+          }
+        }
+      }
+    },
+    "That code doesn't look right. It's a name and a number, like MAYA4821.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código no parece correcto. Es un nombre y un número, como MAYA4821."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não parece certo. É um nome e um número, como MAYA4821."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não parece certo. É um nome e um número, como MAYA4821."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten kod wygląda na błędny. To imię i liczba, na przykład MAYA4821."
+          }
+        }
+      }
+    },
+    "No one has that code. Check the spelling and the number.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie tiene ese código. Revisa las letras y el número."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem esse código. Confira as letras e o número."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem esse código. Confirma as letras e o número."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikt nie ma takiego kodu. Sprawdź litery i liczbę."
+          }
+        }
+      }
+    },
+    "That's your own code. Send it to a friend.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese es tu propio código. Envíaselo a alguien."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse é o seu próprio código. Mande para alguém."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse é o teu próprio código. Envia-o a alguém."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To twój własny kod. Wyślij go komuś."
+          }
+        }
+      }
+    },
+    "That request is no longer open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa solicitud ya no está abierta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa solicitação não está mais aberta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse pedido já não está aberto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta prośba jest już nieaktualna."
+          }
+        }
+      }
+    },
+    "That person isn't on Chili any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa persona ya no está en Chili."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa pessoa não está mais no Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa pessoa já não está no Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tej osoby nie ma już w Chili."
+          }
+        }
+      }
+    },
+    "That crew isn't there any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa pandilla ya no existe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa turma não existe mais."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse grupo já não existe."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tej ekipy już nie ma."
+          }
+        }
+      }
+    },
+    "This crew link has run out. Ask whoever sent it for a new one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace de la pandilla ha caducado. Pide uno nuevo a quien te lo envió."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este link da turma expirou. Peça um novo a quem mandou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este link do grupo expirou. Pede um novo a quem o enviou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten link do ekipy wygasł. Poproś o nowy osobę, która go wysłała."
+          }
+        }
+      }
+    },
+    "This invite has run out. Ask whoever sent it for a new link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta invitación ha caducado. Pide un enlace nuevo a quien te la envió."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este convite expirou. Peça um link novo a quem mandou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este convite expirou. Pede um link novo a quem o enviou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To zaproszenie wygasło. Poproś o nowy link osobę, która je wysłała."
+          }
+        }
+      }
+    },
+    "Someone else changed this list. Here's the latest.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona cambió esta lista. Aquí tienes la última versión."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra pessoa mudou esta lista. Aqui está a mais recente."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra pessoa mudou esta lista. Aqui está a mais recente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ktoś inny zmienił tę listę. Oto najnowsza wersja."
+          }
+        }
+      }
+    },
+    "That list isn't shared with you any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa lista ya no se comparte contigo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa lista não é mais compartilhada com você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa lista já não é partilhada contigo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta lista nie jest już ci udostępniana."
+          }
+        }
+      }
+    },
+    "Too many tries. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Prueba más tarde."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Tente mais tarde."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Tenta mais tarde."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Spróbuj później."
+          }
+        }
+      }
+    },
+    "That's a lot of trips for one day. Try again tomorrow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchos viajes para un día. Prueba otra vez mañana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas viagens para um dia. Tente de novo amanhã."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas viagens para um dia. Tenta de novo amanhã."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo podróży jak na jeden dzień. Spróbuj ponownie jutro."
+          }
+        }
+      }
+    },
+    "That's a lot of questions for one day. Try again tomorrow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchas preguntas para un día. Prueba otra vez mañana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas perguntas para um dia. Tente de novo amanhã."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas perguntas para um dia. Tenta de novo amanhã."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo pytań jak na jeden dzień. Spróbuj ponownie jutro."
+          }
+        }
+      }
+    },
+    "The game's already started.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La partida ya ha empezado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo já começou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo já começou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta gra już trwa."
           }
         }
       }
@@ -120889,6 +121933,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ nie jest jeszcze w twoich znajomych. Twój link dodaje tę osobę do wizyty, z Chili czy bez."
+          }
+        }
+      }
+    },
+    "This bill leaves out %@. You can change the split on the visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cuenta no incluye a %@. Puedes cambiar el reparto en la visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta não inclui %@. Você pode mudar a divisão na visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta não inclui %@. Podes mudar a divisão na visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rachunek nie obejmuje: %@. Podział możesz zmienić w wizycie."
+          }
+        }
+      }
+    },
+    "%@ has this visit too, so they stay on it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ también tiene esta visita, así que sigue en ella."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também tem esta visita, então continua nela."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também tem esta visita, por isso continua nela."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ też ma tę wizytę, więc na niej zostaje."
+          }
+        }
+      }
+    },
+    "Your video": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu vídeo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu vídeo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu vídeo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój film"
           }
         }
       }

@@ -44,6 +44,7 @@ struct PlacePage: View {
     @ObservedObject private var coverPrefs = CoverPrefs.shared
     @ObservedObject private var closedPlaces = ClosedPlaces.shared
     @ObservedObject private var diet = Dietary.shared
+    @ObservedObject private var outings = OutingStore.shared
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
@@ -120,7 +121,10 @@ struct PlacePage: View {
         .background(SwipeBack())
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
+                // The bar gives its title one line and shrinks it to fit; a set width makes a long name wrap onto two instead.
+                Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(width: min(UIScreen.main.bounds.width - 215, 320))
+                    .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
             HeroBarItem(placement: .topBarLeading) {
                 Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero) }
@@ -279,7 +283,7 @@ struct PlacePage: View {
             hoursRow
             if let order { dishes(order.label, order.items); Hairline() }
             if let sp = Usual(history).spend { line(history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp); Hairline() }
-            if let w = history.first.map({ store.companyNames($0) }), !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
+            if let w = history.first.map({ store.shownCompany($0) }), !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
             if let v = history.first { line(String(localized: "Last went"), v.date); Hairline() }
             if let c = Here.shared.last {
                 let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
@@ -740,6 +744,7 @@ struct VisitPoster<Actions: View>: View {
     var onPhoto: (Int) -> Void = { _ in }
     @ViewBuilder var actions: Actions
     @State private var page = 0
+    @ObservedObject private var outings = OutingStore.shared
 
     private var dishes: [String] { visit.orderItems.map(\.label) }
     private var cost: String? { visit.answer("cost") }
@@ -752,7 +757,7 @@ struct VisitPoster<Actions: View>: View {
     }
 
     private var hasDetails: Bool {
-        !dishes.isEmpty || cost != nil || !Store.shared.companyNames(visit).isEmpty || !others.isEmpty || !visit.note.isEmpty || !visit.vibes.isEmpty
+        !dishes.isEmpty || cost != nil || !Store.shared.shownCompany(visit).isEmpty || !others.isEmpty || !visit.note.isEmpty || !visit.vibes.isEmpty
     }
 
     var body: some View {
@@ -772,7 +777,7 @@ struct VisitPoster<Actions: View>: View {
                         }
                     }
                 }
-                let company = Store.shared.companyNames(visit)
+                let company = Store.shared.shownCompany(visit)
                 if cost != nil || !company.isEmpty {
                     HStack(spacing: 16) {
                         if let cost { Label(cost, systemImage: "creditcard.fill") }

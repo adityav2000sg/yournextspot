@@ -64,6 +64,8 @@ enum MediaFetch {
 struct FriendVisitView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let visit: FriendVisit
+    /// In a sheet the clock sits over the page behind it, not over this picture.
+    var inSheet = false
     @EnvironmentObject var store: Store
     @State private var detail: FriendVisitDetail.Body?
     @State private var failed = false
@@ -182,7 +184,15 @@ struct FriendVisitView: View {
         .solidTopEdge(scrolled)
         // Over the picture the clock and the buttons are light on dark, whatever the mode, as on a place's page.
         .toolbarColorScheme(scrolled ? nil : .dark, for: .navigationBar)
-        .lightClock(!scrolled, shade: !media.isEmpty || heroPhoto)
+        .lightClock(!scrolled && !inSheet, shade: !media.isEmpty || heroPhoto)
+        .toolbar {
+            // Once the picture is gone, the bar says where you are, as on a place's page.
+            ToolbarItem(placement: .principal) {
+                Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(width: min(UIScreen.main.bounds.width - 160, 320))
+                    .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(scrolled ? 1 : 0)
+            }
+        }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)
         }

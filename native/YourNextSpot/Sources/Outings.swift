@@ -100,6 +100,9 @@ struct OutingTagBody: Encodable {
     let bill: OutingBill?
     /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
     let clearBill: Bool?
+    /// Who was taken off, by id and by typed name. Only they go; anyone else left out stays.
+    let takenOff: [String]
+    let namesOff: [String]
 }
 
 /// One shared visit, as the server shows it to you.
@@ -269,6 +272,9 @@ final class OutingStore: ObservableObject {
     @Published private var skipped = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.skipped") ?? [])
     @Published private(set) var byId: [String: Outing] = [:]
 
+    /// Sign-out: visits the last person was tagged on. What they answered stays, under their own account.
+    func reset() { invites = []; byId = [:] }
+
     func load() async {
         if AppConfig.demo { loadDemo(); return }
         guard API.token != nil else { return }
@@ -393,7 +399,7 @@ final class OutingStore: ObservableObject {
     /// The server's own sentence from an error answer, written for people.
     private static func message(_ data: Data, or fallback: String) -> String {
         struct E: Decodable { let error: String? }
-        return (try? JSONDecoder().decode(E.self, from: data))?.error ?? fallback
+        return (try? JSONDecoder().decode(E.self, from: data))?.error.map(loc) ?? fallback
     }
 
     /// A link that puts someone who isn't one of your friends yet on the visit, on Chili already or not. It can be made
@@ -802,6 +808,11 @@ extension Store {
     /// Everyone on a visit but you, once each, with their photo when we have it. A shared visit can have people your
     /// own copy doesn't name yet (a friend tagged them later), so those come from the shared visit.
     func companyFaces(_ v: Visit, on outing: Outing?) -> [Friend] {
+        // Known here, and nothing of yours still on its way up: whoever everyone sees on it, in the same order.
+        if let o = outing, !v.isJustMe, !o.invited, !sharedPartWaiting(v.id) {
+            let me = Session.shared.user?.id
+            return o.faces.filter { $0.id != me }.map { f in friends.first { $0.id == f.id } ?? f }
+        }
         let members = outing?.people ?? []
         var out: [Friend] = []
         func add(_ f: Friend) { if !out.contains(where: { $0.id == f.id }) { out.append(f) } }
@@ -851,7 +862,11 @@ struct TogetherSection: View {
             if let id = visit.outingId { _ = await outings.get(id) }
         }
         .sheet(item: $take) { fv in
-            NavigationStack { FriendVisitView(visit: fv).appDestinations() }.environmentObject(store)
+            NavigationStack {
+                FriendVisitView(visit: fv, inSheet: true).appDestinations()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { take = nil } } }
+            }
+            .environmentObject(store)
         }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media(outing), start: o.index)
@@ -942,6 +957,9 @@ struct TogetherSection: View {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         let m = all.first { $0.id == item.id }
                         let who = m?.mine == true ? String(localized: "You") : (o.people.first { $0.id == m?.userId }?.first ?? "")
+                        let film = item.kind == .video
+                        let said: String = m?.mine == true ? (film ? String(localized: "Your video") : String(localized: "Your photo"))
+                            : who.isEmpty ? String(localized: "Photo") : film ? String(localized: "\(who)'s video") : String(localized: "\(who)'s photo")
                         Button { opening = i } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Color.clear.frame(width: 120, height: 150)
@@ -962,7 +980,7 @@ struct TogetherSection: View {
                                 Button("Report", systemImage: "flag") { reporting = m }
                             }
                         }
-                        .accessibilityLabel(who.isEmpty ? "Photo" : item.kind == .video ? "\(who)'s video" : "\(who)'s photo")
+                        .accessibilityLabel(said)
                     }
                 }
             }

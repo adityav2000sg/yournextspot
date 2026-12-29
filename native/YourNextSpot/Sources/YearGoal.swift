@@ -183,7 +183,6 @@ struct YearGoalCard: View {
     var onOpen: (Int) -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var goals = YearGoal.shared
-    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         if let year = goals.showing {
@@ -218,22 +217,45 @@ struct YearGoalCard: View {
         .accessibilityHint("Opens your goal")
     }
 
-    /// On a short phone it's one row: any taller and "I'm in" opens behind the tab bar.
-    @ViewBuilder private func ask(_ year: Int) -> some View {
-        if UIScreen.main.bounds.height < 700, !type.isAccessibilitySize {
-            HStack(spacing: 8) {
-                Text("\(YearGoal.number(year)) new spots in \(String(year)). In?").typo(.group).foregroundStyle(Ember.ink)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                yes(year)
+    /// One line, like Passport's count: the number as tall as its words, and the answer beside it. Where the words are
+    /// longer (large text, another language) the button goes underneath, the full width of the card.
+    private func ask(_ year: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                pledge(year)
+                Spacer(minLength: 8)
+                yes(year, wide: false)
                 no(year).padding(.trailing, -12)
             }
-            .goalSurface()
-        } else { full(year) }
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 8) {
+                    ViewThatFits(in: .horizontal) {
+                        pledge(year)
+                        Text(verbatim: spoken(year)).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    no(year).padding(.top, -12).padding(.trailing, -12)
+                }
+                yes(year, wide: true)
+            }
+        }
+        .goalSurface()
     }
 
-    private func yes(_ year: Int) -> some View {
-        EmberButton(title: String(localized: "I'm in"), height: 44, wide: false) {
+    private func spoken(_ year: Int) -> String { String(localized: "\(YearGoal.number(year)) new spots in \(String(year)). In?") }
+
+    private func pledge(_ year: Int) -> some View {
+        let words = String(localized: "new spots\nin \(String(year)).")
+        return BlockNumber(value: YearGoal.number(year), words: words) {
+            Text(words).typo(.section).foregroundStyle(Ember.ink).fixedSize()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(year))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func yes(_ year: Int, wide: Bool) -> some View {
+        EmberButton(title: String(localized: "I'm in"), height: 44, wide: wide) {
             withAnimation(Weight.settle) { goals.set(YearGoal.number(year), for: year) }
             onOpen(year)
         }
@@ -246,23 +268,6 @@ struct YearGoalCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Not this year")
-    }
-
-    private func full(_ year: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(YearGoal.number(year)) new spots in \(String(year)). In?").typo(.section).foregroundStyle(Ember.ink)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Text("Restaurants, cafés and bars you've never been to.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                no(year).padding(.top, -12).padding(.trailing, -12)
-            }
-            yes(year)
-        }
-        .goalSurface()
     }
 }
 

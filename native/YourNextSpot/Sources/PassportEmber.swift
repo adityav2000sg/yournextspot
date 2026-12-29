@@ -167,7 +167,7 @@ struct CardLogo: View {
 /// The one number sized to the words beside it, not to the scale (docs/ember/SYSTEM.md, "The spot count"): its digits run
 /// from the top of the tallest letter on the first line to the baseline of the last, whatever the language, text size or
 /// number of lines. Drawn as an outline from the largest cut, so the edges are the digits' own and not a line box's.
-private struct BlockNumber<Words: View>: View {
+struct BlockNumber<Words: View>: View {
     let value: Int
     let words: String
     @ViewBuilder var beside: Words

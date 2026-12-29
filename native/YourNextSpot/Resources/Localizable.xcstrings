@@ -99500,6 +99500,35 @@
         }
       }
     },
+    "new spots\nin %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sitios nuevos\nen %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lugares novos\nem %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sítios novos\nem %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nowych miejsc\nw %@."
+          }
+        }
+      }
+    },
     "Opens your goal": {
       "extractionState": "manual",
       "localizations": {

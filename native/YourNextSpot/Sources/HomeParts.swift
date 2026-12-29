@@ -23,6 +23,8 @@ struct HomeHero: View {
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
     static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) }
 
+    static var short: Bool { UIScreen.main.bounds.height < 700 }
+
     private func locate() async { await Whereabouts.shared.update(store: store) }
 
     private func kindChips(_ kinds: [Experience], spacing: CGFloat, inset: CGFloat) -> some View {
@@ -120,7 +122,8 @@ struct HomeHero: View {
                 }
             }
 
-            VStack(spacing: 12) {
+            // Room between the three rows, so they read as a place, a search and a filter, not one stack of pills.
+            VStack(spacing: Self.short ? 12 : 16) {
                 HStack(spacing: 12) {
                     NavigationLink(value: Route.trips) { CityLabel(opens: true) }.buttonStyle(.pressable).accessibilityHint("Plan a trip")
                     Spacer(minLength: 0)
@@ -134,7 +137,7 @@ struct HomeHero: View {
                             Spacer(minLength: 0)
                         }
                         .foregroundStyle(Ember.ink2)
-                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .padding(.horizontal, 20).frame(minHeight: Self.short ? 44 : 52)
                         .glass(Capsule(), dark: false)
                         .contentShape(Capsule())
                     }
@@ -144,20 +147,21 @@ struct HomeHero: View {
                 }
                 // All of them in view if there's any way to: tighter first, and only then something to swipe.
                 ViewThatFits(in: .horizontal) {
-                    kindChips(kinds, spacing: 8, inset: 14)
+                    kindChips(kinds, spacing: 8, inset: 16)
+                    kindChips(kinds, spacing: 8, inset: 12)
                     kindChips(kinds, spacing: 4, inset: 10)
-                    kindChips(kinds, spacing: 4, inset: 7)
-                    ScrollView(.horizontal, showsIndicators: false) { kindChips(kinds, spacing: 8, inset: 14) }.scrollClipDisabled()
+                    kindChips(kinds, spacing: 4, inset: 8)
+                    ScrollView(.horizontal, showsIndicators: false) { kindChips(kinds, spacing: 8, inset: 16) }.scrollClipDisabled()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, top + 6)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.margin)
 
             // Not yet when it could only hand back one of the few you've just named.
             if !store.justStarted {
                 TonightCard(glass: true)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Theme.margin)
                     .frame(height: Self.height, alignment: .bottom)
             }
         }
@@ -194,7 +198,8 @@ extension HomeHero {
 enum PinFrame {
     /// The part of Home's map with nothing over it.
     static func home(_ size: CGSize, top: CGFloat) -> CGRect {
-        CGRect(x: 48, y: top + 236, width: max(80, size.width - 96), height: max(80, HomeHero.height - top - 236 - 56))
+        let over: CGFloat = HomeHero.short ? 236 : 252
+        return CGRect(x: 48, y: top + over, width: max(80, size.width - 96), height: max(80, HomeHero.height - top - over - 56))
     }
 
     static func rect(_ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {

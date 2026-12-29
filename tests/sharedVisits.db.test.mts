@@ -226,7 +226,7 @@ test("someone not on Chili: a name in the split, a link, then a person, once", {
   try {
     const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
     await t.befriend(a, b);
-    await a.log("a1");
+    await a.log("a1", { withNames: ["sam", "Anousha Rao"], note: "Late" });
     const parts = [{ userId: a.id, value: 30 }, { userId: b.id, value: 30 }, { name: "Sam", value: 40 }];
     const bill = { currency: "AED", total: 100, mode: "percent", parts };
     const { outing } = await a.tag("a1", { friendIds: [b.id], guests: ["Sam"], bill });
@@ -237,6 +237,8 @@ test("someone not on Chili: a name in the split, a link, then a person, once", {
     const token = link.url.split("/").pop();
     const claimed = await sam.call("POST", `/outings/claim/${token}`);
     assert.equal(claimed.outing.you.accepted, true);
+    const own = (await a.visits())[0];
+    assert.deepEqual([own.withNames, own.note], [["Anousha Rao", "Samuel Okoro"], "Late"], "the typed name is the person on the sender's own visit too");
     await sam.log("s1", { outingId: outing.id });
     assert.equal((await sam.waiting()).outings[0].yourShare, 40);
     // The sender's phone replays what it had before Sam joined: Sam stays one person, with the same share.

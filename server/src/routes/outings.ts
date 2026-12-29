@@ -456,6 +456,18 @@ async function seatGuest(outingId: string, name: string, userId: string, inviter
       ...(theirs ? { bill: theirs as unknown as Prisma.InputJsonValue } : {}),
     },
   });
+  // And on everyone's own visit: their friends see who came by name, and the app no longer sends a visit just for this.
+  const [person, visits] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
+    prisma.visitEntry.findMany({ where: { outingId, userId: { not: userId } }, select: { id: true, withNames: true } }),
+  ]);
+  const called = person?.displayName?.trim();
+  if (!called) return;
+  for (const v of visits) {
+    if (!v.withNames.some((n) => lower(n) === lower(name))) continue;
+    const withNames = [...v.withNames.filter((n) => lower(n) !== lower(name) && lower(n) !== lower(called)), called];
+    await prisma.visitEntry.update({ where: { id: v.id }, data: { withNames } });
+  }
 }
 
 /**

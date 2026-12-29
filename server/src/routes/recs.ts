@@ -220,10 +220,10 @@ const nameKey = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ
 const nice = (s: string) => s.replace(/[-_]/g, " ");
 
 /** "People with your taste" needs at least this many of them. */
-const MIN_PEERS = 3;
+export const MIN_PEERS = 3;
 
 /** One place from an area search: Google's live facts, shown with Google's name and never stored. */
-type Area = {
+export type Area = {
   id: string; name: string; lat: number; lng: number; rating: number; count: number; priceLevel?: string; primaryType?: string;
   mapsUri?: string; closed: boolean; openNow?: boolean;
 };
@@ -252,7 +252,7 @@ const SESSION_MS = 10 * 60_000;
  * Up to 20 well-rated places in a rectangle around the person for one query ("best specialty coffee"), with their
  * ratings: one billed Text Search for twenty ratings, where checking places one by one costs one each.
  */
-async function googleArea(userId: string, q: { text: string; type?: string }, at: { lat: number; lng: number }, radius: number, openNow: boolean, timeoutMs: number): Promise<Area[] | null> {
+export async function googleArea(userId: string, q: { text: string; type?: string }, at: { lat: number; lng: number }, radius: number, openNow: boolean, timeoutMs: number): Promise<Area[] | null> {
   const sk = `${userId}|${q.text}|${q.type ?? ""}|${at.lat.toFixed(3)},${at.lng.toFixed(3)}|${Math.round(radius / 500)}|${openNow}`;
   const hit = areaSession.get(sk);
   if (hit && Date.now() - hit.at < SESSION_MS) return hit.rows;

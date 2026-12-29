@@ -52,12 +52,14 @@ function cardArt(f,W,H,o={}){const c=document.createElement('canvas');c.width=W;
   x.putImageData(im,0,0);}
  // o.foot and o.head: the edge settles into the card's own colour, so the plain part of a Wallet pass carries straight on.
  const settle=(y0,y1)=>{const p=x.createLinearGradient(0,y0,0,y1);for(let i=0;i<=16;i++){const t=i/16;p.addColorStop(t,f.plate[1]+Math.round(255*t*t*(3-2*t)).toString(16).padStart(2,'0'))}x.fillStyle=p;x.fillRect(0,Math.min(y0,y1),W,Math.abs(y1-y0))};
- if(o.foot)settle(H*(1-o.foot),H);if(o.head)settle(H*o.head,0);
+ // o.end: where it must be done, for the poster, whose lower part Wallet covers with its own footer.
+ const low=H*(o.end??1),foot=y0=>{settle(y0,low);if(low<H){x.fillStyle=f.plate[1];x.fillRect(0,low-1,W,H-low+1)}};
+ if(o.foot)foot(low-H*o.foot);if(o.head)settle(H*o.head,0);
  const rb=ribbon(W,H,Object.assign({},{phase:.8,twists:2.05,width:.215,a0:46,sweep:-278,r:.325,cx:cx+.035,cy},f,o,{cx:cx+.072,cy}));
  if(f.mode==0){x.globalCompositeOperation='screen';x.filter=`blur(${W*.11}px)`;x.globalAlpha=.55*(f.glow??1);x.drawImage(rb,0,0);x.filter=`blur(${W*.028}px)`;x.globalAlpha=.38*(f.glow??1);x.drawImage(rb,0,0);}
  else{x.globalCompositeOperation='multiply';x.filter=`blur(${W*.035}px) ${f.satin?'brightness(.35)':light?'':'brightness(0)'}`;x.globalAlpha=light?.38:f.satin?.6:.75;x.drawImage(rb,0,H*.018);}
  x.filter='none';x.globalAlpha=1;x.globalCompositeOperation='source-over';
  // Again, so the C's own glow or shadow fades out before the edge instead of stopping at it.
- if(o.foot)settle(H*(1-o.foot),H);if(o.head)settle(H*o.head,0);
+ if(o.foot)foot(low-H*(o.glowFoot??o.foot));if(o.head)settle(H*o.head,0);
  x.drawImage(rb,0,0);
  return c;}

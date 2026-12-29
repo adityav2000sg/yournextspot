@@ -25,7 +25,7 @@ struct TripMakeView: View {
     @State private var asking = false
     var body: some View {
         ZStack {
-            if maker.step == .building || maker.step == .done {
+            if maker.step == .building || maker.step == .done || (maker.step == .reading && maker.early) {
                 TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
             } else {
                 ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
@@ -36,7 +36,7 @@ struct TripMakeView: View {
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // The days never run under the back button.
-        .task { if maker.step == .reading { maker.start(order) } }
+        .onAppear { if maker.step == .reading, !maker.started { maker.start(order) } }
         // Back stops it. Another tab doesn't: it's still being built when they return.
         .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }

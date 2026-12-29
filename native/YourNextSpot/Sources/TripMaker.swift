@@ -60,7 +60,7 @@ final class BuiltTrips: ObservableObject {
 @MainActor
 final class TripMaker: ObservableObject {
     enum Step: Equatable { case reading, pro, place, calendar, which, yours, dates, nights([TripDay]), ready, building, done }
-    @Published private(set) var step = Step.reading
+    @Published private(set) var step = Step.reading { didSet { if step != .reading, step != .building, step != .ready { early = false } } }
     @Published private(set) var country: String?
     @Published private(set) var found: TripFound?
     /// Trips the calendar has there, when there are several.
@@ -90,15 +90,24 @@ final class TripMaker: ObservableObject {
     /// A city they named while changing a trip with several: offered first when asked where they are.
     private var named: TripCity?
     private var goes = false
+    /// Everything was said, so the map starts drawing the moment the page opens, while the rest is read behind it.
+    @Published private(set) var early = false
+
+    private(set) var started = false
 
     func start(_ o: TripOrder) {
+        started = true
         let sentence = o.sentence
         goes = o.goes
+        ask = TripAsk.read(sentence, today: today)
+        let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
+        if let was { carry(was); country = ask.country }
+        if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
+            early = true
+            scene.begin(country: c, cities: (ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
+        }
         work = Task {
-            ask = TripAsk.read(sentence, today: today)
-            if let t = BuiltTrips.shared.all.first(where: { $0.id == o.changes }), !ask.hasPlace || ask.country == t.country {
-                carry(t); country = ask.country; await next(); return
-            }
+            if was != nil { await next(); return }
             if !ask.hasPlace || ask.first == nil, let better = await SmartTripAsk.read(sentence, today: today) {
                 // Apple's model on the phone only fills what plain reading missed.
                 if !ask.hasPlace { ask.country = better.country; ask.city = better.city }
@@ -216,7 +225,7 @@ final class TripMaker: ObservableObject {
         if let g = found!.gaps.first { step = .nights(g); return }
         step = .ready
         // Said plainly, or answered just now: nothing to confirm. What the calendar said is shown first.
-        if goes, !fromCalendar { build() }
+        if goes, !fromCalendar { build() } else { early = false }
     }
 
     /// The cities to offer: what the calendar already says first, then the country's best.
@@ -265,10 +274,13 @@ final class TripMaker: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard order.allSatisfy({ $0.lat != nil }) else { return fail(String(localized: "Couldn't find those cities on the map. Check your connection and try again.")) }
-        scene.begin(country: found.country, cities: order)
+        let since = scene.began.map { Date.now.timeIntervalSince($0) } ?? 0
+        if early, problem == nil, scene.country == found.country { scene.meet(order) } else { scene.begin(country: found.country, cities: order) }
+        let wait = early ? max(0.3, 2.6 - since) : 2.6
+        early = false
         let taste = TripTaste.read(Self.history(store), country: found.country)
         let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store))
-        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : 2.6))
+        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : wait))
         var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false
         for (n, c) in order.enumerated() {
             let g = await guide(c)

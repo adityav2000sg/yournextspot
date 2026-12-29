@@ -32,7 +32,9 @@ final class TripDesk: ObservableObject {
 
     /// Out of Ask.
     func take(_ sentence: String) {
-        order = TripOrder(sentence: sentence, changes: TripRules.isChange(sentence) ? BuiltTrips.shared.next?.id : nil, goes: true)
+        // Already open when the tab does: nothing slides in inside the circle.
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { order = TripOrder(sentence: sentence, changes: TripRules.isChange(sentence) ? BuiltTrips.shared.next?.id : nil, goes: true) }
         arrivals += 1
         AppRouter.shared.tab = "trips"
     }

@@ -24,12 +24,14 @@ struct TripsTab: View {
         }
         .clipShape(Opening(t: open))
         .background { if open < 1 { AskShapeView.ground.ignoresSafeArea() } }
+        // Its edge, in chili: on a dark page the circle would open unseen.
+        .overlay { Opening(t: open).stroke(Ember.ember, lineWidth: 3).opacity(open < 1 ? Double(1 - open) : 0).allowsHitTesting(false) }
         .onChange(of: desk.arrivals, initial: true) { _, n in
             guard n > 0 else { return }
             path = NavigationPath()
             guard !still else { open = 1; return }
             open = 0
-            withAnimation(.smooth(duration: 0.85)) { open = 1 }
+            withAnimation(.timingCurve(0.3, 0.6, 0.2, 1, duration: 0.8)) { open = 1 }
         }
         .onChange(of: desk.closes) { _, _ in path = NavigationPath() }
         .task(id: Session.shared.user?.id) { await TripRules.sync() }

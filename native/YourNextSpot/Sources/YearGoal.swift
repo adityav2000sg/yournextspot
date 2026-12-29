@@ -336,11 +336,10 @@ struct YearGoalView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if goal != nil {
                 VStack(spacing: 0) {
-                    Hairline()
                     EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
-                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 }
-                .background(Theme.ground)
+                .bottomGround()
             }
         }
         .sheet(isPresented: $changing) { YearGoalSheet(year: year) }
@@ -451,12 +450,11 @@ struct YearGoalSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    Hairline()
                     EmberButton(title: String(localized: "Go for \(picked)")) { goals.set(picked, for: year); dismiss() }
                         .disabled(!valid)
-                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 }
-                .background(Theme.ground)
+                .bottomGround()
             }
         }
         .presentationBackground(Theme.ground)

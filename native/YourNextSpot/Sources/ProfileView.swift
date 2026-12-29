@@ -336,8 +336,8 @@ struct SettingsPage<Content: View>: View {
                             .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                         VStack(spacing: 0) {
                             ForEach(subviews: s.content) { row in
-                                if row.id != s.content.first?.id { Hairline() }
                                 row.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                    .lineBelow(row.id != s.content.last?.id)
                             }
                         }
                         .padding(.horizontal, 16).padding(.vertical, 4)
@@ -385,7 +385,7 @@ private struct SettingsLabelStyle: LabelStyle {
         HStack(spacing: 16) {
             configuration.icon.symbolVariant(.fill).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink).frame(width: 28)
                 .accessibilityHidden(true)
-            configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).words()
         }
         .padding(.vertical, 12)
     }

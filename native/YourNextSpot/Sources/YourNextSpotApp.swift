@@ -333,6 +333,7 @@ struct RootView: View {
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
+        .modifier(RevealHost(router: router))
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.fullCard) { c in
             Group {
@@ -385,6 +386,8 @@ struct RootView: View {
             // doesn't show (the sidebar-adaptable TabView keeps Home on screen for a starting selection).
             if let t = Launch.value("-tabLater") { try? await Task.sleep(for: .seconds(1.5)); router.tab = t }
             // -demo -crewAsk: a crew link just opened. -demo -crewNew: Start a crew (with -noFriends, nobody to pick).
+            // -retryToast: from here, because the banners' own window is hidden, and runs nothing, until there's one to show.
+            if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } }
             if Launch.once("-crewAsk") { try? await Task.sleep(for: .seconds(1)); pendingInvite = InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).

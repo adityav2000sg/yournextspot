@@ -333,6 +333,156 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo never left")
     }
 
+    // MARK: Verdicts wait for yours, then turn over together
+
+    /// Ben is told Ana's rating is in and never what it is, on the invite, in Friends and on her profile. Once he's rated,
+    /// both are there. Needs a server that holds verdicts back (`people[].rated`): skipped, not passed, on one that doesn't.
+    func testNobodysVerdictShowsBeforeYours() throws {
+        log(ana, Self.bar, verdict: 4, with: [], tag: [], daysAgo: 1)       // not shared: shows that Friends and her profile have loaded
+        log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])
+        try XCTSkipUnless(((invites(ben).first?["people"] as? [[String: Any]])?.first?["rated"] as? Bool) == true,
+                          "NOT CHECKED: this server doesn't hold verdicts back yet (no people[].rated on an invite)")
+        open(as: ben)
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        neverSays("Never again", "on the question")
+        reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Ana's rating is in. Add yours to see it."].waitForExistence(timeout: 8))
+        // One of the five to pick from, and nowhere else.
+        neverSays("Never again", "on the invite", besidesTheButton: true)
+        XCTAssertFalse(app.buttons["Never again"].firstMatch.isSelected, "Ana's verdict is picked for him")
+        shot("her rating is in")
+
+        openFeed(as: ben)
+        XCTAssertTrue(says("Duxton Cellar").firstMatch.waitForExistence(timeout: 15), "The feed didn't load")
+        neverSays("Never again", "in the feed"); neverSays("Tanjong Beans", "in the feed")
+        shot("the feed before")
+        openProfile(ana, as: ben)
+        find(says("Duxton Cellar").firstMatch)
+        neverSays("Never again", "on her profile")
+        shot("her profile before")
+
+        // He's said he was there, so it waits on Home for his rating and doesn't open by itself again.
+        open(as: ben)
+        find(app.buttons["Rate"].firstMatch).tapWhenReady()
+        reach(app.buttons.matching(identifier: "Obsessed")).tapWhenReady()
+        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        // The same two places, now that he's said his own.
+        openFeed(as: ben)
+        find(says("Never again").firstMatch).tapWhenReady()
+        // Her visit's page, with both of them side by side.
+        XCTAssertTrue(app.staticTexts["Split decision."].firstMatch.waitForExistence(timeout: 10), "Her visit doesn't have both verdicts")
+        XCTAssertTrue(says("You: Obsessed").firstMatch.exists); XCTAssertTrue(says("Ana: Never again").firstMatch.exists)
+        shot("both on her visit's page")
+        openProfile(ana, as: ben)
+        find(says("Never again").firstMatch)
+        shot("her profile after")
+    }
+
+    /// Rated on the invite: both verdicts, once. Swiped away, it stays away, after a restart too.
+    func testTheRevealComesOnceAfterATap() {
+        log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])
+        open(as: ben)
+        rateOnTheInvite("Obsessed")
+        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
+        noReveal("after it was closed")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-freshStart" }
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20))
+        noReveal("after a restart")
+        XCTAssertEqual(visits(ben).count, 1)
+    }
+
+    /// Rated on the full form: the screen after a log has its moment first, and the reveal comes when that's closed.
+    func testTheRevealWaitsForTheScreenAfterALog() {
+        log(ana, Self.cafe, verdict: 4, with: [ben.name], tag: [ben])
+        open(as: ben)
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
+        reach(app.buttons.matching(identifier: "Add photos, dishes and the bill")).tapWhenReady()
+        pickVerdict()
+        reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "No screen after the log")
+        until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
+        noReveal("over the screen after a log")
+        XCTAssertTrue(done.exists, "The screen after the log went by itself, so this didn't check waiting for it")
+        shot("after the log, no reveal yet")
+        done.tapWhenReady()
+        reveal(["You: Would go back", "Ana: Would go back"], "You both said Would go back.")
+        noReveal("a second time")
+    }
+
+    /// Nobody else's rating to turn over: Ana deletes hers while Ben has the question open. His is saved and nothing comes up.
+    func testNoRevealWhenNobodyElseHasRated() {
+        let key = log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])
+        open(as: ben)
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        api(ana, "DELETE", "/visits/\(key)", nil)
+        XCTAssertEqual(visits(ana).count, 0)
+        rateOnTheInvite("Obsessed")
+        until("Ben's visit saved") { self.visits(self.ben).count == 1 }
+        noReveal("with nobody else's rating in")
+        shot("no reveal")
+    }
+
+    /// Zed opens Ana's link in a browser and rates it there: it's on Ana's visit. Then Zed gets Chili, as Cleo, and starts
+    /// from what they said. Needs a server whose link page takes a rating: skipped, not passed, on one that doesn't.
+    func testARatingFromTheWebPageCountsAndCarriesOver() throws {
+        let cleo = person("Cleo"), key = log(ana, Self.cafe, verdict: 1, with: ["Zed"], tag: [])
+        let token = URL(string: link(from: ana, "Zed", key: key))?.lastPathComponent ?? ""
+        let page = URL(string: Self.api + "/o/" + token)!
+        try XCTSkipUnless(((try? String(contentsOf: page, encoding: .utf8)) ?? "").contains("Would go back"),
+                          "NOT CHECKED: this server's link page doesn't take a rating yet")
+        // The real page, in the real browser.
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.launch()
+        safari.open(page)
+        let pick = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Obsessed'")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 20), "No verdicts on the page")
+        pick.tap()
+        // Picked isn't sent: that takes the button, which shows Ana's too.
+        XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.count ?? 0, 0, "Sent before they said so")
+        let see = safari.webViews.buttons["See what Ana said"].firstMatch
+        if !see.isHittable { safari.swipeUp() }
+        see.tapWhenReady()
+        // The five to pick from are gone, so these words are hers.
+        XCTAssertTrue(see.waitForNonExistence(timeout: 10), "The page didn't take it")
+        XCTAssertTrue(safari.webViews.staticTexts["Never again"].firstMatch.waitForExistence(timeout: 5), "Ana's rating never came")
+        let a = XCTAttachment(screenshot: safari.screenshot()); a.name = "the page after rating"; a.lifetime = .keepAlways; add(a)
+        until("Zed's rating on Ana's visit") {
+            (self.outings(self.ana).first?["guestVerdicts"] as? [[String: Any]])?.contains { $0["name"] as? String == "Zed" && $0["verdict"] as? Int == 5 } == true
+        }
+        // The first answer stands, whatever is sent after it.
+        var again = URLRequest(url: page.appendingPathComponent("rate"), timeoutInterval: 10)
+        again.httpMethod = "POST"; again.httpBody = Data(#"{"verdict":1}"#.utf8); again.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let sent = expectation(description: "a second answer")
+        URLSession.shared.dataTask(with: again) { _, _, _ in sent.fulfill() }.resume()
+        wait(for: [sent], timeout: 12)
+        XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.compactMap { $0["verdict"] as? Int }, [5], "A second answer changed the first")
+        safari.terminate()
+
+        openVisit(as: ana, "Tanjong Beans")
+        find(app.staticTexts["Zed"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Obsessed"].firstMatch.exists, "Zed's rating isn't on Ana's visit")
+        XCTAssertFalse(app.staticTexts["Not in your friends yet"].exists)
+        shot("rated on the web")
+
+        open(as: cleo)
+        app.open(URL(string: "yournextspot://outing/" + token)!)
+        landed()
+        XCTAssertTrue(app.staticTexts["You said Obsessed on the web. Tap it to keep it, or change your mind."].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Obsessed"].firstMatch.isSelected, "Their rating isn't filled in")
+        XCTAssertEqual(visits(cleo).count, 0, "Saved before they tapped it")
+        shot("starts from the web rating")
+        reach(app.buttons.matching(identifier: "Obsessed")).tapWhenReady()
+        until("Cleo's visit") { self.visits(cleo).first?["verdict"] as? Int == 5 }
+        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        openVisit(as: ana, "Tanjong Beans")
+        onceEach([cleo.first]); nobodyCalled("Zed", "once Cleo has rated")
+    }
+
     // MARK: 6b: a link for someone who isn't a friend yet
 
     /// Sent from the form before the visit is saved, and opened before it is too: they're on it once it's saved, by account
@@ -797,6 +947,63 @@ final class SharedVisitUITests: XCTestCase {
         let end = Date.now + t
         while Date.now < end { if ok() { return }; usleep(400_000) }
         XCTFail("Waited \(Int(t)) seconds for \(what)")
+    }
+
+    // MARK: The reveal
+
+    private func says(_ words: String) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words))
+    }
+
+    private func neverSays(_ words: String, _ place: String, besidesTheButton: Bool = false) {
+        // A button's own words can be listed inside it too: those are the button.
+        let button = besidesTheButton ? app.buttons[words].firstMatch.frame.insetBy(dx: -1, dy: -1) : .null
+        let found = says(words).allElementsBoundByIndex.filter { !(besidesTheButton && $0.label == words && button.contains($0.frame)) }
+        XCTAssertEqual(found.map(\.label), [], "\(words) is \(place)")
+    }
+
+    /// From the question the app opens on: yes, then one of the five.
+    private func rateOnTheInvite(_ word: String) {
+        let how = app.staticTexts["How was it?"].firstMatch
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15) || how.exists, "The invite didn't open")
+        if !how.exists { reach(app.buttons.matching(identifier: "I was there")).tapWhenReady() }
+        XCTAssertTrue(how.waitForExistence(timeout: 8)); sleep(1)
+        reach(app.buttons.matching(identifier: word)).tapWhenReady()
+    }
+
+    private var revealed: XCUIElement { app.staticTexts["You and Ana"].firstMatch }
+
+    /// It comes up by itself with everyone's verdict on it, and a swipe closes it.
+    private func reveal(_ takes: [String], _ line: String) {
+        XCTAssertTrue(revealed.waitForExistence(timeout: 20), "No reveal")
+        sleep(2)   // turned over
+        for t in takes {
+            XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", t)).count, 1, "\(t) isn't on it once")
+        }
+        XCTAssertTrue(app.staticTexts[line].firstMatch.exists, "It doesn't say \(line)")
+        shot("reveal, " + takes[0].replacingOccurrences(of: ":", with: ""))
+        let title = revealed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(revealed.waitForNonExistence(timeout: 6), "A swipe doesn't close it")
+    }
+
+    /// Long enough for the rating to be sent, and for the reveal's own look at whether the screen is free.
+    private func noReveal(_ when: String) {
+        XCTAssertFalse(revealed.waitForExistence(timeout: 12), "A reveal \(when)")
+    }
+
+    private func openFeed(as p: Someone) {
+        open(as: p, "-tab", "friends")
+        closeInvite()
+        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends'")).firstMatch).tapWhenReady()
+        XCTAssertTrue(app.navigationBars["From your friends"].waitForExistence(timeout: 10))
+    }
+
+    private func openProfile(_ friend: Someone, as p: Someone) {
+        open(as: p, "-tab", "friends")
+        closeInvite()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", friend.name)).firstMatch).tapWhenReady()
+        sleep(3)
     }
 
     // MARK: - Everyone else, through the server

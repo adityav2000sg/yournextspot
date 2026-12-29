@@ -92,14 +92,14 @@ enum PushRoutes {
     static func openFriendsVisit(_ id: String, owner: String) async {
         if openFriends(id) { return }
         struct R: Decodable {
-            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date; let note: String?; let withYou: Bool?; let outingId: String? }
+            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date; let note: String?; let withYou: Bool?; let outingId: String?; let sealed: Bool? }
             let friend: Friend; let visit: V
         }
         do {
             let r: R = try await API.call("GET", "/friends/\(owner)/visits/\(id)")
             let v = r.visit
             AppRouter.shared.openFriendVisit = FriendVisit(id: v.visitId, friend: r.friend, place: v.place.place, visitDate: v.visitDate, createdAt: v.visitDate,
-                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId)
+                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId, sealed: v.sealed)
         } catch let e as APIError where e.retryable {
             Store.shared.banner = e.localizedDescription
         } catch {

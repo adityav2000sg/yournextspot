@@ -144,7 +144,7 @@ struct ExploreFilters: View {
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .safeAreaInset(edge: .bottom) {
-                EmberButton(title: String(localized: "Show spots")) { dismiss() }.padding(.horizontal, Theme.margin).padding(.vertical, 12).background(Theme.ground)
+                EmberButton(title: String(localized: "Show spots")) { dismiss() }.padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
             }
             .background(Theme.ground)
             .navigationTitle("Filters")

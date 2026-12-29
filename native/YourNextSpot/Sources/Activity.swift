@@ -325,7 +325,7 @@ struct FriendFeedView: View {
         do {
             let r: R = try await API.call("GET", "/feed", query: from.map { ["before": $0] } ?? [:])
             let new = r.items.items.map(\.friendVisit)
-            older += new
+            older += r.items.items.filter { $0.sealed != true }.map(\.friendVisit)
             let next = r.nextBefore ?? new.map(\.createdAt).min().map(FeedDate.text)
             done = new.isEmpty || next == nil || next == from
             cursor = next

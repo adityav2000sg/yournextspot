@@ -122,9 +122,27 @@ final class GoingProRenderer: NSObject, MTKViewDelegate {
             do {
                 stage = try await pipeline("goingProScreen", "goingProStage", blends: false)
                 ribbon = try await pipeline("goingProRibbon", "goingProC", blends: true)
-                shadow = try await MTKTextureLoader(device: device).newTexture(cgImage: art, options: [.SRGB: false])
+                shadow = Self.grey(art, device)
+                if shadow == nil { failed = true }
             } catch { failed = true }
         }
+    }
+
+    /// The C's shadow, copied in by hand: MTKTextureLoader can't decode a grey picture out of the asset catalog.
+    private static func grey(_ art: CGImage, _ device: MTLDevice) -> MTLTexture? {
+        let w = art.width, h = art.height
+        var px = [UInt8](repeating: 0, count: w * h)
+        let space = art.colorSpace.flatMap { $0.model == .monochrome ? $0 : nil } ?? CGColorSpaceCreateDeviceGray()
+        let drawn = px.withUnsafeMutableBytes { b -> Bool in
+            guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: space, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            c.draw(art, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: w, height: h, mipmapped: false)
+        d.usage = .shaderRead
+        guard drawn, let t = device.makeTexture(descriptor: d) else { return nil }
+        t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: px, bytesPerRow: w)
+        return t
     }
 
     func attach(_ v: MTKView) {

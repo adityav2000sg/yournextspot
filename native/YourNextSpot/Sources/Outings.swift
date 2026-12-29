@@ -957,6 +957,9 @@ struct TogetherSection: View {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         let m = all.first { $0.id == item.id }
                         let who = m?.mine == true ? String(localized: "You") : (o.people.first { $0.id == m?.userId }?.first ?? "")
+                        let film = item.kind == .video
+                        let said: String = m?.mine == true ? (film ? String(localized: "Your video") : String(localized: "Your photo"))
+                            : who.isEmpty ? String(localized: "Photo") : film ? String(localized: "\(who)'s video") : String(localized: "\(who)'s photo")
                         Button { opening = i } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Color.clear.frame(width: 120, height: 150)
@@ -977,7 +980,7 @@ struct TogetherSection: View {
                                 Button("Report", systemImage: "flag") { reporting = m }
                             }
                         }
-                        .accessibilityLabel(who.isEmpty ? "Photo" : item.kind == .video ? "\(who)'s video" : "\(who)'s photo")
+                        .accessibilityLabel(said)
                     }
                 }
             }

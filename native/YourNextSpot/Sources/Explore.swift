@@ -392,7 +392,6 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let gen = generation
         loading = true
         ranking = true
-        look += 1
         skipped = []
         spots = []
         nearest = nil
@@ -401,9 +400,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         task = Task { await run(gen) }
     }
 
-    /// One question asked: a new search, or Another. Each counts as one pick at most.
-    private(set) var look = 0
-    var counted = -1
+    /// Opening this is one look, and Another (or Not for me) is the next. Each uses one pick at most: changing the kind,
+    /// the area, a filter or who's coming is still the same look.
+    @Published private(set) var look = 0
+    @Published var counted = -1
 
     private func run(_ gen: Int) async {
         let c = center, r = radius, k = kind, t = text
@@ -795,7 +795,8 @@ struct ExploreView: View {
         let list = shownSpots
         let lead = m.ranking ? nil : m.top(in: list)
         // Out of free picks: the pick's card gives way to one row, and the place takes its turn in the list.
-        let locked = lead.map { !pro.canPick($0.place) } ?? false
+        // A look that's been paid for stays open, whatever you change in it.
+        let locked = lead.map { m.counted != m.look && !pro.canPick($0.place) } ?? false
         let top = locked ? nil : lead
         GeometryReader { geo in
             let h = geo.size.height
@@ -834,7 +835,8 @@ struct ExploreView: View {
         .task(id: PickSeen(id: m.loading ? nil : top?.id, look: m.look)) {
             guard let top, !m.loading, top.vouched else { return }
             try? await Task.sleep(for: .milliseconds(1200))
-            guard !Task.isCancelled, m.counted != m.look else { return }
+            // Today's again, with none left: that one place shows, but it doesn't open the rest.
+            guard !Task.isCancelled, m.counted != m.look, pro.canPick else { return }
             m.counted = m.look
             pro.usedPick(top.place)
         }
@@ -1177,7 +1179,7 @@ struct ExploreView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let top {
-                            ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, article: $article, turns: $turns,
+                            ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, lastFree: !pro.canPick, article: $article, turns: $turns,
                                            onOpen: { open(top.place) },
                                            onAnother: { taps += 1; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
@@ -1291,6 +1293,8 @@ struct ExploreTopPick: View {
     let spot: ExploreSpot
     let origin: CLLocation
     var working = false
+    /// Nothing left after this one.
+    var lastFree = false
     @Binding var article: WebPage?
     /// Each tap on refresh is one full turn of its arrow.
     @Binding var turns: Int
@@ -1319,7 +1323,7 @@ struct ExploreTopPick: View {
                 .disabled(working)
                 .accessibilityLabel(working ? "Picking" : "Another pick")
             }
-            if Pro.shared.wasLastFree(place) {
+            if lastFree {
                 Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Button(action: onOpen) {

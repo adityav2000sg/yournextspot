@@ -520,6 +520,13 @@ struct SurpriseReveal: View {
                     .opacity(stage == .tunnel || stage == .exit ? 1 : 0)
                     .animation(.easeOut(duration: 0.45), value: stage)
             }
+            // Tap anywhere during the reveal to skip to the spot. A layer of its own: on the whole page, VoiceOver took the X
+            // to be as big as the screen.
+            if stage == .tunnel {
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { skip() }
+                    .accessibilityElement().accessibilityLabel("Skip").accessibilityAddTraits(.isButton)
+                    .accessibilityAction { skip() }
+            }
             if stage == .result, let pick {
                 ResultCard(pick: pick, votes: votes, onGo: { go(pick.place) }, onOpen: { open(pick.place) },
                            onAnother: { another(after: pick) })
@@ -537,12 +544,6 @@ struct SurpriseReveal: View {
             .accessibilityLabel("Close")
             .padding(.horizontal, Theme.margin).padding(.top, 8)
         }
-        // Tap anywhere during the reveal to skip to the spot.
-        .contentShape(Rectangle())
-        .onTapGesture { if stage == .tunnel { skip() } }
-        // A group of its own: without this the Skip action went to the X, which then covered the whole screen for VoiceOver.
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "Skip") { if stage == .tunnel { skip() } }
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
         .alwaysDarkScreen()

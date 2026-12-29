@@ -68,6 +68,7 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(last.waitForExistence(timeout: 8), "Closing the offer goes back to the pick")
         sleep(2)
         look("back on the last pick")
+        XCTAssertLessThan(app.buttons["Close"].firstMatch.frame.width, 60, "The X takes up the whole screen for VoiceOver")
         close()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
         // Kept after the app is closed.
@@ -141,6 +142,35 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Another pick"].waitForExistence(timeout: 25), "Bought, but no top pick")
         sleep(2)
         look("recommend, bought")
+    }
+
+    /// Opening Recommend is one pick, whatever you change in it; Another is one each.
+    func testLookingAroundRecommendIsOnePick() {
+        open("0")
+        app.buttons["Recommend"].tap()
+        let next = app.buttons["Another pick"]
+        func settled(_ what: String) {
+            XCTAssertTrue(next.waitForExistence(timeout: 40), "No top pick after \(what)")
+            sleep(4)
+            XCTAssertFalse(app.buttons["morePicks"].exists, "Locked after \(what)")
+        }
+        settled("opening")
+        for k in ["Cafés", "Bars", "Restaurants"] { app.buttons[k].firstMatch.tap(); settled(k) }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.42)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.36)))
+        let area = app.buttons["Search this area"]
+        XCTAssertTrue(area.waitForExistence(timeout: 6), "The map didn't move")
+        area.tap()
+        settled("another area")
+        XCTAssertFalse(last.exists, "Changing things used picks up")
+        next.tap(); settled("the second")
+        XCTAssertFalse(last.exists, "Two used, not three")
+        next.tap(); settled("the third")
+        XCTAssertTrue(last.exists, "The third should say it's the last")
+        look("recommend, third after looking around")
+        // Still the same look: changing the kind doesn't lock it.
+        app.buttons["Cafés"].firstMatch.tap(); settled("a change on the last one")
+        next.tap()
+        XCTAssertTrue(app.buttons["morePicks"].waitForExistence(timeout: 10), "The fourth should be locked")
     }
 
     /// Nothing counts while you're offline.

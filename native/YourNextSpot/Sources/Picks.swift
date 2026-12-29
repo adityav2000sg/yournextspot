@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Free picks: the one place that counts them
 //
-// Recommend's top pick and Surprise share three picks on the house; after that they're part of Chili Pro. A pick is used
+// Recommend's top pick and Surprise share three picks on the house; after that they're part of Chili Pro. Opening Recommend
+// is one pick however much you change in it, and each Another is one. A pick is used
 // when a real place with a vote behind it is on screen, never for an empty answer or while you're offline, and the same
 // place again the same day is the same pick. Kept on the phone, through signing out. App Clips never count.
 

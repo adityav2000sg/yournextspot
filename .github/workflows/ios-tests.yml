@@ -1,0 +1,104 @@
+# Builds the iPhone app and taps through it on GitHub's own Macs, so nobody's Mac has to. Free: this repo is public and
+# these are standard runners (never use a label ending in -large or -xlarge, those cost money).
+#
+# Runs when the newest commit in a push has [ios-test] in its message:
+#   [ios-test]                                   every test class, small and large iPhone
+#   [ios-test WhatsNew ProPicks]                 only those classes
+#   [ios-test SharedVisit/testTheCrossCanBeUndone small light]   one test, one iPhone, light mode
+#   [ios-test build]                             only checks that it compiles
+#
+# Anybody can read these logs: pass or fail and test names only. No secrets, no signing, no pictures, no uploads to Apple.
+# The live server is blocked on the runner. The two-account tests get their own server and an empty database, thrown away.
+name: iOS tests
+on:
+  push:
+    branches: ["**"]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[ios-test') && 'test' || github.sha }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app
+  PRODUCTS: native/YourNextSpot/build/Build/Products
+jobs:
+  build:
+    if: contains(github.event.head_commit.message, '[ios-test')
+    name: Build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: What to run
+        id: plan
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: python3 native/YourNextSpot/scripts/ci-plan.py >> "$GITHUB_OUTPUT"
+      - name: Swift packages from last time
+        uses: actions/cache@v4
+        with:
+          path: ~/spm
+          key: spm-${{ hashFiles('native/YourNextSpot/project.yml') }}
+          restore-keys: spm-
+      - name: Build
+        working-directory: native/YourNextSpot
+        run: |
+          set -o pipefail
+          brew install -q xcodegen >/dev/null 2>&1
+          xcodegen -q
+          # Signed to run locally, as Xcode does for any simulator: no account or key needed.
+          xcodebuild build-for-testing -project YourNextSpot.xcodeproj -scheme YourNextSpot \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build -clonedSourcePackagesDirPath ~/spm \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$RUNNER_TEMP/build.log" 2>&1 || {
+              grep -E '(error|fatal error): ' "$RUNNER_TEMP/build.log" | sort -u | head -40
+              tail -25 "$RUNNER_TEMP/build.log"; exit 1; }
+          du -sh build/Build/Products
+      # Kept in the cache, which only this repo's own runs can read, not as a download.
+      - uses: actions/cache/save@v4
+        if: steps.plan.outputs.matrix != '[]'
+        with:
+          path: ${{ env.PRODUCTS }}
+          key: ios-products-${{ github.run_id }}-${{ github.run_attempt }}
+
+  test:
+    needs: build
+    if: needs.build.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.matrix) }}
+    name: ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.PRODUCTS }}
+          key: ios-products-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ios-products-${{ github.run_id }}-
+          fail-on-cache-miss: true
+      - name: Keep off the live server
+        run: |
+          printf '127.0.0.1 server-production-86e3bd3e.up.railway.app\n::1 server-production-86e3bd3e.up.railway.app\n' | sudo tee -a /etc/hosts >/dev/null
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          sudo systemsetup -settimezone Asia/Dubai >/dev/null 2>&1 || true
+          if curl -s -m 5 -o /dev/null https://server-production-86e3bd3e.up.railway.app; then echo "The live server still answers"; exit 1; fi
+      - name: Start an iPhone
+        run: native/YourNextSpot/scripts/ci-sim.sh "${{ matrix.device }}"
+      - uses: actions/checkout@v4
+        if: matrix.server
+        with: { ref: main, path: main-server, persist-credentials: false }
+      - name: Start a Chili server of its own
+        if: matrix.server
+        run: native/YourNextSpot/scripts/ci-server.sh main-server
+      - name: Test
+        env:
+          ONLY: ${{ matrix.only }}
+          TEST_RUNNER_CHILI_ARGS: ${{ matrix.args }}
+        run: native/YourNextSpot/scripts/ci-test.sh

@@ -1720,6 +1720,17 @@ final class Store: ObservableObject {
         save()
     }
 
+    /// Photos and clips that were still coming in when the visit was logged. Undone since: the files go.
+    func addLate(photos files: [String], clips: [String], to id: String) {
+        guard let i = visits.firstIndex(where: { $0.id == id }) else { Photos.delete(files); Videos.discard(clips); return }
+        let room = max(0, 10 - visits[i].photoFiles.count), clipRoom = max(0, Videos.perVisit - visits[i].videoFiles.count)
+        visits[i].photoFiles += files.prefix(room)
+        visits[i].videoFiles += clips.prefix(clipRoom)
+        Photos.delete(Array(files.dropFirst(room))); Videos.discard(Array(clips.dropFirst(clipRoom)))
+        save()
+        Task { await PhotoSync.shared.run() }
+    }
+
     private func listBody(_ id: String) -> ListDTO? {
         if id == Self.hitListKey { return ListDTO(name: "Hit list", emoji: "📌", items: wantToGo.map { .init(placeKey: $0.id, place: .init($0)) }) }
         guard let l = lists.first(where: { $0.id == id }) else { return nil }

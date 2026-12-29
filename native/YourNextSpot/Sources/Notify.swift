@@ -405,6 +405,7 @@ struct NotificationSettings: View {
                         Text(k.title)
                         Text(k.detail).font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
+                    .padding(.vertical, 8)
                 }
                 .tint(Ember.ember)
                 // What's in Friends, one by one.

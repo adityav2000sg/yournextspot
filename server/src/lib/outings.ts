@@ -88,6 +88,32 @@ export function claimShares(b: Bill, links: { name: string; claimedById: string 
   };
 }
 
+/**
+ * A share saved under a name that is somebody at the table by account is theirs: an older app (1.3.5) names whoever
+ * logged the visit instead of saying who they are, and they saw "Ana" where "You" belongs. Left alone when two people
+ * answer to that name, or when they already have a share.
+ */
+export function nameShares(b: Bill, people: { id: string; displayName: string | null }[]): Bill {
+  const free = people.filter((p) => !b.parts.some((x) => x.userId === p.id));
+  const taken = new Set<string>();
+  const find = (name: string) => {
+    const n = normName(name);
+    if (!n) return undefined;
+    const whole = free.filter((p) => normName(p.displayName ?? "") === n);
+    const hits = whole.length ? whole : free.filter((p) => normName(p.displayName ?? "").split(" ")[0] === n);
+    return hits.length === 1 && !taken.has(hits[0].id) ? hits[0].id : undefined;
+  };
+  return {
+    ...b,
+    parts: b.parts.map((p) => {
+      const id = !p.userId && p.name ? find(p.name) : undefined;
+      if (!id) return p;
+      taken.add(id);
+      return { userId: id, ...(p.value !== undefined ? { value: p.value } : {}) };
+    }),
+  };
+}
+
 /** The one push a tagged friend gets. Works for restaurants, cafés and bars alike. */
 export function outingAlert(fromName: string | null | undefined, placeName: string): { title: string; body: string } {
   const who = (fromName ?? "").trim().split(/\s+/)[0] || "A friend";

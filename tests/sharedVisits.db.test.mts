@@ -202,6 +202,25 @@ test("the bill: 30% leaves 70%, it stays saved for both, and it has to add up", 
   } finally { await t.done(); }
 });
 
+test("a bill saved by an older app that names people is still theirs", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Ong"), b = await t.join("Ben Tan");
+    await t.befriend(a, b);
+    await a.log("a1");
+    const o = (await a.tag("a1", { friendIds: [b.id] })).outing;
+    await b.log("b1", { outingId: o.id });
+    for (const [name, mine] of [["Ana", 38], ["Ana Ong", 41]] as const) {
+      const bill = { currency: "S$", total: 100, mode: "percent", parts: [{ userId: b.id, value: 100 - mine }, { name, value: mine }] };
+      await b.tag("b1", { friendIds: [a.id], bill });
+      const hers = (await a.waiting()).outings[0];
+      assert.equal(hers.yourShare, mine);
+      assert.deepEqual(hers.shares.map((s: Json) => s.userId).sort(), [a.id, b.id].sort());
+      assert.equal((await b.waiting()).outings[0].yourShare, 100 - mine);
+    }
+  } finally { await t.done(); }
+});
+
 test("someone not on Chili: a name in the split, a link, then a person, once", { skip }, async () => {
   const t = await table();
   try {

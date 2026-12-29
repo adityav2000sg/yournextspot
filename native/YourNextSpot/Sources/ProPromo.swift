@@ -45,6 +45,14 @@ struct ProOpening: View {
     }
 }
 
+/// Big words on two or three lines, as one block. (A line spacing below nought does nothing, so before iOS 26 they're a little looser.)
+private struct SetClose: ViewModifier {
+    let size: CGFloat
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) { content.lineHeight(.multiple(factor: 0.96)).padding(.bottom, 0.16 * size) } else { content }
+    }
+}
+
 struct ProPromoView: View {
     let promo: ProPromo
     let go: () -> Void
@@ -61,8 +69,7 @@ struct ProPromoView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(promo.big).font(Typo.fixedDisplay(promo.size * u)).tracking(-0.045 * promo.size * u)
-                            // Set close, as one block: SwiftUI ignores a line spacing below nought.
-                            .environment(\._lineHeightMultiple, 0.78)
+                            .modifier(SetClose(size: promo.size * u))
                             .minimumScaleFactor(0.4).foregroundStyle(metal).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {

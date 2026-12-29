@@ -7,7 +7,7 @@ import MapKit
 enum MapSpots {
     /// Zoomed in to a few streets (about 3 km top to bottom). Further out it's only Chili's pins.
     static func level(_ r: MKCoordinateRegion) -> Level {
-        r.span.latitudeDelta < 0.0015 ? .closest : r.span.latitudeDelta < 0.03 ? .close : .far
+        r.span.latitudeDelta < 0.0009 ? .closest : r.span.latitudeDelta < 0.03 ? .close : .far
     }
     enum Level { case far, close, closest }
 
@@ -71,6 +71,9 @@ final class StreetPins: ObservableObject {
     /// The map in squares of about 440 m, each asked for once: Apple's answer is cut short, so one wide question leaves
     /// whole streets out.
     private static var squares: [String: [Place]] = [:]
+    /// What the word searches added, by the square it's in.
+    private static var extras: [String: [Place]] = [:]
+    private static func square(_ p: Place) -> String { "\(Int((p.lat / high).rounded(.down))),\(Int((p.lng / wide).rounded(.down)))" }
     /// Grocers and corner shops: they wait until you're right up close, so they never take a café's room.
     private static var grocers: Set<String> = []
     private static let high = 0.004, wide = 0.005
@@ -158,11 +161,17 @@ final class StreetPins: ObservableObject {
                 show(squares)
             }
             // Up close, the word searches too: they know places the list leaves out.
-            guard Self.point(r) < 0.0000075, !Task.isCancelled else { return }
+            guard Self.point(r) < 0.000011, !Task.isCancelled else { return }
             let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
             let more = await PlaceSearch.around(r.center, radius: radius)
             guard !Task.isCancelled else { return }
-            show(squares, and: Self.kept(more))
+            // Kept by square, so they stay when you zoom back out.
+            for p in Self.kept(more) {
+                let key = Self.square(p)
+                if Self.extras[key, default: []].contains(where: { $0.id == p.id }) { continue }
+                Self.extras[key, default: []].append(p)
+            }
+            show(squares)
         }
     }
 
@@ -174,9 +183,9 @@ final class StreetPins: ObservableObject {
         }
     }
 
-    private func show(_ squares: [(key: String, centre: CLLocationCoordinate2D)], and more: [Place] = []) {
+    private func show(_ squares: [(key: String, centre: CLLocationCoordinate2D)]) {
         var seen = Set<String>()
-        let all = (squares.flatMap { Self.squares[$0.key] ?? [] } + more).filter { seen.insert($0.id).inserted }
+        let all = (squares.flatMap { Self.squares[$0.key] ?? [] } + squares.flatMap { Self.extras[$0.key] ?? [] }).filter { seen.insert($0.id).inserted }
         if all.map(\.id) != places.map(\.id) || all.isEmpty != places.isEmpty { places = all } else { objectWillChange.send() }
     }
 

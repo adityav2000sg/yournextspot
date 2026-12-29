@@ -1,24 +1,58 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 /// Press and hold a map pin: the five verdicts come up on a solid card at the foot of the map. Tap one to log it, with
 /// Undo. A tick as each verdict lights, a thump when it's logged.
 /// It listens on the whole map and says where the finger is, so a pin never keeps a pinch or a drag from the map.
+/// The map picks a pin while the finger is still on it, before it's clear whether this is a tap or a hold, so `press`
+/// says if a finger is down and `lifted` says it was only a tap after all.
 struct PinHold: UIGestureRecognizerRepresentable {
+    let press: Press
+    var lifted: () -> Void
     var ended: () -> Void
     var hold: (CGPoint) -> Void
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let g = UILongPressGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let g = Recognizer()
+        g.press = press
+        g.lifted = lifted
         g.minimumPressDuration = 0.35
         g.cancelsTouchesInView = false
         g.delegate = context.coordinator
         return g
     }
-    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+    func updateUIGestureRecognizer(_ g: Recognizer, context: Context) { g.lifted = lifted }
+    func handleUIGestureRecognizerAction(_ g: Recognizer, context: Context) {
         switch g.state {
-        case .began: hold(context.converter.location(in: .global))
+        case .began: press.waiting = nil; hold(context.converter.location(in: .global))
         case .ended, .cancelled, .failed: ended()
         default: break
+        }
+    }
+    @MainActor final class Press {
+        var down = false
+        /// The pin picked by a finger that hasn't lifted yet.
+        var waiting: MapPick?
+    }
+    final class Recognizer: UILongPressGestureRecognizer {
+        var press: Press?
+        var lifted: (() -> Void)?
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesBegan(touches, with: event)
+            // A second finger makes it a pinch.
+            if press?.down == true { press?.waiting = nil }
+            press?.down = true
+        }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesEnded(touches, with: event)
+            press?.down = false
+            lifted?()
+        }
+        /// Moved away, or taken over by a pinch: not a tap.
+        override func reset() {
+            super.reset()
+            press?.down = false
+            press?.waiting = nil
         }
     }
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {

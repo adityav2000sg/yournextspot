@@ -624,6 +624,7 @@ struct FullMapView: View {
     @State private var tapped: MapSelection<MapPick>?
     /// A finger held on a pin, and just after: its lift isn't a tap as well.
     @State private var held = Date.distantPast
+    @State private var press = PinHold.Press()
     @State private var searching = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
     var opening: MKCoordinateRegion? = nil
@@ -695,7 +696,7 @@ struct FullMapView: View {
             guard held.timeIntervalSinceNow < -0.4 else { tapped = nil; return }
             if let pick = t.value {
                 tapped = nil   // so the same pin can be tapped again
-                act(pick)
+                if press.down { press.waiting = pick } else { act(pick) }
                 return
             }
             guard let f = t.feature else { return }
@@ -819,7 +820,7 @@ struct FullMapView: View {
         .onMapCameraChange(frequency: .continuous) { named.moving($0.camera) }
         .mapControls { MapUserLocationButton(); MapCompass() }
         .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
-          .gesture(PinHold(ended: { if held == .distantFuture { held = .now } }) { finger in
+          .gesture(PinHold(press: press, lifted: { if let pick = press.waiting { press.waiting = nil; act(pick) } }, ended: { if held == .distantFuture { held = .now } }) { finger in
               // The nearest of your own pins under the finger.
               func off(_ p: Place) -> CGFloat {
                   proxy.convert(p.coordinate, to: .global).map { hypot($0.x - finger.x, $0.y - finger.y) } ?? .infinity

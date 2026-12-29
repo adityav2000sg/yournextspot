@@ -123,6 +123,9 @@ struct API {
         return (status, data)
     }
 
+    /// The language Chili is showing, which isn't always the phone's: the server writes vote lines in it.
+    private static let language = Bundle.main.preferredLocalizations.first ?? "en"
+
     /// The request, sent. Anything that isn't our server answering counts as offline: no connection, a timeout,
     /// a failed secure connection, or a hotel or airport wifi sign-in page that grabbed the request. So nothing
     /// that page says is ever taken as the server saving a change.
@@ -132,6 +135,7 @@ struct API {
         var req = URLRequest(url: comps.url!, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(language, forHTTPHeaderField: "Accept-Language")
         let sent = token
         if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {

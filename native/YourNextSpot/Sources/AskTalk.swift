@@ -24,7 +24,7 @@ struct AskSpot: Decodable, Equatable {
 
 /// Everything the screen needs for one answer.
 struct AskReply {
-    enum Do: Equatable { case openVisit(String), addPlace, plan(String) }
+    enum Do: Equatable { case openVisit(String), addPlace, plan(String), tryCity(String, String) }
     struct Choice: Identifiable { let id: String; let label: String; let visit: Visit }
     struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id } }
     struct Face: Identifiable { let friend: Friend; let count: Int; var id: String { friend.id } }
@@ -59,10 +59,12 @@ final class AskTalk: ObservableObject {
     /// Goes up when an answer lands.
     @Published private(set) var turn = 0
     private var last: AskFilters?
+    /// What the answer on screen was asked with, understood or guessed.
+    private var asked: AskFilters?
     private var run = 0
 
     /// "New": forget the question before.
-    func clear() { run += 1; last = nil; question = ""; stage = .resting }
+    func clear() { run += 1; last = nil; asked = nil; question = ""; stage = .resting }
 
     func ask(_ raw: String) async {
         let q = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
@@ -85,9 +87,27 @@ final class AskTalk: ObservableObject {
         let left = 0.9 * Double(steps.count) - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
-        last = understood
+        last = understood; asked = f
         stage = .answered(reply)
         turn += 1
+    }
+
+    /// "Try Salzburg": the same question, asked of the nearest city with votes. Nothing to understand again.
+    func tryCity(_ city: String, _ country: String) async {
+        guard var f = asked else { return }
+        run += 1
+        let me = run, store = Store.shared, started = Date.now
+        let was = f.where
+        f.where = city; f.nearMe = false
+        // "Where to eat in Hallstatt" becomes "Where to eat in Salzburg".
+        if let r = question.range(of: was, options: [.caseInsensitive, .diacriticInsensitive]), !was.isEmpty { question.replaceSubrange(r, with: city) } else { question = String(localized: "\(question), in \(city)") }
+        stage = .looking(Self.steps(f, store))
+        let reply = await places(f, question, store, country: country)
+        let left = 0.9 - Date.now.timeIntervalSince(started)
+        if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+        guard me == run else { return }
+        last = f; asked = f
+        stage = .answered(reply); turn += 1
     }
 
     /// "Was it one of these?" It was this one.
@@ -298,9 +318,11 @@ final class AskTalk: ObservableObject {
     // MARK: Somewhere to go
 
     private struct PlacesBody: Encodable { let filters: AskFilters, city: String; var country: String?; var lat: Double?, lng: Double? }
-    private struct PlacesOut: Decodable { let spots: [AskSpot]; let total: Int; let unproven: [String] }
+    private struct PlacesOut: Decodable { let spots: [AskSpot]; let total: Int; let unproven: [String]; let nearby: Near? }
+    /// The closest city that has an answer, only when this one has none.
+    private struct Near: Decodable { let city: String; let country: String }
 
-    private func places(_ f: AskFilters, _ q: String, _ s: Store) async -> AskReply {
+    private func places(_ f: AskFilters, _ q: String, _ s: Store, country: String? = nil) async -> AskReply {
         guard Connectivity.shared.online else { return offline() }
         guard API.token != nil else { return AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")]) }
         var f = f
@@ -315,12 +337,12 @@ final class AskTalk: ObservableObject {
             }
         } else {
             f.nearMe = false
-            let m = try? await CLGeocoder().geocodeAddressString(f.where).first
+            let m = try? await CLGeocoder().geocodeAddressString(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where).first
             // A country has many cities, and one is never picked for them.
-            if let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
+            if country == nil, let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for votes there.")])
             }
-            body = PlacesBody(filters: f, city: f.where, country: m?.isoCountryCode, lat: m?.location?.coordinate.latitude, lng: m?.location?.coordinate.longitude)
+            body = PlacesBody(filters: f, city: f.where, country: country ?? m?.isoCountryCode, lat: m?.location?.coordinate.latitude, lng: m?.location?.coordinate.longitude)
         }
         guard let out: PlacesOut = try? await API.call("POST", "/ask/places", body: body, timeout: 20) else { return trouble() }
         var picks: [AskReply.Pick] = []
@@ -332,6 +354,7 @@ final class AskTalk: ObservableObject {
         guard let best = picks.first else {
             return AskReply(pose: .holding(.ring), title: String(localized: "No votes in \(there)."),
                             lines: [f.dishes.first.map { String(localized: "Nobody I'd trust has vouched for \($0) there, so I won't guess.") } ?? String(localized: "Nobody I'd trust has been yet, so I won't guess.")],
+                            action: out.nearby.map { (.tryCity($0.city, $0.country), String(localized: "Try \($0.city)")) },
                             more: f.dishes.isEmpty ? [] : [String(localized: "Where should I eat in \(there)?")])
         }
         var lines = [best.spot.vote.line]

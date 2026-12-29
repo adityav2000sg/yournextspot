@@ -186,7 +186,9 @@ final class TripMaker: ObservableObject {
 
     private struct Guide: Decodable {
         struct Spot: Decodable { struct Vote: Decodable { let kind: String; let line: String; let source: String?; let url: String? }; struct Hint: Decodable { let lat: Double; let lng: Double }
-            let name: String; let kind: String?; let place: PlaceDTO?; let hint: Hint?; let votes: [Vote]; let score: Double; let dish: String? }
+            let name: String; let kind: String?; let place: PlaceDTO?; let hint: Hint?; let votes: [Vote]; let score: Double; let dish: String?; let starred: Bool?
+            /// The server says so. Before it did, only the English line told.
+            var hasStar: Bool { starred ?? votes.contains { ($0.source ?? "").contains("MICHELIN") && $0.line.range(of: "\\bstars?\\b", options: .regularExpression) != nil } } }
         struct Dish: Decodable { let dish: String; let times: Int; let loved: Int }
         let spots: [Spot]; let dishes: [Dish]?
     }
@@ -271,13 +273,13 @@ final class TripMaker: ObservableObject {
         let mine = Dictionary(grouping: store.visits.filter { near($0.place) }, by: \.place.id).mapValues { ($0[0].place, $0.map(\.rating.rawValue).max() ?? 0) }
         func same(_ a: Place, _ b: Place) -> Bool { a.id == b.id || (PlaceSearch.sameName(a.name, b.name) && TripCalendar.km(a.lat, a.lng, b.lat, b.lng) < 0.25) }
         var out: [TripSpot] = []
-        func add(_ p: Place, kind: String, votes: [TripSpot.Vote], score: Double, dish: String?) {
+        func add(_ p: Place, kind: String, votes: [TripSpot.Vote], score: Double, dish: String?, starred: Bool = false) {
             // What they eat, weighed as the picks do: a steakhouse isn't offered to a vegan.
             guard !out.contains(where: { $0.id == p.id }), near(p), !Dietary.shared.clashes(p) else { return }
             var s = TripSpot(id: p.id, name: p.name, kind: kind, lat: p.lat, lng: p.lng, votes: votes, score: score + Double(Dietary.shared.fit(p)), dish: dish)
             s.onHitList = hits.contains { same($0, p) }
             s.verdict = mine.values.first { same($0.0, p) }?.1
-            s.pricey = p.price.count >= 3 || votes.contains { Self.starred($0.source, $0.line) }
+            s.pricey = p.price.count >= 3 || starred
             s.photo = photo(p)
             out.append(s)
             // One they'd never go back to isn't counted as a candidate or shown.
@@ -290,7 +292,7 @@ final class TripMaker: ObservableObject {
         var asked: [String: Int] = [:], stars = 0
         // In the server's own order, which already weighs friends, guides and the crowd. A few starred tables are plenty.
         let todo = spots.filter { s in
-            if s.dish == nil, s.votes.contains(where: { Self.starred($0.source, $0.line) }) { stars += 1; return stars <= days + 1 }
+            if s.dish == nil, s.hasStar { stars += 1; return stars <= days + 1 }
             let k = s.kind ?? "restaurant"; asked[k, default: 0] += 1
             return s.dish != nil || asked[k]! <= (want[k] ?? 4)
         }
@@ -313,14 +315,12 @@ final class TripMaker: ObservableObject {
                 guard let p else { continue }
                 let s = some[i], votes = s.votes.map { TripSpot.Vote(kind: $0.kind, line: $0.line, source: $0.source, url: $0.url) }
                 if let j = out.firstIndex(where: { $0.id == p.id || PlaceSearch.sameName($0.name, p.name) }) { out[j].votes = votes + out[j].votes; out[j].score = max(out[j].score, place[s.name] ?? 0); out[j].dish = out[j].dish ?? s.dish }
-                else { add(p, kind: s.kind ?? p.experience.rawValue, votes: votes, score: place[s.name] ?? 0, dish: s.dish) }
+                else { add(p, kind: s.kind ?? p.experience.rawValue, votes: votes, score: place[s.name] ?? 0, dish: s.dish, starred: s.hasStar) }
                 if !scene.still { try? await Task.sleep(for: .milliseconds(70)) }
             }
         }
         return out
     }
-
-    private nonisolated static func starred(_ source: String?, _ line: String) -> Bool { (source ?? "").contains("MICHELIN") && line.range(of: "\\bstars?\\b", options: .regularExpression) != nil }
 
     /// Twelve seconds for one place, then it's passed over.
     private nonisolated static func lookup(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {

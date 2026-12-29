@@ -381,6 +381,7 @@ struct AskView: View {
             AppRouter.shared.ownVisitToOpen = id
             path.append(Route.place(v.place))
         case .addPlace: adding = true
+        case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
         case .plan(let q):
             // One trip is free, as everywhere else.
             if !pro.active, !(trips.plans.isEmpty && built.all.isEmpty) { offering = .trip } else { planning = q }

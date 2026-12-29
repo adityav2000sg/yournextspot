@@ -81,12 +81,18 @@ final class PastVisits: ObservableObject {
         presented = true
     }
 
+    /// Sign-out: these are the last person's visits and friends.
+    func reset() { all = []; loaded = false; loadedAt = nil; presented = false; offerReady = false; logClosed = false }
+
     func load(force: Bool = false) async {
         if !force, let t = loadedAt, Date.now.timeIntervalSince(t) < 300 { return }
         if AppConfig.demo { all = demo(); loaded = true; loadedAt = .now; return }
         guard API.token != nil else { all = []; loaded = true; return }
         struct R: Decodable { let suggestions: Lossy<PastVisitSuggestion> }
-        guard let r: R = try? await API.call("GET", "/outings/suggestions") else { loaded = true; return }
+        let who = Store.shared.owner
+        let r: R? = try? await API.call("GET", "/outings/suggestions")
+        guard Store.shared.owner == who else { return }
+        guard let r else { loaded = true; return }
         all = r.suggestions.items
         loaded = true
         loadedAt = .now

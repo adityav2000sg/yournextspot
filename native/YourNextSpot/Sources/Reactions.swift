@@ -284,6 +284,7 @@ struct VisitConversation: View {
                     chiliLine
                     Text("Comments").typo(.group).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 12)
                     if reactions.failed.contains(visitId) && list.isEmpty {
                         LoadFailedRow(title: String(localized: "Couldn't load the comments.")) { await reactions.loadComments(visitId) }
                     } else {

@@ -111,7 +111,7 @@ enum CheckIn {
                    let when = cal.date(bySettingHour: 9, minute: 0, second: 0, of: monday), when > now {
                     let c = UNMutableNotificationContent()
                     let spotsN = Set(these.map(\.place.id)).count
-                    let best = these.max { a, b in a.rating.rawValue != b.rating.rawValue ? a.rating.rawValue < b.rating.rawValue : a.visitDate < b.visitDate }
+                    let best = these.filter { !$0.isJustMe }.max { a, b in a.rating.rawValue != b.rating.rawValue ? a.rating.rawValue < b.rating.rawValue : a.visitDate < b.visitDate }
                     c.title = String(localized: "Last week, rated.")
                     var bits = [String(localized: "\(spotsN) spots")]
                     if let best, best.rating.rawValue >= Rating.solid.rawValue { bits.append(String(localized: "Best was \(best.place.name), \(best.rating.word)")) }

@@ -320,3 +320,10 @@ struct ChiliWarmth: View {
             .accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// A verdict's mark beside words that can wrap: it stays with the first line instead of floating between two.
+    func onFirstLine(_ style: UIFont.TextStyle = .footnote) -> some View {
+        alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + UIFontMetrics(forTextStyle: style).scaledValue(for: 4.5) }
+    }
+}

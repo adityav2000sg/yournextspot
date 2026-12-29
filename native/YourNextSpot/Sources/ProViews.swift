@@ -246,7 +246,7 @@ struct ChiliProView: View {
                         Text(s).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Ember.wine).padding(.horizontal, 12).padding(.vertical, 4).background(Ember.cream, in: Capsule())
                     }
                 }
-                Text(tight: p.price, -2).typo(short ? .large : .hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 4)
+                Text(tight: p.price, -2).font((short ? TypoStep.large : .hero).font).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 4)
                 if !note.isEmpty { Text(note).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.9)).padding(.top, 4).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.horizontal, 20).padding(.vertical, short ? 12 : 16)

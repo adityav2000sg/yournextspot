@@ -373,7 +373,7 @@ private struct CTA: View {
     let code: String
     var body: some View {
         HStack(spacing: 8) {
-            Image("Logo").resizable().frame(width: 33, height: 33).clipShape(RoundedRectangle(cornerRadius: 7.7, style: .continuous))
+            CrispImage(name: "Logo").frame(width: 33, height: 33).clipShape(RoundedRectangle(cornerRadius: 7.7, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
             VStack(alignment: .leading, spacing: 2) {
                 Text(hook).font(S.bric(12.7)).tracking(-0.2)

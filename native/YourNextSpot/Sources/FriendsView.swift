@@ -102,7 +102,7 @@ struct FriendsView: View {
                             BothWantSection().gapAbove(48)
                         }
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
-                        // The invite ladder, one card: 1 friend a Founding stamp, 3 Ember and Saffron, 10 the Scoville finish.
+                        // The invite ladder, one card: 1 friend a Host seal, 3 Ember and Saffron, 10 the Scoville finish.
                         InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
                         ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(52)
                     }

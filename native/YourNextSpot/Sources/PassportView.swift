@@ -87,6 +87,7 @@ struct PassportView: View {
                         .id(filter?.rawValue ?? "all")
                         // About all of you, not one kind of spot: shown on Everything only.
                         if filter == nil {
+                            if store.ledCount > 0 { LedToLine(times: store.ledCount).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             // Two ways to look back, one under the other: a line between them and none round them.

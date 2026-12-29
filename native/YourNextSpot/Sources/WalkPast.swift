@@ -51,7 +51,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         enabled = on
         UserDefaults.standard.set(on, forKey: "walkPast")
         if on {
-            Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+            Task { await Push.ask() }
             switch manager.authorizationStatus {
             case .notDetermined: wantsAlways = true; manager.requestWhenInUseAuthorization()
             case .authorizedWhenInUse: wantsAlways = true; manager.requestAlwaysAuthorization()
@@ -214,7 +214,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: 60)
         req.pointOfInterestFilter = PlaceSearch.nearFilter
         guard let items = try? await MKLocalSearch(request: req).start().mapItems,
-              let item = PlaceSearch.clean(items).compactMap({ i -> (MKMapItem, Double)? in
+              let item = PlaceSearch.sure(items).compactMap({ i -> (MKMapItem, Double)? in
                   guard let l = i.placemark.location else { return nil }
                   return (i, l.distance(from: here))
               }).filter({ $0.1 <= 50 }).min(by: { $0.1 < $1.1 })?.0 else { return }

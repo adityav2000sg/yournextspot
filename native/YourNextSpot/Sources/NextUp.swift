@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 final class NextUp: ObservableObject {
     static let shared = NextUp()
-    enum Step: String, CaseIterable { case lists, signIn, friend, calendar, diet, phone }
+    enum Step: String, CaseIterable { case howWasIt, lists, signIn, friend, calendar, diet, phone }
 
     @Published private(set) var closed: Set<String>
     /// Nothing more today: you just closed or finished one.
@@ -41,6 +41,8 @@ final class NextUp: ObservableObject {
         return Step.allCases.first { s in
             guard !closed.contains(s.rawValue), s != skipping else { return false }
             switch s {
+            // After your first log, before anything else: the alert that names the place is what brings the second one.
+            case .howWasIt: return !store.visits.isEmpty && !WalkPast.shared.enabled
             case .signIn: return !session.signedIn
             case .lists: return store.visits.count + store.wantToGo.count < 8 && RateQueue.shared.places.isEmpty
             case .friend: return session.signedIn && store.friends.isEmpty
@@ -104,6 +106,7 @@ struct NextUpCard: View {
 
     private func words(_ s: NextUp.Step) -> (String, String, String) {
         switch s {
+        case .howWasIt: ("moon.stars.fill", String(localized: "Let Chili ask how it was"), String(localized: "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen."))
         case .signIn: ("person.crop.circle.fill", String(localized: "Keep your spots safe"), String(localized: "Sign in and they're on any phone you pick up next."))
         case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, Beli, or a screenshot."))
         case .friend: ("person.badge.plus", String(localized: "Add a friend"), String(localized: "See their spots and settle where to go."))
@@ -115,6 +118,7 @@ struct NextUpCard: View {
 
     private func act(_ s: NextUp.Step) {
         switch s {
+        case .howWasIt: WalkPast.shared.setEnabled(true); next.rest()
         case .signIn: onSignIn()
         case .lists: onImport()
         case .friend: sheet = .friend

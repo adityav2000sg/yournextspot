@@ -396,11 +396,12 @@ struct MomentView: View {
 
     private var buttons: some View {
         VStack(spacing: 4) {
-            NudgeAsk(tint: place.experience.flat).padding(.bottom, 8)
             // Just me: nothing here asks you to show it to anyone.
             if visit.isJustMe {
                 Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
             } else {
+                // It talks about friends, so never after a visit you kept to yourself.
+                NudgeAsk()
                 Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
                 Button(action: onDone) {
                     Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())

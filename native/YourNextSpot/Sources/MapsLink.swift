@@ -110,7 +110,8 @@ enum MapsLink {
             t = String(t[m.range.upperBound...])
         }
         let dashes = t.components(separatedBy: " - ")
-        let emirates: Set<String> = ["dubai", "abu dhabi", "sharjah", "ajman", "al ain", "ras al khaimah", "fujairah", "umm al quwain", "united arab emirates"]
+        let emirates: Set<String> = ["dubai", "abu dhabi", "sharjah", "ajman", "al ain", "ras al khaimah", "fujairah", "umm al quwain", "united arab emirates",
+                                     "دبي", "أبوظبي", "أبو ظبي", "الشارقة", "عجمان", "العين", "رأس الخيمة", "الفجيرة", "أم القيوين", "الإمارات العربية المتحدة"]
         if dashes.count > 1, emirates.contains(dashes[dashes.count - 1].lowercased()) {
             let parts = dashes.flatMap { $0.components(separatedBy: ", ") }
             return (parts[0], parts.dropFirst().joined(separator: ", "))
@@ -215,6 +216,7 @@ extension PlaceSearch {
         let inLine = pool.filter { let n = Self.fold($0.name); return n.count > 3 && line.contains(n) }
         if let hit = inLine.min(by: { (-Self.fold($0.name).count, metres($0)) < (-Self.fold($1.name).count, metres($1)) }) { return hit }
         if !found.isAddress, let hit = pool.filter({ SearchWords.nameMatches($0.name ?? "", name) }).min(by: { metres($0) < metres($1) }) { return hit }
+        if !found.isAddress, let hit = await inArabic(name, near: c).filter({ metres($0) < reach }).min(by: { metres($0) < metres($1) }) { return hit }
         if !found.isAddress, let hit = await Self.google(String((found.line ?? name).prefix(120)), near: c).first(where: { metres($0) < reach }) { return hit }
         return found.street && !found.isAddress ? await spot(named: name, at: c) : nil
     }
@@ -235,6 +237,9 @@ extension PlaceSearch {
             }.min { metres($0) < metres($1) }
         }
         if let hit = best(await search(name, near: c)) { return hit }
+        // Google can have the name in English where Apple has it only in Arabic: the same sound on the same corner.
+        if let hit = best(await foodAround(c)) { return hit }
+        if let hit = best(await inArabic(name, near: c)) { return hit }
         if let hit = best(await Self.google(name, near: c)) { return hit }
         let around = try? await CLGeocoder().reverseGeocodeLocation(pin).first
         let item = MKMapItem(placemark: around.map { MKPlacemark(coordinate: c, postalAddress: $0.postalAddress ?? CNPostalAddress()) } ?? MKPlacemark(coordinate: c))

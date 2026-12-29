@@ -27,7 +27,7 @@ struct MomentView: View {
     @State private var cover: String?
     @State private var added: [String] = []
     @State private var picked: PhotosPickerItem?
-    @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 172 : 208
+    @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
 
     private enum Stage: Int, Comparable {
         case start, card, badge, words, numbers, done
@@ -49,15 +49,17 @@ struct MomentView: View {
                 top
                 Group {
                     PosterText(news.title, step: .large).accessibilityAddTraits(.isHeader)
-                    Text(news.sub).font(.system(.body)).opacity(0.92)
+                    Text(line).font(.system(.body)).opacity(0.92)
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                 }
                 .opacity(stage >= .words ? 1 : 0)
                 .padding(.top, 0)
-                card.padding(.top, 24)
-                    .offset(y: stage >= .card ? dip : 90)
-                    .opacity(stage >= .card ? 1 : 0)
-                numbers.padding(.top, 28)
+                // Solid from its first frame: it comes up from below the screen, never through a fade.
+                card.padding(.top, 18)
+                    // Moves as one piece: nothing inside it lags behind on the way up.
+                    .geometryGroup()
+                    .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
+                numbers.padding(.top, 20)
                     .opacity(stage >= .numbers ? 1 : 0)
                 // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
                 if result.firstTime {
@@ -66,7 +68,7 @@ struct MomentView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 12).padding(.bottom, 24)
+            .padding(.top, 8).padding(.bottom, 12)
             .readableColumn()
         }
         .scrollIndicators(.hidden)
@@ -97,8 +99,7 @@ struct MomentView: View {
                         .opacity(1 - wave)
                         .position(x: badgeAt.x - origin.x, y: badgeAt.y - origin.y)
                 }
-                // High up, over the top line, so they never sit behind the headline.
-                if fire { Celebration(on: true).frame(maxHeight: .infinity, alignment: .top).offset(y: -116).opacity(0.75) }
+                if fire { VerdictBurst(from: CGPoint(x: badgeAt.x - origin.x, y: badgeAt.y - origin.y)) }
                 if visit.rating == .never { Color.black.opacity(stage >= .badge ? 0.2 : 0) }
             }
         }
@@ -115,7 +116,7 @@ struct MomentView: View {
             VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
         }
         .font(.system(.subheadline)).opacity(0.9)
-        .padding(.bottom, 24)
+        .padding(.bottom, 18)
     }
     private var logged: some View {
         HStack(spacing: 6) { Image(systemName: "checkmark").font(.system(.footnote, weight: .bold)); Text("Logged") }
@@ -141,7 +142,7 @@ struct MomentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(visit.rating.word).typo(.section)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.trailing, 88).padding(.top, 12).padding(.bottom, 12)
+                    .padding(.trailing, 88).padding(.top, 8).padding(.bottom, 10)
                 ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                     VStack(alignment: .leading, spacing: 0) {
                         Hairline()
@@ -150,7 +151,7 @@ struct MomentView: View {
                     .opacity(rows > i ? 1 : 0)
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 8)
+            .padding(.horizontal, 20).padding(.bottom, 6)
         }
         .foregroundStyle(Ember.ink)
         .background(Ember.paper)
@@ -205,15 +206,15 @@ struct MomentView: View {
 
     /// Only when you answered "Which one wins?" for this spot, and the headline isn't already the ranking.
     private var ranking: String? {
-        guard result.compared, let s = frozen?.standing, s.list.count > 1, news.kind != .favourite, news.kind != .topThree else { return nil }
+        guard result.compared, let s = frozen?.standing, s.list.count >= 3, news.kind != .favourite, news.kind != .topThree else { return nil }
         return RankLine.make(place.experience, pos: s.pos, of: s.list.count, country: s.country)
     }
 
     @ViewBuilder private func row(_ e: Entry) -> some View {
         switch e.kind {
         case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
-        case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 14)
-        case .covers: covers.padding(.vertical, 14)
+        case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10)
+        case .covers: covers.padding(.vertical, 10)
         case .photo:
             PhotosPicker(selection: $picked, matching: .images) {
                 pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
@@ -234,7 +235,7 @@ struct MomentView: View {
             }
         }
         .font(.system(.body))
-        .padding(.vertical, 14)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
 
@@ -286,7 +287,7 @@ struct MomentView: View {
         let inCity = store.spots(in: c), here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
         let areas = store.stamps.count, kinds = Set(store.visits.filter { $0.place.experience == e }.map { Outlet.key($0.place) }).count
         let all = Stat(id: "all", n: result.spotNumber, from: result.spotNumber - new) { String(localized: "\($0) spots so far") }
-        let city = Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) spots in \(c.name)") }
+        let city = Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) in \(c.name)") }
         let times = Stat(id: "here", n: here, from: here - 1) { String(localized: "\($0) times here") }
         let area = Stat(id: "areas", n: areas, from: areas - (result.newArea ? 1 : 0)) { String(localized: "\($0) areas") }
         let kind = Stat(id: "kind", n: kinds, from: kinds - new) { n in
@@ -342,12 +343,16 @@ struct MomentView: View {
                 .buttonStyle(.pressable)
             }
         }
-        .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin).padding(.top, 34).padding(.bottom, UIScreen.main.bounds.height < 700 ? 14 : 4)
         .readableColumn()
         .background {
             // The foot of the light, darkened with the rest of the screen for a Never.
             let foot = visit.rating == .never ? place.experience.deep.mix(with: .black, by: 0.2) : place.experience.deep
-            LinearGradient(stops: [.init(color: foot.opacity(0), location: 0), .init(color: foot, location: 0.2)], startPoint: .top, endPoint: .bottom)
+            // Whatever scrolls under it has faded out completely before it reaches the button.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [foot.opacity(0), foot], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                foot
+            }
                 .ignoresSafeArea()
         }
         .opacity(stage >= .done ? 1 : 0)
@@ -374,6 +379,9 @@ struct MomentView: View {
             here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
             moment: visit.moment, with: visit.with, vibes: visit.vibes))
     }
+
+    /// The line under the headline. A visit only you can see isn't told to tell everyone.
+    private var line: String { visit.isJustMe && news.kind == .night ? String(localized: "This one's just for you.") : news.sub }
 
     private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store) }
 
@@ -407,8 +415,6 @@ struct MomentView: View {
         } else {
             // Once the screen itself has finished sliding up, so the card's rise is seen.
             try? await Task.sleep(for: .milliseconds(420))
-            // The rockets take a moment to climb: sent up now, they open as the verdict lands.
-            if rare { fire = true }
             withAnimation(.spring(response: 0.7, dampingFraction: 0.84)) { stage = .card }
             try? await Task.sleep(for: .milliseconds(520))
             withAnimation(landing.spring) { stage = .badge }
@@ -419,7 +425,8 @@ struct MomentView: View {
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.55)) { dip = 0 }
                 }
             }
-            if visit.rating == .obsessed {
+            if rare { fire = true }
+            if visit.rating == .obsessed, !rare {
                 waving = true
                 withAnimation(.easeOut(duration: 1.1)) { wave = 1 } completion: { waving = false }
             }
@@ -445,16 +452,88 @@ struct MomentView: View {
     }
 }
 
-/// "Number 2 of your 7 restaurants in Singapore".
+/// "Your favourite of 3 restaurants in Singapore", "Second of your 5 restaurants in Singapore".
 enum RankLine {
     static func make(_ e: Experience, pos: Int, of n: Int, country: String?) -> String {
-        let s = switch e {
-        case .restaurant: String(localized: "Number \(pos + 1) of your \(n) restaurants")
-        case .coffee: String(localized: "Number \(pos + 1) of your \(n) cafés")
-        case .bar: String(localized: "Number \(pos + 1) of your \(n) bars")
+        let s: String
+        if pos == 0 {
+            s = switch e {
+            case .restaurant: String(localized: "Your favourite of \(n) restaurants")
+            case .coffee: String(localized: "Your favourite of \(n) cafés")
+            case .bar: String(localized: "Your favourite of \(n) bars")
+            }
+        } else {
+            let place = ordinal(pos + 1)
+            s = switch e {
+            case .restaurant: String(localized: "\(place) of your \(n) restaurants")
+            case .coffee: String(localized: "\(place) of your \(n) cafés")
+            case .bar: String(localized: "\(place) of your \(n) bars")
+            }
         }
         guard let country else { return s }
-        return String(localized: "rank.in", defaultValue: "\(s) in \(country)", comment: "Number 2 of your 7 restaurants, in Singapore.")
+        return String(localized: "rank.in", defaultValue: "\(s) in \(country)", comment: "Second of your 7 restaurants, in Singapore.")
+    }
+    private static func ordinal(_ n: Int) -> String {
+        switch n {
+        case 2: return String(localized: "Second")
+        case 3: return String(localized: "Third")
+        case 4: return String(localized: "Fourth")
+        case 5: return String(localized: "Fifth")
+        default:
+            let f = NumberFormatter(); f.numberStyle = .ordinal; f.locale = .current
+            return f.string(from: n as NSNumber) ?? "\(n)"
+        }
+    }
+}
+
+/// One large burst from the verdict, for the rare ones: cream, honey and chili sparks that shoot out behind the card, slow
+/// down, sink a little and go out. Drawn, so it's always centred on the verdict and never runs on.
+struct VerdictBurst: View {
+    let from: CGPoint
+    @State private var start = Date.now
+    @State private var over = false
+    private static let life = 2.0
+    private struct Spark { let angle, speed, size, life: Double; let colour: Int }
+    private static let sparks: [Spark] = {
+        var g = SeededRandom(seed: 7)
+        return (0..<150).map { i in
+            Spark(angle: (Double(i) + .random(in: -0.4...0.4, using: &g)) / 150 * 2 * .pi, speed: .random(in: 260...620, using: &g),
+                  size: .random(in: 2.5...5, using: &g), life: .random(in: 0.65...1, using: &g), colour: i % 5)
+        }
+    }()
+    private static let colours = [Ember.paper, Ember.c(0xF2A93B), Ember.paper, Ember.c(0xFF7A5C), Ember.c(0xFFD9A0)]   // design-ok: sparks, not surfaces
+    var body: some View {
+        TimelineView(.animation(paused: over)) { t in
+            Canvas { ctx, _ in
+                let now = t.date.timeIntervalSince(start) / Self.life
+                guard now < 1 else { return }
+                for s in Self.sparks {
+                    let p = min(1, now / s.life)
+                    guard p < 1 else { continue }
+                    func at(_ p: Double) -> CGPoint {
+                        let d = s.speed * (1 - pow(1 - p, 3))
+                        return CGPoint(x: from.x + cos(s.angle) * d, y: from.y + sin(s.angle) * d + 70 * p * p)
+                    }
+                    var path = Path(); path.move(to: at(max(0, p - 0.05))); path.addLine(to: at(p))
+                    // Out before it reaches the clock.
+                    let clear = min(1, max(0, (at(p).y - 70) / 90))
+                    ctx.opacity = (p < 0.6 ? 0.95 : 0.95 * (1 - p) / 0.4) * clear
+                    ctx.stroke(path, with: .color(Self.colours[s.colour]), style: StrokeStyle(lineWidth: s.size * (1 - p * 0.5), lineCap: .round))
+                }
+            }
+        }
+        .task { try? await Task.sleep(for: .seconds(Self.life)); over = true }
+    }
+}
+/// The same burst every time.
+private struct SeededRandom: RandomNumberGenerator {
+    var seed: UInt64
+    mutating func next() -> UInt64 {
+        seed &+= 0x9E3779B97F4A7C15
+        var z = seed
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }
 

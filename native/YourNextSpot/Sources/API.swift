@@ -157,8 +157,10 @@ struct API {
     struct Empty: Decodable {}
 
     /// Raw bytes from an authorised GET, e.g. a profile photo.
-    static func data(_ path: String) async throws -> Data {
-        var req = URLRequest(url: AppConfig.apiBase.appendingPathComponent("api/native" + path), timeoutInterval: 20)
+    /// The query goes in on its own: a "?" in the path would be escaped, and the server wouldn't know the address.
+    static func data(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+        let url = AppConfig.apiBase.appendingPathComponent("api/native" + path)
+        var req = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query), timeoutInterval: 20)
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw APIError.server(String(localized: "Not found")) }

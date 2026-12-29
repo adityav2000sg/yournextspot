@@ -55,19 +55,20 @@ final class WalletCard: ObservableObject {
         defer { loading = false }
         guard CardWear.hasFirst else {
             other = nil
-            pass = await Self.fetch("/me/pass/2")
+            pass = await Self.fetch()
             return
         }
-        async let edition = Self.fetch("/me/pass/2?card=first")
-        async let type = Self.fetch("/me/pass/2?card=type")
+        async let edition = Self.fetch(card: "first")
+        async let type = Self.fetch(card: "type")
         let (e, t) = await (edition, type)
         let first = CardWear.worn(CardWear.choice, own: "") == CardWear.first
         pass = first ? e : t
         other = first ? t : e
     }
 
-    private static func fetch(_ path: String) async -> PKPass? {
-        guard let data = try? await API.data(path) else { return nil }
+    private static func fetch(card: String? = nil) async -> PKPass? {
+        let query = card.map { [URLQueryItem(name: "card", value: $0)] } ?? []
+        guard let data = try? await API.data("/me/pass/2", query: query) else { return nil }
         return try? PKPass(data: data)
     }
 

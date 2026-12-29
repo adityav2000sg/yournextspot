@@ -671,7 +671,23 @@ struct BlockedView: View {
 struct SignInButtons: View {
     @EnvironmentObject var session: Session
     @Environment(\.colorScheme) private var scheme
+    #if !APPCLIP
+    /// Watched, because Apple's answer can come while this is on screen.
+    @AppStorage(AgeBand.key) private var band = ""
+    #endif
     var body: some View {
+        #if !APPCLIP
+        // An account is for 13 and over. Only known where a law has Apple say so.
+        if AgeBand.known == .under13 {
+            Text("Accounts are for people aged 13 and over. What you log stays on this phone.")
+                .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).id(band)
+        } else { buttons }
+        #else
+        buttons
+        #endif
+    }
+    private var buttons: some View {
         VStack(spacing: 12) {
             SignInWithAppleButton(.continue) { req in
                 req.requestedScopes = [.fullName, .email]

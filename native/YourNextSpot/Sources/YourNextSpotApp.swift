@@ -313,6 +313,9 @@ struct RootView: View {
         .modifier(SocialHooks())
         #if !APPCLIP
         .modifier(GoingProHooks())
+        .modifier(TripSyncHook())
+        // People who set Chili up before this was asked.
+        .asksAge(phase == .active && !onboarding && !firstRun)
         .modifier(ProNudgeHooks(tab: tab))
         #endif
         .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
@@ -622,11 +625,19 @@ struct RootView: View {
     private static func writes(_ tab: String) -> Bool { tab == "ask" || tab == "trips" }
 
     /// The one-time photo question, a few seconds in, never over onboarding or an invite.
+    /// Nobody known to be under 18 is offered to go public.
+    private static var isMinor: Bool {
+        #if APPCLIP
+        false
+        #else
+        AgeBand.isMinor
+        #endif
+    }
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
         // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
         guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, !Self.writes(tab), !Self.somethingOpen, !openingUsed,
-              !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
+              !onboarding, !firstRun, pendingInvite == nil, !past.presented, !Self.isMinor, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
         useOpening()
         askPhotos = true
     }

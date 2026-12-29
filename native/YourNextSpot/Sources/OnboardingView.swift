@@ -87,6 +87,8 @@ struct OnboardingView: View {
             if step == .save { signedIn() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
+        // Where a law asks for it: after the opening, before there's an account.
+        .asksAge(step != .welcome)
         .onAppear(perform: resume)
         .onChange(of: step) { keep() }
         .onChange(of: places) {

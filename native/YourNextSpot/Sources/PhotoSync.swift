@@ -134,11 +134,21 @@ final class PhotoSync {
         struct R: Decodable { let photos: [Remote] }
         struct Remote: Decodable { let id: String; let clientKey: String; let position: Int; let url: URL; let kind: String?; let contentType: String? }
         let r: R = try await API.call("GET", "/photos")
-        let known = Set(state.cloudID.values)
+        let known = Dictionary(state.cloudID.map { ($0.value, $0.key) }, uniquingKeysWith: { a, _ in a })
+        let shown = Set(Store.shared.visits.flatMap { $0.photoFiles + $0.videoFiles })
         let visitIDs = Set(Store.shared.visits.map(\.id))
         var fetched: [String: [(Int, String)]] = [:], clips: [String: [(Int, String)]] = [:]
-        for p in r.photos where !known.contains(p.id) && visitIDs.contains(p.clientKey) && !state.deletes.contains(p.id) {
+        for p in r.photos where visitIDs.contains(p.clientKey) && !state.deletes.contains(p.id) {
             let isVideo = p.kind == "video" || (p.contentType ?? "").hasPrefix("video")
+            if let name = known[p.id] {
+                if shown.contains(name) { continue }
+                // Still on this phone, but its visit lost track of it (videos did, on signing out and in again): put back.
+                if isVideo ? Videos.size(name) > 0 : Photos.has(name) {
+                    if isVideo { clips[p.clientKey, default: []].append((p.position, name)) } else { fetched[p.clientKey, default: []].append((p.position, name)) }
+                    continue
+                }
+                state.cloudID[name] = nil
+            }
             guard let (data, resp) = try? await URLSession.shared.data(from: p.url),
                   (resp as? HTTPURLResponse)?.statusCode == 200,
                   let name = isVideo ? Videos.write(data) : Photos.write(data) else { continue }

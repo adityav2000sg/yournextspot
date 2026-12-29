@@ -235,7 +235,7 @@ private struct TripCalendarSheet: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    Text("Chili looks for flights, hotels and tables you've already booked. It stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
+                    Text("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 8) {
@@ -329,7 +329,7 @@ struct TripBuildView: View {
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if let c = scene.at {
                 Text(c.name).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 0 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)

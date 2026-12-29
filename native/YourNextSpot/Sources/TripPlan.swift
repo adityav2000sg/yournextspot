@@ -32,8 +32,16 @@ final class TripPlans: ObservableObject {
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
-    /// Sign-out: these were the last person's trips and friends.
-    func reset() { plans = []; loading = []; failed = []; try? FileManager.default.removeItem(at: Self.file) }
+    /// Sign-out: these were the last person's trips and friends. Put aside for them, and back when they sign in again.
+    func reset(parkFor id: String? = nil) {
+        if !plans.isEmpty { Parked.put(Self.file, for: id) }
+        plans = []; loading = []; failed = []; try? FileManager.default.removeItem(at: Self.file)
+    }
+    func back(for id: String) {
+        guard let d = Parked.take(Self.file, for: id), let p = try? JSONDecoder().decode([TripPlan].self, from: d) else { return }
+        plans += p.filter { p in !plans.contains { $0.id == p.id } }
+        save()
+    }
 
     func plan(_ id: String) -> TripPlan? { plans.first { $0.id == id } }
     func add(_ c: HereCity) -> String {

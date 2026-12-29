@@ -7,7 +7,7 @@ import FoundationModels
 #if !APPCLIP
 // MARK: - A trip that builds itself: one sentence, their calendar, and places with a vote behind them
 
-/// A finished trip, kept on the phone.
+/// A finished trip, kept on the phone and with the account.
 struct BuiltTrip: Codable, Identifiable, Hashable {
     var id = UUID().uuidString
     var country: String
@@ -23,6 +23,8 @@ struct BuiltTrip: Codable, Identifiable, Hashable {
     var cancelled: Date? = nil
     /// Planned again while they were there: the day the new plan starts. The days before it are as they were.
     var again: TripDay? = nil
+    /// When it was last changed on any phone. Nil in trips from before they were kept with the account.
+    var changed: Date? = nil
     var spots: [TripSpot] { days.flatMap(\.meals).compactMap(\.spot) }
     var title: String { cities.map(\.name).formatted(.list(type: .and)) }
 }
@@ -36,15 +38,49 @@ final class BuiltTrips: ObservableObject {
     private init() {
         #if DEBUG
         if let w = Launch.value("-tripsMade") { all = TripMadeUp.trips(w); return }
+        if Launch.has("-tripsOld") { UserDefaults.standard.removeObject(forKey: Self.waitingKey) }
+        // As on a new phone: only what the account has.
+        if Launch.has("-tripsForget") { try? FileManager.default.removeItem(at: Self.file); UserDefaults.standard.removeObject(forKey: Self.waitingKey) }
         #endif
         guard !AppConfig.demo, let d = try? Data(contentsOf: Self.file), let t = try? JSONDecoder().decode([BuiltTrip].self, from: d) else { return }
         all = t
+        // The first time with a version that keeps them with the account: all of them go up.
+        waiting = UserDefaults.standard.stringArray(forKey: Self.waitingKey).map(Set.init) ?? Set(t.map(\.id))
     }
+
+    // MARK: Kept with the account (TripSync.swift)
+
+    private static let waitingKey = "trips.waiting"
+    /// Changed on this phone and not with the account yet.
+    var waiting: Set<String> = [] { didSet { if keeps, waiting != oldValue { UserDefaults.standard.set(Array(waiting), forKey: Self.waitingKey) } } }
+    var syncing = false, again = false
+    /// Not the made-up ones of a test or the demo.
+    var keeps: Bool {
+        #if DEBUG
+        // -tripsOld: as the version before this one, which kept them on the phone alone.
+        if Launch.has("-tripsMade") || Launch.has("-tripsOld") { return false }
+        #endif
+        return !AppConfig.demo
+    }
+    /// What came down from the account.
+    func take(_ t: [BuiltTrip]) { all = t; save() }
+
     /// In place of the one it changes, when it changes one.
-    func add(_ t: BuiltTrip, for old: String? = nil) { if let old { all.removeAll { $0.id == old } }; all.insert(t, at: 0); save() }
-    func remove(_ id: String) { all.removeAll { $0.id == id }; save() }
-    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; save() }
-    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; save() }
+    func add(_ t: BuiltTrip, for old: String? = nil) {
+        if let old { drop(old) }
+        all.insert(t, at: 0); changed(0)
+    }
+    func remove(_ id: String) { drop(id); save(); Task { await sync() } }
+    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; changed(i) }
+    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; changed(i) }
+    private func changed(_ i: Int) {
+        if keeps { all[i].changed = .now; waiting.insert(all[i].id) }
+        save(); Task { await sync() }
+    }
+    private func drop(_ id: String) {
+        all.removeAll { $0.id == id }; waiting.remove(id)
+        if keeps, let who = Session.shared.user?.id { setGone(id, .now, who) }
+    }
     /// Sign-out: these were the last person's. They're put aside for that account, and are there again when it signs back in.
     func reset(parkFor id: String? = nil) {
         #if DEBUG
@@ -54,16 +90,18 @@ final class BuiltTrips: ObservableObject {
         if let id, !all.isEmpty, !AppConfig.demo, let d = try? JSONEncoder().encode(all) {
             try? d.write(to: Self.parked(id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-        all = []; try? FileManager.default.removeItem(at: Self.file)
+        all = []; waiting = []; try? FileManager.default.removeItem(at: Self.file)
     }
     /// This account is back on this phone: so are its trips, beside any made before signing in.
     func back(for id: String) {
         guard let d = try? Data(contentsOf: Self.parked(id)), let t = try? JSONDecoder().decode([BuiltTrip].self, from: d) else { return }
-        all += t.filter { p in !all.contains { $0.id == p.id } }
-        save(); Self.discard(id)
+        let new = t.filter { p in !all.contains { $0.id == p.id } }
+        // Up again too: some may never have got there. An older copy never replaces a newer one.
+        all += new; waiting.formUnion(new.map(\.id))
+        save(); try? FileManager.default.removeItem(at: Self.parked(id))
     }
     /// The account is gone: nothing of it is kept.
-    static func discard(_ id: String) { try? FileManager.default.removeItem(at: parked(id)) }
+    static func discard(_ id: String) { try? FileManager.default.removeItem(at: parked(id)); forgetGone(id) }
     private static func parked(_ id: String) -> URL {
         let safe = String(id.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).prefix(64)
         return .applicationSupportDirectory.appending(path: "trips-parked-\(safe).json")

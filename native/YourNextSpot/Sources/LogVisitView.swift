@@ -847,7 +847,7 @@ struct LogVisitView: View {
             merged.videoFiles += videos.prefix(clipRoom)
             Videos.discard(Array(videos.dropFirst(clipRoom)))
             clipsSaved = true
-            defer { late.saved(v.id, store) }
+            defer { late.saved(v.id, store, change: store.newestChange) }
             let before = merged
             for n in names where !store.companyNames(merged).contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { merged.with.append(n) }
             if !merged.isJustMe { for id in ids where !merged.withIds.contains(id) { merged.withIds.append(id) } }
@@ -913,8 +913,7 @@ struct LogVisitView: View {
     private func finishSave(files: [String]) {
         guard let rating else { saving = false; photos += late.giveBack(); return }
         if let editing {
-            Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) })
-            Videos.delete(editing.videoFiles.filter { !keptVideos.contains($0) })
+            PhotoSync.shared.leave(editing.photoFiles.filter { !keptPhotos.contains($0) } + editing.videoFiles.filter { !keptVideos.contains($0) })
         }
         // Photos and clips that reached this visit while its form was open (still loading when it was logged, or back
         // from the account) stay on it: the form never showed them, so leaving them out wasn't a choice.
@@ -959,7 +958,7 @@ struct LogVisitView: View {
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank)
         }
-        late.saved(visit.id, store)
+        late.saved(visit.id, store, change: store.newestChange)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
         if let joining { OutingStore.shared.joined(joining.id) }
@@ -1358,6 +1357,7 @@ final class LateMedia {
     /// The form was closed without logging.
     var cancelled = false
     private var visit: String?
+    private var change: UUID?
     private var photos: [UIImage] = []
     private var clips: [String] = []
 
@@ -1375,7 +1375,8 @@ final class LateMedia {
         clips.append(clip); flush(store)
         return true
     }
-    func saved(_ id: String, _ store: Store) { visit = id; flush(store) }
+    /// `change`: what Undo would take back, when the visit was already there before.
+    func saved(_ id: String, _ store: Store, change: UUID? = nil) { visit = id; self.change = change; flush(store) }
 
     /// Leaving Chili while a video is still being shrunk: iOS gives it the time to finish. Call the answer when done.
     static func keepGoing() -> () -> Void {
@@ -1401,9 +1402,10 @@ final class LateMedia {
         guard let visit, !(photos.isEmpty && clips.isEmpty) else { return }
         let ready = photos, films = clips
         photos = []; clips = []
+        let change = change
         Task {
             let files = await Task.detached(priority: .userInitiated) { ready.compactMap(Photos.save) }.value
-            store.addLate(photos: files, clips: films, to: visit)
+            store.addLate(photos: files, clips: films, to: visit, change: change)
         }
     }
 }

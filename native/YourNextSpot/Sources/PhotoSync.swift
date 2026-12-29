@@ -12,6 +12,7 @@ final class PhotoSync {
     private struct State: Codable {
         var cloudID: [String: String] = [:]   // local file name → cloud photo id
         var deletes: [String] = []            // cloud ids to remove
+        var leaving: [String]?                // local files taken off a visit, until Undo has passed
     }
     private var state: State
     private var running = false
@@ -43,6 +44,32 @@ final class PhotoSync {
         try? FileManager.default.removeItem(at: Self.file)
     }
 
+    /// Taken off a visit by a change that can be undone, or by the Undo itself. The files go once Undo has passed, and
+    /// only if no visit shows them again. Written down, so closing Chili meanwhile neither keeps them nor brings them back.
+    func leave(_ files: [String]) {
+        guard !files.isEmpty else { return }
+        state.leaving = (state.leaving ?? []) + files
+        persist()
+        settling?.cancel()
+        settling = Task { @MainActor [weak self] in
+            repeat { try? await Task.sleep(for: .seconds(8)) } while !Task.isCancelled && Store.shared.undoOffer != nil
+            guard let self, !Task.isCancelled else { return }
+            self.settling = nil
+            self.settle()
+            await self.run()
+        }
+    }
+    private var settling: Task<Void, Never>?
+    private func settle() {
+        guard settling == nil, let files = state.leaving, !files.isEmpty else { return }
+        state.leaving = nil
+        let shown = Set(Store.shared.visits.flatMap { $0.photoFiles + $0.videoFiles })
+        let gone = files.filter { !shown.contains($0) }
+        Photos.delete(gone.filter { !$0.hasSuffix(".mp4") })
+        Videos.delete(gone.filter { $0.hasSuffix(".mp4") })
+        persist()
+    }
+
     /// Called when photo files are removed locally (edited out, or the visit deleted).
     func forget(_ files: [String]) {
         let ids = files.compactMap { state.cloudID.removeValue(forKey: $0) }
@@ -59,6 +86,7 @@ final class PhotoSync {
         defer { running = false; persist() }
         switchedOff = false
         retryAt = nil
+        settle()
         do {
             try await pushDeletes()
             try await pushUploads()
@@ -157,6 +185,7 @@ final class PhotoSync {
         for p in r.photos where visitIDs.contains(p.clientKey) && !state.deletes.contains(p.id) {
             let isVideo = p.kind == "video" || (p.contentType ?? "").hasPrefix("video")
             if let name = known[p.id] {
+                if state.leaving?.contains(name) == true { continue }
                 if shown.contains(name) { continue }
                 // Still on this phone, but its visit lost track of it (videos did, on signing out and in again): put back.
                 if isVideo ? Videos.size(name) > 0 : Photos.has(name) {

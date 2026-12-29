@@ -7,8 +7,8 @@ import StoreKit
 // One thing each time Chili opens, once there's a page to see and nothing in the way, and never when it was opened for
 // something (a link, an alert, a widget) or What's new just played. Opening: a fresh start, or back after five minutes away.
 //  - the price screen (without Pro) and Apple's own rating request taking turns (ProTiming),
-//  - in a free week: on its fifth and sixth day, when it ends and what it did for them.
-// See them: -demo -onboarded YES -proNudge offer (or renewing, or leaving), with -proTally 2,14,31,62 for the counts.
+//  - in a free week: on its fifth and sixth day, what it did for them and when it ends (ProFilm).
+// See them: -demo -onboarded YES -proNudge offer (or renewing, or leaving), with -proTally full.
 
 @MainActor
 final class ProNudge: ObservableObject {
@@ -152,72 +152,11 @@ struct ProNudgeHooks: ViewModifier {
             .onReceive(Trips.shared.$showPlace.compactMap { $0 }) { _ in nudge.take() }
             .onReceive(Trips.shared.$logPlace.compactMap { $0 }) { _ in nudge.take() }
             .fullScreenCover(isPresented: $nudge.offering) { ChiliProView(from: .open) }
-            .fullScreenCover(item: $nudge.ending) { FreeWeekView(week: $0) }
+            .fullScreenCover(item: $nudge.ending) { ProFilm(ending: .week($0)) }
     }
 }
 
-// MARK: - The free week is nearly over
-
-/// When it ends, what it did for them, what stays and what doesn't. Someone it carries on for has nothing to do, and can leave
-/// from here; someone who has already left can change their mind.
-struct FreeWeekView: View {
-    let week: ProNudge.Week
-    @ObservedObject private var pro = Pro.shared
-    @ObservedObject private var tally = ProTally.shared
-    @Environment(\.dismiss) private var dismiss
-    @State private var managing = false
-
-    private var date: String { week.ends.formatted(.dateTime.day().month(.wide)) }
-    /// As it is now: they may have just left, or changed their mind.
-    private var renews: Bool { pro.current?.trial == true ? pro.current?.renews == true : week.renews }
-    private var price: String? { (pro.plans.first { $0.id == pro.current?.productID } ?? pro.plans.first(where: \.yearly))?.price }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Your free week ends on \(date).").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    .fixedSize(horizontal: false, vertical: true)
-                line(next).padding(.top, 12)
-                let lines = tally.lines
-                if !lines.isEmpty {
-                    Text("What Pro has done for you").typo(.group).foregroundStyle(Ember.ink).padding(.top, 32).accessibilityAddTraits(.isHeader)
-                    VStack(spacing: 0) { ForEach(lines, id: \.self) { ProTallyRow(line: $0).padding(.vertical, 8); Hairline() } }.padding(.top, 8)
-                }
-                Text("Without Pro").typo(.group).foregroundStyle(Ember.ink).padding(.top, 32).accessibilityAddTraits(.isHeader)
-                line(String(localized: "Your places, map and friends stay exactly as they are. You go back to three picks or questions a month, and one trip.")).padding(.top, 8)
-            }
-            .padding(.horizontal, Theme.margin).padding(.top, 72).padding(.bottom, 24)
-            .readableColumn()
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 4) {
-                EmberButton(title: String(localized: "Keep Chili Pro")) { if renews { dismiss() } else { managing = true } }
-                    .accessibilityIdentifier("week.keep")
-                if renews { TextLink(title: String(localized: "Leave Chili Pro"), chevron: false) { managing = true }.frame(minHeight: 44) }
-            }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8).readableColumn().background(Ember.char.ignoresSafeArea())
-        }
-        .overlay(alignment: .topLeading) {
-            IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40) { dismiss() }.padding(.leading, Theme.margin).padding(.top, 8)
-        }
-        .background(Ember.char.ignoresSafeArea())
-        .sameInBothModes()
-        .preferredColorScheme(.dark)
-        .modifier(ManageProSheet(open: $managing, group: pro.groupID))
-        .onChange(of: managing) { _, open in if !open { Task { await pro.refresh() } } }
-        .task { tally.read(); if pro.plans.isEmpty { await pro.loadPlans() } }
-    }
-
-    private var next: String {
-        guard renews else { return String(localized: "You've left, so it stops then and you won't be charged.") }
-        let then = price.map { String(localized: "Then it's \($0) a year, and there's nothing you need to do.") } ?? String(localized: "Then it carries on, and there's nothing you need to do.")
-        return then + " " + String(localized: "Not for you? Leave at least a day before.")
-    }
-    private func line(_ s: String) -> some View {
-        Text(s).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-    }
-}
+// MARK: - Apple's page
 
 /// Apple's own page for changing or leaving a subscription.
 struct ManageProSheet: ViewModifier {

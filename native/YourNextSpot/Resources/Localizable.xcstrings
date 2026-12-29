@@ -101161,64 +101161,6 @@
         }
       }
     },
-    "Your free week ends in two days": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu semana gratis termina en dos días"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sua semana grátis acaba em dois dias"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua semana grátis acaba daqui a dois dias"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Darmowy tydzień kończy się za dwa dni"
-          }
-        }
-      }
-    },
-    "Chili Pro carries on after that. If it isn't for you, cancel in Settings before then.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili Pro sigue después. Si no es para ti, cancélalo antes en Ajustes."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili Pro continua depois disso. Se não for para você, cancele antes nos Ajustes."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili Pro continua depois disso. Se não for para ti, cancela antes nas Definições."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Potem Chili Pro działa dalej. Jeśli to nie dla ciebie, anuluj wcześniej w Ustawieniach."
-          }
-        }
-      }
-    },
     "Scoville": {
       "extractionState": "manual",
       "localizations": {
@@ -114056,350 +113998,783 @@
         }
       }
     },
-    "Your free week ends on %@.": {
+    "The ones you'd go back to": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu semana gratis termina el %@."
+            "value": "Los que repetirías"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua semana grátis termina em %@."
+            "value": "Os que você repetiria"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "A tua semana grátis termina a %@."
+            "value": "Os que repetirias"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twój darmowy tydzień kończy się %@."
+            "value": "Miejsca, do których wrócisz"
           }
         }
       }
     },
-    "Your free week ends on %@": {
+    "Every day, planned.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu semana gratis termina el %@"
+            "value": "Cada día, planeado."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua semana grátis termina em %@"
+            "value": "Cada dia, planejado."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "A tua semana grátis termina a %@"
+            "value": "Cada dia, planeado."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twój darmowy tydzień kończy się %@"
+            "value": "Każdy dzień zaplanowany."
           }
         }
       }
     },
-    "Chili Pro carries on after that. Not for you? Leave at least a day before.": {
+    "You went to %lld.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Después, Chili Pro continúa. ¿No es para ti? Cancela al menos un día antes."
+            "value": "Fuiste a %lld."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois, o Chili Pro continua. Não é para você? Cancele pelo menos um dia antes."
+            "value": "Você foi a %lld."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois, o Chili Pro continua. Não é para ti? Cancela pelo menos um dia antes."
+            "value": "Foste a %lld."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Potem Chili Pro działa dalej. To nie dla Ciebie? Zrezygnuj co najmniej dzień wcześniej."
+            "value": "Odwiedzone: %lld."
           }
         }
       }
     },
-    "Your places stay as they are. Unlimited picks and questions, and new trips, stop.": {
+    "You'd go back to %lld.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus sitios se quedan como están. Se acaban las sugerencias y preguntas ilimitadas y los viajes nuevos."
+            "value": "Volverías a %lld."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seus lugares ficam como estão. As sugestões e perguntas ilimitadas e as novas viagens param."
+            "value": "Voltaria a %lld."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os teus sítios ficam como estão. As sugestões e perguntas ilimitadas e as novas viagens param."
+            "value": "Voltarias a %lld."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twoje miejsca zostają bez zmian. Kończą się propozycje i pytania bez limitu oraz nowe podróże."
+            "value": "Do powtórki: %lld."
           }
         }
       }
     },
-    "Keep Chili Pro": {
+    "Give me the year": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seguir con Chili Pro"
+            "value": "Quiero el año entero"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continuar com o Chili Pro"
+            "value": "Quero o ano inteiro"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continuar com o Chili Pro"
+            "value": "Quero o ano inteiro"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zostaję z Chili Pro"
+            "value": "Chcę cały rok"
           }
         }
       }
     },
-    "Leave Chili Pro": {
+    "Not this time": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dejar Chili Pro"
+            "value": "Esta vez no"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sair do Chili Pro"
+            "value": "Desta vez não"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sair do Chili Pro"
+            "value": "Desta vez não"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rezygnuję z Chili Pro"
+            "value": "Nie tym razem"
           }
         }
       }
     },
-    "Without Pro": {
+    "Chili is plenty": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin Pro"
+            "value": "Con Chili me basta"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem o Pro"
+            "value": "O Chili já me basta"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem o Pro"
+            "value": "O Chili chega-me"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bez Pro"
+            "value": "Chili mi wystarczy"
           }
         }
       }
     },
-    "Your places, map and friends stay exactly as they are. You go back to three picks or questions a month, and one trip.": {
+    "That was one week.\nImagine a year.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus sitios, tu mapa y tus amigos se quedan exactamente como están. Vuelves a tres sugerencias o preguntas al mes y un viaje."
+            "value": "Eso fue una semana.\nImagina un año."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seus lugares, seu mapa e seus amigos ficam exatamente como estão. Você volta a três sugestões ou perguntas por mês e uma viagem."
+            "value": "Isso foi uma semana.\nImagine um ano."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os teus sítios, o teu mapa e os teus amigos ficam exatamente como estão. Voltas a três sugestões ou perguntas por mês e uma viagem."
+            "value": "Isto foi uma semana.\nImagina um ano."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twoje miejsca, mapa i znajomi zostają dokładnie bez zmian. Wracasz do trzech propozycji lub pytań miesięcznie i jednej podróży."
+            "value": "To był tydzień.\nWyobraź sobie rok."
           }
         }
       }
     },
-    "You've left, so it stops then and you won't be charged.": {
+    "One week of Pro. Imagine a year.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Has cancelado, así que termina entonces y no se te cobrará."
+            "value": "Una semana de Pro. Imagina un año."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você cancelou, então ele termina nesse dia e nada será cobrado."
+            "value": "Uma semana de Pro. Imagine um ano."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelaste, por isso termina nesse dia e nada será cobrado."
+            "value": "Uma semana de Pro. Imagina um ano."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subskrypcja jest anulowana, więc Pro skończy się tego dnia i nic nie zapłacisz."
+            "value": "Tydzień z Pro. Wyobraź sobie rok."
           }
         }
       }
     },
-    "Then it's %@ a year, and there's nothing you need to do.": {
+    "And counting.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Después son %@ al año y no tienes que hacer nada."
+            "value": "Y sumando."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois são %@ por ano, e você não precisa fazer nada."
+            "value": "E contando."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois são %@ por ano, e não precisas de fazer nada."
+            "value": "E a contar."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Potem to %@ rocznie i nie musisz nic robić."
+            "value": "A to nie koniec."
           }
         }
       }
     },
-    "Then it carries on, and there's nothing you need to do.": {
+    "Since %@, on this iPhone.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Después continúa y no tienes que hacer nada."
+            "value": "Desde el %@, en este iPhone."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois continua, e você não precisa fazer nada."
+            "value": "Desde %@, neste iPhone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois continua, e não precisas de fazer nada."
+            "value": "Desde %@, neste iPhone."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Potem działa dalej i nie musisz nic robić."
+            "value": "Od %@, na tym iPhonie."
           }
         }
       }
     },
-    "Not for you? Leave at least a day before.": {
+    "Pro ends on %@. Your places, your map and Chili itself stay yours.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿No es para ti? Cancela al menos un día antes."
+            "value": "Pro termina el %@. Tus sitios, tu mapa y el propio Chili siguen siendo tuyos."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não é para você? Cancele pelo menos um dia antes."
+            "value": "O Pro termina em %@. Seus lugares, seu mapa e o próprio Chili continuam seus."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não é para ti? Cancela pelo menos um dia antes."
+            "value": "O Pro termina a %@. Os teus sítios, o teu mapa e o próprio Chili continuam teus."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To nie dla Ciebie? Zrezygnuj co najmniej dzień wcześniej."
+            "value": "Pro kończy się %@. Twoje miejsca, mapa i samo Chili zostają z Tobą."
+          }
+        }
+      }
+    },
+    "%@ for all of it, from %@. Change your mind any time before %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ por todo el año, desde el %2$@. Puedes cambiar de idea antes del %3$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pelo ano todo, a partir de %2$@. Você pode mudar de ideia antes de %3$@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pelo ano todo, a partir de %2$@. Podes mudar de ideias antes de %3$@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ za cały rok, od %2$@. Możesz zmienić zdanie przed %3$@."
+          }
+        }
+      }
+    },
+    "It carries on from %@. Change your mind any time before %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continúa desde el %1$@. Puedes cambiar de idea antes del %2$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua a partir de %1$@. Você pode mudar de ideia antes de %2$@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua a partir de %1$@. Podes mudar de ideias antes de %2$@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trwa dalej od %1$@. Możesz zmienić zdanie przed %2$@."
+          }
+        }
+      }
+    },
+    "%lld places, picked for you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld place, picked for you."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld places, picked for you."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sitio, elegido para ti."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sitios, elegidos para ti."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sitios, elegidos para ti."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld lugar, escolhido para você."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld lugares, escolhidos para você."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld lugares, escolhidos para você."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sítio, escolhido para ti."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sítios, escolhidos para ti."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sítios, escolhidos para ti."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld miejsce wybrane dla Ciebie."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld miejsca wybrane dla Ciebie."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld miejsc wybranych dla Ciebie."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld miejsca wybrane dla Ciebie."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld questions, answered.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld question, answered."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld questions, answered."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pregunta, respondida."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preguntas, respondidas."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preguntas, respondidas."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pergunta, respondida."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld perguntas, respondidas."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld perguntas, respondidas."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pergunta, respondida."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld perguntas, respondidas."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld perguntas, respondidas."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pytanie z odpowiedzią."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pytania z odpowiedzią."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pytań z odpowiedzią."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pytania z odpowiedzią."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld times, someone opened your guide.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time, someone opened your guide."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld times, someone opened your guide."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vez abrieron tu guía."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld veces abrieron tu guía."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld veces abrieron tu guía."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vez, alguém abriu seu guia."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes, alguém abriu seu guia."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes, alguém abriu seu guia."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vez, alguém abriu o teu guia."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes, alguém abriu o teu guia."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes, alguém abriu o teu guia."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld raz ktoś otworzył Twój przewodnik."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld razy ktoś otworzył Twój przewodnik."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld razy ktoś otworzył Twój przewodnik."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld razy ktoś otworzył Twój przewodnik."
+                }
+              }
+            }
           }
         }
       }
@@ -114429,535 +114804,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Co Pro dla Ciebie zrobiło"
-          }
-        }
-      }
-    },
-    "Counted on this iPhone since %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contado en este iPhone desde el %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contado neste iPhone desde %@."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contado neste iPhone desde %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liczone na tym iPhonie od %@."
-          }
-        }
-      }
-    },
-    "%lld trips planned": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld trip planned"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld trips planned"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viaje planeado"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viajes planeados"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viajes planeados"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viagem planejada"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viagens planejadas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viagens planejadas"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viagem planeada"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viagens planeadas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld viagens planeadas"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zaplanowana podróż"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zaplanowane podróże"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zaplanowanych podróży"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zaplanowane podróże"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld questions answered": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld question answered"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld questions answered"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pregunta respondida"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld preguntas respondidas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld preguntas respondidas"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pergunta respondida"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld perguntas respondidas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld perguntas respondidas"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pergunta respondida"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld perguntas respondidas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld perguntas respondidas"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pytanie z odpowiedzią"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pytania z odpowiedzią"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pytań z odpowiedzią"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pytania z odpowiedzią"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld picks found": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld pick found"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld picks found"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugerencia encontrada"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugerencias encontradas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugerencias encontradas"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugestão encontrada"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugestões encontradas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugestões encontradas"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugestão encontrada"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugestões encontradas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sugestões encontradas"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld propozycja dla Ciebie"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld propozycje dla Ciebie"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld propozycji dla Ciebie"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld propozycje dla Ciebie"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld opens of your guide": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld open of your guide"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld opens of your guide"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld apertura de tu guía"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld aperturas de tu guía"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld aperturas de tu guía"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld abertura do seu guia"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld aberturas do seu guia"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld aberturas do seu guia"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld abertura do teu guia"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld aberturas do teu guia"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld aberturas do teu guia"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld otwarcie Twojego przewodnika"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld otwarcia Twojego przewodnika"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld otwarć Twojego przewodnika"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld otwarcia Twojego przewodnika"
-                }
-              }
-            }
           }
         }
       }

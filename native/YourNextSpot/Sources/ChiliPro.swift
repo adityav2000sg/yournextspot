@@ -376,9 +376,8 @@ final class Pro: ObservableObject {
         await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }.value
         guard let c = current, c.trial, let ends = c.expires, await Self.canRemind() else { return }
         let n = UNMutableNotificationContent()
-        n.title = String(localized: "Your free week ends on \(ends.formatted(.dateTime.day().month(.wide)))")
-        n.body = c.renews ? String(localized: "Chili Pro carries on after that. Not for you? Leave at least a day before.")
-                          : String(localized: "Your places stay as they are. Unlimited picks and questions, and new trips, stop.")
+        n.title = String(localized: "One week of Pro. Imagine a year.")
+        n.body = ProFilm.goesOn(ends: ends, renews: c.renews, price: plans.first { $0.id == c.productID }?.price)
         n.sound = .default
         n.userInfo = ["kind": "trial"]
         for (id, at) in zip(ids, ProTiming.alerts(ends: ends)) where at > .now {

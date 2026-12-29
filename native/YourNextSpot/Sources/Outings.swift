@@ -523,7 +523,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : .fraction(saidYes || current?.accepted == true ? 0.9 : 0.68)])
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
@@ -620,6 +620,13 @@ struct OutingInviteSheet: View {
 }
 
 struct OutingRef: Identifiable, Equatable { let id: String }
+
+/// Tall enough for "Were you there?" and both its answers without scrolling, on the smallest iPhone too.
+private struct AskHeight: CustomPresentationDetent {
+    static func height(in context: Context) -> CGFloat? {
+        min(context.maxDetentValue, max(context.maxDetentValue * 0.68, context.dynamicTypeSize > .large ? 640 : 590))
+    }
+}
 
 /// One person's verdict on a shared visit.
 struct TableTake: Identifiable {

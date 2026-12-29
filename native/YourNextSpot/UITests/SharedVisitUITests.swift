@@ -356,6 +356,8 @@ final class SharedVisitUITests: XCTestCase {
                           "NOT CHECKED: this server doesn't hold verdicts back yet (no people[].rated on an invite)")
         open(as: ben)
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        sleep(1)
+        XCTAssertTrue(app.buttons["I was there"].firstMatch.isHittable && app.buttons["Wasn't me"].firstMatch.isHittable, "The answers are below the edge")
         neverSays("Never again", "on the question")
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         XCTAssertTrue(app.staticTexts["Ana's rating is in. Add yours to see it."].waitForExistence(timeout: 8))

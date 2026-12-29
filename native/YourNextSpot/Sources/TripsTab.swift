@@ -331,51 +331,98 @@ private struct NextTripCard: View {
 }
 
 /// The world turning slowly, with the cities you've eaten in on it. Only ever yours: none yet, none shown.
+/// Drawn here from the outlines on the phone: Apple's map lies flat at this size.
 private struct TripGlobe: View {
     var isOn: Bool
     @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
-    @State private var camera: MapCameraPosition = .camera(TripGlobe.at(40))
-    @State private var turned = 40.0
-    /// Built the first time it's looked at. A trip out of Ask opens this tab with the globe behind it, and a map takes half a second.
-    @State private var seen = false
-    private static func at(_ lng: Double) -> MapCamera {
-        MapCamera(centerCoordinate: .init(latitude: 18, longitude: (lng + 180).truncatingRemainder(dividingBy: 360) - 180), distance: (Launch.value("-globeKm").flatMap(Double.init) ?? 26_000) * 1000)
-    }
+    @State private var world: GlobeLand?
+    /// How far it had turned when it last stopped, and since when it's been turning.
+    @State private var turned = 0.0
+    @State private var since: Date?
+
+    private var isTurning: Bool { isOn && phase == .active && !still && world != nil }
+    private func angle(_ now: Date) -> Double { turned + (since.map { now.timeIntervalSince($0) * 5 } ?? 0) }
+
     var body: some View {
-        ZStack { if seen { globe.transition(.opacity) } else { Theme.ground } }
+        // It starts over the city they eat in most.
+        let from = store.cities.first?.center.longitude ?? 40
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isTurning)) { t in
+            Canvas { g, size in draw(&g, size, from - angle(t.date)) }
+        }
         .frame(height: UIScreen.main.bounds.height < 700 ? 128 : 260)
-        .clipShape(Corner.shape(Corner.hero))
+        .frame(maxWidth: .infinity)
+        .opacity(world == nil ? 0 : 1)
+        .animation(Weight.fade, value: world == nil)
         .allowsHitTesting(false).accessibilityHidden(true)
-        .onChange(of: isOn, initial: true) { _, on in if on { seen = true } }
-        .task(id: isOn && phase == .active) {
-            guard isOn, phase == .active, !still else { return }
-            while !Task.isCancelled {
-                turned += 30
-                withAnimation(.linear(duration: 9)) { camera = .camera(Self.at(turned)) }
-                try? await Task.sleep(for: .seconds(9))
-            }
+        .task(id: isOn) { if isOn, world == nil { world = await GlobeLand.shared.value } }
+        .onChange(of: isTurning, initial: true) { _, on in
+            if on { since = .now } else { turned = angle(.now); since = nil }
         }
     }
-    /// A map this low won't show the whole world: it's laid out bigger and made smaller.
-    private var by: CGFloat { Launch.value("-globeBy").flatMap(Double.init).map { CGFloat($0) } ?? 2.5 }
-    private var globe: some View {
-        GeometryReader { g in
-            map.frame(width: g.size.width * by, height: g.size.height * by).scaleEffect(1 / by).frame(width: g.size.width, height: g.size.height)
+
+    private func draw(_ g: inout GraphicsContext, _ size: CGSize, _ middle: Double) {
+        guard let world else { return }
+        let r = min(size.width, size.height) / 2 - 1, c = CGPoint(x: size.width / 2, y: size.height / 2)
+        let eye = GlobeEye(lat: 20, lng: middle)
+        let ball = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+        g.fill(ball, with: .color(Ember.wash))
+        var land = Path()
+        for ring in world.rings {
+            let p = ring.map { eye.see($0) }
+            guard p.contains(where: { $0.z > 0 }) else { continue }
+            // What has gone round the back is laid along the edge.
+            land.addLines(p.map { q in
+                let k = q.z > 0 ? 1 : 1 / max(hypot(q.x, q.y), 0.0001)
+                return CGPoint(x: c.x + q.x * k * r, y: c.y - q.y * k * r)
+            })
+            land.closeSubpath()
+        }
+        g.fill(land, with: .color(Ember.deckB))
+        g.stroke(land, with: .color(Ember.char), lineWidth: 0.5)
+        g.stroke(ball, with: .color(Ember.ember), lineWidth: 1.5)
+        for city in store.cities.prefix(30) {
+            let q = eye.see(GlobeLand.point(lat: city.center.latitude, lng: city.center.longitude))
+            guard q.z > 0.05 else { continue }
+            // Smaller as it nears the edge, so it never pops in or out.
+            let d = 4 * min(1, 0.3 + q.z * 2), at = CGRect(x: c.x + q.x * r - d, y: c.y - q.y * r - d, width: d * 2, height: d * 2)
+            g.fill(Path(ellipseIn: at), with: .color(Ember.ember))
+            g.stroke(Path(ellipseIn: at), with: .color(Ember.cream), lineWidth: 1.5)
         }
     }
-    private var map: some View {
-        Map(position: $camera, interactionModes: []) {
-            ForEach(store.cities.prefix(30)) { c in
-                Annotation("", coordinate: c.center, anchor: .center) {
-                    Circle().fill(Theme.primary).frame(width: 8 * by, height: 8 * by).overlay(Circle().stroke(.white, lineWidth: 1.5 * by))
-                }
-                .annotationTitles(.hidden)
+}
+
+/// Every country as points on a ball, thinned to what a globe this small can show.
+struct GlobeLand: Sendable {
+    let rings: [[SIMD3<Double>]]
+    static let shared = Task.detached(priority: .userInitiated) {
+        GlobeLand(Bundle.main.url(forResource: "outlines", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: [[Int]]].self, from: $0) } ?? [:])
+    }
+    init(_ all: [String: [[Int]]]) {
+        rings = all.sorted { $0.key < $1.key }.flatMap(\.value).compactMap { r in
+            var kept: [(x: Double, y: Double)] = []
+            for i in stride(from: 0, to: r.count - 1, by: 2) {
+                let p = (x: Double(r[i]) / 1000, y: Double(r[i + 1]) / 1000)
+                if let l = kept.last, hypot((p.x - l.x) * cos(p.y * .pi / 180), p.y - l.y) < 0.8 { continue }
+                kept.append(p)
             }
+            return kept.count < 4 ? nil : kept.map { Self.point(lat: $0.y, lng: $0.x) }
         }
-        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
+    }
+    static func point(lat: Double, lng: Double) -> SIMD3<Double> {
+        let a = lat * .pi / 180, o = lng * .pi / 180
+        return [cos(a) * sin(o), sin(a), cos(a) * cos(o)]
+    }
+}
+
+/// Looking straight at one point of the ball: x to the right, y up, z towards you.
+struct GlobeEye {
+    private let sinLat: Double, cosLat: Double, sinLng: Double, cosLng: Double
+    init(lat: Double, lng: Double) { sinLat = sin(lat * .pi / 180); cosLat = cos(lat * .pi / 180); sinLng = sin(lng * .pi / 180); cosLng = cos(lng * .pi / 180) }
+    func see(_ p: SIMD3<Double>) -> SIMD3<Double> {
+        let x = p.x * cosLng - p.z * sinLng, z = p.x * sinLng + p.z * cosLng
+        return [x, p.y * cosLat - z * sinLat, p.y * sinLat + z * cosLat]
     }
 }
 #endif

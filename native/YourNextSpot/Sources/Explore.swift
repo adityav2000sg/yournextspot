@@ -1658,6 +1658,22 @@ struct PinCluster: Identifiable {
                 return hypot((o.longitude - c.longitude) * perDegree, (o.latitude - c.latitude) * perDegree / max(squash, 0.1)) < 30
             }) { groups[i].append(s) } else { groups.append([s]) }
         }
-        return groups.map { PinCluster(spots: $0) } + alone
+        // A circle sits in the middle of its spots, which can be on top of the next one: those become one, until none touch.
+        var out = groups.map { PinCluster(spots: $0) }
+        var at = out.map(\.center)
+        var i = 0
+        while i < out.count {
+            if let j = out.indices.first(where: { j in
+                j != i && hypot((at[i].longitude - at[j].longitude) * perDegree, (at[i].latitude - at[j].latitude) * perDegree / max(squash, 0.1))
+                    < (out[i].only == nil || out[j].only == nil ? 34 : 30)
+            }) {
+                let (first, second) = (min(i, j), max(i, j))
+                out[first] = PinCluster(spots: out[first].spots + out[second].spots)
+                at[first] = out[first].center
+                out.remove(at: second); at.remove(at: second)
+                i = 0
+            } else { i += 1 }
+        }
+        return out + alone
     }
 }

@@ -610,19 +610,22 @@ struct RootView: View {
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
         // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
-        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, !Self.somethingOpen,
+        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, tab != "ask", !Self.somethingOpen, !openingUsed,
               !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
+        useOpening()
         askPhotos = true
     }
 
     /// Once, the first time this version opens signed in, and only when there's something to link. Never over
-    /// onboarding or another sheet; if one's up, it waits for the next launch.
+    /// onboarding, another sheet or a question being typed in Ask; if one's up, it waits for the next launch.
+    /// Try it: -demo -pastOffer.
     private func offerPastVisits() async {
-        guard !AppConfig.demo, session.user != nil, API.token != nil, !past.offered else { return }
+        guard past.mayOffer else { return }
         try? await Task.sleep(for: .seconds(1.5))
         await past.load(force: true)
-        guard !Task.isCancelled, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
-              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.open.isEmpty else { return }
+        guard !Task.isCancelled, tab != "ask", !Self.somethingOpen, !openingUsed, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
+              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !past.open.isEmpty else { return }
+        useOpening()
         past.offer()
     }
 
@@ -631,11 +634,25 @@ struct RootView: View {
     private func openNewOutingInvite() async {
         guard !AppConfig.demo, phase == .active, session.user != nil, API.token != nil else { return }
         await OutingStore.shared.load()
-        guard !Task.isCancelled, let o = OutingInviteNudge.next(OutingStore.shared.invites),
+        guard !Task.isCancelled, tab != "ask", let o = OutingInviteNudge.next(OutingStore.shared.invites),
               !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
               trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !Self.somethingOpen else { return }
         OutingInviteNudge.opened(o.id)
         router.openOuting = OutingRef(id: o.id)
+    }
+
+    /// Chili asks for one thing by itself each time it opens: this, a picture of Pro, or a rating. Whichever comes first has it.
+    private var openingUsed: Bool {
+        #if APPCLIP
+        false
+        #else
+        ProNudge.shared.used
+        #endif
+    }
+    private func useOpening() {
+        #if !APPCLIP
+        ProNudge.shared.take()
+        #endif
     }
 
     /// A page or sheet is up (a visit half typed, your profile): opening another here would close it. It's asked again in half a minute.

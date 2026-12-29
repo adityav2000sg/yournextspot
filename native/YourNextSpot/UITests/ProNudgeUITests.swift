@@ -41,6 +41,20 @@ final class ProNudgeUITests: XCTestCase {
             app.terminate()
         }
     }
+    /// "Been out with friends before?" never comes up over a question being typed in Ask.
+    func testPastVisitsLeaveAskAlone() {
+        launch(["-pastOffer", "-tab", "ask"])
+        XCTAssertTrue(app.tabBars.buttons["Friends"].waitForExistence(timeout: 15)); sleep(8)
+        XCTAssertFalse(text("Been out with friends before").exists, "It came up over Ask")
+    }
+    /// One thing at an opening: the once-only question has it, and Pro doesn't follow.
+    func testPastVisitsAndProNeverMeet() {
+        launch(["-pastOffer", "-proNudge", "offer"])
+        XCTAssertTrue(text("Been out with friends before").waitForExistence(timeout: 15), "It never got its turn"); sleep(3)
+        XCTAssertFalse(app.buttons["pro.promo.go"].exists)
+        app.buttons["Not now"].firstMatch.tap(); sleep(5)
+        XCTAssertFalse(app.buttons["pro.promo.go"].exists, "Pro came right after"); XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
+    }
     /// Nothing comes up without its turn.
     func testQuietOtherwise() {
         launch([])

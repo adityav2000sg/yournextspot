@@ -142,7 +142,7 @@ struct TripsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { TripPlanView(id: $0) }
         #if !APPCLIP
-        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { picking = true } }) { ChiliProView() }
+        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { picking = true } }) { ChiliProView(from: .trip) }
         #endif
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in opened = trips.add(c) } }
     }

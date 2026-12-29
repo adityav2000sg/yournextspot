@@ -12,8 +12,9 @@ import UserNotifications
 final class Pro: ObservableObject {
     static let shared = Pro()
 
-    nonisolated static let yearlyID = "com.adityavaidya.chili.pro.yearly", monthlyID = "com.adityavaidya.chili.pro.monthly"
-    static let ids = [yearlyID, monthlyID]
+    nonisolated static let yearlyID = "com.adityavaidya.chili.pro.yearly", monthlyID = "com.adityavaidya.chili.pro.monthly",
+        lifetimeID = "com.adityavaidya.chili.pro.lifetime"
+    static let ids = [yearlyID, monthlyID, lifetimeID]
 
     @Published private(set) var active: Bool
 
@@ -131,13 +132,21 @@ final class Pro: ObservableObject {
         let price: String
         /// The yearly price spread over twelve months.
         var aMonth: String? = nil
+        /// What a year saves against twelve months of monthly, in whole percent, rounded down.
+        var saves: Int? = nil
         /// Free first, for someone who hasn't had a trial.
         var trial = false
         var product: Product? = nil
         var yearly: Bool { id == Pro.yearlyID }
+        var lifetime: Bool { id == Pro.lifetimeID }
     }
     /// What you have now, for the Chili Pro page.
-    struct Current: Equatable { var expires: Date?; var renews: Bool; var trial: Bool; var productID: String }
+    struct Current: Equatable {
+        var expires: Date?; var renews: Bool; var trial: Bool; var productID: String
+        /// Bought for good while a subscription still renews: that one has to be cancelled, or it goes on charging.
+        var stillPaying = false
+        var lifetime: Bool { productID == Pro.lifetimeID }
+    }
     enum Outcome { case bought, waiting, cancelled, failed(String) }
 
     @Published private(set) var plans: [Plan] = []
@@ -160,7 +169,10 @@ final class Pro: ObservableObject {
                 await refresh()
                 await t.finish()
                 if !was, active, UserDefaults.standard.bool(forKey: "pro.asked") { Store.shared.banner = String(localized: "You're Pro.") }
-                if active { UserDefaults.standard.removeObject(forKey: "pro.asked") }
+                if active {
+                    if !was, UserDefaults.standard.bool(forKey: "pro.asked") { count(t, from: ProFrom(rawValue: UserDefaults.standard.string(forKey: "pro.askedFrom") ?? "") ?? .other) }
+                    UserDefaults.standard.removeObject(forKey: "pro.asked")
+                }
             }
         }
         Task { await refresh() }
@@ -179,20 +191,36 @@ final class Pro: ObservableObject {
         defer { loading = false }
         let products = Launch.has("-proFail") ? [] : (try? await Product.products(for: Self.ids)) ?? []
         var out: [Plan] = []
+        let monthly = products.first { $0.id == Self.monthlyID }
         for id in Self.ids {
-            guard let p = products.first(where: { $0.id == id }), let sub = p.subscription else { continue }
+            guard let p = products.first(where: { $0.id == id }) else { continue }
+            guard let sub = p.subscription else {
+                if id == Self.lifetimeID { out.append(Plan(id: id, price: p.displayPrice, product: p)) }
+                continue
+            }
             let free = sub.introductoryOffer?.paymentMode == .freeTrial
             let eligible = free ? await sub.isEligibleForIntroOffer : false
             out.append(Plan(id: id, price: p.displayPrice, aMonth: id == Self.yearlyID ? (p.price / 12).formatted(p.priceFormatStyle) : nil,
-                            trial: eligible, product: p))
+                            saves: id == Self.yearlyID ? monthly.flatMap { Self.saving(year: p.price, month: $0.price) } : nil, trial: eligible, product: p))
             groupID = sub.subscriptionGroupID
         }
         #if DEBUG
         if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-picks") {
-            out = [Plan(id: Self.yearlyID, price: "US$29.99", aMonth: "US$2.50", trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$3.99")]
+            out = [Plan(id: Self.yearlyID, price: "US$49.99", aMonth: "US$4.17", saves: 30, trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$5.99"), Plan(id: Self.lifetimeID, price: "US$149.99")]
         }
         #endif
         plans = out
+    }
+
+    /// 49.99 against 12 × 5.99 is 30. Nothing when a year saves nothing worth saying.
+    nonisolated static func saving(year: Decimal, month: Decimal) -> Int? {
+        guard year > 0, month > 0 else { return nil }
+        let n = Int(floor(NSDecimalNumber(decimal: (1 - year / (month * 12)) * 100).doubleValue + 0.000001))
+        return n >= 1 ? n : nil
+    }
+
+    private func count(_ t: StoreKit.Transaction, from: ProFrom) {
+        ProSeen.count(t.offer?.paymentMode == .freeTrial ? .trial : .bought, from: from)
     }
 
     /// Your account's id goes with the purchase, so the server can tell whose it is.
@@ -200,18 +228,20 @@ final class Pro: ObservableObject {
         Session.shared.user.flatMap { UUID(uuidString: $0.id) }.map { [.appAccountToken($0)] } ?? []
     }
 
-    func finish(_ result: Product.PurchaseResult) async -> Outcome {
+    func finish(_ result: Product.PurchaseResult, from: ProFrom = .other) async -> Outcome {
         switch result {
         case .success(.verified(let t)):
             fromStore = true
             settle()
             await t.finish()
+            count(t, from: from)
             await refresh()
             return .bought
         case .success(.unverified):
             return .failed(String(localized: "The App Store couldn't confirm that purchase. Try Restore."))
         case .pending:
             UserDefaults.standard.set(true, forKey: "pro.asked")
+            UserDefaults.standard.set(from.rawValue, forKey: "pro.askedFrom")
             return .waiting
         case .userCancelled: return .cancelled
         @unknown default: return .cancelled
@@ -245,8 +275,10 @@ final class Pro: ObservableObject {
 
     private func check() async {
         var best: VerificationResult<StoreKit.Transaction>?
+        var plan: StoreKit.Transaction?   // the subscription, kept apart: lifetime wins, but this one may still renew
         func consider(_ r: VerificationResult<StoreKit.Transaction>) {
             guard case .verified(let t) = r, Self.ids.contains(t.productID), t.revocationDate == nil, !t.isUpgraded else { return }
+            if t.productID != Self.lifetimeID { plan = t }
             if case .verified(let b)? = best, (b.expirationDate ?? .distantFuture) >= (t.expirationDate ?? .distantFuture) { return }
             best = r
         }
@@ -256,17 +288,19 @@ final class Pro: ObservableObject {
         // says that subscription is over.
         if best == nil {
             for id in Self.ids {
-                guard let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r, (t.expirationDate ?? .distantPast) > .now else { continue }
+                guard let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r,
+                      id == Self.lifetimeID || (t.expirationDate ?? .distantPast) > .now else { continue }
                 if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
                 consider(r)
             }
         }
         if let best, case .verified(let t) = best {
-            var renews = true
-            if let s = await t.subscriptionStatus, case .verified(let info) = s.renewalInfo { renews = info.willAutoRenew }
+            var renews = true, stillPaying = false
+            if let s = await plan?.subscriptionStatus, case .verified(let info) = s.renewalInfo { renews = info.willAutoRenew }
+            if t.productID == Self.lifetimeID { stillPaying = plan != nil && renews; renews = false }
             guard !again else { return }
             let trial = t.offer?.type == .introductory
-            current = Current(expires: t.expirationDate, renews: renews, trial: trial, productID: t.productID)
+            current = Current(expires: t.expirationDate, renews: renews, trial: trial, productID: t.productID, stillPaying: stillPaying)
             groupID = t.subscriptionGroupID ?? groupID
             fromStore = true
         } else {

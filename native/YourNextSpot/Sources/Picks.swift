@@ -95,7 +95,7 @@ struct MorePicksRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("morePicks")
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true) }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
     }
 }
 #endif

@@ -559,7 +559,7 @@ struct SurpriseReveal: View {
             }
         }
         #if !APPCLIP
-        .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true) }
+        .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true, from: .picks) }
         #endif
         .onDisappear { haptics.stop() }
     }

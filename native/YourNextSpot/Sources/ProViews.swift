@@ -51,6 +51,8 @@ struct ChiliProView: View {
     var fromPicker = false
     /// Opened on the way to something (a pick): once bought it closes, and that carries on.
     var carriesOn = false
+    /// What they were after, for the count of what sells Pro.
+    var from: ProFrom = .other
     @ObservedObject private var pro = Pro.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.purchase) private var purchase
@@ -86,6 +88,7 @@ struct ChiliProView: View {
         .sameInBothModes()
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(busy)
+        .task { if step == .offer { ProSeen.count(.seen, from: from) } }
         .task { canRemind = await Pro.canRemind(); if pro.plans.isEmpty { await pro.loadPlans() } }
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
@@ -180,9 +183,12 @@ struct ChiliProView: View {
             }
         } else {
             let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-            row { ForEach(pro.plans) { tile($0) } }
-                .fixedSize(horizontal: false, vertical: true)
-                .sensoryFeedback(.selection, trigger: picked)
+            VStack(spacing: 12) {
+                let terms = pro.plans.filter { !$0.lifetime }
+                if !terms.isEmpty { row { ForEach(terms) { tile($0) } }.fixedSize(horizontal: false, vertical: true) }
+                if let l = pro.plans.first(where: \.lifetime) { once(l) }
+            }
+            .sensoryFeedback(.selection, trigger: picked)
         }
     }
 
@@ -193,11 +199,34 @@ struct ChiliProView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(p.yearly ? "Yearly" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
                 Text(p.price).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                if let m = p.aMonth { Text("\(m) a month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
+                if let s = p.saves { Text("Save \(s)%").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
+                else if let m = p.aMonth { Text("\(m) a month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
                 else { Text("every month").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(shape.fill(Ember.ink.opacity(on ? 0.08 : 0.045)))
+            .overlay(shape.strokeBorder(on ? AnyShapeStyle(Ember.hotNight) : AnyShapeStyle(Ember.line), lineWidth: on ? 2 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.pressable)
+        .disabled(busy)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// Paid once: a slim row under the two that renew, so it's there without competing.
+    private func once(_ p: Pro.Plan) -> some View {
+        let on = p.id == plan?.id
+        let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        return Button { picked = p.id } label: {
+            row {
+                Text("Once, for good").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(p.price).font(Typo.display(20)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 14).padding(.vertical, short ? 10 : 13).frame(minHeight: 44)
             .background(shape.fill(Ember.ink.opacity(on ? 0.08 : 0.045)))
             .overlay(shape.strokeBorder(on ? AnyShapeStyle(Ember.hotNight) : AnyShapeStyle(Ember.line), lineWidth: on ? 2 : 1))
             .contentShape(shape)
@@ -237,6 +266,7 @@ struct ChiliProView: View {
             let line = String(localized: "Free for a week, then \(p.price) a year until you cancel in Settings.")
             return canRemind ? line + " " + String(localized: "We'll remind you two days before.") : line
         }
+        if p.lifetime { return String(localized: "\(p.price) once. It never renews.") }
         return p.yearly ? String(localized: "\(p.price) a year. Renews until you cancel in Settings.")
                         : String(localized: "\(p.price) a month. Renews until you cancel in Settings.")
     }
@@ -252,7 +282,7 @@ struct ChiliProView: View {
         busy = true
         defer { busy = false }
         do {
-            switch await pro.finish(try await purchase(product, options: pro.purchaseOptions)) {
+            switch await pro.finish(try await purchase(product, options: pro.purchaseOptions), from: from) {
             case .waiting: asked = true
             case .failed(let m): problem = m
             case .bought, .cancelled: break
@@ -346,7 +376,7 @@ struct FinishPicker: View {
         .sensoryFeedback(.selection, trigger: looking)
         .task { await types.load() }
         .fullScreenCover(isPresented: $offering) {
-            ChiliProView(onBought: { if let looking { pro.wear(looking) } }, fromPicker: true)
+            ChiliProView(onBought: { if let looking { pro.wear(looking) } }, fromPicker: true, from: .settings)
         }
     }
 
@@ -412,7 +442,7 @@ struct ProProfileRow: View {
             }
         }
         .buttonStyle(.row)
-        .fullScreenCover(isPresented: $offering) { ChiliProView() }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(from: .settings) }
         .sheet(isPresented: $picking) { FinishPicker() }
         #if DEBUG
         .task {
@@ -431,9 +461,22 @@ struct ProPage: View {
     @State private var picking = false
     @State private var restoring = false
     @State private var note: String?
+    @State private var keeping = false
+    @Environment(\.purchase) private var purchase
+
+    /// From a subscription to paid once.
+    private func keep(_ p: Product) async {
+        keeping = true
+        defer { keeping = false }
+        do {
+            if case .failed(let m) = await pro.finish(try await purchase(p, options: pro.purchaseOptions), from: .settings) { note = m }
+        } catch StoreKitError.userCancelled {
+        } catch { note = String(localized: "That didn't go through, and you haven't been charged. Try again in a moment.") }
+    }
 
     private var status: String {
         guard let c = pro.current else { return String(localized: "On your Chili account") }
+        if c.lifetime { return String(localized: "Yours for good") }
         guard let d = c.expires?.formatted(date: .long, time: .omitted) else { return String(localized: "Active") }
         if !c.renews { return String(localized: "Ends \(d)") }
         return c.trial ? String(localized: "Free until \(d)") : String(localized: "Renews \(d)")
@@ -444,13 +487,16 @@ struct ProPage: View {
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }
-                Button("Manage subscription") { managing = true }
+                if pro.current?.lifetime != true || pro.current?.stillPaying == true { Button("Manage subscription") { managing = true } }
+                if let c = pro.current, !c.lifetime, let l = pro.plans.first(where: \.lifetime), let p = l.product {
+                    Button { Task { await keep(p) } } label: { LabeledContent("Keep Pro for good", value: l.price) }.disabled(keeping)
+                }
                 Button { Task { restoring = true; note = await pro.restore(); restoring = false } } label: {
                     HStack { Text("Restore purchases"); if restoring { Spacer(); ProgressView() } }
                 }
                 .disabled(restoring)
             } footer: {
-                Text(note ?? String(localized: "If you stop, everything you've logged stays, trips too. Your card and icon go back to the usual ones."))
+                Text(note ?? (pro.current?.stillPaying == true ? String(localized: "Pro is yours for good, but your subscription still renews. Cancel it in Manage subscription so you aren't charged again.") : pro.current?.lifetime == true ? String(localized: "Paid once. Nothing renews.") : nil) ?? String(localized: "If you stop, everything you've logged stays, trips too. Your card and icon go back to the usual ones."))
             }
             Section("App icon") { AppIconPicker() }
         }

@@ -187,7 +187,7 @@ final class SharedVisitUITests: XCTestCase {
         }
     }
 
-    /// By amount with a total does the same, a third person fits in, and someone who isn't on Chili can be sent a link.
+    /// By amount with a total does the same, a third person fits in, and someone who isn't a friend yet can be sent a link.
     func testSplitByAmountAndSomebodyNotOnChili() {
         log(ana, Self.cafe, with: [ben.name], tag: [ben])
         openVisit(as: ana, "Tanjong Beans")
@@ -197,13 +197,17 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Add what the table paid to split it by amount."].firstMatch.waitForExistence(timeout: 5))
         type("80", into: app.textFields["cost"])
         type("30", into: app.textFields["share.You"])
+        XCTAssertEqual(app.textFields["share.You"].value as? String, "30.00", "What you typed is written like the rest once you're done")
         XCTAssertEqual(app.textFields["share.\(ben.name)"].value as? String, "50.00")
+        type("30.37", into: app.textFields["share.You"])
+        XCTAssertEqual(app.textFields["share.You"].value as? String, "30.37")
+        XCTAssertEqual(app.textFields["share.\(ben.name)"].value as? String, "49.63")
         find(app.buttons["Add someone"]).tapWhenReady()
         let name = app.textFields["Add their name"].firstMatch
         find(name).tap(); name.typeText("Zed\n")
         let invite = app.buttons["Invite Zed"]
         find(invite)
-        shot("three people, one not on Chili")
+        shot("three people, one not a friend yet")
         let sum = ["You", ben.name, "Zed"].compactMap { Double((app.textFields["share.\($0)"].value as? String) ?? "") }.reduce(0, +)
         XCTAssertEqual(sum, 80, accuracy: 0.05)
         invite.tapWhenReady()
@@ -213,8 +217,8 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["Save changes"].tapWhenReady()
         until("Zed on the visit") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
         openVisit(as: ana, "Tanjong Beans")
-        find(app.staticTexts["Not on Chili yet"])
-        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Not on Chili yet'")).count, 1)
+        find(app.staticTexts["Not in your friends yet"])
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Not in your friends yet'")).count, 1)
         shot("Zed on the visit")
     }
 
@@ -411,7 +415,7 @@ final class SharedVisitUITests: XCTestCase {
     }
 
     private func neverAStranger() {
-        XCTAssertFalse(app.staticTexts["Not on Chili yet"].exists, "A friend shown as a stranger")
+        XCTAssertFalse(app.staticTexts["Not in your friends yet"].exists, "A friend shown as a stranger")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Invite '")).firstMatch.exists, "An invite to a friend")
     }
 

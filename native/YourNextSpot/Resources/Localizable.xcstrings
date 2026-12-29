@@ -46202,35 +46202,6 @@
         }
       }
     },
-    "I just logged %@ on Chili and put you down as coming along. Get it and add me: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acabo de apuntar %@ en Chili y puse que fuiste conmigo. Descárgala y añádeme: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acabei de registrar %@ no Chili e marquei que você foi junto. Baixe e me adicione: %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acabei de registar %@ no Chili e disse que foste comigo. Descarrega e adiciona-me: %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na Chili mam nową wizytę: %@, z tobą w towarzystwie. Pobierz i dodaj mnie: %@"
-          }
-        }
-      }
-    },
     "I want to go": {
       "extractionState": "manual",
       "localizations": {
@@ -46724,35 +46695,6 @@
         }
       }
     },
-    "Invite %@ to Chili": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invitar a %@ a Chili"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Convidar %@ para o Chili"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Convidar %@ para o Chili"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaproś do Chili: %@"
-          }
-        }
-      }
-    },
     "Invite %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -46894,35 +46836,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zaproszenie wysłane"
-          }
-        }
-      }
-    },
-    "Invite them to Chili": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invitar a Chili"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Convidar para o Chili"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Convidar para o Chili"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaproś do Chili"
           }
         }
       }
@@ -56114,31 +56027,118 @@
         }
       }
     },
-    "Not on Chili yet": {
+    "Not in your friends yet": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no está en Chili"
+            "value": "Aún no está entre tus amigos"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ainda não está no Chili"
+            "value": "Ainda não está entre seus amigos"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ainda fora do Chili"
+            "value": "Ainda não está nos teus amigos"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeszcze nie na Chili"
+            "value": "Jeszcze nie w znajomych"
+          }
+        }
+      }
+    },
+    "Not in your friends yet. Your link puts them on this visit, whether they have Chili or not.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no está entre tus amigos. Tu enlace añade a la persona a esta visita, tenga Chili o no."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não está entre seus amigos. Seu link coloca a pessoa nesta visita, com ou sem Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não está nos teus amigos. O teu link junta a pessoa a esta visita, tenha ou não o Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeszcze nie w znajomych. Twój link dodaje tę osobę do wizyty, z Chili czy bez."
+          }
+        }
+      }
+    },
+    "You and %@ are friends now. Their visit shows up here once they've saved it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ y tú ya sois amigos. Su visita aparecerá aquí cuando la guarde."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você e %@ agora são amigos. A visita aparece aqui quando for salva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu e %@ já são amigos. A visita aparece aqui assim que for guardada."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ty i %@ jesteście teraz znajomymi. Wizyta pojawi się tu po zapisaniu."
+          }
+        }
+      }
+    },
+    "Your invite is in. Make your account and the visit will be waiting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu invitación está lista. Crea tu cuenta y la visita te estará esperando."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu convite está aqui. Crie sua conta e a visita vai estar esperando."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu convite está cá. Cria a conta e a visita fica à tua espera."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaproszenie dodane. Załóż konto, a wizyta będzie czekać."
           }
         }
       }

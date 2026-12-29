@@ -390,7 +390,7 @@ struct ReceiptButton: View {
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, people: people, shared: shared, tint: tint) { res in
                 read = nil
-                result = String(localized: "Added \(res.items.count) items, \(Money.format(res.currency, res.yourCost)) for you.")
+                result = String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
                 onDone(res)
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
@@ -538,7 +538,7 @@ struct ReceiptSheet: View {
                 } else {
                     Section {
                         Button { withAnimation(Weight.settle) { pickMine = false } } label: {
-                            choice(String(localized: "Split it evenly"), String(localized: "\(Money.format(cur, billTotal)) between \(people): \(Money.format(cur, billTotal / Double(max(1, people)))) each"), on: !pickMine)
+                            choice(String(localized: "Split it evenly"), String(localized: "\(Money.exact(cur, billTotal)) between \(people): \(Money.exact(cur, billTotal / Double(max(1, people)))) each"), on: !pickMine)
                         }
                         .accessibilityAddTraits(!pickMine ? .isSelected : [])
                         Button { withAnimation(Weight.settle) { pickMine = true } } label: {
@@ -556,7 +556,7 @@ struct ReceiptSheet: View {
                                             .accessibilityHidden(true)
                                         Text(it.name).foregroundStyle(Ember.ink)
                                         Spacer()
-                                        Text(Money.format(cur, it.price)).foregroundStyle(Ember.ink2).monospacedDigit()
+                                        Text(Money.exact(cur, it.price)).foregroundStyle(Ember.ink2).monospacedDigit()
                                     }
                                 }
                                 .accessibilityAddTraits(mine.contains(it.id) ? .isSelected : [])
@@ -567,7 +567,7 @@ struct ReceiptSheet: View {
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Your share").kicker()
-                            Text(Money.format(cur, myShare)).typo(.hero).monospacedDigit()
+                            Text(Money.exact(cur, myShare)).typo(.hero).monospacedDigit()
                                 .foregroundStyle(Ember.ember).contentTransition(.numericText())
                                 .animation(Weight.settle, value: myShare)
                         }
@@ -621,7 +621,7 @@ struct ReceiptSheet: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Something's missing", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
-                    Text("The lines add up to \(Money.format(cur, have)), the receipt says \(Money.format(cur, want)). A line may be bent out of view or faded.")
+                    Text("The lines add up to \(Money.exact(cur, have)), the receipt says \(Money.exact(cur, want)). A line may be bent out of view or faded.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Button("Add what's missing") { adding = true }.font(Typo.headline).foregroundStyle(tint)
                 }
@@ -631,7 +631,7 @@ struct ReceiptSheet: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Doesn't add up", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
-                    Text("The lines come to \(Money.format(cur, have)), more than the \(Money.format(cur, want)) printed. A price was probably misread. Check the highlighted ones.")
+                    Text("The lines come to \(Money.exact(cur, have)), more than the \(Money.exact(cur, want)) printed. A price was probably misread. Check the highlighted ones.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 .padding(.vertical, 4)
@@ -658,7 +658,7 @@ struct ReceiptSheet: View {
         HStack {
             Text(label).font(bold ? Typo.headline : Typo.body)
             Spacer()
-            Text(Money.format(cur, v)).font((bold ? Typo.headline : Typo.body).monospacedDigit())
+            Text(Money.exact(cur, v)).font((bold ? Typo.headline : Typo.body).monospacedDigit())
         }
     }
 

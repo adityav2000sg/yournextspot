@@ -257,7 +257,7 @@ extension Store {
     func companyNames(_ v: Visit) -> [String] { company(v).map(\.name) }
 
     /// The names on a visit that aren't a friend: the people to send a link to. A name that is one of the
-    /// friends tagged (or any friend at all) is never listed again as "not on Chili".
+    /// friends tagged (or any friend at all) is never listed again as "not in your friends yet".
     func guestNames(_ names: [String], tagged ids: [String] = []) -> [String] {
         let tagged = friends.filter { ids.contains($0.id) }
         var out: [String] = []
@@ -2262,6 +2262,24 @@ enum Money {
 
     static func format(_ symbol: String, _ v: Double) -> String {
         let n = v >= 100 ? String(Int(v.rounded())) : (v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v))
+        return join(symbol, n)
+    }
+
+    /// Money that has to add up (a bill and its shares): always the currency's own decimals, so 30.00 sits over 50.63
+    /// and 120.37 isn't 120. `format` is for summaries, where the cents are noise.
+    static func exact(_ symbol: String, _ v: Double, country: String = "") -> String {
+        var d = Currency.digits(symbol, country: country)
+        // "¥" with no country could be yuan, which has cents.
+        if d == 0, symbol == "¥", country.isEmpty, v != v.rounded() { d = 2 }
+        return join(symbol, String(format: "%.\(d)f", v))
+    }
+
+    /// What a cost is saved as: to the cent, and no decimals on a round number.
+    static func precise(_ symbol: String, _ v: Double) -> String {
+        join(symbol, abs(v - v.rounded()) < 0.005 ? String(format: "%.0f", v) : String(format: "%.2f", v))
+    }
+
+    private static func join(_ symbol: String, _ n: String) -> String {
         if symbol.isEmpty { return n }
         return symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) ? "\(n) \(symbol)" : "\(symbol)\(n)"
     }

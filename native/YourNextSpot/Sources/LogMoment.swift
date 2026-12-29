@@ -8,6 +8,8 @@ import PhotosUI
 struct MomentView: View {
     let visit: Visit
     var result: LogResult
+    /// Photos still on their way in from the library when it was logged.
+    var coming = 0
     var onDone: () -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var coverPrefs = CoverPrefs.shared
@@ -53,9 +55,14 @@ struct MomentView: View {
 
     private var place: Place { visit.place }
     private var low: Bool { VibeWords.low(visit.rating) }
+    /// The visit's photos, any added from here, and those that came in after it was logged.
+    private var files: [String] {
+        let known = visit.photoFiles + added
+        return known + (store.visits.first { $0.id == visit.id }?.photoFiles ?? []).filter { !known.contains($0) }
+    }
     private var shown: Visit {
         var v = visit
-        v.photoFiles += added
+        v.photoFiles = files
         if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
         return v
     }
@@ -253,6 +260,8 @@ struct MomentView: View {
         case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
         case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
         case .covers: covers.padding(.vertical, 12)
+        case .photo where coming > 0:
+            pair(e.label) { ProgressView().accessibilityLabel("Loading") }
         case .photo:
             Button { picking = true } label: {
                 pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
@@ -293,7 +302,6 @@ struct MomentView: View {
             Text("Pick the cover").font(.system(.body)).foregroundStyle(Ember.ink2)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    let files = visit.photoFiles + added
                     ForEach(Array(files.enumerated()), id: \.element) { i, f in
                         let on = f == (cover ?? files[0])
                         Button { withAnimation(Weight.fade) { cover = f }; store.setCover(f, of: visit.id) } label: {

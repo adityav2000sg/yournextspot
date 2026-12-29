@@ -660,7 +660,7 @@ struct LogVisitView: View {
         .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
                       matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
-            MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
+            MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1), coming: loadingPhotos) {
                 savedVisit = nil; dismiss()
                 PastVisits.shared.logScreenClosed()
             }
@@ -916,6 +916,13 @@ struct LogVisitView: View {
             Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) })
             Videos.delete(editing.videoFiles.filter { !keptVideos.contains($0) })
         }
+        // Photos and clips that reached this visit while its form was open (still loading when it was logged, or back
+        // from the account) stay on it: the form never showed them, so leaving them out wasn't a choice.
+        var files = files, clips = keptVideos + videos
+        if let editing, let now = store.visits.first(where: { $0.id == editing.id }) {
+            files += now.photoFiles.filter { !editing.photoFiles.contains($0) && !files.contains($0) }
+            clips += now.videoFiles.filter { !editing.videoFiles.contains($0) && !clips.contains($0) }
+        }
         // The order as rows, plus readable text for older builds.
         if let i = spot.experience.questions.firstIndex(where: { $0.key == "order" }), i < answers.count { answers[i] = OrderItem.text(dishes) }
         var a: [String: String] = [:]
@@ -940,7 +947,7 @@ struct LogVisitView: View {
         var visit = Visit(id: saveID, place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
-                          videoFiles: keptVideos + videos, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
+                          videoFiles: clips, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.

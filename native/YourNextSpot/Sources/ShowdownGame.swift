@@ -592,7 +592,7 @@ final class Showdown: ObservableObject {
                     // Never hammer the server: at least 300 ms between polls, a full second when nothing moved.
                     let gap = (changed ? 0.3 : 1.0) - Date.now.timeIntervalSince(started)
                     if gap > 0 { try? await Task.sleep(for: .seconds(gap)) }
-                } catch APIError.server(let m) where m.contains("finished") || m.contains("wrong") {
+                } catch is Ended {
                     self.error = String(localized: "That game has ended.")
                     return
                 } catch {
@@ -602,6 +602,9 @@ final class Showdown: ObservableObject {
             }
         }
     }
+
+    /// The game isn't there any more.
+    private struct Ended: LocalizedError { var errorDescription: String? { String(localized: "That game has ended.") } }
 
     private static func url(_ path: String) -> URL {
         AppConfig.apiBase.appendingPathComponent("api/native/showdown" + path)
@@ -636,7 +639,9 @@ final class Showdown: ObservableObject {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
-            throw APIError.server(msg ?? "Something went wrong (\(status)). Try again.")
+            // Only a 404 means there's no such game. A server having a moment never ends one that's being played.
+            if req.httpMethod == "GET", status == 404 { throw Ended() }
+            throw APIError.server(status >= 500 ? APIError.busy : msg ?? APIError.busy)
         }
         if T.self == API.Empty.self { return API.Empty() as! T }
         do { return try JSONDecoder.api.decode(T.self, from: data) } catch { throw APIError.decoding }

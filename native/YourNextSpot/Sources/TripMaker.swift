@@ -92,6 +92,8 @@ final class TripMaker: ObservableObject {
     @Published private(set) var refused = false
     @Published private(set) var trip: BuiltTrip?
     @Published private(set) var problem: String?
+    /// Votes come from the account's friends and everyone on Chili: with no account it asks for one, and goes on by itself.
+    @Published private(set) var needsAccount = false
     @Published var first = Date.now
     @Published var last = Date.now
     let scene = TripSceneModel()
@@ -115,9 +117,13 @@ final class TripMaker: ObservableObject {
     @Published private(set) var early = false
 
     private(set) var started = false
+    /// What they asked for, kept while they sign in.
+    private var said: TripOrder?
 
     func start(_ o: TripOrder) {
-        started = true
+        started = true; said = o
+        // Before anything is read or asked.
+        guard API.token != nil else { needsAccount = true; return }
         let sentence = o.sentence
         goes = o.goes
         ask = TripAsk.read(sentence, today: today)
@@ -269,7 +275,17 @@ final class TripMaker: ObservableObject {
         problem = nil
         step = .building
         work?.cancel()
+        needsAccount = API.token == nil
+        if needsAccount { early = false; scene.pause(); return }
         work = Task { await run(t, last) }
+    }
+
+    /// Signed in from the trip's own page: on with what they said, unless this account's free trip is another country.
+    func signedIn() {
+        guard needsAccount, API.token != nil, let said else { return }
+        needsAccount = false
+        guard step == .building else { start(said); return }
+        if let country, TripRules.allows(country) { build() } else { step = .pro }
     }
 
     private struct Guide: Decodable {
@@ -289,8 +305,8 @@ final class TripMaker: ObservableObject {
         guard !order.isEmpty else { return }
         for i in order.indices {
             if order[i].lat == nil, let k = known.first(where: { $0 == order[i] }), k.lat != nil { order[i] = k }
-            if order[i].lat == nil, let p = await AskTalk.town("\(order[i].name), \(Locale(identifier: "en").localizedString(forRegionCode: order[i].country) ?? order[i].country)")?.location?.coordinate {
-                order[i].lat = p.latitude; order[i].lng = p.longitude
+            if order[i].lat == nil, let p = await Self.spot("\(order[i].name), \(Locale(identifier: "en").localizedString(forRegionCode: order[i].country) ?? order[i].country)") {
+                order[i].lat = p[0]; order[i].lng = p[1]
             }
         }
         guard !Task.isCancelled else { return }
@@ -425,13 +441,21 @@ final class TripMaker: ObservableObject {
 
     /// Twelve seconds for one place, then it's passed over.
     nonisolated static func lookup(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
-        await withTaskGroup(of: Place?.self) { g in
-            g.addTask { await search(name, city, centre, hint) }
-            g.addTask { try? await Task.sleep(for: .seconds(12)); return nil }
-            let first = await g.next() ?? nil
-            g.cancelAll()
-            return first
-        }
+        await within(12) { await search(name, city, centre, hint) }
+    }
+    /// Where a town is, latitude first. Fifteen seconds, then it counts as not found.
+    private nonisolated static func spot(_ town: String) async -> [Double]? {
+        await within(15) { await AskTalk.town(town)?.location.map { [$0.coordinate.latitude, $0.coordinate.longitude] } }
+    }
+    /// The answer, or nil once the time is up. A task group waits for all its work, also for work that doesn't stop when it's
+    /// told to, so its limit isn't one: here the slow answer is left behind.
+    nonisolated static func within<T: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () async -> T?) async -> T? {
+        let (answers, first) = AsyncStream.makeStream(of: T?.self)
+        let asked = Task { first.yield(await work()); first.finish() }
+        let clock = Task { try? await Task.sleep(for: .seconds(seconds)); first.finish() }
+        defer { asked.cancel(); clock.cancel() }
+        for await a in answers { return a }
+        return nil
     }
     private nonisolated static func search(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
         let r = MKLocalSearch.Request()
@@ -466,7 +490,7 @@ final class TripMaker: ObservableObject {
             for (s, c, _) in on {
                 g.addTask {
                     let p = Place(id: s.id, name: s.name, experience: Experience(rawValue: s.kind) ?? .restaurant, cuisine: "", area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
-                    guard let raw = await PlaceInfoStore.shared.info(for: p)?.hours, let h = OpeningHours(raw) else { return nil }
+                    guard let raw = await Self.within(8, { await PlaceInfoStore.shared.info(for: p)?.hours }), let h = OpeningHours(raw) else { return nil }
                     // OpeningHours counts from Monday, the calendar from Sunday.
                     return (s.id, Set((0..<7).filter { h.week[$0].isEmpty }.map { ($0 + 1) % 7 + 1 }))
                 }

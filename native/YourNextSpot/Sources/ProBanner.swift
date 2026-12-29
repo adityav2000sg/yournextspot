@@ -13,7 +13,6 @@ struct ProBanner: View {
     @ObservedObject private var session = Session.shared
     @Environment(\.dynamicTypeSize) private var size
     @State private var picking = false
-    private static let cream = Ember.c(0xFFF5EA)
 
     private var setting: ProBannerSetting {
         #if DEBUG
@@ -54,13 +53,13 @@ struct ProBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 12) {
                     Text(verbatim: "Pro").scaledFont(13, .bold, cap: 1.5).foregroundStyle(Ember.yes)
-                        .padding(.horizontal, 10).padding(.vertical, 4).background(Self.cream, in: Capsule())
+                        .padding(.horizontal, 8).padding(.vertical, 4).background(Ember.paper, in: Capsule())
                     Image(systemName: "chevron.right").scaledFont(14, .bold, cap: 1.35)
                 }
                 .fixedSize()
             }
-            .foregroundStyle(Self.cream)
-            .padding(.horizontal, 20).padding(.vertical, 18)
+            .foregroundStyle(Ember.paper)
+            .padding(.horizontal, 20).padding(.vertical, 16)
             .background(Ember.yes, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
         }
         .buttonStyle(.pressable)

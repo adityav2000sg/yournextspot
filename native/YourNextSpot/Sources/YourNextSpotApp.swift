@@ -26,6 +26,7 @@ struct YourNextSpotApp: App {
             Session.shared.user = try? JSONDecoder().decode(MeUser.self, from: Data(#"{"id":"stand-in","displayName":"Sam","shareVisits":false}"#.utf8))
         }
         #endif
+        UITabBarItem.appearance().badgeColor = UIColor(Ember.ember)   // our red, not the system's
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
@@ -73,13 +74,15 @@ private struct Appearance: ViewModifier {
     #else
     private let dark = false
     #endif
-    func body(content: Content) -> some View { content.preferredColorScheme(dark || chosen == 2 ? .dark : chosen == 1 ? .light : nil) }
+    func body(content: Content) -> some View { content.modifier(AppLook(chosen: dark || chosen == 2 ? .dark : chosen == 1 ? .light : nil)) }
 }
 
 /// Where a navigation push can go.
 enum Route: Hashable {
     case place(Place)
     case map
+    /// The full map, framed on a crowd of pins from Home.
+    case mapAt(lat: Double, lng: Double, span: Double)
     case list(String)
     case visits
     case spots
@@ -382,6 +385,7 @@ struct RootView: View {
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
+        .modifier(RevealHost(router: router))
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.fullCard) { c in
             Group {
@@ -393,7 +397,6 @@ struct RootView: View {
             .environmentObject(store).environmentObject(session)
         }
         #if DEBUG
-        .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
         // -sharedList: someone's shared list as a link opens it (add -sharedListChoose for the Save all choice).
         .task { if Launch.once("-sharedList") { try? await Task.sleep(for: .seconds(1)); router.openSharedList = SharedListRef(id: "demo") } }
@@ -401,11 +404,13 @@ struct RootView: View {
         .task { if Launch.once("-yearVideo") { try? await Task.sleep(for: .seconds(2)); await YearVideo.debugWrite(store: store, session: session) } }
         #endif
         .sheet(item: $router.openList) { l in
-            NavigationStack { ListDetailView(listID: l.id).appDestinations() }.environmentObject(store).environmentObject(session)
+            NavigationStack { ListDetailView(listID: l.id).appDestinations()
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session)
         }
         // "Show my best Japanese": the ranking, cut to that kind or cuisine.
         .sheet(item: $router.openBest) { b in
-            NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations() }
+            NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations()
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openBest = nil } } } }
                 .environmentObject(store).environmentObject(session)
         }
         .sheet(item: $router.openFriendVisit) { v in
@@ -430,11 +435,14 @@ struct RootView: View {
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.
             if Launch.once("-goalCheck") { YearGoal.selfCheck() }
-            if Launch.has("-lottieBounds") { KindLottie.logBounds() }
+            if Launch.once("-factsCheck") { Facts.selfCheck() }
+            if Launch.once("-bunchCheck") { PinBunch.timeCheck() }
             // Screenshots: -tabLater <tab> switches tabs once the window is up, the way a push does. On iPad, -tab alone
             // doesn't show (the sidebar-adaptable TabView keeps Home on screen for a starting selection).
             if let t = Launch.value("-tabLater") { try? await Task.sleep(for: .seconds(1.5)); router.tab = t }
             // -demo -crewAsk: a crew link just opened. -demo -crewNew: Start a crew (with -noFriends, nobody to pick).
+            // -retryToast: from here, because the banners' own window is hidden, and runs nothing, until there's one to show.
+            if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } }
             if Launch.once("-crewAsk") { try? await Task.sleep(for: .seconds(1)); pendingInvite = InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
@@ -464,6 +472,7 @@ struct RootView: View {
                 let v = Launch.value("-showBest") ?? ""
                 router.openBest = BestRef(kind: Experience(rawValue: v), cuisine: Experience(rawValue: v) == nil && !v.hasPrefix("-") && !v.isEmpty ? v : nil)
             }
+            if Launch.has("-frameLog") { FrameLog.shared.start() }
             // Scale testing: -seedVisits 5000 adds that many synthetic visits on this phone (signed out or -demo only).
             if let n = Launch.value("-seedVisits").flatMap(Int.init), Launch.once("-seedVisits") { store.seedSynthetic(n) }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
@@ -695,7 +704,15 @@ struct RootView: View {
     }
 }
 
-/// "Logged Kiln. Undo": a dark glass pill with five seconds to take it back.
+private extension View {
+    /// Every message at the top of the app sits on the same solid plate: glass let the page's icons show through the words.
+    func toastSurface() -> some View {
+        emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
+    }
+}
+
+/// "Logged Kiln. Undo": five seconds to take it back.
 struct UndoToast: View {
     let text: String
     var undo: () -> Void
@@ -705,13 +722,14 @@ struct UndoToast: View {
             Spacer(minLength: 8)
             Button { undo() } label: {
                 Text("Undo").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .padding(.horizontal, 14).frame(minHeight: 36)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
             }
             .buttonStyle(.pressable)
             .sensoryFeedback(.impact(weight: .medium), trigger: text)
         }
-        .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 6)
-        .glass(Capsule(), dark: true)
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
+        .toastSurface()
+        .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Undo") { undo() }
     }
@@ -722,19 +740,19 @@ struct RetryToast: View {
     let text: String
     var retry: () -> Void
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Ember.ink)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink).lineLimit(2)
             Spacer(minLength: 8)
             Button { retry() } label: {
                 Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
             }
             .buttonStyle(.pressable)
             .sensoryFeedback(.impact(weight: .medium), trigger: text)
         }
-        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4)
-        .glass(Capsule(), dark: true)
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
+        .toastSurface()
         .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Retry") { retry() }
@@ -746,14 +764,13 @@ struct Toast: View {
     let icon: String
     let text: String
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(Theme.primaryText)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
+        .toastSurface()
         // Fades in and out; nothing drops from the top.
         .transition(.opacity)
     }
@@ -774,38 +791,29 @@ struct TopBar: View {
 
     var body: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
-                        Image(systemName: "location.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                        Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                        // Only beside a real city, in the mark Home wears once you have spots.
+                        if title != String(localized: "Your spots") {
+                            Image(systemName: "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
+                                .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
+                        }
+                        Text(title).typo(.large).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
                     .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
                 } else {
-                    Text(title).font(Typo.largeTitle)
+                    Text(title).typo(.large)
                 }
             }
             Spacer()
-            RoundIconButton(icon: "magnifyingglass", label: String(localized: "Search and add")) { showSearch = true }
-            Button { showProfile = true } label: {
-                if let u = session.user, u.avatarVersion != nil {
-                    Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
-                } else {
-                    Group {
-                        if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
-                    }
-                    .scaledFont(16, .semibold)
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .emberFill(Circle())
-                }
-            }
-            .accessibilityLabel("Profile")
+            IconCircle(icon: "magnifyingglass", label: String(localized: "Search and add"), size: 44) { showSearch = true }
+            ProfileCircle(showProfile: $showProfile)
         }
     }
 }
@@ -818,6 +826,8 @@ extension View {
                 switch route {
                 case .place(let p): PlacePage(place: p)
                 case .map: FullMapView()
+                case .mapAt(let lat, let lng, let span):
+                    FullMapView(opening: MKCoordinateRegion(center: .init(latitude: lat, longitude: lng), span: .init(latitudeDelta: span, longitudeDelta: span)))
                 case .list(let id): ListDetailView(listID: id)
                 case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()
@@ -877,6 +887,7 @@ struct BannerStack: View {
                     .onTapGesture { withAnimation { store.banner = nil } }
             }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ToastWindow.shared.banners = $0 }
         .padding(.horizontal, 16)
         .animation(Weight.settle, value: net.online)
         .animation(Weight.settle, value: store.banner)
@@ -887,15 +898,5 @@ struct BannerStack: View {
         .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }
         #endif
         .frame(maxHeight: .infinity, alignment: .top)
-        .onChange(of: store.banner != nil || store.undoOffer != nil || store.retryOffer != nil || !net.online, initial: true) { _, on in
-            if on { ToastWindow.shared.show(true) }
-            else {
-                Task {
-                    try? await Task.sleep(for: .seconds(0.4))
-                    let s = Store.shared
-                    if s.banner == nil && s.undoOffer == nil && s.retryOffer == nil && Connectivity.shared.online { ToastWindow.shared.show(false) }
-                }
-            }
-        }
     }
 }

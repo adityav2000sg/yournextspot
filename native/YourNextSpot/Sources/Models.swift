@@ -50,8 +50,8 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
         let cost = Question(key: "cost", label: String(localized: "What did it cost?"), placeholder: String(localized: "Roughly, in whatever you paid in"), legacy: ["The damage"])
         switch self {
         case .restaurant: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "The dish you'd fight someone for"), legacy: ["The dish"]), cost]
-        case .coffee: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "Flat white, iced latte, karak, a croissant…"), legacy: ["Your order"]), cost]
-        case .bar: return [Question(key: "order", label: String(localized: "What were you drinking?"), placeholder: String(localized: "Negroni, a pint, something alcohol-free…"), legacy: ["Your poison"]), cost]
+        case .coffee: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "Flat white, iced latte, karak"), legacy: ["Your order"]), cost]
+        case .bar: return [Question(key: "order", label: String(localized: "What were you drinking?"), placeholder: String(localized: "Negroni, a pint, a soda"), legacy: ["Your poison"]), cost]
         }
     }
 
@@ -110,7 +110,7 @@ struct Place: Identifiable, Hashable, Codable {
         let c = cuisine.trimmingCharacters(in: .whitespaces)
         return c.isEmpty || Experience.allCases.contains { $0.single == c } ? nil : c
     }
-    var subtitle: String { [realCuisine.map(loc), area.isEmpty ? nil : area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city) }
+    var subtitle: String { [realCuisine.map(loc), area.isEmpty ? nil : area].compactMap { $0 }.joined(separator: ", ").ifEmpty(city) }
 }
 
 struct Visit: Identifiable, Hashable, Codable {
@@ -146,6 +146,8 @@ struct Visit: Identifiable, Hashable, Codable {
     var isJustMe: Bool { justMe == true }
     /// Logging this visit ticked the place off your Hit list: that's what the list's Ticked off section is made from.
     var fromHitList: Bool? = nil
+    /// When it was written down, which settles two visits on the same day at the same meal. Nil on older visits.
+    var loggedAt: Date? = nil
 
     init(id: String, place: Place, visitDate: Date, moment: String, rating: Rating, rank: Int? = nil, vibes: [String],
          answers: [String: String], note: String, with: [String], photoFiles: [String] = [], videoFiles: [String] = [],
@@ -257,7 +259,7 @@ extension Store {
     func companyNames(_ v: Visit) -> [String] { company(v).map(\.name) }
 
     /// The names on a visit that aren't a friend: the people to send a link to. A name that is one of the
-    /// friends tagged (or any friend at all) is never listed again as "not on Chili".
+    /// friends tagged (or any friend at all) is never listed again as "not in your friends yet".
     func guestNames(_ names: [String], tagged ids: [String] = []) -> [String] {
         let tagged = friends.filter { ids.contains($0.id) }
         var out: [String] = []
@@ -285,8 +287,8 @@ struct Friend: Identifiable, Hashable, Codable {
     /// "@maya", when they've picked one.
     var username: String? = nil
     var initials: String { String(name.prefix(1)).uppercased() }
-    /// The same colour every launch (Swift's hashValue changes each time the app starts).
-    var hue: Double { Double(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 1000) / 1000 }
+    /// The same colour every launch, and not one another friend already wears while there are enough to go round.
+    var hue: Double { PersonColour.hue(id) }
 }
 
 struct FriendVisit: Identifiable, Codable {
@@ -301,6 +303,8 @@ struct FriendVisit: Identifiable, Codable {
     var withYou: Bool? = nil
     /// That shared visit, to show everyone's take together.
     var outingId: String? = nil
+    /// You were there and haven't rated it: their verdict waits for yours.
+    var sealed: Bool? = nil
     /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
     var social: VisitSocial? = nil
     var when: String {
@@ -308,6 +312,21 @@ struct FriendVisit: Identifiable, Codable {
         if days < 1 { return createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
         if days < 7 { return createdAt.formatted(.dateTime.weekday(.abbreviated)) }
         return createdAt.formatted(.dateTime.day().month(.abbreviated))
+    }
+}
+
+extension FriendVisit {
+    private static func spot(_ v: FriendVisit) -> String { v.friend.id + "|" + Outlet.key(v.place) }
+    /// Each friend's last visit to each spot: what they think of it now.
+    static func latest(_ vs: [FriendVisit]) -> [FriendVisit] {
+        var seen = Set<String>()
+        return vs.sorted { $0.visitDate != $1.visitDate ? $0.visitDate > $1.visitDate : $0.createdAt > $1.createdAt }
+            .filter { seen.insert(spot($0)).inserted }
+    }
+    /// The visits friends loved, at spots they still love: one they've gone off isn't a recommendation any more.
+    static func stillLoved(_ vs: [FriendVisit]) -> [FriendVisit] {
+        let loves = Set(latest(vs).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(spot))
+        return vs.filter { $0.rating.rawValue >= Rating.goBack.rawValue && loves.contains(spot($0)) }
     }
 }
 
@@ -362,6 +381,8 @@ struct AreaStamp: Identifiable {
     let date: String
     let earned: Date
     let spots: Int
+    let visits: Int
+    let last: Date
     let experience: Experience
 }
 
@@ -395,6 +416,8 @@ struct City: Identifiable, Hashable {
 
 extension String {
     func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
+    /// Hyphenated words stay whole at the end of a line: "Amuse-bouche", never "Amuse-" and "bouche".
+    var unbroken: String { replacingOccurrences(of: "-", with: "\u{2060}-\u{2060}") }
 }
 
 extension Place {
@@ -529,7 +552,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = []
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -545,11 +568,11 @@ final class Store: ObservableObject {
     @Published private(set) var indexes: [String: CityIndex] = [:]
     /// Cities whose count couldn't be had this launch.
     @Published private(set) var indexUnavailable: Set<String> = []
-    @Published private(set) var rankings: [String: [String]] = [:] { didSet { memo.ranked = [:] } }   // experience → place ids, best first
+    @Published private(set) var rankings: [String: [String]] = [:] { didSet { memo.ranked = [:]; memo.overall = nil } }   // experience → place ids, best first
 
     /// Worked out once per change, not on every read: with thousands of visits, Home, Passport and every list row
     /// asking "been here?" or "which cities?" each render added up to seconds.
-    private final class Memo {
+    final class Memo {
         var byPlace: [String: [Visit]]?
         var cities: [City]?
         var places: [Place]?
@@ -558,15 +581,17 @@ final class Store: ObservableObject {
         var stamps: [AreaStamp]?
         var firsts: [Visit]?
         /// Each brand's best verdict, and the country each city is in (for spots saved without one).
-        var best: [String: Rating]?
+        var verdicts: [String: Rating]?
+        /// Every kind in one list, best first (Facts).
+        var overall: [Facts.Ranked]?
         /// Each brand's latest visit, and each list's spots split into still to do and done.
         var latest: [String: Visit]?
         var progress: [String: ListProgress] = [:]
         var cityCountry: [String: String]?
-        func visitsChanged() { best = nil; latest = nil; progress = [:]; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        func visitsChanged() { verdicts = nil; overall = nil; latest = nil; progress = [:]; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
         func placesChanged() { progress = [:]; cities = nil; places = nil; placeByID = nil }
     }
-    private let memo = Memo()
+    let memo = Memo()
     @Published var cityID: String = Launch.value("-city") ?? UserDefaults.standard.string(forKey: "city") ?? "" {
         didSet { UserDefaults.standard.set(cityID, forKey: "city") }
     }
@@ -708,6 +733,7 @@ final class Store: ObservableObject {
         if let id = Launch.value("-tz"), let z = TimeZone(identifier: id) { NSTimeZone.default = z }
         #endif
         if demo { Sample.load(into: self) } else { load() }
+        if demo || (visits.isEmpty && wantToGo.isEmpty && lists.isEmpty) { KindRepair.nothingToRepair() }
         // Landed somewhere else: every visit stays on the day it was, wherever you are now.
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Store.shared.timeZoneChanged() }
@@ -719,7 +745,7 @@ final class Store: ObservableObject {
         var moved = false
         for i in visits.indices where visits[i].reanchor() { moved = true }
         guard moved else { return }
-        visits.sort { $0.visitDate > $1.visitDate }
+        visits.sort(by: Facts.newer)
         save()
     }
 
@@ -785,17 +811,9 @@ final class Store: ObservableObject {
     func city(for p: Place) -> City { cities.first { $0.id == p.cityKey } ?? City(id: p.cityKey, name: p.cityKey, flag: City.flag(p.country), lat: p.lat, lng: p.lng, span: 0.1) }
     func spots(in c: City) -> Int { Set(visits.filter { $0.place.cityKey == c.id }.map { Outlet.key($0.place) }).count }
 
-    /// Visits this month, wherever they were.
-    var monthCount: Int { visits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count }
     /// Places first logged this calendar month, a brand with several outlets once. Old visits brought in with their
     /// own dates count for the month they happened, not this one.
-    var newThisMonth: Int {
-        guard let start = Calendar.current.dateInterval(of: .month, for: .now)?.start else { return 0 }
-        // Newest first, so this month is the front of the list.
-        let now = Set(visits.prefix { $0.visitDate >= start }.map { Outlet.key($0.place) })
-        guard !now.isEmpty else { return 0 }
-        return now.subtracting(visits.drop { $0.visitDate >= start }.map { Outlet.key($0.place) }).count
-    }
+    var newThisMonth: Int { firstVisits.filter { $0.isIn(year: Facts.thisYear, month: Facts.thisMonth) }.count }
     /// Your first ever visit to each place, oldest first (the yearly goal counts these).
     var firstVisits: [Visit] {
         if let f = memo.firsts { return f }
@@ -832,33 +850,24 @@ final class Store: ObservableObject {
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
         if let s = memo.stamps { return s }
-        let s = workOutStamps()
+        let s = Self.stamps(visits)
         memo.stamps = s
         return s
     }
+    /// The areas you've been to for one kind of spot: a café in a dinner neighbourhood counts for both.
+    func stamps(_ e: Experience?) -> [AreaStamp] { e == nil ? stamps : Self.stamps(visits.filter { $0.place.experience == e }) }
 
-    private func workOutStamps() -> [AreaStamp] {
-        let named = visits.compactMap { v in v.place.areaName.map { (visit: v, area: $0) } }
-        let groups = Dictionary(grouping: named, by: { $0.visit.place.cityKey + "|" + $0.area })
-        return groups.values.compactMap { rows -> AreaStamp? in
-            let vs = rows.map(\.visit)
-            guard let first = vs.min(by: { $0.visitDate < $1.visitDate }), let area = rows.first?.area else { return nil }
+    private static func stamps(_ visits: [Visit]) -> [AreaStamp] {
+        let groups = Dictionary(grouping: visits.filter { $0.place.areaName != nil }, by: { Facts.Area(city: $0.place.cityKey, name: $0.place.areaName ?? "") })
+        return groups.compactMap { area, vs -> AreaStamp? in
+            guard let first = vs.min(by: { Facts.newer($1, $0) }) else { return nil }
             // Every area card carries a second line, so the cards come out the same size.
-            return AreaStamp(area: area, city: first.place.areaCityLine,
+            return AreaStamp(area: area.name, city: first.place.areaCityLine,
                              date: first.visitDate.formatted(.dateTime.month(.abbreviated).year()), earned: first.visitDate,
-                             spots: Set(vs.map(\.place.id)).count, experience: first.place.experience)
+                             spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count, last: vs.map(\.visitDate).max() ?? first.visitDate,
+                             experience: first.place.experience)
         }
-        .sorted { $0.earned > $1.earned }
-    }
-
-    /// The best verdict you've given a place, at any of its outlets. Never again when you haven't been.
-    func bestVerdict(_ p: Place) -> Rating {
-        if memo.best == nil {
-            var b: [String: Rating] = [:]
-            for v in visits { let k = Outlet.key(v.place); if (b[k]?.rawValue ?? 0) < v.rating.rawValue { b[k] = v.rating } }
-            memo.best = b
-        }
-        return memo.best?[Outlet.key(p)] ?? .never
+        .sorted { $0.earned != $1.earned ? $0.earned > $1.earned : $0.id < $1.id }
     }
 
     /// Your latest visit to a place, at any of its outlets. Nil when you haven't been.
@@ -918,26 +927,27 @@ final class Store: ObservableObject {
 
     private func workOutRanked(_ e: Experience) -> [Place] {
         // One entry per brand: several outlets of the same place rank once, shown as the one you went to last.
-        let mine = visits.filter { $0.place.experience == e }.sorted { $0.visitDate > $1.visitDate }
+        let mine = visits.filter { $0.place.experience == e }.sorted(by: Facts.newer)
         // The newest visit's place for each place ID: looked up once, not scanned for every ID in the order.
         var latestPlace: [String: Place] = [:]
         for v in mine where latestPlace[v.place.id] == nil { latestPlace[v.place.id] = v.place }
-        var best: [String: (Place, Rating)] = [:]
+        // Its verdict is the last one you gave it (see Facts).
+        var now: [String: (Place, Rating)] = [:]
         for v in mine {
             let k = Outlet.key(v.place)
-            if let b = best[k] { if b.1.rawValue < v.rating.rawValue { best[k] = (b.0, v.rating) } } else { best[k] = (v.place, v.rating) }
+            if now[k] == nil { now[k] = (v.place, v.rating) }
         }
         let order = rankings[e.rawValue] ?? []
         var placed = Set<String>(), ranked: [Place] = []
         for id in order {
             guard let p = latestPlace[id] else { continue }
             let k = Outlet.key(p)
-            if placed.insert(k).inserted, let b = best[k] { ranked.append(b.0) }
+            if placed.insert(k).inserted, let b = now[k] { ranked.append(b.0) }
         }
         // Same verdict? Then by name, so the order is the same every time (a dictionary has no order of its own).
-        let rest = best.filter { !placed.contains($0.key) }.values
+        let rest = now.filter { !placed.contains($0.key) }.values
             .sorted { $0.1.rawValue != $1.1.rawValue ? $0.1.rawValue > $1.1.rawValue : $0.0.name < $1.0.name }.map(\.0)
-        return RankOrder.byVerdict(ranked + rest) { best[Outlet.key($0)]?.1.rawValue ?? 0 }
+        return RankOrder.byVerdict(ranked + rest) { now[Outlet.key($0)]?.1.rawValue ?? 0 }
     }
 
     /// The year's top five, answered: the picks take the order you chose, and each country keeps its own.
@@ -969,9 +979,11 @@ final class Store: ObservableObject {
         if old == nil, let known = visits.first(where: { $0.place.id == visit.place.id }) { visit.place = visit.place.filed(as: known.place.experience) }
         // Editing a visit keeps what it ticked off.
         visit.fromHitList = wanted.isEmpty ? old?.fromHitList : true
+        visit.loggedAt = old != nil ? old?.loggedAt : visit.loggedAt ?? .now
+        let before = verdict(visit.place)
         visits.removeAll { $0.id == visit.id }
         visits.append(visit)
-        visits.sort { $0.visitDate > $1.visitDate }
+        visits.sort(by: Facts.newer)
         if let rankPosition {
             let e = visit.place.experience, country = countryKey(visit.place)
             let others = ranked(e).filter { !Outlet.same($0, visit.place) }
@@ -986,18 +998,28 @@ final class Store: ObservableObject {
         for p in wanted { setHitList(p, on: false) }
         if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.cityKey }
         enqueue(.putVisit(visit.id))
-        if rankPosition != nil { enqueue(.putRankings) }
+        if rankPosition != nil { enqueue(.putRankings) } else if let before { verdictMoved(visit.place, from: before) }
         Trips.shared.logged(visit.place)
         CheckIn.noteLog()
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
-        let thisMonth = visits.filter { Calendar.current.isDate($0.visitDate, equalTo: visit.visitDate, toGranularity: .month) }.count
+        let (y, m) = (visit.year, visit.month), thisMonth = visits.filter { $0.isIn(year: y, month: m) }.count
         return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth, newOutlet: newOutlet,
                          ticked: ListTick.line(hitList: !wanted.isEmpty, lists: onLists.map { l in
                              let p = progress(l.id)
                              return ListTick(name: l.name, done: p.done.count, total: p.total)
                          }))
+    }
+
+    /// A new verdict without a comparison: the spot gives up its old place and joins the end of its new verdict's group,
+    /// until you compare it. Kept where it was, a number one that dropped to Solid would sit above every other Solid spot.
+    private func verdictMoved(_ p: Place, from before: Rating) {
+        guard let now = verdict(p), now != before else { return }
+        let gone = Set(visits.filter { Outlet.same($0.place, p) }.map(\.place.id)), k = p.experience.rawValue
+        guard let order = rankings[k], order.contains(where: gone.contains) else { return }
+        rankings[k] = order.filter { !gone.contains($0) }
+        enqueue(.putRankings)
     }
 
     /// Makes one of a visit's photos its cover (the first), the one on its card and its poster.
@@ -1031,6 +1053,30 @@ final class Store: ObservableObject {
         link(visitID, toOuting: o.id)
     }
 
+    /// Somebody you typed in opened their link: on your own copy the typed name becomes them, on the bill too. Without
+    /// this, "Zed" stayed next to Cleo, with an invite still to send.
+    func nameGuests(from o: Outing) {
+        let came = o.people.filter { $0.was != nil }
+        guard !came.isEmpty, let i = visits.firstIndex(where: { $0.outingId == o.id }) else { return }
+        var with = visits[i].with, ids = visits[i].withIds, bill = visits[i].bill
+        for m in came {
+            let typed = { (n: String) in n.caseInsensitiveCompare(m.was ?? "") == .orderedSame }
+            guard with.contains(where: typed) else { continue }
+            with.removeAll { typed($0) || $0 == m.name }
+            with.append(m.name)
+            if !ids.contains(m.id) { ids.append(m.id) }
+            if let j = bill?.parts.firstIndex(where: { $0.userId == nil && typed($0.name ?? "") }), bill?.parts.contains(where: { $0.userId == m.id }) == false {
+                bill?.parts[j].userId = m.id
+                bill?.parts[j].name = nil
+            }
+        }
+        guard with != visits[i].with || ids != visits[i].withIds else { return }
+        visits[i].with = with; visits[i].withIds = ids; visits[i].bill = bill
+        enqueue(.putVisit(visits[i].id))
+        // Opening the link made you friends: their name and photo come with that.
+        if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
+    }
+
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
     /// name comes off the visit so nobody shows twice, as a name and as a face. If one of them already tagged you on
     /// the same visit, yours joins theirs rather than starting a second one. False when the visit isn't on this phone.
@@ -1062,8 +1108,10 @@ final class Store: ObservableObject {
                 setHitList(gone.place, on: true)
             }
         }
+        let before = verdict(v.place)
         visits.removeAll { $0.id == v.id }
         enqueue(.deleteVisit(v.id))
+        if let before { verdictMoved(v.place, from: before) }
         // The photos go once Undo has had its chance, and only if the visit didn't come back.
         let files = v.photoFiles, clips = v.videoFiles, id = v.id
         Task { @MainActor [weak self] in
@@ -1485,6 +1533,8 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Your own visit is still on its way to the server.
+    func visitWaiting(_ visitID: String) -> Bool { pending.contains { $0.target == "v:" + visitID } }
     /// Who came or the bill, changed here and not on the server yet.
     func sharedPartWaiting(_ visitID: String) -> Bool { pending.contains { $0.target == "o:" + visitID } }
 
@@ -1691,6 +1741,7 @@ final class Store: ObservableObject {
                 v.videoFiles = videoIndex[o.clientKey] ?? []
                 if let l = localIndex[o.clientKey] {
                     v.withIds = l.withIds; v.bill = l.bill
+                    v.loggedAt = l.loggedAt ?? v.loggedAt
                     // A server that doesn't say: what you chose on this phone stands.
                     if o.justMe == nil { v.justMe = l.justMe }
                     // Logged before the day went up with visits: this phone's day stands over one read from the instant.
@@ -1701,7 +1752,7 @@ final class Store: ObservableObject {
             // Yours wins for anything still on its way up (an edit the server hasn't got yet, a visit it refused).
             // A delete on its way up isn't here, so the server's old copy doesn't come back either.
             for v in visits where waiting.contains("v:" + v.id) && have.insert(v.id).inserted { merged.append(v) }
-            visits = merged.sorted { $0.visitDate > $1.visitDate }
+            visits = merged.sorted(by: Facts.newer)
 
             if !waiting.contains("l:" + Self.hitListKey) {
                 wantToGo = lr.lists.items.first { $0.clientKey == Self.hitListKey && !$0.isEditor }?.items.map { $0.place.place } ?? wantToGo
@@ -1742,7 +1793,7 @@ final class Store: ObservableObject {
             outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
         }
         if let feed {
-            friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
+            friendVisits = feed.items.items.filter { $0.sealed != true }.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
             Reactions.shared.feedArrived()
         }
         if let br {
@@ -1825,7 +1876,7 @@ final class Store: ObservableObject {
             visits.removeAll { $0.id == v.id }
             visits.append(v)
         }
-        visits.sort { $0.visitDate > $1.visitDate }
+        visits.sort(by: Facts.newer)
         if targets.contains(PendingOp.putRankings.target) { rankings = s.rankings }
         if targets.contains("l:" + Self.hitListKey) { wantToGo = s.wantToGo + wantToGo.filter { !s.wantToGo.contains($0) } }
         for l in s.lists where targets.contains("l:" + l.id) {
@@ -1898,7 +1949,7 @@ final class Store: ObservableObject {
             try? FileManager.default.copyItem(at: url, to: copy)
             return
         }
-        visits = s.visits.sorted { $0.visitDate > $1.visitDate }; wantToGo = s.wantToGo; lists = s.lists; friends = s.friends; incoming = s.incoming
+        visits = s.visits.sorted(by: Facts.newer); wantToGo = s.wantToGo; lists = s.lists; friends = s.friends; incoming = s.incoming
         friendVisits = s.friendVisits; blocked = s.blocked; indexes = s.indexes; rankings = s.rankings; pending = s.pending
         owner = s.owner
         // Anything the server refused last time is offered again: a newer build or server may take it now.
@@ -1961,7 +2012,7 @@ final class Store: ObservableObject {
 
     /// For demo mode only.
     func seedDemo(visits: [Visit], wants: [Place], lists: [SpotList], friends: [Friend], feed: [FriendVisit], indexes: [String: CityIndex]) {
-        self.visits = visits.sorted { $0.visitDate > $1.visitDate }; wantToGo = wants; self.lists = lists
+        self.visits = visits.sorted(by: Facts.newer); wantToGo = wants; self.lists = lists
         self.friends = friends; friendVisits = feed; self.indexes = indexes
         if cityID.isEmpty { cityID = DemoSpots.homeCity }
     }
@@ -1975,7 +2026,7 @@ final class Store: ObservableObject {
         var seen = Set<String>()
         let fresh = new.filter { !have.contains($0.id) && seen.insert($0.id).inserted }
         if !fresh.isEmpty {
-            visits = (visits + fresh).sorted { $0.visitDate > $1.visitDate }
+            visits = (visits + fresh).sorted(by: Facts.newer)
             ops += fresh.map { .putVisit($0.id) }
         }
         let haveW = Set(wantToGo.map(\.id))
@@ -2043,7 +2094,7 @@ final class Store: ObservableObject {
             return Visit(id: "seed-\(i)", place: p, visitDate: day, moment: p.experience.moments.randomElement(using: &rng) ?? "",
                          rating: Rating.allCases.randomElement(using: &rng) ?? .solid, rank: nil, vibes: [], answers: [:], note: "", with: [])
         }
-        visits = (visits.filter { !$0.id.hasPrefix("seed-") } + seeded).sorted { $0.visitDate > $1.visitDate }
+        visits = (visits.filter { !$0.id.hasPrefix("seed-") } + seeded).sorted(by: Facts.newer)
         save()
         banner = "Seeded \(n) visits on this phone."
     }
@@ -2072,6 +2123,8 @@ struct LogResult {
     var newOutlet = false
     /// "Ticked off your Hit list", when the place was on one of your lists.
     var ticked: String? = nil
+    /// You placed it yourself, by answering which of two wins.
+    var compared = false
 }
 
 /// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.
@@ -2163,6 +2216,7 @@ struct VisitDTO: Encodable {
         let note: String?
         let outingId: String?
         let justMe: Bool?
+        let createdAt: Date?
         func visit(photos: [String]) -> Visit {
             var a = answers ?? [:]
             let day = a.removeValue(forKey: Visit.dayAnswer)
@@ -2170,7 +2224,7 @@ struct VisitDTO: Encodable {
             if ticked { a[Visit.fromAnswer] = nil }
             var v = Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
                          rank: rank, vibes: vibes, answers: a, note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId, day: day)
-            v.justMe = justMe
+            v.justMe = justMe; v.loggedAt = createdAt
             if ticked { v.fromHitList = true }
             return v
         }
@@ -2220,6 +2274,8 @@ struct FeedItem: Decodable {
     let createdAt: Date
     let withYou: Bool?
     let outingId: String?
+    /// You're tagged on it and haven't rated it yet: it stays out of the app until you have, so nothing gives it away.
+    let sealed: Bool?
     let chilis: Int?
     let chilied: Bool?
     let comments: Int?
@@ -2260,6 +2316,24 @@ enum Money {
 
     static func format(_ symbol: String, _ v: Double) -> String {
         let n = v >= 100 ? String(Int(v.rounded())) : (v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v))
+        return join(symbol, n)
+    }
+
+    /// Money that has to add up (a bill and its shares): always the currency's own decimals, so 30.00 sits over 50.63
+    /// and 120.37 isn't 120. `format` is for summaries, where the cents are noise.
+    static func exact(_ symbol: String, _ v: Double, country: String = "") -> String {
+        var d = Currency.digits(symbol, country: country)
+        // "¥" with no country could be yuan, which has cents.
+        if d == 0, symbol == "¥", country.isEmpty, v != v.rounded() { d = 2 }
+        return join(symbol, String(format: "%.\(d)f", v))
+    }
+
+    /// What a cost is saved as: to the cent, and no decimals on a round number.
+    static func precise(_ symbol: String, _ v: Double) -> String {
+        join(symbol, abs(v - v.rounded()) < 0.005 ? String(format: "%.0f", v) : String(format: "%.2f", v))
+    }
+
+    private static func join(_ symbol: String, _ n: String) -> String {
         if symbol.isEmpty { return n }
         return symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) ? "\(n) \(symbol)" : "\(symbol)\(n)"
     }

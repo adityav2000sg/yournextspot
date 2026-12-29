@@ -60,7 +60,7 @@ struct WhoWasThereSheet: View {
                                         Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35)
                                     }
                                     .foregroundStyle(Ember.link)
-                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
                                     .glass(Capsule(), shadow: false)
                                 }
                                 .buttonStyle(.plain)
@@ -127,7 +127,8 @@ struct WhoWasThereSheet: View {
             .scrollContentBackground(.hidden).background(Theme.ground)
             .navigationTitle("Who was there?")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .task {
                 searching = true
                 if canReadContacts { contacts = await Self.loadContacts() }

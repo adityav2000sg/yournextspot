@@ -10,15 +10,15 @@ struct EmberRowLabel<Trailing: View>: View {
     var subtitle: String? = nil
     @ViewBuilder var trailing: () -> Trailing
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             IconTile(icon: icon)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             trailing()
         }
         .padding(.vertical, 12)
@@ -33,16 +33,63 @@ extension EmberRowLabel where Trailing == EmberChevron {
     }
 }
 
+/// A title, a line under it and a chevron, and nothing else.
+struct PlainRowLabel: View {
+    let title: String
+    var subtitle: String? = nil
+    /// Part of Pro, and you haven't got it.
+    var pro = false
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                if let subtitle, !subtitle.isEmpty { Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            #if !APPCLIP
+            if pro { ProPill() }
+            #endif
+            EmberChevron()
+        }
+        .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
+    }
+}
+
 struct EmberChevron: View {
     var body: some View {
         Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
     }
 }
 
-/// A hairline between rows, starting under the text, not the icon.
-struct EmberHairline: View {
-    var inset: CGFloat = 52
-    var body: some View { Rectangle().fill(Ember.line).frame(height: 1).padding(.leading, inset) }
+// MARK: Lines between rows
+
+/// Where a row's words start, for the line under it.
+private struct WordsStart: PreferenceKey {
+    static let defaultValue: Anchor<CGPoint>? = nil
+    static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) { value = value ?? nextValue() }
+}
+
+extension View {
+    /// Marks a row's words. Its line starts exactly here, whatever sits in front: a picture, a numeral, a tick, at any text size.
+    func words() -> some View { anchorPreference(key: WordsStart.self, value: .topLeading) { $0 } }
+
+    /// The hairline under a row, from where its words start. A row with nothing in front has no mark, and gets the full width.
+    func lineBelow(_ show: Bool = true) -> some View { rowLine(show, .bottom) }
+    /// The same line over a row.
+    func lineAbove(_ show: Bool = true) -> some View { rowLine(show, .top) }
+
+    private func rowLine(_ show: Bool, _ edge: Alignment) -> some View {
+        overlayPreferenceValue(WordsStart.self) { start in
+            if show {
+                GeometryReader { g in
+                    Hairline().padding(.leading, max(0, start.map { g[$0].x } ?? 0))
+                        .frame(maxHeight: .infinity, alignment: edge)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+    }
 }
 
 /// Rows with a hairline between each. Hidden rows leave no gap or double line.
@@ -55,8 +102,7 @@ struct EmberRowGroup<Content: View>: View {
         func body(children: _VariadicView.Children) -> some View {
             VStack(spacing: 0) {
                 ForEach(children) { child in
-                    child
-                    if child.id != children.last?.id { EmberHairline() }
+                    child.lineBelow(child.id != children.last?.id)
                 }
             }
         }
@@ -69,14 +115,14 @@ struct EmberSection<Content: View>: View {
     var footer: String? = nil
     @ViewBuilder var content: () -> Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader)
             EmberRowGroup(content: content)
-                .padding(.horizontal, 14).padding(.vertical, 2)
+                .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
-            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
+            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink2) }
         }
     }
 }
@@ -98,7 +144,7 @@ struct LoadFailedRow: View {
                 if trying { ProgressView().tint(Ember.ink3) }
                 else { Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
             }
-            .padding(.horizontal, 14).padding(.vertical, 2)
+            .padding(.horizontal, 16).padding(.vertical, 4)
             .plate(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)

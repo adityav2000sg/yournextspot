@@ -70,7 +70,8 @@ struct BestDish: Identifiable {
         var spellings: [String: [String: Int]] = [:]
         var times: [String: Int] = [:]
         var spots: [String: [String: BestDishSpot]] = [:]
-        for v in visits {
+        // Latest first, so a spot comes with the last verdict you gave it and the outlet you went to last.
+        for v in visits.sorted(by: Facts.newer) {
             let brand = Outlet.key(v.place)
             for item in v.orderItems {
               // "Tawa Sea Bream, Chicken Lollipop, Okra Fries" typed as one line is three dishes, each on its own row.
@@ -82,11 +83,9 @@ struct BestDish: Identifiable {
                 times[k, default: 0] += 1
                 if var s = spots[k]?[brand] {
                     s.star = s.star || item.star
-                    if v.rating.rawValue > s.rating.rawValue { s.rating = v.rating }
-                    if v.visitDate > s.last { s.last = v.visitDate; s.place = v.place }
                     spots[k]?[brand] = s
                 } else {
-                    spots[k, default: [:]][brand] = BestDishSpot(id: brand, place: v.place, star: item.star, rating: v.rating,
+                    spots[k, default: [:]][brand] = BestDishSpot(id: brand, place: v.place, star: item.star, rating: store.verdict(v.place) ?? v.rating,
                                                                 rank: rankOf[brand] ?? .max, last: v.visitDate)
                 }
               }
@@ -117,7 +116,7 @@ struct EmberBestDishes: View {
     static let shown = 5
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Your best dishes").kicker().padding(.bottom, 8)
+            EmberTitle(title: String(localized: "Your best dishes")).padding(.bottom, 8)
             VStack(spacing: 0) {
                 ForEach(Array(dishes.prefix(Self.shown).enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
@@ -127,14 +126,9 @@ struct EmberBestDishes: View {
             }
             if dishes.count > Self.shown {
                 NavigationLink { AllBestDishesView(dishes: dishes) } label: {
-                    HStack(spacing: 6) {
-                        Text("See all \(dishes.count)")
-                        EmberChevron()
-                    }
-                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
-                    .frame(minHeight: 44)
+                    LinkLabel(title: String(localized: "See all \(dishes.count)"))
                 }
-                .buttonStyle(.row)
+                .buttonStyle(.textLink)
                 .padding(.top, 4)
             }
         }
@@ -149,18 +143,19 @@ struct BestDishRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             if let rank {
-                Text("\(rank)").font(Typo.display(rank < 10 ? 26 : 22)).tracking(-0.6).monospacedDigit()
-                    .foregroundStyle(rank <= 3 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3))
+                Text("\(rank)").typo(.section).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(rank <= 3 ? Ember.ember : Ember.ink2)
                     .frame(width: 36, alignment: .leading)
                     .accessibilityLabel("Number \(rank)")
             }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // The name first, so every name starts on the same line down the page.
+                    Text(dish.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                     if dish.starred {
                         Image(systemName: "star.fill").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")
                     }
-                    Text(dish.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 }
                 Text(dish.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
             }
@@ -184,7 +179,10 @@ struct AllBestDishesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Poster(kicker: String(localized: "\(dishes.count) dishes, best first"), line: String(localized: "What you'd order again"), size: 32)
+                VStack(alignment: .leading, spacing: 8) {
+                    Poster(line: String(localized: "What you'd order again"))
+                    Text("\(dishes.count) dishes, best first").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
                     .padding(.bottom, 16)
                 ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
@@ -194,7 +192,7 @@ struct AllBestDishesView: View {
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .padding(.bottom, 130)   // clear of the tab bar
+            .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
         }
         .background(Theme.ground)
         .navigationTitle("Your best dishes")
@@ -211,7 +209,7 @@ struct BestDishPlacesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(dish.name).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                Text(dish.name).typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text(dish.times == 1 ? String(localized: "Had once") : String(localized: "Had \(dish.times) times") + ", " + String(localized: "at \(dish.spots.count) places"))
@@ -225,7 +223,7 @@ struct BestDishPlacesView: View {
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .padding(.bottom, 40)
+            .padding(.bottom, 48)
         }
         .background(Theme.ground)
         .navigationTitle(dish.name)
@@ -240,15 +238,15 @@ struct BestDishPlacesView: View {
             PlaceThumb(place: s.place, size: CGSize(width: 112, height: 112), corner: 14)
                 .frame(width: 56, height: 56)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: ", "))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")
                     }
-                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

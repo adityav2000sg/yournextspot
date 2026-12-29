@@ -12,16 +12,16 @@ struct PhoneFindCard: View {
     @State private var verifying = false
     var body: some View {
         if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
                 IconTile(icon: "person.crop.circle.badge.checkmark", side: 44, glyph: 20)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Let friends find you").font(Typo.headline)
                     Text("Friends who have your number can add you in one tap. We never keep the number itself.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Button("Add my number") { verifying = true }
                             .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
+                            .padding(.horizontal, 16).padding(.vertical, 8).emberFill(Capsule())
                         Button("Not now") {
                             // A saved setting changes outside the animation, so the card used to blink out.
                             withAnimation(Weight.settle) { leaving = true } completion: { hidden = true }
@@ -85,28 +85,28 @@ struct SetupSection: View {
                 Button("Show these on Home again") { withAnimation { skippedRaw = "" } }
                     .foregroundStyle(Theme.primaryText)
             }
-        } header: { Text("Get set up") }
+        }
         .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
     }
 
     private var calendarNote: String {
         switch calendarStatus {
-        case .fullAccess: watch.unlogged.isEmpty ? String(localized: "Connected") : String(localized: "Connected · \(watch.unlogged.count) to log")
+        case .fullAccess: watch.unlogged.isEmpty ? String(localized: "Connected") : String(localized: "Connected, \(watch.unlogged.count) to log")
         case .notDetermined: String(localized: "Spot your bookings and get reminded to log them")
         default: String(localized: "Turned off. Tap to allow it in Settings")
         }
     }
     private var phoneNote: String {
         if !session.signedIn { return String(localized: "Sign in first") }
-        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { String(localized: "On · number ending \($0)") } ?? String(localized: "On") }
+        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { String(localized: "On, number ending \($0)") } ?? String(localized: "On") }
         return String(localized: "Confirm your number with a one-time code")
     }
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            HStack(spacing: 12) {
-                IconTile(icon: icon, side: 32, glyph: 15)
-                VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 16) {
+                IconTile(icon: icon)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }

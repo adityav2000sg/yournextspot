@@ -56,7 +56,7 @@ enum TotalSurprise {
             votes[p.id] = e
         }
         for p in store.wantToGo { add(p, Vote(kind: .mine, line: "On your hit list")) }
-        for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue {
+        for v in FriendVisit.stillLoved(store.friendVisits) {
             add(v.place, Vote(kind: .friend, who: v.friend.name, rating: v.rating, line: "\(v.friend.name): \(v.rating.short)"))
         }
         for k in Experience.allCases {
@@ -75,7 +75,7 @@ enum TotalSurprise {
         for c in cityFavourites where c.city == store.city.id {
             for p in c.places where p.place.place.lat != 0 {
                 for f in p.friends.map(\.friend) where !store.friendVisits.contains(where: { $0.friend.id == f.id && $0.place.id == p.place.place.id }) {
-                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: String(localized: "\(f.name) loved it")))
+                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: ExploreVouch.says(f.name, Rating(rawValue: p.best) ?? .goBack)))
                 }
             }
         }
@@ -441,18 +441,16 @@ struct WormholeView: View {
         @State private var photo: UIImage?
         var body: some View {
             ZStack {
-                // With no photo, the aperture opens onto the place's kind at work.
-                PlaceholderScene(kind: place.experience)
+                // With no photo, the aperture opens onto the light of its kind.
+                KindLight(kind: place.experience)
                 if let photo {
                     Image(uiImage: photo).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
                 }
             }
             .frame(width: size.width, height: size.height)
             .task(id: place.id) {
-                // The same picture the card shows (started as soon as the pick came in): a photo, or Apple's street view.
-                let s = CGSize(width: 900, height: 700)
-                let img = await PlaceImages.shared.image(for: place, size: s, real: true)
-                if PlaceImages.shared.source(place, size: s) != .map { photo = img }
+                // The same picture the card shows, started as soon as the pick came in.
+                photo = await PlaceImages.shared.image(for: place, size: CGSize(width: 900, height: 700), open: true)
             }
         }
     }
@@ -506,7 +504,7 @@ struct SurpriseReveal: View {
     /// The whole screen fades in over what's under it, and out again: never a slide.
     @State private var shown = false
 
-    private static let coal = Ember.c(0x0B0807)
+    private static let coal = Ember.night
     private static let cream = Ember.cream
     private let settle = Animation.spring(response: 0.5, dampingFraction: 0.85)
 
@@ -534,7 +532,7 @@ struct SurpriseReveal: View {
             }
             if stage == .nothing { nothing.transition(.opacity) }
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
@@ -607,7 +605,7 @@ struct SurpriseReveal: View {
             let o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } }
             guard id == run else { return }
             // Start the spot's picture now, so the aperture opens onto it.
-            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), real: true) } }
+            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), open: true) } }
             outcome = o
             land(id)
         }
@@ -693,11 +691,11 @@ struct SurpriseReveal: View {
     // MARK: Nothing to show
 
     private var nothing: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Spacer()
             // Seen some already: they can come round again. Never a dead end.
             Text(skipped.isEmpty ? "Nothing new with a vote behind it near you yet" : "You've seen every spot with a vote around here")
-                .font(Typo.display(30)).foregroundStyle(Self.cream)
+                .typo(.title).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {
                 Text(n.metres > 1500 ? "Nearest with a vote: \(n.pick.place.name), \(n.minutes) min by car."
@@ -749,7 +747,15 @@ private struct ResultCard: View {
 
     private var place: Place { pick.place }
     private static let cream = Ember.cream
-    private static let card = Ember.c(0x1A1210)
+    private static let card = Ember.nightCard
+    @State private var room: CGFloat = 0
+    @State private var bar: CGFloat = 0
+    @State private var words: CGFloat = 0
+    /// The picture takes the room that's left, so the card ends just above the buttons; the words come first when it's tight.
+    private var photo: CGFloat {
+        guard room > 0, words > 0 else { return UIScreen.main.bounds.height < 700 ? 280 : 420 }
+        return max(200, room - bar - 68 - 24 - 40 - words)
+    }
 
     private var icon: String {
         switch votes.map(\.kind).min(by: { $0.rawValue < $1.rawValue }) {
@@ -765,51 +771,43 @@ private struct ResultCard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: onOpen) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        PlaceThumb(place: place, size: CGSize(width: 900, height: 700), corner: 22, hero: true, googleMark: true)
-                            // A small iPhone: the reason and what follows it stay above the buttons.
-                            .frame(height: UIScreen.main.bounds.height < 700 ? 180 : 300)
-                            .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(place.name)
-                                .font(Typo.display(40)).foregroundStyle(Self.cream)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text([loc(place.realCuisine ?? place.experience.single.capitalized), place.area.isEmpty ? nil : place.area]
-                                .compactMap { $0 }.joined(separator: " · "))
-                                .font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
-                        }
-                        .padding(.horizontal, 6)
-                    }
+                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine)
+                        // A small iPhone: the reason and what follows it stay above the buttons.
+                        .frame(height: photo)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(HeavyPressStyle(shrink: false))
                 .accessibilityHint("Opens the full page")
 
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.emberHi)
                     Text(pick.reason).font(Typo.body).foregroundStyle(Self.cream)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 8)
                 .padding(.top, 16)
                 if Pro.shared.wasLastFree(place) {
                     Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
-                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).padding(.top, 10)
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 12)
                 }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
             }
-            .padding(14)
-            .padding(.bottom, 6)
+            .padding(16)
+            .padding(.bottom, 8)
             .background(Self.card, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.ember.opacity(0.22), lineWidth: 1))
-            .shadow(color: Ember.glow.opacity(0.22), radius: 40, y: 10)
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 64)
-            .padding(.bottom, 16)
+            // The X, then 16; and 24 above the buttons.
+            .padding(.top, 68).padding(.bottom, 24)   // design-ok: 8 and 44 of the X, and 16
         }
         .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom) { actions }
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+        .safeAreaInset(edge: .bottom) { actions.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bar = $0 } }
     }
 
     private var actions: some View {
@@ -843,7 +841,7 @@ private struct ResultCard: View {
             }
         }
         .padding(.horizontal, Theme.margin)
-        .padding(.top, 10).padding(.bottom, 8)
-        .background(Ember.c(0x0B0807))
+        .padding(.top, 12).padding(.bottom, 8)
+        .background(Ember.night)
     }
 }

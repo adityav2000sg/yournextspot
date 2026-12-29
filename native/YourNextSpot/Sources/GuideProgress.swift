@@ -265,16 +265,16 @@ struct GuideBookView: View {
     var body: some View {
         let b = detail?.book ?? book
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(b.title).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                    Text(b.title).typo(.title).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     // Opened from a cred, the total arrives with the list: no "of 0" in the meantime.
                     if b.total > 0 {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("\(b.been)").font(Typo.display(56)).tracking(-2).hotText()
-                            Text("of \(b.total) places been").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink2)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(b.been)").typo(.hero).foregroundStyle(Ember.ember)
+                            Text("of \(b.total) places been").typo(.group).foregroundStyle(Ember.ink2)
                         }
                         .accessibilityElement(children: .combine)
                         GuideBar(share: b.share)
@@ -307,7 +307,7 @@ struct GuideBookView: View {
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 12)
-            .padding(.bottom, 120)
+            .padding(.bottom, Theme.clearTabBar)
         }
         .background(Theme.ground)
         .navigationTitle(b.title)
@@ -339,11 +339,11 @@ struct GuideBookView: View {
                 if let p { opened = p } else { missing = r.name }
             }
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 Text(r.rank.map { "\($0)" } ?? "")
-                    .font(Typo.display(18)).monospacedDigit().foregroundStyle(Ember.ink3)
+                    .typo(.group).monospacedDigit().foregroundStyle(Ember.ink2)
                     .frame(minWidth: 28, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(r.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text(subtitle(r)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
@@ -368,7 +368,7 @@ struct GuideBookView: View {
     }
 
     private func subtitle(_ r: GuideProgress.Row) -> String {
-        if r.been, let d = r.firstAt { return String(localized: "\(r.city) · first went \(d.formatted(.dateTime.month(.abbreviated).year()))") }
+        if r.been, let d = r.firstAt { return String(localized: "\(r.city), first went \(d.formatted(.dateTime.month(.abbreviated).year()))") }
         return r.city
     }
 }

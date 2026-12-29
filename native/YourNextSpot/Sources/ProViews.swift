@@ -518,6 +518,7 @@ struct ProProfileRow: View {
 
 struct ProPage: View {
     @ObservedObject private var pro = Pro.shared
+    @ObservedObject private var tally = ProTally.shared
     @State private var managing = false
     @State private var picking = false
     @State private var restoring = false
@@ -544,8 +545,7 @@ struct ProPage: View {
     }
 
     var body: some View {
-        SettingsPage("Chili Pro") {
-            ProFilmTile()
+        SettingsPage("Chili Pro", lead: tally.done.isEmpty ? nil : AnyView(ProFilmTile())) {
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }

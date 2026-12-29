@@ -17,13 +17,13 @@ struct ListEditorsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     Text("They can add spots and take them off. You stay the owner: only you can rename, share or delete it.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                     if store.friends.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Poster(line: String(localized: "No friends on Chili yet."), size: 26)
+                            Poster(line: String(localized: "No friends on Chili yet."), step: .section)
                             Text("Add a friend first, then come back and make this a list you edit together.")
                                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         }
@@ -32,15 +32,15 @@ struct ListEditorsSheet: View {
                         EmberRowGroup {
                             ForEach(store.friends) { f in
                                 Button { taps += 1; if picked.contains(f.id) { picked.remove(f.id) } else { picked.insert(f.id) } } label: {
-                                    HStack(spacing: 14) {
+                                    HStack(spacing: 16) {
                                         Avatar(friend: f, size: 40)
                                         Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .frame(maxWidth: .infinity, alignment: .leading).words()
                                         Image(systemName: picked.contains(f.id) ? "checkmark.circle.fill" : "circle")
                                             .scaledFont(24).foregroundStyle(picked.contains(f.id) ? Ember.kicker : Ember.ink3)
                                             .contentTransition(.symbolEffect(.replace))
                                     }
-                                    .padding(.vertical, 10)
+                                    .padding(.vertical, 12)
                                     .frame(minHeight: 56)
                                     .contentShape(Rectangle())
                                 }
@@ -55,6 +55,7 @@ struct ListEditorsSheet: View {
             .background(Theme.ground)
             .navigationTitle("Edit with friends")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
                 if !store.friends.isEmpty {

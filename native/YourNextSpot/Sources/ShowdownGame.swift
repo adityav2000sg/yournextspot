@@ -42,7 +42,7 @@ struct SDCard: Codable, Identifiable, Hashable {
     var verdict: Rating? { rating.flatMap(Rating.init(rawValue:)) }
     /// The colour a win is celebrated in: the best verdict anyone gave it, else chilli.
     var colour: Color { verdict?.color ?? Theme.primary }
-    var line: String { [cuisine.map(loc), area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city ?? loc(experience.single)) }
+    var line: String { [cuisine.map(loc), area].compactMap { $0 }.joined(separator: ", ").ifEmpty(city ?? loc(experience.single)) }
 }
 
 struct SDPlayer: Codable, Identifiable, Hashable {
@@ -160,6 +160,12 @@ final class Showdown: ObservableObject {
     /// True while I'm in the game on my own code.
     var onMyCode: Bool { room != nil && !myCode.isEmpty && room?.code == myCode }
     var me: SDPlayer? { room?.players.first { $0.id == meID } }
+    /// "Your game" when it's yours; the host's name when they've set one.
+    var gameName: String {
+        if isHost { return String(localized: "Your game") }
+        guard let name = host?.name, !name.isEmpty, name != String(localized: "Me"), name != "Me" else { return String(localized: "This game") }
+        return String(localized: "\(name)'s game")
+    }
     var host: SDPlayer? { room?.players.first { $0.id == room?.hostId } }
     /// Server time now, in ms.
     var now: Double { Date.now.timeIntervalSince1970 * 1000 + clockOffset }
@@ -339,8 +345,8 @@ final class Showdown: ObservableObject {
         all += Array(ranked(.bar).prefix(2))
         all += Array(ranked(.coffee).prefix(2))
         func ranked(_ e: Experience) -> [Place] {
-            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.bestRatings[$0.id] != .never })
-                .sorted { (store.bestRatings[$0.id]?.rawValue ?? 0) > (store.bestRatings[$1.id]?.rawValue ?? 0) }
+            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.verdictOrNever($0) != .never })
+                .sorted { store.verdictOrNever($0).rawValue > store.verdictOrNever($1).rawValue }
         }
         var seen = Set<String>()
         return all.filter { seen.insert($0.id).inserted }
@@ -359,7 +365,7 @@ final class Showdown: ObservableObject {
     private func myCards() -> [SDCard] {
         let store = Store.shared
         return pickable.filter { myPicks.contains($0.id) }.map { p in
-            SDCard(place: p, from: [myName], rating: store.visits(at: p).map(\.rating).max { $0.rawValue < $1.rawValue })
+            SDCard(place: p, from: [myName], rating: store.verdict(p))
         }
     }
 
@@ -641,7 +647,7 @@ final class Showdown: ObservableObject {
     private static let botNames = ["Priya", "Arjun", "Mei"]
 
     private func demoRoom() -> SDRoom {
-        SDRoom(code: "K7MX", version: 1, phase: .lobby, hostId: "me", vibe: vibe.id, serverNow: now,
+        SDRoom(code: "K7MXQ4", version: 1, phase: .lobby, hostId: "me", vibe: vibe.id, serverNow: now,
                players: [SDPlayer(id: "me", name: myName, swiped: false, offered: 0)], nearbyCount: 0, deck: [],
                swipeEndsAt: nil, tally: [:], finalists: [], matches: [], winner: nil, city: SDCity(name: "Singapore", country: "SG"))
     }
@@ -704,7 +710,7 @@ final class Showdown: ObservableObject {
     private static var demoNearby: [SDCard] {
         let s = Store.shared
         let all = s.places.filter { $0.city == DemoSpots.place("cicheti").city }
-        return all.prefix(10).map { p in SDCard(place: p, from: [], rating: s.visits(at: p).first?.rating) }
+        return all.prefix(10).map { p in SDCard(place: p, from: [], rating: s.verdict(p)) }
     }
 
     private func demoStart() {
@@ -844,7 +850,7 @@ final class Nearby: NSObject, ObservableObject {
     }
 
     func browse() {
-        if AppConfig.demo { games = [Game(code: "K7MX", host: "Priya")]; return }
+        if AppConfig.demo { games = [Game(code: "K7MXQ4", host: "Priya")]; return }
         guard browser == nil else { return }
         let b = MCNearbyServiceBrowser(peer: peer, serviceType: Self.service)
         b.delegate = self

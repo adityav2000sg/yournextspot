@@ -1,0 +1,260 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Vision
+
+// MARK: - A photo from a spot's own website
+//
+// Free, so everyone sees the same thing. We read the home page, then up to seven more pages of the same site: the ones that
+// sound like photos first (gallery, menu, food, about), then the rest. The first good photo wins and we stop there.
+//
+// Manners: only the spot's own site (never a social profile, a booking platform or a magazine), its robots.txt is
+// respected, pages are fetched one at a time and never two sites' worth at once, and a site with nothing isn't asked
+// again for 30 days (PlaceImages keeps that memory). Foundation and Vision only, so scripts/photo-measure.sh runs this
+// same file on the Mac.
+
+enum SitePhotos {
+    static let maxPages = 8
+    /// How many pictures one page may cost us before we move on.
+    static let picturesPerPage = 6
+
+    /// `unreachable`: the site didn't answer, which says nothing about its photos.
+    enum Answer { case found(Found), nothing, unreachable }
+    struct Found { let image: CGImage; let url: URL; let page: PageKind; let pageNumber: Int }
+    enum PageKind: String, CaseIterable { case home, gallery, menu, food, about, other }
+
+    /// Pages that show a brand's own picture, not the venue's: social profiles, ordering and booking platforms, link lists.
+    private static let notTheirs = ["instagram.", "facebook.", "fb.com", "linktr.ee", "tiktok.", "wa.me", "whatsapp.", "x.com", "twitter.", "youtube.",
+                                    "oddle.me", "ubereats.", "deliveroo.", "foodpanda.", "just-eat.", "talabat.", "grab.com", "zomato.", "swiggy.", "doordash.",
+                                    "grubhub.", "opentable.", "sevenrooms.", "resy.", "exploretock.", "quandoo.", "thefork.", "chope.", "google.", "goo.gl",
+                                    "bit.ly", "toasttab.", "tripadvisor.", "yelp.", "beacons.ai", "lnk.bio", "taplink."]
+    static func isTheirs(_ url: URL) -> Bool {
+        guard let h = url.host()?.lowercased(), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
+        return !notTheirs.contains { n in n.hasSuffix(".") ? h.hasPrefix(n) || h.contains("." + n) : h == n || h.hasSuffix("." + n) }
+    }
+
+    /// The first good photo on the site. Cancelling the task stops it between two requests.
+    static func find(_ start: URL, pages limit: Int = maxPages, within seconds: Double = 40) async -> Answer {
+        guard isTheirs(start) else { return .nothing }
+        let end = Date().addingTimeInterval(seconds)
+        let robots = await Robots.load(for: start)
+        var queue: [(URL, PageKind)] = [(start, .home)], seen: Set<String> = [key(start)], tried: Set<String> = [], read = 0
+        while !queue.isEmpty, read < limit, Date() < end, !Task.isCancelled {
+            let (url, kind) = queue.removeFirst()
+            guard robots.allows(url), let page = await html(url) else { continue }
+            read += 1
+            for u in pictures(in: page.text, base: page.url) where !tried.contains(u.absoluteString) {
+                guard tried.count < read * picturesPerPage, Date() < end, !Task.isCancelled else { break }
+                tried.insert(u.absoluteString)
+                if u.host() == page.url.host(), !robots.allows(u) { continue }
+                if let img = await picture(u, from: page.url), await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read)) }
+            }
+            if read < limit {
+                var more = links(in: page.text, base: page.url, site: page.url).filter { seen.insert(key($0.0)).inserted }
+                more.sort { rank($0.1) < rank($1.1) }
+                queue = (queue + more).enumerated().sorted { (rank($0.element.1), $0.offset) < (rank($1.element.1), $1.offset) }.map(\.element)
+            }
+        }
+        return read == 0 && robots.allows(start) ? .unreachable : .nothing
+    }
+
+    // MARK: Fetching
+
+    /// Named honestly, so a site that doesn't want us can say so.
+    nonisolated(unsafe) static var agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 ChiliApp/1.0"
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 7; c.timeoutIntervalForResource = 12
+        return URLSession(configuration: c)
+    }()
+
+    /// iOS refuses plain http, and plenty of sites (and Apple's own listings) still give their address that way.
+    private static func secure(_ u: URL) -> URL {
+        guard u.scheme?.lowercased() == "http", var c = URLComponents(url: u, resolvingAgainstBaseURL: true) else { return u }
+        c.scheme = "https"; if c.port == 80 { c.port = nil }
+        return c.url ?? u
+    }
+
+    fileprivate static func get(_ url: URL, accept: String, referer: URL? = nil, limit: Int) async -> (data: Data, url: URL)? {
+        var r = URLRequest(url: secure(url))
+        r.setValue(accept, forHTTPHeaderField: "Accept")
+        r.setValue(agent, forHTTPHeaderField: "User-Agent")
+        if let referer { r.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }
+        guard let (data, resp) = try? await session.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200, data.count <= limit else { return nil }
+        return (data, resp.url ?? url)
+    }
+
+    private static func html(_ url: URL) async -> (text: String, url: URL)? {
+        guard let r = await get(url, accept: "text/html,application/xhtml+xml", limit: 12_000_000), isTheirs(r.url) else { return nil }
+        return (String(decoding: r.data.prefix(2_000_000), as: UTF8.self), r.url)
+    }
+
+    private static func picture(_ url: URL, from page: URL) async -> CGImage? {
+        guard let r = await get(url, accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", referer: page, limit: 20_000_000),
+              let src = CGImageSourceCreateWithData(r.data as CFData, nil),
+              let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double else { return nil }
+        // Big enough for the top of a page on a phone, and not a banner strip.
+        guard max(w, h) >= 640, min(w, h) >= 360, (0.55...2.6).contains(w / h) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                                           kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary)
+    }
+
+    // MARK: Judging
+
+    /// A photo worth a page: not a logo or flat graphic, not a menu, a flyer or a screenshot. Judged on the phone.
+    static func isGood(_ img: CGImage) async -> Bool {
+        guard looksLikePhoto(img) else { return false }
+        if let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: img), obs.isUtility || obs.overallScore < -0.3 { return false }
+        // A poster or a menu is mostly words.
+        if let text = try? await DetectTextRectanglesRequest().perform(on: img) {
+            let area = text.reduce(0.0) { $0 + Double($1.boundingBox.width * $1.boundingBox.height) }
+            if area > 0.045 || text.count > 12 { return false }
+        }
+        // A portrait of the chef or of guests isn't a picture of the place. People in a room are.
+        if let faces = try? await DetectFaceRectanglesRequest().perform(on: img), faces.contains(where: { $0.boundingBox.height > 0.16 }) { return false }
+        return true
+    }
+
+    /// A logo is mostly one flat colour with few others; a photo of food or a room isn't. Judged on a tiny copy.
+    static func looksLikePhoto(_ cg: CGImage) -> Bool {
+        let n = 24
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        guard let ctx = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return true }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var bins: [Int: Int] = [:]
+        for i in stride(from: 0, to: px.count, by: 4) { bins[(Int(px[i]) >> 4) << 8 | (Int(px[i + 1]) >> 4) << 4 | Int(px[i + 2]) >> 4, default: 0] += 1 }
+        return Double(bins.values.max() ?? 0) / Double(n * n) < 0.35 && bins.count >= 60
+    }
+
+    // MARK: Reading a page
+
+    private static func key(_ u: URL) -> String { (u.host() ?? "").replacingOccurrences(of: "www.", with: "") + "/" + u.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased() }
+
+    private static func rank(_ k: PageKind) -> Int { PageKind.allCases.firstIndex(of: k) ?? 9 }
+
+    static func kind(_ words: String) -> PageKind {
+        let w = words.lowercased()
+        func has(_ l: [String]) -> Bool { l.contains { w.contains($0) } }
+        if has(["gallery", "photo", "galerie", "galeria", "gallerie", "lookbook", "/images", "pictures"]) { return .gallery }
+        if has(["menu", "carta", "speisekarte", "karte", "cardapio"]) { return .menu }
+        if has(["food", "drink", "eat", "dish", "cocktail", "kitchen", "coffee", "wine", "dining", "brunch", "lunch", "dinner"]) { return .food }
+        if has(["about", "story", "our-", "space", "venue", "restaurant", "visit", "uber-uns", "a-propos", "nosotros", "location"]) { return .about }
+        return .other
+    }
+
+    private static func links(in html: String, base: URL, site: URL) -> [(URL, PageKind)] {
+        let host = (site.host() ?? "").replacingOccurrences(of: "www.", with: "").lowercased()
+        let skip = ["privacy", "terms", "cookie", "login", "account", "cart", "checkout", "basket", "career", "jobs", "press", "gift", "voucher", "policy", "sitemap",
+                    "legal", "impressum", "wp-json", "feed", "tel:", "mailto:", "javascript:"]
+        return matches("<a\\b([^>]*)>(.{0,200}?)</a>", in: html).compactMap { g in
+            guard let h = attr("href", in: g[0]), !h.hasPrefix("#"), let u = URL(string: h, relativeTo: base)?.absoluteURL,
+                  (u.host() ?? "").replacingOccurrences(of: "www.", with: "").lowercased() == host else { return nil }
+            let l = u.absoluteString.lowercased()
+            guard !skip.contains(where: l.contains), !["pdf", "jpg", "jpeg", "png", "webp", "zip", "ics", "xml"].contains(u.pathExtension.lowercased()) else { return nil }
+            let said = g[1].replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+            return (u, kind(u.path() + " " + said))
+        }
+    }
+
+    /// Pictures worth trying, best first: what the page declares for a preview, then its big photos, then backgrounds.
+    /// They may live on the site's own image host (Squarespace, Wix, Shopify and the like); that's still theirs.
+    static func pictures(in html: String, base: URL) -> [URL] {
+        let junk = ["logo", "icon", "favicon", "sprite", "avatar", "badge", "placeholder", "loader", "spinner", "flag", "payment", "visa", "mastercard", "appstore",
+                    "app-store", "google-play", "tripadvisor", "michelin", "pixel", "blank", "1x1", ".svg", ".gif", "data:", "facebook.com/tr", "doubleclick", "gravatar"]
+        func ok(_ raw: String) -> URL? {
+            let s = raw.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "\\/", with: "/").trimmingCharacters(in: .whitespacesAndNewlines)
+            let l = s.lowercased()
+            guard !s.isEmpty, !junk.contains(where: { l.contains($0) }) else { return nil }
+            return URL(string: s, relativeTo: base)?.absoluteURL
+        }
+        func largest(_ set: String) -> String? {
+            // "a.jpg 640w, b.jpg 1600w": commas also live inside some addresses, so split on ", ".
+            var best: (url: String, wide: Double)?
+            for part in set.components(separatedBy: ", ") {
+                let bits = part.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
+                guard let u = bits.first else { continue }
+                let wide = bits.count > 1 ? Double(bits[1].dropLast()) ?? 0 : 0
+                if best == nil || wide > best!.wide { best = (String(u), wide) }
+            }
+            return best?.url
+        }
+        var out: [URL] = []
+        for g in matches("<meta\\b([^>]*)>", in: html) {
+            let k = (attr("property", in: g[0]) ?? attr("name", in: g[0]) ?? "").lowercased()
+            if ["og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src"].contains(k), let c = attr("content", in: g[0]), let u = ok(c) { out.append(u) }
+        }
+        for g in matches("<(?:img|source)\\b([^>]*)>", in: html) {
+            let t = g[0]
+            let said = ((attr("alt", in: t) ?? "") + " " + (attr("class", in: t) ?? "")).lowercased()
+            if junk.contains(where: { said.contains($0) }) { continue }
+            if let w = attr("width", in: t).flatMap({ Int($0) }), w < 300 { continue }
+            let s = (attr("srcset", in: t) ?? attr("data-srcset", in: t)).flatMap(largest)
+                ?? attr("data-src", in: t) ?? attr("data-lazy-src", in: t) ?? attr("data-image", in: t) ?? attr("src", in: t)
+            if let s, let u = ok(s) { out.append(u) }
+        }
+        for g in matches("background(?:-image)?\\s*:[^;\"'}]{0,80}url\\((?:&quot;|[\"'])?([^)\"'&]+)", in: html) { if let u = ok(g[0]) { out.append(u) } }
+        // Sites drawn by script keep their pictures in the page's data.
+        for g in matches("(https?:(?:\\\\?/){2}[^\"'\\s<>()]+?\\.(?:jpe?g|webp|png))", in: html) { if let u = ok(g[0]) { out.append(u) } }
+        var seen = Set<String>()
+        return out.filter { seen.insert($0.absoluteString.components(separatedBy: "?")[0]).inserted }
+    }
+
+    private static func matches(_ pattern: String, in s: String) -> [[String]] {
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return [] }
+        return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).prefix(400).map { m in
+            (1..<max(2, m.numberOfRanges)).map { i in Range(m.range(at: i), in: s).map { String(s[$0]) } ?? "" }
+        }
+    }
+    private static func attr(_ name: String, in tag: String) -> String? {
+        matches("(?:^|\\s)\(name)\\s*=\\s*[\"']([^\"']*)[\"']", in: tag).first?.first
+    }
+}
+
+/// A site's robots.txt, read for us or for everyone. No file means go ahead.
+struct Robots {
+    private var rules: [(allow: Bool, path: String)] = []
+
+    static func load(for url: URL) async -> Robots {
+        guard let u = URL(string: "/robots.txt", relativeTo: url), let r = await SitePhotos.get(u, accept: "text/plain", limit: 500_000) else { return Robots() }
+        return Robots(String(decoding: r.data, as: UTF8.self))
+    }
+    init() {}
+    init(_ text: String) {
+        var agents: [String] = [], inRules = false, ours: [(Bool, String)]?, all: [(Bool, String)] = []
+        for raw in text.components(separatedBy: .newlines) {
+            let l = raw.components(separatedBy: "#")[0], p = l.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard p.count == 2 else { continue }
+            switch p[0].lowercased() {
+            case "user-agent":
+                if inRules { agents = []; inRules = false }
+                agents.append(p[1].lowercased())
+                if p[1].lowercased() == "chiliapp" { ours = ours ?? [] }
+            case "allow", "disallow":
+                inRules = true
+                guard !p[1].isEmpty else { continue }
+                let rule = (p[0].lowercased() == "allow", p[1])
+                if agents.contains("chiliapp") { ours = (ours ?? []) + [rule] }
+                if agents.contains("*") { all.append(rule) }
+            default: continue
+            }
+        }
+        rules = (ours ?? all).map { (allow: $0.0, path: $0.1) }
+    }
+    /// The longest matching rule decides, and Allow wins a tie.
+    func allows(_ url: URL) -> Bool {
+        let path = (url.path().isEmpty ? "/" : url.path()) + (url.query().map { "?" + $0 } ?? "")
+        var best: (len: Int, allow: Bool) = (-1, true)
+        for r in rules where Self.match(r.path, path) {
+            if r.path.count > best.len || (r.path.count == best.len && r.allow) { best = (r.path.count, r.allow) }
+        }
+        return best.allow
+    }
+    private static func match(_ rule: String, _ path: String) -> Bool {
+        let end = rule.hasSuffix("$")
+        let p = NSRegularExpression.escapedPattern(for: end ? String(rule.dropLast()) : rule).replacingOccurrences(of: "\\*", with: ".*")
+        return path.range(of: "^" + p + (end ? "$" : ""), options: .regularExpression) != nil
+    }
+}

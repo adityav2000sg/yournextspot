@@ -306,7 +306,7 @@ struct NewsOpening: View {
         let r = Self.tile(m, s, to)
         let gone = toCard ? Ease.part(t, 1.52, 1.8) : Ease.part(t, Self.lead, Self.lead + 0.3)
         if toCard, t > Self.lead, t < 2.1 {
-            RoundedRectangle(cornerRadius: Self.tileCorner(m, r), style: .continuous).fill(Ember.c(0x870F1D))
+            RoundedRectangle(cornerRadius: Self.tileCorner(m, r), style: .continuous).fill(Ember.c(0x870F1D))   // design-ok: the red of the tile it covers
                 .frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
                 .opacity(1 - Ease.part(t, 1.78, 2.1))
         }
@@ -326,7 +326,7 @@ struct NewsOpening: View {
         if title < 1 {
             Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).multilineTextAlignment(.center)
                 .textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
-                .padding(.horizontal, Theme.margin).frame(maxWidth: .infinity)
+                .padding(.horizontal, 24).frame(maxWidth: .infinity)
                 .frame(height: 100, alignment: .top)
                 .position(x: s.size.width / 2, y: s.size.height / 2 + 74 + 50)
                 .opacity(1 - title)
@@ -340,8 +340,8 @@ struct NewsOpening: View {
             Text(f.line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 .opacity(Ease.out(t, 0.18, 0.8)).offset(y: 10 * (1 - Ease.out(t, 0.18, 0.8)))
         }
-        .frame(maxWidth: 334 * max(1, s.k), alignment: .leading)
-        .frame(width: max(0, s.size.width - 2 * Theme.margin), alignment: s.wide ? .center : .leading)
+        .frame(maxWidth: 350 * max(1, s.k), alignment: .leading)
+        .frame(width: max(0, s.size.width - Theme.margin * 2), alignment: s.wide ? .center : .leading)
         .frame(height: s.wordsHeight, alignment: .top)
         .position(x: s.size.width / 2, y: s.wordsTop + s.wordsHeight / 2)
         .opacity(1 - gone)
@@ -358,7 +358,7 @@ struct NewsOpening: View {
                     Text(note.title).newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
                     Text(note.line).font(Typo.body).foregroundStyle(Ember.ink2).opacity(Ease.out(t, 0.5, 1.1))
                 }
-                .multilineTextAlignment(.center).padding(.horizontal, Theme.margin)
+                .multilineTextAlignment(.center).padding(.horizontal, 24)
                 .frame(width: s.size.width, height: s.size.height / 2 - 74, alignment: .top)
                 .position(x: s.size.width / 2, y: s.size.height * 0.75 + 37)
                 lobby(t)
@@ -379,7 +379,7 @@ struct FadeAway: ViewModifier {
 
 private extension Text {
     /// Bricolage at the size of a tab's title.
-    func newsHeadline() -> Text { font(Typo.display(40)).tracking(-0.5) }
+    func newsHeadline() -> Text { typo(.large) }
 }
 
 // MARK: - Time and place
@@ -531,8 +531,8 @@ struct TripFilmScene: View {
     private static func place(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: 189 + x * 0.6, y: 216 + y * 0.6) }
     static let milan = place(-161.8, -242.5), rome = place(10.2, 6.8)
     /// Photo, whether it's in Rome, and where it sits from its city.
-    static let pins: [(String, Bool, Double, Double)] = [("News-pasta", false, -52, 38), ("News-plates", false, 8, 46), ("News-pizza", true, 34, -40),
-                                                         ("News-tiramisu", true, 62, 10), ("News-bar", true, 30, 56), ("News-coffee", true, -30, 52)]
+    static let pins: [(String, Bool, Double, Double)] = [("News-tiramisu", false, -52, 38), ("News-plates", false, 8, 46), ("News-pizza", true, 34, -40),
+                                                         ("News-pasta", true, 62, 10), ("News-bar", true, 30, 56), ("News-coffee", true, -30, 52)]
     static func at(_ i: Int) -> CGPoint {
         let p = pins[i], c = p.1 ? rome : milan
         return CGPoint(x: c.x + p.2, y: c.y + p.3)
@@ -605,7 +605,7 @@ struct NewsGuide {
     let rows: [Row]
 
     static let example = NewsGuide(title: String(localized: "Four days in Rome"), rows: [
-        .init(name: "Bonci", kind: .restaurant, image: "News-pizza"), .init(name: "Da Enzo", kind: .restaurant, image: "News-tiramisu"),
+        .init(name: "Bonci", kind: .restaurant, image: "News-pizza"), .init(name: "Da Enzo", kind: .restaurant, image: "News-pasta"),
         .init(name: "Drink Kong", kind: .bar, image: "News-bar"), .init(name: "Faro", kind: .coffee, image: "News-coffee")])
 
     @MainActor static func yours(store: Store, name: String?) -> NewsGuide? {
@@ -650,7 +650,7 @@ private struct GuideScene: View {
             Ember.solidGlass
             picture.frame(width: r.width, height: cover).clipped()
             VStack(alignment: .leading, spacing: 2 * k) {
-                Text(guide.title).font(Typo.fixedDisplay(24 * k)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(guide.title).font(Typo.fixedDisplay(24 * k)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)   // design-ok: a miniature, drawn to the scale of its picture
                 Text("Four places to start with").font(.system(size: 13 * k)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: max(0, r.width - 36 * k), alignment: .leading)
@@ -731,23 +731,52 @@ struct NewsList: View {
                 Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: time - 0.3))
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 24)
-                ForEach(Array(features.enumerated()), id: \.element) { i, f in
+                // Only one thing new: a proper picture of it, not one small row on an empty page.
+                if features.count == 1, let f = features.first { Button { open(f) } label: { alone(f) }.buttonStyle(.pressable) }
+                ForEach(Array((features.count == 1 ? [] : features).enumerated()), id: \.element) { i, f in
                     let q = Ease.out(time, 0.35 + Double(i) * 0.08, 1 + Double(i) * 0.08)
                     if i > 0 { Hairline().opacity(Ease.out(time, 0.5, 1)) }
                     Button { open(f) } label: { row(f, q) }.buttonStyle(.pressable)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 56).padding(.bottom, 24)
+            .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, 24)
             .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
             let q = Ease.out(time, 0.55, 1.1)
-            EmberButton(title: String(localized: "Open Chili")) { open(nil) }
-                .padding(.horizontal, Theme.margin).padding(.bottom, 12).frame(maxWidth: 560)
-                .opacity(q).offset(y: 16 * (1 - q))
+            // Not there until its turn, only its room: hidden behind the film, VoiceOver still found it.
+            ZStack {
+                Color.clear.frame(height: 54)
+                if q > 0 { EmberButton(title: String(localized: "Open Chili"), height: 54) { open(nil) } }
+            }
+            .padding(.horizontal, Theme.margin).padding(.bottom, 12).frame(maxWidth: 560)
+            .opacity(q).offset(y: 16 * (1 - q))
         }
         .safeAreaPadding(insets)
+    }
+
+    private func alone(_ f: NewsFeature) -> some View {
+        let q = Ease.out(time, 0.35, 1)
+        return VStack(alignment: .leading, spacing: 20) {
+            NewsThumb(feature: f)
+                .frame(width: 220, height: 308).clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                .shadow(color: Ember.shadow.opacity(0.2 * q), radius: 20, y: 12)
+                .opacity(landing == f && time < 0.8 ? 0 : q)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { r in if time < 1.28 { thumbs[f] = r } }
+                .frame(maxWidth: .infinity)
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(f.title).typo(.section).foregroundStyle(Ember.ink)
+                    Text(f.action).font(.system(.body)).foregroundStyle(Ember.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                EmberChevron()
+            }
+            .opacity(q).offset(y: 16 * (1 - q))
+        }
+        .multilineTextAlignment(.leading).contentShape(Rectangle())
     }
 
     private func row(_ f: NewsFeature, _ q: Double) -> some View {

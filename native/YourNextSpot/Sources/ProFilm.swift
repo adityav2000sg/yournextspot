@@ -323,13 +323,10 @@ struct ProFilmTile: View {
     var body: some View {
         let d = tally.done
         if !d.isEmpty {
-            Section {
-                Button { playing = true } label: { tile(d) }
-                    .buttonStyle(.pressable)
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                    .accessibilityIdentifier("pro.film")
-            }
-            .fullScreenCover(isPresented: $playing) { ProFilm(ending: .page) }
+            Button { playing = true } label: { tile(d) }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("pro.film")
+                .fullScreenCover(isPresented: $playing) { ProFilm(ending: .page) }
         }
     }
 

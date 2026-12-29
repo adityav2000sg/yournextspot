@@ -103,7 +103,7 @@ struct ExploreFilters: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 8) {
                         EmberTitle(title: String(localized: "How far"), count: Self.label(metres))
                         Slider(value: $stop, in: 0...Double(Self.stops.count - 1), step: 1) { editing in if !editing { m.setRadius(metres) } }
@@ -144,7 +144,7 @@ struct ExploreFilters: View {
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .safeAreaInset(edge: .bottom) {
-                EmberButton(title: String(localized: "Show spots")) { dismiss() }.padding(.horizontal, Theme.margin).padding(.vertical, 10).background(Theme.ground)
+                EmberButton(title: String(localized: "Show spots")) { dismiss() }.padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
             }
             .background(Theme.ground)
             .navigationTitle("Filters")

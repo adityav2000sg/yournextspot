@@ -1,0 +1,257 @@
+import SwiftUI
+
+// MARK: - A spot with no photo
+//
+// It wears its kind's colour, lit from the top right, all inside one hue, with its name very large at the foot.
+// The light always ends before the words begin: `KindLight` pulls it in until the name and the line under it read 4.5:1
+// or better, whatever the size of the picture. Thumbnails too small for a name get the flat colour and the kind's mark.
+
+extension Experience {
+    /// Top right to foot. The first two are light only; words sit on the last two.
+    fileprivate var light: [Color] {
+        let s: [UInt32] = switch self {
+        case .restaurant: [0xD4384A, 0xB3202F, 0xA3172B, 0x7E0F20]
+        case .coffee: [0xCE8A24, 0xBC7415, 0xA35F0C, 0x7C4406]
+        case .bar: [0x7FAE22, 0x629217, 0x48740B, 0x2F5205]
+        }
+        return s.map(Ember.c)
+    }
+    /// The one flat colour, for a thumbnail. Cream reads 4.6:1 or better on it.
+    var flat: Color { light[2] }
+    /// The foot of the light: what a button bar at the bottom sits on, and words on cream.
+    var deep: Color { light[3] }
+    /// The line under the name.
+    var lightText: Color { Ember.c(self == .restaurant ? 0xFFE3DC : self == .coffee ? 0xFFEBCB : 0xEAF5CF) }
+}
+
+/// The light itself. `words` is where the words are, in this view's own space.
+struct KindLight: View {
+    let kind: Experience
+    var words: CGRect? = nil
+
+    var body: some View {
+        Canvas { ctx, size in
+            guard size.width > 0, size.height > 0 else { return }
+            // An ellipse 1.2 wide by 1 high, from just above the top right corner.
+            let c = CGPoint(x: size.width * 0.9, y: -size.height * 0.1), rx = size.width * 1.2, ry = size.height
+            // The words' nearest point to the light, on the gradient's own 0 to 1.
+            var pull: CGFloat = 1
+            if let w = words, !w.isEmpty {
+                let dx = max(0, max(w.minX - c.x, c.x - w.maxX)) / rx, dy = max(0, w.minY - c.y) / ry
+                pull = min(1, (dx * dx + dy * dy).squareRoot() / 0.66)
+            }
+            let l = kind.light
+            let g = Gradient(stops: [.init(color: l[0], location: 0), .init(color: l[1], location: 0.32 * pull),
+                                     .init(color: l[2], location: 0.6 * pull), .init(color: l[3], location: 1)])
+            ctx.translateBy(x: c.x, y: c.y)
+            ctx.scaleBy(x: rx / ry, y: 1)
+            let r = CGRect(x: -c.x * ry / rx, y: -c.y, width: size.width * ry / rx, height: size.height)
+            ctx.fill(Path(r), with: .radialGradient(g, center: .zero, startRadius: 0, endRadius: ry))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// How a spot's name is set over its light: the biggest step whose every word fits, in as few lines as it needs.
+struct NameFit {
+    enum Face { case step(TypoStep), text(CGFloat) }
+    let face: Face
+    let lines: [String]
+
+    /// Titles first, then 17, 15 and 13. The last resort always fits by wrapping further, never by cutting.
+    static func fit(_ name: String, from top: TypoStep, width: CGFloat, height: CGFloat, maxLines: Int, traits: UITraitCollection) -> NameFit {
+        let words = name.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty, width > 0 else { return NameFit(face: .step(top), lines: [name]) }
+        var faces: [(Face, UIFont, CGFloat)] = TypoStep.all.filter { $0.size <= top.size }.map { (.step($0), $0.uiFont(traits), $0.tracking) }
+        faces += [17, 15, 13].map { s in (.text(s), UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: s, weight: .semibold), compatibleWith: traits), 0) }
+        var last = NameFit(face: .text(13), lines: words)
+        for (face, font, tracking) in faces {
+            func w(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font, .kern: tracking]).width.rounded(.up) + 1 }
+            var lines: [String] = []
+            for word in words {
+                if let l = lines.last, w(l + " " + word) <= width { lines[lines.count - 1] = l + " " + word } else { lines.append(word) }
+            }
+            last = NameFit(face: face, lines: lines)
+            if lines.count <= maxLines, words.allSatisfy({ w($0) <= width }), CGFloat(lines.count) * font.pointSize * Self.leading(font.pointSize) <= height { return last }
+        }
+        return last
+    }
+    /// Bigger type sits tighter.
+    static func leading(_ size: CGFloat) -> CGFloat { size >= 56 ? 0.9 : size >= 30 ? 1.0 : 1.1 }
+}
+
+extension TypoStep {
+    func uiFont(_ traits: UITraitCollection) -> UIFont {
+        let base = UIFont(name: BrandFace.name(for: size), size: size) ?? .systemFont(ofSize: size, weight: .semibold)
+        return UIFontMetrics(forTextStyle: size >= 30 ? .largeTitle : size >= 24 ? .title1 : .title3).scaledFont(for: base, compatibleWith: traits)
+    }
+}
+
+/// The name, line by line, so nothing is left to chance: no word is split and nothing ends in dots.
+struct BigName: View {
+    let name: String
+    let fit: NameFit
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(fit.lines.enumerated()), id: \.offset) { _, l in
+                styled(l).lineLimit(1).fixedSize().frame(height: height)
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(name)
+    }
+    private var traits: UITraitCollection { UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type)) }
+    private var height: CGFloat {
+        let p: CGFloat = switch fit.face {
+        case .step(let s): s.uiFont(traits).pointSize
+        case .text(let s): UIFontMetrics(forTextStyle: .body).scaledValue(for: s, compatibleWith: traits)
+        }
+        return (p * NameFit.leading(p)).rounded()
+    }
+    @ViewBuilder private func styled(_ l: String) -> some View {
+        switch fit.face {
+        case .step(let s): Text(l).typo(s)
+        case .text(let s): Text(l).scaledFont(s, .semibold)
+        }
+    }
+}
+
+/// A headline of a few words, set tight and never cut or broken mid-word, across whatever width it's given.
+struct PosterText: View {
+    let text: String
+    let step: TypoStep
+    init(_ text: String, step: TypoStep) { self.text = text; self.step = step }
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var width: CGFloat = 0
+    var body: some View {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
+        BigName(name: text, fit: .fit(text, from: step, width: width > 0 ? width : UIScreen.main.bounds.width - Theme.margin * 2, height: .infinity, maxLines: 3, traits: traits))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// A spot with no photo, at any size: its light, its name at the foot, what and where it is, and Add photo at the right.
+struct KindLightArt: View {
+    let place: Place
+    /// The line under the name: "Italian restaurant in Keong Saik". Nil leaves it out.
+    var detail: String? = nil
+    /// Room kept clear at the top (status bar, the page's buttons) and at the foot (a card that overlaps).
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
+    /// A real photo: it goes behind the same words, which step down to 40 over it.
+    var photo: UIImage? = nil
+    var credit: String? = nil
+    /// The biggest the name may be. Nil: worked out from the size of the picture.
+    var step: TypoStep? = nil
+    /// Room kept at the right of the line under the name, for something that overlaps there.
+    var clearing: CGFloat = 0
+    var onAddPhoto: (() -> Void)? = nil
+
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        GeometryReader { g in
+            let small = g.size.width < 220, thumb = min(g.size.width, g.size.height) < 88
+            let side: CGFloat = small ? 12 : 20
+            let foot: CGFloat = (small ? 12 : 20) + bottomInset
+            if thumb {
+                if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { KindFlat(kind: place.experience) }
+            } else {
+                let width = g.size.width - side * 2
+                let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
+                let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small ? 48 : 0
+                let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
+                let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || photo != nil ? .large : .poster)
+                let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
+                NameOnLight(kind: place.experience, photo: photo, side: side, foot: foot) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper)
+                        if below > 0 {
+                            HStack(alignment: .lastTextBaseline, spacing: 16) {
+                                if let detail {
+                                    Text(detail).font(.system(.body)).foregroundStyle(photo == nil ? place.experience.lightText : Ember.paper.opacity(0.9))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: clearing)
+                                if let credit { Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8)) }
+                                if let onAddPhoto {
+                                    Button(action: onAddPhoto) {
+                                        Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
+                                            .foregroundStyle(Ember.paper).lineLimit(1).fixedSize().frame(minHeight: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.pressable)
+                                    .padding(.vertical, -12)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Words at the foot of a light, with the light told where they are.
+private struct NameOnLight<Words: View>: View {
+    let kind: Experience
+    let photo: UIImage?
+    let side: CGFloat
+    let foot: CGFloat
+    @ViewBuilder var words: Words
+    var body: some View {
+        words
+            .anchorPreference(key: WordsAt.self, value: .bounds) { $0 }
+            .padding(.horizontal, side).padding(.bottom, foot)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .backgroundPreferenceValue(WordsAt.self) { a in
+                GeometryReader { g in
+                    let r = a.map { g[$0] }
+                    if let photo {
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
+                            .overlay { PhotoShade(from: (r?.minY ?? g.size.height / 2) / max(1, g.size.height)) }
+                    } else {
+                        KindLight(kind: kind, words: r)
+                    }
+                }
+            }
+    }
+}
+private struct WordsAt: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// A thumbnail with no photo: the kind's flat colour and its mark.
+struct KindFlat: View {
+    let kind: Experience
+    var body: some View {
+        GeometryReader { g in
+            Rectangle().fill(kind.flat).overlay {
+                Image(systemName: kind.icon).font(.system(size: max(11, min(g.size.width, g.size.height) * 0.36), weight: .semibold))   // the mark grows with its square
+                    .foregroundStyle(Ember.paper)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension Place {
+    /// "Italian restaurant in Keong Saik": what and where, as you'd say it.
+    var kindLine: String {
+        let c = realCuisine.map(loc) ?? "", at = area.ifEmpty(city)
+        // "Hawker in Chinatown", "Specialty coffee in Bukit Timah": these already say what they are.
+        let whole = experience != .restaurant || ["hawker", "food", "house", "bakery", "pizzeria", "deli", "stall", "grill", "bistro", "diner", "brasserie", "trattoria", "izakaya"]
+            .contains { realCuisine?.lowercased().contains($0) == true }
+        if at.isEmpty { return c.ifEmpty(loc(experience.single)) }
+        if c.isEmpty {
+            switch experience {
+            case .restaurant: return String(localized: "Restaurant in \(at)")
+            case .coffee: return String(localized: "Café in \(at)")
+            case .bar: return String(localized: "Bar in \(at)")
+            }
+        }
+        return whole ? String(localized: "\(c) in \(at)") : String(localized: "\(c) restaurant in \(at)")
+    }
+}

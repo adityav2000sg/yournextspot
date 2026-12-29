@@ -418,17 +418,17 @@ extension Facts {
             if s != (ns.reduce(0, +) == 0 ? 0 : 100) { failed.insert("\(ns) adds up to \(s)") }
         }
         // Back to: loved, same city as the last visit, a month away, and never a spot you've since gone off.
-        let june = f.date(from: "2026-06-10 09:00")!, spring = all.filter { $0.visitDate < june && !$0.isJustMe }
+        let tenth = f.date(from: "2026-06-10 09:00")!, spring = all.filter { $0.visitDate < tenth && !$0.isJustMe }
         let week: TimeInterval = 7 * 86_400
-        let picks = Set((0..<4).compactMap { backTo(spring, on: june.addingTimeInterval(Double($0) * week))?.name })
+        let picks = Set((0..<4).compactMap { backTo(spring, on: tenth.addingTimeInterval(Double($0) * week))?.name })
         if picks != ["Kiln - Borough", "Monmouth"] { failed.insert("back to: \(picks.sorted())") }
-        if backTo(spring, on: june) != backTo(spring.shuffled(), on: june) { failed.insert("back to changes with the order") }
-        if backTo(spring, on: june, skip: { _ in true }) != nil { failed.insert("back to a closed spot") }
+        if backTo(spring, on: tenth) != backTo(spring.shuffled(), on: tenth) { failed.insert("back to changes with the order") }
+        if backTo(spring, on: tenth, skip: { _ in true }) != nil { failed.insert("back to a closed spot") }
         let gone = spring + [v(p("Kiln (Soho)", .restaurant, "Chinatown", "London", "Thai"), "2026-04-02", "Dinner", .never)]
-        if backTo(gone, on: june)?.name.hasPrefix("Kiln") == true { failed.insert("back to one you've gone off") }
+        if backTo(gone, on: tenth)?.name.hasPrefix("Kiln") == true { failed.insert("back to one you've gone off") }
         // The two quiet Sundays: always Sundays, 5 to 11 days off and a week apart, whatever day you left.
         for d in 0..<14 {
-            let left = june.addingTimeInterval(Double(d) * 86_400), days = CheckIn.quietSundays(after: left).map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: left), to: $0).day ?? 0 }
+            let left = tenth.addingTimeInterval(Double(d) * 86_400), days = CheckIn.quietSundays(after: left).map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: left), to: $0).day ?? 0 }
             let sundays = CheckIn.quietSundays(after: left).allSatisfy { Calendar.current.component(.weekday, from: $0) == 1 }
             if days.count != 2 || !(5...11).contains(days[0]) || days[1] != days[0] + 7 || !sundays { failed.insert("quiet Sundays after \(left): \(days)") }
         }

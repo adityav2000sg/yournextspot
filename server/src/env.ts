@@ -29,6 +29,11 @@ export const env = {
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
   anthropicModel: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
 
+  // Ask Chili has its own key, so adding it doesn't switch on the old web concierge, and its own monthly stop.
+  askAiKey: process.env.ASK_AI_KEY ?? "",
+  askAiModel: process.env.ASK_AI_MODEL ?? "claude-haiku-5-5",
+  askMonthlyUsd: Math.min(5, Math.max(0, Number(process.env.ASK_MONTHLY_USD ?? 5) || 0)),
+
   uploadDir: process.env.UPLOAD_DIR ?? path.resolve(__dirname, "../../uploads"),
   publicMediaBase: (process.env.PUBLIC_MEDIA_BASE ?? "").replace(/\/$/, ""),
 

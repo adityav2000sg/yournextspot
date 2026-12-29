@@ -23,6 +23,11 @@ enum SpotNames {
         "شاي", "قهوة", "كافيه", "مقهى", "كوفي", "مطعم", "مخبز",
     ]
 
+    /// What to ask Apple with: the letters it doesn't match with their plain ones, swapped.
+    static func typed(_ s: String) -> String {
+        [("ł", "l"), ("Ł", "L"), ("ø", "o"), ("Ø", "O"), ("đ", "d"), ("Đ", "D")].reduce(s) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
     /// Small letters without accents, and the ones that aren't accents to a computer: "Aniołami" is "aniolami".
     static func plain(_ s: String) -> String {
         var t = s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -56,7 +61,9 @@ enum SpotNames {
         if let (read, thai) = aloud(name) {
             func sound(_ s: String) -> String {
                 guard thai else { return consonants(s) }
-                return squeezed(String(consonants(s.replacingOccurrences(of: "ph", with: "p")).map { "lr".contains($0) ? "n" : $0 }))
+                var c = consonants(s.replacingOccurrences(of: "ph", with: "p"))
+                if c.count > 1, let end = c.last, "lr".contains(end) { c.removeLast(); c.append("n") }
+                return squeezed(c)
             }
             let asked = thai ? words(q).filter { !generic.contains($0) }.map(sound).joined() : asked
             let w = words(read).map(sound).filter { !$0.isEmpty }
@@ -77,11 +84,24 @@ enum SpotNames {
         var out: [String] = []
         while !CFStringTokenizerAdvanceToNextToken(t).isEmpty {
             if let r = CFStringTokenizerCopyCurrentTokenAttribute(t, kCFStringTokenizerAttributeLatinTranscription) as? String { out.append(r) }
+            else if thai {   // the phone splits Thai into words but doesn't read them out
+                let r = CFStringTokenizerGetCurrentTokenRange(t)
+                let w = thaiWord((s as NSString).substring(with: NSRange(location: r.location, length: r.length)))
+                if !w.isEmpty { out.append(w) }
+            }
         }
         return out.isEmpty ? nil : (out.joined(separator: " "), thai)
         #else
         return nil
         #endif
+    }
+
+    /// One Thai word in Latin letters, the way signs write it: silenced letters, the vowel carrier and a leading silent h left out.
+    private static func thaiWord(_ w: String) -> String {
+        var t = w.replacingOccurrences(of: ".[\u{0E34}\u{0E38}]?\u{0E4C}", with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "\u{0E33}", with: "\u{0E32}\u{0E21}").replacingOccurrences(of: "\u{0E2D}", with: "")
+        t = t.replacingOccurrences(of: "\u{0E2B}(?=[\u{0E19}\u{0E21}\u{0E22}\u{0E23}\u{0E25}\u{0E27}\u{0E0D}\u{0E07}])", with: "", options: .regularExpression)
+        return plain(t.applyingTransform(.toLatin, reverse: false) ?? "").filter { ($0.isLetter || $0.isNumber) && $0 != "x" }
     }
 
     /// Whether whole words of the name, each used once, spell out what was typed.

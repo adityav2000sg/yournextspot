@@ -293,12 +293,12 @@ struct ChiliProView: View {
 
     private func terms(_ p: Pro.Plan) -> String {
         if p.trial {
-            let line = String(localized: "Free for a week, then \(p.price) a year until you cancel in Settings.")
+            let line = String(localized: "Free for a week, then \(p.price) a year. Leave any time in your iPhone's Settings.")
             return canRemind ? line + " " + String(localized: "We'll remind you two days before.") : line
         }
         if p.lifetime { return String(localized: "\(p.price) once. It never renews.") }
-        return p.yearly ? String(localized: "\(p.price) a year. Renews until you cancel in Settings.")
-                        : String(localized: "\(p.price) a month. Renews until you cancel in Settings.")
+        return p.yearly ? String(localized: "\(p.price) a year until you leave, any time, in your iPhone's Settings.")
+                        : String(localized: "\(p.price) a month until you leave, any time, in your iPhone's Settings.")
     }
 
     private func buy(_ p: Pro.Plan) async {
@@ -515,6 +515,7 @@ struct ProPage: View {
 
     var body: some View {
         SettingsPage("Chili Pro") {
+            ProTallySection()
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }
@@ -530,6 +531,12 @@ struct ProPage: View {
                 Text(note ?? (pro.current?.stillPaying == true ? String(localized: "Pro is yours for good, but your subscription still renews. Cancel it in Manage subscription so you aren't charged again.") : pro.current?.lifetime == true ? String(localized: "Paid once. Nothing renews.") : nil) ?? String(localized: "If you stop, everything you've logged stays, trips too. Your card and icon go back to the usual ones."))
             }
             Section("App icon") { AppIconPicker() }
+        }
+        .task {
+            ProTally.shared.read()
+            let guides = GuideStore.shared
+            await guides.load()
+            if guides.loaded { ProTally.shared.guides(opened: guides.out.reduce(0) { $0 + $1.opens }) }
         }
         .sheet(isPresented: $picking) { FinishPicker() }
         .modifier(ManageSheet(open: $managing, group: pro.groupID))

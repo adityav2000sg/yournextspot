@@ -350,7 +350,8 @@ final class TripUITests: XCTestCase {
     }
     private func milan() {
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The trip never finished")
+        // Not "See every day": that sells Pro, and isn't there with it.
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
     }
     private func signOut() {

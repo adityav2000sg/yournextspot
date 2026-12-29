@@ -83,7 +83,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     private static let grocers = ["mart", "minimart", "mini mart", "supermarket", "supermarkets", "hypermarket", "grocer", "grocers", "grocery", "groceries",
                                   "foodstuff", "foodstuffs", "butcher", "butchers", "butchery", "meat", "meats", "fishmonger", "convenience", "trading",
                                   "7-eleven", "gs25", "cu", "emart24", "ministop", "familymart", "lawson", "\u{C138}\u{BE10}\u{C77C}\u{B808}\u{BE10}", "\u{C774}\u{B9C8}\u{D2B8}24", "\u{BBF8}\u{B2C8}\u{C2A4}\u{D1B1}", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",
-                                  "co-op", "spar", "familymart", "family mart", "lawson", "circle k", "lidl", "aldi",
+                                  "co-op", "spar", "family mart", "circle k", "lidl", "aldi",
                                   "mini market", "minimarket", "s\u{00FC}permarket", "bakkal", "kasap", "et \u{00FC}r\u{00FC}nleri", "a101", "bim", "migros", "macrocenter",
                                   "بقالة", "سوبرماركت", "سوبر ماركت", "هايبرماركت", "هايبر ماركت", "ملحمة", "لحوم", "تموينات"]
     /// Apple files grocers and some cafés together, as food markets. A name that serves food or drink wins.
@@ -262,7 +262,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                 first.append((d < 3000 ? (exact ? 0 : 1) : (exact ? 2 : 3), d, i))
             } else { rest.append(i) }
         }
-        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest + doubtful
+        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest.filter { !Self.isGrocer($0) } + rest.filter(Self.isGrocer) + doubtful
     }
 
     private static let services = ["bank", "banks", "atm", "pharmacy", "chemist", "hospital", "clinic", "school", "university", "insurance",

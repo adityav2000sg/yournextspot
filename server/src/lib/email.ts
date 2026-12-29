@@ -3,6 +3,13 @@ import { env, hasEmail } from "../env.js";
 
 const resend = hasEmail ? new Resend(env.resendApiKey) : null;
 
+/** Resend answers with an error rather than throwing one: log it, and say whether the email went. */
+async function deliver(mail: { to: string | string[]; subject: string; text: string; html?: string }): Promise<{ delivered: boolean }> {
+  const { error } = await resend!.emails.send({ from: env.otpFromEmail, ...mail });
+  if (error) console.error(`[email] "${mail.subject.replace(/\d{6}/, "******")}" wasn't sent: ${error.message}`);
+  return { delivered: !error };
+}
+
 export async function sendOtpEmail(to: string, code: string) {
   const subject = `Your Chili code: ${code}`;
   const text = `Your Chili code is ${code}. It expires in 10 minutes. If you didn't ask for it, ignore this email.`;
@@ -15,14 +22,7 @@ export async function sendOtpEmail(to: string, code: string) {
     return { delivered: false as const };
   }
 
-  await resend.emails.send({
-    from: env.otpFromEmail,
-    to,
-    subject,
-    text,
-    html: otpHtml(code),
-  });
-  return { delivered: true as const };
+  return deliver({ to, subject, text, html: otpHtml(code) });
 }
 
 export function otpHtml(code: string) {
@@ -49,8 +49,7 @@ export async function sendReportAlert(r: { id: string; reason: string; details: 
     console.warn(`[report] ${text.replace(/\n+/g, " ")}`);
     return { delivered: false as const };
   }
-  await resend.emails.send({ from: env.otpFromEmail, to, subject: `Chili report: ${r.reason}`, text });
-  return { delivered: true as const };
+  return deliver({ to, subject: `Chili report: ${r.reason}`, text });
 }
 
 /** A note to Chili's editors (ADMIN_EMAILS): the daily numbers, a failed restore drill. Console only without Resend. */
@@ -60,6 +59,5 @@ export async function sendAdminEmail(subject: string, text: string, html?: strin
     console.warn(`[admin email] ${subject}: ${text.replace(/\n+/g, " ").slice(0, 400)}`);
     return { delivered: false as const };
   }
-  await resend.emails.send({ from: env.otpFromEmail, to, subject, text, ...(html ? { html } : {}) });
-  return { delivered: true as const };
+  return deliver({ to, subject, text, ...(html ? { html } : {}) });
 }

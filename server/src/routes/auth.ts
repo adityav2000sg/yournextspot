@@ -3,7 +3,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma.js";
 import { sendOtpEmail } from "../lib/email.js";
-import { env, hasEmail } from "../env.js";
+import { env, canEmailAnyone, hasEmail } from "../env.js";
 import { clearToken, issueToken, readToken } from "../lib/auth.js";
 import { ensureDefaultLockers } from "../lib/lockers.js";
 import { deleteAccount } from "../lib/account.js";
@@ -36,7 +36,7 @@ authRouter.post("/request-otp", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: "Enter a valid email." });
   }
-  if (env.isProd && !hasEmail) {
+  if (env.isProd && !canEmailAnyone) {
     return res.status(503).json({
       error: "Email sign-in is temporarily unavailable.",
     });

@@ -374,7 +374,7 @@ struct TripDaysView: View {
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .task { if given == nil { own.show(trip) } }
         // All of its days open: that's one Pro planned.
-        .task(id: pro.active) { if pro.active { ProTally.add(.trip, trip.id) } }
+        .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
     }
 
     private var offer: some View {

@@ -36,21 +36,30 @@ final class ProNudgeUITests: XCTestCase {
         XCTAssertFalse(text("Your log, map and friends are always free").exists)
         XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
-    /// It carries on: the price, the way out, and Keep just closes.
+    /// The film to its end, by tapping: each scene is there, then the price, and Give me the year just closes.
     func testAFreeWeekThatCarriesOn() {
-        launch(["-pro", "-proNudge", "renewing", "-proTally", "2,14,31,62"])
-        XCTAssertTrue(text("Your free week ends on").waitForExistence(timeout: 15), "No reminder"); sleep(1); look("nudge renewing")
-        XCTAssertTrue(text("trips planned").exists); XCTAssertTrue(text("Leave at least a day before").exists)
-        XCTAssertTrue(app.buttons["Leave Chili Pro"].isHittable)
+        launch(["-pro", "-proNudge", "renewing", "-proTally", "full"])
+        for (i, says) in ["picked for you", "The ones you'd go back to", "Every day, planned", "answered", "opened your guide"].enumerated() {
+            XCTAssertTrue(text(says).waitForExistence(timeout: i == 0 ? 15 : 8), "No scene with: \(says)"); usleep(1_800_000); look("film \(i + 1)")
+            if app.buttons["proFilm.scene"].exists, text(says).exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap() }
+        }
+        XCTAssertTrue(text("Imagine a year").waitForExistence(timeout: 8)); sleep(3); look("film end")
+        XCTAssertTrue(text("Change your mind any time before").exists)
+        XCTAssertTrue(app.buttons["Not this time"].isHittable)
         app.buttons["week.keep"].tap()
         XCTAssertTrue(app.tabBars.buttons["Friends"].waitForExistence(timeout: 8)); sleep(1); XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
-    /// They've left: nothing to pay, and nothing counted yet.
+    /// Left alone, it plays to the end by itself.
+    func testTheFilmPlaysByItself() {
+        launch(["-pro", "-proNudge", "renewing", "-proTally", "full"])
+        XCTAssertTrue(app.buttons["week.keep"].waitForExistence(timeout: 60)); sleep(3); XCTAssertTrue(app.buttons["week.keep"].isHittable)
+    }
+    /// They've said no already, after a week with nothing in it: straight to the end, nothing to pay, and one tap out.
     func testAFreeWeekThatStops() {
-        launch(["-pro", "-proNudge", "leaving"])
-        XCTAssertTrue(text("you won't be charged").waitForExistence(timeout: 15), "No reminder"); sleep(1); look("nudge leaving")
-        XCTAssertFalse(text("What Pro has done for you").exists); XCTAssertFalse(app.buttons["Leave Chili Pro"].exists)
-        XCTAssertTrue(app.buttons["week.keep"].isHittable)
-        closesToHome()
+        launch(["-pro", "-proNudge", "leaving", "-proTally", "none"])
+        XCTAssertTrue(text("Pro ends on").waitForExistence(timeout: 15), "No reminder"); sleep(3); look("film leaving")
+        XCTAssertFalse(app.buttons["proFilm.scene"].exists)
+        app.buttons["Chili is plenty"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Friends"].waitForExistence(timeout: 8)); sleep(1); XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
 }

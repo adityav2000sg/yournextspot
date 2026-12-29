@@ -21,10 +21,10 @@ extension Pro {
     /// This one can: you've already had it today, or there's one left.
     func canPick(_ p: Place) -> Bool { canPick || PickCount.shared.had(p) }
     /// It's on screen, with its vote.
-    func usedPick(_ p: Place) { if active { ProTally.add(.pick, p.id) } else { PickCount.shared.use(p) } }
+    func usedPick(_ p: Place) { if active { ProTally.picked(p) } else { PickCount.shared.use(p) } }
     /// Asking Chili shares the same three. The same question again the same day is the same one.
     func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
-    func usedAsk(_ q: String) { if active { ProTally.add(.question, q) } else { PickCount.shared.use(asking: q) } }
+    func usedAsk(_ q: String) { if active { ProTally.asked(q) } else { PickCount.shared.use(asking: q) } }
     /// The one that used up the last of them: say so on it.
     func wasLastFree(_ p: Place) -> Bool { !active && !canPick && PickCount.shared.isLast(p) }
 }

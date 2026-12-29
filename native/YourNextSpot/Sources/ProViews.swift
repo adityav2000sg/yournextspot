@@ -515,7 +515,7 @@ struct ProPage: View {
 
     var body: some View {
         SettingsPage("Chili Pro") {
-            ProTallySection()
+            ProFilmTile()
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }

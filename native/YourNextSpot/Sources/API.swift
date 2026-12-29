@@ -328,6 +328,9 @@ final class Session: NSObject, ObservableObject {
         }
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)
+        #if !APPCLIP
+        if let id = u?.id { BuiltTrips.shared.back(for: id) }
+        #endif
     }
 
     func refresh() async {
@@ -519,6 +522,9 @@ final class Session: NSObject, ObservableObject {
         do {
             let _: API.Empty = try await API.call("DELETE", "/me")
             if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id) }
+            #if !APPCLIP
+            if let id = user?.id ?? Store.shared.owner { BuiltTrips.discard(id) }
+            #endif
             Photos.deleteAll()
             Videos.deleteAll()
             PhotoSync.shared.reset()
@@ -583,7 +589,7 @@ enum LocalData {
         WaitingAnswers.shared.reset()
         TripPlans.shared.reset()
         #if !APPCLIP
-        BuiltTrips.shared.reset()
+        BuiltTrips.shared.reset(parkFor: id)
         GuideStore.shared.reset()
         #endif
         Pro.shared.forgetAccount()

@@ -69,6 +69,12 @@ final class TripSceneModel: ObservableObject {
         began = .now; running = !still
         feel(1.9, 1)   // the slab comes to rest
     }
+    /// The cities, once they're all known, on a country that's already being drawn. What has been drawn stays.
+    func meet(_ cities: [TripCity]) {
+        self.cities = cities
+        rings = TripOutline.rings(country, cities: cities.map { CGPoint(x: $0.lng ?? 0, y: $0.lat ?? 0) })
+        objectWillChange.send()
+    }
     func pause() { running = false }
 
     func go(to c: TripCity) {

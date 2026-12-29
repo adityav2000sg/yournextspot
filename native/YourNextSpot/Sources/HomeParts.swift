@@ -167,7 +167,13 @@ struct HomeHero: View {
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35)
-                            Text("Search spots, areas, dishes").font(.system(.body)).lineLimit(1)
+                            // All of it, a size smaller, or one word: never cut off.
+                            ViewThatFits(in: .horizontal) {
+                                Text("Search spots, areas, dishes").font(.system(.body)).fixedSize()
+                                Text("Search spots, areas, dishes").font(.system(.subheadline)).fixedSize()
+                                Text("Search").font(.system(.body))
+                            }
+                            .lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .foregroundStyle(Ember.ink2)

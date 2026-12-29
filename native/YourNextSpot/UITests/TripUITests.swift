@@ -162,17 +162,33 @@ final class TripUITests: XCTestCase {
         ask("Tokyo, 3 to 8 April"); XCTAssertTrue(app.buttons["See Chili Pro"].waitForExistence(timeout: 20), "A second country was free"); shot("f9 pro")
     }
 
+    /// One take, no pictures taken along the way. Only for filming: TEST_RUNNER_FILM=1.
+    func testFilmOfATripOutOfAsk() throws {
+        guard ProcessInfo.processInfo.environment["FILM"] != nil else { throw XCTSkip("Only for filming") }
+        app.launchArguments = arguments("none"); app.launch()
+        XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 30)); sleep(5)
+        app.tabBars.buttons["Ask"].tap(); sleep(3)
+        ask("Make me a food trip to Milan, 10 to 13 March")
+        XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 20), "Trips never opened")
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The trip never finished"); sleep(4)
+        app.swipeUp(velocity: .slow); sleep(1); app.swipeUp(velocity: .slow); sleep(2); app.swipeDown(velocity: .slow); app.swipeDown(velocity: .slow); sleep(1)
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); sleep(4)
+    }
+
     // MARK: Steps
 
     private func open(_ calendar: String?, _ sentence: String?, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tripAccess", access, "-tab", "trips", "-askYes"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
-            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launchArguments = arguments(calendar, access: access, pro: pro, dated: dated, also: also)
         app.launch()
         let f = app.descendants(matching: .any)["tripSentence"].firstMatch
         XCTAssertTrue(f.waitForExistence(timeout: 30), "Trips never opened")
         sleep(1); shot("t1 trips")
         guard let sentence else { return }
         say(sentence); app.buttons["Plan my trip"].tap()
+    }
+    private func arguments(_ calendar: String?, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) -> [String] {
+        ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tripAccess", access, "-tab", "trips", "-askYes"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
     }
     private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
     private func say(_ s: String) { let f = id("tripSentence"); XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); f.tap(); f.typeText(s) }

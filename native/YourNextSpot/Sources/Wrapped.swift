@@ -39,7 +39,7 @@ struct WrappedData {
         let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first { !$0.place.country.isEmpty }?.place.country ?? ""), spots: Facts.spots($0.value).count) }
             .sorted { ($0.spots, $1.name) > ($1.spots, $0.name) }
         let critic = Facts.critic((1...5).map { r in vs.count { $0.rating.rawValue == r } })
-        // The year's best verdicts first, then your overall order (the November top five included).
+        // By the year's last verdict on each, then your overall order (the November top five included).
         let ranked = store.rankedOverall(in: vs).map { (place: $0.place, visits: $0.visits, rating: $0.rating) }
         let leaders = Facts.leaders(store.crew(vs))
 
@@ -51,7 +51,7 @@ struct WrappedData {
             cities: cities,
             peak: Facts.peak(vs), person: Facts.person(vs),
             month: Facts.busiestMonth(vs).map { (index: $0.month.month - 1, name: Facts.calendar.standaloneMonthSymbols[$0.month.month - 1], visits: $0.visits) },
-            obsessed: vs.reduce(into: Set<String>()) { if $1.rating == .obsessed { $0.insert(Outlet.key($1.place)) } }.count, critic: critic,
+            obsessed: ranked.count { $0.rating == .obsessed }, critic: critic,
             crew: leaders,
             split: Facts.mix(vs).map { ($0.kind, $0.visits) },
             top3: Array(ranked.prefix(3)),
@@ -226,6 +226,11 @@ struct WrappedView: View {
                     if index < s.count - 1 { index += 1 }
                 }
                 HStack(spacing: 10) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
+                            .background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
+                    }
+                    .accessibilityLabel("Close")
                     Text("Chili \(WrappedData.name)").font(Typo.fixedDisplay(19)).tracking(-0.5)
                     Spacer()
                     if RecapMusic.available {
@@ -237,11 +242,6 @@ struct WrappedView: View {
                         }
                         .accessibilityLabel(music.muted ? "Turn music on" : "Turn music off")
                     }
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
-                            .background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
-                    }
-                    .accessibilityLabel("Close")
                 }
                 .foregroundStyle(HT.cream)
             }

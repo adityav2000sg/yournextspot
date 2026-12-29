@@ -27,7 +27,7 @@ struct RankTable {
     /// Your ranking of its kind in its country, without it.
     let list: [Place]
     let country: String?
-    /// The verdict it's placed under: the best you've given it, counting the one being logged.
+    /// The verdict it's placed under: the last you've given it, counting the one being logged.
     let verdict: Rating
     /// Positions in `list` of the spots it could be asked about: the same verdict, best first.
     let pool: [Int]
@@ -71,12 +71,15 @@ extension Store {
     }
 
     /// Who to ask about for this place and verdict. `editing` is the visit being changed: its old verdict doesn't count.
-    func rankTable(for p: Place, verdict: Rating, editing: String?) -> RankTable {
+    /// `date` and `moment` are the visit's: one from before your last time there doesn't change what you think now.
+    func rankTable(for p: Place, verdict: Rating, editing: String?, date: Date, moment: String) -> RankTable {
         let e = p.experience, all = ranked(e, country: countryKey(p))
         let list = all.filter { !Outlet.same($0, p) }
-        let others = visits.filter { $0.id != editing && $0.place.experience == e && Outlet.same($0.place, p) }.map(\.rating.rawValue)
-        let tier = max(verdict.rawValue, others.max() ?? 0)
-        let tiers = list.map { bestVerdict($0).rawValue }
+        var this = Visit(id: editing ?? "new", place: p, visitDate: date, moment: moment, rating: verdict, vibes: [], answers: [:], note: "", with: [])
+        this.loggedAt = editing.map { id in visits.first { $0.id == id }?.loggedAt } ?? .now
+        let others = visits.filter { $0.id != editing && $0.place.experience == e && Outlet.same($0.place, p) }
+        let tier = Facts.spots(others + [this]).first?.rating.rawValue ?? verdict.rawValue
+        let tiers = list.map { verdictOrNever($0).rawValue }
         var pool = list.indices.filter { tiers[$0] == tier }
         // A tea, dessert or bakery spot is compared with its own sort (as soon as you have one), not with espresso bars.
         if e == .coffee {
@@ -87,7 +90,7 @@ extension Store {
         let here = all.firstIndex { Outlet.same($0, p) }
         return RankTable(list: list, country: countryShown(p, e), verdict: Rating(rawValue: tier) ?? verdict, pool: pool,
                          start: tiers.firstIndex { $0 <= tier } ?? list.count,
-                         current: here.flatMap { bestVerdict(p).rawValue == tier ? $0 : nil })
+                         current: here.flatMap { verdictOrNever(p).rawValue == tier ? $0 : nil })
     }
 }
 
@@ -97,6 +100,9 @@ struct RankCompare: View {
     let place: Place
     let verdict: Rating
     var editing: String? = nil
+    /// When the visit was: the last one there is the one that counts.
+    var date = Date.now
+    var moment = ""
     /// Position in this country's ranking, from 0 (best). Nil until placed.
     @Binding var rank: Int?
     /// Placed by your own answers, not by us.
@@ -116,12 +122,14 @@ struct RankCompare: View {
         .animation(Weight.settle, value: rank)
         .onAppear { if table == nil { deal() } }
         .onChange(of: verdict) { _, _ in deal() }
+        .onChange(of: date) { _, _ in deal() }
+        .onChange(of: moment) { _, _ in deal() }
     }
 
-    /// Works out who to ask about. A verdict change that doesn't move it (a Solid night at a place you're Obsessed with)
-    /// leaves the answers alone.
+    /// Works out who to ask about. A verdict that doesn't move it (an older visit than your last, or the same verdict
+    /// again) leaves the answers alone.
     private func deal() {
-        let t = store.rankTable(for: place, verdict: verdict, editing: editing)
+        let t = store.rankTable(for: place, verdict: verdict, editing: editing, date: date, moment: moment)
         if let table, table.verdict == t.verdict { return }
         table = t
         duel = RankDuel(count: t.pool.count)

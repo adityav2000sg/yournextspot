@@ -154,7 +154,7 @@ final class UsernameUITests: XCTestCase {
 
     private var extra: [String] { (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
     /// The page's own, not the keyboard's Continue.
-    private var goOn: XCUIElement { app.collectionViews.buttons["Continue"] }
+    private var goOn: XCUIElement { app.buttons["pickUsername"] }
 
     private func open(as p: Someone, _ more: String...) {
         app?.terminate()
@@ -211,7 +211,8 @@ final class UsernameUITests: XCTestCase {
     /// Scrolls until it's in reach, clear of the keyboard and the bottom.
     @discardableResult private func find(_ e: XCUIElement) -> XCUIElement {
         for i in 0..<10 {
-            let keys = app.keyboards.firstMatch, floor = keys.exists ? keys.frame.minY - 50 : app.frame.height * 0.94   // 50: the row of word suggestions
+            // One look at it: a keyboard on its way out can be gone between asking and reading.
+            let keys = try? app.keyboards.firstMatch.snapshot(), floor = keys.map { $0.frame.minY - 50 } ?? app.frame.height * 0.94   // 50: the row of word suggestions
             if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < floor { return e }
             app.swipeUp(velocity: .slow)
         }

@@ -225,7 +225,7 @@ struct YearGoalCard: View {
                 pledge(year)
                 Spacer(minLength: 8)
                 yes(year, wide: false)
-                no(year).padding(.trailing, -12)
+                no(year).padding(.trailing, -12)   // design-ok: the X lines up with the edge, not its tap area
             }
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 8) {
@@ -234,7 +234,7 @@ struct YearGoalCard: View {
                         Text(verbatim: spoken(year)).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    no(year).padding(.top, -12).padding(.trailing, -12)
+                    no(year).padding(.top, -12).padding(.trailing, -12)   // design-ok: the X lines up with the edge, not its tap area
                 }
                 yes(year, wide: true)
             }

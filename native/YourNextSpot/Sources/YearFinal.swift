@@ -17,9 +17,9 @@ enum YearFinal {
     static func run(_ e: Experience, store: Store) -> FinalRun {
         let y = year
         let here = Set(store.visits.filter { $0.place.experience == e && $0.year == y }.map { Outlet.key($0.place) })
-        let spots = store.ranked(e).filter { !store.countryKey($0).isEmpty && here.contains(Outlet.key($0)) && store.bestVerdict($0).rawValue >= Rating.solid.rawValue }
+        let spots = store.ranked(e).filter { !store.countryKey($0).isEmpty && here.contains(Outlet.key($0)) && store.verdictOrNever($0).rawValue >= Rating.solid.rawValue }
         let shelves = store.rankedCountries(e).map { c in
-            spots.filter { store.countryKey($0) == c }.prefix(FinalRun.size).map { FinalRun.Entry(id: $0.id, tier: store.bestVerdict($0).rawValue) }
+            spots.filter { store.countryKey($0) == c }.prefix(FinalRun.size).map { FinalRun.Entry(id: $0.id, tier: store.verdictOrNever($0).rawValue) }
         }
         return FinalRun(shelves)
     }
@@ -109,7 +109,7 @@ struct YearFinalView: View {
             ForEach(Array(run.contenders.enumerated()), id: \.element) { i, id in
                 if let p = store.place(id) {
                     Button { choose(id, e) } label: {
-                        row(p, line: [Store.countryName(store.countryKey(p)), store.bestVerdict(p).word]) {
+                        row(p, line: [Store.countryName(store.countryKey(p)), store.verdictOrNever(p).word]) {
                             Image(systemName: tapped == id ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)
                                 .foregroundStyle(tapped == id ? Ember.ember : Ember.ink3).accessibilityHidden(true)
                         }

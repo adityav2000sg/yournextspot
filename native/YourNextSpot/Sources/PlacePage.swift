@@ -25,6 +25,8 @@ struct PlacePage: View {
     @State private var lookupFailed = false
 
     @State private var item: MKMapItem?
+    /// The clock where the spot is. Until it's known the hours row offers the week, never a time read on the phone's own clock.
+    @State private var clock: TimeZone?
     @State private var scene: MKLookAroundScene?
     @State private var placeCard: MKMapItem?
     @State private var chooseMaps = false
@@ -107,7 +109,8 @@ struct PlacePage: View {
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
         .toolbarColorScheme(pastHero ? nil : .dark, for: .navigationBar)
-        .lightClock(!pastHero && sheet == nil && sharing == nil)
+        // Under a sheet the picture still shows at the top, so the clock stays light.
+        .lightClock(!pastHero)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden()
         .background(SwipeBack())
@@ -165,6 +168,10 @@ struct PlacePage: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = .log }
+                    // On the button, so the question opens by your thumb and not over the photo.
+                    .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }
+                    }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
             .readableColumn()
@@ -212,9 +219,6 @@ struct PlacePage: View {
                 sheet = .visit(v)
             }
             await load()
-        }
-        .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }
         }
         .sensoryFeedback(.selection, trigger: opened)
         .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
@@ -525,7 +529,7 @@ struct PlacePage: View {
                     HStack(spacing: 8) {
                         Text("Hours").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
-                        let st = h.status(in: item?.timeZone)
+                        let st = (item?.timeZone ?? clock).flatMap { h.status(in: $0) }
                         Text(st?.text ?? String(localized: "See the week")).font(.system(.body)).foregroundStyle(st?.open == false ? Ember.ink2 : Ember.ink)
                         Image(systemName: "chevron.down").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                             .rotationEffect(.degrees(showWeek ? 180 : 0))
@@ -534,7 +538,7 @@ struct PlacePage: View {
                 }
                 .buttonStyle(.row)
                 if showWeek {
-                    let today = (Calendar.current.component(.weekday, from: .now) + 5) % 7
+                    let today = (Calendar(identifier: .gregorian).dateComponents(in: item?.timeZone ?? clock ?? .current, from: .now).weekday! + 5) % 7
                     VStack(spacing: 8) {
                         ForEach(Array(h.rows.enumerated()), id: \.offset) { i, row in
                             HStack {
@@ -552,6 +556,7 @@ struct PlacePage: View {
                     .transition(.opacity)
                 }
             }
+            .task(id: place.id) { clock = await CityClock.known(place) }
             Hairline()
         } else if let raw = info?.hours {
             line(String(localized: "Hours"), raw.replacingOccurrences(of: "; ", with: "\n"))

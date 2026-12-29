@@ -125,9 +125,12 @@ final class Leaderboards: ObservableObject {
 
     /// Demo: you and the three sample friends, with a tie and someone not on the board yet.
     private static func demo(_ p: BoardPeriod) -> Leaderboard {
+        // Yours are the ones Home and Passport count, so no two demo screens disagree. Priya is level with you this month.
+        let store = Store.shared
+        let mine = p == .month ? store.newThisMonth : p == .year ? store.newSpots(in: Facts.thisYear).count : Facts.spots(store.visits).count
         let counts: [(Friend, Bool, [Int])] = [
-            (Friend(id: "me", name: "You"), true, p == .month ? [4, 1, 2] : p == .year ? [38, 4, 9] : [61, 6, 14]),
-            (Friend(id: "f-priya", name: "Priya"), false, p == .month ? [4, 2, 1] : p == .year ? [44, 3, 12] : [70, 5, 15]),
+            (Friend(id: "me", name: "You"), true, [mine, p == .month ? 1 : store.cityCount, p == .month ? 2 : 4]),
+            (Friend(id: "f-priya", name: "Priya"), false, p == .month ? [mine, 2, 1] : p == .year ? [44, 3, 12] : [70, 5, 15]),
             (Friend(id: "f-arjun", name: "Arjun"), false, p == .month ? [2, 1, 0] : p == .year ? [21, 4, 3] : [52, 7, 6]),
             (Friend(id: "f-mei", name: "Mei"), false, p == .month ? [1, 1, 3] : p == .year ? [17, 2, 9] : [29, 3, 11]),
         ]

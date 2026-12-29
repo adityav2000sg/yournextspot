@@ -8,6 +8,9 @@ import Foundation
 //
 // Ties always end the same way, whatever order the visits come in: the most recent wins, then the name.
 //
+// A spot's verdict is the one you gave it last. Obsessed in March and Never again in June is Never again, everywhere. Each
+// visit keeps its own.
+//
 // Launch with -factsCheck to check the rules on made-up visits.
 
 @MainActor
@@ -27,7 +30,18 @@ enum Facts {
 
     struct Count<Key: Hashable> { let key: Key; let n: Int; let last: Visit }
 
-    static func newer(_ a: Visit, _ b: Visit) -> Bool { a.visitDate != b.visitDate ? a.visitDate > b.visitDate : a.id < b.id }
+    /// The later of two visits: by day, then by meal (dinner is after lunch, whichever you wrote down first), then by the
+    /// time, then by which was logged last. A visit with no meal (an import) comes before the ones that have one.
+    nonisolated static func newer(_ a: Visit, _ b: Visit) -> Bool {
+        let x = a.day ?? Visit.dayKey(a.visitDate), y = b.day ?? Visit.dayKey(b.visitDate)
+        if x != y { return x > y }
+        let m = slot(a), n = slot(b)
+        if m != n { return m > n }
+        if a.visitDate != b.visitDate { return a.visitDate > b.visitDate }
+        let s = a.loggedAt ?? .distantPast, t = b.loggedAt ?? .distantPast
+        return s != t ? s > t : a.id < b.id
+    }
+    private nonisolated static func slot(_ v: Visit) -> Int { v.place.experience.moments.firstIndex(of: v.moment) ?? -1 }
 
     /// Each key with how many visits it's on, most first. Level: the one on the latest visit, then by name.
     static func most<Key: Hashable>(_ rows: [(key: Key, visit: Visit)]) -> [Count<Key>] {
@@ -46,19 +60,17 @@ enum Facts {
 
     struct Ranked: Equatable { let key: String; let place: Place; let visits: Int; let rating: Rating }
 
-    /// Each brand once: the outlet you went to last, every visit counted, its best verdict.
+    /// Each brand once: the outlet you went to last, every visit counted, the verdict you gave it last.
     static func spots(_ vs: [Visit]) -> [Ranked] {
-        var out: [String: (last: Visit, n: Int, best: Rating)] = [:]
+        var out: [String: (last: Visit, n: Int)] = [:]
         for v in vs {
             let k = Outlet.key(v.place)
-            if let o = out[k] {
-                out[k] = (newer(v, o.last) ? v : o.last, o.n + 1, v.rating.rawValue > o.best.rawValue ? v.rating : o.best)
-            } else { out[k] = (v, 1, v.rating) }
+            if let o = out[k] { out[k] = (newer(v, o.last) ? v : o.last, o.n + 1) } else { out[k] = (v, 1) }
         }
-        return out.map { Ranked(key: $0.key, place: $0.value.last.place, visits: $0.value.n, rating: $0.value.best) }
+        return out.map { Ranked(key: $0.key, place: $0.value.last.place, visits: $0.value.n, rating: $0.value.last.rating) }
     }
 
-    /// Every kind in one list: the best verdict, then its place in its own kind's ranking, then more visits, then the name.
+    /// Every kind in one list: by verdict, then its place in its own kind's ranking, then more visits, then the name.
     static func overall(_ vs: [Visit], place: [String: Int]) -> [Ranked] {
         spots(vs).sorted { a, b in
             if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
@@ -69,7 +81,7 @@ enum Facts {
         }
     }
 
-    /// Some of your visits (a year's, the ones that aren't Just me): the best verdict among those, then the overall order.
+    /// Some of your visits (a year's, the ones that aren't Just me): by the last verdict among those, then the overall order.
     static func overall(_ vs: [Visit], after all: [Ranked]) -> [Ranked] {
         let at = Dictionary(all.enumerated().map { ($0.element.key, $0.offset) }, uniquingKeysWith: { a, _ in a })
         return spots(vs).sorted { a, b in
@@ -268,13 +280,13 @@ extension Store {
     /// The same order for some of your visits.
     func rankedOverall(in vs: [Visit]) -> [Facts.Ranked] { Facts.overall(vs, after: rankedOverall) }
 
-    /// The best verdict you've given a place, at any of its outlets. Nil when you haven't been.
+    /// What you think of a place: the last verdict you gave it, at any of its outlets. Nil when you haven't been.
     func verdict(_ p: Place) -> Rating? {
-        if memo.best == nil { memo.best = Dictionary(Facts.spots(visits).map { ($0.key, $0.rating) }, uniquingKeysWith: { a, _ in a }) }
-        return memo.best?[Outlet.key(p)]
+        if memo.verdicts == nil { memo.verdicts = Dictionary(Facts.spots(visits).map { ($0.key, $0.rating) }, uniquingKeysWith: { a, _ in a }) }
+        return memo.verdicts?[Outlet.key(p)]
     }
     /// The same, with Never again standing in for never been: for sorting.
-    func bestVerdict(_ p: Place) -> Rating { verdict(p) ?? .never }
+    func verdictOrNever(_ p: Place) -> Rating { verdict(p) ?? .never }
 
     /// Cities you've been to. Saved ones don't count until you go.
     var cityCount: Int { Facts.cities(visits).count }
@@ -342,9 +354,9 @@ extension Facts {
             ]
         }
         let want = [
-            "overall: Brat 2 obsessed, Secret Bar 1 obsessed, Kiln - Borough 2 obsessed, Septime 1 obsessed, Monmouth 1 goBack, Den 1 solid, Roadside Grill 1 meh",
-            "2026: Brat, Secret Bar, Kiln - Borough, Monmouth, Den",
-            "open: Brat, Kiln - Borough, Septime",
+            "overall: Secret Bar 1 obsessed, Kiln - Borough 2 obsessed, Septime 1 obsessed, Monmouth 1 goBack, Brat 2 solid, Den 1 solid, Roadside Grill 1 meh",
+            "2026: Secret Bar, Kiln - Borough, Monmouth, Brat, Den",
+            "open: Kiln - Borough, Septime, Monmouth",
             "regular: Brat 2", "obsession: Secret Bar 1", "peak: 6 Lunch 2", "person: Lunch 33",
             "month: 2026-5 2", "new: 2026-3 1".replacingOccurrences(of: "2026-3 1", with: "2026-12 1"),
             "mix: 6 1 2 = 67 11 22", "cities: London, Paris",
@@ -355,6 +367,26 @@ extension Facts {
         for _ in 0..<50 {
             for (got, right) in zip(answers(all.shuffled()), want) where got != right { failed.insert("got \"\(got)\", wanted \"\(right)\"") }
         }
+        // The last verdict counts: down, up, twice in a day (by meal, then by when it was logged), and a year on its own.
+        let turned = p("Turned"), day = f.date(from: "2026-04-04 20:00")!
+        func says(_ name: String, _ vs: [Visit], _ right: Rating) {
+            for _ in 0..<20 where spots(vs.shuffled()).first?.rating != right { failed.insert(name); break }
+        }
+        let march = v(turned, "2026-03-01", "Dinner", .obsessed), june = v(turned, "2026-06-01", "Lunch", .never)
+        says("down: Obsessed then Never again", [march, june], .never)
+        says("up: Never again then Obsessed", [v(turned, "2026-03-01", "Dinner", .never), v(turned, "2026-06-01", "Lunch", .obsessed)], .obsessed)
+        // Dinner was written down first, and lunch at nine that evening: dinner is still the last word.
+        says("same day: dinner after lunch", [v(turned, "", "Dinner", .never, at: day), v(turned, "", "Lunch", .obsessed, at: day.addingTimeInterval(3600))], .never)
+        for (a, b) in [(Rating.obsessed, Rating.never), (.never, .obsessed)] {
+            var x = v(turned, "", "Dinner", a, at: day), y = v(turned, "", "Dinner", b, at: day)
+            x.loggedAt = day; y.loggedAt = day.addingTimeInterval(60)
+            says("same meal: the one logged last", [x, y], b)
+        }
+        says("an import with no meal doesn't outrank the day's dinner", [v(turned, "", "", .meh, at: day), v(turned, "2026-04-04", "Dinner", .goBack)], .goBack)
+        let before = v(turned, "2025-10-01", "Dinner", .obsessed), whole = overall([before, june], place: [:])
+        if overall([before], after: whole).first?.rating != .obsessed { failed.insert("2025 keeps what 2025 said") }
+        if overall([june], after: whole).first?.rating != .never { failed.insert("2026 keeps what 2026 said") }
+        if obsession([march, june])?.times != 1 { failed.insert("a visit keeps its own verdict") }
         if cities(all).contains(saved.cityKey) { failed.insert("a saved city counted") }
         for ns in [[1, 1, 1], [6, 4, 3], [0, 0, 0], [1, 0, 0], [2, 1, 4]] {
             let s = percents(ns).reduce(0, +)

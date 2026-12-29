@@ -150,7 +150,7 @@ struct FriendSummary {
         since = vs.last?.visitDate
         type = AppConfig.demo ? Self.demoType[friend.id] : nil
         var seen = Set<String>()
-        favourites = vs.filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+        favourites = FriendVisit.stillLoved(vs).filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
         bothBeen = []
         taste = AppConfig.demo ? Self.demoTaste[friend.id] : nil
         // Demo: Priya's account is public, everyone else's private.

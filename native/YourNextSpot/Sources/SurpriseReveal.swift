@@ -56,7 +56,7 @@ enum TotalSurprise {
             votes[p.id] = e
         }
         for p in store.wantToGo { add(p, Vote(kind: .mine, line: "On your hit list")) }
-        for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue {
+        for v in FriendVisit.stillLoved(store.friendVisits) {
             add(v.place, Vote(kind: .friend, who: v.friend.name, rating: v.rating, line: "\(v.friend.name): \(v.rating.short)"))
         }
         for k in Experience.allCases {
@@ -532,7 +532,7 @@ struct SurpriseReveal: View {
             }
             if stage == .nothing { nothing.transition(.opacity) }
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)

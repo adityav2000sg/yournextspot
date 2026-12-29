@@ -239,6 +239,7 @@ struct UsernamePage: View {
                         HStack { Text("Continue"); if checking { Spacer(); ProgressView() } }
                     }
                     .disabled(checking || !Username.valid(name) || answer == .taken || answer == .refused)
+                    .accessibilityIdentifier("pickUsername")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let problem { Text(problem).foregroundStyle(Ember.link) } else { UsernameLine(name: name, answer: answer) }

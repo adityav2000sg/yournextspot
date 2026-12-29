@@ -828,7 +828,7 @@ private struct RevealStep: View {
                     .accessibilityIdentifier("seeMap")
                     .accessibilityHidden(!rest)
                     .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 12)
-                    .overlay { Theme.ground.padding(.horizontal, -8).padding(.vertical, -32).opacity(rest ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true) }
+                    .overlay { Theme.ground.padding(.horizontal, -8).padding(.vertical, -32).opacity(rest ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true) }   // design-ok: a mask a little wider than the words
             }
             .overlayPreferenceValue(CardFrame.self) { anchor in
                 GeometryReader { all in

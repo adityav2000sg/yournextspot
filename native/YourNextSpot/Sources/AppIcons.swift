@@ -24,15 +24,15 @@ struct AppIconPicker: View {
         VStack(alignment: .leading, spacing: 16) {
         if lockedCount > 0 {
             HStack(spacing: 8) {
-                Text("\(lockedCount) more with Pro").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text("\(lockedCount) more with").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 ProPill()
             }
             .accessibilityElement(children: .combine)
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 14, alignment: .top)], spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 16, alignment: .top)], spacing: 16) {
             ForEach(Self.choices) { c in
                 Button { pick(c) } label: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         IconPreview(name: c.preview)
                             .frame(width: 64, height: 64)
                             .overlay {
@@ -77,7 +77,7 @@ private struct IconLook: View {
     @State private var bought = false
     var body: some View {
         VStack(spacing: 20) {
-            HStack { Spacer(); CloseButton { dismiss() } }
+            HStack { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }; Spacer() }
             IconPreview(name: choice.preview, corner: 32).frame(width: 136, height: 136).accessibilityHidden(true)
             HStack(spacing: 10) {
                 Text(choice.name).typo(.section).foregroundStyle(Ember.ink)

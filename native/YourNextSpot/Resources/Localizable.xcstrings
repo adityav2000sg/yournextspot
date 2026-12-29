@@ -121936,6 +121936,35 @@
           }
         }
       }
+    },
+    "This bill leaves out %@. You can change the split on the visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cuenta no incluye a %@. Puedes cambiar el reparto en la visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta não inclui %@. Você pode mudar a divisão na visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta não inclui %@. Podes mudar a divisão na visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rachunek nie obejmuje: %@. Podział możesz zmienić w wizycie."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

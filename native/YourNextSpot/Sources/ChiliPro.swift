@@ -410,6 +410,8 @@ struct ProAlertsLine: View {
     var body: some View {
         Text(verbatim: line).font(.caption2).lineLimit(1).allowsHitTesting(false).accessibilityIdentifier("pro.alerts")
             .task {
+                // Once Home is up: asked for during launch, iOS's question didn't show on a slow Mac.
+                try? await Task.sleep(for: .seconds(4))
                 _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
                 line = "reading"
                 while !Task.isCancelled {

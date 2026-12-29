@@ -47,6 +47,15 @@ struct LogVisitView: View {
     @State private var initialTag = ""
     /// The visit being edited had a split, ours or somebody else's.
     @State private var hadBill = false
+    /// Everyone the form has shown, by id and by name, and the bill it opened with: what's gone from it was taken off, and
+    /// a bill nobody touched isn't sent again over one a friend changed meanwhile.
+    @State private var shownIds: Set<String> = []
+    @State private var shownNames: Set<String> = []
+    @State private var openedBill: OutingBill?
+    /// On the visit, but not in its bill: it stays that way until you add them to the split.
+    @State private var notInBill: [BillSplitEditor.Person] = []
+    /// Who the shared copy of an earlier visit that day has on it.
+    @State private var sameDayPeople: [String] = []
     /// How a whole-table bill is split, and each person's % or amount as typed.
     @State private var splitMode: OutingBill.Mode = .even
     @State private var splitValues: [String: String] = [:]
@@ -124,14 +133,46 @@ struct LogVisitView: View {
         if months <= 1 { return String(localized: "Last month") }
         return visitDate.formatted(.dateTime.month(.wide).year())
     }
-    private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
+    private var people: Int { costIsTable ? max(tableSize, seated.count) : 1 }
 
     // MARK: The split
 
     private var myID: String { Session.shared.user?.id ?? (AppConfig.demo ? "me" : "") }
 
-    /// Everyone at the table, you first: tagged friends, the other names, then anyone not named.
+    /// Everyone splitting the bill, you first: tagged friends, the other names, then anyone not named.
     private var splitPeople: [BillSplitEditor.Person] {
+        var out = seated
+        let extra = max(0, people - out.count)
+        if extra > 0 { out += (1...extra).map { .init(id: "x:\($0)", label: extra == 1 ? String(localized: "Someone else") : String(localized: "Someone else \($0)")) } }
+        return out
+    }
+
+    /// The ones with a name in the split: everyone on the visit, but not who its bill leaves out. Editing who came made
+    /// a bill for two an even split between everybody, for everybody.
+    private var seated: [BillSplitEditor.Person] { onVisit.filter { !leftOutOfBill($0) } }
+
+    private func leftOutOfBill(_ p: BillSplitEditor.Person) -> Bool {
+        if notInBill.contains(where: { $0.id == p.id }) { return true }
+        guard p.id != "me", !notInBill.isEmpty else { return false }
+        // Known by name when the form opened and by who they are since, or the other way round.
+        let here = Set(onVisit.map(\.id))
+        return notInBill.contains { $0.id != "me" && !here.contains($0.id) && PastVisits.sameName($0.label, p.label) }
+    }
+
+    /// One more in the split: somebody on the visit the bill leaves out, or a row for a name.
+    private func addToSplit() {
+        guard let next = onVisit.first(where: leftOutOfBill) else { tableSize = people + 1; return }
+        let count = people
+        putInBill(next)
+        tableSize = count + 1
+    }
+
+    private func putInBill(_ p: BillSplitEditor.Person) {
+        let here = Set(onVisit.map(\.id))
+        notInBill.removeAll { $0.id == p.id || (!here.contains($0.id) && PastVisits.sameName($0.label, p.label)) }
+    }
+
+    private var onVisit: [BillSplitEditor.Person] {
         // Your friends, then anyone else on the shared visit (a friend's friend): both are people on Chili, by id.
         let mine = store.friends.filter { withIds.contains($0.id) }
         let tagged = mine + members.filter { m in withIds.contains(m.id) && !mine.contains { $0.id == m.id } }.map(\.friend)
@@ -139,8 +180,6 @@ struct LogVisitView: View {
         var out = [BillSplitEditor.Person(id: "me", label: String(localized: "You"))]
         out += tagged.map { .init(id: "u:" + $0.id, label: $0.name) }
         out += named.map { n in .init(id: "n:" + n, label: n, stranger: member(named: n) == nil && store.friend(named: n) == nil) }
-        let extra = max(0, people - out.count)
-        if extra > 0 { out += (1...extra).map { .init(id: "x:\($0)", label: extra == 1 ? String(localized: "Someone else") : String(localized: "Someone else \($0)")) } }
         return out
     }
 
@@ -258,11 +297,17 @@ struct LogVisitView: View {
         }
         let count = people
         let extras = splitPeople.filter { $0.id.hasPrefix("x:") }.count
-        with.append(shown)
         var key = "n:" + shown
-        if let friend, justMe != true {
-            if !withIds.contains(friend.id) { withIds.append(friend.id) }
-            key = "u:" + friend.id
+        if let p = onVisit.first(where: { $0.id != "me" && leftOutOfBill($0) && PastVisits.sameName($0.label, shown) }) {
+            // On the visit already, just not in its bill until now.
+            putInBill(p)
+            key = p.id
+        } else {
+            with.append(shown)
+            if let friend, justMe != true {
+                if !withIds.contains(friend.id) { withIds.append(friend.id) }
+                key = "u:" + friend.id
+            }
         }
         tableSize = max(tableSize, count)
         // Their share comes along, and the ones still without a name close up behind them.
@@ -341,11 +386,13 @@ struct LogVisitView: View {
     /// A bill saved with the visit, back into the form.
     private func loadSplit(_ b: OutingBill) {
         costIsTable = true
+        notInBill = []
         tableSize = max(2, b.parts.count)
         splitMode = b.mode
         var values: [String: String] = [:]
         var extra = 0
-        let table = Set(splitPeople.map(\.id))
+        let named = onVisit, table = Set(named.map(\.id))
+        var keys: Set<String> = []
         // Someone by id we can't put a name to yet takes one of the names nobody else in the bill has.
         var spare = with.filter { n in table.contains("n:" + n) && !b.parts.contains { $0.name == n } }
         for p in b.parts {
@@ -354,9 +401,13 @@ struct LogVisitView: View {
             else if let u = p.userId { key = (u == myID || u == "me") ? "me" : "u:" + u }
             else if let n = p.name, let f = store.friends.first(where: { withIds.contains($0.id) && PastVisits.sameName(n, $0.name) }) { key = "u:" + f.id }
             else if let n = p.name, with.contains(n) { key = "n:" + n }
+            else if p.name == "You", !b.parts.contains(where: { $0.userId == myID || $0.userId == "me" }) { key = "me" }
+            else if let n = p.name, let m = named.first(where: { $0.id != "me" && !keys.contains($0.id) && ($0.label.caseInsensitiveCompare(n) == .orderedSame || PastVisits.sameName(n, $0.label)) }) { key = m.id }
             else { extra += 1; key = "x:\(extra)" }
+            keys.insert(key)
             if let v = p.value { values[key] = String(format: "%.2f", v) }
         }
+        notInBill = named.filter { !keys.contains($0.id) }
         splitValues = OutingBill.tidy(values, mode: b.mode, digits: Currency.digits(b.currency, country: spot.country))
         splitTyped = b.mode == .even ? [] : splitPeople.map(\.id).filter { values[$0] != nil }
         splitWhole = b.mode == .amount ? b.total : nil
@@ -450,10 +501,10 @@ struct LogVisitView: View {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
                         HStack(spacing: 12) {
                             billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { costIsTable = false }
-                            billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
+                            billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, seated.count) }
                         }
                         if costIsTable {
-                            Stepper(value: $tableSize, in: max(2, with.count + 1)...20) {
+                            Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else { tableSize = $0 } }), in: min(20, max(2, seated.count))...20) {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
                             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -482,7 +533,7 @@ struct LogVisitView: View {
                                                 onEdit: editShare,
                                                 onDone: { tidySplit() },
                                                 onName: nameInSplit,
-                                                onAdd: { tableSize = people + 1 },
+                                                onAdd: addToSplit,
                                                 names: $splitNames,
                                                 onSeen: { sumSeen = $0 })
                                     .padding(.top, 4)
@@ -708,6 +759,7 @@ struct LogVisitView: View {
             // Whole names, as the short form saves them: two people called Ana stay two.
             with = o.people.map { m in store.friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
             withIds = o.people.map(\.id)
+            shownIds = Set(withIds); shownNames = Set(with)
             normalizeWho()
             if let b = o.bill { loadSplit(b) }
         } else {
@@ -727,6 +779,7 @@ struct LogVisitView: View {
         }
         firstInRow = Set(withIds)
         initialTag = tagFingerprint
+        openedBill = currentBill
     }
 
     /// Who came and the bill on a visit being edited. Shared, they're everyone's: what the others see is where the edit
@@ -736,10 +789,16 @@ struct LogVisitView: View {
         var bill = v.bill
         if let id = v.outingId, let o = OutingStore.shared.byId[id], !store.sharedPartWaiting(v.id) {
             bill = o.bill
+            // Taken off since, on another phone or by a friend: saving this one doesn't invite them again.
+            let gone = store.friends.filter { f in withIds.contains(f.id) && !o.people.contains { $0.id == f.id } }
+            withIds.removeAll { id in !o.people.contains { $0.id == id } }
+            with.removeAll { n in gone.contains { $0.name == n } }
+            shownNames.formUnion(with)
             with = with.map { n in o.people.first { $0.was != nil && $0.answers(to: n) }?.name ?? n }
             for m in o.people where !withIds.contains(m.id) { withIds.append(m.id); if !with.contains(where: { PastVisits.sameName($0, m.name) }) { with.append(m.name) } }
             for g in o.guestNames where !with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { with.append(g) }
         }
+        shownIds.formUnion(withIds); shownNames.formUnion(with)
         normalizeWho()
         hadBill = bill != nil
         if let bill { loadSplit(bill) }
@@ -750,10 +809,12 @@ struct LogVisitView: View {
         guard let v = editing, let id = v.outingId, !AppConfig.demo else { return }
         let had = OutingStore.shared.byId[id].map { "\($0.updatedAt ?? .distantPast)" }
         guard let o = await OutingStore.shared.get(id), had != "\(o.updatedAt ?? .distantPast)", !changed, !numberPad else { return }
-        costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even
+        costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even; notInBill = []
         with = v.with; withIds = v.withIds
+        shownIds = []; shownNames = []
         takeShared(v)
         initialTag = tagFingerprint
+        openedBill = currentBill
         await Task.yield()
         baseline = fingerprint
     }
@@ -789,8 +850,15 @@ struct LogVisitView: View {
                 Text(v.moment.isEmpty ? "What you've added here goes on your earlier visit. Its verdict stays."
                      : "What you've added here goes on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                let left = leftOut(v)
+                if !left.isEmpty {
+                    Text("This bill leaves out \(Outing.list(left)). You can change the split on the visit.")
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            // Who's on it may not be on this phone yet, right after signing in.
+            .task(id: v.id) { if let id = v.outingId, let o = await OutingStore.shared.get(id) { sameDayPeople = o.people.map(\.name) + o.guestNames } }
             PrimaryButton(title: saving ? String(localized: "Adding…") : String(localized: "Add to that visit")) { addToSameDay(v) }
                 .disabled(saving || splitProblem != nil)
             Button("Log separately") { separate = true; sameDay = nil; save() }
@@ -799,6 +867,14 @@ struct LogVisitView: View {
                 .disabled(saving || splitProblem != nil)
         }
         .transition(.opacity)
+    }
+
+    /// People already on that visit who aren't in the bill on this form: their share isn't made up for them, it's said.
+    private func leftOut(_ v: Visit) -> [String] {
+        guard currentBill != nil else { return [] }
+        var out: [String] = []
+        for n in store.companyNames(v) + sameDayPeople where !(with + out).contains(where: { PastVisits.sameName($0, n) }) { out.append(n) }
+        return out
     }
 
     /// Your part of an even split, in the currency's own decimals.
@@ -829,6 +905,8 @@ struct LogVisitView: View {
             a["cost"] = Money.precise(bill.currency, mine)
             a["costTable"] = Money.precise(bill.currency, bill.total)
         }
+        // A bill you're not in isn't what you spent: that stays as it was.
+        if costIsTable, notInBill.contains(where: { $0.id == "me" }) { a["cost"] = editing?.answers["cost"] }
         return a
     }
 
@@ -854,6 +932,8 @@ struct LogVisitView: View {
             clipsSaved = true
             defer { late.saved(v.id, store, change: store.newestChange) }
             let before = merged
+            // The bill on this phone may be older than the one everyone sees, so it isn't sent along with new people.
+            if bill == nil, merged.outingId != nil, !store.sharedPartWaiting(v.id) { merged.bill = nil }
             for n in names where !store.companyNames(merged).contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { merged.with.append(n) }
             if !merged.isJustMe { for id in ids where !merged.withIds.contains(id) { merged.withIds.append(id) } }
             // A whole-table bill already on that visit stays, unless this log has one of its own.
@@ -879,10 +959,10 @@ struct LogVisitView: View {
                 merged.answers["dishes"] = OrderItem.encode(items)
                 merged.answers["order"] = OrderItem.text(items)
             }
-            store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil) }
+            store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil, from: before) }
             // New people or a new bill go to the shared visit too.
             if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil || sentLink,
-               merged.withIds != before.withIds || merged.with != before.with || merged.bill != before.bill || sentLink { store.shareOuting(merged.id) }
+               merged.withIds != before.withIds || merged.with != before.with || bill != nil || sentLink { store.shareOuting(merged.id) }
             saving = false
             Haptics.verdictSaved()
             dismiss()
@@ -949,19 +1029,28 @@ struct LogVisitView: View {
         // A link made from this form may have shared the visit since it opened.
         let sharedAs = editing.flatMap { e in store.visits.first { $0.id == e.id }?.outingId } ?? editing?.outingId
         var visit = Visit(id: saveID, place: spot, visitDate: visitDate, moment: moment, rating: rating,
-                          rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
+                          rank: rank.map { $0 + 1 }, vibes: editing.flatMap { Set($0.vibes) == vibes ? $0.vibes : nil } ?? Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
                           videoFiles: clips, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        if !alone {
+            // Said by name, so nobody else goes: a phone that hasn't heard of somebody doesn't take them off.
+            let before = editing.flatMap { e in store.visits.first { $0.id == e.id } }
+            let off = shownIds.union(before?.takenOff ?? []).subtracting(tagged), names = shownNames.union(before?.namesOff ?? []).subtracting(with)
+            visit.takenOff = off.isEmpty ? nil : Array(off)
+            visit.namesOff = names.isEmpty ? nil : Array(names)
+            // Untouched here, it stays as everyone has it: this one may be older.
+            if visit.outingId != nil, bill == openedBill, !(before.map { store.sharedPartWaiting($0.id) } ?? false) { visit.bill = nil }
+        }
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
             // You changed the kind here: every visit and list with this place follows.
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
-            return store.log(visit, rankPosition: rank)
+            return store.log(visit, rankPosition: rank, from: editing)
         }
         late.saved(visit.id, store, change: store.newestChange)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
@@ -1092,6 +1181,9 @@ struct LogVisitView: View {
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
                 .padding(.leading, -5)   // design-ok: undoes the column being wider than its face
             }
+            // As wide as the page: a face showing in the margin took no taps there.
+            .contentMargins(.horizontal, Theme.margin, for: .scrollContent)
+            .padding(.horizontal, -Theme.margin)
             .scrollClipDisabled()   // the first face's ring reaches past the margin
             // Friends newly tagged hear about it, and can add their own rating.
             if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {
@@ -1113,7 +1205,7 @@ struct LogVisitView: View {
                     ForEach(strangers, id: \.self) { n in
                         GuestLinkMenu(visitID: invite.visitID, name: n, place: invite.place, onMade: invite.onMade) { _ in
                             Label("Invite \(FirstName.of(n, beside: with))", systemImage: "paperplane.fill")
-                                .scaledFont(15, .semibold).foregroundStyle(spot.experience.textColor)
+                                .scaledFont(15, .semibold).foregroundStyle(Ember.link)
                                 .frame(minHeight: 44).contentShape(Rectangle())
                         }
                     }

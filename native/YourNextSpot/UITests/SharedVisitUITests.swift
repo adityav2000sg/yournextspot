@@ -177,6 +177,33 @@ final class SharedVisitUITests: XCTestCase {
         shot("everyone's still there")
     }
 
+    /// A phone just signed in takes Cleo off a visit whose bill is only Ana's and Ben's: the bill stays theirs, and Undo
+    /// brings everyone back, with the guest Ben added.
+    func testEditingWhoCameLeavesTheBillAndUndoBringsEveryoneBack() {
+        let cleo = person("Cleo"); friends(ana, cleo)
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$40", "costTable": "S$80"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id, cleo.id], "guests": ["Mei"], "takenOff": [String](), "namesOff": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]] as [String: Any])
+        func on() -> Set<String> { Set((outings(ana).first?["people"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }) }
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons[cleo.name].firstMatch).tapWhenReady()
+        shot("Cleo off, the bill still for two")
+        app.buttons["Save changes"].tapWhenReady()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Saved with no way back")
+        until("Cleo off it") { !on().contains(cleo.id) }
+        XCTAssertEqual(savedShares(ana), [40, 40], "The bill changed for everyone")
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        until("Cleo back on it") { on().contains(cleo.id) }
+        sleep(4)
+        XCTAssertTrue(on().isSuperset(of: [ben.id, cleo.id]))
+        XCTAssertEqual(outings(ana).first?["guests"] as? [String], ["Mei"], "Undo took off somebody Ana never touched")
+        XCTAssertEqual(savedShares(ana), [40, 40])
+        XCTAssertEqual((visits(ana).first?["answers"] as? [String: Any])?["cost"] as? String, "S$40")
+        shot("everyone back")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {
@@ -333,9 +360,6 @@ final class SharedVisitUITests: XCTestCase {
             (visits(p).first { ($0["place"] as? [String: Any])?["name"] as? String == place }?["answers"] as? [String: Any])?["cost"] as? String
         }
         for (p, now, old) in [(ana!, "S$38", "S$50"), (ben!, "S$62", "S$38")] {
-            open(as: p)
-            closeInvite()
-            until("\(p.first)'s part") { spent(p, "Tanjong Beans") == now }
             open(as: p, "-visits")
             app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
             XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
@@ -345,6 +369,55 @@ final class SharedVisitUITests: XCTestCase {
         }
         XCTAssertEqual(spent(ana, "Duxton Cellar"), "S$20", "An amount she typed herself was changed")
         XCTAssertEqual(savedShares(ana).count, 2)
+    }
+
+    /// One account on two phones. This one was closed when the other saved a new rating, note and bill: opening it takes
+    /// those, and puts nothing of its own back.
+    func testAnOlderCopyPutsNothingBack() {
+        func bill(_ mine: Double) -> [String: Any] {
+            ["friendIds": [ben.id], "guests": [String](), "bill": ["currency": "S$", "total": 100, "mode": "percent",
+                "parts": [["userId": ana.id, "value": mine], ["userId": ben.id, "value": 100 - mine]] as [[String: Any]]] as [String: Any]]
+        }
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$50", "costTable": "S$100"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", bill(50))
+        openVisit(as: ana, "Tanjong Beans")
+        let first = app.launchArguments
+        app.terminate()
+        var saved = visits(ana).first { $0["clientKey"] as? String == key } ?? [:]
+        let kept = saved["answers"] as? [String: Any] ?? [:]
+        saved["verdict"] = 1; saved["note"] = "Cold and slow"; saved["withNames"] = [ben.name, "Zoe Zq"]
+        saved["answers"] = kept.merging(["cost": "S$30"]) { _, new in new }
+        api(ana, "PUT", "/visits/\(key)", saved)
+        api(ana, "PUT", "/outings/by-visit/\(key)", bill(30))
+        app = XCUIApplication()
+        app.launchArguments = first.filter { $0 != "-freshStart" }
+        app.launch()
+        sleep(10)   // whatever it was going to send has gone
+        let now = visits(ana).first { $0["clientKey"] as? String == key }
+        XCTAssertEqual(now?["verdict"] as? Int, 1, "The old rating came back")
+        XCTAssertEqual(now?["note"] as? String, "Cold and slow")
+        XCTAssertEqual(now?["withNames"] as? [String], [ben.name, "Zoe Zq"])
+        XCTAssertEqual(savedShares(ana).sorted(), [30, 70])
+        shot("the other phone's changes")
+    }
+
+    /// The same, with this phone open all along on the older copy: what's changed here goes up, and only that.
+    func testAnOpenOlderCopySendsOnlyWhatChanged() {
+        let key = log(ana, Self.cafe, verdict: 4, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        var saved = visits(ana).first { $0["clientKey"] as? String == key } ?? [:]
+        saved["verdict"] = 1; saved["note"] = "Cold and slow"
+        api(ana, "PUT", "/visits/\(key)", saved)
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons[ben.name].firstMatch).tapWhenReady()
+        app.buttons["Save changes"].tapWhenReady()
+        until("Ben off it") { (self.outings(self.ana).first?["people"] as? [[String: Any]])?.isEmpty ?? true }
+        let now = visits(ana).first { $0["clientKey"] as? String == key }
+        XCTAssertEqual(now?["withNames"] as? [String], [])
+        XCTAssertEqual(now?["verdict"] as? Int, 1, "The older rating went over the newer one")
+        XCTAssertEqual(now?["note"] as? String, "Cold and slow")
+        XCTAssertTrue(says("Cold and slow").firstMatch.waitForExistence(timeout: 8), "What the other phone saved isn't shown")
+        shot("only what changed")
     }
 
     /// Yen has no cents: a thousand between three is 333, 333 and 334.

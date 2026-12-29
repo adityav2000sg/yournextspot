@@ -160,12 +160,15 @@ const TURNS: GuideKind[] = ["restaurant", "coffee", "restaurant", "bar"];
  */
 export function guideFor(city: string, kind?: string): GuidePlace[] {
   const entries = (INDEX.get(cityKey(city)) ?? []).filter((e) => !kind || e.kind === kind);
-  const seen = new Map<string, GuidePlace>();
+  const seen = new Map<string, GuidePlace>(), spellings = new Set<string>();
   for (const e of entries) {
-    const k = e.sigs[0] || e.keys[0];
-    if (seen.has(k)) continue;
+    const k = e.sigs[0] || e.keys[0], also = e.sigs.map((s) => `${e.kind}|${s}`);
+    // Two lists can lead with different spellings of one place ("Starita", "Pizzeria Starita a Materdei").
+    if (seen.has(k) || also.some((s) => spellings.has(s))) continue;
     const v = matchGuide(e.name, e.kind, city);
-    if (v) seen.set(k, { name: e.name, kind: e.kind, ...v });
+    if (!v) continue;
+    seen.set(k, { name: e.name, kind: e.kind, ...v });
+    for (const s of also) spellings.add(s);
   }
   const best = [...seen.values()].sort((a, b) => b.weight - a.weight || a.lead - b.lead);
   const of = (k: GuideKind) => takeTurns(best.filter((p) => p.kind === k), (p) => p.everyday);

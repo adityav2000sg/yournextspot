@@ -31,6 +31,18 @@ test("each place comes once, with a vote and a link behind it", () => {
   }
 });
 
+test("a place two lists spell differently still comes once", () => {
+  const naples = guideFor("Naples").map((p) => p.name);
+  assert.equal(naples.filter((n) => /Starita/.test(n)).length, 1);
+  assert.equal(naples.filter((n) => /Mexico/.test(n)).length, 1);
+});
+
+test("the thin cities have places of their own, whatever Apple calls the town", () => {
+  for (const city of ["Naples", "Riyadh", "Doha", "Seoul", "Cairo", "Nairobi", "Lima", "Hanoi"]) assert.ok(guideFor(city).length >= 25, city);
+  assert.ok(matchGuide("NOK by Alara", "restaurant", "Eti-Osa"));
+  assert.ok(matchGuide("Liguria", "bar", "Providencia"));
+});
+
 test("more stars come before fewer, and a higher rank before a lower one", () => {
   const paris = guideFor("Paris", "restaurant").filter((p) => /MICHELIN star/.test(p.line) && p.weight === 3).map((p) => p.line.split(" ")[0]);
   assert.ok(paris.lastIndexOf("Three") < paris.indexOf("One"));

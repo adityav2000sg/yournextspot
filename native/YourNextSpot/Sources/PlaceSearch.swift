@@ -199,7 +199,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         var namedNearby = all.contains { named($0) && close($0) }
         // The same name across town isn't the one on your street: 鱼汤•板面 is 298 m away, another one is 10 km away.
         // (And a namesake 1 km off isn't the Kemuri 10 m away.)
-        let onYourStreets = zone != nil || here == nil || all.contains { named($0) && away($0) < 300 }
+        let onYourStreets = found != nil || here == nil || all.contains { named($0) && away($0) < 300 }
         // Not yet: show what there is, and look harder once the typing stops (Apple limits how often a phone can ask, and
         // Google's day is capped per person, so half a name shouldn't use either up).
         if !namedNearby || !onYourStreets {
@@ -414,7 +414,9 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     private func run(_ text: String, region: MKCoordinateRegion?, filter: MKPointOfInterestFilter = PlaceSearch.foodFilter) async -> [MKMapItem] {
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = text
+        // A bullet or bar between words throws Apple off: "鱼汤•板面" finds only a namesake across town, "鱼汤 板面" the one next door.
+        // And it finds "Pod Aniolami" from across town, not "Pod Aniołami".
+        request.naturalLanguageQuery = SpotNames.typed(text.replacingOccurrences(of: "[\u{2022}\u{00B7}\u{30FB}\u{FF5C}|]", with: " ", options: .regularExpression))
         if let region { request.region = region }
         request.resultTypes = .pointOfInterest
         request.pointOfInterestFilter = filter

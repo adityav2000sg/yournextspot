@@ -23,6 +23,11 @@ enum SpotNames {
         "شاي", "قهوة", "كافيه", "مقهى", "كوفي", "مطعم", "مخبز",
     ]
 
+    /// What to ask Apple with: the letters it doesn't match with their plain ones, swapped.
+    static func typed(_ s: String) -> String {
+        [("ł", "l"), ("Ł", "L"), ("ø", "o"), ("Ø", "O"), ("đ", "d"), ("Đ", "D")].reduce(s) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
     /// Small letters without accents, and the ones that aren't accents to a computer: "Aniołami" is "aniolami".
     static func plain(_ s: String) -> String {
         var t = s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -52,28 +57,51 @@ enum SpotNames {
             return [consonants(String(w.dropFirst(2))), c]
         }.filter { !$0.allSatisfy(\.isEmpty) }
         // Japanese characters read out the Japanese way ("若丸屋" is "wakamaruya"); the usual reading is the Chinese one.
-        if let read = japanese(name) {
-            let w = words(read).map(consonants).filter { !$0.isEmpty }
-            if asked.count < 3 ? w.contains(squeezed(asked)) : covers(Substring(squeezed(asked)), w.prefix(6).map { [$0] }) { return true }
+        // Thai has no spaces, so its words are found the same way, and its "ph" is a "p" ("พิกุล" is "Phikun" or "Pikul").
+        if let (read, thai) = aloud(name) {
+            func sound(_ s: String) -> String {
+                guard thai else { return consonants(s) }
+                var c = consonants(s.replacingOccurrences(of: "ph", with: "p"))
+                if c.count > 1, let end = c.last, "lr".contains(end) { c.removeLast(); c.append("n") }
+                return squeezed(c)
+            }
+            let asked = thai ? words(q).filter { !generic.contains($0) }.map(sound).joined() : asked
+            let w = words(read).map(sound).filter { !$0.isEmpty }
+            if asked.count < 3 ? w.contains(squeezed(asked)) : covers(Substring(squeezed(asked)), w.prefix(8).map { [$0] }) { return true }
         }
         // Only two sounds: a whole word of the name has to be exactly those.
         if asked.count < 3 { return parts.contains { $0.contains(squeezed(asked)) } }
         return covers(Substring(squeezed(asked)), parts.prefix(6).map { $0 })
     }
 
-    private static func japanese(_ s: String) -> String? {
+    /// Japanese and Thai names word by word in Latin letters. nil for any other script.
+    private static func aloud(_ s: String) -> (String, thai: Bool)? {
         #if canImport(Darwin)
-        guard s.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+        let thai = s.unicodeScalars.contains { (0x0E00...0x0E7F).contains($0.value) }
+        guard thai || s.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
         let text = s as CFString
-        let t = CFStringTokenizerCreate(nil, text, CFRangeMake(0, CFStringGetLength(text)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "ja_JP") as CFLocale)
+        let t = CFStringTokenizerCreate(nil, text, CFRangeMake(0, CFStringGetLength(text)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: thai ? "th_TH" : "ja_JP") as CFLocale)
         var out: [String] = []
         while !CFStringTokenizerAdvanceToNextToken(t).isEmpty {
             if let r = CFStringTokenizerCopyCurrentTokenAttribute(t, kCFStringTokenizerAttributeLatinTranscription) as? String { out.append(r) }
+            else if thai {   // the phone splits Thai into words but doesn't read them out
+                let r = CFStringTokenizerGetCurrentTokenRange(t)
+                let w = thaiWord((s as NSString).substring(with: NSRange(location: r.location, length: r.length)))
+                if !w.isEmpty { out.append(w) }
+            }
         }
-        return out.isEmpty ? nil : out.joined(separator: " ")
+        return out.isEmpty ? nil : (out.joined(separator: " "), thai)
         #else
         return nil
         #endif
+    }
+
+    /// One Thai word in Latin letters, the way signs write it: silenced letters, the vowel carrier and a leading silent h left out.
+    private static func thaiWord(_ w: String) -> String {
+        var t = w.replacingOccurrences(of: ".[\u{0E34}\u{0E38}]?\u{0E4C}", with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "\u{0E33}", with: "\u{0E32}\u{0E21}").replacingOccurrences(of: "\u{0E2D}", with: "")
+        t = t.replacingOccurrences(of: "\u{0E2B}(?=[\u{0E19}\u{0E21}\u{0E22}\u{0E23}\u{0E25}\u{0E27}\u{0E0D}\u{0E07}])", with: "", options: .regularExpression)
+        return plain(t.applyingTransform(.toLatin, reverse: false) ?? "").filter { ($0.isLetter || $0.isNumber) && $0 != "x" }
     }
 
     /// Whether whole words of the name, each used once, spell out what was typed.

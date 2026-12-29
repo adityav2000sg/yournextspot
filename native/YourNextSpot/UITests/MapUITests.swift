@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 
 /// Home with no city name on it, and the full map saying what it shows as you zoom.
 /// On a Chili server running on this Mac. Never the real server.
@@ -18,6 +19,8 @@ final class MapUITests: XCTestCase {
     func testTheNameFollowsTheZoom() {
         for (n, la, lo) in [("Al Safadi", 25.2170, 55.2800), ("Bait Maryam", 25.0740, 55.1440), ("Tom and Serg", 25.1440, 55.2300)] { log(me, n, "restaurant", "Lebanese", "Dubai", "AE", la, lo) }
         log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
+        // In Dubai, whatever this simulator was last told.
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 25.1440, longitude: 55.2300))
         launch("home")
         let map = app.buttons["Your map"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 40), "Home never opened"); sleep(4); shot("m1 home")
@@ -35,8 +38,8 @@ final class MapUITests: XCTestCase {
         // Two fingers tapped once is one step out. A pinch by the test slides the map instead.
         for i in 0..<12 where name.label != "World" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
         print("NAMES", seen.joined(separator: " > "))
-        // Apple knows no neighbourhood here, only "Sector": the city's name stays. Brooklyn is looked at below.
-        XCTAssertEqual(close, "Dubai"); XCTAssertFalse(seen.contains("Sector"), "\(seen)")
+        // Apple knows no neighbourhood here, only "Sector": one of the names people use, or between them the city's. Brooklyn is looked at below.
+        XCTAssertTrue(["Dubai", "Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "Al Satwa", "Jumeirah", "Umm Suqeim", "Al Barsha", "Dubai Marina", "Dubai Hills"].contains(close), "Up close it said \(close)"); XCTAssertFalse(seen.contains("Sector"), "\(seen)")
         for n in ["Dubai", "United Arab Emirates", "World"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
         XCTAssertFalse(seen.contains("")); XCTAssertFalse(seen.contains { $0.contains("\u{2026}") })
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(map.waitForExistence(timeout: 8)); sleep(1); shot("m5 home again")

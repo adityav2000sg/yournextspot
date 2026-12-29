@@ -151,6 +151,8 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove " + ben.name].exists, "Ben was taken off")
         shot("two Bens")
         app.buttons["Close"].firstMatch.tapWhenReady()
+        // While searching, the first one closes the search.
+        if !app.buttons["Remove Ben Zq"].waitForNonExistence(timeout: 3) { app.buttons["Close"].firstMatch.tapWhenReady() }
         app.buttons["Save changes"].tapWhenReady()
         until("both Bens") { Set(self.visits(self.ana).first { $0["clientKey"] as? String == key }?["withNames"] as? [String] ?? []) == [self.ben.name, "Ben Zq"] }
         until("the second Ben as a guest") { self.outings(self.ana).first?["guests"] as? [String] == ["Ben Zq"] }
@@ -361,6 +363,7 @@ final class SharedVisitUITests: XCTestCase {
         }
         for (p, now, old) in [(ana!, "S$38", "S$50"), (ben!, "S$62", "S$38")] {
             open(as: p, "-visits")
+            closeInvite()   // Ben's asked about the bar, on top of everything
             app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
             XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
             find(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You spent, " + now)).firstMatch)
@@ -459,6 +462,7 @@ final class SharedVisitUITests: XCTestCase {
         // late proves nothing, so it's copied again; one that came in time has to work.
         var inTime = false
         for (way, says) in [("By %", "Add what the table paid to split it by %."), ("By amount", "Add what the table paid to split it by amount."),
+                            ("By %", "Add what the table paid to split it by %."), ("By amount", "Add what the table paid to split it by amount."),
                             ("By %", "Add what the table paid to split it by %.")] where !inTime {
             reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
             XCTAssertFalse(message.exists)

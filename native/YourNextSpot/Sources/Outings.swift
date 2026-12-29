@@ -493,6 +493,9 @@ struct OutingInviteSheet: View {
     @State private var saidYes = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picked: Rating?
+    /// In the largest text the answers stay at the bottom, and the sheet is as tall as what's in it.
+    @State private var words: CGFloat = 0
+    @State private var answers: CGFloat = 0
     /// The shared visit whose full form is open. Held here, so the form always saves to the visit it was opened for.
     @State private var form: OutingRef?
 
@@ -503,7 +506,7 @@ struct OutingInviteSheet: View {
         NavigationStack {
             ScrollView {
                 if let o = current {
-                    content(o)
+                    content(o).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
@@ -520,6 +523,13 @@ struct OutingInviteSheet: View {
                 }
             }
             .background(Theme.ground)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if typeSize.isAccessibilitySize, let o = current, asking(o) {
+                    buttons(o).padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity).background(Theme.ground)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { answers = $0 }
+                }
+            }
             .navigationTitle("Added by a friend")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -538,7 +548,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
+        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
@@ -548,9 +558,17 @@ struct OutingInviteSheet: View {
         }
     }
 
+    /// Still "Were you there?".
+    private func asking(_ o: Outing) -> Bool { !(!o.invited && picked == nil) && !(saidYes || o.accepted) }
+
+    private var largeText: PresentationDetent {
+        guard let o = current, asking(o), words > 0, answers > 0 else { return .large }
+        return .height(words + answers + 64)   // the bar with Close above them
+    }
+
     @ViewBuilder private func content(_ o: Outing) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: 260) {
+            PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: typeSize.isAccessibilitySize ? 180 : 260) {
                 if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
             .clipShape(Corner.shape(Corner.hero))
@@ -573,6 +591,10 @@ struct OutingInviteSheet: View {
             Text(o.names.count > 1 ? String(localized: "\(o.inviterName) added you, with \(others(o)).") : String(localized: "\(o.inviterName) added you."))
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
+        if !typeSize.isAccessibilitySize { buttons(o) }
+    }
+
+    private func buttons(_ o: Outing) -> some View {
         HStack(spacing: 12) {
             Button("Wasn't me") {
                 Task { await outings.decline(o.id); dismiss() }

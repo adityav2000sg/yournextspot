@@ -642,17 +642,17 @@ struct ResultGroup<Content: View>: View {
 
 struct AddPlaceRow: View {
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Image(systemName: "mappin.and.ellipse").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                 .frame(width: 38, height: 38).quiet(Circle())
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Add a spot").font(Typo.headline).foregroundStyle(.primary)
                 Text("Put it on the map yourself.").font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14).padding(.vertical, 11)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }

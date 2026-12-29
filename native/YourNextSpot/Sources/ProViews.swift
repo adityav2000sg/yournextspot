@@ -329,7 +329,7 @@ struct ProWelcome: View {
         ScrollView {
             VStack(spacing: 0) {
                 CurrentIcon().padding(.top, 48)
-                Text("Make it yours.").typo(.large).foregroundStyle(Ember.ember)
+                Text("Make it yours.").typo(.large).foregroundStyle(Ember.ember).multilineTextAlignment(.center)
                     .padding(.top, 24).accessibilityAddTraits(.isHeader)
                 Text("Start with the icon on your Home Screen.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     .multilineTextAlignment(.center).padding(.top, 8)
@@ -388,7 +388,7 @@ struct FinishPicker: View {
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: size.isAccessibilitySize ? 2 : 3), spacing: 16) {
                         ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
                     }
                     if size.isAccessibilitySize { ownIsFree }
@@ -400,6 +400,7 @@ struct FinishPicker: View {
             .safeAreaInset(edge: .bottom) { action(key) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         }
         .sensoryFeedback(.selection, trigger: looking)
         .task { await types.load() }
@@ -414,7 +415,7 @@ struct FinishPicker: View {
                 FinishPlate(key: k, showsName: false, corner: 10, solid: solid(k))
                     .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
                 Text(CardWear.name(k)).font(.system(.footnote, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ember.ink : Ember.ink2)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
                 if k == own { Text("Yours").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker) }
                 else if locked(k) { Text(verbatim: "Pro").font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2) }
             }

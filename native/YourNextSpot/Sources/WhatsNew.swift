@@ -341,7 +341,7 @@ struct NewsOpening: View {
                 .opacity(Ease.out(t, 0.18, 0.8)).offset(y: 10 * (1 - Ease.out(t, 0.18, 0.8)))
         }
         .frame(maxWidth: 334 * max(1, s.k), alignment: .leading)
-        .frame(width: max(0, s.size.width - 56), alignment: s.wide ? .center : .leading)
+        .frame(width: max(0, s.size.width - 2 * Theme.margin), alignment: s.wide ? .center : .leading)
         .frame(height: s.wordsHeight, alignment: .top)
         .position(x: s.size.width / 2, y: s.wordsTop + s.wordsHeight / 2)
         .opacity(1 - gone)
@@ -611,7 +611,12 @@ struct NewsGuide {
     @MainActor static func yours(store: Store, name: String?) -> NewsGuide? {
         guard let first = name?.split(separator: " ").first.map(String.init), !first.isEmpty else { return nil }
         // Never one you kept to yourself, though nobody else sees this.
-        let visits = store.visits.filter { !$0.isJustMe && !$0.place.city.isEmpty }
+        let all = store.visits.filter { !$0.isJustMe && !$0.place.city.isEmpty }
+        // Only what you'd send a friend to, as in the real guide: somewhere you've gone off since doesn't count.
+        let good = Set(Dictionary(grouping: all, by: \.place.id).compactMap { id, vs in
+            (vs.max { $0.visitDate < $1.visitDate }?.rating.rawValue ?? 0) >= GuideDraft.lowest ? id : nil
+        })
+        let visits = all.filter { good.contains($0.place.id) && $0.rating.rawValue >= GuideDraft.lowest }
         let cities = Dictionary(grouping: visits, by: \.place.city)
         guard let best = cities.max(by: { Set($0.value.map(\.place.id)).count < Set($1.value.map(\.place.id)).count }) else { return nil }
         // Spots with your photo first, best verdict first.
@@ -652,11 +657,16 @@ private struct GuideScene: View {
             .offset(x: 18 * k, y: cover + 12 * k).opacity(text)
             ForEach(guide.rows.indices, id: \.self) { i in
                 let q = Ease.out(t, 0.65 + Double(i) * 0.05, 1.05 + Double(i) * 0.05)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(guide.rows[i].name).font(.system(size: 15 * k, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text(loc(guide.rows[i].kind.single)).font(.system(size: 13 * k)).foregroundStyle(Ember.ink2)
+                let name = Text(guide.rows[i].name).font(.system(size: 15 * k, weight: .semibold)).foregroundStyle(Ember.ink)
+                // A long name takes both lines, so none is ever cut short.
+                ViewThatFits(in: .horizontal) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        Text(loc(guide.rows[i].kind.single)).font(.system(size: 13 * k)).foregroundStyle(Ember.ink2)
+                    }
+                    .lineLimit(1)
+                    name.lineLimit(2).minimumScaleFactor(0.5)
                 }
-                .lineLimit(1)
                 .frame(width: 204 * k, height: 40 * k, alignment: .leading)
                 .offset(x: 78 * k, y: (242 + Double(i) * 47) * k).opacity(q * rows)
             }

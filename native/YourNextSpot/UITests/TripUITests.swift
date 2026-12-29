@@ -155,14 +155,21 @@ final class TripUITests: XCTestCase {
         id("trips.next").tap(); XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10))
     }
 
-    /// Made with no account, it's still there after signing in.
-    func testATripFromBeforeSigningInStays() {
+    /// With no account it asks for one on the trip's own page, never says the connection failed, and carries on once they're in.
+    func testATripWithNoAccountAsksThemToSignIn() {
         open("none", nil); signOut(); app.terminate()
-        app.launchArguments = arguments("none", as: nil); app.launch()
-        say("Milan next week"); app.buttons["Plan my trip"].tap(); milan(); shot("o5 made with no account"); app.terminate()
-        app.launchArguments = arguments("none", as: signIn("Vic " + String(UUID().uuidString.prefix(6)))); app.launch()
-        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30), "Signing in took the trip away"); sleep(4)
-        XCTAssertTrue(id("trips.next").exists, "It went once the account had loaded"); XCTAssertTrue(id("trips.next").label.contains("Milan")); shot("o6 signed in")
+        app.launchArguments = arguments("none", as: nil) + ["-localSignIn", "Vic " + String(UUID().uuidString.prefix(6))]; app.launch()
+        XCTAssertFalse(id("trips.next").waitForExistence(timeout: 6), "The last person's trip is there")
+        say("Milan next week"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Sign in first."].waitForExistence(timeout: 20), "It never asked"); sleep(1); shot("o5 no account")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No connection'")).firstMatch.exists)
+        app.buttons["Continue with Google"].firstMatch.tap()
+        // What they typed was kept: straight on to checking it.
+        let right = app.buttons["Build my trip"]; if right.waitForExistence(timeout: 25) { right.tap() }
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 120), "It didn't carry on"); shot("o6 carried on")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); XCTAssertTrue(id("trips.next").label.contains("Milan"))
+        app.terminate(); app.launch()
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30), "It went"); shot("o7 kept")
     }
 
     /// Boss's flow, start to finish: asked for in Ask, the suitcase falls into Trips, the map builds it, and it's there.

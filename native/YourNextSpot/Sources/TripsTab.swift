@@ -342,12 +342,14 @@ private struct TripGlobe: View {
     @State private var turned = 0.0
     @State private var since: Date?
 
+    /// With no spots the store answers "Anywhere", which is nowhere on a globe.
+    private var cities: [City] { store.cities.filter { !$0.id.isEmpty } }
     private var isTurning: Bool { isOn && phase == .active && !still && world != nil }
     private func angle(_ now: Date) -> Double { turned + (since.map { now.timeIntervalSince($0) * 5 } ?? 0) }
 
     var body: some View {
         // It starts over the city they eat in most.
-        let from = store.cities.first?.center.longitude ?? 40
+        let from = cities.first?.center.longitude ?? 40
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !isTurning)) { t in
             Canvas { g, size in draw(&g, size, from - angle(t.date)) }
         }
@@ -382,7 +384,7 @@ private struct TripGlobe: View {
         g.fill(land, with: .color(Ember.deckB))
         g.stroke(land, with: .color(Ember.char), lineWidth: 0.5)
         g.stroke(ball, with: .color(Ember.ember), lineWidth: 1.5)
-        for city in store.cities.prefix(30) {
+        for city in cities.prefix(30) {
             let q = eye.see(GlobeLand.point(lat: city.center.latitude, lng: city.center.longitude))
             guard q.z > 0.05 else { continue }
             // Smaller as it nears the edge, so it never pops in or out.

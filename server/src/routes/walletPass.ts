@@ -30,13 +30,6 @@ const assets = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 // logo is the store card's (iOS 26 and earlier); primaryLogo is the iOS 27 poster's own slot, top left, 30 pt tall.
 const IMAGES = ["icon", "logo", "primaryLogo"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
 
-/** The member number on the Passport card ("No. 4798"), worked out the same way the app does, so both agree. */
-export function memberNumber(userId: string): string {
-  let n = 7;
-  for (const ch of userId) n = (n * 31 + (ch.codePointAt(0) ?? 0)) % 10_000;
-  return `No. ${String(n).padStart(4, "0")}`;
-}
-
 let mark: Mask | null | undefined;
 function markMask(): Mask | null {
   if (mark !== undefined) return mark;
@@ -296,7 +289,7 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
     // iOS 27 and later: the poster. The art is the whole face, engraved around the C; the Chili logo sits in its
     // own slot (primaryLogo), so Wallet never crops it with the art. Primary fields (four at most): your type as
     // the big title (no label makes it one), your name right under it, then your go-to (or when you usually go
-    // out) and your cities. The footer (the poster shows one) is the member number and since when. Field keys are
+    // out) and your cities. The footer (the poster shows one) is since when; nobody has a number. Field keys are
     // unique across the pass, so nothing here repeats a back field's key.
     posterGeneric: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
@@ -306,7 +299,7 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
         ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : []),
         { key: "cities", label: cityCount === 1 ? "City" : "Cities", value: cityCount },
       ],
-      footerFields: [{ key: "number", value: `${memberNumber(user.id)} · Since ${since}` }],
+      footerFields: [{ key: "number", value: `Since ${since}` }],
       additionalInfoFields: goTo && a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : [],
       backFields: back,
     },

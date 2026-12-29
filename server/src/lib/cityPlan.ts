@@ -54,10 +54,11 @@ export function buildPlan(inputs: PlanInput[], never: Iterable<string> = [], sta
   }
   const left = { ...PLAN_LIMIT };
   let tables = stars;
-  const best = [...spots.values()].sort((a, b) => b.score - a.score); // a tie keeps the order they came in
+  const people = (s: PlanSpot) => s.votes.some((v) => v.kind === "friend" || v.kind === "chili") || Boolean(s.dish);
+  // On a tie, people come before lists, by name; lists keep their own order, so the higher rank stays first.
+  const best = [...spots.values()].sort((a, b) => b.score - a.score || Number(people(b)) - Number(people(a)) || (people(a) ? a.name.localeCompare(b.name) : 0));
   const spare = new Set(best.filter((s) => isStarred(s) && tables-- <= 0));
   // People first. Then awards and everyday places take turns, so a trip is where locals go as well as what critics rate.
-  const people = (s: PlanSpot) => s.votes.some((v) => v.kind === "friend" || v.kind === "chili") || Boolean(s.dish);
   const main = best.filter((s) => !spare.has(s));
   const lists = main.filter((s) => !people(s) && s.votes.some((v) => v.kind === "guide")), crowd = main.filter((s) => !people(s) && !lists.includes(s));
   const mixed = mix ? [...main.filter(people), ...takeTurns(lists, (s) => s.everyday), ...crowd] : main;

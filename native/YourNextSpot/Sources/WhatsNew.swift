@@ -729,6 +729,8 @@ private struct NewsList: View {
             EmberButton(title: String(localized: "Open Chili"), height: 54) { open(nil) }
                 .padding(.horizontal, 24).padding(.bottom, 12).frame(maxWidth: 560)
                 .opacity(q).offset(y: 16 * (1 - q))
+                // Hiding the list behind the film doesn't reach in here, so VoiceOver would find it before it's on screen.
+                .accessibilityHidden(q < 1)
         }
         .safeAreaPadding(insets)
     }

@@ -242,7 +242,7 @@ private struct EditionsSection: View {
                     EmberButton(title: busy ? "One moment…" : "Find them") { find() }
                         .disabled(busy || who.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(given.people) { p in
                     EmberRowLabel(icon: "sparkles", title: p.name, subtitle: p.detail) {

@@ -5,7 +5,7 @@ import { createPrivateKey, sign, X509Certificate } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isPro, proTransaction, readAppleJws } from "../server/src/lib/appStore.ts";
+import { FOR_GOOD, isPro, proTransaction, readAppleJws } from "../server/src/lib/appStore.ts";
 import { finishFor } from "../server/src/lib/cardColours.ts";
 
 // A stand-in for Apple's chain: root, intermediate and signing certificate, with Apple's two marker extensions.
@@ -62,6 +62,15 @@ test("only Chili Pro counts, and TestFlight purchases are marked", () => {
   assert.equal(proTransaction({ ...tx, bundleId: "com.other" }, bundle), null);
   assert.equal(proTransaction({ ...tx, productId: "com.other.thing" }, bundle), null);
   assert.equal(proTransaction({ ...tx, expiresDate: undefined }, bundle), null);
+});
+
+test("bought for good never runs out, unless it's refunded", () => {
+  const once = { ...tx, productId: `${bundle}.pro.lifetime`, expiresDate: undefined, offerDiscountType: undefined };
+  const t = proTransaction(once, bundle);
+  assert.deepEqual(t?.expiresAt, FOR_GOOD);
+  assert.equal(isPro({ proUntil: t?.expiresAt }), true);
+  assert.equal(t?.trial, false);
+  assert.deepEqual(proTransaction({ ...once, revocationDate: 1_799_000_000_000 }, bundle)?.revokedAt, new Date(1_799_000_000_000));
 });
 
 test("a picked finish is worn only while Pro runs", () => {

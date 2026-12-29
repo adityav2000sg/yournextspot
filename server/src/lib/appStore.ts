@@ -11,7 +11,10 @@ const APPLE_ROOT = "63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:
 const LEAF_OID = Buffer.from("060a2a864886f76364060b01", "hex");
 const WWDR_OID = Buffer.from("060a2a864886f76364060201", "hex");
 
-export const PRO_PRODUCTS = ["com.adityavaidya.chili.pro.yearly", "com.adityavaidya.chili.pro.monthly"];
+/** Bought once, kept for good. Apple gives it no end date, so it gets one nobody will reach. */
+export const PRO_LIFETIME = "com.adityavaidya.chili.pro.lifetime";
+export const FOR_GOOD = new Date("2999-01-01T00:00:00Z");
+export const PRO_PRODUCTS = ["com.adityavaidya.chili.pro.yearly", "com.adityavaidya.chili.pro.monthly", PRO_LIFETIME];
 
 export async function readAppleJws(jws: string, root = APPLE_ROOT): Promise<Record<string, unknown>> {
   const header = JSON.parse(Buffer.from(jws.split(".")[0] ?? "", "base64url").toString("utf8")) as { alg?: string; x5c?: unknown };
@@ -35,7 +38,7 @@ export type ProTransaction = {
 /** A Chili Pro transaction out of a verified payload, or null when it's for something else. */
 export function proTransaction(p: Record<string, unknown>, bundleId: string): ProTransaction | null {
   const time = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? new Date(v) : null);
-  const expiresAt = time(p.expiresDate), signedAt = time(p.signedDate);
+  const expiresAt = p.productId === PRO_LIFETIME ? FOR_GOOD : time(p.expiresDate), signedAt = time(p.signedDate);
   if (p.bundleId !== bundleId || typeof p.productId !== "string" || !PRO_PRODUCTS.includes(p.productId)) return null;
   if (typeof p.originalTransactionId !== "string" || !expiresAt || !signedAt) return null;
   return {

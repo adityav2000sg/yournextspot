@@ -884,6 +884,7 @@ struct ExploreView: View {
                     PlacePage(place: p).appDestinations()
                         .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton(label: String(localized: "Back to Explore"), action: done) } }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .sheet(isPresented: $filtering) {
@@ -897,6 +898,7 @@ struct ExploreView: View {
             .environmentObject(store)
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
     }
 
     /// Fades out, then goes.

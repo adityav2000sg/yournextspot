@@ -864,6 +864,8 @@ extension View {
                 case .crew(let id): CrewView(crewId: id)
                 }
             }
+            // Again here, for a page pushed inside a screen that opened over the app.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
     }
 }

@@ -259,12 +259,14 @@ struct VerdictsView: View {
             return (m, Double(inM.map(\.rating.rawValue).reduce(0, +)) / Double(inM.count))
         }
         if points.count >= 2 {
+            // Months counted from the first: a name sits right under its dot, the last one too.
+            let at = { (m: Date) in Double(Calendar.current.dateComponents([.month], from: points[0].0, to: m).month ?? 0) }
             VStack(alignment: .leading, spacing: 12) {
                 Text("Your average, month by month").kicker()
                 Chart(points, id: \.0) { p in
-                    LineMark(x: .value("Month", p.0, unit: .month), y: .value("Average", p.1))
+                    LineMark(x: .value("Month", at(p.0)), y: .value("Average", p.1))
                         .foregroundStyle(lead).interpolationMethod(.monotone)
-                    PointMark(x: .value("Month", p.0, unit: .month), y: .value("Average", p.1)).foregroundStyle(lead)
+                    PointMark(x: .value("Month", at(p.0)), y: .value("Average", p.1)).foregroundStyle(lead)
                 }
                 .chartYScale(domain: 1...5)
                 .chartYAxis {
@@ -273,7 +275,12 @@ struct VerdictsView: View {
                     }
                 }
                 // Every month with a point has its name under it: its first letter once there are too many to fit.
-                .chartXAxis { AxisMarks(values: points.map(\.0)) { _ in AxisValueLabel(format: .dateTime.month(points.count > 6 ? .narrow : .abbreviated), centered: true) } }
+                .chartXScale(domain: -0.4...(at(points[points.count - 1].0) + 0.4))
+                .chartXAxis {
+                    AxisMarks(values: points.map { at($0.0) }) { v in
+                        AxisValueLabel(anchor: .top) { if points.indices.contains(v.index) { Text(points[v.index].0, format: .dateTime.month(points.count > 6 ? .narrow : .abbreviated)) } }
+                    }
+                }
                 .frame(height: 160)
                 if let first = points.first, let last = points.last {
                     let delta = last.1 - first.1

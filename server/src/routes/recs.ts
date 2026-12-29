@@ -3,6 +3,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
+import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } from "../lib/buzz.js";
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
@@ -439,7 +440,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
     if (friends.size) {
       const hits = await prisma.visitEntry.findMany({
-        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 }, justMe: false },
+        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 }, justMe: false, NOT: sealedFor(userId) },
         select: { userId: true, applePlaceId: true },
       });
       for (const h of hits) {
@@ -703,7 +704,7 @@ recsRouter.get("/trip/cities", requireAuth, async (req, res) => {
   if (!country.success) return res.status(400).json({ error: "Which country?" });
   const friends = await sharingFriends(me(req).userId);
   const loved = await prisma.visitEntry.findMany({
-    where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, country: { equals: country.data, mode: "insensitive" } },
+    where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, NOT: sealedFor(me(req).userId), country: { equals: country.data, mode: "insensitive" } },
     select: { city: true, lat: true, lng: true, applePlaceId: true, customName: true }, distinct: ["applePlaceId", "customName"], take: 2000,
   });
   res.set("Cache-Control", "private, no-store").json({ cities: tripCities(country.data, loved) });
@@ -754,7 +755,7 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
     // A friend who loved a place here and had that dish. Only friends who share their visits, never a "just me" one.
     const friends = await sharingFriends(userId);
     const plates = friends.size ? await prisma.visitEntry.findMany({
-      where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, ...inCity },
+      where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, NOT: sealedFor(userId), ...inCity },
       select: { ...visitSelect, answers: true, favoriteItem: true }, orderBy: { visitDate: "desc" }, take: 1000,
     }) : [];
     for (const v of plates) {

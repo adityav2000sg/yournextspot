@@ -35,6 +35,16 @@ const short = (place: string, l: Lang) => {
   return p.length > 40 ? `${p.slice(0, 39)}…` : p || aSpot[l];
 };
 
+/** The five verdicts, as the app has them in each language. */
+const VERDICTS: Record<Lang, string[]> = {
+  en: ["Never again", "Meh", "Solid", "Would go back", "Obsessed"],
+  es: ["Nunca más", "Meh", "Bien", "Volvería", "Obsesión"],
+  "pt-BR": ["Nunca mais", "Meh", "Bom", "Voltaria", "Obsessão"],
+  "pt-PT": ["Nunca mais", "Meh", "Bom", "Voltava lá", "Obsessão"],
+  pl: ["Nigdy więcej", "Meh", "Solidnie", "Wrócę tu", "Obsesja"],
+};
+const verdictWord = (v: number, l: Lang) => VERDICTS[l][Math.min(5, Math.max(1, v)) - 1];
+
 type T = Record<Lang, Alert>;
 const pick = (t: T, l: Lang) => t[l] ?? t.en;
 
@@ -110,6 +120,28 @@ export const pushText = {
       "pt-BR": { title: `${who} estava em ${p} com você`, body: "Você também registrou. Um toque liga as visitas." },
       "pt-PT": { title: `${who} esteve em ${p} contigo`, body: "Também registaste. Um toque liga as visitas." },
       pl: { title: `${who} był(a) z tobą w ${p}`, body: "Ty też to zapisałeś. Jedno dotknięcie połączy wizyty." },
+    }, l);
+  },
+  /** Someone rated on the web page. Only sent to whoever sent the link, and only once they've rated it themselves. */
+  guestRated: (who: string, place: string, verdict: number, l: Lang) => {
+    const p = short(place, l), said = verdictWord(verdict, l);
+    return pick({
+      en: { title: `${who} rated ${p}`, body: `Their verdict: ${said}.` },
+      es: { title: `${who} ha puntuado ${p}`, body: `Su veredicto: ${said}.` },
+      "pt-BR": { title: `${who} avaliou ${p}`, body: `O veredito: ${said}.` },
+      "pt-PT": { title: `${who} avaliou ${p}`, body: `O veredicto: ${said}.` },
+      pl: { title: `${who} ocenił(a) ${p}`, body: `Werdykt: ${said}.` },
+    }, l);
+  },
+  /** A friend loved somewhere they first saw on yours. */
+  because: (who: string, place: string, l: Lang) => {
+    const p = short(place, l);
+    return pick({
+      en: { title: `${who} loved ${p}, thanks to you`, body: "They saw it on yours first. Good taste travels." },
+      es: { title: `A ${who} le ha encantado ${p} gracias a ti`, body: "Lo vio primero en tu perfil. El buen gusto se contagia." },
+      "pt-BR": { title: `${who} amou ${p} graças a você`, body: "Viu primeiro no seu perfil. Bom gosto pega." },
+      "pt-PT": { title: `${who} adorou ${p} graças a ti`, body: "Viu primeiro no teu perfil. O bom gosto pega-se." },
+      pl: { title: `${who} uwielbia ${p} dzięki tobie`, body: "Najpierw było u ciebie. Dobry gust się udziela." },
     }, l);
   },
   chili: (who: string, place: string, l: Lang) => pick({

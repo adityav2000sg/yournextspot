@@ -3,6 +3,7 @@ import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
+import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { befriend, blockedIds } from "../lib/social.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
@@ -124,7 +125,7 @@ crewsRouter.get("/crews/:id", requireAuth, async (req, res) => {
   const visible = members.filter((m) => m.userId === userId || (friends.has(m.userId) && m.user.shareVisits)).map((m) => m.userId);
   const visits = await prisma.visitEntry.findMany({
     // Others never see "just me" visits; your own count for you.
-    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false }] },
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false, NOT: sealedFor(userId) }] },
     orderBy: { visitDate: "desc" },
     take: 1500,
   });

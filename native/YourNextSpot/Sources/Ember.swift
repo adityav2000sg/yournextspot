@@ -437,9 +437,11 @@ struct Chip: View {
             .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
             .background {
                 if selected {
-                    Capsule().fill(Ember.selectedFill).shadow(color: Ember.shadow.opacity(0.22), radius: 6, y: 3)
+                    Capsule().fill(Ember.selectedFill)
+                } else if overImagery {
+                    GlassFill(shape: Capsule(), shadow: false)
                 } else {
-                    GlassFill(shape: Capsule(), dark: !overImagery, shadow: false)
+                    Capsule().fill(Ember.wash)
                 }
             }
             .contentShape(Capsule())

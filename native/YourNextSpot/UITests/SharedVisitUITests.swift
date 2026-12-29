@@ -47,10 +47,11 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["Rate"].tapWhenReady()
         app.buttons["Obsessed"].tapWhenReady()
         until("Ben's visit saved") { self.visits(self.ben).count == 1 }
+        // Saved first, joined to Ana's a moment later.
+        until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
         let mine = visits(ben)[0]
         XCTAssertEqual(mine["verdict"] as? Int, 5)
         XCTAssertEqual(mine["withNames"] as? [String], [ana.name])
-        XCTAssertNotNil(mine["outingId"] as? String)
         XCTAssertEqual(outings(ben).count, 1); XCTAssertEqual(invites(ben).count, 0)
         XCTAssertFalse(app.buttons["I was there"].exists)
 
@@ -725,18 +726,23 @@ final class SharedVisitUITests: XCTestCase {
         }
     }
 
-    /// Scrolls until it's in reach, above the bar at the bottom.
-    @discardableResult private func find(_ e: XCUIElement) -> XCUIElement {
-        for i in 0..<14 {
+    /// Scrolls until it's in reach, above the bar at the bottom: down the page, then back up in case it was above.
+    @discardableResult private func find(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        for i in 0..<28 {
             if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < app.frame.height * 0.82 {
                 sleep(1)
-                // Scrolled too far, its middle is under the title bar, which would take the tap.
-                if e.frame.midY < 130 { app.swipeDown(velocity: .slow); sleep(1) }
+                // Scrolled too far, its middle is under the title bar, which would take the tap. A short drag, not a swipe:
+                // a swipe can send it off the bottom.
+                if e.frame.midY < 130 {
+                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4))
+                    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: .slow, thenHoldForDuration: 0.2)
+                    sleep(1)
+                }
                 return e
             }
-            app.swipeUp(velocity: .slow)
+            if i < 14 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
         }
-        XCTAssertTrue(e.exists, "\(e) isn't on the page")
+        XCTAssertTrue(e.exists, "\(e.debugDescription.split(separator: "\n").last ?? "") isn't on the page", file: file, line: line)
         return e
     }
 

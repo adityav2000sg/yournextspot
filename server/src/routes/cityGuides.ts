@@ -142,7 +142,7 @@ const openGuide = async (ref: Parameters<typeof findGuide>[0], res: Response) =>
   if (!g) return res.status(404).json({ error: "That guide isn't shared any more." });
   const places = visible(g.places as GuidePlace[], isPro(g.user));
   const photos = await photoUrls(g.user.id, places);
-  res.set("Cache-Control", "private, max-age=60").json({
+  res.set("Cache-Control", "private, no-store").json({
     token: g.token, city: g.city, country: g.country, intro: g.intro, owner: { id: g.user.id, name: g.user.displayName ?? "Friend", username: g.user.username },
     places: places.map(({ photoId, ...p }) => ({ ...p, photo: photoId ? photos.get(photoId) ?? null : null })),
   });

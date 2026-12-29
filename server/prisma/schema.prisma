@@ -120,6 +120,7 @@ model User {
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]
+  inviteOfferCode        InviteOfferCode?
   // Activity: items newer than this are "unseen".
   activitySeenAt         DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
@@ -157,6 +158,10 @@ model User {
   pushTokens             PushToken[]
   recsShown              RecShown[]
   outings                OutingMember[]
+  takesOpened            TakeSeen[]      @relation("TakeViewer")
+  takesSeen              TakeSeen[]      @relation("TakeOwner")
+  ledOthers              LedTo[]         @relation("LedOwner")
+  ledByOthers            LedTo[]         @relation("LedFriend")
 
   @@index([emailHash])
 }
@@ -288,6 +293,7 @@ model VisitEntry {
   reports        ContentReport[]
   chilis         VisitChili[]
   comments       VisitComment[]
+  ledFrom        LedTo[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -603,6 +609,40 @@ model RecShown {
   @@index([userId, shownAt])
 }
 
+/// The first time someone opened a friend's take on a spot (lib/ledTo.ts). Kept 180 days, deleted with either account.
+model TakeSeen {
+  viewer   User     @relation("TakeViewer", fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerId String
+  owner    User     @relation("TakeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId  String
+  // spotKey: one brand per city.
+  spot     String
+  at       DateTime @default(now())
+
+  @@id([viewerId, ownerId, spot])
+  @@index([ownerId])
+  @@index([at])
+}
+
+/// "Because of you": friendId opened ownerId's take on a spot, went for the first time and loved it.
+model LedTo {
+  owner     User       @relation("LedOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   String
+  friend    User       @relation("LedFriend", fields: [friendId], references: [id], onDelete: Cascade)
+  friendId  String
+  spot      String
+  visit     VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId   String
+  createdAt DateTime   @default(now())
+  // When the owner was told. Until then it isn't shown or counted.
+  toldAt    DateTime?
+
+  @@id([ownerId, friendId, spot])
+  @@index([friendId])
+  @@index([visitId])
+  @@index([toldAt, createdAt])
+}
+
 enum OutingStatus {
   invited
   joined
@@ -651,6 +691,9 @@ model OutingGuest {
   invitedById String
   claimedById String?
   claimedAt   DateTime?
+  // What they thought (1 never again ... 5 obsessed), tapped on the web page without the app. Theirs once they join.
+  verdict     Int?
+  ratedAt     DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([outingId, name])
@@ -824,6 +867,19 @@ model ProSubscription {
   sandbox    Boolean
 
   @@index([userId])
+}
+
+/// One App Store code each for 25% off Chili Pro's first year, for bringing friends (lib/inviteOffer.ts). Loaded by hand from
+/// App Store Connect: how many are loaded is how many people can earn it, and the first load is when friends start counting.
+model InviteOfferCode {
+  code      String    @id
+  createdAt DateTime  @default(now())
+  // Apple stops taking it then.
+  expiresAt DateTime
+  // Set once and never cleared, so a deleted account's code isn't handed out again.
+  takenAt   DateTime?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String?   @unique
 }
 
 /// A member's link into a crew, for a group chat: anyone who opens it joins the crew and becomes the sender's friend.

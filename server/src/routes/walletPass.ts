@@ -13,6 +13,7 @@ import { canLetter, letteredPoster } from "../lib/cardFace.js";
 import { colourFor, finishFor, isLight, rgb, type CardColour, type RGB } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
 import { foundingGrant } from "../lib/foundingCreators.js";
+import { latestFirst, latestPerSpot, saidSelect } from "../lib/friendStats.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -237,13 +238,15 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
   if (!user) return res.status(401).json({ error: "Account not found." });
   const visits = await prisma.visitEntry.findMany({
     where: { userId: user.id },
-    select: { googlePlaceId: true, applePlaceId: true, spotId: true, clientKey: true, city: true, verdict: true, visitDate: true, customName: true, spot: { select: { name: true } } },
-    orderBy: { visitDate: "desc" },
+    select: { ...saidSelect, googlePlaceId: true, applePlaceId: true, spotId: true, clientKey: true, city: true, customArea: true, verdict: true, customName: true, spot: { select: { name: true } } },
+    orderBy: latestFirst,
   });
   const key = (v: (typeof visits)[number]) => v.googlePlaceId ?? v.applePlaceId ?? v.spotId ?? v.clientKey ?? "";
   const best: { name: string; verdict: number }[] = [];
   const seen = new Set<string>();
-  for (const v of [...visits].sort((a, b) => (b.verdict ?? 0) - (a.verdict ?? 0))) {
+  // The latest verdict on each spot, the way the app ranks them.
+  const now = latestPerSpot(visits.filter((v) => v.verdict !== null).map((v) => ({ ...v, customName: v.customName ?? v.spot?.name ?? null })));
+  for (const v of now.sort((a, b) => (b.verdict ?? 0) - (a.verdict ?? 0))) {
     const name = v.customName ?? v.spot?.name;
     if (!name || seen.has(key(v)) || seen.has(brandKey(name)) || (v.verdict ?? 0) < 4) continue;
     seen.add(key(v)); seen.add(brandKey(name));

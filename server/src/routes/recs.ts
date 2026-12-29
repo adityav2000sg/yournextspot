@@ -3,6 +3,8 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
+import { latestFirst, latestPer, latestPerSpot, newestFirst, saidSelect, stillLoved } from "../lib/friendStats.js";
+import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } from "../lib/buzz.js";
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
@@ -322,14 +324,15 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
 
   // Everything this person has logged, strongest opinions first: their whole log shapes the profile, not a top eight.
   const mine = await prisma.visitEntry.findMany({
-    where: { userId }, orderBy: { visitDate: "desc" }, take: 500,
-    select: { applePlaceId: true, customName: true, customCategory: true, customCuisine: true, customArea: true, verdict: true, lat: true, lng: true },
+    where: { userId }, orderBy: latestFirst, take: 500,
+    select: { ...saidSelect, applePlaceId: true, customName: true, customCuisine: true, customArea: true, verdict: true, lat: true, lng: true },
   });
   const loggedCands = new Map<string, { c: Cand; verdict: number | null }>();
-  for (const v of mine) {
+  for (const v of newestFirst(mine)) {
     if (!v.applePlaceId || !v.customName) continue;
+    // Latest first: what you said last is what you think. An older verdict only fills in for a visit without one.
     const prev = loggedCands.get(v.applePlaceId);
-    if (prev && Math.abs((prev.verdict ?? 3) - 3) >= Math.abs((v.verdict ?? 3) - 3)) continue;
+    if (prev && (prev.verdict !== null || v.verdict === null)) continue;
     loggedCands.set(v.applePlaceId, {
       verdict: v.verdict,
       c: { key: v.applePlaceId, name: v.customName, lat: v.lat ?? 0, lng: v.lng ?? 0, kind: v.customCategory ?? "", cuisine: v.customCuisine ?? "", area: v.customArea ?? "", website: false },
@@ -439,10 +442,10 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
     if (friends.size) {
       const hits = await prisma.visitEntry.findMany({
-        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 }, justMe: false },
-        select: { userId: true, applePlaceId: true },
+        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId) },
+        select: { ...saidSelect, userId: true, applePlaceId: true, customName: true, city: true, customArea: true, verdict: true }, orderBy: latestFirst,
       });
-      for (const h of hits) {
+      for (const h of stillLoved(hits)) {
         if (!h.applePlaceId) continue;
         const names = friendVotes.get(h.applePlaceId) ?? [];
         const n = friends.get(h.userId)!;
@@ -465,11 +468,12 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   // Places you've been can come back (your favourites are fair game), but never anywhere you rated badly, and
   // "Not for me" covers every outlet of a place.
   const beenBrands = new Set(mine.map((v) => brandKey(v.customName ?? "")).filter(Boolean));
+  const mineNow = latestPer(mine.filter((v) => v.verdict !== null && v.customName), (v) => brandKey(v.customName ?? ""));
   const noBrands = new Set([
-    ...mine.filter((v) => (v.verdict ?? 3) <= 2).map((v) => brandKey(v.customName ?? "")),
+    ...mineNow.filter((v) => (v.verdict ?? 3) <= 2).map((v) => brandKey(v.customName ?? "")),
     ...b.disliked.map((c) => brandKey(c.name)), ...b.rejectedNames.map(brandKey),
   ].filter(Boolean));
-  const lovedBrands = new Set([...mine.filter((v) => (v.verdict ?? 0) >= 4).map((v) => brandKey(v.customName ?? "")), ...b.loved.map((c) => brandKey(c.name))].filter(Boolean));
+  const lovedBrands = new Set([...mineNow.filter((v) => (v.verdict ?? 0) >= 4).map((v) => brandKey(v.customName ?? "")), ...b.loved.map((c) => brandKey(c.name))].filter(Boolean));
   const byHour = b.hour !== undefined && !["coffee", "bar", "restaurant"].includes(b.want);
 
   // Talked about in this city's food press lately.
@@ -703,11 +707,13 @@ recsRouter.get("/trip/cities", requireAuth, async (req, res) => {
   const country = z.string().trim().regex(/^[A-Za-z]{2}$/).safeParse(req.query.country);
   if (!country.success) return res.status(400).json({ error: "Which country?" });
   const friends = await sharingFriends(me(req).userId);
-  const loved = await prisma.visitEntry.findMany({
-    where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, country: { equals: country.data, mode: "insensitive" } },
-    select: { city: true, lat: true, lng: true, applePlaceId: true, customName: true }, distinct: ["applePlaceId", "customName"], take: 2000,
-  });
-  res.set("Cache-Control", "private, no-store").json({ cities: tripCities(country.data, loved) });
+  const loved = stillLoved(await prisma.visitEntry.findMany({
+    where: { userId: { in: [...friends.keys()] }, verdict: { not: null }, justMe: false, NOT: sealedFor(me(req).userId), country: { equals: country.data, mode: "insensitive" } },
+    select: { ...saidSelect, userId: true, city: true, customArea: true, lat: true, lng: true, applePlaceId: true, customName: true, verdict: true }, orderBy: latestFirst, take: 5000,
+  }));
+  // A place counts once, however many friends love it.
+  const places = latestPerSpot(loved.map(({ userId: _, ...v }) => v));
+  res.set("Cache-Control", "private, no-store").json({ cities: tripCities(country.data, places) });
 });
 
 const guideTries = slidingWindow(40, 24 * 3_600_000, "recs.guideTries");
@@ -727,7 +733,8 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
   const blocked = await blockedIds(userId);
   const [fav, mine, theirs, eaten] = await Promise.all([
     cityFavourites(userId, city, country),
-    prisma.visitEntry.findMany({ where: { userId, verdict: { lte: 2 }, ...inCity }, select: { customName: true } }),
+    prisma.visitEntry.findMany({ where: { userId, verdict: { not: null }, ...inCity }, select: { ...saidSelect, customName: true, verdict: true }, orderBy: latestFirst })
+      .then((vs) => latestPer(vs, (v) => brandKey(v.customName ?? "")).filter((v) => v.verdict! <= 2)),
     prisma.visitEntry.findMany({
       where: { userId: { notIn: [userId, ...blocked] }, verdict: { gte: 4 }, justMe: false, user: { shareVisits: true }, ...inCity },
       select: visitSelect, orderBy: { visitDate: "desc" }, take: 3000,
@@ -755,10 +762,10 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
     // A friend who loved a place here and had that dish. Only friends who share their visits, never a "just me" one.
     const friends = await sharingFriends(userId);
     const plates = friends.size ? await prisma.visitEntry.findMany({
-      where: { userId: { in: [...friends.keys()] }, verdict: { gte: 4 }, justMe: false, ...inCity },
-      select: { ...visitSelect, answers: true, favoriteItem: true }, orderBy: { visitDate: "desc" }, take: 1000,
+      where: { userId: { in: [...friends.keys()] }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId), ...inCity },
+      select: { ...visitSelect, ...saidSelect, favoriteItem: true }, orderBy: latestFirst, take: 3000,
     }) : [];
-    for (const v of plates) {
+    for (const v of stillLoved(plates)) {
       const p = visitPlace(v), d = dishes.find((x) => hadDish(v, x.dish, country)), who = friends.get(v.userId);
       if (p && d && who) inputs.push({ name: p.name, kind: p.experience, place: p, vote: { kind: "friend", line: `${who.name.trim().split(/\s+/)[0]} had the ${d.dish} and loved it there` }, weight: 12, dish: d.dish });
     }

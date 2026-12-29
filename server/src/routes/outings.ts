@@ -106,6 +106,13 @@ async function outingView(outingId: string, viewerId: string) {
   const claimed = joined
     ? await prisma.outingGuest.findMany({ where: { outingId: o.id, claimedById: { not: null } }, select: { name: true, claimedById: true } })
     : [];
+  // Rated on the web page, without Chili (POST /o/:token/rate): still a name here until they join.
+  const links = await prisma.outingGuest.findMany({ where: { outingId: o.id, verdict: { not: null } }, select: { name: true, verdict: true, claimedById: true } });
+  const guests = guestsBesides(o.guests, o.members.map((m) => m.user));
+  const atTable = new Set(guests.map(lower));
+  const guestVerdicts = links.filter((l) => !l.claimedById && atTable.has(lower(l.name)))
+    .map((l) => ({ name: guests.find((g) => lower(g) === lower(l.name))!, verdict: l.verdict! }));
+  const yourVerdict = links.find((l) => l.claimedById === viewerId)?.verdict;
   const bill = joined && o.bill ? (o.bill as unknown as Bill) : null;
   const split = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
   const editor = o.editedById ? o.members.find((m) => m.userId === o.editedById)?.user : null;
@@ -117,7 +124,10 @@ async function outingView(outingId: string, viewerId: string) {
     visitDate: o.visitDate,
     moment: o.moment,
     // Anyone at the table by account isn't listed again as a typed-in name (you included).
-    guests: guestsBesides(o.guests, o.members.map((m) => m.user)),
+    guests,
+    // What you tapped in the browser before you had Chili, for the app to start from.
+    ...(yourVerdict ? { yourVerdict } : {}),
+    ...(joined && guestVerdicts.length ? { guestVerdicts } : {}),
     you: { status: mine.status, clientKey: mine.visitClientKey, accepted: mine.status === "joined" || mine.acceptedAt !== null },
     invitedBy: inviter && !blocked.has(inviter.id) ? person(inviter) : null,
     people: shown.filter((m) => m.userId !== viewerId).map((m) => {
@@ -126,6 +136,8 @@ async function outingView(outingId: string, viewerId: string) {
       return {
         ...person(m.user),
         status: m.status,
+        // In or not, never what they said, until you've said yours.
+        rated: m.status === "joined",
         ...(joined && v ? { visitId: v.id, verdict: v.verdict } : {}),
         ...(was ? { was } : {}),
       };
@@ -547,12 +559,12 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
   if (!outingId) {
     // They're friends already; the visit turns up on its own once it's saved. An app that doesn't know `pending` shows the words.
     const first = inviter.displayName?.trim().split(/\s+/)[0] || "Your friend";
-    return res.status(409).json({ error: `You and ${first} are friends now. Their visit shows up here once they've saved it.`, pending: true, friend: person(inviter) });
+    return res.status(409).json({ error: `You and ${first} are friends now. Their visit shows up here once they've saved it.`, pending: true, friend: person(inviter), ...(link.verdict ? { yourVerdict: link.verdict } : {}) });
   }
   if (!link.claimedById) await seatGuest(outingId, link.name, userId, inviter.id);
   const view = await outingView(outingId, userId);
   if (!view) return gone();
-  res.json({ outing: view, friend: person(inviter) });
+  res.json({ outing: view, friend: person(inviter), ...(link.verdict ? { yourVerdict: link.verdict } : {}) });
 });
 
 /** "Yes, I was there": answered, with your rating still to come if you want to add one. Safe to send twice. */

@@ -163,21 +163,62 @@ export function favouritePlaces<V extends Keyed & { verdict: number | null; visi
 }
 
 /**
- * Their best places for the public list: every place whose top verdict is 4 ("Would go back") or 5 ("Obsessed"),
- * Obsessed first, then the ones they've been to most, then the most recent. Each comes as its latest visit (for
- * the place details), its top verdict and how many times they've been.
+ * What someone thinks of a place is what they said last: Obsessed in March and Never again in June is Never again.
+ * Pass every visit with a verdict, not only the good ones.
+ *
+ * The later of two visits is the app's answer too (Facts.newer): by day, then by meal (dinner is after lunch, whichever
+ * was written down first; no meal comes first), then by the time, then by which was logged last.
  */
-export function bestPlaces<V extends Keyed & { verdict: number | null; visitDate: Date }>(vs: V[], max = 10) {
+export type Said = { visitDate: Date; createdAt: Date; moment: string | null; customCategory: string | null; answers: unknown };
+/** What a query has to ask for to settle that. */
+export const saidSelect = { visitDate: true, createdAt: true, moment: true, customCategory: true, answers: true } as const;
+/** For a query with a limit: the order it's cut in. */
+export const latestFirst = [{ visitDate: "desc" as const }, { createdAt: "desc" as const }];
+
+const MEALS = ["Breakfast", "Brunch", "Lunch", "Afternoon", "Dinner", "Late night"];
+const HOURS = ["Early morning", "Morning", "Midday", "Afternoon", "Evening", "Late night"];
+/** The day it was where they were, which the app keeps in the answers. */
+function dayOf(v: Said): string {
+  const day = v.answers && typeof v.answers === "object" ? (v.answers as Record<string, unknown>)._day : null;
+  return typeof day === "string" && /^\d{4}-\d{2}-\d{2}/.test(day) ? day.slice(0, 10) : v.visitDate.toISOString().slice(0, 10);
+}
+export function newestFirst<V extends Said>(vs: V[]): V[] {
+  const at = vs.map((v) => ({ v, day: dayOf(v), slot: (v.customCategory === "restaurant" ? MEALS : HOURS).indexOf(v.moment ?? "") }));
+  at.sort((a, b) => (a.day !== b.day ? (a.day < b.day ? 1 : -1) : b.slot - a.slot
+    || b.v.visitDate.getTime() - a.v.visitDate.getTime() || b.v.createdAt.getTime() - a.v.createdAt.getTime()));
+  return at.map((x) => x.v);
+}
+
+/** The latest visit for each key. */
+export function latestPer<V extends Said>(vs: V[], key: (v: V) => string): V[] {
+  const seen = new Set<string>();
+  return newestFirst(vs).filter((v) => (seen.has(key(v)) ? false : (seen.add(key(v)), true)));
+}
+
+/** The latest visit to each spot, one per person. */
+export function latestPerSpot<V extends Keyed & Said & { userId?: string }>(vs: V[]): V[] {
+  return latestPer(vs, (v) => `${v.userId ?? ""}|${spotKey(v)}`);
+}
+
+/** The visits someone loved, at spots they still love: a spot they've gone off isn't a recommendation any more. */
+export function stillLoved<V extends Keyed & Said & { userId?: string; verdict: number | null }>(vs: V[]): V[] {
+  const k = (v: V) => `${v.userId ?? ""}|${spotKey(v)}`;
+  const off = new Set(latestPerSpot(vs).filter((v) => (v.verdict ?? 0) < 4).map(k));
+  return newestFirst(vs).filter((v) => (v.verdict ?? 0) >= 4 && !off.has(k(v)));
+}
+
+/**
+ * Their best places for the public list: every place whose latest verdict is 4 ("Would go back") or 5 ("Obsessed"),
+ * Obsessed first, then the ones they've been to most, then the most recent. Each comes as its latest visit, that
+ * visit's verdict and how many times they've been.
+ */
+export function bestPlaces<V extends Keyed & Said & { verdict: number | null }>(vs: V[], max = 10) {
   const places = new Map<string, { visit: V; visits: number; best: number }>();
-  for (const v of vs) {
+  for (const v of newestFirst(vs)) {
     const k = placeKey(v);
     const p = places.get(k);
     if (!p) places.set(k, { visit: v, visits: 1, best: v.verdict ?? 0 });
-    else {
-      p.visits++;
-      p.best = Math.max(p.best, v.verdict ?? 0);
-      if (v.visitDate.getTime() > p.visit.visitDate.getTime()) p.visit = v;
-    }
+    else p.visits++;
   }
   return [...places.values()]
     .filter((p) => p.best >= 4)

@@ -1,6 +1,8 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
+import { latestFirst, saidSelect, stillLoved } from "../lib/friendStats.js";
+import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { PlaceIndex, metres, type MatchPlace } from "../lib/placeMatch.js";
 import { guideFor } from "../lib/guide.js";
@@ -103,7 +105,7 @@ friendMatchesRouter.get("/friends/matches", requireAuth, async (req, res) => {
   const [myVisits, myItems, theirVisits, theirItems] = await Promise.all([
     prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 3000 }),
     prisma.placeListItem.findMany({ where: { list: { userId } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { name: true } } }, take: 3000 }),
-    prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null }, justMe: false }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 6000 }),
+    prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId) }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 6000 }),
     prisma.placeListItem.findMany({ where: { list: { userId: { in: ids } } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { userId: true } } }, take: 6000 }),
   ]);
 
@@ -161,7 +163,7 @@ const cityQuery = z.object({
   country: z.string().trim().max(3).optional(),
 });
 
-/** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed". */
+/** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed" the last time they went. */
 export async function cityFavourites(userId: string, city: string, country?: string) {
   const q = { data: { city, country } };
   const friends = await sharingFriends(userId);
@@ -170,25 +172,26 @@ export async function cityFavourites(userId: string, city: string, country?: str
   const visits = await prisma.visitEntry.findMany({
     where: {
       userId: { in: ids },
-      verdict: { gte: 4 },
+      verdict: { not: null },
       justMe: false,
+      NOT: sealedFor(userId),
       city: { equals: q.data.city, mode: "insensitive" },
       ...(q.data.country ? { OR: [{ country: { equals: q.data.country, mode: "insensitive" } }, { country: null }] } : {}),
     },
-    select: visitSelect,
-    orderBy: { visitDate: "desc" },
-    take: 2000,
+    select: { ...visitSelect, ...saidSelect },
+    orderBy: latestFirst,
+    take: 5000,
   });
   const index = new PlaceIndex<{ who: string; verdict: number; at: Date; note: string | null }>();
-  for (const v of visits) {
+  for (const v of stillLoved(visits)) {
     const p = visitPlace(v);
     if (p) index.add(p, { who: v.userId, verdict: v.verdict ?? 4, at: v.visitDate, note: v.note });
   }
   const places = index.groups.map((g) => {
     const byFriend = new Map<string, { who: string; verdict: number; at: Date; note: string | null }>();
     for (const e of g.items) {
-      const cur = byFriend.get(e.who);
-      if (!cur || e.verdict > cur.verdict || (e.verdict === cur.verdict && e.at > cur.at)) byFriend.set(e.who, e);
+      // Latest first, so the first is what they think now.
+      if (!byFriend.has(e.who)) byFriend.set(e.who, e);
     }
     const fs = [...byFriend.values()].sort((a, b) => b.verdict - a.verdict || b.at.getTime() - a.at.getTime());
     const note = fs.find((f) => f.note && f.note.trim().length > 0)?.note?.trim().slice(0, 160) ?? null;
@@ -248,7 +251,7 @@ friendMatchesRouter.get("/friends/nearby", requireAuth, async (req, res) => {
   const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
   const box = { lat: { gte: lat - dLat, lte: lat + dLat }, lng: { gte: lng - dLng, lte: lng + dLng } };
   const [theirs, mine] = await Promise.all([
-    prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null }, justMe: false, ...box }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 1500 }),
+    prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId), ...box }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 1500 }),
     prisma.visitEntry.findMany({ where: { userId, ...box }, select: visitSelect, take: 1500 }),
   ]);
   const minePlaces = new PlaceIndex<true>();
@@ -295,7 +298,7 @@ friendMatchesRouter.post("/friends/together", requireAuth, async (req, res) => {
   if (ids.length === 0) return res.status(400).json({ error: "Those friends don't share their spots yet." });
   const all = [userId, ...ids];
   const [visits, items, self] = await Promise.all([
-    prisma.visitEntry.findMany({ where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: ids }, justMe: false }] }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 20_000 }),
+    prisma.visitEntry.findMany({ where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: ids }, justMe: false, NOT: sealedFor(userId) }] }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 20_000 }),
     prisma.placeListItem.findMany({ where: { list: { userId: { in: all } } }, select: { placeKey: true, place: true, list: { select: { userId: true } } }, take: 10_000 }),
     prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
   ]);

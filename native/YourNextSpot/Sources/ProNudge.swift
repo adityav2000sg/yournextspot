@@ -4,9 +4,9 @@ import StoreKit
 
 // MARK: - What Chili asks for by itself when it opens
 //
-// One thing at most each time Chili opens, only on Home with nothing in the way, and never when it was opened for something
-// (a link, an alert, a widget) or What's new just played:
-//  - the price screen (without Pro) and Apple's own rating request taking turns, as often as ProTiming says,
+// One thing each time Chili opens, once there's a page to see and nothing in the way, and never when it was opened for
+// something (a link, an alert, a widget) or What's new just played. Opening: a fresh start, or back after five minutes away.
+//  - the price screen (without Pro) and Apple's own rating request taking turns (ProTiming),
 //  - in a free week: on its fifth and sixth day, when it ends and what it did for them.
 // See them: -demo -onboarded YES -proNudge offer (or renewing, or leaving), with -proTally 2,14,31,62 for the counts.
 
@@ -20,7 +20,7 @@ final class ProNudge: ObservableObject {
     struct Week: Identifiable { let ends: Date, renews: Bool; var id: Date { ends } }
 
     /// This opening of Chili is for something else.
-    private var taken = false, looked = false
+    private var taken = false, looked = false, shown = false
     private var left: Date?, tapped = false, opening = 0
     private let d = UserDefaults.standard
     private init() {}
@@ -34,15 +34,15 @@ final class ProNudge: ObservableObject {
     /// The alert about the free week, tapped: that's what it was opened for.
     func tappedAlert() { taken = true; tapped = true; Task { await showTapped() } }
 
-    func opened(onHome: @escaping () -> Bool) {
+    func opened(calm here: @escaping () -> Bool) {
         // Tapped from the background, `taken` can come before this: only a visit that's really over starts a new one.
-        if let l = left { left = nil; if Date.now.timeIntervalSince(l) > 300 { looked = false; opening += 1 } else { return } }
+        if let l = left { left = nil; if Date.now.timeIntervalSince(l) >= ProTiming.away { looked = false; shown = false; opening += 1 } else { return } }
         guard !looked else { return }
         looked = true
-        Task { await look(opening, onHome) }
+        Task { await look(opening, here) }
     }
 
-    private func look(_ mine: Int, _ onHome: () -> Bool) async {
+    private func look(_ mine: Int, _ here: () -> Bool) async {
         let started = Date.now
         try? await Task.sleep(for: .seconds(1))
         if tapped { await showTapped(); return }
@@ -53,9 +53,9 @@ final class ProNudge: ObservableObject {
         }
         #endif
         guard !AppConfig.demo else { return }
-        /// Still that opening, still on Home, and they haven't been waiting on a slow line for it.
+        /// Still that opening, nothing begun, and they haven't been waiting on a slow line for it.
         func calm() -> Bool {
-            !taken && mine == opening && onHome() && Date.now.timeIntervalSince(started) < 8 && UIApplication.shared.applicationState == .active
+            !taken && mine == opening && here() && Date.now.timeIntervalSince(started) < 8 && UIApplication.shared.applicationState == .active
                 && AppNews.shared.opening == nil && GoingPro.shared.opening == nil && !GoingPro.shared.asking && InviteWaiting.ask == nil
                 && GoingPro.nothingOpen
         }
@@ -67,13 +67,14 @@ final class ProNudge: ObservableObject {
             ending = w
             return
         }
-        guard let first = turn else { return }
-        if first == .offer {
+        guard Store.shared.spotCount >= ProTiming.places else { return }
+        if turn == .offer {
             // Pro given to the account since it was last open (First Edition, a free month).
             await Session.shared.refresh()
             if !Pro.shared.canBuy { await Pro.shared.loadPlans() }
         }
-        guard let now = turn, calm() else { return }
+        guard calm() else { return }
+        let now = turn
         switch now {
         case .offer:
             guard Pro.shared.canBuy else { return }
@@ -83,9 +84,9 @@ final class ProNudge: ObservableObject {
             // Apple decides whether it shows, and never says.
             ReviewAsk.asked()
             AppStore.requestReview(in: scene)
-        case .pass: break
+        case nil: break
         }
-        var s = seen; s.asked = .now; s.rating = now == .offer; seen = s
+        seen = ProTiming.next(seen, did: now)
     }
 
     // MARK: Offering
@@ -94,23 +95,20 @@ final class ProNudge: ObservableObject {
         get { d.data(forKey: "pro.nudge").flatMap { try? JSONDecoder().decode(ProTiming.Seen.self, from: $0) } ?? ProTiming.Seen() }
         set { if let v = try? JSONEncoder().encode(newValue) { d.set(v, forKey: "pro.nudge") } }
     }
-    /// Anything about to put up the price screen without being asked checks this first, and says how it ended with `closed`.
-    var mayOffer: Bool { !Pro.shared.active && !AppConfig.demo && ProTiming.offers(noted, places: Store.shared.spotCount, now: .now) }
+    /// How often, as the server last said. Kept with the account, so it holds without signal too.
+    private var every: Int { Session.shared.user?.proAskEvery ?? 1 }
     private var turn: ProTiming.Turn? {
-        ProTiming.turn(noted, places: Store.shared.spotCount, sells: !Pro.shared.active, ratingDue: ReviewAsk.due(logs: Store.shared.visits.count), now: .now)
+        ProTiming.turn(seen, places: Store.shared.spotCount, sells: !Pro.shared.active, ratingDue: ReviewAsk.due(logs: Store.shared.visits.count), every: every)
     }
-    private var noted: ProTiming.Seen {
-        if Store.shared.spotCount >= ProTiming.places, seen.third == nil { seen.third = .now }
-        return seen
-    }
-    /// Something has been asked today already: no rating after a visit they loved. (Also for the friends discount: a day it's
-    /// shown is a day without a rating.)
-    var askedToday: Bool { [seen.last, seen.asked].contains { $0.map { Calendar.current.isDateInToday($0) } ?? false } }
-    func countAsk() { if !AppConfig.demo { seen.asked = .now } }
-    /// The price screen is up, asked for or not: none comes by itself for a while.
-    func priceShown() { guard !AppConfig.demo else { return }; seen.last = .now }
-    /// One that came by itself was closed.
-    func closed() { if !Pro.shared.active, !AppConfig.demo { seen.nos += 1 } }
+    /// Another place about to put up the price screen without being asked (a good answer in Ask) checks this first: not when
+    /// it has been up on this opening, not before their third place, not when the server has switched it off.
+    var mayOffer: Bool { !Pro.shared.active && !AppConfig.demo && !shown && every > 0 && Store.shared.spotCount >= ProTiming.places }
+    /// The price screen is up, asked for or not.
+    func priceShown() { shown = true }
+
+    /// The friends discount is on screen: no rating for the rest of the day, so the two never look like a trade.
+    func discountShown() { d.set(Date.now, forKey: "pro.discountShown") }
+    var discountToday: Bool { (d.object(forKey: "pro.discountShown") as? Date).map { Calendar.current.isDateInToday($0) } ?? false }
 
     // MARK: The free week's end
 
@@ -132,28 +130,28 @@ final class ProNudge: ObservableObject {
     }
 }
 
-/// On Home's tabs: starts looking when Chili opens, and holds what comes up.
+/// On the tabs: starts looking when Chili opens, and holds what comes up.
 struct ProNudgeHooks: ViewModifier {
     let tab: String
     @ObservedObject private var nudge = ProNudge.shared
     @Environment(\.scenePhase) private var phase
     @State private var here = Here()
-    /// The tab as it is a moment later, not as it was when Chili opened.
-    private final class Here { var tab = "home" }
+    /// The tab as it is a moment later, not as it was when Chili opened. On Ask they may be halfway through a question.
+    private final class Here { var tab = "home"; var calm: Bool { tab != "ask" } }
 
     func body(content: Content) -> some View {
         content
-            .onAppear { here.tab = tab; nudge.opened { here.tab == "home" } }
+            .onAppear { here.tab = tab; nudge.opened { here.calm } }
             .onChange(of: tab) { _, t in here.tab = t }
             .onChange(of: phase) { _, p in
                 if p == .background { nudge.away() }
-                if p == .active { nudge.opened { here.tab == "home" } }
+                if p == .active { nudge.opened { here.calm } }
             }
             // A widget, Siri, a shared screenshot or an alert sending them somewhere.
             .onReceive(AppRouter.shared.objectWillChange) { nudge.take() }
             .onReceive(Trips.shared.$showPlace.compactMap { $0 }) { _ in nudge.take() }
             .onReceive(Trips.shared.$logPlace.compactMap { $0 }) { _ in nudge.take() }
-            .fullScreenCover(isPresented: $nudge.offering, onDismiss: nudge.closed) { ChiliProView(from: .open) }
+            .fullScreenCover(isPresented: $nudge.offering) { ChiliProView(from: .open) }
             .fullScreenCover(item: $nudge.ending) { FreeWeekView(week: $0) }
     }
 }

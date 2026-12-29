@@ -3,7 +3,7 @@ import StoreKit
 import Charts
 
 /// When to ask for an App Store rating: right after a visit someone loved, or when Chili opens and it's the rating's turn
-/// (ProNudge). Once they clearly use Chili, never in their first day, never on a day Chili asked for something else, at most once per app version and once every 120 days. Apple decides whether the sheet shows.
+/// (ProNudge). Once they clearly use Chili, never in their first day, never on a day the friends discount was shown, at most once per app version and once every 120 days. Apple decides whether the sheet shows.
 @MainActor
 enum ReviewAsk {
     static let lastKey = "review.lastAsk", versionKey = "review.lastVersion", firstKey = "review.firstSeen"
@@ -18,7 +18,7 @@ enum ReviewAsk {
     static func due(rating: Rating, logs: Int) -> Bool { rating.rawValue >= Rating.goBack.rawValue && due(logs: logs) }
     static func due(logs: Int) -> Bool {
         #if !APPCLIP
-        if ProNudge.shared.askedToday { return false }
+        if ProNudge.shared.discountToday { return false }
         #endif
         let d = UserDefaults.standard
         guard !AppConfig.demo, logs >= 3, d.bool(forKey: "onboarded") else { return false }
@@ -31,9 +31,6 @@ enum ReviewAsk {
     static func asked() {
         UserDefaults.standard.set(Date.now, forKey: lastKey)
         UserDefaults.standard.set(version, forKey: versionKey)
-        #if !APPCLIP
-        ProNudge.shared.countAsk()
-        #endif
     }
 
     static func reset() {

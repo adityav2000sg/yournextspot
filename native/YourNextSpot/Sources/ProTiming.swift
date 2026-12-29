@@ -1,51 +1,30 @@
 import Foundation
 
-// MARK: - When Chili may ask for something by itself: Pro, or a rating on the App Store
+// MARK: - What Chili asks for when it opens: Pro, or a rating on the App Store
 //
-// At most one a day, taking turns, on the first opening that will do. Everything nobody tapped for asks here first (opening
-// Chili, a good answer in Ask, a visit they loved). Pure: scripts/pro-timing-test.swift.
+// Every opening, taking turns (Boss, 29 December 2026: no daily limit). The server can thin it out for everyone
+// (`proAskEvery` on /me), so it never takes a new version to calm it down. Pure: scripts/pro-timing-test.swift.
 
 enum ProTiming {
-    /// What this phone remembers. `third`: when it first knew of three logged places. `last`: the price screen was last up, by
-    /// itself or not. `asked`: the last day either had its turn. `rating`: it's the rating's turn. `nos`: how often a price
-    /// screen that came by itself was closed without buying.
-    struct Seen: Codable, Equatable { var third: Date?; var last: Date?; var asked: Date?; var rating: Bool?; var nos = 0 }
-    /// `pass`: the rating's turn, but it isn't due. The day goes by without either.
-    enum Turn { case offer, rate, pass }
+    /// What this phone remembers: how many openings could have asked, and whether the rating is next.
+    struct Seen: Codable, Equatable { var openings = 0; var rating = false }
+    enum Turn { case offer, rate }
 
+    /// Nobody is asked for anything before they've logged this many places.
     static let places = 3
+    /// Away for less than this, it's still the same visit.
+    static let away: TimeInterval = 5 * 60
 
-    /// Days between two offers. For two weeks after the third place every other day, the rating's turn between them; then weekly.
-    /// Three times "Not now": monthly.
-    static func gap(_ s: Seen, now: Date, calendar: Calendar = .current) -> Int {
-        if s.nos >= 3 { return 30 }
-        guard let third = s.third else { return 7 }
-        return days(third, now, calendar) < 14 ? 2 : 7
+    /// Whose turn this opening is, if anyone's. `every`: 1 is every opening, 5 every fifth, 0 none. Apple allows three rating
+    /// requests a year, so when the rating isn't due its turn goes to Pro. With Pro there's only the rating.
+    static func turn(_ s: Seen, places n: Int, sells: Bool, ratingDue: Bool, every: Int) -> Turn? {
+        guard n >= places, every > 0, s.openings % every == 0 else { return nil }
+        if ratingDue, s.rating || !sells { return .rate }
+        return sells ? .offer : nil
     }
-
-    /// Neither has come up today, and they've logged enough to be asked anything.
-    static func free(_ s: Seen, places n: Int, now: Date, calendar: Calendar = .current) -> Bool {
-        n >= places && s.third != nil && ![s.last, s.asked].contains { $0.map { calendar.isDate($0, inSameDayAs: now) } ?? false }
-    }
-
-    static func offers(_ s: Seen, places n: Int, now: Date, calendar: Calendar = .current) -> Bool {
-        guard free(s, places: n, now: now, calendar: calendar) else { return false }
-        guard let last = s.last else { return true }
-        // Either way round: a clock that was once wrong mustn't silence it for years.
-        return abs(days(last, now, calendar)) >= gap(s, now: now, calendar: calendar)
-    }
-
-    /// Whose turn this opening is, if anyone's. With Pro, or nothing to sell them, only the rating has turns.
-    static func turn(_ s: Seen, places n: Int, sells: Bool, ratingDue: Bool, now: Date, calendar: Calendar = .current) -> Turn? {
-        guard free(s, places: n, now: now, calendar: calendar) else { return nil }
-        if !sells { return ratingDue ? .rate : nil }
-        if s.rating == true { return ratingDue ? .rate : .pass }
-        return offers(s, places: n, now: now, calendar: calendar) ? .offer : nil
-    }
-
-    /// Days on the calendar, so someone who opens Chili a little earlier each day isn't pushed to the day after.
-    private static func days(_ a: Date, _ b: Date, _ c: Calendar) -> Int {
-        c.dateComponents([.day], from: c.startOfDay(for: a), to: c.startOfDay(for: b)).day ?? 0
+    /// After an opening that could have asked. `did`: what it asked for, if it was its turn.
+    static func next(_ s: Seen, did: Turn?) -> Seen {
+        Seen(openings: s.openings + 1, rating: did == nil ? s.rating : did == .offer)
     }
 
     // MARK: The free week's end

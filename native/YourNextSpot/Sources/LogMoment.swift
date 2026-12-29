@@ -214,6 +214,8 @@ struct MomentView: View {
         for (k, v) in visit.answers.sorted(by: { $0.key < $1.key }) where !known.contains(k) && !v.trimmingCharacters(in: .whitespaces).isEmpty {
             out.append(.init(id: "a-" + k, label: Experience.answerLabel(k), kind: .value(loc(v))))
         }
+        // A milestone that wasn't the headline (a bad night on spot 50) still gets its mention.
+        if result.firstTime, news.kind != .milestone, let m = Milestone.line(result.spotNumber) { out.append(.init(id: "milestone", kind: .note(m))) }
         if let r = ranking { out.append(.init(id: "rank", kind: .note(r))) }
         if let t = result.ticked { out.append(.init(id: "ticked", kind: .note(t))) }
         if !visit.note.isEmpty { out.append(.init(id: "note", kind: .note("\u{201C}" + visit.note + "\u{201D}"))) }

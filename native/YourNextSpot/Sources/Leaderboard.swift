@@ -236,12 +236,17 @@ struct FriendsRanking<Actions: View>: View {
         .accessibilityLabel("Count").accessibilityValue(metric.label)
     }
 
+    /// VoiceOver says when someone has no number yet, once there's a board to be on.
+    private func place(_ r: Row) -> String? {
+        r.rank.map { String(localized: "Number \($0)") } ?? (boards.boards.isEmpty ? nil : String(localized: "Not on the board yet"))
+    }
+
     @ViewBuilder private func row(_ r: Row) -> some View {
         let label = FriendRankRow(rank: r.rank, count: r.count, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1) {
             if r.me { MyFace(size: 48) } else { Avatar(friend: r.friend, size: 48) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([r.rank.map { String(localized: "Number \($0)") }, r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.joined(separator: ", "))
         if r.me {
             Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.row).accessibilityHint("Opens your Passport")
         } else {

@@ -145,6 +145,7 @@ model User {
   hotTakesShares         HotTakesShare[]
   cityGuides             CityGuide[]
   tripPlans              TripPlan[]
+  keptValues             KeptValue[]
   crews                  CrewMember[]
   crewLinks     CrewLink[]
   listsShared            PlaceListMember[]
@@ -997,6 +998,18 @@ model TripPlan {
   createdAt DateTime @default(now())
 
   @@id([userId, id])
+}
+
+/// What someone set in the app that a new phone should have too: their year goal, taste, "Not for me" and guide choices.
+/// Written and read by the app alone; here each is only text under a name.
+model KeptValue {
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  key       String
+  value     String
+  changedAt DateTime @default(now())
+
+  @@id([userId, key])
 }
 
 // "Your guide": one public page per city in someone's name (/@username/<slug>, or /g/<token>). `places` is a copy of

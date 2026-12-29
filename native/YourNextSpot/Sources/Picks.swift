@@ -21,6 +21,9 @@ extension Pro {
     func canPick(_ p: Place) -> Bool { canPick || PickCount.shared.had(p) }
     /// It's on screen, with its vote.
     func usedPick(_ p: Place) { if !active { PickCount.shared.use(p) } }
+    /// Asking Chili shares the same three. The same question again the same day is the same one.
+    func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
+    func usedAsk(_ q: String) { if !active { PickCount.shared.use(asking: q) } }
     /// The one that used up the last of them: say so on it.
     func wasLastFree(_ p: Place) -> Bool { !active && !canPick && PickCount.shared.isLast(p) }
 }
@@ -58,14 +61,18 @@ final class PickCount: ObservableObject {
         return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
     }
     func had(_ p: Place) -> Bool { kept.day == Self.day && Self.keys(p).contains { kept.today.contains($0) } }
+    private static func keys(_ q: String) -> [String] { ["ask|" + q.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)] }
+    func had(asking q: String) -> Bool { kept.day == Self.day && kept.today.contains(Self.keys(q)[0]) }
     func isLast(_ p: Place) -> Bool { kept.day == Self.day && Self.keys(p).contains { kept.last.contains($0) } }
 
-    fileprivate func use(_ p: Place) {
-        guard !Self.off, Connectivity.shared.online, !Launch.has("-offline"), !had(p), kept.used < Pro.freePicks else { return }
+    fileprivate func use(_ p: Place) { use(Self.keys(p), had(p)) }
+    fileprivate func use(asking q: String) { use(Self.keys(q), had(asking: q)) }
+    private func use(_ keys: [String], _ had: Bool) {
+        guard !Self.off, Connectivity.shared.online, !Launch.has("-offline"), !had, kept.used < Pro.freePicks else { return }
         if kept.day != Self.day { kept.day = Self.day; kept.today = [] }
-        kept.today += Self.keys(p)
+        kept.today += keys
         kept.used += 1
-        if kept.used == Pro.freePicks { kept.last = Self.keys(p) }
+        if kept.used == Pro.freePicks { kept.last = keys }
         if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: Self.key) }
     }
 }

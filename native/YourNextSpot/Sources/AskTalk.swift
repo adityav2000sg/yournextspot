@@ -22,7 +22,7 @@ struct AskSpot: Decodable, Equatable {
 
 /// Everything the screen needs for one answer.
 struct AskReply {
-    enum Do: Equatable { case openVisit(String), addPlace, plan(String), openPro, tellTaste }
+    enum Do: Equatable { case openVisit(String), addPlace, plan(String) }
     struct Choice: Identifiable { let id: String; let label: String; let visit: Visit }
     struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id } }
     struct Face: Identifiable { let friend: Friend; let count: Int; var id: String { friend.id } }
@@ -43,6 +43,8 @@ struct AskReply {
     var more: [String] = []
     /// It really answered something, so it can count towards the free three. Finding nothing never counts.
     var counts = false
+    /// These fit what was asked. Otherwise they're a guess, and "Neither" is an answer too.
+    var isSure = false
 }
 
 @MainActor
@@ -50,6 +52,8 @@ final class AskTalk: ObservableObject {
     enum Stage { case resting, looking([String]), answered(AskReply) }
     @Published private(set) var stage = Stage.resting
     @Published private(set) var question = ""
+    /// Goes up when an answer lands.
+    @Published private(set) var turn = 0
     private var last: AskFilters?
     private var run = 0
 
@@ -69,13 +73,33 @@ final class AskTalk: ObservableObject {
         if understood == nil { f.intent = AskGuess.intent(q) }
         let steps = Self.steps(f, store)
         stage = .looking(steps)
-        let reply = await answer(f, q, guessed: understood == nil, store)
+        var reply = await answer(f, q, guessed: understood == nil, store)
+        // Searching your own diary by a place's name is free, as it always was.
+        if reply.counts, f.intent == .memory, let v = reply.visit ?? reply.choices.first?.visit,
+           (!f.place.isEmpty && f.dishes.isEmpty && f.people.isEmpty) || AskDiary.sameName(v.place.name, q) { reply.counts = false; reply.isSure = true }
         // Long enough to be read, never longer than it takes.
         let left = 0.9 * Double(steps.count) - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
         last = understood
         stage = .answered(reply)
+        turn += 1
+    }
+
+    /// "Was it one of these?" It was this one.
+    func choose(_ v: Visit) {
+        guard case .answered(let was) = stage else { return }
+        var r = one(v, mayDiffer: false)
+        // Out of a list that was free, this is free as well.
+        r.counts = !(was.isSure && !was.counts)
+        stage = .answered(r); turn += 1
+    }
+
+    /// It was none of them.
+    func neither() {
+        stage = .answered(AskReply(pose: .holding(.ring), title: String(localized: "Then I don't have it."), lines: [String(localized: "It may not be logged. Add it now and I'll have it next time.")],
+                                   action: (.addPlace, String(localized: "Log it now"))))
+        turn += 1
     }
 
     private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters? }
@@ -181,7 +205,7 @@ final class AskTalk: ObservableObject {
         if three.count == 1, sure { return one(three[0], mayDiffer: false) }
         return AskReply(pose: Self.card, title: sure ? String(localized: "Which one?") : three.count == 1 ? String(localized: "Was it this one?") : String(localized: "Was it one of these?"),
                         lines: total > three.count ? [String(localized: "\(total) places fit. These come first.")] : [], visit: three.first,
-                        choices: three.map { .init(id: $0.id, label: "\($0.date), \($0.place.name)", visit: $0) }, counts: sure)
+                        choices: three.map { .init(id: $0.id, label: "\($0.date), \($0.place.name)", visit: $0) }, counts: sure, isSure: sure)
     }
 
     private func missing(_ f: AskFilters, _ d: AskDiary) -> AskReply {

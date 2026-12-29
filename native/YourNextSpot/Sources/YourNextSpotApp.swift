@@ -43,7 +43,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
                 .tint(Theme.primaryText)
-                .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
+                .modifier(Appearance(chosen: appearance))
         }
     }
 }
@@ -62,6 +62,18 @@ enum Launch {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+}
+
+/// The look chosen in Profile. Ask Chili is dark in both.
+private struct Appearance: ViewModifier {
+    let chosen: Int
+    #if !APPCLIP
+    @ObservedObject private var ask = AskPage.shared
+    private var dark: Bool { ask.isOpen }
+    #else
+    private let dark = false
+    #endif
+    func body(content: Content) -> some View { content.preferredColorScheme(dark || chosen == 2 ? .dark : chosen == 1 ? .light : nil) }
 }
 
 /// Where a navigation push can go.
@@ -194,6 +206,9 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
+            #if !APPCLIP
+            Tab("Ask", systemImage: "drop", value: "ask") { AskView(isOn: tab == "ask") }
+            #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
                 .badge(store.incoming.count)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }

@@ -107,6 +107,7 @@ struct NewsOpening: View {
 
     private var still: Bool { reduceMotion || UIAccessibility.isVoiceOverRunning }
     private static let lead = 1.15
+    private static let beat = 0.35
 
     /// When each scene starts, and when the list does.
     private var begins: [Double] {
@@ -127,15 +128,16 @@ struct NewsOpening: View {
         }
         .task { guide = NewsGuide.yours(store: store, name: session.user?.displayName) ?? .example }
         .task { await start() }
-        // Opened by the system in the background: it waits until somebody is looking.
-        .onChange(of: phase, initial: true) { _, p in if p == .active, clock == nil { clock = NewsClock(at: .now) } }
+        // Opened by the system in the background: it waits until somebody is looking. Then a beat on the logo, because the
+        // app is already active while its launch screen is still opening on top.
+        .onChange(of: phase, initial: true) { _, p in if p == .active, clock == nil { clock = NewsClock(at: .now + (still ? 0 : Self.beat)) } }
     }
 
     /// The card scene shows your own type, so the title holds for a moment if it's still on its way.
     private func start() async {
         if show.note != nil {
             while clock == nil { try? await Task.sleep(for: .milliseconds(50)); if Task.isCancelled { return } }
-            try? await Task.sleep(for: .seconds(still ? 3.5 : 2.6))
+            try? await Task.sleep(for: .seconds(still ? 3.5 : 2.6 + Self.beat))
             if !Task.isCancelled { seen(); close(nil) }
             return
         }
@@ -250,11 +252,11 @@ struct NewsOpening: View {
         let from = CGRect(x: s.size.width / 2 - 44, y: s.size.height / 2 - 44, width: 88, height: 88)
         let to = toCard ? s.rect(CardScene.box) : from
         let r = Self.tile(m, s, to)
-        let gone = toCard ? Ease.part(t, 1.62, 1.92) : Ease.part(t, Self.lead, Self.lead + 0.3)
+        let gone = toCard ? Ease.part(t, 1.52, 1.8) : Ease.part(t, Self.lead, Self.lead + 0.3)
         if toCard, t > Self.lead, t < 2.1 {
             RoundedRectangle(cornerRadius: Self.tileCorner(m, r), style: .continuous).fill(Ember.c(0x870F1D))
                 .frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
-                .opacity(1 - Ease.part(t, 1.75, 2.1))
+                .opacity(1 - Ease.part(t, 1.78, 2.1))
         }
         if gone < 1 {
             let y = Ease.mix(from.midY, to.minY + to.height * 0.405, m), side = 88 * Ease.mix(1, 2.75 * s.k, toCard ? m : 0)
@@ -454,9 +456,11 @@ private struct CardScene: View {
 
     private static func sweep(_ q: Double) -> some View {
         let soft = 70.0, h = q * (300 + soft)
+        // The gap by the tip lights last, so no edge is left standing in the dark.
+        let tip = Color.black.opacity(Ease.part(q, 0.8, 1))
         return AngularGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: max(0, 300 - h) / 360),
                                        .init(color: .black, location: min(300, max(0, 300 - h + soft)) / 360), .init(color: .black, location: 300.0 / 360),
-                                       .init(color: .clear, location: 330.0 / 360), .init(color: .clear, location: 1)],
+                                       .init(color: tip, location: 330.0 / 360), .init(color: tip, location: 1)],
                                center: UnitPoint(x: 0.5, y: 0.405), startAngle: .degrees(-30), endAngle: .degrees(330))
     }
 }

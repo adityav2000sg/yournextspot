@@ -396,7 +396,7 @@ struct MomentView: View {
 
     private var buttons: some View {
         VStack(spacing: 4) {
-            NudgeAsk(tint: place.experience.flat).padding(.bottom, 8)
+            NudgeAsk().padding(.bottom, 8)
             // Just me: nothing here asks you to show it to anyone.
             if visit.isJustMe {
                 Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)

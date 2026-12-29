@@ -332,7 +332,7 @@ struct MakeItYoursPills: View {
                             if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
                         } else {
                             Task {
-                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                                await Push.ask()
                                 await checkNotifications()
                             }
                         }

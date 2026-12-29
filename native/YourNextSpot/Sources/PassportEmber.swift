@@ -647,3 +647,17 @@ struct EmberCrew: View {
         }
     }
 }
+
+/// "Because of you": how often a friend loved a spot they first saw on yours. Only on Passport once it's happened.
+struct LedToLine: View {
+    let times: Int
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            EmberTitle(title: String(localized: "Good taste travels"))
+            Text("\(times) times a friend has loved a spot they first saw on yours.")
+                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}

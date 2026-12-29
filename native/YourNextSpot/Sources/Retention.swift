@@ -91,6 +91,9 @@ enum CheckIn {
     static func schedule(visits: [Visit], spots: Int) {
         guard !AppConfig.demo else { return }
         let center = UNUserNotificationCenter.current()
+        // Picked for the Monday it arrives. Never one that's closed, or one you marked Just me: a lock screen isn't private.
+        let back = Facts.backTo(visits.filter { !$0.isJustMe }, on: weeks.dateInterval(of: .weekOfYear, for: .now)?.end ?? .now,
+                                skip: { ClosedPlaces.shared.isClosed($0) })
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier)
                 .filter { $0.hasPrefix(prefix) || $0.hasPrefix(weekPrefix) }
@@ -116,6 +119,8 @@ enum CheckIn {
                     let before = Set(visits.filter { $0.visitDate < week.start }.map { Outlet.key($0.place) })
                     let fresh = Set(these.map { Outlet.key($0.place) }).subtracting(before).count
                     if fresh > 0 { bits.append(String(localized: "\(fresh) new to you")) }
+                    // One spot you love that's been too long.
+                    if let back { bits.append(String(localized: "Due another visit: \(back.name)")) }
                     c.body = bits.joined(separator: ". ") + "."
                     c.sound = .default
                     c.threadIdentifier = "recap"

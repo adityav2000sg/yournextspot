@@ -58126,35 +58126,6 @@
         }
       }
     },
-    "One check-in after you've been somewhere. Never more.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una pregunta después de ir a un sitio. Nunca más de una."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um lembrete depois de você ir a algum lugar. Nunca mais que isso."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma pergunta depois de ires a algum lado. Nunca mais do que isso."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jedno pytanie po wizycie. Nigdy więcej niż jedno."
-          }
-        }
-      }
-    },
     "One city, thoroughly eaten.": {
       "extractionState": "manual",
       "localizations": {
@@ -81194,35 +81165,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Miejsca z listy życzeń po drodze"
-          }
-        }
-      }
-    },
-    "Want a nudge next time you're out?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Quieres un aviso la próxima vez que salgas?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quer um lembrete na próxima vez que sair?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Queres um lembrete da próxima vez que saíres?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przypomnieć ci przy następnym wyjściu?"
           }
         }
       }
@@ -108528,6 +108470,276 @@
           "stringUnit": {
             "state": "translated",
             "value": "Który bar wygrywa?"
+          }
+        }
+      }
+    },
+    "Hear what your friends think": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entérate de lo que opinan tus amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saiba o que seus amigos acham"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabe o que os teus amigos acham"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dowiedz się, co myślą znajomi"
+          }
+        }
+      }
+    },
+    "When they rate it too, or love a spot because of you. Plus one check-in after you've been out.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando ellos también lo puntúen o les encante un sitio gracias a ti. Y un aviso después de salir."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando eles também avaliarem ou amarem um lugar por sua causa. E um lembrete depois que você sair."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando eles também avaliarem ou adorarem um sítio graças a ti. E um lembrete depois de saíres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy też ocenią albo pokochają miejsce dzięki tobie. I jedno przypomnienie po twoim wyjściu."
+          }
+        }
+      }
+    },
+    "%@ loved %@, thanks to you": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A %@ le ha encantado %@ gracias a ti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ amou %@ graças a você"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ adorou %@ graças a ti"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uwielbia %@ dzięki tobie"
+          }
+        }
+      }
+    },
+    "Good taste travels": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El buen gusto se contagia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bom gosto pega"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O bom gosto pega-se"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobry gust się udziela"
+          }
+        }
+      }
+    },
+    "Due another visit: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca volver a %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na hora de voltar: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na hora de voltar: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czas wrócić: %@"
+          }
+        }
+      }
+    },
+    "%lld times a friend has loved a spot they first saw on yours.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time a friend has loved a spot they first saw on yours."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld times a friend has loved a spot they first saw on yours."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vez a un amigo le ha encantado un sitio que vio primero en tu perfil."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld veces a un amigo le ha encantado un sitio que vio primero en tu perfil."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld veces a un amigo le ha encantado un sitio que vio primero en tu perfil."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vez um amigo amou um lugar que viu primeiro no seu perfil."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes um amigo amou um lugar que viu primeiro no seu perfil."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes um amigo amou um lugar que viu primeiro no seu perfil."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vez um amigo adorou um sítio que viu primeiro no teu perfil."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes um amigo adorou um sítio que viu primeiro no teu perfil."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vezes um amigo adorou um sítio que viu primeiro no teu perfil."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld raz znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld razy znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld razy znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld razy znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                }
+              }
+            }
           }
         }
       }

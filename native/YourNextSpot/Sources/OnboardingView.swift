@@ -1032,48 +1032,58 @@ struct InviterFace: View {
     }
 }
 
-// MARK: - After your first real log: the nudge, asked when it makes sense
+// MARK: - After you log: alerts, asked when it makes sense
 
-/// On the celebration screen, until notifications are answered one way or the other.
+/// Under the finished visit, until alerts are answered one way or the other. The whole row turns them on.
 struct NudgeAsk: View {
-    var tint: Color
     @AppStorage("nudge.ask.dismissed") private var dismissed = false
     @State private var undecided = false
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         Group {
-            if undecided && !dismissed && !AppConfig.demo {
-                HStack(spacing: 12) {
-                    Image(systemName: "bell").scaledFont(17, .semibold, cap: 1.35)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Want a nudge next time you're out?").font(Typo.headline)
-                        Text("One check-in after you've been somewhere. Never more.").font(.footnote).opacity(0.7)
-                    }
-                    Spacer(minLength: 4)
+            if undecided && !dismissed && (!AppConfig.demo || Launch.has("-nudgeAsk")) {
+                HStack(spacing: 0) {
                     Button {
                         buzz()
                         Task {
-                            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-                            withAnimation { undecided = false }
+                            await Push.ask()
+                            withAnimation(Weight.fade) { undecided = false }
                         }
                     } label: {
-                        Text("Yes").font(Typo.secondary.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 16).frame(height: 34)
-                            .emberFill(Capsule(), glow: false)
+                        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                        row {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Hear what your friends think").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                Text("When they rate it too, or love a spot because of you. Plus one check-in after you've been out.")
+                                    .font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                            }
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Turn on").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white).fixedSize()
+                                .padding(.horizontal, 16).frame(minHeight: 40)
+                                .background(Ember.yes, in: Capsule())
+                        }
+                        .padding(.leading, 16).padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
-                    Button { buzz(); withAnimation { dismissed = true } } label: {
-                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 34).tapTarget()
+                    Button { buzz(); withAnimation(Weight.fade) { dismissed = true } } label: {
+                        Image(systemName: "xmark").font(.system(.footnote, weight: .bold)).foregroundStyle(Ember.ink2)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("No thanks")
                 }
-                .foregroundStyle(Ember.ink)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+                // Cream paper day and night, like the visit's card above it.
+                .background(Ember.paper, in: Corner.shape(Corner.card))
+                .environment(\.colorScheme, .light)
                 .transition(.opacity)
             }
         }
         .task {
+            // -nudgeAsk: shown whatever was answered before, for tests and pictures.
+            if Launch.once("-nudgeAsk") { dismissed = false; undecided = true; return }
             undecided = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
         }
     }

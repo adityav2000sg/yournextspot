@@ -60,10 +60,15 @@ enum Push {
     @MainActor static func askForFriends() {
         guard !AppConfig.demo else { return }
         Task { @MainActor in
-            let center = UNUserNotificationCenter.current()
-            guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
-            if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true { register() }
+            guard await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined else { return }
+            await ask()
         }
+    }
+
+    /// iOS's own question. A yes tells the server where to send friend alerts straight away: before, someone who said
+    /// yes got none until the next time they opened Chili.
+    @MainActor static func ask() async {
+        if (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) == true { register() }
     }
 
     static func received(_ token: Data) {

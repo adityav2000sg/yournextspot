@@ -96,10 +96,24 @@ enum LightClock {
 
 private struct LightClockModifier: ViewModifier {
     let on: Bool
+    let shade: Bool
     @State private var id = UUID()
     @State private var here = false
     func body(content: Content) -> some View {
         content
+            // A pale sky or a white wall would hide a white clock, so the top of a photo is darkened under it.
+            .overlay {
+                VStack(spacing: 0) {
+                    LinearGradient(stops: [.init(color: .black.opacity(0.58), location: 0), .init(color: .black.opacity(0.48), location: 0.45), .init(color: .black.opacity(0), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 128)
+                    Spacer(minLength: 0)
+                }
+                .ignoresSafeArea(edges: .top)
+                .opacity(on && shade ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .onAppear { here = true; LightClock.set(on, id) }
             .onDisappear { here = false; LightClock.set(false, id) }
             .onChange(of: on) { _, now in if here { LightClock.set(now, id) } }
@@ -116,6 +130,6 @@ private struct OwnClockModifier: ViewModifier {
 extension View {
     /// A full-screen page that decides its own clock, whatever the page under it asked for.
     func ownClock() -> some View { modifier(OwnClockModifier()) }
-    /// The clock is light while this is on screen and `on`.
-    func lightClock(_ on: Bool) -> some View { modifier(LightClockModifier(on: on)) }
+    /// The clock is light while this is on screen and `on`; with `shade`, over a photo, the picture is darkened behind it.
+    func lightClock(_ on: Bool, shade: Bool) -> some View { modifier(LightClockModifier(on: on, shade: shade)) }
 }

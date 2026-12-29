@@ -238,11 +238,12 @@ struct ChiliProView: View {
         let note = mine ? String(localized: "The usual price. Yours is a quarter less.") : [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? String(localized: "First week free.") : nil].compactMap { $0 }.joined(separator: " ")
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
+                let top = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top))
+                top {
                     Text("Yearly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
-                    Spacer(minLength: 8)
+                    if !size.isAccessibilitySize { Spacer(minLength: 8) }
                     if let s = mine ? String(localized: "25% off your first year") : p.saves.map({ String(localized: "Save \($0)%") }) {
-                        Text(s).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
+                        Text(s).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Ember.c(0x5E0A10)).padding(.horizontal, 11).padding(.vertical, 5).background(Ember.c(0xFFF3E8), in: Capsule())
                     }
                 }
                 Text(tight: p.price, -2).font(Typo.display(short ? 40 : 50)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.top, short ? 0 : 6)

@@ -47,8 +47,9 @@ struct PassportView: View {
                     if let a = types.current, !store.visits.isEmpty {
                         // Creds ride along in the type's description, one quiet line; the hero grows to keep it clear of the button.
                         let also = a.alsoLine
-                        // In the finish you're wearing. Scoville has no art up here, so the type keeps its own.
-                        let worn = finishKey == "scoville" ? a.key : CardWear.worn(finishKey, own: a.key)
+                        // In the finish you're wearing. Scoville and First Edition have no art up here, so the type keeps its own.
+                        let wear = CardWear.worn(finishKey, own: a.key)
+                        let worn = CardFinish.palette[wear] == nil ? a.key : wear
                         TypeHero(key: worn, title: a.title, line: a.line, card: a.card?.wearing(worn, own: a.key), also: also,
                                  height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4) {
                             WhatMakesYouButton()
@@ -180,8 +181,7 @@ struct PassportView: View {
     /// The metal card as a picture, for the share button.
     @MainActor private func renderShare() {
         guard let a = ArchetypeStore.shared.current else { shareImage = nil; return }
-        let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
-        let view = MetalCard(a: a, name: first, number: [session.memberNumberText, String(localized: "\(store.spotCount) spots")].compactMap { $0 }.joined(separator: " · ")).frame(width: 340).padding(32).background(Ember.char)
+        let view = MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount).frame(width: 340).padding(32).background(Ember.char)
             .environment(\.colorScheme, .dark)
         let r = ImageRenderer(content: view)
         r.scale = 3

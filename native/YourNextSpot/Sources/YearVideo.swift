@@ -345,7 +345,7 @@ struct YearVideoEndCard: View {
                   String(localized: "\(plan.totalCountries) countries")].joined(separator: " · "))
                 .font(.system(size: 17, weight: .semibold)).foregroundStyle(ink.opacity(0.8))
             if let type {
-                MetalCard(a: type, name: name, number: number).padding(.vertical, 10)
+                MetalCard(a: type, name: name, spots: plan.totalSpots).frame(width: 210, alignment: .leading).padding(.vertical, 10)
             } else {
                 Text("chili").font(Typo.fixedDisplay(96)).tracking(-3).foregroundStyle(ink).padding(.vertical, 20)
             }

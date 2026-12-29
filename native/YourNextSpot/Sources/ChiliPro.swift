@@ -333,20 +333,29 @@ final class Pro: ObservableObject {
 
 @MainActor
 enum CardWear {
+    /// First Edition's art. Not a finish anyone picks: the server numbers the people who have it.
+    static let first = "first"
+
     /// "" is your type's own finish; "scoville" is the invite reward; anything else is another type's key, with Pro.
     static var choice: String { UserDefaults.standard.string(forKey: InviteLadder.finishKey) ?? "" }
 
     /// The key that shows: the choice when you may wear it, else your type's own.
     static func worn(_ choice: String, own: String) -> String {
+        if Session.shared.user?.edition != nil { return first }
         if choice == "scoville" { return InviteLadder.hasScoville ? choice : own }
         return Pro.shared.active && CardFinish.palette[choice] != nil ? choice : own
     }
     static func finish(_ key: String, own: String?, card: Archetype.Card?) -> CardFinish {
+        if key == first { return .firstEdition }
         if key == "scoville" { return .scoville }
         return CardFinish.of(key, card: key == own ? card : nil)
     }
     static func name(_ key: String) -> String {
-        key == "scoville" ? String(localized: "Scoville") : CardFinish.types[key]?.finish ?? ""
+        key == first ? "First Edition" : key == "scoville" ? String(localized: "Scoville") : CardFinish.types[key]?.finish ?? ""
+    }
+    /// The light the card throws on the page.
+    static func light(_ key: String) -> Color {
+        key == first ? CardFinish.firstEdition.top : key == "scoville" ? CardFinish.scoville.glow : CardFinish.dot(key)
     }
 }
 

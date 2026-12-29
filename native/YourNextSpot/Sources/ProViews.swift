@@ -24,15 +24,14 @@ private struct FinishPlate: View {
         let f = CardWear.finish(key, own: nil, card: nil)
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         Color.clear
-            .aspectRatio(1.586, contentMode: .fit)
+            .aspectRatio(MetalCard.ratio, contentMode: .fit)
             .overlay {
-                if key != "scoville", let art = UIImage(named: "Card-\(key)") { Image(uiImage: art).resizable().scaledToFill() }
-                else { f.background() }
+                CardArt(key: key, finish: f)
             }
             .overlay(alignment: .top) {
                 if showsName {
                     HStack {
-                        Text(verbatim: "chili").font(Typo.fixedDisplay(22)).tracking(-0.8).foregroundStyle(f.ink)
+                        CardLogo(ink: f.ink)
                         Spacer()
                         Text(CardWear.name(key)).font(.system(size: 13, weight: .semibold)).foregroundStyle(f.sub)
                     }
@@ -134,8 +133,8 @@ struct ChiliProView: View {
 
     /// Four finishes, one behind the other as in Wallet, the last fading into the page. On a small iPhone just the one.
     private var stack: some View {
-        let keys = short ? ["cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 34
-        return Color.clear.frame(height: short ? 70 : 196)
+        let keys = short ? ["cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 40
+        return Color.clear.frame(height: short ? 70 : 214)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
                     ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
@@ -307,7 +306,7 @@ struct FinishPicker: View {
         let mine = own.map { [$0] } ?? []
         return mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own }
     }
-    private func locked(_ k: String) -> Bool { !pro.active && k != own && k != "scoville" }
+    private func locked(_ k: String) -> Bool { !pro.active && k != own && k != "scoville" && k != CardWear.first }
 
     var body: some View {
         let key = looking ?? worn
@@ -317,20 +316,22 @@ struct FinishPicker: View {
                     Text("Pick your finish.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
-                            MetalCard(a: a, name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "",
-                                      number: session.memberNumberText ?? "", wearing: key)
+                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key)
                         } else { FinishPlate(key: key) }
                     }
                     .id(key).transition(.opacity)
-                    .frame(maxWidth: 420).frame(maxWidth: .infinity)
+                    .frame(maxWidth: 230).frame(maxWidth: .infinity)
                     HStack(spacing: 10) {
                         Text(CardWear.name(key)).typo(.section).foregroundStyle(Ember.ink)
                         if locked(key) { ProPill() }
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
-                        ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
+                    // First Edition is always the one on the card, so there's nothing to swap it for.
+                    if worn != CardWear.first {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
+                            ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
+                        }
                     }
                     if size.isAccessibilitySize { ownIsFree }
                 }
@@ -387,7 +388,7 @@ struct FinishPicker: View {
     }
 
     @ViewBuilder private var ownIsFree: some View {
-        if let own, !pro.active {
+        if let own, !pro.active, worn != CardWear.first {
             Text("Your own finish, \(CardWear.name(own)), is always free.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }

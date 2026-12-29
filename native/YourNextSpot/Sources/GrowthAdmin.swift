@@ -171,7 +171,7 @@ private struct FounderSection: View {
     }
 
     var body: some View {
-        EmberSection(title: "No. 0001", footer: done ? "" : "Taking it makes you Chili's founder: No. 0001, the Founding stamp and every card finish. Whoever has the number now gets yours.") {
+        EmberSection(title: "No. 0001", footer: done ? "" : "Taking it makes you Chili's founder: No. 0001, the Host seal and every card finish. Whoever has the number now gets yours.") {
             if info != nil {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(line).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)

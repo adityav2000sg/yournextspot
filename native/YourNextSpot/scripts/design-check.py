@@ -38,8 +38,8 @@ EXEMPT = {
 WAITING = {"TripPlan.swift": "claude/pro-trips", "ProViews.swift": "claude/pro-trips"}
 # The Chili card's parts inside everyday files: fixed art too.
 EXEMPT_PARTS = {
-    "PassportEmber.swift": ["struct MetalCard: View", "private struct Grain: View"],
-    "InviteLadder.swift": ["extension CardFinish", "struct FoundingStamp: View"],
+    "PassportEmber.swift": ["struct MetalCard: View", "struct CardLogo: View"],
+    "InviteLadder.swift": ["extension CardFinish"],
     "ProfileView.swift": ["struct WalletRow: View"],
     "TypeHero.swift": ["func yourCard", "func typeCard"],
 }

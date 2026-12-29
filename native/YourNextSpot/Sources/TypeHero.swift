@@ -23,7 +23,8 @@ struct TypeArt: View {
         // worked out from the dark one's address (the server names them side by side).
         let light = card?.heroLight ?? card?.hero?.replacingOccurrences(of: "-hero@", with: "-herolight@")
         let s = scheme == .dark ? card?.hero : light
-        return s.flatMap(URL.init(string:))
+        // The one C, drawn again for 1.3.6: same names, one folder along.
+        return s.flatMap { URL(string: $0.replacingOccurrences(of: "/brand/cards/", with: "/brand/cards2/")) }
     }
 
     var body: some View {
@@ -232,6 +233,7 @@ struct TypePageView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var added = false
     @State private var pickingFinish = false
+    @AppStorage(InviteLadder.finishKey) private var finishKey = ""
     @State private var pastHero = false
     /// Room for the words on the art, more of it with larger text.
     @ScaledMetric(relativeTo: .body) private var heroText: CGFloat = 200
@@ -428,33 +430,28 @@ struct TypePageView: View {
     private func takesAn(_ name: String) -> Bool { "aeiou".contains(name.lowercased().first ?? "x") }
 
     private func yourCard(_ a: ArchetypeStore.Archetype) -> some View {
-        let f = CardFinish.of(a.key, card: a.card)
-        let finish = a.card?.name ?? CardFinish.types[a.key]?.finish
-        let poster = URL(string: "\(AppConfig.apiBase.absoluteString)/brand/cards/\(a.key)-poster@2x.png")
+        let edition = session.user?.edition
+        let finish = CardWear.worn(finishKey, own: a.key)
         return section(Text("Your Chili card")) {
             VStack(spacing: 16) {
             // The card itself, big, lit by its own colour: the thing you'd show someone.
-            AsyncImage(url: poster) { phase in
-                if let img = phase.image { img.resizable().scaledToFill() } else { f.background(endRadius: 260) }
-            }
-            .frame(width: 220, height: 336)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
-            .shadow(color: f.glow.opacity(0.45), radius: 34, y: 18)
-            .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-            .accessibilityHidden(true)
+            MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount)
+                .frame(width: 260)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
             VStack(spacing: 6) {
-                Text(finish.map { String(localized: "\($0) finish") } ?? String(localized: "Your finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
-                Text("Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet.")
+                Text(edition != nil ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                Text(edition.map { String(localized: "Number \($0). There won't be any more.") }
+                     ?? String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             #if !APPCLIP
-            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
-                .sheet(isPresented: $pickingFinish) { FinishPicker() }
+            if edition == nil {
+                GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
+                    .sheet(isPresented: $pickingFinish) { FinishPicker() }
+            }
             #endif
             if let pass = card.pass, card.canAdd {
                 Group {

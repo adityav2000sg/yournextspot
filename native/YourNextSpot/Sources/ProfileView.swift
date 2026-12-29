@@ -202,19 +202,12 @@ struct WalletRow: View {
         HStack(spacing: 14) {
             Group {
                 if let a = types.current {
-                    // Laid out at full card size (300 x 189, the card's 1.586 ratio) and only then scaled down to
-                    // 60 x 38: squeezed into the small frame first, the card was laid out 38pt high and drew as a dot.
-                    MetalCard(a: a, name: "", number: "")
-                        .frame(width: 300, height: 300 / 1.586)
-                        .environment(\.dynamicTypeSize, .large)   // a picture of the card: its type doesn't grow
-                        .scaleEffect(0.2, anchor: .topLeading)
-                        .frame(width: 60, height: 38, alignment: .topLeading)
+                    CardThumb(a: a)
                 } else {
                     RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.yes)
                 }
             }
-            .frame(width: 60, height: 38)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .frame(width: 38, height: 53)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)

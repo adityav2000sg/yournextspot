@@ -68,6 +68,8 @@ struct LogVisitView: View {
     @State private var videos: [String] = []
     @State private var keptVideos: [String] = []
     @State private var loadingVideos = 0
+    /// Takes over once Log it is tapped: what's still coming in goes onto the visit when it's ready.
+    @State private var late = LateMedia()
     /// Set once the clips belong to a saved visit, so closing the sheet doesn't clear them away.
     @State private var clipsSaved = false
     @State private var savedVisit: Visit? = nil
@@ -615,21 +617,26 @@ struct LogVisitView: View {
                 }
                 withAnimation(Weight.settle) { loadingPhotos += picked.count; loadingVideos += clips.count }
                 Task {
+                    let more = LateMedia.keepGoing(); defer { more() }
                     for item in picked {
+                        await LateMedia.slowly()
                         let img = await PhotoLoad.image(item)
                         withAnimation(Weight.settle) {
                             loadingPhotos = max(0, loadingPhotos - 1)
-                            if let img { photos.append(img) }
+                            if let img, !late.took(photo: img, store) { photos.append(img) }
                         }
                     }
                 }
                 // Clips are cut to a minute and shrunk to 720p HEVC as they come in, one at a time.
                 Task {
+                    let more = LateMedia.keepGoing(); defer { more() }
                     for item in clips {
+                        await LateMedia.slowly()
                         let name = await VideoPrep.importClip(item)
                         withAnimation(Weight.settle) {
                             loadingVideos = max(0, loadingVideos - 1)
-                            if let name { videos.append(name) } else { store.banner = String(localized: "That video couldn't be added.") }
+                            if let name { if !late.took(clip: name, store) { videos.append(name) } }
+                            else if !late.cancelled { store.banner = String(localized: "That video couldn't be added.") }
                         }
                     }
                 }
@@ -640,9 +647,10 @@ struct LogVisitView: View {
                 if !momentTouched { withAnimation(Weight.settle) { moment = spot.experience.moment(at: d) } }
             }
             // Cancelled: the clips written for this log go too (saved ones belong to the visit).
-            .onDisappear { if !clipsSaved { Videos.discard(videos) } }
+            .onDisappear { if !clipsSaved { Videos.discard(videos); late.cancelled = true } }
             .task { await refreshShared() }
             .onAppear {
+                late.cancelled = false
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
                 Task { @MainActor in if baseline == nil { baseline = fingerprint } }
@@ -826,6 +834,7 @@ struct LogVisitView: View {
         saving = true
         normalizeWho()
         let picked = photos
+        late.saving = true
         let cost = costAnswers(), bill = currentBill
         let names = with, ids = withIds
         Task {
@@ -838,6 +847,7 @@ struct LogVisitView: View {
             merged.videoFiles += videos.prefix(clipRoom)
             Videos.discard(Array(videos.dropFirst(clipRoom)))
             clipsSaved = true
+            defer { late.saved(v.id, store) }
             let before = merged
             for n in names where !store.companyNames(merged).contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { merged.with.append(n) }
             if !merged.isJustMe { for id in ids where !merged.withIds.contains(id) { merged.withIds.append(id) } }
@@ -893,6 +903,7 @@ struct LogVisitView: View {
         saving = true
         // Resizing and writing up to ten photos takes a moment: do it off the main thread, with "Saving…" showing.
         let picked = photos
+        late.saving = true
         Task {
             let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
             finishSave(files: keptPhotos + written)
@@ -900,7 +911,7 @@ struct LogVisitView: View {
     }
 
     private func finishSave(files: [String]) {
-        guard let rating else { saving = false; return }
+        guard let rating else { saving = false; photos += late.giveBack(); return }
         if let editing {
             Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) })
             Videos.delete(editing.videoFiles.filter { !keptVideos.contains($0) })
@@ -941,6 +952,7 @@ struct LogVisitView: View {
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank)
         }
+        late.saved(visit.id, store)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
         if let joining { OutingStore.shared.joined(joining.id) }
@@ -1218,6 +1230,8 @@ struct LogVisitView: View {
                             RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).fill(tint.opacity(0.08))
                                 .frame(width: 130, height: 150)
                                 .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)))
+                                .overlay { ProgressView().tint(Ember.ink2) }
+                                .accessibilityElement(children: .ignore).accessibilityLabel("Loading")
                                 .transition(.opacity)
                         }
                         if photoRoom + videoRoom > 0 {
@@ -1328,6 +1342,65 @@ enum OrderText {
 }
 
 /// Brings a picked library photo in quickly: decoded straight to at most 2048px off the main thread, the right way up.
+/// Photos and clips still coming in from the library when Log it is tapped. The visit saves at once, and each of these
+/// goes onto it when it's ready: a minute of video takes a few seconds to shrink, and nobody should have to wait for it.
+@MainActor
+final class LateMedia {
+    /// Saving has begun: what was in the form is on its way, anything after this is ours.
+    var saving = false
+    /// The form was closed without logging.
+    var cancelled = false
+    private var visit: String?
+    private var photos: [UIImage] = []
+    private var clips: [String] = []
+
+    /// True when it was taken; otherwise the form shows it.
+    func took(photo: UIImage, _ store: Store) -> Bool {
+        if cancelled { return true }
+        guard saving else { return false }
+        photos.append(photo); flush(store)
+        return true
+    }
+    func took(clip: String, _ store: Store) -> Bool {
+        if cancelled { Videos.discard([clip]); return true }
+        // The form's own clips are read when the visit is made, so until then they still go there.
+        guard visit != nil else { return false }
+        clips.append(clip); flush(store)
+        return true
+    }
+    func saved(_ id: String, _ store: Store) { visit = id; flush(store) }
+
+    /// Leaving Chili while a video is still being shrunk: iOS gives it the time to finish. Call the answer when done.
+    static func keepGoing() -> () -> Void {
+        #if APPCLIP
+        return {}
+        #else
+        var id = UIBackgroundTaskIdentifier.invalid
+        let end = { if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid } }
+        id = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
+        return end
+        #endif
+    }
+    /// -slowPics 15: every photo and clip takes that long to come in, to log before they have.
+    static func slowly() async {
+        #if DEBUG
+        if let s = Launch.value("-slowPics").flatMap(Double.init) { try? await Task.sleep(for: .seconds(s)) }
+        #endif
+    }
+    /// It couldn't be saved after all: back to the form.
+    func giveBack() -> [UIImage] { defer { photos = []; saving = false }; return photos }
+
+    private func flush(_ store: Store) {
+        guard let visit, !(photos.isEmpty && clips.isEmpty) else { return }
+        let ready = photos, films = clips
+        photos = []; clips = []
+        Task {
+            let files = await Task.detached(priority: .userInitiated) { ready.compactMap(Photos.save) }.value
+            store.addLate(photos: files, clips: films, to: visit)
+        }
+    }
+}
+
 enum PhotoLoad {
     static func image(_ item: PhotosPickerItem, maxSide: Int = 2048) async -> UIImage? {
         guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }

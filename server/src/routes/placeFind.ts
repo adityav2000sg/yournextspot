@@ -15,15 +15,20 @@ import { spend } from "../lib/gemini.js";
 export const placeFindRouter = Router();
 
 const query = z.object({
-  q: z.string().trim().min(3).max(120),
+  q: z.string().trim().min(2).max(120),   // two characters are a whole name in Chinese or Japanese
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
 });
 
 const FIELDS = ["id", "displayName", "formattedAddress", "location", "primaryType", "types", "businessStatus", "addressComponents"]
   .map((f) => "places." + f).join(",");
-const DRINK_OR_FOOD =
-  /(restaurant|cafe|coffee_shop|bar|pub|bakery|food_court|tea_house|dessert_shop|ice_cream_shop|meal_takeaway|juice_shop|wine_bar|night_club|bistro|brunch|breakfast|diner|cafeteria|confectionery|food)$/;
+// Google's whole Food and Drink list (place-types, Table A), so nothing there is dropped as "not food".
+const DRINK_OR_FOOD = new RegExp(
+  "(restaurant|cafe|cafeteria|coffee_(shop|stand|roastery)|bar|bar_and_grill|pub|brewpub|brewery|winery|beer_garden|night_club|" +
+    "bakery|confectionery|deli|diner|bistro|brunch|breakfast|steak_house|tea_house|food_court|food|" +
+    "(dessert|ice_cream|juice|acai|bagel|cake|chocolate|donut|kebab|noodle|pastry|salad|sandwich)_shop|" +
+    "candy_store|chocolate_factory|hot_dog_stand|(meal|pizza)_delivery|meal_takeaway)$",
+);
 const PER_PERSON_DAILY = 25;
 const DAILY_CAP = Number(process.env.PLACES_FIND_DAILY_CAP ?? 150);
 
@@ -45,9 +50,9 @@ function part(c: Component[] | undefined, type: string, short = false) {
 
 function kind(p: GPlace): string {
   const t = [p.primaryType ?? "", ...(p.types ?? [])];
-  if (t.some((x) => /^(bar|pub|wine_bar|night_club|cocktail_bar|lounge_bar|sports_bar)$/.test(x)) && !/cafe|coffee/.test(p.primaryType ?? "")) return "bar";
-  if (t.some((x) => /^(bakery|confectionery|dessert_shop)$/.test(x)) && !/restaurant/.test(p.primaryType ?? "")) return "bakery";
-  if (t.some((x) => /^(cafe|coffee_shop|tea_house|cafeteria)$/.test(x)) && !/restaurant/.test(p.primaryType ?? "")) return "cafe";
+  if (t.some((x) => /^(bar|pub|irish_pub|gastropub|brewpub|brewery|winery|beer_garden|wine_bar|night_club|cocktail_bar|lounge_bar|sports_bar)$/.test(x)) && !/cafe|coffee/.test(p.primaryType ?? "")) return "bar";
+  if (t.some((x) => /^(bakery|confectionery|(dessert|cake|pastry|donut|chocolate)_shop)$/.test(x)) && !/restaurant/.test(p.primaryType ?? "")) return "bakery";
+  if (t.some((x) => /^(cafe|coffee_(shop|stand|roastery)|tea_house|cafeteria)$/.test(x)) && !/restaurant/.test(p.primaryType ?? "")) return "cafe";
   return "restaurant";
 }
 

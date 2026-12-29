@@ -104,6 +104,8 @@ struct PlacePage: View {
             withAnimation(Weight.fade) { pastHero = past }
         }
         .background(Theme.ground)
+        // The cream tint below is for the bar over the picture: on the page it made Apple Maps and Google Maps unreadable by day.
+        .tint(Theme.primaryText)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
@@ -475,7 +477,12 @@ struct PlacePage: View {
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: String(localized: "Details"))
-            Button { chooseMaps = true } label: { smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) }.buttonStyle(.pressable)
+            Button { chooseMaps = true } label: {
+                // The map itself takes no touches, so the button needs a shape of its own.
+                smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Directions").accessibilityAddTraits(.isButton)
             VStack(spacing: 0) {
                 InfoRow(icon: "mappin.and.ellipse", label: String(localized: "Address"), value: address, chevron: true) {
                     if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }

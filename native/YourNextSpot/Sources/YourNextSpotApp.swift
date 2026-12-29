@@ -39,6 +39,7 @@ struct YourNextSpotApp: App {
             RootView()
                 // Text grows with the phone's setting, up to a size every screen still lays out well at.
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .background(TextCap())
                 .environmentObject(Store.shared)
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
@@ -866,6 +867,21 @@ extension View {
             }
             // Again here, for a page pushed inside a screen that opened over the app.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+}
+
+/// The same cap for everything the window shows: sheets, choosers and full screens open beside the app's own views, not
+/// inside them, so they never heard of it.
+private struct TextCap: UIViewRepresentable {
+    func makeUIView(context: Context) -> Cap { Cap() }
+    func updateUIView(_ v: Cap, context: Context) {}
+    final class Cap: UIView {
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
+        required init?(coder: NSCoder) { nil }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            window?.maximumContentSizeCategory = .extraExtraLarge
         }
     }
 }

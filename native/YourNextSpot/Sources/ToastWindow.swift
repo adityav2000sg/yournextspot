@@ -21,6 +21,7 @@ final class ToastWindow {
         host.view.backgroundColor = .clear
         let w = PassThroughWindow(windowScene: scene)
         w.windowLevel = .alert + 1
+        w.maximumContentSizeCategory = .extraExtraLarge
         w.rootViewController = host
         w.backgroundColor = .clear
         w.isHidden = true

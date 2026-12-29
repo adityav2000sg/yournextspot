@@ -104523,58 +104523,58 @@
         }
       }
     },
-    "You've had your three free ones.": {
+    "You've had your three free ones this month.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ya usaste las tres gratis."
+            "value": "Ya usaste las tres gratis de este mes."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você já usou as três grátis."
+            "value": "Você já usou as três grátis deste mês."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Já usaste as três grátis."
+            "value": "Já usaste as três grátis deste mês."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trzy darmowe już za tobą."
+            "value": "Trzy darmowe w tym miesiącu już za tobą."
           }
         }
       }
     },
-    "That was your last free pick.": {
+    "That was your last free pick this month.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esa era tu última propuesta gratis."
+            "value": "Esa era tu última propuesta gratis de este mes."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Essa foi sua última sugestão grátis."
+            "value": "Essa foi sua última sugestão grátis deste mês."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Essa foi a tua última escolha grátis."
+            "value": "Essa foi a tua última escolha grátis deste mês."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To był ostatni darmowy typ."
+            "value": "To był ostatni darmowy typ w tym miesiącu."
           }
         }
       }

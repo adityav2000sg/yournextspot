@@ -103,6 +103,17 @@ final class AskUITests: XCTestCase {
         ask("That tiramisu I had"); found(); XCTAssertFalse(id("ask.held").exists, "The same question the same day counted twice")
         ask("That paella I had"); found(); XCTAssertFalse(id("ask.held").exists, "Finding nothing was held back")
     }
+    /// Three used, and the month after they're back. A clock moved to the month before gives nothing.
+    func testNextMonthAskingWorksAgain() {
+        diary(); open(["-picks", "2"]); sleep(3)
+        ask("That tiramisu I had"); found(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5))
+        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); XCTAssertTrue(has("You've had your three free ones this month."))
+        app.terminate(); open(["-monthsOn", "-1"]); sleep(3); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "An earlier month gave more")
+        app.terminate(); open(["-monthsOn", "1"]); sleep(3); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists, "A new month gave nothing"); XCTAssertTrue(id("ask.choice.0").exists)
+        ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.held").exists)
+        ask("What should I order at Cicheti?"); found(); XCTAssertFalse(id("ask.held").exists)
+        ask("That tiramisu I had"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "The new month never ran out")
+    }
     func testWithProNothingIsHeld() { diary(); open(["-picks", "3", "-pro"]); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists) }
 
     // MARK: Text size, motion, the other tabs

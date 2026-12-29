@@ -297,7 +297,7 @@ struct AskView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(r.visit != nil ? "Found it." : "I have an answer.").font(Typo.display(30)).tracking(-0.6).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.held")
-            line(String(localized: "You've had your three free ones."))
+            line(String(localized: "You've had your three free ones this month."))
             EmberButton(title: String(localized: "Open with Chili Pro")) { offering = .ask }.padding(.top, 18).accessibilityIdentifier("ask.pro")
         }
         .transition(.opacity)
@@ -369,7 +369,7 @@ struct AskView: View {
         guard let r = reply else { return }
         let held = locked
         if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
-        let said = held ? [String(localized: "You've had your three free ones.")] : r.picks.isEmpty ? [r.title] + r.lines : r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
+        let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines : r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
     }
 

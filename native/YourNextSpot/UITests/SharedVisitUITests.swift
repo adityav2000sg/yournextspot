@@ -728,8 +728,14 @@ final class SharedVisitUITests: XCTestCase {
 
     /// Scrolls until it's in reach, above the bar at the bottom: down the page, then back up in case it was above.
     @discardableResult private func find(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        var last = CGRect.null
         for i in 0..<28 {
-            if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < app.frame.height * 0.82 {
+            let there = e.waitForExistence(timeout: i == 0 ? 8 : 1) && e.isHittable
+            let now = there ? e.frame : .null
+            // Low on the screen is fine when the page has no more to scroll.
+            let end = there && now == last
+            last = now
+            if there, end || now.maxY < app.frame.height * 0.82 {
                 sleep(1)
                 // Scrolled too far, its middle is under the title bar, which would take the tap. A short drag, not a swipe:
                 // a swipe can send it off the bottom.

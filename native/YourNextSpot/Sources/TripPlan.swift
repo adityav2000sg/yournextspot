@@ -201,6 +201,7 @@ struct TripsView: View {
         .background(Theme.ground)
         .navigationTitle("Trips")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         .navigationDestination(item: $opened) { TripPlanView(id: $0) }
         #if !APPCLIP
         .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { make() } }) { ChiliProView(from: .trip) }
@@ -283,6 +284,7 @@ struct TripPlanView: View {
         }
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() } } label: { Image(systemName: "ellipsis") }

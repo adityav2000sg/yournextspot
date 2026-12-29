@@ -15,11 +15,11 @@ final class AlertTapUITests: XCTestCase {
             if name.hasPrefix("cold-") { app.terminate() } else { XCUIDevice.shared.press(.home) }
             sleep(2)
             try? "go".write(toFile: "\(out)/\(name).ready", atomically: true, encoding: .utf8)
-            let banner = home.otherElements["NotificationShortLookView"].firstMatch
-            guard banner.waitForExistence(timeout: 25) else { print("ALERT-NONE \(name)"); continue }
-            print("ALERT-SAYS \(name): \(banner.label)")
-            try? banner.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(name)-banner.png"))
-            banner.tap()
+            // The banner by its place: iOS names its element differently from one version to the next.
+            for _ in 0..<50 where !FileManager.default.fileExists(atPath: "\(out)/\(name).sent") { usleep(200_000) }
+            usleep(1_500_000)
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(name)-banner.png"))
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: home.frame.height > 700 ? 0.095 : 0.075)).tap()
             sleep(7)
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(name).png"))
         }

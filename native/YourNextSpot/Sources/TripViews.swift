@@ -229,7 +229,7 @@ private struct TripCalendarSheet: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    Text("Chili looks for flights, hotels and tables you've already booked. It stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
+                    Text("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 8) {

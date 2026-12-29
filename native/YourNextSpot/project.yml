@@ -44,6 +44,8 @@ targets:
         # Links are matched by path (/invite/…, /showdown/…), never by host, so nothing else in the app changes.
         com.apple.developer.associated-domains: ["applinks:server-production-86e3bd3e.up.railway.app", "appclips:server-production-86e3bd3e.up.railway.app"]
         com.apple.developer.applesignin: [Default]
+        # Apple gives an age range where a law asks for one (AgeBand.swift).
+        com.apple.developer.declared-age-range: true
         com.apple.developer.group-session: true
         com.apple.developer.weatherkit: true
         # The share extension leaves links and screenshots here for the app (ShareInbox).
@@ -113,7 +115,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save your Chili posters to Photos."
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings, and flights and hotels when you plan a trip. Nothing leaves your phone."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings, and flights and hotels when you plan a trip. Your calendar is never uploaded."
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along, and find friends already on Chili. Only first names are saved with visits. To find friends, email addresses and phone numbers are turned into one-way codes on this phone; only those codes are checked with Chili, and they are not kept."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Snap a receipt and Chili fills in what you ordered and what it cost, or point the camera at a shopfront or menu to find the spot. It is read on this phone and not kept."

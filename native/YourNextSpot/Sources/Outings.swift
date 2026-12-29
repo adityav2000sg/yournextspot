@@ -246,10 +246,13 @@ extension Outing {
 
     /// Asked before deleting your visit to a shared one: yours goes, theirs stay.
     @MainActor static func deleteQuestion(_ v: Visit) -> String {
-        guard v.outingId != nil else { return String(localized: "Delete this visit and its photos?") }
-        let joined = OutingStore.shared.byId[v.outingId ?? ""]?.people.filter(\.joined).map(\.first) ?? []
-        let others = joined.isEmpty ? Store.shared.companyNames(v) : joined
-        if others.isEmpty { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
+        let plain = String(localized: "Delete this visit and its photos?")
+        guard let id = v.outingId else { return plain }
+        // Not loaded yet: who else has it isn't known, so nobody is named.
+        guard let o = OutingStore.shared.byId[id] else { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
+        // Only invited so far: they have nothing to keep, and the invitation goes with your visit.
+        let others = o.people.filter(\.joined).map(\.first)
+        if others.isEmpty { return plain }
         return others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
             : String(localized: "Delete your visit? \(list(others)) keep theirs.")
     }

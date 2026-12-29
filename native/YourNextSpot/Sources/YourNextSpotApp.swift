@@ -171,6 +171,9 @@ struct RootView: View {
                 } else if !firstRun, let kind = going.opening {
                     goingPro(kind).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1)
                 } else if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
+                #if DEBUG
+                if Launch.has("-proAlerts") { ProAlertsLine().zIndex(3) }
+                #endif
                 #endif
             }
         }

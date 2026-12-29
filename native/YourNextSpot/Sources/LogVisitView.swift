@@ -99,6 +99,7 @@ struct LogVisitView: View {
     @State private var costIsTable = false
     @State private var pickingDate = false
     @State private var tableSize = 2
+    @State private var costSymbol: String?
     /// Set when a receipt has already worked out your share, so saving doesn't split it again.
     @State private var receiptTable: String?
     /// How many were splitting when the receipt worked out your share; a different table size at save splits it again.
@@ -212,6 +213,12 @@ struct LogVisitView: View {
         return Money.parse(answers[i])
     }
 
+    /// What the bill is in: the total's, or before there is one, what's picked beside "What did it cost?". Dirhams picked
+    /// first and shares typed after were saved as the country's own currency.
+    private var billSymbol: String {
+        tableTotal?.symbol ?? costSymbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? "")
+    }
+
     private var currentBill: OutingBill? {
         guard costIsTable else { return nil }
         let typed = splitPeople.map { p in
@@ -226,7 +233,7 @@ struct LogVisitView: View {
             values = typed.map { $0 ?? 0 }
             let sum = values.compactMap { $0 }.reduce(0, +)
             if sum > 0 {
-                total = (tableTotal?.symbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? ""), (sum * 100).rounded() / 100)
+                total = (billSymbol, (sum * 100).rounded() / 100)
             }
         case .percent:
             // One share left blank takes whatever's left of 100%.
@@ -385,7 +392,7 @@ struct LogVisitView: View {
     private var sentLink: Bool { justMe != true && with.contains { n in linked.contains { $0.caseInsensitiveCompare(n) == .orderedSame } } }
 
     /// Decimals the bill's money has: two, or none in yen.
-    private var splitDigits: Int { Currency.digits(tableTotal?.symbol ?? "", country: spot.country) }
+    private var splitDigits: Int { Currency.digits(billSymbol, country: spot.country) }
 
     private func tidySplit(typing: String? = nil) {
         let t = OutingBill.tidy(splitValues, mode: splitMode, digits: splitDigits, typing: typing)
@@ -575,10 +582,10 @@ struct LogVisitView: View {
                         // What it cost sits with the bill and the receipt, not further down the page.
                         if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
                             Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
-                            CostField(text: $answers[i], country: spot.country, tint: tint)
+                            CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 })
                             if costIsTable {
                                 // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
-                                BillSplitEditor(people: splitPeople, currency: tableTotal?.symbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? ""),
+                                BillSplitEditor(people: splitPeople, currency: billSymbol,
                                                 country: spot.country, total: tableTotal?.value, mode: splitMode, values: splitValues, problem: splitProblem,
                                                 invite: guestInvite,
                                                 onMode: setSplitMode,

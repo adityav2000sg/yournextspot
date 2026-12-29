@@ -75,6 +75,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                                   "foodstuff", "foodstuffs", "butcher", "butchers", "butchery", "meat", "meats", "fishmonger", "convenience", "trading",
                                   "7-eleven", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",
                                   "co-op", "spar", "familymart", "family mart", "lawson", "circle k", "lidl", "aldi",
+                                  "mini market", "minimarket", "s\u{00FC}permarket", "bakkal", "kasap", "et \u{00FC}r\u{00FC}nleri", "a101", "bim", "migros", "macrocenter",
                                   "بقالة", "سوبرماركت", "سوبر ماركت", "هايبرماركت", "هايبر ماركت", "ملحمة", "لحوم", "تموينات"]
     /// Apple files grocers and some cafés together, as food markets. A name that serves food or drink wins.
     static func isGrocer(_ i: MKMapItem) -> Bool {
@@ -164,7 +165,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         // they know, not the address line, so whenever a query has two or more words, try its last or first one
         // to three words as a neighbourhood, street, mall or landmark, and search the rest around it. The first
         // place where the rest really turns up wins, and its outlets go first.
-        if found == nil {
+        // A place nearby already called that needs no guessing (and Apple limits how often a phone can ask).
+        let point = here?.coordinate ?? region.center
+        let origin = CLLocation(latitude: point.latitude, longitude: point.longitude)
+        func away(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: origin) ?? .infinity }
+        func close(_ i: MKMapItem) -> Bool { away(i) < 50_000 }
+        func named(_ i: MKMapItem) -> Bool { SearchWords.nameMatches(i.name ?? "", expanded) }
+        if found == nil, !all.contains(where: { named($0) && close($0) }) {
             for (spot, rest) in await anchors(expanded).prefix(3) {
                 let there = await run(rest, region: MKCoordinateRegion(center: spot, latitudinalMeters: 3000, longitudinalMeters: 3000))
                 guard text == query.trimmingCharacters(in: .whitespaces) else { return }
@@ -180,27 +187,31 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         // Apple at all). When nothing Apple found carries the name typed, ask Google through our server, and put its
         // matches first. Apple stays the free first try; this costs nothing while it's inside Google's free tier.
         // "Nearby" is 50 km: a Beans N Brews in India doesn't count when you're searching in Dubai.
-        let point = here?.coordinate ?? region.center
-        let origin = CLLocation(latitude: point.latitude, longitude: point.longitude)
-        func close(_ i: MKMapItem) -> Bool { (i.placemark.location?.distance(from: origin) ?? .infinity) < 50_000 }
-        var namedNearby = all.contains { SearchWords.nameMatches($0.name ?? "", expanded) && close($0) }
-        // No such name yet: show what there is, and look harder once the typing stops (Apple limits how often a phone
-        // can ask, and Google's day is capped per person, so half a name shouldn't use either up).
-        if !namedNearby {
-            items = all
+        var namedNearby = all.contains { named($0) && close($0) }
+        // The same name across town isn't the one on your street: 鱼汤•板面 is 298 m away, another one is 10 km away.
+        let onYourStreets = zone != nil || here == nil || all.contains { named($0) && away($0) < 3000 }
+        // Not yet: show what there is, and look harder once the typing stops (Apple limits how often a phone can ask, and
+        // Google's day is capped per person, so half a name shouldn't use either up).
+        if !namedNearby || !onYourStreets {
+            items = ordered(all, for: expanded, from: origin)
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled, text == query.trimmingCharacters(in: .whitespaces) else { return }
-            // The same name written another way ("Rio's Coffee Lounge" is "Rio's Coffee" on Apple Maps), a place on your
-            // own streets whose name only sounds the same, or one Apple files as a shop or a hotel.
-            async let other = looser(expanded, near: point)
-            async let sounding = soundsNextDoor(expanded)
-            async let misfiled = outsideFood(expanded, near: point)
-            let (o, s, m) = await (other, sounding, misfiled)
+            // Your own streets first: everything Apple has there, by this name, a shorter one or one that sounds the same.
+            let beside = await onMyStreets(expanded)
             guard text == query.trimmingCharacters(in: .whitespaces) else { return }
-            let sureOnes = (s + o.same + m).filter(close)
-            // "Nova Cafe" finding "Nova Pizza", or two sounds alike next door, isn't proof: show it, and still ask Google.
-            namedNearby = o.exact || !m.filter(close).isEmpty || s.contains { SearchWords.nameMatches($0.name ?? "", expanded) }
-            all = Self.merged(sureOnes + all + o.maybe.filter(close))
+            if namedNearby {
+                all = Self.merged(beside.found + all)
+            } else {
+                // The same name written another way ("Rio's Coffee Lounge" is "Rio's Coffee" on Apple Maps), or one Apple
+                // files as a shop or a hotel.
+                async let other = looser(expanded, near: point)
+                async let misfiled = outsideFood(expanded, near: point)
+                let (o, m) = await (other, misfiled)
+                guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+                // "Nova Cafe" finding "Nova Pizza", or two sounds alike next door, isn't proof: show it, and still ask Google.
+                namedNearby = beside.exact || o.exact || m.contains(where: close)
+                all = Self.merged(beside.found + (o.same + m).filter(close) + all + o.maybe.filter(close))
+            }
         }
         // Some spots are on Apple Maps only in Arabic, and Apple finds nothing for an English spelling of them. Ask it
         // again with the likely Arabic ones, and keep what sounds like the name typed.
@@ -216,15 +227,44 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         if text.count >= (SpotNames.hasOther(text) ? 2 : 3), !namedNearby {
             let extra = await Self.google(expanded, near: point)
             guard text == query.trimmingCharacters(in: .whitespaces) else { return }
-            let named = extra.filter { SearchWords.nameMatches($0.name ?? "", expanded) }
+            let byName = extra.filter(named)
             // Google reads names across alphabets better than we can (kanji most of all): its top answers nearby in
             // another alphabet go ahead of Apple's, which don't carry the name at all.
             let other = extra.prefix(2).filter { SpotNames.otherScript($0.name ?? "", than: expanded) && close($0) }
-            all = Self.merged(named + other + all + extra)
+            all = Self.merged(byName + other + all + extra)
         }
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }
-        items = all
+        items = ordered(all, for: expanded, from: origin)
         loading = false
+    }
+
+    /// The places called what was typed go first: on your own streets, then the exact name, then the nearest. Everything
+    /// else keeps Apple's order. When the query named an area, its places already lead.
+    private func ordered(_ all: [MKMapItem], for q: String, from origin: CLLocation) -> [MKMapItem] {
+        let real = all.filter { Self.eats($0, named: q) }
+        guard zone == nil else { return real }
+        let names = [q] + SearchWords.looser(q).same
+        var first: [(rank: Int, metres: Double, item: MKMapItem)] = [], rest: [MKMapItem] = []
+        for i in real {
+            let d = i.placemark.location?.distance(from: origin) ?? .infinity
+            let exact = names.contains { Self.sameName(i.name, $0) }
+            if d < 50_000, exact || SearchWords.nameMatches(i.name ?? "", q) {
+                first.append((d < 3000 ? (exact ? 0 : 1) : (exact ? 2 : 3), d, i))
+            } else { rest.append(i) }
+        }
+        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest
+    }
+
+    private static let services = ["bank", "banks", "atm", "pharmacy", "chemist", "hospital", "clinic", "school", "university", "insurance",
+                                   "trust", "salon", "laundry", "dentist", "dental", "mosque", "church", "petrol", "صيدلية", "بنك", "مستشفى", "مدرسة"]
+    /// Apple's filter lets through anything it has no category for, banks and pharmacies included. Those stay only when the
+    /// name says they serve, or when it's the name typed and not plainly something else.
+    private static func eats(_ i: MKMapItem, named q: String? = nil) -> Bool {
+        guard i.pointOfInterestCategory == nil else { return true }
+        let name = i.name ?? ""
+        if KindHints.serves(name) { return true }
+        guard let q else { return false }
+        return SearchWords.nameMatches(name, q) && !has(name, services)
     }
 
     private struct GoogleSpot: Decodable {
@@ -368,17 +408,28 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         if let region { request.region = region }
         request.resultTypes = .pointOfInterest
         request.pointOfInterestFilter = filter
-        return await Self.ask { MKLocalSearch(request: request) }
-    }
-
-    /// Apple turns a phone away when it asks too often. That isn't "nothing there": wait a moment and ask once more.
-    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] {
-        do { return try await search().start().mapItems } catch {
-            guard (error as? MKError)?.code == .loadingThrottled, !Task.isCancelled else { return [] }
-            try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled else { return [] }
-            return (try? await search().start().mapItems) ?? []
+        // Apple counts every ask: the same one within ten minutes gets the same answer.
+        let key = "\(text)|\(region.map { String(format: "%.3f,%.3f,%.2f", $0.center.latitude, $0.center.longitude, $0.span.latitudeDelta) } ?? "")|\(filter == Self.foodFilter)"
+        if let k = Self.asked[key], k.at.timeIntervalSinceNow > -600 { return k.items }
+        let found = await Self.ask { MKLocalSearch(request: request) }
+        if !found.isEmpty {
+            if Self.asked.count > 80 { Self.asked = [:] }
+            Self.asked[key] = (.now, found)
         }
+        return found
+    }
+    private static var asked: [String: (at: Date, items: [MKMapItem])] = [:]
+
+    /// Apple turns a phone away when it asks too often. That isn't "nothing there": wait a moment and ask again.
+    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] {
+        for wait in [1.5, 4, 0] {
+            do { return try await search().start().mapItems } catch {
+                guard (error as? MKError)?.code == .loadingThrottled, wait > 0, !Task.isCancelled else { return [] }
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return [] }
+            }
+        }
+        return []
     }
 
     /// Food and drink spots right around a point (a photo's location, a calendar booking).
@@ -415,7 +466,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             return await group.reduce(into: []) { $0 += $1 }
         }
         func metres(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: centre) ?? .infinity }
-        let items = merged(clean(found.filter { metres($0) <= radius })).sorted { metres($0) < metres($1) }
+        let items = merged(clean(found.filter { metres($0) <= radius && eats($0) })).sorted { metres($0) < metres($1) }
         if !items.isEmpty { aroundCache = (centre, radius, .now, items) }
         return items
     }
@@ -427,11 +478,20 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         return found.filter { SearchWords.nameMatches($0.name ?? "", text) && ($0.placemark.location?.distance(from: here) ?? .infinity) < 3000 }
     }
 
-    /// Places on your own streets whose name sounds like what was typed, in any alphabet. Close by, two sounds are
-    /// enough to go on ("saleh"); across a city they'd match too much.
-    private func soundsNextDoor(_ text: String) async -> [MKMapItem] {
-        guard let here, !SpotNames.hasOther(text) else { return [] }
-        return await Self.around(here.coordinate, radius: 1500).filter { SpotNames.sounds($0.name ?? "", like: text, atLeast: 2) }
+    /// Your own streets: every place Apple has around you that carries this name, a shorter form of it, or one that sounds
+    /// the same in another alphabet. This close, two sounds are enough to go on ("saleh"); across a city they'd match too much.
+    /// `exact`: one really is called that.
+    private func onMyStreets(_ text: String) async -> (found: [MKMapItem], exact: Bool) {
+        guard let here else { return ([], false) }
+        let names = [text] + SearchWords.looser(text).same
+        var pool = await Self.around(here.coordinate, radius: 1500)
+        // Apple gives at most a few dozen at a time, so in a busy street ask for the shorter names as well.
+        for t in names.dropFirst() where !pool.contains(where: { Self.sameName($0.name, t) }) { pool += await nextDoor(t) }
+        let found = Self.merged(pool.filter { i in
+            let n = i.name ?? ""
+            return names.contains { SearchWords.nameMatches(n, $0) } || (!SpotNames.hasOther(text) && SpotNames.sounds(n, like: text, atLeast: 2))
+        })
+        return (found, found.contains { i in SearchWords.nameMatches(i.name ?? "", text) || names.contains { Self.sameName(i.name, $0) } })
     }
 
     /// The name with less in it. `same`: only what Google adds, or a "The" or "Lounge", is gone. `maybe`: a word is missing.

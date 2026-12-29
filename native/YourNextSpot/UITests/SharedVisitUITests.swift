@@ -436,6 +436,7 @@ final class SharedVisitUITests: XCTestCase {
 
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(name.replacingOccurrences(of: " ", with: "-")).png")) }
     }
 
     private func until(_ what: String, _ t: TimeInterval = 20, _ ok: () -> Bool) {

@@ -12,7 +12,7 @@ import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
 import { canLetter, letteredPoster } from "../lib/cardFace.js";
 import { colourFor, finishFor, isLight, rgb, type CardColour, type RGB } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
-import { EDITION_SIZE, editionNumber, editionText } from "../lib/foundingCreators.js";
+import { EDITION_SIZE, editionNumber } from "../lib/foundingCreators.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -199,15 +199,15 @@ async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: 
  * - suppressHeaderDarkening takes off the grey shade Wallet lays over the top of the art.
  * - iOS 26 prints primary fields in white across the strip whatever colour the pass asks for, so the store card has none.
  */
-type Front = { corner: string; title: string; name: string; rows: [string, string][]; back: object[] };
+type Front = { corner: string; spots: string; title: string; name: string; rows: [string, string][]; back: object[] };
 function front2(f: Front, colour: CardColour) {
   const words = canLetter(f.name) ? { name: f.name, corner: f.corner, ink: colour.fg } : undefined;
   const headerFields = [{ key: "spots", value: f.corner }];
   const row = (at: number) => f.rows.slice(at, at + 2).map(([label, value], i) => ({ key: `row${at + i}`, label, value, ...(i ? { textAlignment: "PKTextAlignmentRight" } : {}) }));
   // VoiceOver can't read the lettering in the art, so the back and the description say it too.
-  const backFields = [{ key: "who", label: "Name", value: f.name }, { key: "count", label: f.corner.includes("of") ? "Edition" : "Logged", value: f.corner }, ...f.back];
+  const backFields = [{ key: "who", label: "Name", value: f.name }, { key: "count", label: "Logged", value: f.spots }, ...f.back];
   const pass = {
-    description: `Chili card: ${f.title}, ${f.name}, ${f.corner}`,
+    description: `Chili card: ${[...new Set([f.title, f.name, f.corner, f.spots])].join(", ")}`,
     backgroundColor: rgb(colour.bg), foregroundColor: rgb(colour.fg), labelColor: rgb(colour.label), footerBackgroundColor: rgb(colour.bg),
     suppressHeaderDarkening: true,
     posterGeneric: {
@@ -228,8 +228,8 @@ walletPassRouter.get("/pass-sample/:key", async (req, res) => {
   if (!env.passCertP12 || !Object.hasOwn(SAMPLES, key)) return res.status(404).json({ error: "No such sample." });
   const c = CARD_2[key], first = key === "first";
   const { pass, words } = front2({
-    corner: first ? editionText(1) : "24 spots", title: SAMPLES[key], name: "Sam Tan",
-    rows: [[first ? "Card" : "Type", SAMPLES[key]], ["Name", "Sam Tan"], first ? ["Type", "The Explorer"] : ["Cities", "3"], ["Since", "Mar 2026"]],
+    corner: first ? "The Explorer" : "24 spots", spots: "24 spots", title: SAMPLES[key], name: "Sam Tan",
+    rows: [[first ? "Card" : "Type", SAMPLES[key]], ["Name", "Sam Tan"], first ? ["Spots", "24"] : ["Cities", "3"], ["Since", "Mar 2026"]],
     back: [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }],
   }, c);
   await sendPass(res, {
@@ -264,15 +264,16 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
   const cityCount = Math.max(cities, spots ? 1 : 0);
-  // /me/pass/2 is the one Chili card (from app 1.3.6): four things only, and First Edition for the people who have it.
+  // /me/pass/2 is the one Chili card (from app 1.3.6): four things only. The people with First Edition have two of them,
+  // each its own pass, so Wallet can hold either or both: First Edition, and with ?card=type their eating type's.
   const v2 = req.path.endsWith("/2");
-  const edition = v2 ? editionNumber(user) : null;
+  const edition = v2 && req.query.card !== "type" && editionNumber(user) !== null;
   const finish = edition ? "first" : finishFor(user, a.key);
   const colour = v2 ? CARD_2[finish] ?? CARD_2.loyalist : colourFor(finish);
   const spotsText = `${spots} ${spots === 1 ? "spot" : "spots"}`;
   const back = [
     { key: "about", label: a.title, value: a.line + (creds[0] ? ` Also: ${creds[0].title.toLowerCase()}. ${creds[0].fact}` : "") },
-    { key: "finish", label: "Your card", value: edition ? `First Edition, ${editionText(edition)}. Only ${EDITION_SIZE} were made.` : finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
+    { key: "finish", label: "Your card", value: edition ? `First Edition. Only ${EDITION_SIZE} were made.` : finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
     { key: "how", label: "Add me on Chili", value: code ? `My friend code is ${code}. Type it in Friends › Add code, or open ${link}.` : `Open ${link}.` },
@@ -333,8 +334,8 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
   if (!v2) return sendPass(res, pass, colour.bg, finish, "cards");
   const title = edition ? "First Edition" : a.title;
   const f = front2({
-    corner: edition ? editionText(edition) : spotsText, title, name, back,
-    rows: [[edition ? "Card" : "Type", title], ["Name", name], edition ? ["Type", a.title] : [cityCount === 1 ? "City" : "Cities", String(cityCount)], ["Since", since]],
+    corner: edition ? a.title : spotsText, spots: spotsText, title, name, back,
+    rows: [[edition ? "Card" : "Type", title], ["Name", name], edition ? ["Spots", String(spots)] : [cityCount === 1 ? "City" : "Cities", String(cityCount)], ["Since", since]],
   }, colour);
-  await sendPass(res, { ...pass, ...f.pass }, colour.bg, finish, "cards-2", f.words);
+  await sendPass(res, { ...pass, ...f.pass, ...(edition ? { serialNumber: `${user.id}-first` } : {}) }, colour.bg, finish, "cards-2", f.words);
 });

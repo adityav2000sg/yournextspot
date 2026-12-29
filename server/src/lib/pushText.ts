@@ -139,6 +139,13 @@ export const pushText = {
     "pt-PT": { title: `${who} entrou em "${crew}"`, body: "Entrou pelo teu link e agora são amigos." },
     pl: { title: `${who} jest już w „${crew}”`, body: "Z twojego linku. Teraz jesteście znajomymi." },
   }, l),
+  usernameChanged: (name: string, l: Lang) => pick({
+    en: { title: `You're @${name} now`, body: "The change you asked for is done. Friends find you by the new one." },
+    es: { title: `Ahora eres @${name}`, body: "El cambio que pediste ya está hecho. Tus amigos te encuentran con el nuevo." },
+    "pt-BR": { title: `Agora você é @${name}`, body: "A mudança que você pediu está feita. Seus amigos acham você pelo novo nome." },
+    "pt-PT": { title: `Agora és @${name}`, body: "A alteração que pediste está feita. Os teus amigos encontram-te pelo novo nome." },
+    pl: { title: `Teraz to @${name}`, body: "Zmiana, o którą prosiłeś(-aś), jest gotowa. Znajomi znajdą cię pod nową nazwą." },
+  }, l),
   listInvite: (who: string, list: string, l: Lang) => pick({
     en: { title: `${who} wants your help with "${list}"`, body: "Add the places you'd go. It's a list you both edit now." },
     es: { title: `${who} quiere tu ayuda con "${list}"`, body: "Añade los sitios a los que irías. Ahora la editáis los dos." },

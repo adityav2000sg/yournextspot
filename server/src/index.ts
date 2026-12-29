@@ -35,6 +35,7 @@ import { proRouter } from "./routes/pro.js";
 import { visitsSocialRouter } from "./routes/visitsSocial.js";
 import { crewsRouter } from "./routes/crews.js";
 import { discoverRouter } from "./routes/discover.js";
+import { cityGuidesApi, cityGuidesPages } from "./routes/cityGuides.js";
 import { publicApiRouter, publicPagesRouter } from "./routes/publicPages.js";
 import { pressRouter } from "./routes/pressPage.js";
 import { startDigest } from "./lib/digest.js";
@@ -135,6 +136,7 @@ api.use("/native", peopleRouter);
 api.use("/native", crewsRouter);
 api.use("/native", discoverRouter);
 api.use("/native", publicApiRouter);
+api.use("/native", cityGuidesApi);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);
@@ -144,6 +146,7 @@ api.use("/", spotsRouter);
 app.use("/api", api);
 app.use("/", pagesRouter);
 app.use("/", publicPagesRouter);
+app.use("/", cityGuidesPages);
 app.use("/", pressRouter);
 
 // ---- Static client (production) ----

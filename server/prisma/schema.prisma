@@ -131,6 +131,7 @@ model User {
   comments               VisitComment[]
   closedFlags            ClosedFlag[]
   hotTakesShares         HotTakesShare[]
+  cityGuides             CityGuide[]
   crews                  CrewMember[]
   crewLinks     CrewLink[]
   listsShared            PlaceListMember[]
@@ -877,4 +878,36 @@ model SetupStepDay {
   count Int    @default(0)
 
   @@id([day, flow, step])
+}
+
+// "Your guide": one public page per city in someone's name (/@username/<slug>, or /g/<token>). `places` is a copy of
+// exactly what they chose to publish, so nothing else on their visits can ever show.
+model CityGuide {
+  id        String         @id @default(cuid())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  token     String         @unique
+  slug      String
+  city      String
+  country   String?
+  live      Boolean        @default(true)
+  intro     String?
+  places    Json
+  days      CityGuideDay[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([userId, slug])
+}
+
+// Guide analytics: counts only, never who.
+model CityGuideDay {
+  guide   CityGuide @relation(fields: [guideId], references: [id], onDelete: Cascade)
+  guideId String
+  day     String
+  opens   Int       @default(0)
+  gets    Int       @default(0)
+  saves   Int       @default(0)
+
+  @@id([guideId, day])
 }

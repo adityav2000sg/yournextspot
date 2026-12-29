@@ -71,7 +71,7 @@ struct RevealSheet: View {
     private func page(_ o: Outing) -> some View {
         let takes = o.takes
         return VStack(alignment: .leading, spacing: 20) {
-            Text(o.names.count > 3 ? String(localized: "You and \(o.names.count) friends") : String(localized: "You and \(Outing.list(o.names))"))
+            Text(o.names.count > 3 ? String(localized: "You and \(o.names.count) others") : String(localized: "You and \(Outing.list(o.names))"))
                 .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             TakeGrid(takes: takes, shown: shown)

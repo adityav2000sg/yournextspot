@@ -70,7 +70,8 @@ struct WhoWasThereSheet: View {
         return names.first { n in
             let words = n.split(separator: " ").count
             guard words <= size, words > 1 || first, PastVisits.sameName(n, full) else { return false }
-            return !beside.contains { $0.caseInsensitiveCompare(full) != .orderedSame && $0.caseInsensitiveCompare(n) != .orderedSame && PastVisits.sameName(n, $0) }
+            // Somebody known by less than that ("Ben" beside "Ben K") doesn't make it unclear who it is.
+            return !beside.contains { $0.split(separator: " ").count >= words && $0.caseInsensitiveCompare(full) != .orderedSame && $0.caseInsensitiveCompare(n) != .orderedSame && PastVisits.sameName(n, $0) }
         }
     }
 
@@ -89,13 +90,14 @@ struct WhoWasThereSheet: View {
             || store.friends.contains { PastVisits.sameName(n, $0.name) } }
         // Out with you before: the same name again, so one person stays one.
         if let n = Self.name(for: c.full, in: everyone, beside: contacts.map(\.full)), !selected.contains(n) { return n }
-        guard taken(c.first), c.full.count > c.first.count else { return c.first }
+        // Another of your contacts it would fit just as well: opened again after a restart, it couldn't tell which one is on the
+        // visit, listed them as not on it, and they went on twice.
+        let shared = { (n: String) in contacts.contains { $0.full != c.full && $0.full.contains(" ") && PastVisits.sameName(n, $0.full) } }
+        guard taken(c.first) || shared(c.first), c.full.count > c.first.count else { return c.first }
         let rest = c.full.dropFirst(c.first.count + 1)
-        for n in 1...max(1, rest.count) {
-            let name = c.first + " " + rest.prefix(n).trimmingCharacters(in: .whitespaces)
-            if !taken(name) { return name }
-        }
-        return c.full
+        // An initial, or the whole surname: Ana Lee beside Ana Lim was "Ana Le", which is another surname.
+        let short = c.first + " " + String(rest.prefix(1))
+        return taken(short) || shared(short) ? c.full : short
     }
 
     private func isPicked(_ c: (full: String, first: String)) -> Bool { onVisit(c) != nil }

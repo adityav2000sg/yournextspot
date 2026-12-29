@@ -978,7 +978,8 @@ struct LogVisitView: View {
     }
 
     private var scoreCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        // A comparison with nothing to ask takes no room, so the gap under the card is the same before and after.
+        TidyStack(spacing: 20) {
             RatingSlider(rating: $rating)
             // Where it stands follows from the verdict, so it waits for one.
             if let rating {

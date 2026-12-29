@@ -340,7 +340,7 @@ struct SettingsPage<Content: View>: View {
                         .clipShape(Corner.shape(Corner.card))
                         .plate(Corner.shape(Corner.card))
                         s.footer.font(.system(.footnote)).foregroundStyle(Ember.ink2)
-                            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

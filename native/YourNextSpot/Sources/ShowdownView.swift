@@ -28,12 +28,7 @@ struct ShowdownView: View {
         .animation(.easeOut(duration: 0.3), value: sd.room?.phase)
         .overlay(alignment: .topLeading) {
             if sd.room?.phase != .done {
-                Button { sd.close() } label: {
-                    Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
-                        .frame(width: 44, height: 44).glass(Circle(), shadow: false)
-                        .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2).tapTarget()
-                }
-                .accessibilityLabel("Leave the game")
+                IconCircle(icon: "xmark", label: String(localized: "Leave the game"), size: 44) { sd.close() }
                 .padding(.leading, Theme.margin).padding(.top, 8)
             }
         }

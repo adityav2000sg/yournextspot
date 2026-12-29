@@ -640,7 +640,7 @@ struct FullMapView: View {
             if store.cities.count > 1 || (aroundYou && !store.cities.isEmpty) {
                 fitButton
                     .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
-                    .padding(.leading, 12)
+                    .padding(.leading, Theme.margin)
                     .padding(.top, 8)
             }
         }
@@ -726,7 +726,7 @@ struct FullMapView: View {
                     }
                 }
                 .buttonStyle(.pressable)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
             }
             .scrollClipDisabled()
         }
@@ -781,6 +781,7 @@ struct FullMapView: View {
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }
+        .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
     }
 
     /// Pull back until every city you've eaten in is on screen at once.

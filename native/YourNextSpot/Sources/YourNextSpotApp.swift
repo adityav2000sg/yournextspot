@@ -708,7 +708,11 @@ struct TopBar: View {
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
-                        Image(systemName: "location.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                        // Only beside a real city, in the mark Home wears once you have spots.
+                        if title != String(localized: "Your spots") {
+                            Image(systemName: "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
+                                .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
+                        }
                         Text(title).typo(.large).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
@@ -718,21 +722,8 @@ struct TopBar: View {
                 }
             }
             Spacer()
-            RoundIconButton(icon: "magnifyingglass", label: String(localized: "Search and add")) { showSearch = true }
-            Button { showProfile = true } label: {
-                if let u = session.user, u.avatarVersion != nil {
-                    Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
-                } else {
-                    Group {
-                        if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
-                    }
-                    .scaledFont(17, .semibold)
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .emberFill(Circle())
-                }
-            }
-            .accessibilityLabel("Profile")
+            IconCircle(icon: "magnifyingglass", label: String(localized: "Search and add"), size: 44) { showSearch = true }
+            ProfileCircle(showProfile: $showProfile)
         }
     }
 }

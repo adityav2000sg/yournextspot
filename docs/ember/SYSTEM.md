@@ -44,6 +44,7 @@ edge. Never at a number typed in by hand.
 - A line between rows starts where the words start.
 - Close sits top left on every sheet and full-screen page. The right side is for what you do there: share, menu, save. Only a small card or
   banner inside a page keeps its X top right.
+  Hot Takes is a story, and a story's X is top right, as in every app that has them.
 - A row that runs to the screen's edges bleeds by exactly `-Theme.margin`, so its first card lines up with the words above it.
 
 ## Colour

@@ -160,7 +160,7 @@ struct MoneyEntryCard: View {
                     }
                     Spacer(minLength: 8)
                     NavigationLink { MoneyView() } label: {
-                        LinkLabel(title: String(localized: "Money"))
+                        LinkLabel(title: String(localized: "See all"))
                     }
                     .buttonStyle(.textLink)
                 }

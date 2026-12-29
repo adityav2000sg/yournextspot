@@ -624,6 +624,24 @@ extension View {
     }
 }
 
+// MARK: - Sheets as tall as what's in them
+
+/// A short sheet: exactly as tall as its content, and it can still be pulled up when the text is very large.
+/// The content scrolls inside it, so nothing is ever cut off.
+struct SnugSheet<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 400
+    var body: some View {
+        ScrollView {
+            content()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { h in if h > 0 { height = h } }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height), .large])
+        .presentationBackground(Theme.ground)
+    }
+}
+
 // MARK: - Fingers and first-time hints
 
 extension View {

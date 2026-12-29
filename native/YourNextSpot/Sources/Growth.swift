@@ -185,8 +185,7 @@ struct InviteAskCard: View {
     private var who: String { crew?.first ?? name ?? String(localized: "Someone") }
 
     var body: some View {
-        // Scrolls when the text is large, so the buttons are never cut off.
-        ScrollView {
+        SnugSheet {
         VStack(spacing: 16) {
             Avatar(friend: Friend(id: ask.code, name: crew?.first ?? name ?? "?"), size: 64)
             VStack(spacing: 8) {
@@ -219,9 +218,6 @@ struct InviteAskCard: View {
         }
         .padding(24)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents(ask.crew == nil ? [.height(360), .large] : [.height(400), .large])
-        .presentationBackground(Theme.ground)
         .task {
             if let t = ask.crew {
                 crew = await CrewLinkInfo.load(t)
@@ -404,7 +400,7 @@ struct PhotoShareAsk: View {
     var done: (Bool) -> Void
     var body: some View {
         // Scrolls when the text is large, so the buttons are never cut off.
-        ScrollView {
+        SnugSheet {
         VStack(spacing: 16) {
             Image(systemName: "photo.on.rectangle.angled")
                 .scaledFont(30, .semibold, cap: 1.2).foregroundStyle(Ember.ember)
@@ -428,9 +424,6 @@ struct PhotoShareAsk: View {
         }
         .padding(24)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(380), .large])
-        .presentationBackground(Theme.ground)
         .sensoryFeedback(.selection, trigger: true)
     }
 

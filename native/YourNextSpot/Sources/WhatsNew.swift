@@ -147,7 +147,7 @@ struct NewsOpening: View {
             group.cancelAll()
         }
         // Both at once, so no frame is ever drawn at the time that passed while it waited.
-        clock?.resume(from: Self.lead)
+        if show.features.first == .card { clock?.resume(from: Self.lead) }
         typeReady = true
     }
     @State private var typeReady = ArchetypeStore.shared.current != nil

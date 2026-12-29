@@ -285,7 +285,7 @@ struct ReceiptButton: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(result ?? String(localized: "Scan it, or pick a photo you took earlier."))
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if reading { ProgressView() }

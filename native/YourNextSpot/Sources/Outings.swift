@@ -1054,6 +1054,8 @@ struct BillSplitEditor: View {
     @State private var taps = 0
     /// Names being typed for people who don't have one yet. The form holds them, so saving mid-word still counts them.
     @Binding var names: [String: String]
+    /// Told when the line saying whether it adds up comes on and off the screen.
+    var onSeen: (Bool) -> Void = { _ in }
     @FocusState private var naming: String?
     @FocusState private var typing: String?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1140,6 +1142,8 @@ struct BillSplitEditor: View {
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(problem == nil ? Ember.good : Ember.ember)
                 .animation(Weight.settle, value: problem)
+                .onScrollVisibilityChange(threshold: 0.9) { onSeen($0) }
+                .onDisappear { onSeen(false) }
             }
         }
         .sensoryFeedback(.selection, trigger: taps)

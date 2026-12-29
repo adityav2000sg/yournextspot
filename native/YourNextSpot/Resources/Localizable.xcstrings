@@ -52975,31 +52975,31 @@
         }
       }
     },
-    "Names stay on your phone. Only the first name is saved with the visit.": {
+    "Names stay on your phone. The visit keeps the first name, and an initial if it needs one.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los nombres se quedan en tu teléfono. Con la visita solo se guarda el nombre de pila."
+            "value": "Los nombres se quedan en tu teléfono. Con la visita se guarda el nombre de pila, y una inicial si hace falta."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nomes ficam no seu celular. Só o primeiro nome é salvo com a visita."
+            "value": "Os nomes ficam no seu celular. A visita guarda o primeiro nome e, se precisar, uma inicial."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nomes ficam no teu telemóvel. Só o primeiro nome é guardado com a visita."
+            "value": "Os nomes ficam no teu telemóvel. A visita guarda o primeiro nome e, se for preciso, uma inicial."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nazwiska zostają w telefonie. Z wizytą zapisujemy tylko imię."
+            "value": "Nazwiska zostają w telefonie. Z wizytą zapisujemy imię, a w razie potrzeby także inicjał."
           }
         }
       }
@@ -70352,6 +70352,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wyloguj się lub usuń konto"
+          }
+        }
+      }
+    },
+    "Sign out? Some changes aren't backed up yet. They stay on this phone and go up when you sign in here again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cerrar sesión? Algunos cambios aún no tienen copia. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión aquí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair da conta? Algumas alterações ainda não têm backup. Elas ficam neste celular e sobem quando você entrar de novo aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar sessão? Algumas alterações ainda não estão guardadas na conta. Ficam neste telemóvel e são enviadas quando voltares a iniciar sessão aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wylogować się? Niektóre zmiany nie mają jeszcze kopii. Zostaną na tym telefonie i wyślą się, gdy znów się tu zalogujesz."
           }
         }
       }

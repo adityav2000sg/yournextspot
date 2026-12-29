@@ -100,6 +100,9 @@ struct OutingTagBody: Encodable {
     let bill: OutingBill?
     /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
     let clearBill: Bool?
+    /// Who was taken off, by id and by typed name. Only they go; anyone else left out stays.
+    let takenOff: [String]
+    let namesOff: [String]
 }
 
 /// One shared visit, as the server shows it to you.

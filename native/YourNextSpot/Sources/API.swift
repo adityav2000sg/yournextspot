@@ -251,6 +251,8 @@ struct MeUser: Codable, Equatable {
     var edition: String?
     /// First Edition and the free Pro with it are still to be opened (GoingPro.swift): once per person, on any phone.
     var gift: Bool?
+    /// How often Chili may bring up Pro when it opens: 1 every time, 5 every fifth, 0 never. nil: every time.
+    var proAskEvery: Int?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// What you don't eat or drink (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).

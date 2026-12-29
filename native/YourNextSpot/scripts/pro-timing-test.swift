@@ -5,41 +5,30 @@ var failed = 0
 func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED", what) } }
 var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Dubai")!
 func at(_ day: Int, _ hour: Int = 12) -> Date { cal.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour))! }
-func offers(_ s: ProTiming.Seen, _ n: Int, _ now: Date) -> Bool { ProTiming.offers(s, places: n, now: now, calendar: cal) }
 typealias S = ProTiming.Seen
 
-check(!offers(S(), 0, at(1)), "nobody with nothing logged")
-check(!offers(S(third: at(1)), 2, at(9)), "two places, one was deleted")
-check(!offers(S(), 3, at(1)), "three places, not noted yet")
-check(offers(S(third: at(1)), 3, at(1)), "three places, never offered")
-check(!offers(S(third: at(1), last: at(1)), 9, at(1, 23)), "twice in a day")
-check(!offers(S(third: at(1), asked: at(9, 8)), 9, at(9, 20)), "a rating this morning")
-check(!offers(S(third: at(1), last: at(1)), 9, at(2)), "the day after")
-check(offers(S(third: at(1), last: at(1, 20)), 9, at(3, 8)), "every other day, in the morning")
-check(offers(S(third: at(1), last: at(12)), 9, at(14)), "still every other day at thirteen days")
-check(!offers(S(third: at(1), last: at(13)), 9, at(15)), "weekly from two weeks")
-check(!offers(S(third: at(1), last: at(12)), 9, at(18)), "six days")
-check(offers(S(third: at(1), last: at(12)), 9, at(19)), "seven days")
-check(offers(S(third: at(1), last: at(1), nos: 2), 9, at(4)), "two Not nows change nothing")
-check(!offers(S(third: at(1), last: at(1), nos: 3), 9, at(30)), "three Not nows, twenty-nine days")
-check(offers(S(third: at(1), last: at(1), nos: 3), 9, at(31)), "three Not nows, thirty days")
-check(offers(S(third: at(1), last: at(300)), 9, at(2)), "a clock that was once wrong")
+func turn(_ s: S, _ n: Int = 9, sells: Bool = true, due: Bool = false, every: Int = 1) -> ProTiming.Turn? { ProTiming.turn(s, places: n, sells: sells, ratingDue: due, every: every) }
+check(turn(S(), 0) == nil && turn(S(), 2, due: true) == nil, "nobody before their third place")
+check(turn(S(), 3) == .offer, "the first opening after it")
+check(turn(S(rating: true)) == .offer, "the rating's turn, not due: Pro")
+check(turn(S(), every: 0) == nil && turn(S(), sells: false, due: true, every: 0) == nil, "switched off")
 
-/// Three openings a day for sixty days, as ProNudge keeps count: P an offer, R a rating.
-func live(says no: Bool, sells: Bool = true, rating: (Int) -> Bool) -> String {
-    var s = S(third: at(1)), out: [String] = [], rated = false
-    for d in 1...60 { for h in [8, 13, 21] {
-        guard let t = ProTiming.turn(s, places: 9, sells: sells, ratingDue: !rated && rating(d), now: at(d, h), calendar: cal) else { continue }
-        s.asked = at(d, h); s.rating = t == .offer
-        if t == .offer { s.last = at(d, h); if no { s.nos += 1 }; out.append("P\(d)") }
-        if t == .rate { rated = true; out.append("R\(d)") }
-    } }
-    return out.joined(separator: " ")
+/// Twenty openings in a row, as ProNudge keeps count: P for Pro, R for the rating, a dot for neither.
+func live(sells: Bool = true, every: Int = 1, due: (Int, Int) -> Bool) -> String {
+    var s = S(), out = "", rated = 0
+    for i in 1...20 {
+        let t = turn(s, sells: sells, due: due(i, rated), every: every)
+        s = ProTiming.next(s, did: t)
+        if t == .rate { rated += 1 }
+        out += t == .offer ? "P" : t == .rate ? "R" : "."
+    }
+    return out
 }
-check(live(says: true) { _ in true } == "P1 R2 P3 P5 P35", "always no: \(live(says: true) { _ in true })")
-check(live(says: true) { _ in false } == "P1 P3 P5 P35", "always no, no rating due: \(live(says: true) { _ in false })")
-check(live(says: false) { $0 >= 4 } == "P1 P3 R4 P5 P7 P9 P11 P13 P20 P27 P34 P41 P48 P55", "never answers: \(live(says: false) { $0 >= 4 })")
-check(live(says: true, sells: false) { $0 >= 4 } == "R4", "with Pro, one rating and nothing else")
+check(live { _, _ in true } == "PRPRPRPRPRPRPRPRPRPR", "taking turns: \(live { _, _ in true })")
+check(live { _, r in r == 0 } == "PRPPPPPPPPPPPPPPPPPP", "one rating is all Apple gets: \(live { _, r in r == 0 })")
+check(live { i, r in i >= 6 && r == 0 } == "PPPPPRPPPPPPPPPPPPPP", "due later: \(live { i, r in i >= 6 && r == 0 })")
+check(live(sells: false) { i, r in i >= 3 && r == 0 } == "..R.................", "with Pro, the rating and nothing else")
+check(live(every: 3) { _, r in r == 0 } == "P..R..P..P..P..P..P.", "every third: \(live(every: 3) { _, r in r == 0 })")
 
 let ends = at(8, 14)
 func due(_ d: Int, _ h: Int, _ renews: Bool = true) -> Int? { ProTiming.reminder(ends: ends, renews: renews, now: at(d, h)) }

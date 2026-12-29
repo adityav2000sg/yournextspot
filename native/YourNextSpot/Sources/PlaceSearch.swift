@@ -265,7 +265,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     private static let services = ["bank", "banks", "atm", "pharmacy", "chemist", "hospital", "clinic", "school", "university", "insurance",
-                                   "trust", "salon", "laundry", "dentist", "dental", "mosque", "church", "petrol", "صيدلية", "بنك", "مستشفى", "مدرسة"]
+                                   "trust", "banking", "salon", "laundry", "dentist", "dental", "mosque", "church", "petrol", "صيدلية", "بنك", "مستشفى", "مدرسة"]
     /// Apple's filter lets through anything it has no category for, banks and pharmacies included. Those count as food when
     /// the name says they serve, or when it's the name typed and not plainly something else. False sorts it last, never out.
     private static func eats(_ i: MKMapItem, named q: String? = nil) -> Bool {
@@ -457,10 +457,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         if let k = aroundCache, k.radius == radius, k.c.distance(from: centre) < radius / 10, k.at.timeIntervalSinceNow > -600 { return k.items }
         let region = MKCoordinateRegion(center: c, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
         let found = await withTaskGroup(of: [MKMapItem].self) { group in
-            group.addTask { @MainActor in
-                let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
-                r.pointOfInterestFilter = nearFilter
-                return await ask { MKLocalSearch(request: r) }
+            // The closest streets on their own as well: the wide answer is cut short where there's a lot.
+            for metres in radius > 600 ? [radius, 300] : [radius] {
+                group.addTask { @MainActor in
+                    let r = MKLocalPointsOfInterestRequest(center: c, radius: metres)
+                    r.pointOfInterestFilter = nearFilter
+                    return await ask { MKLocalSearch(request: r) }
+                }
             }
             for word in ["restaurant", "cafe", "bar", "bakery", "food"] {
                 group.addTask { @MainActor in
@@ -481,9 +484,9 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.
-    private func nextDoor(_ text: String) async -> [MKMapItem] {
+    private func nextDoor(_ text: String, across: Double = 3000) async -> [MKMapItem] {
         guard let here else { return [] }
-        let found = await run(text, region: MKCoordinateRegion(center: here.coordinate, latitudinalMeters: 3000, longitudinalMeters: 3000))
+        let found = await run(text, region: MKCoordinateRegion(center: here.coordinate, latitudinalMeters: across, longitudinalMeters: across))
         return found.filter { SearchWords.nameMatches($0.name ?? "", text) && ($0.placemark.location?.distance(from: here) ?? .infinity) < 3000 }
     }
 
@@ -494,6 +497,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         guard let here else { return ([], false) }
         let names = [text] + SearchWords.looser(text).same
         var pool = await Self.around(here.coordinate, radius: 1500)
+        // Some places Apple gives up only when asked about a few hundred metres: 鱼汤•板面, 298 m away, wasn't in the answer for 2 km.
+        pool += await nextDoor(text, across: 800)
         // Apple gives at most a few dozen at a time, so in a busy street ask for the shorter names as well.
         for t in names.dropFirst() where !pool.contains(where: { Self.sameName($0.name, t) }) { pool += await nextDoor(t) }
         let found = Self.merged(pool.filter { i in

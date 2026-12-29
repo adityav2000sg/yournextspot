@@ -166,7 +166,7 @@ walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
 
 type Lettering = { name: string; corner: string; ink: RGB };
 /** Zips, signs and sends a pass. "words" go into the poster art itself. Light cards get the ink logo. */
-async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2", words?: Lettering, ticket = false) {
+async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2", words?: Lettering) {
   try {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
@@ -177,7 +177,6 @@ async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: 
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
     files.push(...artFiles(key, dir).map(([n, d]): [string, Buffer] => [n, words && n.startsWith("artwork") ? letteredPoster(d, words.name, words.corner, words.ink) : d]));
-    if (ticket) for (const f of files) if (f[0].startsWith("strip")) { f[0] = f[0].replace("strip", "background"); f[1] = artFiles(key, dir).find(([n]) => n === f[0].replace("background", "artwork"))![1]; }
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));
@@ -199,9 +198,10 @@ async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: 
  *   lettered into the art (lib/cardFace.ts). A name our font can't write stays in Wallet's own fields.
  * - suppressHeaderDarkening takes off the grey shade Wallet lays over the top of the art.
  * - iOS 26 prints primary fields in white across the strip whatever colour the pass asks for, so the store card has none.
- *   It also squeezes secondary and auxiliary fields into one row, so there are only two.
+ *   It also squeezes secondary and auxiliary fields into one row, so there are only two. (Its event ticket would fill
+ *   the card, but blurs the art and prints white on the light cards.)
  */
-type Front = { corner: string; spots: string; title: string; name: string; back: object[] };
+type Front = { first: boolean; corner: string; spots: string; title: string; name: string; back: object[] };
 function front2(f: Front, colour: CardColour) {
   const words = canLetter(f.name) ? { name: f.name, corner: f.corner, ink: colour.fg } : undefined;
   const headerFields = [{ key: "spots", value: f.corner }];
@@ -217,7 +217,7 @@ function front2(f: Front, colour: CardColour) {
       footerFields: words ? [] : [{ key: "name", value: f.name }],
       backFields,
     },
-    storeCard: { headerFields, primaryFields: [], secondaryFields: [{ key: "kind", label: "Type", value: f.title }, { key: "owner", label: "Name", value: f.name, textAlignment: "PKTextAlignmentRight" }], auxiliaryFields: [], backFields },
+    storeCard: { headerFields, primaryFields: [], secondaryFields: [{ key: "kind", label: f.first ? "Card" : "Type", value: f.title }, { key: "owner", label: "Name", value: f.name, textAlignment: "PKTextAlignmentRight" }], auxiliaryFields: [], backFields },
   };
   return { pass, words };
 }
@@ -229,17 +229,13 @@ walletPassRouter.get("/pass-sample/:key", async (req, res) => {
   if (!env.passCertP12 || !Object.hasOwn(SAMPLES, key)) return res.status(404).json({ error: "No such sample." });
   const c = CARD_2[key], first = key === "first";
   const { pass, words } = front2({
-    corner: first ? "The Explorer" : "24 spots", spots: "24 spots", title: SAMPLES[key], name: "Sam Tan",
+    first, corner: first ? "The Explorer" : "24 spots", spots: "24 spots", title: SAMPLES[key], name: "Sam Tan",
     back: [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }],
   }, c);
-  // ?as=ticket: a trial of the other iOS 26 style, which fills the card with a blurred picture.
-  const ticket = req.query.as === "ticket";
-  const { storeCard, ...rest } = pass;
-  const older = ticket ? { eventTicket: { headerFields: storeCard.headerFields, primaryFields: [{ key: "kind", label: "Type", value: SAMPLES[key] }], secondaryFields: [{ key: "owner", label: "Name", value: "Sam Tan" }], auxiliaryFields: [{ key: "from", label: "Since", value: "Mar 2026" }], backFields: [] } } : { storeCard };
   await sendPass(res, {
-    formatVersion: 1, passTypeIdentifier: env.passTypeId, teamIdentifier: env.passTeamId, serialNumber: `sample-${key}${ticket ? "-ticket" : ""}`,
-    organizationName: "Chili", ...rest, ...older,
-  }, c.bg, key, "cards-2", words, ticket);
+    formatVersion: 1, passTypeIdentifier: env.passTypeId, teamIdentifier: env.passTeamId, serialNumber: `sample-${key}`,
+    organizationName: "Chili", ...pass,
+  }, c.bg, key, "cards-2", words);
 });
 
 walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) => {
@@ -338,7 +334,7 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
   if (!v2) return sendPass(res, pass, colour.bg, finish, "cards");
   const title = edition ? "First Edition" : a.title;
   const f = front2({
-    corner: edition ? a.title : spotsText, spots: spotsText, title, name, back,
+    first: edition, corner: edition ? a.title : spotsText, spots: spotsText, title, name, back,
   }, colour);
   await sendPass(res, { ...pass, ...f.pass, ...(edition ? { serialNumber: `${user.id}-first` } : {}) }, colour.bg, finish, "cards-2", f.words);
 });

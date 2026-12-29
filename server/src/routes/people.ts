@@ -238,7 +238,7 @@ peopleRouter.post("/admin/username-requests/:id/approve", requireAuth, async (re
   // The app sends the name that was on your screen: if they've asked for another since, look again first.
   if (typeof req.body?.username === "string" && req.body.username !== r.username) return res.status(409).json({ error: "They've just changed what they asked for. Refresh and look again." });
   const grant = foundingGrant(r.user);
-  if (grant && "username" in grant) return res.status(409).json({ error: "They're a founding creator, listed by this username. Change the list first, or they'd lose their card." });
+  if (grant?.byUsername) return res.status(409).json({ error: "They're a founding creator, listed by this username. Change the list first, or they'd lose their card." });
   if (await usernameTaken(r.username, r.userId)) return res.status(409).json({ error: `@${r.username} has been taken since they asked.` });
   try {
     await prisma.$transaction(async (tx) => {

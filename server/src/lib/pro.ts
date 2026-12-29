@@ -1,10 +1,16 @@
 import { prisma } from "../prisma.js";
+import { giftedPro } from "./foundingCreators.js";
 import { PRO_LIFETIME, type ProTransaction } from "./appStore.js";
 
-/** Sets User.proUntil from their subscriptions: the latest end of any that wasn't refunded. */
-async function refreshPro(userId: string) {
-  const best = await prisma.proSubscription.findFirst({ where: { userId, revokedAt: null }, orderBy: { expiresAt: "desc" }, select: { expiresAt: true } });
-  await prisma.user.updateMany({ where: { id: userId }, data: { proUntil: best?.expiresAt ?? null } });
+/** Sets User.proUntil from their subscriptions, the latest end of any that wasn't refunded, or a First Edition's free year if that runs longer. */
+export async function refreshPro(userId: string) {
+  const [best, user] = await Promise.all([
+    prisma.proSubscription.findFirst({ where: { userId, revokedAt: null }, orderBy: { expiresAt: "desc" }, select: { expiresAt: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { username: true, friendCode: true, inviteCode: true, editionNo: true, editionUntil: true } }),
+  ]);
+  if (!user) return;
+  const paid = best?.expiresAt ?? null;
+  await prisma.user.updateMany({ where: { id: userId }, data: { proUntil: giftedPro({ ...user, proUntil: paid }) ?? paid } });
 }
 
 /**

@@ -51,6 +51,17 @@ struct GrowthReport: Decodable {
         var id: String { flow }
     }
 
+    /// Cards shared in one Monday-to-Sunday week. Missing on older servers.
+    struct Shares: Decodable, Identifiable {
+        let week: String
+        /// `people` shared at least one card, `active` opened Chili that week.
+        let people, active: Int
+        let percent: Int?
+        let sent, saved, alertOpened, alertSent: Int
+        var id: String { week }
+    }
+
+    var shares: [Shares] = []
     var setup30d: [Setup] = []
     var generatedAt: String?
     var days: [Day]
@@ -59,7 +70,7 @@ struct GrowthReport: Decodable {
     var sources30d: [String: Int]
     var diagnostics: [Diagnostic]
 
-    enum K: String, CodingKey { case generatedAt, days, cohorts, kFactor30d, sources30d, diagnostics, setup30d }
+    enum K: String, CodingKey { case generatedAt, days, cohorts, kFactor30d, sources30d, diagnostics, setup30d, shares }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         generatedAt = try? c.decodeIfPresent(String.self, forKey: .generatedAt)
@@ -69,6 +80,7 @@ struct GrowthReport: Decodable {
         sources30d = (try? c.decodeIfPresent([String: Int].self, forKey: .sources30d)) ?? [:]
         diagnostics = (try? c.decodeIfPresent([Diagnostic].self, forKey: .diagnostics)) ?? []
         setup30d = (try? c.decodeIfPresent([Setup].self, forKey: .setup30d)) ?? []
+        shares = (try? c.decodeIfPresent([Shares].self, forKey: .shares)) ?? []
     }
     init(days: [Day], cohorts: [Cohort], kFactor30d: Double, sources30d: [String: Int], diagnostics: [Diagnostic]) {
         self.days = days; self.cohorts = cohorts; self.kFactor30d = kFactor30d; self.sources30d = sources30d; self.diagnostics = diagnostics
@@ -136,6 +148,9 @@ struct GrowthReport: Decodable {
                                 Diagnostic(signature: "Slow launch · 4.1 s", kind: "launch", count: 5, lastSeen: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-3 * 86_400)), appVersion: "1.3.1"),
                             ])
         out.setup30d = [Setup(flow: "first-open", steps: zip(["opening", "places", "verdicts", "reveal", "keep", "done"], [400, 372, 341, 336, 330, 322]).map { .init(step: $0, count: $1) })]
+        out.shares = cohorts.suffix(4).enumerated().map { i, c in
+            Shares(week: c.week, people: 9 + i * 4, active: 96 + i * 14, percent: [9, 12, 14, 15][i], sent: 12 + i * 6, saved: 3 + i, alertOpened: i, alertSent: i / 2)
+        }
         return out
     }
 }
@@ -341,6 +356,7 @@ struct GrowthAdminView: View {
                     activeChart
                     sources(r)
                     firstOpen(r)
+                    shares(r)
                     retention(r)
                     viral(r)
                     crashes(r)
@@ -503,6 +519,35 @@ struct GrowthAdminView: View {
                 .chartXAxis(.hidden)
                 .chartYAxis { AxisMarks { _ in AxisValueLabel().font(.system(.footnote)).foregroundStyle(Ember.ink) } }
                 .frame(height: CGFloat(s.count) * 34 + 10)
+            }
+        }
+    }
+
+    /// How many people share a card each week, newest first.
+    @ViewBuilder private func shares(_ r: GrowthReport) -> some View {
+        if !r.shares.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Who shares a card").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Grid(alignment: .trailing, horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow {
+                        Text("Week of").gridColumnAlignment(.leading)
+                        Text("People"); Text("Cards"); Text("Of active")
+                    }
+                    .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2)
+                    ForEach(r.shares.reversed()) { s in
+                        GridRow {
+                            Text(short(s.week)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                            Text(s.people.formatted()).font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink)
+                            Text((s.sent + s.saved).formatted()).font(.system(.subheadline).monospacedDigit()).foregroundStyle(Ember.ink2)
+                            cell(s.percent.map { Double($0) / 100 })
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(16)
+                .plate(Corner.shape(Corner.card))
+                Text("People who sent or saved at least one card that week, Monday to Sunday, out of everyone who opened Chili. The weekly note over these weeks: \(r.shares.reduce(0) { $0 + $1.alertOpened }) opened, \(r.shares.reduce(0) { $0 + $1.alertSent }) shared.")
+                    .font(.system(.footnote)).foregroundStyle(Ember.ink2)
             }
         }
     }

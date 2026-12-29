@@ -120806,6 +120806,180 @@
           }
         }
       }
+    },
+    "Worth sharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digno de compartir"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warto się podzielić"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale compartilhar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale a pena partilhar"
+          }
+        }
+      }
+    },
+    "Once a week at most: a place you loved, its card ready to send. Never one you kept to yourself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como mucho una vez por semana: un sitio que te encantó, con su tarjeta lista para enviar. Nunca uno que guardaste solo para ti."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najwyżej raz w tygodniu: miejsce, które cię zachwyciło, z kartą gotową do wysłania. Nigdy takie, które masz tylko dla siebie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No máximo uma vez por semana: um lugar que você amou, com o cartão pronto para enviar. Nunca um que você guardou só para você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No máximo uma vez por semana: um sítio que adoraste, com o cartão pronto a enviar. Nunca um que guardaste só para ti."
+          }
+        }
+      }
+    },
+    "%@ deserves a crowd.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ merece un lleno total."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: tu powinny być tłumy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ merece casa cheia."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ merece casa cheia."
+          }
+        }
+      }
+    },
+    "You're obsessed. Your card's ready to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es tu obsesión. Tu tarjeta está lista para enviar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To twoja obsesja. Karta jest gotowa do wysłania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É a sua obsessão. Seu cartão está pronto para enviar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É a tua obsessão. O teu cartão está pronto a enviar."
+          }
+        }
+      }
+    },
+    "Who'd love %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿A quién le encantaría %@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Komu spodoba się %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem ia amar %@?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem ia adorar %@?"
+          }
+        }
+      }
+    },
+    "You'd go back. Your card's ready to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volverías. Tu tarjeta está lista para enviar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrócisz tam. Karta jest gotowa do wysłania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você voltaria. Seu cartão está pronto para enviar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltavas lá. O teu cartão está pronto a enviar."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

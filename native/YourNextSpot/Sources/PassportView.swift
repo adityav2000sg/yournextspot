@@ -188,10 +188,10 @@ struct PassportView: View {
                 #endif
                 Group {
                     if cities.isEmpty {
-                        ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                        Button { sharePassport(shareImage) } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
                     } else {
                         Menu {
-                            ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) { Label("Your Passport card", systemImage: "person.text.rectangle") }
+                            Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
                             #if !APPCLIP
                             ForEach(cities.prefix(5), id: \.self) { c in
                                 Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
@@ -209,7 +209,7 @@ struct PassportView: View {
     }
 
     static let section: CGFloat = 48
-    @State private var shareImage: Image?
+    @State private var shareImage: UIImage?
     @EnvironmentObject var session: Session
 
     /// The metal card as a picture, for the share button.
@@ -219,7 +219,10 @@ struct PassportView: View {
             .environment(\.colorScheme, .dark)
         let r = ImageRenderer(content: view)
         r.scale = 3
-        shareImage = r.uiImage.map { Image(uiImage: $0) }
+        shareImage = r.uiImage
+    }
+    private func sharePassport(_ image: UIImage) {
+        RichShare.present(image: image, url: nil, text: "", title: String(localized: "My Chili Passport"), counts: .passport)
     }
 }
 

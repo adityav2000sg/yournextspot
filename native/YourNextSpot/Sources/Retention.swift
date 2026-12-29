@@ -35,6 +35,10 @@ enum Retention {
             let cal = Calendar.current
             guard let day = cal.date(byAdding: .day, value: 3, to: .now),
                   let when = cal.date(bySettingHour: 19, minute: 30, second: 0, of: day) else { return }
+            #if !APPCLIP
+            // A place worth sharing that day already: one a day.
+            if await ShareNote.has(when) { return }
+            #endif
             let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
             try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
         }
@@ -159,6 +163,9 @@ enum CheckIn {
                       let when = cal.date(bySettingHour: h, minute: m, second: 0, of: day) else { continue }
                 if offset == 0 && loggedToday { continue }
                 if day == mondayTaken { continue }
+                #if !APPCLIP
+                if await ShareNote.has(day) { continue }
+                #endif
                 if cal.component(.day, from: day) == 1 && Notify.enabled(.recap) { continue }
                 let c = UNMutableNotificationContent()
                 let line = lines[(cal.ordinality(of: .day, in: .era, for: day) ?? 0) % lines.count]

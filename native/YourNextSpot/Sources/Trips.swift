@@ -112,6 +112,14 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             }
             return
         }
+        #if !APPCLIP
+        // Somewhere worth sharing: its card, ready to send.
+        if kind == "share", let id = info["visitId"] as? String {
+            let spot = info["spot"] as? String ?? ""
+            await MainActor.run { ShareNote.open(visitId: id, spot: spot) }
+            return
+        }
+        #endif
         // The evening check-in: straight to search, to log today's spot. Last week's note: your Passport.
         if kind == "checkin" {
             await MainActor.run { AppRouter.shared.openSearch = true }

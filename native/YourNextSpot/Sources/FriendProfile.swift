@@ -339,7 +339,7 @@ struct FriendProfileView: View {
         let v = TasteMatch.verdict(card.agreement)
         RichShare.present(image: TasteShareCard.image(card), url: nil,
                           text: String(localized: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name)."),
-                          title: String(localized: "Our taste match"))
+                          title: String(localized: "Our taste match"), counts: .taste)
     }
 
     private func header(_ s: FriendSummary) -> some View {

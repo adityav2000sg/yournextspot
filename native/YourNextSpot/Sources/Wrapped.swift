@@ -268,7 +268,7 @@ struct WrappedView: View {
             VStack(spacing: 18) {
                 RichShareButton(image: { item.image }, url: nil,
                                 text: String(localized: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)"),
-                                title: String(localized: "My \(String(d.year)) on Chili")) {
+                                title: String(localized: "My \(String(d.year)) on Chili"), counts: .hottakes) {
                     Label("Share my \(String(d.year)) Hot Takes", systemImage: "square.and.arrow.up").font(Typo.headline)
                 }
                 // The year as a 15-second map video, for Reels, TikTok and Stories: a quiet line well under the share button.

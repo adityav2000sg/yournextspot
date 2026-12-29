@@ -506,21 +506,22 @@ struct ListSpotRow: View {
         let fact = h == nil ? (info ?? PlaceInfoStore.shared.cached(place))?.facts.first.map { loc($0.text) } : nil
         let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance, fact].compactMap { $0 }
         if been || h != nil || !rest.isEmpty {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if been {
                     Label("Been", systemImage: "checkmark").labelStyle(TightLabel())
-                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
+                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize()
+                    if h != nil || !rest.isEmpty { dot }
                 }
+                // One run of words, so a long one goes on to a second line instead of being cut.
                 if let h {
-                    if been { dot }
-                    Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink2)
-                }
-                ForEach(Array(rest.enumerated()), id: \.offset) { i, t in
-                    if i > 0 || been || h != nil { dot }
-                    Text(t).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                    (Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink2)
+                     + Text(verbatim: rest.map { " · " + $0 }.joined()).font(.system(.footnote)).foregroundStyle(Ember.ink2))
+                } else if !rest.isEmpty {
+                    Text(verbatim: rest.joined(separator: " · ")).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
             }
-            .lineLimit(1)
+            .multilineTextAlignment(.leading)
+            .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             .padding(.top, 0)
         }
     }

@@ -56,10 +56,13 @@ test("a guest link works before and after the visit is saved, and brings them on
     assert.equal(saved.status, 200);
     assert.deepEqual(saved.body.outing.guests, ["Mo"]);
     assert.deepEqual(saved.body.outing.people.map((p: { id: string }) => p.id), [zed.id]);
+    // The name they were typed in under goes with them, so the app can put them in its place. Not to someone only invited.
+    assert.equal(saved.body.outing.people[0].was, "Zed");
     assert.deepEqual(saved.body.outing.shares, [{ userId: zed.id, amount: 30.37 }, { name: "Mo", amount: 50.63 }]);
     const waiting = await zed.call("GET", "/outings");
     assert.equal(waiting.body.invites.length, 1);
     assert.equal(waiting.body.invites[0].you.accepted, true);
+    assert.ok(waiting.body.invites[0].people.every((p: { was?: string }) => p.was === undefined));
 
     // Mo opens the link sent before saving, after it: straight onto the visit.
     const late = await mo.call("POST", `/outings/claim/${tokenOf(forMo)}`);

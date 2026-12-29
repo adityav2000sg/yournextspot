@@ -1,72 +1,175 @@
-import SwiftUI
+import CoreLocation
 import MapKit
+import SwiftUI
 
 // MARK: - What the map is showing, by name
 //
-// The full map says where you are by how far in you are: World, Asia, United Arab Emirates, Dubai, Dubai Marina.
-// Plain words, nothing to tap: you get around by moving the map.
+// The full map says where you are by how far in you are: World, Americas, United States, New York, Brooklyn.
+// Plain words, nothing to tap: you get around by moving the map. The big names come from the outlines on the phone, so they
+// change under your fingers and need no signal. A city or a neighbourhood is looked up once the map comes to rest.
+
+enum MapLevel: Equatable {
+    case world, continent(String), country(String), city, area
+
+    /// How far off the camera is, in km, where each one ends. A phone shows about a quarter of that from side to side.
+    static let areaTo = 45.0, cityTo = 350.0, countryTo = 18_500.0, continentTo = 26_000.0
+
+    /// `seen` is the country under each of a few points on the screen, middle first, nil over water. A country names the map for
+    /// as long as it fills most of the land in sight, so a big one keeps its name further out than a small one. `was` is held a
+    /// little past each line, so a small pinch never flips it back and forth. Nil: only water, so the last name stays.
+    static func of(km: Double, seen: [String?], was: MapLevel? = nil, continent: (String) -> String?) -> MapLevel? {
+        func under(_ end: Double, _ held: Bool) -> Bool { km < end * (held ? 1.08 : 1) }
+        let land = seen.compactMap { $0 }
+        func most(_ all: [String]) -> (name: String, share: Double)? {
+            var n: [String: Int] = [:]
+            for a in all { n[a, default: 0] += 1 }
+            // A tie goes to the one nearest the middle.
+            guard let top = n.values.max(), let first = all.first(where: { n[$0] == top }) else { return nil }
+            return (first, Double(top) / Double(all.count))
+        }
+        if under(areaTo, was == .area) { return .area }
+        if under(cityTo, was == .area || was == .city) { return .city }
+        var isFar = false
+        if case .continent = was { isFar = true }
+        if was == .world { isFar = true }
+        if under(countryTo, !isFar && was != nil) {
+            guard let c = most(land) else { return nil }
+            if c.share >= (was == .country(c.name) ? 0.5 : 0.6) { return .country(c.name) }
+        }
+        if under(continentTo, was != .world && was != nil) {
+            guard let c = most(land.compactMap(continent)) else { return nil }
+            if c.share >= 0.6 { return .continent(c.name) }
+        }
+        return .world
+    }
+
+    /// The points looked at, as steps of half the screen's height: a band as wide as a phone and no taller, because a country
+    /// fills the width long before the height.
+    static let points: [(x: Double, y: Double)] = [(0, 0), (0.18, 0), (-0.18, 0), (0, 0.13), (0, -0.13), (0.18, 0.13), (-0.18, 0.13), (0.18, -0.13), (-0.18, -0.13), (0.34, 0), (-0.34, 0)]
+
+    /// Where they are on the ground, for a camera this far off. It sees 30 degrees from top to bottom.
+    static func spread(lat: Double, lng: Double, km: Double) -> [(lat: Double, lng: Double)] {
+        let half = km * tan(15 * .pi / 180) / 111.2
+        return points.map { p in
+            let la = min(85, max(-85, lat + p.y * half)), lo = lng + p.x * half / max(0.2, cos(la * .pi / 180))
+            return (la, lo > 180 ? lo - 360 : lo < -180 ? lo + 360 : lo)
+        }
+    }
+
+    /// Its name in the app's language. Nil for a city or an area, which have to be looked up.
+    func name(_ locale: Locale = .current) -> String? {
+        let code: String? = switch self { case .world: "001"; case .continent(let c), .country(let c): c; case .city, .area: nil }
+        // Some languages write "world" small, as it is in the middle of a sentence.
+        return code.flatMap { locale.localizedString(forRegionCode: $0) }.map { $0.prefix(1).uppercased(with: locale) + $0.dropFirst() }
+    }
+}
+
+/// Which country a point is in, from the outlines on the phone.
+struct Outlines: Sendable {
+    private struct Shape: Sendable { let code: String; let ring: [Int]; let west, east, south, north: Int }
+    private let shapes: [Shape]
+    init(_ all: [String: [[Int]]]) {
+        shapes = all.flatMap { code, rings in
+            rings.compactMap { r in
+                guard r.count >= 6 else { return nil }
+                let x = stride(from: 0, to: r.count - 1, by: 2).map { r[$0] }, y = stride(from: 1, to: r.count, by: 2).map { r[$0] }
+                return Shape(code: code, ring: r, west: x.min()!, east: x.max()!, south: y.min()!, north: y.max()!)
+            }
+        }
+    }
+    init(data: Data?) { self.init(data.flatMap { try? JSONDecoder().decode([String: [[Int]]].self, from: $0) } ?? [:]) }
+
+    func country(lat: Double, lng: Double) -> String? {
+        let x = lng * 1000, y = lat * 1000
+        return shapes.first { s in
+            guard x >= Double(s.west), x <= Double(s.east), y >= Double(s.south), y <= Double(s.north) else { return false }
+            let r = s.ring, n = r.count / 2
+            var hit = false, j = n - 1
+            for i in 0..<n {
+                let xi = Double(r[i * 2]), yi = Double(r[i * 2 + 1]), xj = Double(r[j * 2]), yj = Double(r[j * 2 + 1])
+                if (yi > y) != (yj > y), x < (xj - xi) * (y - yi) / (yj - yi) + xi { hit.toggle() }
+                j = i
+            }
+            return hit
+        }?.code
+    }
+    static func continent(_ country: String) -> String? { Locale.Region(country).continent?.identifier }
+}
 
 @MainActor
 final class MapName: ObservableObject {
     @Published private(set) var name: String?
-
-    enum Level: Int { case world, continent, country, city, area }
-    /// How much of the ground is on screen, side to side, in metres.
-    static func across(_ r: MKCoordinateRegion) -> Double {
-        min(r.span.longitudeDelta, 360) * 111_320 * max(0.05, cos(r.center.latitude * .pi / 180))
-    }
-    /// The widest each level goes, the far one first.
-    private static let widest: [(Level, Double)] = [(.continent, 9_000_000), (.country, 4_200_000), (.city, 120_000), (.area, 7_000)]
-    /// A little past the line before it changes, so a small pinch never flips it back and forth.
-    static func level(_ metres: Double, was: Level?) -> Level {
-        func at(_ m: Double) -> Level { widest.last { m <= $0.1 }?.0 ?? .world }
-        let now = at(metres)
-        guard let was, was != now else { return now }
-        return at(metres * 1.12) == was || at(metres / 1.12) == was ? was : now
-    }
-
-    private var level: Level?
-    private var spot: CLPlacemark?
+    private static let outlines = Task.detached(priority: .userInitiated) { Outlines(data: Bundle.main.url(forResource: "outlines", withExtension: "json").flatMap { try? Data(contentsOf: $0) }) }
+    private typealias View = (at: CLLocationCoordinate2D, km: Double)
+    private var level: MapLevel?
+    private var latest: View?
+    private var following: Task<Void, Never>?, looking: Task<Void, Never>?
     private var kept: [String: CLPlacemark] = [:]
-    private var looking: Task<Void, Never>?
+
+    /// The map is moving. Said on every frame, so it only notes where, and answers a few times a second off the main thread.
+    func moving(_ c: MapCamera) {
+        looking?.cancel()
+        latest = (c.centerCoordinate, c.distance / 1000)
+        guard following == nil else { return }
+        following = Task {
+            while let v = latest {
+                latest = nil
+                // A city or an area waits for the map to stop: until then the name stays as it was.
+                if let l = await Self.level(v, was: level) { level = l; if let n = l.name() { say(n) } }
+                try? await Task.sleep(for: .milliseconds(120))
+            }
+            following = nil
+        }
+    }
 
     /// The map came to rest here.
-    func rest(_ r: MKCoordinateRegion) {
-        let metres = Self.across(r), l = Self.level(metres, was: level)
-        level = l
-        looking?.cancel()
-        if l == .world { name = String(localized: "World"); return }
-        // A nudge is the same place: one look-up for each tenth of a screen or so.
-        let step = max(metres / 111_320 / 8, 0.002), c = r.center
-        let key = "\(l.rawValue)|\((c.latitude / step).rounded())|\((c.longitude / step).rounded())|\(Int(log2(step)))"
-        if let p = kept[key] { spot = p; say(p, l); return }
+    func rest(_ c: MapCamera) {
+        moving(c)
         looking = Task {
+            await following?.value
+            guard !Task.isCancelled, let level, level == .city || level == .area else { return }
+            let at = c.centerCoordinate
+            // About a kilometre for a neighbourhood, five for a city: a nudge is the same place.
+            let step = level == .area ? 100.0 : 20.0
+            let key = "\(level == .area)|\((at.latitude * step).rounded())|\((at.longitude * step).rounded())"
+            if let p = kept[key] { say(Self.words(p, level)); return }
             // Apple allows about one look-up a second: only where you stop.
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
-            let found = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude),
+            let found = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.latitude, longitude: at.longitude),
                                                                        preferredLocale: Locale.preferredLanguages.first.map(Locale.init(identifier:))).first
             guard !Task.isCancelled else { return }
-            // Out at sea, or no signal: the last place it knew, at this level.
-            if let found, found.isoCountryCode != nil { kept[key] = found; spot = found }
-            if let spot { say(spot, l) }
+            if let found, found.isoCountryCode != nil { kept[key] = found; say(Self.words(found, level)); return }
+            // No signal: the country, which the phone knows by itself. Out at sea: the last name stays.
+            if let cc = await Self.outlines.value.country(lat: at.latitude, lng: at.longitude), !Task.isCancelled { say(MapLevel.country(cc).name()) }
         }
     }
 
-    private func say(_ p: CLPlacemark, _ l: Level) {
-        if let n = Self.words(p, l), n != name { name = n }
+    private static func level(_ v: View, was: MapLevel?) async -> MapLevel? {
+        let o = await outlines.value
+        return await Task.detached(priority: .userInitiated) {
+            MapLevel.of(km: v.km, seen: MapLevel.spread(lat: v.at.latitude, lng: v.at.longitude, km: v.km).map { o.country(lat: $0.lat, lng: $0.lng) }, was: was, continent: Outlines.continent)
+        }.value
     }
+    /// Only a new name is published, so a pinch inside one country draws nothing again.
+    private func say(_ n: String?) { if let n, !n.isEmpty, n != name { name = n } }
 
-    static func words(_ p: CLPlacemark, _ l: Level) -> String? {
-        let cc = p.isoCountryCode ?? "", country = p.country ?? Locale.current.localizedString(forRegionCode: cc)
-        let at = p.location?.coordinate
-        let city = Place.cityState(country: cc, lat: at?.latitude ?? 0, lng: at?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? country
-        switch l {
-        case .world: return String(localized: "World")
-        case .continent: return Locale.Region(cc).continent.flatMap { Locale.current.localizedString(forRegionCode: $0.identifier) } ?? country
-        case .country: return country
-        case .city: return city
-        case .area: return p.subLocality ?? city
-        }
+    static func words(_ p: CLPlacemark, _ l: MapLevel) -> String? {
+        let cc = p.isoCountryCode ?? "", at = p.location?.coordinate
+        let city = Place.cityState(country: cc, lat: at?.latitude ?? 0, lng: at?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? p.country
+        return l == .area ? p.subLocality ?? city : city
+    }
+}
+
+/// The name on its own, so a new one draws these words again and never the map or its pins.
+struct MapTitle: View {
+    @ObservedObject var named: MapName
+    /// Until the map has settled once.
+    let before: String
+    var body: some View {
+        Text(named.name ?? before)
+            .typo(.group).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+            .contentTransition(.opacity).animation(Weight.fade, value: named.name)
+            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("map.name")
     }
 }

@@ -40,6 +40,21 @@ final class MapUITests: XCTestCase {
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(map.waitForExistence(timeout: 8)); sleep(1); shot("m5 home again")
     }
 
+    /// Coast to coast on screen is the United States; further out, the Americas; and a look at each on the way in to Brooklyn.
+    func testTheWholeOfTheUnitedStates() {
+        log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
+        var seen: [String] = []
+        for (at, want) in [("39.5,-98.3,17000", "United States"), ("39.5,-98.3,21000", "Americas"), ("40.72,-73.98,180", "New York"), ("40.678,-73.944,20", "Brooklyn")] {
+            launch("home", also: ["-map", "-mapAt", at])
+            let name = app.staticTexts["map.name"]
+            XCTAssertTrue(name.waitForExistence(timeout: 40), "The full map never opened"); sleep(5)
+            shot("m0 " + want); seen.append("\(at) \(name.label)")
+            app.terminate()
+        }
+        print("NAMES", seen.joined(separator: " > "))
+        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)")
+    }
+
     func testTripsOpenFromAsk() {
         log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
         launch("ask")
@@ -55,8 +70,8 @@ final class MapUITests: XCTestCase {
 
     // MARK: Steps
 
-    private func launch(_ tab: String) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-askYes", "-tab", tab]
+    private func launch(_ tab: String, also: [String] = []) {
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-askYes", "-tab", tab] + also
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
     }

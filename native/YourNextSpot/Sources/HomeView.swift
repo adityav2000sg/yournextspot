@@ -628,9 +628,9 @@ struct FullMapView: View {
     /// Map points per point on screen, as the map last came to rest: how close together pins are.
     @State private var scale: Double = 0
     /// World, a country, a city, a neighbourhood: named as you zoom.
-    @StateObject private var named = MapName()
-    /// Until the map has settled once.
-    private var title: String { named.name ?? (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : store.city.name) }
+    /// Not observed here: a new name must never draw the map again.
+    @State private var named = MapName()
+    private var title: String { (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : store.city.name) }
 
     private func recompute() {
         var seen = Set<String>()
@@ -658,6 +658,12 @@ struct FullMapView: View {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
             framed = true
+            #if DEBUG
+            // Tests: `-mapAt 39.5,-98.3,17000` opens there, the camera 17,000 km off.
+            if let v = Launch.value("-mapAt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 3 {
+                position = .camera(MapCamera(centerCoordinate: .init(latitude: v[0], longitude: v[1]), distance: v[2] * 1000)); return
+            }
+            #endif
             // The crowd of pins you opened it on. Otherwise on you, when the phone knows where you are, close enough that the
             // cafés on your street have their names. Everywhere pulls back to all your spots.
             if let opening {
@@ -703,11 +709,7 @@ struct FullMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                Text(title)
-                    .typo(.group).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
-                    .contentTransition(.opacity).animation(Weight.fade, value: title)
-                    .padding(.horizontal, 48)
-                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("map.name")
+                MapTitle(named: named, before: title)
                 HStack {
                     Button { taps += 1; dismiss() } label: {
                         Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
@@ -789,9 +791,10 @@ struct FullMapView: View {
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             close = MapSpots.close(ctx.region)
-            named.rest(ctx.region)
+            named.rest(ctx.camera)
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
+        .onMapCameraChange(frequency: .continuous) { named.moving($0.camera) }
         .mapControls { MapUserLocationButton(); MapCompass() }
         .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
     }

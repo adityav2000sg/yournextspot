@@ -571,7 +571,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
+        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? (typeSize > .large || UIScreen.main.bounds.height < 750 ? .large : .fraction(0.9)) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
@@ -878,7 +878,6 @@ struct TogetherSection: View {
         .sheet(item: $take) { fv in
             NavigationStack {
                 FriendVisitView(visit: fv, inSheet: true).appDestinations()
-                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { take = nil } } }
             }
             .environmentObject(store)
         }

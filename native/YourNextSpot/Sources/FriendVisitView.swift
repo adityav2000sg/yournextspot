@@ -190,12 +190,10 @@ struct FriendVisitView: View {
         .navigationBarBackButtonHidden(!inSheet)
         .background { if !inSheet { SwipeBack() } }
         .toolbar {
-            if !inSheet {
-                HeroBarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: media.isEmpty && !heroPhoto && !scrolled, past: scrolled) }
-                        .accessibilityLabel("Back")
-                        .offset(x: -HeroBarLabel.inset)
-                }
+            HeroBarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: { HeroBarLabel(icon: inSheet ? "xmark" : "chevron.left", quiet: media.isEmpty && !heroPhoto && !scrolled, past: scrolled) }
+                    .accessibilityLabel(inSheet ? Text("Close") : Text("Back"))
+                    .offset(x: -HeroBarLabel.inset)
             }
             // Once the picture is gone, the bar says where you are, as on a place's page.
             ToolbarItem(placement: .principal) {
@@ -263,7 +261,9 @@ struct FriendVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(rating.word).typo(.section).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    // One line where it nearly fits; larger text takes the lines it needs.
+                    .lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(typeSize > .large ? 1 : 0.8).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

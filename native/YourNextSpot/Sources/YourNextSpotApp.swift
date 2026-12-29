@@ -424,7 +424,6 @@ struct RootView: View {
         .sheet(item: $router.openFriendVisit) { v in
             NavigationStack {
                 FriendVisitView(visit: v, inSheet: true).appDestinations()
-                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openFriendVisit = nil } } }
             }
             .environmentObject(store).environmentObject(session)
         }

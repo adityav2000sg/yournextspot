@@ -1520,6 +1520,13 @@ final class Store: ObservableObject {
         Task { await flush() }
     }
 
+    /// What was changed on this phone since `before` was noted, even if it has gone up in the meantime. An answer the
+    /// server was asked for back then may be older than these, so this phone's copy stands.
+    private func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
+        before.waiting.union(generation.filter { before.count[$0.key, default: 0] != $0.value }.keys)
+    }
+    private var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
+
     /// A visit that isn't on the server yet (still queued, or refused): photo backup waits for it.
     func onItsWay(_ visitID: String) -> Bool {
         let t = "v:" + visitID
@@ -1756,7 +1763,7 @@ final class Store: ObservableObject {
     func pullEverything(waitForPhotos: Bool = true) async {
         guard !demo, !loadBlocked, API.token != nil else { return }
         await flush()
-        let who = owner
+        let who = owner, asked = changeMark
         do {
             struct VR: Decodable { let visits: Lossy<VisitDTO.Out> }
             struct LR: Decodable { let lists: Lossy<ListDTO.Out> }
@@ -1765,8 +1772,9 @@ final class Store: ObservableObject {
             // Not there on an older server: this phone's order stands.
             let order: RankingsBody? = try? await API.call("GET", "/rankings")
             guard owner == who else { return }   // signed out or switched account while this was loading
-            // What's still on its way up, worked out now, after the wait: something logged during it is kept.
-            let waiting = Set(pending.map(\.target)).union(rejected)
+            // What's still on its way up, worked out now, after the wait, and what went up during it: on a slow
+            // connection the server's answer can be from before you logged, so something logged meanwhile is kept.
+            let waiting = Set(pending.map(\.target)).union(rejected).union(changed(since: asked))
 
             let photoIndex = Dictionary(visits.map { ($0.id, $0.photoFiles) }, uniquingKeysWith: { a, _ in a })
             // Kept on this phone only: who was tagged by id, and the split as you set it.
@@ -1815,7 +1823,7 @@ final class Store: ObservableObject {
         struct FR: Decodable { let friends: [Friend]; let incoming: [Friend]; let outgoing: [Friend]? }
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
-        let who = owner
+        let who = owner, asked = changeMark
         let fr: FR? = try? await API.call("GET", "/friends")
         let feed: Feed? = try? await API.call("GET", "/feed")
         let br: BR? = try? await API.call("GET", "/blocks")
@@ -1824,7 +1832,10 @@ final class Store: ObservableObject {
         friendsLoadFailed = fr == nil
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
+        // The same for someone blocked, removed or unblocked while this was loading.
+        let meanwhile = Set(changed(since: asked).filter { $0.hasPrefix("f:") }.map { String($0.dropFirst(2)) })
         let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))
+            .union(meanwhile.filter { id in !friends.contains { $0.id == id } })
         if let fr {
             friends = fr.friends.filter { !gone.contains($0.id) }
             incoming = fr.incoming.filter { !gone.contains($0.id) }
@@ -1836,7 +1847,8 @@ final class Store: ObservableObject {
         }
         if let br {
             let unblocking = Set(pending.compactMap { op -> String? in if case .unblock(let id) = op { return id } else { return nil } })
-            let blocking = blocked.filter { f in pending.contains(.block(f.id)) && !br.blocked.contains { $0.id == f.id } }
+                .union(meanwhile.filter { id in !blocked.contains { $0.id == id } })
+            let blocking = blocked.filter { f in (pending.contains(.block(f.id)) || meanwhile.contains(f.id)) && !br.blocked.contains { $0.id == f.id } }
             blocked = br.blocked.filter { !unblocking.contains($0.id) } + blocking
         }
         save()

@@ -580,6 +580,7 @@ struct CompactVisitRow: View {
                 }
             }
             .layoutPriority(1)
+            .words()
             Spacer(minLength: 8)
             Text(shortWhen).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
         }

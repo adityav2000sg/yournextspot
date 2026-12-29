@@ -29,7 +29,13 @@ struct MomentView: View {
     @State private var picking = false
     /// The last photo you picked couldn't be opened or saved.
     @State private var failed = false
-    @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
+    @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
+    /// The screen's height above the buttons, and everything on it without the picture.
+    @State private var room: CGFloat = 0
+    @State private var rest: CGFloat = 0
+    /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
+    /// keeps the usual height and scrolls.
+    private var artHeight: CGFloat { room > 0 && rest > 0 ? max(artBase, min(340, room - rest)) : artBase }
 
     private enum Stage: Int, Comparable {
         case start, card, badge, words, numbers, done
@@ -70,9 +76,11 @@ struct MomentView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 8).padding(.bottom, 12)
+            .padding(.top, 8)
+            .onGeometryChange(for: CGFloat.self) { [artHeight] in ($0.size.height - artHeight).rounded() } action: { rest = $0 }
             .readableColumn()
         }
+        .onScrollGeometryChange(for: CGFloat.self) { ($0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom).rounded() } action: { _, h in room = h }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) { buttons }
@@ -254,8 +262,8 @@ struct MomentView: View {
     }
 
     private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
-    /// The name at 30 over a photo, 56 on its own.
-    private var ownStep: SpotHero.Steps { .init(photo: .title, plain: .hero) }
+    /// The name at 30 over a photo, 56 on its own. A step up in a taller picture, where it fits.
+    private var ownStep: SpotHero.Steps { artHeight > artBase + 40 ? .init(photo: .large, plain: .poster) : .init(photo: .title, plain: .hero) }
 
     /// Several photos: tap the one that leads.
     private var covers: some View {

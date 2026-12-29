@@ -719,7 +719,7 @@ struct FullMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                MapTitle(named: named, before: title)
+                MapTitle(named: named, before: title).padding(.horizontal, 48)   // clear of the round buttons
                 HStack {
                     Button { taps += 1; dismiss() } label: {
                         Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)

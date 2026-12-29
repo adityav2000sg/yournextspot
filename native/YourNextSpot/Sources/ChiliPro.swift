@@ -349,7 +349,10 @@ final class Pro: ObservableObject {
         guard let c = current, c.trial, c.renews, let ends = c.expires, let at = Calendar.current.date(byAdding: .day, value: -2, to: ends),
               at > .now, await Self.canRemind() else {
             // Already shown is fine to leave; one still waiting is for a trial that's over or cancelled.
-            center.removePendingNotificationRequests(withIdentifiers: [Self.reminderID])
+            // Off the main thread: it waits for iOS to answer, which right after a restart can take many seconds, and this
+            // runs on every open.
+            let id = Self.reminderID
+            await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id]) }.value
             return
         }
         let n = UNMutableNotificationContent()

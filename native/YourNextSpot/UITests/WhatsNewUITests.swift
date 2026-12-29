@@ -130,6 +130,19 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Open Chili"].exists, "It played twice")
     }
 
+    /// The film never gets going (-newsLate): Chili opens without it, and nobody is left on the logo.
+    func testNeverStuckOnTheLogo() {
+        launch(["-demo", "-whatsNew", "-newsLate"])
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 8), "Stuck on the logo")
+        homeAnswers()
+    }
+
+    /// A phone that only manages a few frames a second (-newsSlow): the film skips frames, and still gets to its end.
+    func testSlowPhoneGetsToTheEnd() {
+        launch(["-demo", "-whatsNew", "built", "-newsSlow"])
+        XCTAssertTrue(app.buttons["Open Chili"].waitForExistence(timeout: 20), "The film stood still")
+    }
+
     /// Opened by a link: what the link is for comes first.
     func testALinkGoesFirst() {
         launch(["-demo", "-whatsNew"])

@@ -281,6 +281,8 @@ private struct HookStep: View {
     /// The crew the link leads into, once the server has said.
     @State private var crew: CrewLinkInfo?
     @State private var mayPaste = false
+    /// Pasted the link to a visit somebody shared with them.
+    @State private var guest = UserDefaults.standard.string(forKey: "outing.waiting") != nil
 
     @AppStorage(FilmBeat.seenKey) private var seen = false
     @Environment(\.dynamicTypeSize) private var size
@@ -342,11 +344,27 @@ private struct HookStep: View {
                         UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
                         start()
                     }
-                    if invite == nil && mayPaste {
+                    if guest {
+                        Text("Your invite is in. Make your account and the visit will be waiting.")
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                    } else if invite == nil && mayPaste {
                         // A link copied from Messages before the install: one tap to bring it in.
                         HStack(spacing: 12) {
                         Text("Got an invite link?").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         PasteButton(payloadType: String.self) { strings in
+                            // A visit somebody shared with them: it opens once they're signed in.
+                            if let url = strings.lazy.compactMap({ OutingStore.guestLink(in: $0) }).first {
+                                Task { @MainActor in
+                                    UserDefaults.standard.set(url.lastPathComponent, forKey: "outing.waiting")
+                                    Attribution.note(url)
+                                    ByLink.note()
+                                    buzz(.medium)
+                                    withAnimation(.easeOut(duration: 0.4)) { guest = true }
+                                }
+                                return
+                            }
                             guard let found = strings.lazy.compactMap({ InviteAsk(text: $0) }).first else { return }
                             Task { @MainActor in
                                 InviteWaiting.save(found)

@@ -29,8 +29,8 @@ test("hit() counts misses without asking, allowed() asks without counting", () =
 
 test("new friend codes are a first name and four digits", () => {
   for (let i = 0; i < 50; i++) assert.match(friendCodeFor("Aditya Vaidya", 0), /^ADITYA\d{4}$/);
-  assert.match(friendCodeFor("Zoë", 12), /^ZOE\d{5}$/);
-  assert.match(friendCodeFor("x7h2kq9", 18), /^CHILI\d{6}$/);
+  assert.match(friendCodeFor("Zoë", 4), /^ZOE\d{5}$/);
+  assert.match(friendCodeFor("x7h2kq9", 8), /^CHILI\d{6}$/);
   assert.equal(codeStem("  maya  "), "MAYA");
   assert.match(friendCodeFor("Christopher", 0), /^CHRISTO\d{4}$/, "11 characters at most, so the app's share card shows it");
   assert.ok(friendCodeFor("Christopher", 17).length <= 11);

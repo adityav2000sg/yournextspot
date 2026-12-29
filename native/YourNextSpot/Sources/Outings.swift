@@ -272,6 +272,9 @@ final class OutingStore: ObservableObject {
     @Published private var skipped = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.skipped") ?? [])
     @Published private(set) var byId: [String: Outing] = [:]
 
+    /// Sign-out: visits the last person was tagged on. What they answered stays, under their own account.
+    func reset() { invites = []; byId = [:] }
+
     func load() async {
         if AppConfig.demo { loadDemo(); return }
         guard API.token != nil else { return }
@@ -396,7 +399,7 @@ final class OutingStore: ObservableObject {
     /// The server's own sentence from an error answer, written for people.
     private static func message(_ data: Data, or fallback: String) -> String {
         struct E: Decodable { let error: String? }
-        return (try? JSONDecoder().decode(E.self, from: data))?.error ?? fallback
+        return (try? JSONDecoder().decode(E.self, from: data))?.error.map(loc) ?? fallback
     }
 
     /// A link that puts someone who isn't one of your friends yet on the visit, on Chili already or not. It can be made

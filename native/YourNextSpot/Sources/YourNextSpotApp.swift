@@ -871,17 +871,31 @@ extension View {
     }
 }
 
-/// The same cap for everything the window shows: sheets, choosers and full screens open beside the app's own views, not
+/// The same cap for everything on screen, set on the scene, where every window and presentation takes its text size from: sheets, choosers and full screens open beside the app's own views, not
 /// inside them, so they never heard of it.
 private struct TextCap: UIViewRepresentable {
     func makeUIView(context: Context) -> Cap { Cap() }
     func updateUIView(_ v: Cap, context: Context) {}
     final class Cap: UIView {
-        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            NotificationCenter.default.addObserver(self, selector: #selector(cap), name: UIContentSizeCategory.didChangeNotification, object: nil)
+        }
         required init?(coder: NSCoder) { nil }
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            window?.maximumContentSizeCategory = .extraExtraLarge
+            cap()
+        }
+        /// The phone's own setting, up to the cap: smaller choices are left alone.
+        @objc private func cap() {
+            guard let scene = window?.windowScene else { return }
+            let set = UIApplication.shared.preferredContentSizeCategory, most = UIContentSizeCategory.extraExtraLarge
+            if set > most {
+                scene.traitOverrides.preferredContentSizeCategory = most
+            } else if scene.traitOverrides.contains(UITraitPreferredContentSizeCategory.self) {
+                scene.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+            }
         }
     }
 }

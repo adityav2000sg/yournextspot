@@ -441,12 +441,16 @@ final class SharedVisitUITests: XCTestCase {
         safari.open(page)
         let pick = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Obsessed'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 20), "No verdicts on the page")
-        pick.tap()
+        // A Safari opened for the first time can swallow a tap while it settles, so each one is made until it has landed.
+        let see = safari.webViews.buttons["See what Ana said"].firstMatch
+        XCTAssertTrue(see.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !see.isEnabled { pick.tap(); sleep(2) }
+        XCTAssertTrue(see.isEnabled, "Picking a verdict didn't light the button up")
         // Picked isn't sent: that takes the button, which shows Ana's too.
         XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.count ?? 0, 0, "Sent before they said so")
-        let see = safari.webViews.buttons["See what Ana said"].firstMatch
         if !see.isHittable { safari.swipeUp() }
         see.tapWhenReady()
+        if !see.waitForNonExistence(timeout: 10), see.isEnabled { see.tap() }
         // The five to pick from are gone, so these words are hers.
         XCTAssertTrue(see.waitForNonExistence(timeout: 10), "The page didn't take it")
         XCTAssertTrue(safari.webViews.staticTexts["Never again"].firstMatch.waitForExistence(timeout: 5), "Ana's rating never came")

@@ -364,6 +364,15 @@ final class Pro: ObservableObject {
     // MARK: Before a free week ends
 
     private static let reminderIDs = ["pro.trial", "pro.trial.2"]
+    #if DEBUG
+    /// The free week's alerts iOS is holding, one a line: when, then the title and the words. For `-proAlerts`.
+    static func waitingAlerts() async -> [String] {
+        await UNUserNotificationCenter.current().pendingNotificationRequests().filter { reminderIDs.contains($0.identifier) }.compactMap { r in
+            guard let at = (r.trigger as? UNCalendarNotificationTrigger).flatMap({ Calendar.current.date(from: $0.dateComponents) }) else { return nil }
+            return "\(Int(at.timeIntervalSince1970))|\(r.content.title)|\(r.content.body)"
+        }.sorted()
+    }
+    #endif
     static func canRemind() async -> Bool {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
     }
@@ -389,6 +398,24 @@ final class Pro: ObservableObject {
     }
     #endif
 }
+
+#if DEBUG && !APPCLIP
+/// `-proAlerts`: asks to be allowed alerts, then keeps the free week's waiting ones on screen as a line the UI tests can read.
+struct ProAlertsLine: View {
+    @State private var line = "reading"
+    var body: some View {
+        Text(verbatim: line).font(.caption2).lineLimit(1).allowsHitTesting(false).accessibilityIdentifier("pro.alerts")
+            .task {
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                while !Task.isCancelled {
+                    let now = await Pro.waitingAlerts().joined(separator: "\n"), allowed = await Pro.canRemind()
+                    line = !allowed ? "not allowed" : now.isEmpty ? "none" : now
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+    }
+}
+#endif
 
 // MARK: - What the card is wearing
 

@@ -249,6 +249,41 @@ test("someone not on Chili: a name in the split, a link, then a person, once", {
   } finally { await t.done(); }
 });
 
+test("adding to a visit from a phone that doesn't know who's on it keeps them; taking someone off still works", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo"), lim = await t.join("Ana Lim"), wee = await t.join("Ana Wee"), ben = await t.join("Ben Tan");
+    for (const f of [lim, wee, ben]) await t.befriend(a, f);
+    await a.log("k1");
+    const bill = (ids: string[]) => ({ total: 64, currency: "S$", mode: "even", parts: ids.map((userId) => ({ userId })) });
+    await a.tag("k1", { friendIds: [lim.id], guests: ["Omar"], bill: bill([a.id, lim.id]), takenOff: [], namesOff: [] });
+    // A fresh sign-in: the phone knows only who it's adding.
+    const names = (o: Json) => o.people.map((p: Json) => p.name).sort();
+    let { outing } = await a.tag("k1", { friendIds: [wee.id, ben.id], guests: ["Zoe"], takenOff: [], namesOff: [] });
+    assert.deepEqual(names(outing), ["Ana Lim", "Ana Wee", "Ben Tan"]);
+    assert.deepEqual(outing.guests, ["Omar", "Zoe"]);
+    assert.equal(outing.bill.parts.length, 2, "no bill sent: the one there stands");
+    assert.equal((await lim.waiting()).invites.length, 1, "the first friend's invitation is still there");
+    // Said again after a bad connection: nothing changes.
+    const at = outing.updatedAt;
+    ({ outing } = await a.tag("k1", { friendIds: [wee.id, ben.id], guests: ["Zoe"], takenOff: [], namesOff: [] }));
+    assert.equal(outing.updatedAt, at);
+    // Taken off on the form: they go, and only they.
+    ({ outing } = await a.tag("k1", { friendIds: [wee.id], guests: ["Zoe"], takenOff: [ben.id], namesOff: ["omar"] }));
+    assert.deepEqual(names(outing), ["Ana Lim", "Ana Wee"]);
+    assert.deepEqual(outing.guests, ["Zoe"]);
+    assert.equal((await ben.waiting()).invites.length, 0);
+    // Off and on again before it was sent: on.
+    ({ outing } = await a.tag("k1", { friendIds: [ben.id], guests: ["Omar"], takenOff: [ben.id], namesOff: ["Omar"] }));
+    assert.deepEqual(names(outing), ["Ana Lim", "Ana Wee", "Ben Tan"]);
+    assert.deepEqual(outing.guests, ["Zoe", "Omar"]);
+    // An app before 1.3.6 says who's left, as always.
+    ({ outing } = await a.tag("k1", { friendIds: [wee.id], guests: ["Zoe"] }));
+    assert.deepEqual(names(outing), ["Ana Wee"]);
+    assert.deepEqual(outing.guests, ["Zoe"]);
+  } finally { await t.done(); }
+});
+
 test("deleting takes off only your own, a no is final, and Just me is never shared", { skip }, async () => {
   const t = await table();
   try {

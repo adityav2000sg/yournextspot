@@ -12,7 +12,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, nameShares, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, keepGuests, nameShares, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -38,6 +38,10 @@ const tagSchema = z.object({
   bill: billSchema.nullable().optional(),
   // Back to "Just mine": apps that leave nil fields out of the JSON send this instead of bill: null.
   clearBill: z.boolean().optional(),
+  // From 1.3.6: who was taken off, by id and by typed name. Sent (even empty), only they go, and anyone else the app
+  // left out stays: a phone just signed in doesn't know who was tagged before, and used to throw them off.
+  takenOff: z.array(z.string().min(1).max(40)).max(80).optional(),
+  namesOff: z.array(z.string().max(60)).max(80).optional(),
 });
 
 type Person = { id: string; displayName: string | null; avatarAt: Date | null };
@@ -180,7 +184,8 @@ async function createOuting(userId: string, visit: Prisma.VisitEntryGetPayload<o
 
 /**
  * Tag friends on one of your visits, and set or change the bill. Idempotent, keyed by the visit, so the app can
- * replay it after being offline. Send everyone who should be tagged: the people already in it stay even if they
+ * replay it after being offline. Send everyone who should be tagged, and `takenOff`/`namesOff` for who was taken off (older apps
+ * leave those out, and anyone they don't list goes): the people already in it stay even if they
  * aren't your friends; new people must be. Anyone who joined can do this, not only whoever logged it first.
  */
 outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) => {
@@ -188,7 +193,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   const clientKey = z.string().min(6).max(80).safeParse(req.params.clientKey);
   const body = tagSchema.safeParse(req.body);
   if (!clientKey.success || !body.success) return res.status(400).json({ error: "Check who was there and the bill." });
-  const { friendIds } = body.data;
+  const { friendIds, takenOff, namesOff } = body.data;
   let guests = body.data.guests;
   let bill = body.data.clearBill ? null : body.data.bill;
   if (bill) {
@@ -210,6 +215,10 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
     if (friendIds.length === 0 && !bill && !sent.length) return res.json({ outing: null });
     outingId = await createOuting(userId, visit, guests ?? [], bill ?? null);
   }
+  if (guests && namesOff) {
+    const there = (await prisma.outing.findUnique({ where: { id: outingId }, select: { guests: true } }))?.guests ?? [];
+    guests = keepGuests(there, guests, namesOff);
+  }
   if (guests?.length) await attachDrafts(userId, clientKey.data, outingId, guests);
 
   // Who's in now, and who the editor wants.
@@ -230,7 +239,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   if (bill) bill = claimShares(bill, links);
   const inIt = new Set(members.map((m) => m.userId));
   const allowed = [...new Set([...friendIds, ...stillHere])].filter((id) => inIt.has(id) || (friends.has(id) && !blocked.has(id)));
-  const { add, remove } = reconcileTags(members, allowed, userId);
+  const { add, remove } = reconcileTags(members, allowed, userId, takenOff);
   // A name that's someone at the table (a tagged friend's first name, or the editor's own) is that person, not a guest.
   if (guests) {
     const atTable = new Set([...members.map((m) => m.userId), ...add, userId].filter((id) => !remove.includes(id)));

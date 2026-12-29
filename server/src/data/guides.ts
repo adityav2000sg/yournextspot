@@ -1862,9 +1862,9 @@ export const GUIDE_LISTS: GuideList[] = [
   },
   {
     // Every two- and three-star table, and one-stars in the big cities, the Amalfi Coast, Capri, Taormina and Cortina.
-    id: "michelin-it-2026", kind: "restaurant", label: "the MICHELIN Guide Italy 2026 (top tables and big cities)", year: 2026, weight: 3,
-    url: "https://guide.michelin.com/it/it/notizia/michelin-guide-ceremony/tutte-le-stelle-della-guida-michelin-italia-2026",
-    line: starLine("Italy 2026"),
+    id: "michelin-it-2027", kind: "restaurant", label: "the MICHELIN Guide Italy 2027 (top tables and big cities)", year: 2027, weight: 3,
+    url: "https://www.cookist.it/ristoranti-stellati-michelin-2027-lelenco-completo-in-italia-regione-per-regione/",
+    line: starLine("Italy 2027"),
     rows: `3|Piazza Duomo|Alba
 3|Atelier Moessmer Norbert Niederkofler/Atelier Moessmer|Brunico
 3|Da Vittorio|Brusaporto
@@ -1872,52 +1872,52 @@ export const GUIDE_LISTS: GuideList[] = [
 3|Enoteca Pinchiorri|Florence
 3|Enrico Bartolini al Mudec/Enrico Bartolini|Milan
 3|Osteria Francescana|Modena
-3|Quattro Passi|Nerano
 3|Villa Crespi|Orta San Giulio
 3|La Pergola|Rome
 3|Le Calandre|Rubano
 3|Dal Pescatore|Runate
-3|Uliassi|Senigallia
 3|La Rei Natura by Michelangelo Mammoliti/La Rei Natura|Serralunga d'Alba
 3|Casa Perbellini 12 Apostoli/Casa Perbellini|Verona
-2|L'Olivo|Anacapri
-2|Villa Elena|Bergamo
-2|Taverna Estia|Brusciano
-2|Piazzetta Milù|Castellammare di Stabia
 2|Antica Corona Reale|Cervere
 2|Locanda Sant'Uffizio Enrico Bartolini/Locanda Sant'Uffizio|Cioccaro
-2|Arnolfo|Colle di Val d'Elsa
-2|D'O|Cornaredo
-2|Santa Elisabetta|Florence
+2|Villa Elena|Bergamo
 2|Villa Feltrinelli|Gargnano
-2|Agli Amici|Godia
-2|San Domenico|Imola
-2|daní maison|Ischia
-2|I Tenerumi|Isola Vulcano
-2|La Madia|Licata
-2|Magnolia|Longiano
-2|La Peca|Lonigo
-2|Antica Osteria Cera|Lughetto
-2|Madonnina del Pescatore|Marzocca
+2|D'O|Cornaredo
+2|Seta by Antonio Guida/Seta|Milan
 2|Andrea Aprea|Milan
 2|Verso Capitaneo|Milan
-2|Seta by Antonio Guida/Seta|Milan
-2|Campo del Drago|Montalcino
-2|Caino|Montemerano
-2|George Restaurant|Naples
+2|Terra The Magic Place/Terra|Sarentino
+2|Castel fine dining|Tirolo
+2|Antica Osteria Cera|Lughetto
+2|Glam Enrico Bartolini/Glam|Venice
+2|La Peca|Lonigo
 2|Famiglia Rana|Oppeano
-2|Duomo|Ragusa
+2|Harry's Piccolo|Trieste
+2|Agli Amici|Godia
+2|Magnolia|Longiano
+2|Al Gatto Verde|Modena
+2|Caino|Montemerano
+2|Il Piccolo Principe|Viareggio
+2|Arnolfo|Colle di Val d'Elsa
+2|Campo del Drago|Montalcino
+2|Uliassi|Senigallia
+2|Madonnina del Pescatore|Marzocca
 2|Il Pagliaccio|Rome
 2|Acquolina|Rome
 2|Enoteca La Torre|Rome
-2|Terra The Magic Place/Terra|Sarentino
-2|St. George by Heinz Beck|Taormina
+2|Orma Roma/Orma|Rome
+2|Pascucci al Porticciolo|Fiumicino
 2|Krèsios|Telese
-2|Castel fine dining|Tirolo
-2|Harry's Piccolo|Trieste
-2|Glam Enrico Bartolini/Glam|Venice
-2|Il Piccolo Principe|Viareggio
+2|Taverna Estia|Brusciano
+2|L'Olivo|Anacapri
+2|Piazzetta Milù|Castellammare di Stabia
+2|daní maison|Ischia
+2|George Restaurant|Naples
 2|Torre del Saracino|Vico Equense
+2|La Madia|Licata
+2|St. George by Heinz Beck|Taormina
+2|I Tenerumi|Isola Vulcano
+2|Duomo|Ragusa
 1|Cracco in Galleria/Cracco|Milan
 1|Berton|Milan
 1|Sadler|Milan
@@ -1933,7 +1933,6 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Horto|Milan
 1|Joia|Milan
 1|Pulejo|Rome
-1|Orma Roma/Orma|Rome
 1|INEO|Rome
 1|Pipero Roma/Pipero|Rome
 1|Il Convivio Troiani|Rome
@@ -1960,17 +1959,12 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Quadri|Venice
 1|Local|Venice
 1|Oro Restaurant|Venice
-1|Agli Amici Dopolavoro|Venice
 1|Wistèria|Venice
-1|Palais Royal Restaurant|Venice
 1|Andrea Larossa|Turin
-1|Cannavacciuolo Bistrot|Turin
 1|Condividere|Turin
 1|Del Cambio|Turin
 1|Vintage 1997|Turin
-1|Carignano|Turin
 1|Piano35|Turin
-1|Unforgettable|Turin
 1|I Portici|Bologna
 1|Il Marin|Genoa
 1|San Giorgio|Genoa
@@ -1994,7 +1988,289 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Vineria Modì|Taormina
 1|Tivoli|Cortina d'Ampezzo
 1|SanBrite|Cortina d'Ampezzo
-1|Impronte|Bergamo`,
+1|Nomos Ante|Rome
+1|Quid|Rome
+1|Autem|Milan
+1|Venissa|Venice
+1|Akoya|Turin
+1|La Limonaia|Turin
+1|1224 Restaurant Cortina|Cortina d'Ampezzo
+1|Sala dei Grappoli|Montalcino
+1|L'Erba del Re|Modena
+1|Inkiostro|Parma
+1|Coria|Catania
+1|Sapio|Catania
+1|Charleston by Giovanni Solofra|Palermo
+1|Primo Restaurant|Lecce
+1|Vitantonio Lombardo|Matera
+1|Ada|Perugia`,
+  },
+  {
+    // Italy's everyday tables: the stars alone made every trip a tasting menu. Sixty of the 61 that got the top mark.
+    id: "tre-gamberi-2027", kind: "restaurant", label: "Gambero Rosso's best trattorias 2027", year: 2027, weight: 2.5,
+    url: "https://joinpearl.co/lists/gambero-rosso-ristoranti-ditalia-2027-tre-gamberi",
+    line: () => "Tre Gamberi, Gambero Rosso's top mark for a trattoria, 2027",
+    rows: `|4 Archi|Milo
+|Abbamele Osteria|Mamoiada
+|Agra Mater|Colmurano
+|Ahimè|Bologna
+|Al Callianino|Pergola
+|Al Convento/Al Convento - Casa Torrente|Cetara
+|All'Osteria Bottega|Bologna
+|Amerigo/Da Amerigo|Savigno
+|Angiolina|Pisciotta
+|Antica Osteria del Mirasole|San Giovanni in Persiceto
+|Antica Trattoria del Gallo|Gaggiano
+|Antichi Sapori|Andria
+|Arieddas/Arieddas - La Cucina della Marmilla|Sanluri
+|Buatta Cucina Popolana/Buatta|Palermo
+|Caffè La Crepa|Isola Dovarese
+|Consorzio|Turin
+|Da Burde|Florence
+|Da Michele|Rome
+|DLR DopoLavoroRicreativo|Frascati
+|Franceschetta 58|Modena
+|Futura Osteria|Monteriggioni
+|I Sapori di Marianna|Maratea
+|Il Capanno|Spoleto
+|La Brinca|Ne
+|La Cuccagna/La Cuccagna - Giro di Vite|Crispiano
+|La Grotta di zì Concetta|Campobasso
+|La Madia|Brione
+|La Piola|Alba
+|Lerchner's In Runggen|San Lorenzo di Sebato
+|Lo Stuzzichino|Sant'Agata sui Due Golfi
+|Locanda Mariella|Calestano
+|Masseria Barbera|Minervino Murge
+|Mimì alla Ferrovia|Naples
+|Nerodiseppia|Trieste
+|Nidaba|Montebelluna
+|Nomisan|Rome
+|Nú Trattoria Italiana dal 1960/Nú Trattoria|Acuto
+|Osteria dei Maltagliati|Torano Nuovo
+|Osteria del Maiale Nero|Raccuja
+|Osteria della Villetta|Palazzolo sull'Oglio
+|Osteria Fratelli Pavesi|Podenzano
+|Osteria La Sangiovesa/La Sangiovesa|Santarcangelo di Romagna
+|Osteria Lagrandissima|Milan
+|Pretzhof|Val di Vizze
+|SantoPalato|Rome
+|Scannabue/Scannabue Caffè Restaurant|Turin
+|Sora Maria e Arcangelo|Olevano Romano
+|Stella|Perugia
+|Taverna del Porto|Tricase
+|Tischi Toschi|Taormina
+|Ai Due Platani/Trattoria Ai Due Platani|Parma
+|Trattoria Buccia/Buccia|Sabaudia
+|Trattoria Da Cesare al Casaletto/Da Cesare al Casaletto|Rome
+|Trattoria del Cimino dal 1895/Trattoria del Cimino|Caprarola
+|Trattoria del Nuovo Macello|Milan
+|Vino e Cibo/Trattoria Vino e Cibo|Senigallia
+|Trattoria Visconti|Ambivere
+|Trippa|Milan
+|Vecchia Marina|Roseto degli Abruzzi
+|Villa Rosa di Nonna Rosa/Villa Rosa|Vico Equense`,
+  },
+  {
+    // The 37 new for 2027. The full 2027 list isn't published by town yet.
+    id: "bib-it-2027", kind: "restaurant", label: "the MICHELIN Guide Italy 2027's new Bib Gourmands", year: 2027, weight: 2,
+    group: "bib-it",
+    url: "https://www.cookist.it/guida-michelin-2027-i-37-nuovi-bib-gourmand-dove-si-mangia-a-prezzi-accessibili/",
+    line: () => "Bib Gourmand, MICHELIN Guide Italy 2027",
+    rows: `|Toe Drûe|Genoa
+|Il Michelaccio|Genoa
+|Ciccio Bistrot|Tortona
+|Osteria Dell'Unione|Treiso
+|Pesceria San Martino|Ciriè
+|Antica Trattoria Cirio|Turin
+|Trattoria Rensin|Campomorone
+|Osteria Stella|Masone
+|Olio Fishbar|Saronno
+|Il Favri|San Giorgio della Richinvelda
+|Antica Osteria Al Forno|Refrontolo
+|Stella d'Italia|Pastrengo
+|Zivieri|Bologna
+|Da Noemi|Ferrara
+|Quel Fantastico Giovedì|Ferrara
+|Entrà|Finale Emilia
+|Trattoria Leoni|Barbiano
+|La Marianna|Rimini
+|L'Oca Bonda|Impruneta
+|Il Pozzo|Sant'Angelo in Colle
+|Elementi|Latina
+|Tinello Bistrot|Castel Gandolfo
+|AVUS|Marino
+|Sora Maria e Arcangelo|Olevano Romano
+|Mamma Orso|Rome
+|Shiroya|Rome
+|Trattoria del Cimino dal 1895/Trattoria del Cimino|Caprarola
+|Convivial|Tuscania
+|Casa Scarica Cucina Da Vivere/Casa Scarica|Gragnano
+|Luminist Cafè Bistrot/Luminist|Naples
+|Entroterra Trattoria Sostenibile/Entroterra|Teramo
+|Ausa|Isernia
+|Osteria Terra Arsa|Foggia
+|Abbamele Osteria|Mamoiada
+|Origini|Narcao
+|Osteria Mercede|Palermo
+|Trattoria da Pina di Maniaci|Vulcano`,
+  },
+  {
+    // The bigger cities only. Sixteen of the 255 lost it for 2027 and aren't named, so these say 2026.
+    id: "bib-it-2026", kind: "restaurant", label: "the MICHELIN Guide Italy 2026 Bib Gourmands (big cities)", year: 2026, weight: 2,
+    group: "bib-it",
+    url: "https://www.scattidigusto.it/255-ristoranti-bib-gourmand-guida-michelin-2026",
+    line: () => "Bib Gourmand, MICHELIN Guide Italy 2026",
+    rows: `|53 Untitled|Rome
+|Domenico dal 1968|Rome
+|Green T.|Rome
+|Hosteria Grappolo d'Oro/Grappolo d'Oro|Rome
+|Osteria della Trippa|Rome
+|Romanè|Rome
+|Trattoria Pennestri/Pennestri|Rome
+|Da Giannino - L'Angolo d'Abruzzo/Da Giannino|Milan
+|Dongiò|Milan
+|Trippa|Milan
+|Da Burde|Florence
+|Il Latini|Florence
+|L'Ortone|Florence
+|Trattoria Cibrèo/Cibrèino|Florence
+|Zeb|Florence
+|La Locanda Gesù Vecchio/Locanda Gesù Vecchio|Naples
+|Ostaria Pignatelli|Naples
+|Consorzio|Turin
+|Contesto Alimentare|Turin
+|Fratelli Bruzzone|Turin
+|L'Acino|Turin
+|Magazzino 52|Turin
+|Scannabue/Scannabue Caffè Restaurant|Turin
+|Ahimè|Bologna
+|Al Cambio|Bologna
+|Osteria Bartolini|Bologna
+|Trattoria di Via Serra|Bologna
+|Al Bersagliere|Verona
+|Osteria Mondo d'Oro|Verona
+|Brisla Trattoria/Brisla|Parma
+|I Tri Siochètt|Parma
+|Me Cumpari Turiddu|Catania
+|Buatta Cucina Popolana/Buatta|Palermo
+|Rosmarino|Genoa
+|CUCINA.eat|Cagliari
+|Old Friend|Cagliari
+|Sot'Ajarchi|Ancona
+|La Torre|Massa Lubrense
+|Lo Stuzzichino|Sant'Agata sui Due Golfi`,
+  },
+  {
+    // Two places share second.
+    id: "top-pizza-it-2026", kind: "restaurant", label: "50 Top Pizza Italia 2026", year: 2026, weight: 2.5,
+    url: "https://www.scattidigusto.it/50-top-pizza-2026-classifica-italia",
+    line: ranked("50 Top Pizza Italia 2026"),
+    rows: `1|Confine|Milan
+2|I Masanielli/I Masanielli Francesco Martucci|Caserta
+2|Seu Pizza Illuminati/Seu|Rome
+3|Palazzo Petrucci Pizzeria/Palazzo Petrucci|Naples
+4|I Tigli|San Bonifacio
+5|50 Kalò|Naples
+6|Avenida Calò|Rome
+7|Dry|Milan
+8|Cambia-Menti|Caserta
+9|Sasà Martucci|Caserta
+10|Bob Alchimia a Spicchi|Montepaone
+11|Cascina dei Sapori|Rezzato
+12|La Notizia|Naples
+13|Sestogusto|Turin
+14|Clementina|Fiumicino
+15|La Bolla|Caserta
+16|Giuseppe Bove|Montesarchio
+17|180 Grammi|Rome
+18|La Fenice|Pistoia
+19|Modus|Milan
+20|I Vesuviani|Casoria
+21|Da Lioniello|Succivo
+22|Apogeo|Pietrasanta
+23|Bro'|Naples
+24|Salvo|Naples
+25|O Fiore Mio|Faenza
+26|Raf Bonetta|Naples
+27|Saccharum|Altavilla Milicia
+28|Giotto|Florence
+29|Gigi Pipa|Este
+30|Giangi|Arielli
+31|Pepe in Grani|Caiazzo
+32|Acquaefarina|Trento
+33|O' Scugnizzo|Arezzo
+34|Le Grotticelle|Caggiano
+35|I Fontana|Somma Vesuviana
+36|Lisola|Forio
+37|I Borboni|Pontecagnano Faiano
+38|Re Mi|Sassari
+39|La Gatta Mangiona|Rome
+40|La Contrada|Aversa
+41|L'Orso|Messina
+42|Luca!|Frosinone
+43|Grigoris|Mestre
+44|Giovanni Santarpia|Florence
+45|Tac Thin and Crunchy/TAC|Rome
+46|Il Vecchio e il Mare|Florence
+47|Pizza & Bolle|Rome
+48|La Piedigrotta|Varese
+49|L'Ammaccata|Casal Velino
+50|Archestrato di Gela|Palermo`,
+  },
+  {
+    // Cafés and pastry shops with all three cups. The ones whose town the page doesn't give are left out.
+    id: "gambero-bars-2027", kind: "coffee", label: "Gambero Rosso's best cafés 2027", year: 2027, weight: 2.5,
+    url: "https://www.ilfattoquotidiano.it/2026/09/30/i-migliori-bar-ditalia-2027-sec",
+    line: () => "Three cups, Gambero Rosso's top mark for a café, 2027",
+    rows: `|Baratti & Milano|Turin
+|Bar Zucca|Turin
+|Caffè San Carlo|Turin
+|Converso|Bra
+|Bedussi|Brescia
+|Caffè Cavour 1880|Bergamo
+|Cafezal|Milan
+|L'Île Douce|Milan
+|Loste Café|Milan
+|Pan e Pavé|Milan
+|Douce|Genoa
+|La Corte Romanengo|Genoa
+|Antico Caffè San Marco|Trieste
+|Caffè Vatta|Trieste
+|Caffetteria Torinese|Palmanova
+|MAMM Pane, Vino e Cucina/MAMM|Udine
+|Biasetto|Padua
+|Grancaffè Quadri|Venice
+|Gustificio|Carmignano di Brenta
+|Il Chiosco|Lonigo
+|Olivieri 1882|Arzignano
+|Allegra|Bologna
+|Forno Brisa|Bologna
+|Gino Fabbri Pasticcere|Bologna
+|Bar Roma|Novellara
+|Gabriele Spinelli Pasticcere|Pianoro
+|Nuova Pasticceria Lady|San Secondo Parmense
+|Staccoli Caffè|Cattolica
+|Ditta Artigianale|Florence
+|Gilli|Florence
+|Paszkowski|Florence
+|Tuttobene|Campi Bisenzio
+|Picchio|Loreto
+|Barnum Café/Barnum|Rome
+|Faro/Faro - Luminari del Caffè|Rome
+|Spazio Niko Romito Bar e Cucina/Spazio Niko Romito|Rome
+|Walter Musco|Rome
+|Bar Molino Centumbrie|Magione
+|Bistrot Zì Rosa|Sant'Anastasia
+|Ritorno|Acerra
+|Sal De Riso Costa d'Amalfi/Sal De Riso|Minori
+|300mila|Lecce
+|DaMa Italian Bakery|Bari
+|Caffè Sicilia|Noto
+|Charleston Café|Palermo
+|Morettino Caffè Palermo|Palermo
+|Morettino Lab|Palermo
+|Sciampagna|Palermo`,
   },
   {
     // Every two- and three-star table, and one-stars in Berlin, Munich, Hamburg, Frankfurt, Cologne, Düsseldorf, Stuttgart and more.

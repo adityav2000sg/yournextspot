@@ -250,8 +250,10 @@ final class SharedVisitUITests: XCTestCase {
         let account = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch
         find(account); account.tapWhenReady()
         app.buttons["Sign out"].firstMatch.tapWhenReady()
-        let sure = app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.last!
-        sure.tapWhenReady(); sleep(3); shot("signed out")
+        // The confirmation floats over the row that opened it, and only the one on top can be tapped.
+        sleep(1)
+        let sure = app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(sure, "No confirmation"); sure?.tapWhenReady(); sleep(3); shot("signed out")
         XCTAssertFalse(app.staticTexts["Tanjong Beans"].exists)
         // Opened again with nobody signed in: still nothing of hers.
         app.terminate()
@@ -430,7 +432,12 @@ final class SharedVisitUITests: XCTestCase {
     /// Scrolls until it's in reach, above the bar at the bottom.
     @discardableResult private func find(_ e: XCUIElement) -> XCUIElement {
         for i in 0..<14 {
-            if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < app.frame.height * 0.82 { return e }
+            if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < app.frame.height * 0.82 {
+                sleep(1)
+                // Scrolled too far, its middle is under the title bar, which would take the tap.
+                if e.frame.midY < 130 { app.swipeDown(velocity: .slow); sleep(1) }
+                return e
+            }
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(e.exists, "\(e) isn't on the page")

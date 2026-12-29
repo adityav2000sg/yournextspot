@@ -4,7 +4,8 @@ import SwiftUI
 // MARK: - Pro, always on Home
 //
 // One card under the four actions, for anyone without Pro, so nobody can fail to find it (Boss, 29 December 2026). It can't
-// be waved away, but the server can switch it off or change its words (ProBannerSetting), and it's not one of the things that come up by themselves (ProNudge). A different line each day.
+// be waved away, but the server can switch it off or change its words (ProBannerSetting), and it's not one of the things
+// that come up by themselves (ProNudge). A different line each day.
 // See them: -demo -onboarded YES, with -proBanner 0, 1, 2 or 3 for a certain one.
 
 struct ProBanner: View {
@@ -22,7 +23,7 @@ struct ProBanner: View {
         return session.user?.proBanner ?? ProBannerSetting()
     }
     private var words: (title: String, line: String) {
-        let own = [(String(localized: "Where tonight?"), String(localized: "Ask Chili. It knows what you like.")),
+        let own: [(title: String, line: String)] = [(String(localized: "Where tonight?"), String(localized: "Ask Chili. It knows what you like.")),
                    (String(localized: "Going somewhere?"), String(localized: "Say where and when. Get the trip.")),
                    (String(localized: "Can't decide?"), String(localized: "As many picks as you want.")),
                    (String(localized: "One dinner"), String(localized: "That's what a whole year costs."))]

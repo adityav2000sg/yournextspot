@@ -463,9 +463,9 @@ private struct CardScene: View {
 
     private static func sweep(_ q: Double) -> some View {
         let soft = 70.0, h = q * (300 + soft)
-        // The gap by the tip lights last, so no edge is left standing in the dark.
-        let tip = Color.black.opacity(Ease.part(q, 0.8, 1))
-        return AngularGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: max(0, 300 - h) / 360),
+        // The gap by the tip lights last, both sides of it exactly as bright, so no edge is left standing in the dark.
+        let tip = Color.black.opacity(Ease.part(h, 300, 300 + soft))
+        return AngularGradient(stops: [.init(color: tip, location: 0), .init(color: tip, location: max(0, 300 - h) / 360),
                                        .init(color: .black, location: min(300, max(0, 300 - h + soft)) / 360), .init(color: .black, location: 300.0 / 360),
                                        .init(color: tip, location: 330.0 / 360), .init(color: tip, location: 1)],
                                center: UnitPoint(x: 0.5, y: 0.405), startAngle: .degrees(-30), endAngle: .degrees(330))

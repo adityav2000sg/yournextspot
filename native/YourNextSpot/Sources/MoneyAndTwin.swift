@@ -378,7 +378,7 @@ struct MoneyView: View {
 
         // Per place: averaged, so three cheap coffees don't outrank one big dinner.
         let places = Dictionary(grouping: month == nil ? c.spends : thisYear, by: { Outlet.key($0.visit.place) }).map { _, s in
-            (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count), best: s.map(\.visit.rating.rawValue).max() ?? 0)
+            (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count), best: store.verdictOrNever(s[0].visit.place).rawValue)
         }
         let priciest = places.sorted { $0.avg > $1.avg }.prefix(3)
         list(String(localized: "Priciest"), Array(priciest), c.symbol, foot: nil)

@@ -83,12 +83,15 @@ struct MySpotsView: View {
     struct Row: Identifiable {
         let id: String          // the brand (Outlet.key)
         var place: Place
-        var rating: Rating      // the best verdict you've given it
+        var rating: Rating      // the last verdict you gave it
         var visits: Int
         var last: Date
     }
 
     // MARK: Working out what shows
+
+    /// A list of spots goes by what you think of each one now; a list of visits, by what each visit said.
+    private func verdict(of v: Visit) -> Rating { mode == .spots ? store.verdict(v.place) ?? v.rating : v.rating }
 
     /// Visits that pass the pills, the filter sheet and the search.
     private func matching() -> [Visit] {
@@ -96,30 +99,28 @@ struct MySpotsView: View {
         var counts: [String: Int] = [:]
         for v in store.visits { counts[Outlet.key(v.place), default: 0] += 1 }
         let pool = store.visits.filter { v in
-            (kind == nil || v.place.experience == kind) && filter.admits(v, visitsHere: counts[Outlet.key(v.place)] ?? 1)
+            (kind == nil || v.place.experience == kind) && filter.admits(v, verdict: verdict(of: v), visitsHere: counts[Outlet.key(v.place)] ?? 1)
         }
         // "that ramen in Tokyo", "the bar with Sam", "cocktails last month"
         return HistorySearch.matching(q, pool, names: Dictionary(store.friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
     }
 
-    /// One row per spot: its best verdict, every visit counted, and the outlet you went to last.
+    /// One row per spot: its verdict, every visit counted, and the outlet you went to last.
     private func rows(_ visits: [Visit]) -> [Row] {
         var byKey: [String: Row] = [:]
-        for v in visits {
+        for v in visits.sorted(by: Facts.newer) {
             let k = Outlet.key(v.place)
             if var r = byKey[k] {
                 r.visits += 1
-                if v.rating.rawValue > r.rating.rawValue { r.rating = v.rating }
-                if v.visitDate > r.last { r.last = v.visitDate; r.place = v.place }
                 byKey[k] = r
             } else {
-                byKey[k] = Row(id: k, place: v.place, rating: v.rating, visits: 1, last: v.visitDate)
+                byKey[k] = Row(id: k, place: v.place, rating: store.verdict(v.place) ?? v.rating, visits: 1, last: v.visitDate)
             }
         }
         var list = Array(byKey.values)
         switch order {
         case .ranked:
-            // One kind reads exactly as its list; All puts the best verdict first, then each list's own order.
+            // One kind reads exactly as its list; All goes by verdict first, then each list's own order.
             var pos: [String: Int] = [:]
             if let kind { for (i, p) in store.ranked(kind).enumerated() { pos[Outlet.key(p)] = i } }
             else { for (i, r) in store.rankedOverall.enumerated() { pos[r.key] = i } }
@@ -140,14 +141,14 @@ struct MySpotsView: View {
     /// Visits by day (Today, Yesterday, then the date), or one block when sorted by verdict.
     private func days(_ visits: [Visit]) -> [Day] {
         if visitOrder == .best {
-            return [Day(id: "all", title: "", visits: visits.sorted { $0.rating != $1.rating ? $0.rating.rawValue > $1.rating.rawValue : $0.visitDate > $1.visitDate })]
+            return [Day(id: "all", title: "", visits: visits.sorted { $0.rating != $1.rating ? $0.rating.rawValue > $1.rating.rawValue : Facts.newer($0, $1) })]
         }
         let cal = Calendar.current
         let newest = visitOrder == .recent
         let grouped = Dictionary(grouping: visits) { cal.startOfDay(for: $0.visitDate) }
         return grouped.keys.sorted { newest ? $0 > $1 : $0 < $1 }.map { d in
             Day(id: d.ISO8601Format(), title: Self.dayTitle(d),
-                visits: grouped[d]!.sorted { newest ? $0.visitDate > $1.visitDate : $0.visitDate < $1.visitDate })
+                visits: grouped[d]!.sorted { newest ? Facts.newer($0, $1) : Facts.newer($1, $0) })
         }
     }
 
@@ -689,8 +690,8 @@ struct SpotFilter: Equatable {
     var isEmpty: Bool { self == SpotFilter() }
     var count: Int { chips.count }
 
-    @MainActor func admits(_ v: Visit, visitsHere: Int) -> Bool {
-        if !ratings.isEmpty, !ratings.contains(v.rating) { return false }
+    @MainActor func admits(_ v: Visit, verdict: Rating, visitsHere: Int) -> Bool {
+        if !ratings.isEmpty, !ratings.contains(verdict) { return false }
         if let city, v.place.cityKey != city { return false }
         if let area, (v.place.areaName ?? v.place.area) != area || (areaCity.map { !$0.isEmpty && v.place.areaCityLine != $0 } ?? false) { return false }
         if when != .all {
@@ -797,7 +798,7 @@ struct SpotFilterSheet: View {
                     }
                 }
                 Section("Verdict") {
-                    chips(verdicts.map { r in "\(r.word) \(Set(visits.filter { $0.rating == r }.map { Outlet.key($0.place) }).count)" }, on: { filter.ratings.contains(verdicts[$0]) }) { i in
+                    chips(verdicts.map { r in "\(r.word) \(spots ? Set(visits.filter { Store.shared.verdict($0.place) == r }.map { Outlet.key($0.place) }).count : visits.count { $0.rating == r })" }, on: { filter.ratings.contains(verdicts[$0]) }) { i in
                         let r = verdicts[i]
                         if filter.ratings.contains(r) { filter.ratings.remove(r) } else { filter.ratings.insert(r) }
                     }

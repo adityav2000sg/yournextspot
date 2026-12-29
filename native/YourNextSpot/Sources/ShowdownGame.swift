@@ -345,8 +345,8 @@ final class Showdown: ObservableObject {
         all += Array(ranked(.bar).prefix(2))
         all += Array(ranked(.coffee).prefix(2))
         func ranked(_ e: Experience) -> [Place] {
-            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.bestVerdict($0) != .never })
-                .sorted { store.bestVerdict($0).rawValue > store.bestVerdict($1).rawValue }
+            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.verdictOrNever($0) != .never })
+                .sorted { store.verdictOrNever($0).rawValue > store.verdictOrNever($1).rawValue }
         }
         var seen = Set<String>()
         return all.filter { seen.insert($0.id).inserted }
@@ -365,7 +365,7 @@ final class Showdown: ObservableObject {
     private func myCards() -> [SDCard] {
         let store = Store.shared
         return pickable.filter { myPicks.contains($0.id) }.map { p in
-            SDCard(place: p, from: [myName], rating: store.visits(at: p).map(\.rating).max { $0.rawValue < $1.rawValue })
+            SDCard(place: p, from: [myName], rating: store.verdict(p))
         }
     }
 
@@ -710,7 +710,7 @@ final class Showdown: ObservableObject {
     private static var demoNearby: [SDCard] {
         let s = Store.shared
         let all = s.places.filter { $0.city == DemoSpots.place("cicheti").city }
-        return all.prefix(10).map { p in SDCard(place: p, from: [], rating: s.visits(at: p).first?.rating) }
+        return all.prefix(10).map { p in SDCard(place: p, from: [], rating: s.verdict(p)) }
     }
 
     private func demoStart() {

@@ -56,7 +56,7 @@ enum TotalSurprise {
             votes[p.id] = e
         }
         for p in store.wantToGo { add(p, Vote(kind: .mine, line: "On your hit list")) }
-        for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue {
+        for v in FriendVisit.stillLoved(store.friendVisits) {
             add(v.place, Vote(kind: .friend, who: v.friend.name, rating: v.rating, line: "\(v.friend.name): \(v.rating.short)"))
         }
         for k in Experience.allCases {

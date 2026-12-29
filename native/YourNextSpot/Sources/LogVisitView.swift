@@ -982,7 +982,7 @@ struct LogVisitView: View {
             RatingSlider(rating: $rating)
             // Where it stands follows from the verdict, so it waits for one.
             if let rating {
-                RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank, compared: $compared).id(spot.experience)
+                RankCompare(place: spot, verdict: rating, editing: editing?.id, date: visitDate, moment: moment, rank: $rank, compared: $compared).id(spot.experience)
                     .transition(.opacity)
             }
         }

@@ -365,7 +365,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         for f in withFriends {
             let s = FriendProfiles.shared.summary(f, store: store)
             people.append(tally(s.visits.map { ($0.place, $0.rating) }))
-            groupLoved += s.favourites + s.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
+            groupLoved += s.favourites + FriendVisit.stillLoved(s.visits).map(\.place)
         }
         for w in people { for (c, v) in w { groupCuisines[c, default: 0] += v / Double(people.count) } }
         var seen = Set<String>()
@@ -554,14 +554,14 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         var latest: [String: Visit] = [:]
         for v in store.visits where latest[v.place.id] == nil { latest[v.place.id] = v }
         for v in latest.values where within(v.place) && suits(v.place) {
-            let loved = v.rating.rawValue >= Rating.goBack.rawValue
-            add(v.place, vouch: loved ? ExploreVouch(kind: .mine, line: ExploreVouch.says(String(localized: "You"), v.rating), rating: v.rating) : nil, mine: v.rating)
+            let now = store.verdict(v.place) ?? v.rating, loved = now.rawValue >= Rating.goBack.rawValue
+            add(v.place, vouch: loved ? ExploreVouch(kind: .mine, line: ExploreVouch.says(String(localized: "You"), now), rating: now) : nil, mine: now)
         }
         for p in store.wantToGo where within(p) && suits(p) {
             add(p, vouch: ExploreVouch(kind: .hitList, line: String(localized: "On your hit list")))
         }
         // Friends: their latest from the feed, and every favourite of theirs in this city from the server.
-        for fv in store.friendVisits where fv.rating.rawValue >= Rating.goBack.rawValue && within(fv.place) && suits(fv.place) {
+        for fv in FriendVisit.stillLoved(store.friendVisits) where within(fv.place) && suits(fv.place) {
             add(fv.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([fv.friend], fv.rating), friends: [fv.friend], rating: fv.rating))
         }
         for cp in lastFriends {
@@ -580,7 +580,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         // The friends you've picked: their favourites here, what the server would pick for you all, and the cuisines you share.
         if !withFriends.isEmpty {
             for f in withFriends {
-                for v in FriendProfiles.shared.summary(f, store: store).visits where v.rating.rawValue >= Rating.goBack.rawValue && within(v.place) && suits(v.place) {
+                for v in FriendVisit.stillLoved(FriendProfiles.shared.summary(f, store: store).visits) where within(v.place) && suits(v.place) {
                     add(v.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([f], v.rating), friends: [f], rating: v.rating))
                 }
             }

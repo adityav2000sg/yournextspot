@@ -70,7 +70,8 @@ struct BestDish: Identifiable {
         var spellings: [String: [String: Int]] = [:]
         var times: [String: Int] = [:]
         var spots: [String: [String: BestDishSpot]] = [:]
-        for v in visits {
+        // Latest first, so a spot comes with the last verdict you gave it and the outlet you went to last.
+        for v in visits.sorted(by: Facts.newer) {
             let brand = Outlet.key(v.place)
             for item in v.orderItems {
               // "Tawa Sea Bream, Chicken Lollipop, Okra Fries" typed as one line is three dishes, each on its own row.
@@ -82,11 +83,9 @@ struct BestDish: Identifiable {
                 times[k, default: 0] += 1
                 if var s = spots[k]?[brand] {
                     s.star = s.star || item.star
-                    if v.rating.rawValue > s.rating.rawValue { s.rating = v.rating }
-                    if v.visitDate > s.last { s.last = v.visitDate; s.place = v.place }
                     spots[k]?[brand] = s
                 } else {
-                    spots[k, default: [:]][brand] = BestDishSpot(id: brand, place: v.place, star: item.star, rating: v.rating,
+                    spots[k, default: [:]][brand] = BestDishSpot(id: brand, place: v.place, star: item.star, rating: store.verdict(v.place) ?? v.rating,
                                                                 rank: rankOf[brand] ?? .max, last: v.visitDate)
                 }
               }

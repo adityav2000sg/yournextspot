@@ -443,7 +443,7 @@ struct VisitDetailView: View {
                 VStack(alignment: .leading, spacing: 8) { verdict; day }
             }
             if let o = outing, let e = o.edited, e.by.id != Session.shared.user?.id {
-                let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
+                let who = FirstName.of(e.by.name)
                 Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
                     .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }

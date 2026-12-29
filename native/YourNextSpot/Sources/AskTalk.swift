@@ -320,7 +320,7 @@ final class AskTalk: ObservableObject {
                             more: [f.dishes.first.map { String(localized: "Best \($0) in \(f.where)") } ?? String(localized: "Where should I eat in \(f.where)?")])
         }
         let most = Float(max(best.1, 1))
-        return AskReply(pose: .people(top.map { Float($0.1) / most }), title: String(localized: "Ask \(best.0.name.split(separator: " ").first.map(String.init) ?? best.0.name)."),
+        return AskReply(pose: .people(top.map { Float($0.1) / most }), title: String(localized: "Ask \(FirstName.of(best.0.name))."),
                         lines: [String(localized: "\(best.1) places they'd go back to in \(f.where).")], faces: top.map { .init(friend: $0.0, count: $0.1) },
                         more: [String(localized: "Where should I eat in \(f.where)?")], counts: true)
     }

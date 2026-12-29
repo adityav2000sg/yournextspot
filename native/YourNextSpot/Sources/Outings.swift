@@ -124,7 +124,7 @@ struct Outing: Decodable, Identifiable {
             PastVisits.sameName(typed, name) || was?.caseInsensitiveCompare(typed.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
         }
         var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
-        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var first: String { FirstName.of(name) }
         var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
         var joined: Bool { status == "joined" }
         /// Their verdict is in, whether or not you may see it yet.
@@ -221,7 +221,7 @@ struct Outing: Decodable, Identifiable {
     }
     /// Everyone but you, as faces: people on Chili, then the names typed in.
     @MainActor var faces: [Friend] { people.map(\.friend) + guestNames.map { Friend(id: "contact-" + $0, name: $0) } }
-    var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? String(localized: "A friend") }
+    var inviterName: String { invitedBy.map { FirstName.of($0.name) } ?? String(localized: "A friend") }
 }
 
 extension Outing {
@@ -280,6 +280,7 @@ final class OutingStore: ObservableObject {
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
+        FirstName.meet((r.invites.items + r.outings.items).flatMap(\.people).map(\.friend))
         for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o); Store.shared.takeShare(from: o, asked: asked); turnOver(o) }
     }
 
@@ -299,6 +300,7 @@ final class OutingStore: ObservableObject {
         struct R: Decodable { let outing: Outing }
         let asked = Store.shared.changeMark, who = Store.shared.owner
         guard let r: R = try? await API.call("GET", "/outings/\(id)"), Store.shared.owner == who else { return byId[id] }
+        FirstName.meet(r.outing.people.map(\.friend))
         byId[id] = r.outing
         Store.shared.nameGuests(from: r.outing)
         Store.shared.takeShare(from: r.outing, asked: asked)
@@ -435,7 +437,7 @@ final class OutingStore: ObservableObject {
         // Opened before they'd saved the visit: friends already, and it turns up here by itself.
         if let e = try? JSONDecoder.api.decode(Early.self, from: data), e.pending {
             await Store.shared.pullFriends()
-            let first = e.friend.name.split(separator: " ").first.map(String.init) ?? e.friend.name
+            let first = FirstName.of(e.friend.name)
             Store.shared.banner = String(localized: "You and \(first) are friends now. Their visit shows up here once they've saved it.")
             return (nil, nil)
         }
@@ -1104,7 +1106,7 @@ struct BillSplitEditor: View {
                             }
                             .padding(.horizontal, 12).frame(minHeight: 36)
                             .background(Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .accessibilityLabel("\(p.label)'s share")
+                            .accessibilityLabel(p.id == "me" ? String(localized: "Your share") : String(localized: "\(p.label)'s share"))
                         }
                     }
                     .padding(.horizontal, 16).padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)

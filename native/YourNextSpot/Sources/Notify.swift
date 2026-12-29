@@ -389,7 +389,7 @@ enum FriendWatch {
         Notify.didPost(.friends)
     }
 
-    private static func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    private static func first(_ name: String) -> String { FirstName.of(name) }
 }
 
 // MARK: - Profile > Notifications

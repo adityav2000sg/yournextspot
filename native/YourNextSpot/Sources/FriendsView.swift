@@ -168,7 +168,7 @@ struct FriendsView: View {
         }
     }
 
-    private func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    private func first(_ name: String) -> String { FirstName.of(name) }
 
     private var clinkCard: some View {
         ClinkEntry { clinking = true }.zoomTile("clink", corner: Corner.hero).padding(.horizontal, Theme.margin)

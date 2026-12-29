@@ -118,7 +118,8 @@ enum YearVideo {
             UIColor(hex: 0x0B0807).setFill(); ctx.fill(CGRect(origin: .zero, size: size))
             if let snap { snap.image.draw(in: CGRect(origin: .zero, size: size)) }
             // Char over the map so the pins and type carry, heavier at the top and foot.
-            UIColor(hex: 0x0B0807).withAlphaComponent(0.28).setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            // .normal, because fill replaces what's under it otherwise, and the map was gone.
+            UIColor(hex: 0x0B0807).withAlphaComponent(0.28).setFill(); ctx.fill(CGRect(origin: .zero, size: size), blendMode: .normal)
             let cs = CGColorSpaceCreateDeviceRGB()
             let char = UIColor(hex: 0x0B0807)
             if let g = CGGradient(colorsSpace: cs, colors: [char.withAlphaComponent(0.92).cgColor, char.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1]) {

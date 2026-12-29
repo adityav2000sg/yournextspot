@@ -82,7 +82,7 @@ enum Surprise {
                 others.append((f.place, SmartPicks.Vouch(kind: "guide", line: f.line, source: f.source, url: f.url), f.line))
             }
         }
-        for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue && !store.visited(v.place) {
+        for v in FriendVisit.stillLoved(store.friendVisits) where !store.visited(v.place) {
             others.append((v.place, SmartPicks.Vouch(kind: "friend", line: ExploreVouch.says(v.friend.name, v.rating)), String(localized: "\(v.friend.name) would go back")))
         }
         for f in TalkedAbout.shared.places(in: store.city) where !store.visited(f.place) {
@@ -124,7 +124,7 @@ enum Surprise {
         let suits: (Place) -> Bool = { p in filter == nil ? RightNow.order(hour).contains(p.experience) : p.experience == filter }
         // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
         if favourite {
-            let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && suits($0.place) && !alsoSkip.contains($0.place.id)
+            let mine = store.visits.filter { store.verdictOrNever($0.place).rawValue >= Rating.goBack.rawValue && suits($0.place) && !alsoSkip.contains($0.place.id)
                 && RightNow.today($0.place) != .shut }
                 .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) < radius }
             var latest: [String: Visit] = [:]
@@ -192,7 +192,7 @@ enum Surprise {
         }
 
         let taste = Taste(store)
-        let friendIDs = Set(store.friendVisits.filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place.id))
+        let friendIDs = Set(FriendVisit.stillLoved(store.friendVisits).map(\.place.id))
         var scored: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
         var seen = Set<String>()
         for item in items {
@@ -326,7 +326,7 @@ enum Surprise {
                 let w = Double(v.rating.rawValue) - 3   // never -2 … obsessed +2
                 experience[v.place.experience, default: 0] += w * 0.25
                 cuisine[v.place.cuisine.lowercased(), default: 0] += w * 0.5
-                if v.rating.rawValue >= Rating.goBack.rawValue {
+                if store.verdictOrNever(v.place).rawValue >= Rating.goBack.rawValue {
                     if let cz = v.place.realCuisine?.lowercased() { lovedCuisines.insert(cz) }
                     lovedAreas.insert(v.place.area.lowercased())
                 }

@@ -583,7 +583,8 @@ extension View {
     func emberSurface<S: InsettableShape>(_ shape: S) -> some View { background(PlateFill(shape: shape, low: true)) }
 }
 
-/// A sheet's close: a glass circle with a cross (Liquid Glass's own close on iOS 26).
+/// A sheet's close, for toolbars only: a glass circle with a cross (Liquid Glass's own close on iOS 26). Anywhere else iOS 26
+/// draws it as the word, so use an IconCircle there.
 struct CloseButton: View {
     var label = String(localized: "Close")
     let action: () -> Void

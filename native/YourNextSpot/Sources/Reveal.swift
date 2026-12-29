@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // MARK: - The reveal: everyone's verdict on a shared visit turns over together, once yours is in.
-// Shown once, by itself, a moment after you rate a visit a friend tagged you on. It asks for nothing: swipe it away.
+// Shown once, by itself, a moment after you rate a visit a friend tagged you on. It asks for nothing.
 
 @MainActor
 enum Reveal {
@@ -36,18 +36,27 @@ struct RevealSheet: View {
     let outingId: String
     @ObservedObject private var outings = OutingStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
     @State private var shown = false
-    @State private var height: CGFloat = 420
+    @State private var height: CGFloat = 320
+    /// The bar with Close and the spot's name, above what's measured.
+    private static let bar: CGFloat = 64
 
     var body: some View {
-        ScrollView {
-            if let o = outings.byId[outingId] { page(o) }
+        NavigationStack {
+            ScrollView {
+                if let o = outings.byId[outingId] { page(o) }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Theme.ground)
+            .navigationTitle(outings.byId[outingId]?.place.name ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .solidTopEdge()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(Theme.ground)
         .presentationBackground(Theme.ground)
         .presentationDragIndicator(.visible)
-        .presentationDetents([.height(height), .large])
+        .presentationDetents([.height(height + Self.bar), .large])
         .sensoryFeedback(.impact(weight: .medium), trigger: shown)
         .task {
             // Long enough to see whose cards they are.
@@ -62,18 +71,15 @@ struct RevealSheet: View {
     private func page(_ o: Outing) -> some View {
         let takes = o.takes
         return VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(o.names.count > 3 ? String(localized: "You and \(o.names.count) friends") : String(localized: "You and \(Outing.list(o.names))"))
-                    .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(o.place.name).font(Typo.body).foregroundStyle(Ember.ink2)
-            }
+            Text(o.names.count > 3 ? String(localized: "You and \(o.names.count) friends") : String(localized: "You and \(Outing.list(o.names))"))
+                .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             TakeGrid(takes: takes, shown: shown)
             if let line = TableTake.agreement(takes) {
                 Text(line).font(.system(.headline)).foregroundStyle(Ember.ink).opacity(shown ? 1 : 0)
             }
         }
-        .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 24)
+        .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }

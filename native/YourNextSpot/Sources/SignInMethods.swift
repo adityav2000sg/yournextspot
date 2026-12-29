@@ -117,7 +117,7 @@ struct SignInMethodsPage: View {
                     .transition(.opacity)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .animation(Weight.fade, value: failure?.text)
     }
@@ -138,7 +138,7 @@ struct SignInMethodsPage: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 

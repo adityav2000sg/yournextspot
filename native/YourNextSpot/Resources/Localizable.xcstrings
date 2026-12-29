@@ -108362,35 +108362,6 @@
         }
       }
     },
-    "%lld more with Pro": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld más con Pro"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais %lld com o Pro"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais %lld com o Pro"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z Pro o %lld więcej"
-          }
-        }
-      }
-    },
     "Dishoom\nPrufrock Coffee, get the flat white\nAttaboy, Lower East Side": {
       "extractionState": "manual",
       "localizations": {
@@ -108528,6 +108499,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Który bar wygrywa?"
+          }
+        }
+      }
+    },
+    "%lld more with": {
+      "comment": "Followed by a small badge that says Pro",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld más con"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais %lld com"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais %lld com"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld więcej z"
           }
         }
       }

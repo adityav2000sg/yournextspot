@@ -156,7 +156,7 @@ struct FriendVisitView: View {
                     links
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, media.isEmpty ? -48 : 20)
+                .padding(.top, 20)
                 .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
             }
             .readableColumn()

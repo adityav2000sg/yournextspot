@@ -66,6 +66,13 @@ final class ToastWindow {
 enum LightClock {
     private static var window: UIWindow?
     private static var asking: Set<UUID> = []
+    /// Full-screen pages on top that settle the clock themselves.
+    private static var covered: Set<UUID> = []
+
+    static func cover(_ on: Bool, _ id: UUID) {
+        if on { covered.insert(id) } else { covered.remove(id) }
+        window?.isHidden = asking.isEmpty || !covered.isEmpty
+    }
 
     static func set(_ on: Bool, _ id: UUID) {
         if on { asking.insert(id) } else { asking.remove(id) }
@@ -78,7 +85,7 @@ enum LightClock {
             w.accessibilityElementsHidden = true
             window = w
         }
-        window?.isHidden = asking.isEmpty
+        window?.isHidden = asking.isEmpty || !covered.isEmpty
     }
 
     private final class Clock: UIViewController {
@@ -99,7 +106,16 @@ private struct LightClockModifier: ViewModifier {
     }
 }
 
+private struct OwnClockModifier: ViewModifier {
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content.onAppear { LightClock.cover(true, id) }.onDisappear { LightClock.cover(false, id) }
+    }
+}
+
 extension View {
+    /// A full-screen page that decides its own clock, whatever the page under it asked for.
+    func ownClock() -> some View { modifier(OwnClockModifier()) }
     /// The clock is light while this is on screen and `on`.
     func lightClock(_ on: Bool) -> some View { modifier(LightClockModifier(on: on)) }
 }

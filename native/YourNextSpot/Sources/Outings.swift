@@ -100,6 +100,8 @@ struct OutingTagBody: Encodable {
     let bill: OutingBill?
     /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
     let clearBill: Bool?
+    /// There was no bill on it when this one was typed: if there is one by now, that one stays.
+    let newBill: Bool?
     /// Who was taken off, by id and by typed name. Only they go; anyone else left out stays.
     let takenOff: [String]
     let namesOff: [String]
@@ -316,6 +318,16 @@ final class OutingStore: ObservableObject {
 
     private func mine(_ id: String) -> String { (Session.shared.user?.id ?? "") + "|" + id }
     func saidYes(_ id: String) -> Bool { yes.contains(mine(id)) }
+
+    /// The bill on a visit you've said yes to, for the form. The yes goes along again: the first may still be on its way,
+    /// and until it's there the bill isn't shown.
+    func billAfterYes(_ id: String) async -> OutingBill? {
+        guard !AppConfig.demo else { return byId[id]?.bill }
+        struct R: Decodable { let outing: Outing }
+        let who = Store.shared.owner
+        guard let r: R = try? await API.call("POST", "/outings/\(id)/accept"), Store.shared.owner == who else { return nil }
+        return r.outing.bill
+    }
 
     private func sendYes(_ id: String) {
         guard !AppConfig.demo else { return }

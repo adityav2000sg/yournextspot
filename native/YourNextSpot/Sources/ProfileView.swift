@@ -326,6 +326,7 @@ struct SettingsPage<Content: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .scrollDismissesKeyboard(.immediately)   // a row under the keyboard is a scroll away
             .solidTopEdge()
     }
 }

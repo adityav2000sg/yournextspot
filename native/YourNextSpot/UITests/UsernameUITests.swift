@@ -181,7 +181,7 @@ final class UsernameUITests: XCTestCase {
         says(Self.free)
         if let why {
             let f = app.descendants(matching: .any).matching(identifier: "whyUsername").firstMatch
-            find(f).tapWhenReady(); f.typeText(why)
+            find(f).tapWhenReady(); f.typeText(why + "\n")   // Return closes the keyboard, off the button
         }
         let send = app.buttons["askUsername"]
         XCTAssertTrue(find(send).isEnabled)

@@ -125,6 +125,7 @@ private struct UsernameAsk: View {
     @State private var answer: UsernameAnswer?
     @State private var problem: String?
     @State private var sending = false
+    @FocusState private var writing: Bool
 
     private var name: String { Username.clean(text) }
     private var ready: Bool {
@@ -147,6 +148,9 @@ private struct UsernameAsk: View {
             }
             TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
                 .accessibilityIdentifier("whyUsername")
+                // Return closes the keyboard: on a small iPhone it covers the button.
+                .focused($writing).submitLabel(.done)
+                .onChange(of: reason) { _, r in if r.contains("\n") { reason = r.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces); writing = false } }
             Button { send() } label: {
                 HStack { Text("Send request"); if sending { Spacer(); ProgressView() } }
             }

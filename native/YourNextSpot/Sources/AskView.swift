@@ -32,6 +32,14 @@ struct AskView: View {
     @State private var planning: String?
     @State private var adding = false
     @State private var offering: ProFrom?
+    /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
+    /// `ready`: the one the account and prices were read for. `limited`: told in this visit that the free ones are gone.
+    @State private var thanking = false
+    @State private var opened = 0
+    @State private var ready = 0
+    @State private var limited = false
+    @State private var left: Date?
+    @Environment(\.scenePhase) private var phase
     /// A pick Apple Maps doesn't have: tapping it says so.
     @State private var unplaced: String?
     /// The answer that has been let through. Any other that counts waits behind Chili Pro once the free three are gone.
@@ -45,7 +53,7 @@ struct AskView: View {
 
     private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
     /// Nothing is on top of it, so the shape may draw.
-    private var isBare: Bool { isOn && path.isEmpty && planning == nil && !adding && offering == nil }
+    private var isBare: Bool { isOn && path.isEmpty && planning == nil && !adding && offering == nil && !thanking }
     private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
 
     var body: some View {
@@ -60,6 +68,13 @@ struct AskView: View {
             Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
         }
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
+        .background { Color.clear.fullScreenCover(isPresented: $thanking, onDismiss: ProNudge.shared.closed) { ChiliProView(from: .ask) } }
+        .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
+        .onChange(of: offering) { _, o in if o != nil { limited = true } }
+        .onChange(of: phase) { _, p in
+            if p == .background { left = .now }
+            if p == .active { if AskOffer.isNewVisit(away: left, now: .now) { limited = false }; left = nil }
+        }
         .onChange(of: isOn && path.isEmpty && planning == nil, initial: true) { _, on in AskPage.shared.isOpen = on }
         .onChange(of: talk.turn) { landedAnswer() }
         // Someone else signed in: the last person's question goes with them.
@@ -258,7 +273,7 @@ struct AskView: View {
             if let b = r.before { Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4).accessibilityIdentifier("ask.before") }
             ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
                 if i > 0 { Hairline() }
-                Button { if p.onMaps { path.append(Route.place(p.place)) } else { unplaced = p.place.name } } label: {
+                Button { if p.onMaps { path.append(Route.place(p.place)); openedPlace() } else { unplaced = p.place.name } } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             FullName(p.place.name, step: i == 0 ? .title : nil).foregroundStyle(Ember.ink)
@@ -396,9 +411,36 @@ struct AskView: View {
     private func landedAnswer() {
         guard let r = reply else { return }
         let held = locked
+        if held { limited = true }
         if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
         let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
+    }
+
+    /// Reads what an offer needs while they're on the place's page, so on the way back it's there at once or not at all.
+    private func openedPlace() {
+        opened = talk.turn
+        guard ProNudge.shared.mayOffer else { return }
+        let turn = talk.turn
+        Task {
+            // Pro given to the account since it was last open (First Edition, a free month).
+            await session.refresh()
+            if !pro.canBuy { await pro.loadPlans() }
+            if pro.canBuy { ready = turn }
+        }
+    }
+
+    private func cameBack() {
+        let turn = talk.turn, was = opened
+        opened = 0
+        guard was == turn, turn > 0 else { return }
+        Task {
+            // Once the page has slid away.
+            try? await Task.sleep(for: .seconds(0.6))
+            guard let r = reply else { return }
+            let busy = talk.turn != turn || !isBare || writing || !text.isEmpty || phase != .active || !GoingPro.nothingOpen
+            if AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, allowed: ProNudge.shared.mayOffer, ready: ready == turn, busy: busy)) { thanking = true }
+        }
     }
 
     private func act(_ what: AskReply.Do, _ r: AskReply) {
@@ -407,6 +449,7 @@ struct AskView: View {
             guard let v = store.visits.first(where: { $0.id == id }) else { return }
             AppRouter.shared.ownVisitToOpen = id
             path.append(Route.place(v.place))
+            openedPlace()
         case .addPlace: adding = true
         case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
         case .plan(let q):

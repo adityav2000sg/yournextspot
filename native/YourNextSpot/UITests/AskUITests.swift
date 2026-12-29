@@ -180,6 +180,38 @@ final class AskUITests: XCTestCase {
         ask("What should I order at Cicheti?"); found(); XCTAssertFalse(id("ask.held").exists)
         ask("That tiramisu I had"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "The new month never ran out")
     }
+    /// Pro comes up by itself once a place has been opened from an answer and they're back: once, never over an answer they're
+    /// reading, and not in the days after one.
+    func testAnOfferAfterAUsefulAnswer() {
+        diary(); open(["-pro.nudge", Self.nudge(shown: nil)]); sleep(3)
+        ask("That tiramisu I had"); found(); sleep(6); XCTAssertFalse(has(Self.offer), "It came up over the answer")
+        visitAndBack(); XCTAssertTrue(has(Self.offer), "Nothing came up"); shot("a42 after a useful answer")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); XCTAssertTrue(id("ask.action").isHittable, "The answer is gone")
+        app.terminate(); open(); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "Another one the same day")
+    }
+    /// Not in the visit where they were told the free ones are gone.
+    func testNoOfferAfterTheLimit() {
+        diary(); open(["-picks", "2", "-pro.nudge", Self.nudge(shown: nil)]); sleep(3)
+        ask("That tiramisu I had"); found(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12))
+        ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(has(Self.offer), "The limit and an offer in one visit")
+    }
+    private static let offer = "Your log, map and friends are always free"
+    /// The visit from the answer, closed, and back to the answer. Long enough there for the prices to come in.
+    private func visitAndBack() {
+        XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); id("ask.action").tap(); sleep(6)
+        for _ in 0..<3 where !(id("ask.field").exists && id("ask.field").isHittable) && !app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.offer)).firstMatch.exists {
+            let close = app.buttons["Close"].firstMatch, back = app.navigationBars.buttons.firstMatch
+            if close.exists && close.isHittable { close.tap() } else if back.exists { back.tap() }
+            sleep(2)
+        }
+    }
+    /// What the phone remembers of Pro offers, given at launch: three places long ago, and the last one shown then.
+    private static func nudge(shown: Date?) -> String {
+        let third = Date.now.addingTimeInterval(-86_400 * 40).timeIntervalSinceReferenceDate
+        let json = "{\"third\":\(third),\"nos\":0" + (shown.map { ",\"last\":\($0.timeIntervalSinceReferenceDate)" } ?? "") + "}"
+        return "<" + json.utf8.map { String(format: "%02x", $0) }.joined() + ">"
+    }
+
     func testWithProNothingIsHeld() { diary(); open(["-picks", "3", "-pro"]); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists) }
 
     // MARK: Text size, motion, the other tabs
@@ -210,7 +242,9 @@ final class AskUITests: XCTestCase {
     private func launch(_ more: [String], tab: String = "ask") {
         app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
             // The free three are counted on the phone, so the tests before this one would have used them up.
-            + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"]) + more
+            + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"])
+            // An offer that comes by itself only in the tests about it.
+            + (more.contains("-pro.nudge") ? [] : ["-pro.nudge", Self.nudge(shown: .now)]) + more
         app.launch()
     }
     private func open(_ more: [String] = []) { launch(more); XCTAssertTrue(id("ask.field").waitForExistence(timeout: 40), "Ask never opened"); sleep(3) }

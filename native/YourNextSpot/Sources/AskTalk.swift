@@ -48,6 +48,8 @@ struct AskReply {
     var more: [String] = []
     /// It really answered something, so it can count towards the free three. Finding nothing never counts.
     var counts = false
+    /// Something they asked for that Ask can't vouch for.
+    var cautious = false
     /// These fit what was asked. Otherwise they're a guess, and "Neither" is an answer too.
     var isSure = false
 }
@@ -377,7 +379,7 @@ final class AskTalk: ObservableObject {
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
         return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: Self.whose(out.spots, picks, there, body, s), picks: picks,
-                        more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true)
+                        more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true, cautious: !out.unproven.isEmpty)
     }
 
     /// Where a city is. Apple's address lookup doesn't know small towns or neighbourhoods (Hallstatt, Shoreditch); its map does.

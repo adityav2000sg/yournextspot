@@ -1131,6 +1131,7 @@ struct LogVisitView: View {
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        var unsent = false
         if !alone {
             // Said by name, so nobody else goes: a phone that hasn't heard of somebody doesn't take them off.
             let before = editing.flatMap { e in store.visits.first { $0.id == e.id } }
@@ -1140,9 +1141,12 @@ struct LogVisitView: View {
             // Untouched here, it stays as everyone has it: this one may be older.
             let waiting = before.map { store.sharedPartWaiting($0.id) } ?? false
             visit.newBill = bill != nil && visit.outingId != nil && (openedBill == nil || waiting && before?.newBill == true) ? true : nil
-            if visit.outingId != nil, bill == openedBill, !(before.map { store.sharedPartWaiting($0.id) } ?? false) { visit.bill = nil }
+            // Shared while the form was open (a link sent from it), nobody else has it yet, so it goes along.
+            let nobodyHasIt = editing != nil && editing?.outingId == nil && visit.outingId.flatMap { OutingStore.shared.byId[$0]?.bill } == nil
+            if visit.outingId != nil, bill == openedBill, !waiting, !nobodyHasIt { visit.bill = nil }
+            unsent = visit.outingId != nil && visit.bill != nil && nobodyHasIt
         }
-        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink
+        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink || unsent
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
             // You changed the kind here: every visit and list with this place follows.

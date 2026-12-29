@@ -422,7 +422,7 @@ final class OutingStore: ObservableObject {
             return ("I logged this with you on Chili. Add your own rating here: \(url?.absoluteString ?? "")", url, nil)
         }
         struct B: Encodable { struct P: Encodable { let name: String }; let name: String; let place: P }
-        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String }; let outing: O? }
+        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String; let bill: OutingBill? }; let outing: O? }
         guard let (status, data) = try? await API.sendReading("POST", "/outings/by-visit/\(visitID)/guest-link", body: B(name: name, place: .init(name: place))) else {
             return (nil, nil, String(localized: "Couldn't make the link. Check your connection and try again."))
         }
@@ -433,6 +433,8 @@ final class OutingStore: ObservableObject {
             forget(o.id)
             if let i = Store.shared.visits.firstIndex(where: { $0.id == visitID }), Store.shared.visits[i].outingId == nil {
                 Store.shared.link(visitID, toOuting: o.id)
+                // Shared by this link, and until now the split was only on this phone: it goes along.
+                if o.bill == nil, Store.shared.visits[i].bill != nil { Store.shared.shareOuting(visitID) }
             }
         }
         return (r.text, URL(string: r.url), nil)

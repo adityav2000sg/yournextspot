@@ -1,0 +1,48 @@
+// Tests only: stands in front of a Chili server on this machine and answers what AskUITests ask about, so no AI model, key
+// or money is needed. Everything else, the places and their votes included, goes to the real server code behind it.
+//   node scripts/ask-stub.mjs [port 8098] [server http://localhost:8099]
+import http from "node:http";
+const port = Number(process.argv[2] ?? 8098), server = new URL(process.argv[3] ?? "http://localhost:8099");
+const none = { intent: "memory", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0,
+  vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+const year = new Date().getFullYear();
+const answers = {
+  "that tiramisu i had": { dishes: ["tiramisu"] },
+  "the bar with sam": { kind: "bar", people: ["Sam"] },
+  "that falafel i had last year": { dishes: ["falafel"], from: `${year - 1}-01-01`, to: `${year}-12-31` },
+  "that paella i had": { dishes: ["paella"] },
+  "how many coffees this year?": { intent: "count", dishes: ["coffee"], measure: "visits", from: `${year}-01-01`, to: `${year}-12-31` },
+  "which city do i eat in most?": { intent: "count", measure: "cities" },
+  "what should i order at cicheti?": { intent: "order", place: "Cicheti" },
+  "is burnt ends worth it?": { intent: "opinion", place: "Burnt Ends" },
+  "who knows ramen in tokyo?": { intent: "friends", dishes: ["ramen"], where: "Tokyo" },
+  "dinner in singapore": { intent: "places", where: "Singapore" },
+  "dinner in tokyo": { intent: "places", where: "Tokyo" },
+  "cheaper": { keep: true, price: "cheap" },
+  "where to eat in hallstatt": { intent: "places", where: "Hallstatt" },
+  "where to eat in spain": { intent: "places", where: "Spain" },
+  "i'm going to tokyo in march": { intent: "trip", where: "Tokyo", month: 3 },
+  "what's safe for a nut allergy?": { intent: "safety" },
+  "will it rain tomorrow?": { intent: "offtopic" },
+  "something nice": { intent: "vague" },
+  "odette": { place: "Odette" },
+};
+http.createServer((req, res) => {
+  const parts = [];
+  req.on("data", (d) => parts.push(d)).on("end", () => {
+    const body = Buffer.concat(parts);
+    if (req.method === "POST" && req.url === "/api/native/ask/understand") {
+      let q = {}; try { q = JSON.parse(body.toString()); } catch {}
+      const { keep, ...said } = answers[String(q.question ?? "").toLowerCase()] ?? {};
+      const known = Object.keys(said).length > 0;
+      res.writeHead(200, { "content-type": "application/json" });
+      // Null is the server's own way of saying it can't tell; the phone then reads the words itself.
+      return res.end(JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null }));
+    }
+    const on = http.request({ host: server.hostname, port: server.port, method: req.method, path: req.url, headers: { ...req.headers, "content-length": body.length } }, (r) => {
+      res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res);
+    });
+    on.on("error", () => { res.writeHead(502); res.end(); });
+    on.end(body);
+  });
+}).listen(port);

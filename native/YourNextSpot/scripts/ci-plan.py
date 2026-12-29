@@ -24,5 +24,5 @@ if "build" not in words:
         for c, o in only.items():
             src = (here / f"{c}UITests.swift").read_text()
             jobs.append({"name": f"{c} ({size})", "device": size, "only": " ".join(o),
-                         "server": "CHILI_API" in src, "args": "-appearance 1" if light else ""})
+                         "server": "CHILI_API" in src or "CHILI_ASK_API" in src, "args": "-appearance 1" if light else ""})
 print("matrix=" + json.dumps(jobs))

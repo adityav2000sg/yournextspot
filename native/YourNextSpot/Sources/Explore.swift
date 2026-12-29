@@ -808,6 +808,7 @@ struct ExploreView: View {
     @State private var level = MapSpots.Level.far
     @StateObject private var street = StreetPins()
     @State private var tapped: MapSelection<MapPick>?
+    @State private var several: StreetList?
     @State private var adding: PlaceToAdd?
 
     enum Detent { case low, mid, high }
@@ -922,6 +923,9 @@ struct ExploreView: View {
                 Task { try? await Task.sleep(for: .milliseconds(450)); open(p) }
             }
             .environmentObject(store)
+        }
+        .sheet(item: $several) { l in
+            StreetListSheet(list: l) { p in Task { try? await Task.sleep(for: .milliseconds(450)); open(p) } }
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
@@ -1177,11 +1181,10 @@ struct ExploreView: View {
         return Map(position: $camera, selection: $tapped) {
             UserAnnotation()
             ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
-                let p = mark.place
-                Annotation(p.name, coordinate: mark.at, anchor: .center) {
-                    StreetPin(place: p).pinVoice(p.name) { act(.street(p), list) }
+                Annotation(mark.name, coordinate: mark.at, anchor: .center) {
+                    StreetMark(mark: mark).pinVoice(mark.voice) { act(mark.pick, list) }
                 }
-                .tag(MapSelection(MapPick.street(p)))
+                .tag(MapSelection(mark.pick))
             }
             ForEach(groups) { g in
                 if let s = g.only {
@@ -1229,6 +1232,7 @@ struct ExploreView: View {
             selected = list.first { $0.place == p }?.id
             if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
         case .street(let p): open(p)
+        case .several(let all): several = StreetList(places: all)
         case .zoom:
             // Always a real step closer, however far apart the places in the circle are.
             if var r = pick.region {

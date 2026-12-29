@@ -625,6 +625,7 @@ struct FullMapView: View {
     /// A finger held on a pin, and just after: its lift isn't a tap as well.
     @State private var held = Date.distantPast
     @State private var press = PinHold.Press()
+    @State private var several: StreetList?
     @State private var searching = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
     var opening: MKCoordinateRegion? = nil
@@ -691,6 +692,7 @@ struct FullMapView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(isPresented: $searching) { SearchAddView() }
+        .sheet(item: $several) { StreetListSheet(list: $0) { selected = $0 } }
         .onChange(of: tapped) { _, t in
             guard let t else { return }
             guard held.timeIntervalSinceNow < -0.4 else { tapped = nil; return }
@@ -769,12 +771,11 @@ struct FullMapView: View {
           Map(position: $position, selection: $tapped) {
             UserAnnotation()
             ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
-                let p = mark.place
-                Annotation(p.name, coordinate: mark.at, anchor: .center) {
-                    StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1)
-                        .pinVoice(p.name) { act(.street(p)) }
+                Annotation(mark.name, coordinate: mark.at, anchor: .center) {
+                    StreetMark(mark: mark).scaleEffect(selected.map { s in mark.places.contains { $0.id == s.id } } == true ? 1.4 : 1)
+                        .pinVoice(mark.voice) { act(mark.pick) }
                 }
-                .tag(MapSelection(MapPick.street(p)))
+                .tag(MapSelection(mark.pick))
             }
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
@@ -839,6 +840,7 @@ struct FullMapView: View {
         switch pick {
         case .place(let p): rating = nil; focus(p)
         case .street(let p): rating = nil; selected = p
+        case .several(let all): rating = nil; several = StreetList(places: all)
         case .zoom: if let r = pick.region { withAnimation(.smooth(duration: 0.6)) { position = .region(r) } }
         }
     }

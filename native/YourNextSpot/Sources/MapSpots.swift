@@ -59,6 +59,8 @@ enum MapSpots {
 enum MapPick: Hashable {
     case place(Place)
     case street(Place)
+    /// Places that share a spot on the screen: a mall, a tower, a busy corner.
+    case several([Place])
     case zoom(lat: Double, lng: Double, span: Double)
 
     static func zoom(_ r: MKCoordinateRegion) -> MapPick { .zoom(lat: r.center.latitude, lng: r.center.longitude, span: r.span.latitudeDelta) }
@@ -80,10 +82,15 @@ extension View {
 /// whatever alphabet their name is in.
 @MainActor
 final class StreetPins: ObservableObject {
+    /// A pin: one place, or everything that shares its spot on the screen, under a number.
     struct Mark: Identifiable {
-        let place: Place
+        let places: [Place]
         let at: CLLocationCoordinate2D
-        var id: String { place.id }
+        var id: String { places[0].id }
+        var only: Place? { places.count == 1 ? places[0] : nil }
+        var name: String { only?.name ?? "" }
+        var voice: String { only?.name ?? String(localized: "\(places.count) places") }
+        var pick: MapPick { only.map { .street($0) } ?? .several(places) }
     }
 
     @Published private var places: [Place] = []
@@ -117,64 +124,67 @@ final class StreetPins: ObservableObject {
     private static var turns: [String: Int] = [:]
 
     /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
-    /// screen; right up close, all of them, with places in one building set side by side so each can be tapped, clear
-    /// of the pins already drawn too (`pins`: where yours are, and the circles with a number in).
+    /// screen. Right up close, all of them: each stands where it really is, and those too close to tap apart share one
+    /// numbered pin that lists them. Kept clear of the pins already drawn (`pins`: yours, and the circles with a number in).
     func marks(beside mine: [Place], pins: [CLLocationCoordinate2D], _ kind: Experience? = nil) -> [Mark] {
         let span = region.span
         guard !places.isEmpty, span.latitudeDelta > 0, span.longitudeDelta > 0 else { return [] }
+        // Measured in steps, and from the globe and not the screen, so moving the map a little leaves every pin as it was.
+        let point = Self.point(region), close = point < 0.0000038
+        let cell = pow(2, (log2(point) * 2).rounded() / 2) * (close ? 32 : 50)
+        let across = cell / max(0.2, cos((region.center.latitude * 10).rounded() / 10 * .pi / 180))
+        func at(_ p: CLLocationCoordinate2D) -> CGPoint { CGPoint(x: p.longitude / across, y: p.latitude / cell) }
         var h = Hasher()
-        for v in [region.center.latitude, region.center.longitude, span.latitudeDelta, span.longitudeDelta] { h.combine(v) }
+        h.combine(cell); h.combine(across); h.combine(kind)
         for p in places { h.combine(p.id) }
         for p in mine { h.combine(p.id) }
         for p in pins { h.combine(p.latitude); h.combine(p.longitude) }
-        h.combine(kind)
         let key = h.finalize()
         if let kept, kept.key == key { return kept.marks }
-        // Degrees to a point of screen, by the map's width: a card opening at the foot changes only its height.
-        let narrow = Self.narrow(region), point = Self.point(region)
-        let close = point < 0.0000038
-        let cell = point * (close ? 28 : 50), across = cell / narrow
-        func near(_ p: CLLocationCoordinate2D) -> Bool {
-            abs(p.latitude - region.center.latitude) < span.latitudeDelta * 0.7 && abs(p.longitude - region.center.longitude) < span.longitudeDelta * 0.8
-        }
-        // Where a pin already is, counted in pins from the middle.
-        func at(_ p: CLLocationCoordinate2D) -> CGPoint { CGPoint(x: (p.longitude - region.center.longitude) / across, y: (p.latitude - region.center.latitude) / cell) }
-        // By the square they're in, so a crowded mall is still quick to lay out.
+
         struct Square: Hashable { let x: Int, y: Int }
         func square(_ c: CGPoint) -> Square { Square(x: Int((c.x / 1.3).rounded(.down)), y: Int((c.y / 1.3).rounded(.down))) }
-        var taken: [Square: [(at: CGPoint, room: Double)]] = [:]
-        for c in pins.filter(near).map(at) { taken[square(c), default: []].append((c, close ? 1.25 : 0.7)) }
-        var out: [Mark] = []
-        func free(_ c: CGPoint) -> Bool {
+        func round(_ c: CGPoint) -> [Square] {
             let s = square(c)
-            for x in (s.x - 1)...(s.x + 1) {
-                for y in (s.y - 1)...(s.y + 1) {
-                    for t in taken[Square(x: x, y: y)] ?? [] where hypot(t.at.x - c.x, t.at.y - c.y) < t.room { return false }
-                }
-            }
-            return true
+            return [-1, 0, 1].flatMap { x in [-1, 0, 1].map { y in Square(x: s.x + x, y: s.y + y) } }
         }
-        for p in places where (kind == nil || p.experience == kind) && near(p.coordinate) && (close || !Self.grocers.contains(p.id)) {
+        var yours: [Square: [CGPoint]] = [:]
+        for c in pins.map(at) { yours[square(c), default: []].append(c) }
+        // Each group by where its first place really is, and by where it's drawn.
+        var groups: [(real: CGPoint, drawn: CGPoint, places: [Place])] = []
+        var real: [Square: [Int]] = [:], drawn: [Square: [CGPoint]] = [:]
+        let room = close ? 1.1 : 0.7
+        func clear(_ c: CGPoint) -> Bool { !round(c).contains { (yours[$0] ?? []).contains { hypot($0.x - c.x, $0.y - c.y) < room } } }
+
+        for p in places where (kind == nil || p.experience == kind) && (close || !Self.grocers.contains(p.id)) {
             let same = mine.contains { m in
                 m.id == p.id || (abs(m.lat - p.lat) < 0.0018 && abs(m.lng - p.lng) < 0.0022 && PlaceSearch.sameName(m.name, p.name))
             }
             if same { continue }
             let c = at(p.coordinate)
-            var spot: CGPoint? = free(c) ? c : nil
-            if spot == nil {
+            func off(_ i: Int) -> Double { hypot(groups[i].real.x - c.x, groups[i].real.y - c.y) }
+            if let i = round(c).flatMap({ real[$0] ?? [] }).filter({ off($0) < 1 }).min(by: { off($0) < off($1) }) {
+                if close { groups[i].places.append(p) }
+                continue
+            }
+            var to = c
+            if !clear(c) {
                 guard close else { continue }
-                // The nearest free place around it.
-                rings: for ring in 1...16 {
+                // Next to yours, in the nearest free place around it.
+                rings: for ring in 1...6 {
                     for step in 0..<(8 * ring) {
-                        let turn = Double(step) * .pi / Double(4 * ring), away = Double(ring) * 0.7
+                        let turn = Double(step) * .pi / Double(4 * ring), away = Double(ring) * 0.6
                         let t = CGPoint(x: c.x + cos(turn) * away, y: c.y + sin(turn) * away)
-                        if free(t) { spot = t; break rings }
+                        if clear(t), !round(t).contains(where: { (drawn[$0] ?? []).contains { hypot($0.x - t.x, $0.y - t.y) < 0.9 } }) { to = t; break rings }
                     }
                 }
             }
-            let to = spot ?? c
-            taken[square(to), default: []].append((to, 0.95))
-            out.append(Mark(place: p, at: to == c ? p.coordinate : .init(latitude: region.center.latitude + to.y * cell, longitude: region.center.longitude + to.x * across)))
+            real[square(c), default: []].append(groups.count)
+            drawn[square(to), default: []].append(to)
+            groups.append((c, to, [p]))
+        }
+        let out = groups.map { g in
+            Mark(places: g.places, at: g.drawn == g.real ? g.places[0].coordinate : .init(latitude: g.drawn.y * cell, longitude: g.drawn.x * across))
         }
         kept = (key, out)
         return out
@@ -282,6 +292,61 @@ final class StreetPins: ObservableObject {
             now = now.filter { $0.size < 4 && Self.pieces[$0]?.full == true }.flatMap(\.quarters).filter { $0.touches(r) }
         }
         return out
+    }
+}
+
+/// What shares one spot on the map, by name, to pick from.
+struct StreetList: Identifiable, Hashable {
+    let places: [Place]
+    var id: String { places[0].id }
+}
+
+struct StreetListSheet: View {
+    let list: StreetList
+    var pick: (Place) -> Void
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(list.places.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { p in
+                        Button { dismiss(); pick(p) } label: {
+                            HStack(spacing: 16) {
+                                StreetPin(place: p)
+                                Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+                            }
+                            .padding(.vertical, 12).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.row)
+                        Hairline()
+                    }
+                }
+                .padding(.horizontal, Theme.margin).padding(.bottom, 24)
+                .readableColumn()
+            }
+            .background(Theme.ground)
+            .navigationTitle(String(localized: "\(list.places.count) places"))
+            .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+    }
+}
+
+/// One place, or how many share the spot.
+struct StreetMark: View {
+    let mark: StreetPins.Mark
+    var body: some View {
+        if let p = mark.only { StreetPin(place: p) } else {
+            Text("\(mark.places.count)").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.inkOnLight)   // design-ok: fits its pin, like the marks
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Ember.paper))
+                .overlay(Circle().strokeBorder(Theme.inkOnLight.opacity(0.75), lineWidth: 1.5))
+                .tapTarget(32)
+        }
     }
 }
 

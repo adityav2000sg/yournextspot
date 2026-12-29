@@ -147,31 +147,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on walk-past nudges and Chili gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location never leaves it."
+            "value": "Chili asks how it was after you've been to a restaurant, café or bar, gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location is never sent to Chili."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa los avisos al pasar y Chili te avisará cuando estés cerca de un sitio de tu lista de antojos, y te enseñará los favoritos de tus amigos al llegar a otra ciudad. Es tu teléfono el que vigila; tu ubicación exacta nunca sale de él."
+            "value": "Chili te pregunta qué tal después de ir a un restaurante, café o bar, te avisa cuando estás cerca de un sitio de tu lista de antojos y te enseña los favoritos de tus amigos al llegar a otra ciudad. Es tu teléfono el que vigila; tu ubicación exacta nunca se envía a Chili."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Włącz podpowiedzi w drodze, a Chili da znać, gdy będziesz blisko miejsca z listy życzeń, i pokaże ulubione miejsca znajomych, gdy wylądujesz w nowym mieście. Pilnuje tego Twój telefon; dokładna lokalizacja nigdy go nie opuszcza."
+            "value": "Chili zapyta, jak było, gdy odwiedzisz restaurację, kawiarnię lub bar, da znać, gdy będziesz blisko miejsca z listy życzeń, i pokaże ulubione miejsca znajomych, gdy wylądujesz w nowym mieście. Pilnuje tego Twój telefon; dokładna lokalizacja nigdy nie jest wysyłana do Chili."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ative os avisos ao passar por perto e o Chili avisa quando você estiver perto de um lugar da sua lista de desejos, e mostra os favoritos dos amigos quando você chega a outra cidade. Quem observa é o seu telefone; sua localização exata nunca sai dele."
+            "value": "O Chili pergunta como foi depois de você ir a um restaurante, café ou bar, avisa quando você estiver perto de um lugar da sua lista de desejos e mostra os favoritos dos amigos quando você chega a outra cidade. Quem observa é o seu telefone; sua localização exata nunca é enviada ao Chili."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ativa os avisos ao passar por perto e o Chili avisa quando estiveres perto de um sítio da tua lista de desejos, e mostra os favoritos dos amigos quando chegas a outra cidade. Quem observa é o teu telefone; a tua localização exata nunca sai dele."
+            "value": "O Chili pergunta como foi depois de ires a um restaurante, café ou bar, avisa quando estiveres perto de um sítio da tua lista de desejos e mostra os favoritos dos amigos quando chegas a outra cidade. Quem observa é o teu telefone; a tua localização exata nunca é enviada ao Chili."
           }
         }
       }

@@ -259,6 +259,8 @@ struct MeUser: Codable, Equatable {
     var proAskEvery: Int?
     /// People who joined Chili through you.
     var invitedCount: Int?
+    /// How many times a friend has loved a spot they first saw on yours.
+    var ledCount: Int?
     /// What you don't eat or drink (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     var dietary: [String]?
     /// Chili Pro on this account, from any phone. nil from a server that doesn't know about it.

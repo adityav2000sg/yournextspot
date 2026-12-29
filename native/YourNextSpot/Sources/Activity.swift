@@ -8,7 +8,7 @@ import SwiftUI
 struct ActivityPage: Hashable {}
 
 struct ActivityItem: Decodable, Identifiable {
-    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing }
+    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing, because }
     let id: String
     let kind: String
     let by: Friend
@@ -45,7 +45,7 @@ final class ActivityStore: ObservableObject {
         defer { loading = false }
         let who = Store.shared.owner
         do {
-            let p: Page = try await API.call("GET", "/activity")
+            let p: Page = try await API.call("GET", "/activity", query: ["because": "1"])
             guard Store.shared.owner == who else { return }
             items = p.items.items.filter { $0.what != nil }
             unseen = p.unseen ?? 0
@@ -64,7 +64,7 @@ final class ActivityStore: ObservableObject {
         loading = true
         defer { loading = false }
         let who = Store.shared.owner
-        guard let p: Page = try? await API.call("GET", "/activity", query: ["before": from]), Store.shared.owner == who else { return }
+        guard let p: Page = try? await API.call("GET", "/activity", query: ["before": from, "because": "1"]), Store.shared.owner == who else { return }
         let have = Set((items ?? []).map(\.id))
         let new = p.items.items.filter { $0.what != nil && !have.contains($0.id) }
         items = (items ?? []) + new
@@ -85,6 +85,7 @@ final class ActivityStore: ObservableObject {
         return [
             .init(id: "a1", kind: "like", by: priya, visitId: nil, visitOwnerId: "me", placeName: "Burnt Ends", text: nil, createdAt: at(1)),
             .init(id: "a2", kind: "comment", by: arjun, visitId: nil, visitOwnerId: "me", placeName: "Burnt Ends", text: "Counter or table?", createdAt: at(3)),
+            .init(id: "a4", kind: "because", by: arjun, visitId: nil, visitOwnerId: "f-arjun", placeName: "Cicheti", text: nil, createdAt: at(26)),
             .init(id: "a3", kind: "yes", by: mei, visitId: nil, visitOwnerId: nil, placeName: nil, text: nil, createdAt: at(30)),
         ]
     }
@@ -209,6 +210,7 @@ struct ActivityView: View {
         case .added: return Text("\(who) added you as a friend")
         case .joined: return Text("\(who) joined Chili")
         case .outing: return Text("\(who) logged \(place) with you")
+        case .because: return Text("\(who) loved \(place), thanks to you")
         case nil: return who
         }
     }

@@ -332,7 +332,7 @@ struct MakeItYoursPills: View {
                             if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
                         } else {
                             Task {
-                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                                await Push.ask()
                                 await checkNotifications()
                             }
                         }
@@ -343,7 +343,7 @@ struct MakeItYoursPills: View {
                 }
                 if walking {
                     Button { walk.setEnabled(true) } label: {
-                        EmberRowLabel(icon: "figure.walk", title: String(localized: "Walk-past nudges"), subtitle: String(localized: "A heads-up when you pass a spot on your hit list"))
+                        EmberRowLabel(icon: "figure.walk", title: String(localized: "Let Chili ask how it was"), subtitle: String(localized: "After you've been somewhere, plus a heads-up near your hit list"))
                     }
                     .buttonStyle(.row)
                 }

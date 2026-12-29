@@ -11,7 +11,7 @@ import Foundation
 // A spot's verdict is the one you gave it last. Obsessed in March and Never again in June is Never again, everywhere. Each
 // visit keeps its own.
 //
-// Launch with -factsCheck to check the rules on made-up visits.
+// Launch with -factsCheck to check the rules on made-up visits (and -strict to stop the app if one is wrong).
 
 @MainActor
 enum Facts {
@@ -113,6 +113,23 @@ enum Facts {
             if n > top?.running ?? 0 { top = (r.place, n, r.visits) }
         }
         return top
+    }
+
+    /// A spot worth going back to this week: one you loved, in the city you were last out in, and not for a month. The most
+    /// loved first, then the longest away; a different one of the first few each week, so it never nags about the same place.
+    static func backTo(_ vs: [Visit], on date: Date = .now, skip: (Place) -> Bool = { _ in false }) -> Place? {
+        guard let city = vs.max(by: { newer($1, $0) })?.place.cityKey, city != nowhere else { return nil }
+        let monthAgo = date.addingTimeInterval(-30 * 86_400)
+        var last: [String: Date] = [:]
+        for v in vs { let k = Outlet.key(v.place); last[k] = max(last[k] ?? .distantPast, v.visitDate) }
+        let due = spots(vs).filter { s in
+            s.place.cityKey == city && s.rating.rawValue >= Rating.goBack.rawValue && last[s.key]! < monthAgo && !skip(s.place)
+        }.sorted { a, b in
+            if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
+            return last[a.key]! != last[b.key]! ? last[a.key]! < last[b.key]! : a.key < b.key
+        }.prefix(4)
+        guard !due.isEmpty else { return nil }
+        return due[Int(date.timeIntervalSince1970 / (7 * 86_400)) % due.count].place
     }
 
     // MARK: When you go out
@@ -313,6 +330,14 @@ extension Store {
     /// Where you always end up: your regular, or your number one until there is one.
     var goTo: Place? { Facts.regular(visits)?.place ?? rankedOverall.first.flatMap { $0.rating.rawValue >= Rating.solid.rawValue ? $0.place : nil } }
 
+    /// How many times a friend has loved a spot they first saw on yours. The server counts it (/me). -led N for pictures.
+    var ledCount: Int {
+        #if DEBUG
+        if let n = Launch.value("-led").flatMap(Int.init) { return n }
+        #endif
+        return Session.shared.user?.ledCount ?? 0
+    }
+
     func crew(_ vs: [Visit]) -> [Facts.Person] { Facts.crew(vs, company: company) }
 
     /// Spots logged this month.
@@ -434,6 +459,21 @@ extension Facts {
             let s = percents(ns).reduce(0, +)
             if s != (ns.reduce(0, +) == 0 ? 0 : 100) { failed.insert("\(ns) adds up to \(s)") }
         }
+        // Back to: loved, same city as the last visit, a month away, and never a spot you've since gone off.
+        let tenth = f.date(from: "2026-06-10 09:00")!, spring = all.filter { $0.visitDate < tenth && !$0.isJustMe }
+        let week: TimeInterval = 7 * 86_400
+        let picks = Set((0..<4).compactMap { backTo(spring, on: tenth.addingTimeInterval(Double($0) * week))?.name })
+        if picks != ["Kiln - Borough", "Monmouth"] { failed.insert("back to: \(picks.sorted())") }
+        if backTo(spring, on: tenth) != backTo(spring.shuffled(), on: tenth) { failed.insert("back to changes with the order") }
+        if backTo(spring, on: tenth, skip: { _ in true }) != nil { failed.insert("back to a closed spot") }
+        let gone = spring + [v(p("Kiln (Soho)", .restaurant, "Chinatown", "London", "Thai"), "2026-04-02", "Dinner", .never)]
+        if backTo(gone, on: tenth)?.name.hasPrefix("Kiln") == true { failed.insert("back to one you've gone off") }
+        // The two quiet Sundays: always Sundays, 5 to 11 days off and a week apart, whatever day you left.
+        for d in 0..<14 {
+            let left = tenth.addingTimeInterval(Double(d) * 86_400), days = CheckIn.quietSundays(after: left).map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: left), to: $0).day ?? 0 }
+            let sundays = CheckIn.quietSundays(after: left).allSatisfy { Calendar.current.component(.weekday, from: $0) == 1 }
+            if days.count != 2 || !(5...11).contains(days[0]) || days[1] != days[0] + 7 || !sundays { failed.insert("quiet Sundays after \(left): \(days)") }
+        }
         if peak(Array(all.prefix(1))) != nil { failed.insert("one visit isn't a habit") }
         if percents([0, 0]).contains(where: { $0 != 0 }) { failed.insert("nothing is nothing") }
         // The weekday by hand and by the calendar, for every day of three years.
@@ -444,6 +484,8 @@ extension Facts {
             let x = Visit(id: "d", place: saved, visitDate: date, moment: "", rating: .solid, vibes: [], answers: [:], note: "", with: [], day: String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!))
             if x.weekday != (c.weekday! + 5) % 7 { failed.insert("weekday of \(x.day ?? "")"); break }
         }
+        // A test sees a wrong rule as a crash that names it.
+        if Launch.has("-strict"), !failed.isEmpty { fatalError(failed.sorted().joined(separator: "; ")) }
         print(failed.isEmpty ? "factsCheck: all passed, 50 orders" : "factsCheck FAILED:\n" + failed.sorted().joined(separator: "\n"))
     }
 }

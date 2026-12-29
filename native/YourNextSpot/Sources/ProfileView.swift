@@ -118,6 +118,10 @@ struct ProfileView: View {
                     }
                     EmberSection(title: String(localized: "Your data")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
+                        Link(destination: ShareLinks.writeReview) {
+                            EmberRowLabel(icon: "star.fill", title: String(localized: "Rate Chili"), subtitle: String(localized: "Leave a review on the App Store"))
+                        }
+                        .buttonStyle(.row)
                         page("info.circle.fill", String(localized: "About Chili"), nil) { AboutPage(close: { dismiss() }) }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }

@@ -47,7 +47,7 @@ enum Retention {
 // carries today's numbers and a log today takes today's check-in back. Never two on the same day:
 // - Evening check-in: at the time you usually log (8:30pm until we know), only on days you haven't logged.
 //   Two evenings at most are queued, so if you ignore two in a row Chili goes quiet until the three-day
-//   comeback note. A Smart nudges "How was it?" (it names the place) takes that day's check-in back.
+//   comeback note, then two Sundays, then nothing. A Smart nudges "How was it?" (it names the place) takes that day's check-in back.
 // - Monday 9am: "Last week, rated." when last week had a visit. No check-in that evening.
 
 enum CheckIn {
@@ -88,9 +88,12 @@ enum CheckIn {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id(for: today)])
     }
 
-    static func schedule(visits: [Visit], spots: Int) {
+    @MainActor static func schedule(visits: [Visit], spots: Int) {
         guard !AppConfig.demo else { return }
         let center = UNUserNotificationCenter.current()
+        // Picked for the Monday it arrives. Never one that's closed, or one you marked Just me: a lock screen isn't private.
+        let back = Facts.backTo(visits.filter { !$0.isJustMe }, on: weeks.dateInterval(of: .weekOfYear, for: .now)?.end ?? .now,
+                                skip: { ClosedPlaces.shared.isClosed($0) })
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier)
                 .filter { $0.hasPrefix(prefix) || $0.hasPrefix(weekPrefix) }
@@ -116,6 +119,8 @@ enum CheckIn {
                     let before = Set(visits.filter { $0.visitDate < week.start }.map { Outlet.key($0.place) })
                     let fresh = Set(these.map { Outlet.key($0.place) }).subtracting(before).count
                     if fresh > 0 { bits.append(String(localized: "\(fresh) new to you")) }
+                    // One spot you love that's been too long.
+                    if let back { bits.append(String(localized: "Due another visit: \(back.name)")) }
                     c.body = bits.joined(separator: ". ") + "."
                     c.sound = .default
                     c.threadIdentifier = "recap"
@@ -123,6 +128,23 @@ enum CheckIn {
                     let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
                     try? await center.add(UNNotificationRequest(identifier: weekPrefix + String(id(for: monday).dropFirst(prefix.count)), content: c, trigger: trigger))
                     mondayTaken = cal.startOfDay(for: monday)
+                }
+            }
+
+            // Gone quiet after that: two Sunday evenings, about the last place you logged, then nothing more.
+            if Notify.enabled(.comeback), let last = visits.filter({ !$0.isJustMe }).max(by: { Facts.newer($1, $0) }) {
+                for (i, day) in quietSundays(after: now).enumerated() {
+                    guard let when = cal.date(bySettingHour: 19, minute: 30, second: 0, of: day) else { continue }
+                    if cal.component(.day, from: day) == 1 && Notify.enabled(.recap) { continue }
+                    let c = UNMutableNotificationContent()
+                    c.title = i == 0 ? String(localized: "Where did you go after \(last.place.name)?") : String(localized: "Any new favourites?")
+                    c.body = i == 0 ? String(localized: "Your last verdict was \(last.rating.word). Add the ones since while you still remember them.")
+                        : String(localized: "Think of the last good table, coffee or bar. Ten seconds and it's on your map.")
+                    c.sound = .default
+                    c.threadIdentifier = "nudges"
+                    c.userInfo = ["kind": "checkin"]
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
+                    try? await center.add(UNNotificationRequest(identifier: id(for: day), content: c, trigger: trigger))
                 }
             }
 
@@ -151,6 +173,15 @@ enum CheckIn {
                 queued += 1
             }
         }
+    }
+
+    /// The first two Sundays at least five days off, clear of the check-ins and the three-day note. Leaving Chili moves them on,
+    /// so only someone who hasn't opened it for most of a week ever gets one.
+    static func quietSundays(after now: Date, calendar cal: Calendar = .current) -> [Date] {
+        guard let from = cal.date(byAdding: .day, value: 5, to: cal.startOfDay(for: now)),
+              let first = (0..<7).lazy.compactMap({ cal.date(byAdding: .day, value: $0, to: from) }).first(where: { cal.component(.weekday, from: $0) == 1 }),
+              let second = cal.date(byAdding: .day, value: 7, to: first) else { return [] }
+        return [first, second]
     }
 
     /// Restaurants, cafés and bars, never only meals.

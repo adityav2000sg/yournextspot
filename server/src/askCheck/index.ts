@@ -7,7 +7,7 @@ import { grade, mustPass } from "./grade.js";
 import { CASES, TODAY } from "./questions.js";
 
 /**
- * Puts our own 200 made-up questions to the model once for each new wording or model, right where the key lives,
+ * Puts our own made-up questions to the model once for each new wording or model, right where the key lives,
  * and keeps the score. A couple of cents a run, out of the same monthly limit. Nothing here comes from a person.
  */
 const EMPTY: AskFilters = { intent: "vague", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };

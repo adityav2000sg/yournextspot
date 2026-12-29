@@ -300,6 +300,7 @@ struct VisitDetailView: View {
     var onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var opening: Int?
+    @State private var deleting = false
     /// Past the photo: the buttons get a solid bar under them, so chips don't scroll through them half-cut.
     @State private var scrolled = false
     @ObservedObject private var outings = OutingStore.shared
@@ -343,7 +344,11 @@ struct VisitDetailView: View {
                         OwnVisitConversation(clientKey: visit.id)
                         HStack(spacing: 12) {
                             Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 50))
-                            Button("Delete") { onDelete() }.buttonStyle(QuietButtonStyle(height: 50, tint: Ember.link))
+                            // Asked right here, on the button you pressed, before the visit closes.
+                            Button("Delete") { deleting = true }.buttonStyle(QuietButtonStyle(height: 50, tint: Ember.link))
+                                .confirmationDialog(Outing.deleteQuestion(visit), isPresented: $deleting, titleVisibility: .visible) {
+                                    Button("Delete", role: .destructive) { onDelete() }
+                                }
                         }
                     }
                     .padding(.top, 32)

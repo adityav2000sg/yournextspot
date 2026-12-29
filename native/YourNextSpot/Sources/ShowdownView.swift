@@ -621,7 +621,7 @@ struct SDSwipeScreen: View {
                 }
                 .padding(.bottom, 12)
             }
-            .padding(.top, 48)
+            .padding(.top, 4)   // the question, the X and the clock on one line
             .sensoryFeedback(.impact(weight: .medium), trigger: sd.swipedIDs.count)
             // The next few cards' photos, fetched while this one is up.
             .task(id: left.first?.id) { await PlaceImages.shared.prefetch(left.prefix(4).map(\.place), size: SDSwipeCard.picture) }

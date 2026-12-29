@@ -775,7 +775,7 @@ export const GUIDE_LISTS: GuideList[] = [
 14|11 Woodfire|Dubai
 15|Kokoro|Dubai
 16|Marmellata Bakery/Marmellata|Abu Dhabi
-17|3 Fils Dubai/3 Fils|Dubai
+17|3Fils/3 Fils Dubai/3 Fils|Dubai
 18|Cantina|Kuwait City
 19|La Grande Table Marocaine|Marrakech
 20|Reif Kushiyaki Cairo/Reif Kushiyaki|Cairo
@@ -800,7 +800,7 @@ export const GUIDE_LISTS: GuideList[] = [
 39|Buco|Beirut
 40|Chez Wam|Dubai
 41|Boca|Dubai
-42|3 Fils Abu Dhabi/3 Fils|Abu Dhabi
+42|3Fils Abu Dhabi/3Fils/3 Fils Abu Dhabi/3 Fils|Abu Dhabi
 43|Girl and the Goose|Dubai
 44|Idam|Doha
 45|Myazu|Riyadh
@@ -3110,7 +3110,7 @@ export const GUIDE_LISTS: GuideList[] = [
     id: "michelin-jp-kansai-2026", kind: "restaurant", label: "the MICHELIN Guide Kyoto & Osaka 2026", year: 2026, weight: 3,
     url: "https://guide.michelin.com/qa/en/article/michelin-guide-ceremony/michelin-guide-kyoto-osaka-2026-stars-reveal",
     line: starLine("Kyoto & Osaka 2026"),
-    rows: `3|Miyamaso|Kyoto
+    rows: `3|Miyamasou/Miyamaso|Kyoto
 3|Kashiwaya Osaka Senriyama|Osaka
 2|Doppo|Kyoto
 2|Tokuha Motonari|Kyoto
@@ -3256,7 +3256,7 @@ export const GUIDE_LISTS: GuideList[] = [
 |Mor Mu Dong|Phuket
 |Naam Yoi|Phuket
 |One Chun/One Chun Cafe & Restaurant|Phuket
-|Pathongko Mae Pranee|Phuket
+|Pa Thong Ko Mae Prani/Pathongko Mae Pranee|Phuket
 |Roti Chaofa|Phuket
 |Roti Thaew Nam|Phuket
 |Surf & Turf by Soul Kitchen|Phuket
@@ -3456,7 +3456,7 @@ export const GUIDE_LISTS: GuideList[] = [
 |Macauda|Osaka
 |Ramen Kuon|Osaka
 |Sumibi Iwata|Osaka
-|Sumisho Mikuriya|Osaka
+|Sumitakumi Mikuriya/Sumisho Mikuriya|Osaka
 |Ueroku wine|Osaka
 |Kyomachibori Nakamura|Osaka
 |AKA to SHIRO|Osaka
@@ -3646,7 +3646,7 @@ export const GUIDE_LISTS: GuideList[] = [
 |Výčep|Prague
 |U Kalendů|Prague
 |The Eatery|Prague
-|Dejvická 34 by Tomáš Černý/Dejvická 34|Prague
+|Dejvická 34/Dejvická 34 by Tomáš Černý|Prague
 |Na Kopci|Prague
 |Alma|Prague
 |Bar ATELIER & Bistro/Atelier|Brno

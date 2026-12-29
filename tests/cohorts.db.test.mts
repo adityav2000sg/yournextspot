@@ -23,7 +23,7 @@ test("day 7 and day 30 count their own week, and the editors and the demo friend
     return u.id;
   };
   const row = async () => (await cohorts(12)).find((c) => c.week === monday);
-  const [before, logBefore] = [await row(), await loggers()];
+  const [before, logBefore] = [await row(), await loggers(noon(joined))];
   const madeDemo = !(await prisma.user.findUnique({ where: { email: DEMO_EMAIL } }));
   try {
     assert.equal(before, undefined, "a clean week to test in");
@@ -35,11 +35,11 @@ test("day 7 and day 30 count their own week, and the editors and the demo friend
     if (madeDemo) await person(DEMO_EMAIL, [1, 7, 30]);
     assert.deepEqual(await row(), { week: monday, size: 4, d1: 0.25, d7: 0.25, d30: 0.25 });
 
-    const log = (userId: string, at: Date, verdict: number | null = 4) => prisma.visitEntry.create({ data: { userId, customName: "Orto", visitDate: at, createdAt: at, verdict } });
+    const log = (userId: string, at: Date, verdict: number | null = 4) => prisma.visitEntry.create({ data: { userId, customName: "Orto", customCategory: "coffee", visitDate: at, createdAt: at, verdict } });
     await log(a, noon(addDays(joined, 1))); await log(a, new Date());   // two days, one this week
     await log(d, noon(joined)); await log(d, noon(joined));             // twice on one day
     await log(e, new Date());
-    const now = await loggers();
+    const now = await loggers(noon(joined));   // other tests add people of today meanwhile
     assert.deepEqual({ week: now.week - logBefore.week, ever: now.ever - logBefore.ever, again: now.again - logBefore.again, people: now.people - logBefore.people },
       { week: 1, ever: 2, again: 1, people: 4 });
   } finally {

@@ -116,12 +116,12 @@ export async function cohorts(weeks = 12): Promise<Cohort[]> {
   return rows.map((r) => ({ week: r.week, size: r.size, d1: rate(r.d1, r.size, 1, r.age), d7: rate(r.d7, r.size, 13, r.age), d30: rate(r.d30, r.size, 36, r.age) }));
 }
 
-/** People who log, not just open: in the last 7 days, ever, and on a second day. `people` is everyone with an account. */
+/** People who log, not just open: in the last 7 days, ever, and on a second day. `people` is everyone who joined by then. */
 export type Loggers = { week: number; ever: number; again: number; people: number };
 
-export async function loggers(): Promise<Loggers> {
+export async function loggers(joinedBy = new Date()): Promise<Loggers> {
   const [row] = await prisma.$queryRaw<Loggers[]>(Prisma.sql`
-    WITH people AS (SELECT u.id FROM "User" u WHERE ${notOurs()}),
+    WITH people AS (SELECT u.id FROM "User" u WHERE u."createdAt" <= ${joinedBy} AND ${notOurs()}),
     logged AS (
       SELECT v."userId", COUNT(DISTINCT ${localDay(Prisma.sql`v."createdAt"`)}) AS days, MAX(v."createdAt") AS last
       FROM "VisitEntry" v JOIN people p ON p.id = v."userId" WHERE v.verdict IS NOT NULL GROUP BY v."userId"

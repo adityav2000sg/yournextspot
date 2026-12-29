@@ -382,7 +382,7 @@ struct SearchAddView: View {
             }
             .padding(.top, 8)
             .transition(.opacity)
-            if Connectivity.shared.online { HStack(spacing: 12) { linkAndPhoto }.padding(.top, 8).transition(.opacity) }
+            if Connectivity.shared.online { HStack(spacing: 12) { linkAndPhoto }.fixedSize(horizontal: false, vertical: true).padding(.top, 8).transition(.opacity) }
         }
         // A filter shouldn't make a spot vanish: "Dishoom" with Coffee on still finds it, just flagged as not a café.
         if let filter, !apple.loading {
@@ -507,6 +507,7 @@ struct SearchAddView: View {
                 }
                 #endif
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.pressable)
     }
@@ -868,8 +869,9 @@ struct WayTile: View {
                 Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
             }
         }
+        .multilineTextAlignment(.leading)
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // tiles side by side end level
         .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) } else { RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.solidGlass) } }
     }
 }

@@ -111,6 +111,15 @@ final class BecauseUITests: XCTestCase {
         sleep(1); shot("ask-how")
     }
 
+    func testProfileHasRateChili() {
+        launch(["-profile"])
+        let row = element("Rate Chili")
+        XCTAssertTrue(app.navigationBars["You"].waitForExistence(timeout: 15))
+        for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.exists && row.isHittable)
+        shot("rate")
+    }
+
     /// Every rule about you, on made-up visits. A wrong one stops the app and names itself in the log.
     func testTheRulesHold() {
         launch(["-factsCheck", "-strict"])

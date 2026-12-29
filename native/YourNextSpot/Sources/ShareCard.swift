@@ -21,6 +21,9 @@ enum ShareLinks {
     /// The plain App Store page (for updating, not for sharing: an update isn't a download to attribute).
     static let appStorePage = URL(string: "https://apps.apple.com/app/id6843389615")!
 
+    /// Chili's review form on the App Store. Only behind a row somebody taps, and never with anything offered for it.
+    static let writeReview = URL(string: "https://apps.apple.com/app/id6843389615?action=write-review")!
+
     /// A spot's share card: every poster, card and recap carries a link, so whoever sees one can get the app.
     static var appStore: URL? { appStore(.shareCard) }
 

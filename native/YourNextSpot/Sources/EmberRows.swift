@@ -47,7 +47,9 @@ struct PlainRowLabel: View {
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if !APPCLIP
             if pro { ProPill() }
+            #endif
             EmberChevron()
         }
         .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())

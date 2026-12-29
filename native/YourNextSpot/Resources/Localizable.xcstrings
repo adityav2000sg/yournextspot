@@ -105055,31 +105055,31 @@
         }
       }
     },
-    "One of only 50. There won't be any more.": {
+    "You were here at the start.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una de solo 50. No habrá más."
+            "value": "Estás aquí desde el principio."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um de apenas 50. Não haverá outros."
+            "value": "Você está aqui desde o começo."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um de apenas 50. Não haverá mais."
+            "value": "Estás cá desde o início."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jedna z zaledwie 50. Więcej nie będzie."
+            "value": "Jesteś z nami od początku."
           }
         }
       }

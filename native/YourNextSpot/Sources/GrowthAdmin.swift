@@ -212,10 +212,10 @@ private struct FounderSection: View {
 /// First Edition: type someone's friend code, see who it is, give it (GET, POST and DELETE /admin/editions).
 private struct EditionsSection: View {
     struct Person: Decodable, Identifiable {
-        let id: String; let name: String; let username: String?; let spots: Int; let edition: Int?; let canTakeBack: Bool
+        let id: String; let name: String; let username: String?; let spots: Int; let has: Bool; let canTakeBack: Bool
         var detail: String { [username.map { "@" + $0 }, "\(spots) \(spots == 1 ? "spot" : "spots")"].compactMap { $0 }.joined(separator: " · ") }
     }
-    struct Given: Decodable { let people: [Person]; let left: Int }
+    struct Given: Decodable { let people: [Person] }
     struct One: Decodable { let person: Person }
 
     @State private var given: Given?
@@ -241,7 +241,6 @@ private struct EditionsSection: View {
                     }
                     EmberButton(title: busy ? "One moment…" : "Find them") { find() }
                         .disabled(busy || who.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Text("\(given.left) of 50 left").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -269,8 +268,8 @@ private struct EditionsSection: View {
 
     private func load() async {
         guard !GrowthAdminView.demoData else {
-            given = Given(people: [Person(id: "1", name: "Mei Tan", username: "mei.eats", spots: 24, edition: 1, canTakeBack: false),
-                                   Person(id: "2", name: "Omar Haddad", username: nil, spots: 1, edition: 2, canTakeBack: true)], left: 48)
+            given = Given(people: [Person(id: "1", name: "Mei Tan", username: "mei.eats", spots: 24, has: true, canTakeBack: false),
+                                   Person(id: "2", name: "Omar Haddad", username: nil, spots: 1, has: true, canTakeBack: true)])
             return
         }
         do { given = try await API.call("GET", "/admin/editions", as: Given.self); failed = false } catch { failed = given == nil }
@@ -291,7 +290,7 @@ private struct EditionsSection: View {
         guard !typed.isEmpty else { return }
         run {
             let p = try await API.call("POST", "/admin/editions/find", body: ["who": typed], as: One.self).person
-            if p.edition != nil { problem = "\(p.name) already has one." } else { found = p; asking = true }
+            if p.has { problem = "\(p.name) already has one." } else { found = p; asking = true }
         }
     }
 

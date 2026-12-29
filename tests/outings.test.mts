@@ -144,3 +144,16 @@ test("a typed name that is someone at the table isn't a guest too", () => {
   assert.deepEqual(guestsBesides(["Anousha Kapoor"], people), ["Anousha Kapoor"]);
   assert.deepEqual(guestsBesides([], people), []);
 });
+
+test("a named share goes to the one person it can mean", async () => {
+  const { nameShares } = await import("../server/src/lib/outings.ts");
+  const bill = (...parts: object[]) => ({ currency: "S$", total: 100, mode: "even" as const, parts }) as Parameters<typeof nameShares>[0];
+  const ana = { id: "a", displayName: "Ana Ong" }, ben = { id: "b", displayName: "Ben Tan" }, ben2 = { id: "c", displayName: "Ben Lee" };
+  assert.deepEqual(nameShares(bill({ userId: "b" }, { name: "ana" }), [ana, ben]).parts, [{ userId: "b" }, { userId: "a" }]);
+  // Two Bens: "Ben" is nobody, "Ben Lee" is Ben Lee.
+  assert.deepEqual(nameShares(bill({ name: "Ben" }, { name: "Ben Lee" }), [ben, ben2]).parts, [{ name: "Ben" }, { userId: "c" }]);
+  // Already has a share: the name is somebody else. The same name twice is one person once.
+  assert.deepEqual(nameShares(bill({ userId: "a" }, { name: "Ana" }), [ana]).parts, [{ userId: "a" }, { name: "Ana" }]);
+  assert.deepEqual(nameShares(bill({ name: "Ana" }, { name: "Ana" }), [ana]).parts, [{ userId: "a" }, { name: "Ana" }]);
+  assert.deepEqual(nameShares(bill({ name: "Zed" }), [ana]).parts, [{ name: "Zed" }]);
+});

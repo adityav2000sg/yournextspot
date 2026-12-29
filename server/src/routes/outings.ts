@@ -12,7 +12,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, nameShares, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -113,7 +113,7 @@ async function outingView(outingId: string, viewerId: string) {
   const guestVerdicts = links.filter((l) => !l.claimedById && atTable.has(lower(l.name)))
     .map((l) => ({ name: guests.find((g) => lower(g) === lower(l.name))!, verdict: l.verdict! }));
   const yourVerdict = links.find((l) => l.claimedById === viewerId)?.verdict;
-  const bill = joined && o.bill ? (o.bill as unknown as Bill) : null;
+  const bill = joined && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
   const split = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
   const editor = o.editedById ? o.members.find((m) => m.userId === o.editedById)?.user : null;
   const inviter = mine.invitedById ? o.members.find((m) => m.userId === mine.invitedById)?.user : null;

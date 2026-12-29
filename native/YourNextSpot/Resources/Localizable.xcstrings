@@ -23181,35 +23181,6 @@
         }
       }
     },
-    "A heads-up when you pass a spot on your hit list": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un aviso al pasar junto a un sitio de tu lista de antojos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um aviso quando você passar por um lugar da sua lista de desejos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um aviso quando passas por um sítio da tua lista de desejos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Damy znać, gdy miniesz miejsce z listy życzeń"
-          }
-        }
-      }
-    },
     "A heads-up when you're steps from a spot you saved.": {
       "extractionState": "manual",
       "localizations": {
@@ -81082,35 +81053,6 @@
         }
       }
     },
-    "Walk-past nudges": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avisos al pasar cerca"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lembretes ao passar perto"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avisos ao passar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przypomnienia po drodze"
-          }
-        }
-      }
-    },
     "Walk-past nudges watch your location on your phone. It never leaves it.": {
       "extractionState": "manual",
       "localizations": {
@@ -108740,6 +108682,209 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Let Chili ask how it was": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja que Chili te pregunte qué tal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixe o Chili perguntar como foi"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixa o Chili perguntar como foi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niech Chili zapyta, jak było"
+          }
+        }
+      }
+    },
+    "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota cuándo estás en un restaurante, café o bar, y lo puntúas desde la pantalla de bloqueo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele percebe quando você está num restaurante, café ou bar, e você avalia pela tela de bloqueio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repara quando estás num restaurante, café ou bar, e avalias a partir do ecrã bloqueado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zauważy, że jesteś w restauracji, kawiarni lub barze, a ty ocenisz miejsce z ekranu blokady."
+          }
+        }
+      }
+    },
+    "After you've been somewhere, plus a heads-up near your hit list": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de ir a un sitio, y un aviso cerca de los de tu lista de antojos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de você ir a um lugar, e um aviso perto da sua lista de desejos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de ires a um sítio, e um aviso perto da tua lista de desejos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po wizycie, a do tego znak w pobliżu miejsc z listy życzeń"
+          }
+        }
+      }
+    },
+    "Where did you go after %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿A dónde fuiste después de %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aonde você foi depois de %@?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde foste depois de %@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdzie dalej po %@?"
+          }
+        }
+      }
+    },
+    "Any new favourites?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Algún favorito nuevo?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algum favorito novo?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algum favorito novo?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jakieś nowe ulubione miejsce?"
+          }
+        }
+      }
+    },
+    "Your last verdict was %@. Add the ones since while you still remember them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu último veredicto fue %@. Añade los de después mientras aún los recuerdas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu último veredito foi %@. Adicione os seguintes enquanto ainda lembra."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu último veredicto foi %@. Junta os seguintes enquanto ainda te lembras."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój ostatni werdykt: %@. Dodaj kolejne, póki je pamiętasz."
+          }
+        }
+      }
+    },
+    "Think of the last good table, coffee or bar. Ten seconds and it's on your map.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piensa en la última buena mesa, café o bar. Diez segundos y está en tu mapa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pense na última boa mesa, café ou bar. Dez segundos e está no seu mapa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensa na última boa mesa, café ou bar. Dez segundos e fica no teu mapa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypomnij sobie ostatni dobry stolik, kawę lub bar. Dziesięć sekund i jest na mapie."
           }
         }
       }

@@ -118,7 +118,7 @@ targets:
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili finds friends' phones at the same table, for Clink and Showdown, so nobody types a code."
         INFOPLIST_KEY_NSNearbyInteractionUsageDescription: "Chili measures how close a friend's phone is, so holding your phones together makes you friends."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near you. Your exact location never leaves your phone."
-        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Turn on walk-past nudges and Chili gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location never leaves it."
+        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Chili asks how it was after you've been to a restaurant, café or bar, gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location never leaves it."
   ChiliWidgets:
     type: app-extension
     platform: iOS

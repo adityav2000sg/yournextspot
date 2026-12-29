@@ -51,7 +51,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         enabled = on
         UserDefaults.standard.set(on, forKey: "walkPast")
         if on {
-            Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+            Task { await Push.ask() }
             switch manager.authorizationStatus {
             case .notDetermined: wantsAlways = true; manager.requestWhenInUseAuthorization()
             case .authorizedWhenInUse: wantsAlways = true; manager.requestAlwaysAuthorization()

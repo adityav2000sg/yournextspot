@@ -101,6 +101,16 @@ final class BecauseUITests: XCTestCase {
         XCTAssertFalse(passport("0").exists)
     }
 
+    /// The card that asks to ask. What it switches on needs a real walk to a real restaurant, so that part isn't tested here.
+    func testHomeOffersToAsk() {
+        launch(["-nextUp", "howWasIt"])
+        let card = element("Let Chili ask how it was")
+        XCTAssertTrue(app.tabBars.buttons["Passport"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where !(card.exists && card.isHittable) { app.swipeUp() }
+        XCTAssertTrue(card.exists && card.isHittable, "Home doesn't offer it")
+        sleep(1); shot("ask-how")
+    }
+
     /// Every rule about you, on made-up visits. A wrong one stops the app and names itself in the log.
     func testTheRulesHold() {
         launch(["-factsCheck", "-strict"])

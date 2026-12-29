@@ -397,6 +397,12 @@ extension Facts {
         if backTo(spring, on: june, skip: { _ in true }) != nil { failed.insert("back to a closed spot") }
         let gone = spring + [v(p("Kiln (Soho)", .restaurant, "Chinatown", "London", "Thai"), "2026-04-02", "Dinner", .never)]
         if backTo(gone, on: june)?.name.hasPrefix("Kiln") == true { failed.insert("back to one you've gone off") }
+        // The two quiet Sundays: always Sundays, 5 to 11 days off and a week apart, whatever day you left.
+        for d in 0..<14 {
+            let left = june.addingTimeInterval(Double(d) * 86_400), days = CheckIn.quietSundays(after: left).map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: left), to: $0).day ?? 0 }
+            let sundays = CheckIn.quietSundays(after: left).allSatisfy { Calendar.current.component(.weekday, from: $0) == 1 }
+            if days.count != 2 || !(5...11).contains(days[0]) || days[1] != days[0] + 7 || !sundays { failed.insert("quiet Sundays after \(left): \(days)") }
+        }
         if peak(Array(all.prefix(1))) != nil { failed.insert("one visit isn't a habit") }
         if percents([0, 0]).contains(where: { $0 != 0 }) { failed.insert("nothing is nothing") }
         // The weekday by hand and by the calendar, for every day of three years.

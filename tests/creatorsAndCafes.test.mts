@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FOUNDING_CREATORS } from "../server/src/data/foundingCreators.ts";
-import { EDITION_SIZE, editionNumber, editionText, foundingGrant, giftedPro } from "../server/src/lib/foundingCreators.ts";
+import { foundingGrant, giftedPro } from "../server/src/lib/foundingCreators.ts";
 import { VENUE_PAGES, venuePage } from "../server/src/data/venuePages.ts";
 import { venuePageHtml } from "../server/src/lib/venuePageHtml.ts";
 
@@ -23,16 +22,6 @@ test("a code works as well as a username, whichever of the two codes it is", () 
   assert.equal(foundingGrant({ username: "ab12cd", friendCode: "ZZZZZZ" }, codes), null);
   assert.equal(foundingGrant({}, codes), null);
   assert.ok(giftedPro({ friendCode: "AB12CD" }, now, codes));
-});
-
-test("First Edition numbers follow the list and stop at 50", () => {
-  const people = Array.from({ length: 51 }, (_, i) => ({ username: `p${i + 1}`, until: "2027-12-31" }));
-  assert.equal(editionNumber({ username: "P1" }, people), 1);
-  assert.equal(editionNumber({ username: "p50" }, people), 50);
-  assert.equal(editionNumber({ username: "p51" }, people), null);
-  assert.equal(editionNumber({ username: "nobody" }, people), null);
-  assert.equal(editionText(1), "01 of 50");
-  assert.ok(FOUNDING_CREATORS.length <= EDITION_SIZE);
 });
 
 test("the gift never shortens Pro someone pays for, and ends when it says", () => {

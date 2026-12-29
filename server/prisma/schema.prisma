@@ -113,8 +113,7 @@ model User {
   // Chili Pro runs until then (lib/pro.ts), and the card finish they picked with it (a key of lib/cardColours.ts).
   proUntil               DateTime?
   cardFinish             String?
-  // First Edition (routes/editions.ts): their number, 1 to 50, and when the free Pro that came with it ends.
-  editionNo              Int?            @unique
+  // First Edition (routes/editions.ts): set for the people who have it, to when the free Pro that came with it ends.
   editionUntil           DateTime?
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?

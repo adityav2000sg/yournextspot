@@ -52975,31 +52975,31 @@
         }
       }
     },
-    "Names stay on your phone. Only the first name is saved with the visit.": {
+    "Names stay on your phone. The visit keeps the first name, and an initial if it needs one.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los nombres se quedan en tu teléfono. Con la visita solo se guarda el nombre de pila."
+            "value": "Los nombres se quedan en tu teléfono. Con la visita se guarda el nombre de pila, y una inicial si hace falta."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nomes ficam no seu celular. Só o primeiro nome é salvo com a visita."
+            "value": "Os nomes ficam no seu celular. A visita guarda o primeiro nome e, se precisar, uma inicial."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nomes ficam no teu telemóvel. Só o primeiro nome é guardado com a visita."
+            "value": "Os nomes ficam no teu telemóvel. A visita guarda o primeiro nome e, se for preciso, uma inicial."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nazwiska zostają w telefonie. Z wizytą zapisujemy tylko imię."
+            "value": "Nazwiska zostają w telefonie. Z wizytą zapisujemy imię, a w razie potrzeby także inicjał."
           }
         }
       }

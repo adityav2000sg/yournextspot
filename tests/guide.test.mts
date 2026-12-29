@@ -60,3 +60,11 @@ test("Chili's own picks vouch for Singapore spots the guides miss, and count onc
   // A guide line beats "A Chili pick" when both name it.
   assert.match(matchGuide("Jigger & Pony", "bar", "Singapore")!.line, /World's 50 Best Bars 2026, and 2 more lists/);
 });
+
+test("the cities people fly to have everyday tables as well as stars", () => {
+  for (const c of ["Istanbul", "Kyoto", "Osaka", "Bangkok", "Chiang Mai", "Phuket", "Hong Kong", "Dubai", "Penang", "Kuala Lumpur", "Prague", "Amsterdam", "Vienna", "Athens"]) {
+    const all = guideFor(c), everyday = all.filter((g) => !/MICHELIN star/.test(g.line));
+    assert.ok(all.length >= 10 && everyday.length >= 5, `${c}: ${all.length}, ${everyday.length} everyday`);
+  }
+  assert.equal(guideFor("Kadıköy").length, guideFor("Istanbul").length);
+});

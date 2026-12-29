@@ -6,6 +6,8 @@ export const GUIDE_CITY_PLACES = `
 Abu Dhabi|AE|24.451|54.397
 Dubai|AE|25.077|55.309
 Buenos Aires|AR|-34.613|-58.377
+Graz|AT|47.067|15.442
+Salzburg|AT|47.799|13.044
 Vienna|AT|48.208|16.372
 Melbourne|AU|-37.814|144.963
 Sydney|AU|-33.868|151.207
@@ -24,6 +26,8 @@ Shanghai|CN|31.222|121.458
 Shenzhen|CN|22.546|114.068
 Bogotá|CO|4.610|-74.082
 Medellín|CO|6.252|-75.564
+Brno|CZ|49.195|16.608
+Prague|CZ|50.088|14.421
 Baden-Baden|DE|48.761|8.240
 Baiersbronn|DE|48.503|8.377
 Berlin|DE|52.524|13.411
@@ -45,10 +49,10 @@ Adeje|ES|28.123|-16.726
 Barcelona|ES|41.389|2.159
 Bilbao|ES|43.263|-2.925
 Burgos|ES|42.341|-3.702
-Cádiz|ES|36.527|-6.289
 Calp|ES|38.645|0.044
 Cambrils|ES|41.070|1.059
 Cartagena|ES|37.605|-0.986
+Cádiz|ES|36.527|-6.289
 Córdoba|ES|37.892|-4.773
 Dénia|ES|38.841|0.106
 Gijón|ES|43.536|-5.662
@@ -61,10 +65,10 @@ Las Palmas de Gran Canaria|ES|28.100|-15.413
 León|ES|42.600|-5.570
 Logroño|ES|42.467|-2.450
 Madrid|ES|40.416|-3.703
-Málaga|ES|36.720|-4.420
 Marbella|ES|36.515|-4.886
 Miranda de Ebro|ES|42.687|-2.947
 Murcia|ES|37.987|-1.130
+Málaga|ES|36.720|-4.420
 Ourense|ES|42.337|-7.864
 Palma|ES|39.569|2.650
 Pamplona|ES|42.817|-1.643
@@ -75,8 +79,8 @@ Santiago de Compostela|ES|42.881|-8.546
 Seville|ES|37.383|-5.973
 Sigüenza|ES|41.069|-2.643
 Ulldecona|ES|40.597|0.447
-València|ES|39.470|-0.377
 Valladolid|ES|41.655|-4.724
+València|ES|39.470|-0.377
 Vigo|ES|42.233|-8.723
 Xàbia|ES|38.783|0.167
 Zaragoza|ES|41.656|-0.877
@@ -110,8 +114,11 @@ Manchester|GB|53.481|-2.237
 Marlow|GB|51.569|-0.774
 Nottingham|GB|52.954|-1.150
 Athens|GR|37.984|23.728
+Santorini|GR|36.416|25.432
+Thessaloniki|GR|40.640|22.944
 Guatemala City|GT|14.641|-90.513
 Hong Kong|HK|22.278|114.175
+Budapest|HU|47.498|19.040
 Jakarta|ID|-6.215|106.845
 Bray|IE|53.203|-6.098
 Dublin|IE|53.333|-6.249
@@ -139,6 +146,7 @@ Venice|IT|45.437|12.333
 Verona|IT|45.430|10.984
 Amman|JO|31.955|35.945
 Kanazawa|JP|36.600|136.617
+Kyoto|JP|35.021|135.754
 Osaka|JP|34.694|135.502
 Tokyo|JP|35.690|139.692
 Busan|KR|35.102|129.030
@@ -152,6 +160,10 @@ Guadalajara|MX|20.667|-103.392
 Mexico City|MX|19.428|-99.128
 Kuala Lumpur|MY|3.141|101.687
 Penang|MY|5.4141|100.3288
+Amsterdam|NL|52.374|4.890
+Rotterdam|NL|51.923|4.478
+The Hague|NL|52.077|4.299
+Utrecht|NL|52.091|5.122
 Oslo|NO|59.913|10.746
 Panama City|PA|8.994|-79.520
 Lima|PE|-12.043|-77.028
@@ -173,6 +185,15 @@ Vila Nova de Gaia|PT|41.124|-8.612
 Riyadh|SA|24.688|46.722
 Singapore|SG|1.290|103.850
 Bangkok|TH|13.754|100.501
+Chiang Mai|TH|18.790|98.985
+Phuket|TH|7.891|98.398
+Ankara|TR|39.920|32.854
+Antalya|TR|36.908|30.696
+Bodrum|TR|37.035|27.430
+Istanbul|TR|41.014|28.950
+Izmir|TR|38.413|27.138
+Nevşehir|TR|38.625|34.712
+Ürgüp|TR|38.630|34.912
 Taichung|TW|24.147|120.684
 Tainan|TW|22.991|120.213
 Taipei|TW|25.048|121.532
@@ -197,6 +218,7 @@ San Diego|US|32.716|-117.165
 San Francisco|US|37.775|-122.419
 Santa Monica|US|34.019|-118.491
 Washington DC|US|38.895|-77.036
+Da Nang|VN|16.068|108.221
 Hanoi|VN|21.024|105.841
 Ho Chi Minh City|VN|10.823|106.630
 Cape Town|ZA|-33.926|18.423

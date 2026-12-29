@@ -41,6 +41,12 @@ const CITY_ALIASES: Record<string, string> = {
   calpe: "calp", "valencia city": "valencia", axpe: "atxondo",
   milano: "milan", roma: "rome", firenze: "florence", napoli: "naples", venezia: "venice", torino: "turin", genova: "genoa",
   munchen: "munich", koln: "cologne", nurnberg: "nuremberg", hannover: "hanover", "frankfurt am main": "frankfurt",
+  wien: "vienna", praha: "prague", "praha 1": "prague", athina: "athens", thira: "santorini", oia: "santorini", fira: "santorini",
+  "den haag": "the hague", "s gravenhage": "the hague",
+  beyoglu: "istanbul", fatih: "istanbul", kadikoy: "istanbul", sisli: "istanbul", besiktas: "istanbul", uskudar: "istanbul", sariyer: "istanbul",
+  // Asia, where Apple often names the district.
+  "kyoto city": "kyoto", "osaka city": "osaka", "taipei city": "taipei", "da nang city": "da nang", "ha noi": "hanoi",
+  "phuket town": "phuket", "mueang phuket": "phuket", "mueang chiang mai": "chiang mai", "george town": "penang", "georgetown penang": "penang",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

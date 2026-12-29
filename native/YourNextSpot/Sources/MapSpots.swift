@@ -54,6 +54,28 @@ enum MapSpots {
     }
 }
 
+/// One of Chili's own pins, as the map's selection. The map takes the tap, not the pin: a button or a gesture on a pin
+/// keeps the finger to itself, and a pinch that starts on one did nothing.
+enum MapPick: Hashable {
+    case place(Place)
+    case street(Place)
+    case zoom(lat: Double, lng: Double, span: Double)
+
+    static func zoom(_ r: MKCoordinateRegion) -> MapPick { .zoom(lat: r.center.latitude, lng: r.center.longitude, span: r.span.latitudeDelta) }
+    /// Where a numbered circle goes.
+    var region: MKCoordinateRegion? {
+        guard case .zoom(let lat, let lng, let span) = self else { return nil }
+        return .init(center: .init(latitude: lat, longitude: lng), span: .init(latitudeDelta: span, longitudeDelta: span))
+    }
+}
+
+extension View {
+    /// What VoiceOver reads and does on a pin. It adds no touch of its own.
+    func pinVoice(_ label: String, _ act: @escaping () -> Void) -> some View {
+        accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(.isButton).accessibilityAction { act() }
+    }
+}
+
 /// Chili's own marks for the places Apple has but doesn't write on its map, so that zooming in finds them there too,
 /// whatever alphabet their name is in.
 @MainActor

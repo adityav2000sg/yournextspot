@@ -787,7 +787,7 @@ struct ExploreView: View {
     /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
     @State private var level = MapSpots.Level.far
     @StateObject private var street = StreetPins()
-    @State private var tapped: MapFeature?
+    @State private var tapped: MapSelection<MapPick>?
     @State private var adding: PlaceToAdd?
 
     enum Detent { case low, mid, high }
@@ -866,11 +866,17 @@ struct ExploreView: View {
         // The spots are in: close enough to tell them apart, not all of them under one dot.
         .onChange(of: m.loading) { _, on in if !on, !moved { frame() } }
         .onChange(of: m.query) { _, _ in if !finder.query.isEmpty { finder.query = "" } }
-        .onChange(of: tapped) { _, f in
-            guard let f else { return }
+        .onChange(of: tapped) { _, t in
+            guard let t else { return }
+            if let pick = t.value {
+                tapped = nil   // so the same pin can be tapped again
+                act(pick, list)
+                return
+            }
+            guard let f = t.feature else { return }
             Task {
                 let p = await MapSpots.place(f, store: store)
-                guard tapped == f else { return }
+                guard tapped == t else { return }
                 tapped = nil
                 if let p { open(p) }
             }
@@ -1153,36 +1159,29 @@ struct ExploreView: View {
             ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
                 let p = mark.place
                 Annotation(p.name, coordinate: mark.at, anchor: .center) {
-                    Button { open(p) } label: { StreetPin(place: p) }.buttonStyle(.plain).accessibilityLabel(p.name)
+                    StreetPin(place: p).pinVoice(p.name) { act(.street(p), list) }
                 }
+                .tag(MapSelection(MapPick.street(p)))
             }
             ForEach(groups) { g in
                 if let s = g.only {
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
-                    Button {
-                        taps += 1
-                        selected = s.id
-                        if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
-                    } label: {
-                        pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(s.place.name)
+                    pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
+                        .pinVoice(s.place.name) { act(.place(s.place), list) }
                 }
                 .annotationTitles(.hidden)
+                .tag(MapSelection(MapPick.place(s.place)))
                 } else {
                 Annotation("", coordinate: g.center, anchor: .center) {
-                    Button { taps += 1; withAnimation(Weight.settle) { camera = .region(g.region) } } label: {
-                        Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(Ember.selectedFill))
-                            .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
-                            .tapTarget()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(g.spots.count) spots here. Zooms in.")
+                    Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Ember.selectedFill))
+                        .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
+                        .tapTarget()
+                        .pinVoice(String(localized: "\(g.spots.count) spots here. Zooms in.")) { act(.zoom(g.region), list) }
                 }
                 .annotationTitles(.hidden)
+                .tag(MapSelection(MapPick.zoom(g.region)))
                 }
             }
         }
@@ -1200,6 +1199,18 @@ struct ExploreView: View {
         }
         // The sheet went down: there are streets under it to fill in.
         .onChange(of: detent) { _, d in if let r = mapRegion { street.look(at: r, height: d == .low ? height : nil) } }
+    }
+
+    /// A pin was tapped, by a finger or by VoiceOver.
+    private func act(_ pick: MapPick, _ list: [ExploreSpot]) {
+        switch pick {
+        case .place(let p):
+            taps += 1
+            selected = list.first { $0.place == p }?.id
+            if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
+        case .street(let p): open(p)
+        case .zoom: if let r = pick.region { taps += 1; withAnimation(Weight.settle) { camera = .region(r) } }
+        }
     }
 
     @ViewBuilder private func pin(_ s: ExploreSpot) -> some View {

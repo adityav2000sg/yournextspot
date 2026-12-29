@@ -71,35 +71,36 @@ final class StreetPins: ObservableObject {
     /// The map in squares of about 440 m, each asked for once: Apple's answer is cut short, so one wide question leaves
     /// whole streets out.
     private static var squares: [String: [Place]] = [:]
+    /// Grocers and corner shops: they wait until you're right up close, so they never take a café's room.
+    private static var grocers: Set<String> = []
     private static let high = 0.004, wide = 0.005
 
     /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
     /// screen; right up close, all of them, with places in one building set side by side so each can be tapped, clear
-    /// of your own pins too.
-    func marks(beside mine: [Place], _ kind: Experience? = nil) -> [Mark] {
+    /// of the pins already drawn too (`pins`: where yours are, and the circles with a number in).
+    func marks(beside mine: [Place], pins: [CLLocationCoordinate2D], _ kind: Experience? = nil) -> [Mark] {
         let span = region.span
         guard !places.isEmpty, span.latitudeDelta > 0, span.longitudeDelta > 0 else { return [] }
         // Degrees to a point of screen, by the map's width: a card opening at the foot changes only its height.
-        let narrow = max(0.2, cos(region.center.latitude * .pi / 180))
-        let point = span.longitudeDelta * narrow / max(320, UIScreen.main.bounds.width)
+        let narrow = Self.narrow(region), point = Self.point(region)
         let close = point < 0.0000038
         let cell = point * (close ? 28 : 50), across = cell / narrow
-        func near(_ p: Place) -> Bool {
-            abs(p.lat - region.center.latitude) < span.latitudeDelta * 0.7 && abs(p.lng - region.center.longitude) < span.longitudeDelta * 0.8
+        func near(_ p: CLLocationCoordinate2D) -> Bool {
+            abs(p.latitude - region.center.latitude) < span.latitudeDelta * 0.7 && abs(p.longitude - region.center.longitude) < span.longitudeDelta * 0.8
         }
         // Where a pin already is, counted in pins from the middle.
-        func at(_ p: Place) -> CGPoint { CGPoint(x: (p.lng - region.center.longitude) / across, y: (p.lat - region.center.latitude) / cell) }
-        let yours = mine.filter(near).map(at)
+        func at(_ p: CLLocationCoordinate2D) -> CGPoint { CGPoint(x: (p.longitude - region.center.longitude) / across, y: (p.latitude - region.center.latitude) / cell) }
+        let yours = pins.filter(near).map(at)
         var drawn: [CGPoint] = [], out: [Mark] = []
         func free(_ c: CGPoint) -> Bool {
             !drawn.contains { hypot($0.x - c.x, $0.y - c.y) < 0.95 } && !yours.contains { hypot($0.x - c.x, $0.y - c.y) < (close ? 1.25 : 0.7) }
         }
-        for p in places where (kind == nil || p.experience == kind) && near(p) {
+        for p in places where (kind == nil || p.experience == kind) && near(p.coordinate) && (close || !Self.grocers.contains(p.id)) {
             let same = mine.contains { m in
                 m.id == p.id || (abs(m.lat - p.lat) < 0.0018 && abs(m.lng - p.lng) < 0.0022 && PlaceSearch.sameName(m.name, p.name))
             }
             if same { continue }
-            let c = at(p)
+            let c = at(p.coordinate)
             var spot: CGPoint? = free(c) ? c : nil
             if spot == nil {
                 guard close else { continue }
@@ -119,11 +120,21 @@ final class StreetPins: ObservableObject {
         return out
     }
 
-    /// The map came to rest here.
-    func look(at r: MKCoordinateRegion) {
+    /// Degrees of latitude to a point of screen, by the map's width.
+    private static func point(_ r: MKCoordinateRegion) -> Double { r.span.longitudeDelta * narrow(r) / max(320, UIScreen.main.bounds.width) }
+    private static func narrow(_ r: MKCoordinateRegion) -> Double { max(0.2, cos(r.center.latitude * .pi / 180)) }
+
+    /// The map came to rest here. `height`: how tall the map is, where a sheet covers part of it, because Apple only
+    /// counts the part it was told is clear.
+    func look(at r: MKCoordinateRegion, height: CGFloat? = nil) {
+        var r = r
+        if let height {
+            let top = r.center.latitude + r.span.latitudeDelta / 2, tall = max(r.span.latitudeDelta, Self.point(r) * height)
+            r = .init(center: .init(latitude: top - tall / 2, longitude: r.center.longitude), span: .init(latitudeDelta: tall, longitudeDelta: r.span.longitudeDelta))
+        }
         task?.cancel()
         region = r
-        guard r.span.latitudeDelta < 0.015, MapSpots.unlabelled(r.center) else {
+        guard Self.point(r) < 0.000018, MapSpots.unlabelled(r.center) else {
             if !places.isEmpty { places = [] }
             return
         }
@@ -139,7 +150,7 @@ final class StreetPins: ObservableObject {
                     for q in missing[start..<min(start + 4, missing.count)] {
                         g.addTask { @MainActor in
                             let found = await PlaceSearch.listed(q.centre, radius: 330)
-                            if !found.isEmpty { Self.squares[q.key] = found.map { Place(item: $0) } }
+                            if !found.isEmpty { Self.squares[q.key] = Self.kept(found) }
                         }
                     }
                 }
@@ -147,11 +158,19 @@ final class StreetPins: ObservableObject {
                 show(squares)
             }
             // Up close, the word searches too: they know places the list leaves out.
-            guard r.span.latitudeDelta < 0.006, !Task.isCancelled else { return }
+            guard Self.point(r) < 0.0000075, !Task.isCancelled else { return }
             let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
             let more = await PlaceSearch.around(r.center, radius: radius)
             guard !Task.isCancelled else { return }
-            show(squares, and: more.map { Place(item: $0) })
+            show(squares, and: Self.kept(more))
+        }
+    }
+
+    private static func kept(_ items: [MKMapItem]) -> [Place] {
+        items.map { i in
+            let p = Place(item: i)
+            if PlaceSearch.isGrocer(i) { grocers.insert(p.id) }
+            return p
         }
     }
 

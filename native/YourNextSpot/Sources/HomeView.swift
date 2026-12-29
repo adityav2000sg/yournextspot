@@ -754,9 +754,10 @@ struct FullMapView: View {
         let beenIDs = Set(placesVisited.map(\.id)), picked = selected?.id
         let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
+        let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
         return Map(position: $position, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.marks(beside: placesVisited + wants, filter)) { mark in
+            ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
                 let p = mark.place
                 Annotation(p.name, coordinate: mark.at, anchor: .center) {
                     Button { taps += 1; rating = nil; selected = p } label: { StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1) }

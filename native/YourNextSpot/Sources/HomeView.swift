@@ -616,6 +616,7 @@ struct FullMapView: View {
     @State private var taps = 0
     /// Zoomed in far enough for Apple's own spots to show, and the one you tapped.
     @State private var level = MapSpots.Level.far
+    @StateObject private var street = StreetPins()
     @State private var tapped: MapFeature?
     @State private var searching = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
@@ -743,6 +744,13 @@ struct FullMapView: View {
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         return Map(position: $position, selection: $tapped) {
             UserAnnotation()
+            ForEach(street.beside(placesVisited + wants, filter)) { p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    Button { taps += 1; rating = nil; selected = p } label: { StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(p.name)
+                }
+            }
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
                     Button { taps += 1; withAnimation(.smooth(duration: 0.6)) { position = .region(b.region) } } label: { CountPin(count: b.places.count).tapTarget() }
@@ -778,6 +786,7 @@ struct FullMapView: View {
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
+            street.look(at: ctx.region)
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }

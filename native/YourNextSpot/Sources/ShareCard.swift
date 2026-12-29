@@ -122,7 +122,7 @@ struct ShareCardView: View {
                 if let photo = content.photo {
                     Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
                 } else {
-                    HeroArt(experience: content.place.experience, animates: false)
+                    KindLight(kind: content.place.experience)
                 }
                 LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
                 // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
@@ -300,7 +300,7 @@ struct ShareComposer: View {
     @State private var custom: UIColor?
     @State private var photoColours: [UIColor] = []
     @State private var showOrder = true
-    @State private var streetPhoto: UIImage?
+    @State private var venuePhoto: UIImage?
     @State private var usePhoto = true
     @State private var rendered: UIImage?
     @State private var appear = false
@@ -315,7 +315,7 @@ struct ShareComposer: View {
 
     private var effective: ShareCardContent {
         var c = content
-        c.photo = usePhoto ? (content.photo ?? streetPhoto) : nil
+        c.photo = usePhoto ? (content.photo ?? venuePhoto) : nil
         return c
     }
 
@@ -372,7 +372,7 @@ struct ShareComposer: View {
                         .animation(Weight.settle, value: paint)
 
                     HStack(spacing: 8) {
-                        if content.photo != nil || streetPhoto != nil { ToggleChip(title: String(localized: "Photo"), on: $usePhoto) }
+                        if content.photo != nil || venuePhoto != nil { ToggleChip(title: String(localized: "Photo"), on: $usePhoto) }
                         if content.order != nil { ToggleChip(title: String(localized: "What I had"), on: $showOrder) }
                     }
                     .buttonStyle(.pressable)
@@ -433,10 +433,7 @@ struct ShareComposer: View {
             .task {
                 withAnimation { appear = true }
                 if content.photo == nil {
-                    // Only the venue's own photo makes the poster; a street view of parked cars doesn't.
-                    let size = CGSize(width: 900, height: 810)
-                    let img = await PlaceImages.shared.image(for: content.place, size: size)
-                    if PlaceImages.isReal(PlaceImages.shared.source(content.place, size: size)) { streetPhoto = img }
+                    venuePhoto = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
                 }
                 render()
             }

@@ -441,18 +441,16 @@ struct WormholeView: View {
         @State private var photo: UIImage?
         var body: some View {
             ZStack {
-                // With no photo, the aperture opens onto the place's kind at work.
-                PlaceholderScene(kind: place.experience)
+                // With no photo, the aperture opens onto the light of its kind.
+                KindLight(kind: place.experience)
                 if let photo {
                     Image(uiImage: photo).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
                 }
             }
             .frame(width: size.width, height: size.height)
             .task(id: place.id) {
-                // The same picture the card shows (started as soon as the pick came in): a photo, or Apple's street view.
-                let s = CGSize(width: 900, height: 700)
-                let img = await PlaceImages.shared.image(for: place, size: s, real: true)
-                if PlaceImages.shared.source(place, size: s) != .map { photo = img }
+                // The same picture the card shows, started as soon as the pick came in.
+                photo = await PlaceImages.shared.image(for: place, size: CGSize(width: 900, height: 700), open: true)
             }
         }
     }
@@ -607,7 +605,7 @@ struct SurpriseReveal: View {
             let o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } }
             guard id == run else { return }
             // Start the spot's picture now, so the aperture opens onto it.
-            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), real: true) } }
+            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), open: true) } }
             outcome = o
             land(id)
         }
@@ -765,23 +763,11 @@ private struct ResultCard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: onOpen) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        PlaceThumb(place: place, size: CGSize(width: 900, height: 700), corner: 22, hero: true, googleMark: true)
-                            // A small iPhone: the reason and what follows it stay above the buttons.
-                            .frame(height: UIScreen.main.bounds.height < 700 ? 180 : 300)
-                            .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(place.name)
-                                .typo(.large).foregroundStyle(Self.cream)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text([loc(place.realCuisine ?? place.experience.single.capitalized), place.area.isEmpty ? nil : place.area]
-                                .compactMap { $0 }.joined(separator: " · "))
-                                .font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
-                        }
-                        .padding(.horizontal, 8)
-                    }
+                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine)
+                        // A small iPhone: the reason and what follows it stay above the buttons.
+                        .frame(height: UIScreen.main.bounds.height < 700 ? 280 : 420)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(HeavyPressStyle(shrink: false))

@@ -332,8 +332,7 @@ struct YearGoalView: View {
                 ForEach(Array(spots.enumerated()), id: \.element.id) { i, v in
                     NavigationLink(value: Route.place(v.place)) {
                         ZStack(alignment: .bottomLeading) {
-                            Color.clear.overlay(VisitPhoto(visit: v, corner: 0, poster: true)).clipped()
-                            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                            Color.clear.overlay(VisitPhoto(visit: v, corner: 0, words: 0.4)).clipped()
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").typo(.group).monospacedDigit()
                                 Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)

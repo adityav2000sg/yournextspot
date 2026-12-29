@@ -291,7 +291,7 @@ struct WrappedView: View {
         .onAppear {
             if built.isEmpty { built = makeSlides() }
             RecapMusic.shared.start()
-            if let p = d.number1?.place { Task { await PlaceImages.shared.prefetchCovers([p]) } }
+            if let p = d.number1?.place { Task { await PlaceImages.shared.prefetch([p], size: CGSize(width: 900, height: 1000)) } }
             if hotLink == nil { hotLink = HotTakesLink.cached(d.year) }
         }
         .task { if let u = await HotTakesLink.publish(d, store: store) { hotLink = u } }
@@ -393,10 +393,9 @@ struct WrappedView: View {
             add({
                 GeometryReader { g in
                     // The picture ends where the words begin: they need 480pt with a two-line name.
-                    let tall = g.size.height * 0.64, art = max(200, min(tall, g.size.height - 480))
+                    let art = max(200, min(g.size.height * 0.64, g.size.height - 480))
                     ZStack(alignment: .top) {
-                        PlaceThumb(place: n1.place, size: CGSize(width: g.size.width, height: tall), corner: 0, hero: true,
-                                   artTop: g.size.height > 700 ? 130 : 90)
+                        PlaceThumb(place: n1.place, size: CGSize(width: 900, height: 1000), corner: 0, hero: true)
                             .frame(width: g.size.width, height: art).clipped()
                             .overlay(LinearGradient(stops: [.init(color: HT.char.opacity(0.6), location: 0), .init(color: HT.char.opacity(0), location: 0.24),
                                                             .init(color: HT.char.opacity(0), location: 0.7), .init(color: HT.char, location: 1)],

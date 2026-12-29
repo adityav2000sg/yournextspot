@@ -370,14 +370,13 @@ struct FriendSpotCard: View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if let visit {
-                    Color.clear.overlay(PlaceThumb(place: visit.place, size: CGSize(width: 320, height: 420), corner: 0, hero: true))
+                    Color.clear.overlay(PlaceThumb(place: visit.place, size: CGSize(width: 320, height: 420), corner: 0, hero: true, words: 0.4))
                 } else {
                     EmberFill(shape: Rectangle(), glow: false)
                 }
             }
             .frame(width: 152, height: 200).clipped()
-            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
-                                   .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .center)
             VStack(alignment: .leading, spacing: 8) {
                 if visit?.withYou == true {
                     Text("With you").scaledFont(13, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))

@@ -1570,7 +1570,7 @@ struct VisitHeroCard: View {
             if !(respectCover && cover.usesVenue(visit.place.id)), let f = visit.photoFiles.first, let img = PhotoCache.large(f) {
                 Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
             } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
+                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true, words: 0.5)
             }
         }
         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))

@@ -411,18 +411,14 @@ struct TonightCard: View {
         return out
     }
 
-    /// Everything that suits right now, best first. A real photo can lift a place above one we only have a street view
-    /// or map of, but never above a better kind of place for the hour.
+    /// Everything that suits right now, best first. A place with a photo comes before one without,
+    /// but never above a better kind of place for the hour.
     private func ranked(photos: Bool) -> [Place] {
         let h = hour
         return pool.enumerated().compactMap { i, p -> (Place, Int, Int)? in
             guard var r = RightNow.rank(p, hour: h) else { return nil }
             if photos {
-                switch PlaceImages.shared.source(p, size: Self.size) {
-                case .google?, .website?, .wikimedia?: break
-                case .street?: r += 2
-                default: r += 4
-                }
+                if PlaceImages.shared.source(p) == nil { r += 4 }
             }
             return (p, r, i)
         }
@@ -453,7 +449,7 @@ struct TonightCard: View {
         async let pictures: Void = warmPictures(Array(front.prefix(6)))
         _ = await (hours, pictures)
         // Hours may have knocked a few out; make sure the new front-runners have their pictures too.
-        await warmPictures(ranked(photos: false).prefix(3).filter { PlaceImages.shared.source($0, size: Self.size) == nil })
+        await warmPictures(ranked(photos: false).prefix(3).filter { PlaceImages.shared.source($0) == nil })
         guard let best = ranked(photos: true).first else { shown = nil; return }
         shown = Shown(place: best, line: line(for: best))
     }
@@ -595,15 +591,7 @@ struct TonightCard: View {
                 let place = pick.0, line = pick.1
                 ZoomLink(value: Route.place(place)) {
                     ZStack(alignment: .bottomLeading) {
-                        if PlaceImages.shared.source(place, size: Self.size) == .map {
-                            // No real photo anywhere: a branded card beats a pale map.
-                            PlaceholderScene(kind: place.experience)
-                        } else {
-                            Color.clear.overlay(PlaceThumb(place: place, size: Self.size, corner: 0, hero: true))
-                        }
-                        // A solid scrim from the middle down, so the name reads even over a logo or a busy photo.
-                        LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0), .init(color: .black.opacity(0.25), location: 0.4),
-                                               .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
+                        Color.clear.overlay(PlaceThumb(place: place, size: Self.size, corner: 0, hero: true, words: 0.5))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
                             Text(place.name).typo(.title).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.8)
@@ -780,14 +768,12 @@ struct BestOfCard: View {
                     // Number one: its photo as a card with clean edges, a giant hot "1", and the name on the shade.
                     ZoomLink(value: Route.place(first)) {
                         ZStack(alignment: .bottomLeading) {
-                            Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 600), corner: 0, hero: true))
-                            LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.45), location: 0.65),
-                                                   .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
+                            Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: 0.55))
                             HStack(alignment: .bottom, spacing: 12) {
-                                Text("1").typo(.poster).foregroundStyle(Ember.ember).accessibilityLabel("Number 1")
+                                Text("1").typo(.poster).foregroundStyle(Ember.paper).accessibilityLabel("Number 1")
                                     .padding(.bottom, -16)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(first.name).typo(.title).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                                    FullName(first.name, step: .large).foregroundStyle(Ember.paper)
                                     Text(caption(first)).scaledFont(13, cap: 1.5).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
                                 }
                                 .padding(.bottom, 8)

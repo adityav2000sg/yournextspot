@@ -392,8 +392,8 @@ struct VisitDetailView: View {
 
     @ViewBuilder private var top: some View {
         if media.isEmpty {
-            PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
-                .frame(height: 260).frame(maxWidth: .infinity).clipped()
+            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: 48)
+                .frame(height: 300).frame(maxWidth: .infinity).clipped()
         } else {
             MediaCarousel(items: media, height: 420) { opening = $0 }
         }
@@ -401,9 +401,11 @@ struct VisitDetailView: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(visit.place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            if !media.isEmpty {
+                Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(visit.place.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
                     RatingMark(rating: visit.rating, size: 18)

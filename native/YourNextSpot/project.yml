@@ -10,10 +10,6 @@ packages:
   Vortex:
     url: https://github.com/twostraws/Vortex
     from: 1.0.6
-  # Plays the restaurant / café / bar placeholder animations (MIT, Airbnb).
-  Lottie:
-    url: https://github.com/airbnb/lottie-spm
-    from: 4.5.0
   # Only to check phone numbers by text (Firebase Phone Auth), not for sign-in.
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
@@ -32,7 +28,6 @@ targets:
     sources: [Sources, Resources, Shared, L10n/App]
     dependencies:
       - package: Vortex
-      - package: Lottie
       - package: Firebase
         product: FirebaseAuth
       - target: ChiliWidgets
@@ -213,7 +208,6 @@ targets:
     sources: [Sources, Resources, Shared, Clip, L10n/App]
     dependencies:
       - package: Vortex
-      - package: Lottie
       - package: Firebase
         product: FirebaseAuth
     entitlements:

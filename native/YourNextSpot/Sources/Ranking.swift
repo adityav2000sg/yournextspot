@@ -180,14 +180,10 @@ struct RankContender: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                PlaceThumb(place: place, size: CGSize(width: 340, height: 280), corner: 18, hero: true)
-                    .frame(maxWidth: .infinity).frame(height: 132)
+                SpotHero(place: place, size: CGSize(width: 340, height: 400))
+                    .frame(maxWidth: .infinity).frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(place.name).typo(.group).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1) }
-                }
+                if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(Rectangle())

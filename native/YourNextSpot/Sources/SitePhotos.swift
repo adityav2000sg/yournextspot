@@ -18,6 +18,8 @@ enum SitePhotos {
     /// How many pictures one page may cost us before we move on.
     static let picturesPerPage = 6
 
+    /// `unreachable`: the site didn't answer, which says nothing about its photos.
+    enum Answer { case found(Found), nothing, unreachable }
     struct Found { let image: CGImage; let url: URL; let page: PageKind; let pageNumber: Int }
     enum PageKind: String, CaseIterable { case home, gallery, menu, food, about, other }
 
@@ -31,20 +33,21 @@ enum SitePhotos {
         return !notTheirs.contains { n in n.hasSuffix(".") ? h.hasPrefix(n) || h.contains("." + n) : h == n || h.hasSuffix("." + n) }
     }
 
-    /// The first good photo on the site, or nil. Cancelling the task stops it between two requests.
-    static func find(_ start: URL, pages limit: Int = maxPages) async -> Found? {
-        guard isTheirs(start) else { return nil }
+    /// The first good photo on the site. Cancelling the task stops it between two requests.
+    static func find(_ start: URL, pages limit: Int = maxPages, within seconds: Double = 40) async -> Answer {
+        guard isTheirs(start) else { return .nothing }
+        let end = Date().addingTimeInterval(seconds)
         let robots = await Robots.load(for: start)
         var queue: [(URL, PageKind)] = [(start, .home)], seen: Set<String> = [key(start)], tried: Set<String> = [], read = 0
-        while !queue.isEmpty, read < limit, !Task.isCancelled {
+        while !queue.isEmpty, read < limit, Date() < end, !Task.isCancelled {
             let (url, kind) = queue.removeFirst()
             guard robots.allows(url), let page = await html(url) else { continue }
             read += 1
             for u in pictures(in: page.text, base: page.url) where !tried.contains(u.absoluteString) {
-                guard tried.count < read * picturesPerPage, !Task.isCancelled else { break }
+                guard tried.count < read * picturesPerPage, Date() < end, !Task.isCancelled else { break }
                 tried.insert(u.absoluteString)
                 if u.host() == page.url.host(), !robots.allows(u) { continue }
-                if let img = await picture(u, from: page.url), await isGood(img) { return Found(image: img, url: u, page: kind, pageNumber: read) }
+                if let img = await picture(u, from: page.url), await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read)) }
             }
             if read < limit {
                 var more = links(in: page.text, base: page.url, site: page.url).filter { seen.insert(key($0.0)).inserted }
@@ -52,7 +55,7 @@ enum SitePhotos {
                 queue = (queue + more).enumerated().sorted { (rank($0.element.1), $0.offset) < (rank($1.element.1), $1.offset) }.map(\.element)
             }
         }
-        return nil
+        return read == 0 && robots.allows(start) ? .unreachable : .nothing
     }
 
     // MARK: Fetching
@@ -101,6 +104,8 @@ enum SitePhotos {
             let area = text.reduce(0.0) { $0 + Double($1.boundingBox.width * $1.boundingBox.height) }
             if area > 0.045 || text.count > 12 { return false }
         }
+        // A portrait of the chef or of guests isn't a picture of the place. People in a room are.
+        if let faces = try? await DetectFaceRectanglesRequest().perform(on: img), faces.contains(where: { $0.boundingBox.height > 0.16 }) { return false }
         return true
     }
 

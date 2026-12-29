@@ -1335,10 +1335,10 @@ struct ExploreTopPick: View {
             }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 12) {
-                    PlaceThumb(place: place, item: spot.item, size: CGSize(width: 900, height: 560), corner: 18, hero: true, googleMark: true)
-                        .frame(height: 170)
+                    SpotHero(place: place, item: spot.item, size: CGSize(width: 900, height: 560))
+                        .frame(height: 200)
                         .frame(maxWidth: .infinity)
-                    Text(place.name).typo(.section).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

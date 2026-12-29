@@ -103,14 +103,9 @@ private struct BookingCard: View {
             // Tap the photo or name to check it's the right place before logging.
             ZoomLink(value: Route.place(booking.place)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    PlaceThumb(place: booking.place, size: CGSize(width: 720, height: 300), corner: 0)
-                        .frame(maxWidth: .infinity).frame(height: 130).clipped()
+                    SpotHero(place: booking.place, size: CGSize(width: 720, height: 420))
+                        .frame(maxWidth: .infinity).frame(height: 180).clipped()
                         .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(12) }
-                    HStack(spacing: 8) {
-                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                    }
-                    .padding([.horizontal, .top], 16)
                 }
                 .contentShape(Rectangle())
             }

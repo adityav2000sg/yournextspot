@@ -133,8 +133,9 @@ struct KindLightArt: View {
     /// Room kept clear at the top (status bar, the page's buttons) and at the foot (a card that overlaps).
     var topInset: CGFloat = 0
     var bottomInset: CGFloat = 0
-    /// When something else on the picture already says the name.
-    var named = true
+    /// A real photo: it goes behind the same words, which step down to 40 over it.
+    var photo: UIImage? = nil
+    var credit: String? = nil
     var onAddPhoto: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var type
@@ -145,26 +146,25 @@ struct KindLightArt: View {
             let side: CGFloat = small ? 12 : 20
             let foot: CGFloat = (small ? 12 : 20) + bottomInset
             if thumb {
-                KindFlat(kind: place.experience)
-            } else if !named {
-                KindLight(kind: place.experience)
+                if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { KindFlat(kind: place.experience) }
             } else {
                 let width = g.size.width - side * 2
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
-                let below: CGFloat = (detail != nil || onAddPhoto != nil) && !small ? 48 : 0
+                let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small ? 48 : 0
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
-                let top: TypoStep = small ? .group : g.size.width < 320 ? .large : .poster
+                let top: TypoStep = small ? .group : g.size.width < 320 || photo != nil ? .large : .poster
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
-                NameOnLight(kind: place.experience, side: side, foot: foot) {
+                NameOnLight(kind: place.experience, photo: photo, side: side, foot: foot) {
                     VStack(alignment: .leading, spacing: 12) {
                         BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper)
                         if below > 0 {
                             HStack(alignment: .firstTextBaseline, spacing: 16) {
                                 if let detail {
-                                    Text(detail).font(.system(.body)).foregroundStyle(place.experience.lightText)
+                                    Text(detail).font(.system(.body)).foregroundStyle(photo == nil ? place.experience.lightText : Ember.paper.opacity(0.9))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 0)
+                                if let credit { Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8)) }
                                 if let onAddPhoto {
                                     Button(action: onAddPhoto) {
                                         Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
@@ -186,6 +186,7 @@ struct KindLightArt: View {
 /// Words at the foot of a light, with the light told where they are.
 private struct NameOnLight<Words: View>: View {
     let kind: Experience
+    let photo: UIImage?
     let side: CGFloat
     let foot: CGFloat
     @ViewBuilder var words: Words
@@ -195,7 +196,15 @@ private struct NameOnLight<Words: View>: View {
             .padding(.horizontal, side).padding(.bottom, foot)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .backgroundPreferenceValue(WordsAt.self) { a in
-                GeometryReader { g in KindLight(kind: kind, words: a.map { g[$0] }) }
+                GeometryReader { g in
+                    let r = a.map { g[$0] }
+                    if let photo {
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
+                            .overlay { PhotoShade(from: (r?.minY ?? g.size.height / 2) / max(1, g.size.height)) }
+                    } else {
+                        KindLight(kind: kind, words: r)
+                    }
+                }
             }
     }
 }
@@ -215,5 +224,24 @@ struct KindFlat: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+extension Place {
+    /// "Italian restaurant in Keong Saik": what and where, as you'd say it.
+    var kindLine: String {
+        let c = realCuisine.map(loc) ?? "", at = area.ifEmpty(city)
+        // "Hawker in Chinatown", "Specialty coffee in Bukit Timah": these already say what they are.
+        let whole = experience != .restaurant || ["hawker", "food", "house", "bakery", "pizzeria", "deli", "stall", "grill", "bistro", "diner", "brasserie", "trattoria", "izakaya"]
+            .contains { realCuisine?.lowercased().contains($0) == true }
+        if at.isEmpty { return c.ifEmpty(loc(experience.single)) }
+        if c.isEmpty {
+            switch experience {
+            case .restaurant: return String(localized: "Restaurant in \(at)")
+            case .coffee: return String(localized: "Café in \(at)")
+            case .bar: return String(localized: "Bar in \(at)")
+            }
+        }
+        return whole ? String(localized: "\(c) in \(at)") : String(localized: "\(c) restaurant in \(at)")
     }
 }

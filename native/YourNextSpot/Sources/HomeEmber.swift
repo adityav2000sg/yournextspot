@@ -59,8 +59,7 @@ struct PhotoBubble: View {
         }
         .task(id: place.id) {
             let img = await PlaceImages.shared.image(for: place, size: Self.size)
-            guard PlaceImages.isReal(PlaceImages.shared.source(place, size: Self.size)) else { return }
-            withAnimation(Weight.fade) { photo = img }
+            if let img { withAnimation(Weight.fade) { photo = img } }
         }
     }
 }
@@ -97,8 +96,7 @@ struct LatelyTile: View {
     var elsewhere: String? = nil
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, poster: true)).frame(width: 132, height: 168).clipped()
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, words: 0.42)).frame(width: 132, height: 168).clipped()
             VStack(alignment: .leading, spacing: 4) {
                 if let elsewhere { Text(elsewhere).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
                 FullName(visit.place.name, step: .group).foregroundStyle(.white)
@@ -196,7 +194,7 @@ struct ListDeck: View {
                 RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
-                        PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
+                        PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24, hero: true)
                     } else {
                         RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))

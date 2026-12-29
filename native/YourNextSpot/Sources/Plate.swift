@@ -189,16 +189,13 @@ struct PlaceHero<Lead: View>: View {
     var height: CGFloat = 216
     @ViewBuilder var lead: Lead
     var body: some View {
-        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true))
-            .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.28), .init(color: .black.opacity(0.55), location: 0.7),
-                                            .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom))
+        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: 0.45))
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     lead.padding(.bottom, 4)
-                    Text(title).typo(.title).foregroundStyle(.white)
-                        .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
-                    Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(.white.opacity(0.84))
-                        .lineLimit(2).multilineTextAlignment(.leading)
+                    FullName(title, step: .large).foregroundStyle(Ember.paper)
+                    Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(Ember.paper.opacity(0.9))
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 20).padding(.bottom, 16)
             }

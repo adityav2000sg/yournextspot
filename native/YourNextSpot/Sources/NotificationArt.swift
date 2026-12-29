@@ -34,10 +34,10 @@ enum NotificationArt {
     }
 
     /// The best picture we already have on the phone for a place. Never downloads anything (notifications fire in
-    /// the background, and a paid photo shouldn't be fetched for a banner).
+    /// the background, with seconds to spare).
     static func cachedPhoto(_ p: Place) -> UIImage? {
         for s in [CGSize(width: 900, height: 600), CGSize(width: 720, height: 460), CGSize(width: 300, height: 200), CGSize(width: 200, height: 200)] {
-            if let img = PlaceImages.shared.cached(p, size: s), PlaceImages.isReal(PlaceImages.shared.source(p, size: s)) { return img }
+            if let img = PlaceImages.shared.cached(p, size: s) { return img }
         }
         return nil
     }
@@ -201,7 +201,7 @@ private struct CardBackdrop: View {
             if let photo {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
             } else {
-                HeroArt(experience: experience, animates: false)
+                KindLight(kind: experience)
             }
             LinearGradient(stops: [.init(color: .black.opacity(0.0), location: 0.25), .init(color: .black.opacity(0.78), location: 1)],
                            startPoint: .top, endPoint: .bottom)

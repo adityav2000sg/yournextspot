@@ -105,13 +105,12 @@ struct FriendVisitView: View {
                 if !media.isEmpty {
                     MediaCarousel(items: media, height: 420) { opening = $0 }
                 } else {
-                    // No photos of their own: the place's picture, fading into the page, so it never opens on a blank.
-                    Color.clear.frame(height: 300)
-                        .overlay(PlaceThumb(place: visit.place, size: CGSize(width: 800, height: 600), corner: 0, hero: true, googleMark: true))
-                        .clipped()
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
-                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                        .accessibilityHidden(true)
+                    // No photos of their own: the place's picture, with its name on it.
+                    ZoomLink(value: Route.place(visit.place)) {
+                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80).frame(height: 300).clipped()
+                    }
+                    .buttonStyle(HeavyPressStyle(shrink: false))
+                    .accessibilityHint("Opens \(visit.place.name)")
                 }
                 VStack(alignment: .leading, spacing: 24) {
                     if together { togetherHeading } else { heading }
@@ -203,6 +202,7 @@ struct FriendVisitView: View {
                 Spacer(minLength: 8)
                 socialButtons
             }
+            if !media.isEmpty {
             ZoomLink(value: Route.place(visit.place)) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -217,6 +217,7 @@ struct FriendVisitView: View {
             }
             .buttonStyle(.row)
             .accessibilityHint("Opens \(visit.place.name)")
+            }
             verdictCard
         }
     }

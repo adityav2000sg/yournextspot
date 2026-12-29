@@ -228,30 +228,27 @@ struct BothWantBand: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             ZoomLink(value: Route.place(match.place.place)) {
-                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true))
+                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true, words: 0.45))
                     .frame(height: 320).clipped()
-                    .overlay(LinearGradient(stops: [.init(color: Theme.ground, location: 0), .init(color: .clear, location: 0.22),
-                                                    .init(color: .clear, location: 0.4), .init(color: Theme.ground.opacity(0.85), location: 0.78),
-                                                    .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom))
             }
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     FaceStack(people: match.friends.map(\.friend))
-                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.paper).lineLimit(2)
                 }
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(match.place.name).typo(.large).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.6)
-                        Text(match.place.place.subtitle).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                        FullName(match.place.name, step: .large).foregroundStyle(Ember.paper)
+                        Text(match.place.place.kindLine).scaledFont(15, cap: 1.5).foregroundStyle(match.place.place.experience.lightText).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
                     ShareLink(item: Social.planMessage(match)) { Text("Make a plan") }
-                        .buttonStyle(EmberButtonStyle(height: 46, wide: false))
+                        .buttonStyle(CreamButtonStyle())
                 }
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.bottom, 4)
+            .padding(.bottom, 20)
         }
     }
 }

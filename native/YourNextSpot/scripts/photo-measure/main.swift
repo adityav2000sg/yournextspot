@@ -150,7 +150,7 @@ for (i, s) in all.enumerated() {
     if site == nil || !SitePhotos.isTheirs(site!) { if let o = await osm(s), SitePhotos.isTheirs(o) { site = o; src = "osm"; fromOSM += 1 } }
     let t0 = Date()
     var f: SitePhotos.Found?
-    if let u = site { if SitePhotos.isTheirs(u) { f = await SitePhotos.find(u) } else { notTheirs += 1 } } else { noSite += 1 }
+    if let u = site { if SitePhotos.isTheirs(u) { if case .found(let x) = await SitePhotos.find(u) { f = x } } else { notTheirs += 1 } } else { noSite += 1 }
     let took = Date().timeIntervalSince(t0)
     if b != nil { before += 1 }
     if let f { after += 1; pages["\(f.page.rawValue)", default: 0] += 1; secs.append(took); save(f.image, String(format: "%02d", i)) }

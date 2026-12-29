@@ -660,7 +660,7 @@ private struct RateStep: View {
         if pool.indices.contains(i) {
             let p = pool[i]
             VStack(alignment: .leading, spacing: 0) {
-                PlaceThumb(place: p, size: CGSize(width: 700, height: 900), corner: 28, photosOnly: true)
+                PlaceThumb(place: p, size: CGSize(width: 700, height: 900), corner: 28, hero: true)
                     // The picture gives way first, so the name and the slider always have their room.
                     .frame(minHeight: 60, maxHeight: .infinity).frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))

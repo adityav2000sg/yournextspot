@@ -220,11 +220,9 @@ struct SDFaceOffArt: View {
     @ViewBuilder private func card(_ p: Place?, fallback: Experience) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let p {
-                PlaceThumb(place: p, size: CGSize(width: 300, height: 260), corner: 0, hero: true).frame(height: 130).clipped()
-                Text(p.name).font(.system(.subheadline, weight: .semibold)).lineLimit(4).minimumScaleFactor(0.75).padding(12)
+                SpotHero(place: p, size: CGSize(width: 300, height: 360)).frame(height: 180).clipped()
             } else {
-                PlaceTile(experience: fallback, corner: 0).frame(height: 130)
-                Text(fallback.single).font(.system(.subheadline, weight: .semibold)).padding(12)
+                KindFlat(kind: fallback).frame(height: 180)
             }
         }
         .frame(width: 150)
@@ -452,7 +450,7 @@ struct SDLobbyScreen: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: room.players.count)
         // Covers for the first cards, as soon as the deck is known, so the first swipes show photos.
-        .task(id: room.deck.count) { await PlaceImages.shared.prefetchCovers(room.deck.prefix(4).map(\.place)) }
+        .task(id: room.deck.count) { await PlaceImages.shared.prefetch(room.deck.prefix(4).map(\.place), size: SDSwipeCard.picture) }
     }
 
     private func deckLine(_ room: SDRoom) -> String {
@@ -613,7 +611,7 @@ struct SDSwipeScreen: View {
             .padding(.top, 48)
             .sensoryFeedback(.impact(weight: .medium), trigger: sd.swipedIDs.count)
             // The next few cards' photos, fetched while this one is up.
-            .task(id: left.first?.id) { await PlaceImages.shared.prefetchCovers(left.prefix(4).map(\.place)) }
+            .task(id: left.first?.id) { await PlaceImages.shared.prefetch(left.prefix(4).map(\.place), size: SDSwipeCard.picture) }
         }
     }
 
@@ -683,6 +681,7 @@ struct SDSwipeScreen: View {
 }
 
 struct SDSwipeCard: View {
+    static let picture = CGSize(width: 700, height: 972)
     let card: SDCard
     /// -1 (leaning nah) to 1 (leaning yes), while dragging.
     var hint: CGFloat = 0
@@ -693,9 +692,7 @@ struct SDSwipeCard: View {
         GeometryReader { g in
             ZStack(alignment: .bottomLeading) {
                 Theme.inkOnLight   // solid, so the card underneath never shows through
-                // A real photo, or the designed art: never a map or a car park. Kept under the paid-photo size.
-                PlaceThumb(place: card.place, size: CGSize(width: min(560, g.size.width * 2), height: min(560, g.size.width * 2) * g.size.height / max(1, g.size.width)), corner: 0, hero: true)
-                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                PlaceThumb(place: card.place, size: Self.picture, corner: 0, hero: true, words: 0.5)
                 VStack(alignment: .leading, spacing: 8) {
                     if !top { EmptyView() } else if !card.from.isEmpty {
                         Label(fromLine, systemImage: "bookmark.fill").scaledFont(15, .semibold)
@@ -706,7 +703,7 @@ struct SDSwipeCard: View {
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .glass(Capsule(), dark: true, shadow: false)
                     }
-                    Text(card.name).typo(.title).lineLimit(2).minimumScaleFactor(0.7)
+                    FullName(card.name, step: .large)
                     if let had = card.had {
                         Label(had, systemImage: "fork.knife").font(Typo.secondary).lineLimit(2)
                     }
@@ -897,10 +894,10 @@ struct SDMatchResult: View {
         VStack(spacing: 16) {
             Spacer()
             if let w = room.card(match.winner) {
-                PlaceThumb(place: w.place, size: CGSize(width: 220, height: 220), corner: 30, hero: true)
-                    .frame(width: 220, height: 220)
+                SpotHero(place: w.place, size: CGSize(width: 520, height: 600))
+                    .frame(width: 250, height: 290)
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                     .shadow(color: Ember.shadow.opacity(0.15), radius: 18, y: 10)
-                Text(w.name).typo(.title).multilineTextAlignment(.center)
                 Text(match.coinFlip ? "Dead heat. The coin flip says this one goes through." : "Goes through, \(max(match.votesA, match.votesB)) to \(min(match.votesA, match.votesB)).")
                     .font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             }
@@ -946,11 +943,10 @@ struct SDFaceOff: View {
         let won = match.winner == c.id
         return Button { vote(c.id) } label: {
             ZStack(alignment: .bottomLeading) {
-                PlaceThumb(place: c.place, size: CGSize(width: 360, height: 240), corner: 0, hero: true)
-                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                PlaceThumb(place: c.place, size: CGSize(width: 720, height: 480), corner: 0, hero: true, words: 0.4)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(c.name).typo(.section).lineLimit(2).minimumScaleFactor(0.7)
+                        FullName(c.name, step: .title)
                         Text(c.line).font(Typo.secondary).lineLimit(2).opacity(0.85)
                     }
                     Spacer()
@@ -1014,16 +1010,14 @@ struct SDWinnerScreen: View {
                     Spacer(minLength: 48)
                     Text(Self.when()).kicker()
                         .opacity(shown ? 1 : 0)
-                    PlaceThumb(place: place, size: CGSize(width: 520, height: 600), corner: 30, hero: true)
-                        .frame(width: short ? 190 : 250, height: short ? 200 : 290)
+                    SpotHero(place: place, size: CGSize(width: 640, height: 640), detail: place.kindLine)
+                        .frame(width: short ? 260 : 320, height: short ? 240 : 340)
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.ember, lineWidth: 3))
                         .opacity(shown ? 1 : 0)
                         // Fireworks behind the photo, never part of the layout or in the way of a tap.
                         .background { Celebration(on: fire).frame(width: 400).allowsHitTesting(false) }
                         .padding(.vertical, 20)
-                    Text(w.name).typo(.large).foregroundStyle(Ember.ember).multilineTextAlignment(.center)
-                        .lineLimit(3).minimumScaleFactor(0.6)
-                        .padding(.horizontal, 20).opacity(shown ? 1 : 0)
                     Text(subline(room, w)).font(Typo.body).foregroundStyle(Ember.ink2)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 32).padding(.top, 8).opacity(shown ? 1 : 0)

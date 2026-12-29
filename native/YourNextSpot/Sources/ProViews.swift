@@ -149,6 +149,8 @@ struct ChiliProView: View {
                 if short || size.isAccessibilitySize { nearly.padding(.top, 12) }
                 if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
             }
+            // As wide as the prices under it, or the words sit in the middle on a wide iPhone.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.bottom, 16)
             .readableColumn()
         }

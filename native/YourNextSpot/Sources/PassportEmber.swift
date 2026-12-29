@@ -654,7 +654,7 @@ struct LedToLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             EmberTitle(title: String(localized: "Good taste travels"))
-            Text("\(times) times a friend has loved a spot they first saw on yours.")
+            Text("Friends have loved spots they first saw on yours \(times) times.")
                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

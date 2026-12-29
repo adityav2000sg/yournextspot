@@ -108619,7 +108619,7 @@
         }
       }
     },
-    "%lld times a friend has loved a spot they first saw on yours.": {
+    "Friends have loved spots they first saw on yours %lld times.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -108628,13 +108628,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld time a friend has loved a spot they first saw on yours."
+                  "value": "A friend has loved a spot they first saw on yours."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld times a friend has loved a spot they first saw on yours."
+                  "value": "Friends have loved spots they first saw on yours %lld times."
                 }
               }
             }
@@ -108646,19 +108646,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vez a un amigo le ha encantado un sitio que vio primero en tu perfil."
+                  "value": "A un amigo le ha encantado un sitio que vio primero en tu perfil."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld veces a un amigo le ha encantado un sitio que vio primero en tu perfil."
+                  "value": "Tus amigos han descubierto en tu perfil sitios que les encantaron: %lld veces."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld veces a un amigo le ha encantado un sitio que vio primero en tu perfil."
+                  "value": "Tus amigos han descubierto en tu perfil sitios que les encantaron: %lld veces."
                 }
               }
             }
@@ -108670,19 +108670,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vez um amigo amou um lugar que viu primeiro no seu perfil."
+                  "value": "Um amigo amou um lugar que viu primeiro no seu perfil."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vezes um amigo amou um lugar que viu primeiro no seu perfil."
+                  "value": "Seus amigos descobriram no seu perfil lugares que amaram: %lld vezes."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vezes um amigo amou um lugar que viu primeiro no seu perfil."
+                  "value": "Seus amigos descobriram no seu perfil lugares que amaram: %lld vezes."
                 }
               }
             }
@@ -108694,19 +108694,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vez um amigo adorou um sítio que viu primeiro no teu perfil."
+                  "value": "Um amigo adorou um sítio que viu primeiro no teu perfil."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vezes um amigo adorou um sítio que viu primeiro no teu perfil."
+                  "value": "Os teus amigos descobriram no teu perfil sítios que adoraram: %lld vezes."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld vezes um amigo adorou um sítio que viu primeiro no teu perfil."
+                  "value": "Os teus amigos descobriram no teu perfil sítios que adoraram: %lld vezes."
                 }
               }
             }
@@ -108718,25 +108718,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld raz znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                  "value": "Ktoś ze znajomych pokochał miejsce, które najpierw zobaczył u ciebie."
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld razy znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                  "value": "Znajomi pokochali miejsca, które najpierw zobaczyli u ciebie: %lld razy."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld razy znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                  "value": "Znajomi pokochali miejsca, które najpierw zobaczyli u ciebie: %lld razy."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld razy znajomy pokochał miejsce, które najpierw zobaczył u ciebie."
+                  "value": "Znajomi pokochali miejsca, które najpierw zobaczyli u ciebie: %lld raza."
                 }
               }
             }

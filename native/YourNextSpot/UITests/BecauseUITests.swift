@@ -87,13 +87,13 @@ final class BecauseUITests: XCTestCase {
     func testPassportCountsThem() {
         let line = passport("3")
         XCTAssertTrue(line.exists, "No line on Passport")
-        XCTAssertTrue(element("3 times a friend has loved a spot they first saw on yours.").exists)
+        XCTAssertTrue(element("Friends have loved spots they first saw on yours 3 times.").exists)
         sleep(1); shot("passport")
     }
 
     func testOnceReadsRight() {
         XCTAssertTrue(passport("1").exists, "No line on Passport")
-        XCTAssertTrue(element("1 time a friend has loved a spot they first saw on yours.").exists)
+        XCTAssertTrue(element("A friend has loved a spot they first saw on yours.").exists)
     }
 
     /// Nothing yet: nothing said about it.

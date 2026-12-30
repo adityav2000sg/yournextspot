@@ -323,7 +323,8 @@ final class AskTalk: ObservableObject {
 
     /// Whose word counts for a city: how many places each friend loves there.
     private func friends(_ f: AskFilters, _ s: Store) async -> AskReply {
-        guard !s.friends.isEmpty else { return AskReply(pose: .holding(.ring), title: String(localized: "No friends on Chili yet."), lines: [String(localized: "Add a few and I'll tell you who knows what.")]) }
+        guard !s.friends.isEmpty else { return AskReply(pose: .holding(.ring), title: String(localized: "No friends on Chili yet."), lines: [String(localized: "Add a few and I'll tell you who knows what.")],
+                                                          more: [f.where.isEmpty ? String(localized: "Where should I eat now?") : String(localized: "Where should I eat in \(f.where)?")]) }
         guard !f.where.isEmpty else { return AskReply(pose: .declining(.question), title: String(localized: "In which city?"), lines: [String(localized: "Name one and I'll tell you who knows it best.")]) }
         guard Connectivity.shared.online else { return offline() }
         guard let t: Social.Trip = try? await API.call("GET", "/friends/city", query: ["city": f.where]) else { return trouble() }
@@ -367,7 +368,7 @@ final class AskTalk: ObservableObject {
             return AskReply(pose: .holding(yes.isEmpty ? .ring : AskForm(v.place.experience)), title: title, lines: [says(v)] + own, counts: true)
         }
         if let m = mine { return one(m, mayDiffer: false) }
-        return AskReply(pose: .holding(.ring), title: String(localized: "No word on that yet."), lines: [String(localized: "None of your friends' visits here mention it.")])
+        return AskReply(pose: .holding(.ring), title: String(localized: "No word on that yet."), lines: [s.friends.isEmpty ? String(localized: "You haven't logged it, so I can't say. Ask me again once you've been.") : String(localized: "None of your friends' visits here mention it.")])
     }
 
     // MARK: Somewhere to go

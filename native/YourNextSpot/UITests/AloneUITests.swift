@@ -82,4 +82,32 @@ final class AloneUITests: XCTestCase {
         sleep(4); shot("day-two")
         reach(id("critics.row"), "Home doesn't compare them with the critics"); shot("day-two-critics")
     }
+
+    /// Passport two visits in: what's still to come, with what brings it, and nothing claimed too soon.
+    func testPassportAfterTwoVisits() {
+        launch(["-dayTwo", "-tab", "passport"])
+        sleep(4); shot("passport-two-top")
+        reach(text("Still to come"), "Nothing says what's coming"); shot("passport-two-coming")
+        XCTAssertTrue(text("2 of 5").exists)
+        for early in ["Just you", "is home.", "Your best dishes", "My year on the map", "Year on year"] { XCTAssertFalse(text(early).exists, "Too soon: \(early)") }
+    }
+
+    /// The Hit list with nothing in it, and nothing to put in it: a way to find somewhere, not a dead end.
+    func testAnEmptyHitListLeadsSomewhere() {
+        launch(["-dayOne", "-hitlist"])
+        XCTAssertTrue(text("Nothing here yet.").waitForExistence(timeout: 20)); shot("hitlist-none")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add spots'")).firstMatch.tap()
+        XCTAssertTrue(id("list.search").waitForExistence(timeout: 8)); sleep(1); shot("hitlist-add")
+        id("list.search").tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8), "Search didn't open"); shot("hitlist-search")
+    }
+
+    /// Your spots with none: one button, straight to logging.
+    func testYourSpotsWithNone() {
+        launch(["-dayOne", "-spotsList"])
+        let log = app.buttons["Log your first spot"]
+        XCTAssertTrue(log.waitForExistence(timeout: 20)); sleep(1); shot("spots-none")
+        log.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)); shot("spots-none-search")
+    }
 }

@@ -1934,6 +1934,35 @@
           }
         }
       }
+    },
+    "Log a spot on your iPhone and it shows up here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra un sitio en tu iPhone y aparecerá aquí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registre um lugar no iPhone e ele aparece aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regista um sítio no iPhone e aparece aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz miejsce na iPhonie, a pojawi się tutaj."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

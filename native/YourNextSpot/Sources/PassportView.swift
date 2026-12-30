@@ -34,6 +34,9 @@ struct PassportView: View {
         store.visits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
     }
 
+    /// Another year to hold this one against, or enough of this one to be worth reading.
+    private var yearsToCompare: Bool { store.visits.count >= 10 || store.visits.contains { $0.year < Facts.thisYear } }
+
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
         guard let first = store.visits.map(\.visitDate).min() else { return String(localized: "Your first spot is waiting") }
@@ -70,22 +73,27 @@ struct PassportView: View {
                         EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 32)
                         if WrappedData.season && recapReady {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(Self.section)
-                        } else if WrappedData.teaser {
+                        } else if WrappedData.teaser, store.visits.count >= 3 {
                             HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(Self.section)
                         }
                         if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            // Dots with nothing to say about them wait at the foot, with what brings them.
+                            if d.peak != nil { EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
                                 ?? BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
-                            if !best.isEmpty { EmberBestDishes(dishes: best).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            // A dish from somewhere you didn't like is nobody's best.
+                            let loved = best.filter { ($0.spots.first?.rating.rawValue ?? 0) >= Rating.solid.rawValue }
+                            if !loved.isEmpty { EmberBestDishes(dishes: loved, early: d.visits < 3).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.cities.isEmpty { EmberCities(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            if !d.bests.isEmpty { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            EmberCrew(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            if d.bests.count > 1 { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            // "Just you" says nothing until there's something to compare it with.
+                            if d.crewFriend != nil || !d.crewTied.isEmpty || d.visits >= 5 { EmberCrew(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.spots < 5 || d.peak == nil { ComingPages(d: d, filter: filter, accent: accent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                         }
                         .id(filter?.rawValue ?? "all")
                         // About all of you, not one kind of spot: shown on Everything only.
@@ -99,14 +107,14 @@ struct PassportView: View {
                             MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             // Two ways to look back, one under the other: a line between them and none round them.
                             VStack(spacing: 0) {
-                                if YearVideo.available(store: store) {
+                                if YearVideo.available(store: store), store.visits.count >= 5 {
                                     YearVideoRow()
                                     #if !APPCLIP
-                                    Hairline()
+                                    if yearsToCompare { Hairline() }
                                     #endif
                                 }
                                 #if !APPCLIP
-                                YearHabitsRow()
+                                if yearsToCompare { YearHabitsRow() }
                                 #endif
                             }
                             .padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -474,6 +482,32 @@ struct EmptyPassport: View {
             }
             
         }
+    }
+}
+
+/// The first few visits: the pages still to come, each with what brings it.
+struct ComingPages: View {
+    let d: PassportData
+    let filter: Experience?
+    let accent: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Still to come").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            if d.spots < 5 {
+                LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Spots so far: \(d.spots) of 5")) {
+                    Text("You're a would go back kind of person.").typo(.section)
+                    FakeBars(count: 5, color: Theme.primary, height: 70)
+                }
+            }
+            if d.peak == nil {
+                LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"),
+                            unlock: String(localized: "When one day takes the lead")) {
+                    Text("Friday dinner").typo(.title)
+                    FakeBars(count: 7, color: accent, height: 60)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("passport.coming")
     }
 }
 

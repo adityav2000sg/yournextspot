@@ -443,7 +443,7 @@ struct MomentView: View {
                 let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
-                    Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
+                    Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
                     Button(action: onDone) {
                         Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
                     }

@@ -96,7 +96,7 @@ enum Sample {
         #if DEBUG
         // Somebody new and on their own: -dayOne has nothing at all, -dayTwo their first two visits, one of them alone.
         if Launch.has("-dayOne") || Launch.has("-dayTwo") {
-            store.seedDemo(visits: Launch.has("-dayTwo") ? visits.filter { ["demo-atlas-bar-4", "demo-atlas-coffee-6"].contains($0.id) } : [], wants: [], lists: [], friends: [], feed: [], indexes: [:])
+            store.seedDemo(visits: Launch.has("-dayTwo") ? visits.filter { ["demo-atlas-bar-4", "demo-atlas-coffee-6"].contains($0.id) } : [], wants: Launch.has("-dayTwo") ? [odette] : [], lists: [], friends: [], feed: [], indexes: [:])
             return
         }
         #endif

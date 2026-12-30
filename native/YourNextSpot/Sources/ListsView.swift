@@ -536,6 +536,7 @@ struct AddSpotsSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var searching = false
 
     var body: some View {
         let inList = Set(store.places(inList: listID).map(\.id))
@@ -565,7 +566,17 @@ struct AddSpotsSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .searchable(text: $query, prompt: "Search your spots")
-            .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(Ember.ink2) } }
+            .overlay {
+                if pool.isEmpty {
+                    VStack(spacing: 16) {
+                        Text("Find somewhere you want to try and save it. It'll be here to add.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        EmberButton(title: String(localized: "Search any spot"), wide: false) { searching = true }.accessibilityIdentifier("list.search")
+                    }
+                    .padding(.horizontal, 32)
+                }
+            }
+            .fullScreenCover(isPresented: $searching) { SearchAddView().environmentObject(store).chosenAppearance() }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()

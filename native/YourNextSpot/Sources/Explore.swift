@@ -780,6 +780,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 // MARK: - The screen
 
 struct ExploreView: View {
+    @ObservedObject private var net = Connectivity.shared
     /// Closes Explore (the caller removes it without a slide).
     var close: () -> Void
     @EnvironmentObject var store: Store
@@ -1357,7 +1358,7 @@ struct ExploreView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Nothing here yet. Try a wider area or another kind.")
+            Text(net.online ? "Nothing here yet. Try a wider area or another kind." : "You're offline, and picks need a signal.")
                 .typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil {

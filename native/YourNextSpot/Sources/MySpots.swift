@@ -13,6 +13,8 @@ struct MySpotsView: View {
     @State private var filter = SpotFilter()
     @State private var filtering = false
     @State private var query = ""
+    /// Logging a first one, from an empty page.
+    @State private var adding = false
     @State private var group: GroupBy = .none
     @FocusState private var searching: Bool
     /// Bumped by every chip tap, for its haptic.
@@ -528,8 +530,14 @@ struct MySpotsView: View {
     }
 
     private var empty: some View {
-        Text(store.visits.isEmpty ? "No spots yet. Log your first one from Search." : "Nothing matches that. Loosen a filter or two.")
-            .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 4)
+        VStack(alignment: .leading, spacing: 16) {
+            Text(store.visits.isEmpty ? "No spots yet. The first one takes about 20 seconds." : !query.isEmpty && filter.isEmpty ? "Nothing of yours matches \u{201C}\(query)\u{201D}." : "Nothing matches that. Loosen a filter or two.")
+                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            if store.visits.isEmpty { EmberButton(title: String(localized: "Log your first spot")) { adding = true } }
+            else if !query.isEmpty, filter.isEmpty { TextLink(title: String(localized: "Clear search")) { query = "" } }
+        }
+        .padding(.top, 4)
+        .fullScreenCover(isPresented: $adding) { SearchAddView().environmentObject(store).chosenAppearance() }
     }
 
     /// "3 spots in Singapore": how many, and which country's ranking this is.

@@ -101,8 +101,8 @@ enum FormDrafts {
         }
         return dir
     }
-    private static func file(_ key: String) -> URL {
-        let name = SHA256.hash(data: Data((owner + "|" + key).utf8)).map { String(format: "%02x", $0) }.joined()
+    private static func file(_ key: String, _ who: String? = nil) -> URL {
+        let name = SHA256.hash(data: Data(((who ?? owner) + "|" + key).utf8)).map { String(format: "%02x", $0) }.joined()
         return root.appendingPathComponent(name + ".json")
     }
     private static func read(_ url: URL) -> FormDraft? {
@@ -150,8 +150,14 @@ enum FormDrafts {
         Videos.discard(d.clips.filter { !kept.contains($0) })
     }
 
-    /// Signed out: whoever signs in next starts with nothing of theirs.
-    static func reset() {
+    /// Signed out: the drafts stay for that person (each is under its owner's name, and only they get it back), for two weeks at
+    /// most. With nobody to keep them for, an account that was deleted, they all go.
+    static func reset(keepFor id: String? = nil) {
+        if let id {
+            for k in spent { drop(file(k, id), read(file(k, id))) }
+            spent = []
+            return
+        }
         spent = []
         for url in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
             if url.pathExtension == "json" { drop(url, read(url)) } else { try? FileManager.default.removeItem(at: url) }

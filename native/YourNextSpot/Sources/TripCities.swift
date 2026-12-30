@@ -138,6 +138,8 @@ enum TripCities {
         "rzymu": "Rome", "mediolanu": "Milan", "turynu": "Turin", "bolonii": "Bologna", "madrytu": "Madrid", "barcelony": "Barcelona", "sewilli": "Seville", "lizbony": "Lisbon", "paryza": "Paris", "nicei": "Nice", "londynu": "London", "edynburga": "Edinburgh",
         "berlina": "Berlin", "wiednia": "Vienna", "pragi": "Prague", "budapesztu": "Budapest", "aten": "Athens", "stambulu": "Istanbul", "warszawy": "Warsaw", "krakowa": "Krakow", "gdanska": "Gdansk", "wroclawia": "Wroclaw", "poznania": "Poznan",
         "amsterdamu": "Amsterdam", "brukseli": "Brussels", "kopenhagi": "Copenhagen", "sztokholmu": "Stockholm", "genewy": "Geneva", "singapuru": "Singapore", "seulu": "Seoul", "nowego jorku": "New York",
+        "gurugram": "Gurgaon", "puducherry": "Pondicherry", "mysuru": "Mysore", "calcutta": "Kolkata", "madras": "Chennai", "cochin": "Kochi",
+        "nyc": "New York", "new york city": "New York", "brooklyn": "New York", "manhattan": "New York", "harlem": "New York", "san fran": "San Francisco", "washington dc": "Washington", "kl": "Kuala Lumpur",
         "nova deli": "Delhi", "new delhi": "Delhi", "nueva delhi": "Delhi", "banguecoque": "Bangkok",
     ]
 
@@ -147,6 +149,7 @@ enum TripCities {
         ("Kyoto", "JP"), ("Kanazawa", "JP"), ("Nara", "JP"), ("Hakone", "JP"), ("Kobe", "JP"), ("Toledo", "ES"), ("Cordoba", "ES"), ("Girona", "ES"), ("Cadiz", "ES"), ("Sintra", "PT"), ("Coimbra", "PT"), ("Evora", "PT"),
         ("Avignon", "FR"), ("Reims", "FR"), ("Annecy", "FR"), ("Cannes", "FR"), ("Bath", "GB"), ("Oxford", "GB"), ("Cambridge", "GB"), ("York", "GB"), ("Brighton", "GB"), ("Antwerp", "BE"), ("Ghent", "BE"), ("Bruges", "BE"),
         ("The Hague", "NL"), ("Utrecht", "NL"), ("Lucerne", "CH"), ("Bern", "CH"), ("Hoi An", "VN"), ("Ubud", "ID"), ("Al Ula", "SA"), ("Galway", "IE"), ("Leipzig", "DE"), ("Dresden", "DE"),
+        ("Gurgaon", "IN"), ("Noida", "IN"), ("Pondicherry", "IN"), ("Udaipur", "IN"), ("Jodhpur", "IN"), ("Agra", "IN"), ("Varanasi", "IN"), ("Amritsar", "IN"), ("Chandigarh", "IN"), ("Lucknow", "IN"), ("Mysore", "IN"), ("Al Ain", "AE"), ("Fujairah", "AE"),
     ]
 
     private struct Built { var codes: [String: TripCity] = [:], names: [String: TripCity] = [:], zones: [String: String] = [:], countryZone: [String: String] = [:] }

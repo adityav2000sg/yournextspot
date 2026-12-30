@@ -503,6 +503,33 @@ struct EmberCrave: View {
     }
 }
 
+/// A place you've been a lot: its name, how much, a bar against your busiest, and a chevron, because it opens.
+private struct TrackRow: View {
+    let name: String
+    let count: String
+    /// Of your busiest one, 0 to 1.
+    let share: Double
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(name).typo(.section).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Text(count).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize()
+                }
+                GeometryReader { g in
+                    Capsule().fill(Ember.ink.opacity(0.1))
+                        .overlay(alignment: .leading) { Capsule().fill(Ember.yes).frame(width: g.size.width * share).opacity(share > 0 ? 1 : 0) }
+                }
+                .frame(height: 4)
+            }
+            EmberChevron()
+        }
+        .padding(.vertical, 12).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Your world: a poster, a dark globe with glowing cities, then city rows with a heat track.
 struct EmberCities: View {
     @EnvironmentObject var store: Store
@@ -523,24 +550,9 @@ struct EmberCities: View {
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: r.row.id))) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text([r.city.flag, MySpotsView.cityShown(r.city.name)].filter { !$0.isEmpty }.joined(separator: " ")).typo(.section).foregroundStyle(Ember.ink)
-                                Spacer()
-                                // The bar is spots against your busiest city, so the number beside it is spots too.
-                                Text("\(r.row.spots) spots").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                            }
-                            GeometryReader { g in
-                                Capsule().fill(Ember.ink.opacity(0.1))
-                                    .overlay(alignment: .leading) {
-                                        Capsule().fill(Ember.yes)
-                                            .frame(width: g.size.width * Double(r.row.spots) / Double(most))
-                                            .opacity(r.row.spots > 0 ? 1 : 0)
-                                    }
-                            }
-                            .frame(height: 4)
-                        }
-                        .padding(.vertical, 12)
+                        // The bar is spots against your busiest city, so the number beside it is spots too.
+                        TrackRow(name: [r.city.flag, MySpotsView.cityShown(r.city.name)].filter { !$0.isEmpty }.joined(separator: " "),
+                                 count: String(localized: "\(r.row.spots) spots"), share: Double(r.row.spots) / Double(most))
                     }
                     .buttonStyle(.row)
                     .task { await store.loadIndex(for: r.city) }
@@ -584,10 +596,12 @@ struct WorldGlobe: View {
     }
 }
 
-/// Areas: a poster, then a cloud of area chips. The top area is solid, the rest glass.
+/// Areas: a poster, then the ones you go to most, as rows like the cities above them. Each opens your spots there.
 struct EmberAreas: View {
     @EnvironmentObject var store: Store
     let filter: Experience?
+    /// The rest are one tap further, or the page would be all areas.
+    private static let shown = 5
     @State private var showAll = false
     var body: some View {
         let stamps = store.stamps(filter)
@@ -596,30 +610,19 @@ struct EmberAreas: View {
             // Home is somewhere you keep going back to.
             Poster(line: (ranked.first?.n ?? 0) >= 3 ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
                    : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
-            FlowLayout(spacing: 8) {
-                ForEach(Array(ranked.prefix(18).enumerated()), id: \.element.stamp.id) { i, a in
+            VStack(spacing: 0) {
+                ForEach(ranked.prefix(Self.shown), id: \.stamp.id) { a in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: a.stamp.area, areaCity: a.stamp.city))) {
-                        HStack(spacing: 8) {
-                            Text(a.stamp.area)
-                            if a.n > 1 { Text("\(a.n)").opacity(0.75) }
-                        }
-                        .scaledFont(15, .semibold, cap: 1.8)
-                        .foregroundStyle(i == 0 ? .white : Ember.ink)
-                        .padding(.horizontal, 16).frame(minHeight: 34)
-                        .background {
-                            if i == 0 { EmberFill(shape: Capsule()) }
-                            else { Capsule().fill(Ember.wash) }
-                        }
+                        TrackRow(name: a.stamp.area, count: String(localized: "\(a.n) visits"), share: Double(a.n) / Double(max(1, ranked.first?.n ?? 1)))
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.row).accessibilityIdentifier("area.row")
                 }
             }
-            // Every one of them is already above unless there are more than eighteen.
-            if ranked.count > 18 {
+            if ranked.count > Self.shown {
                 TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }
             }
         }
-        .sheetClearOfPull(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }
+        .sheetClearOfPull(isPresented: $showAll) { AllAreasSheet(stamps: ranked.map(\.stamp), filter: filter) }
     }
 }
 

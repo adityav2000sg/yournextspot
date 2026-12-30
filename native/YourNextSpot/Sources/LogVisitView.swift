@@ -675,7 +675,7 @@ struct LogVisitView: View {
                     }
                     if isEdit {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
-                            .font(Typo.body).frame(maxWidth: .infinity, minHeight: 44)
+                            .font(Typo.body).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
                             // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
                             .confirmationDialog(editing.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {

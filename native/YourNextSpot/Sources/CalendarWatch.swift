@@ -234,10 +234,34 @@ final class CalendarWatch: ObservableObject {
 
     // MARK: The scan
 
+    #if DEBUG && !APPCLIP
+    /// Tests, on a simulator with an empty calendar: -demo -calendarCheck writes a few untidy made-up entries, then reads them
+    /// the way a real calendar is read, Apple Maps included.
+    private func seedCalendar() async {
+        guard (try? await events.requestFullAccessToEvents()) == true, let cal = events.defaultCalendarForNewEvents else { return }
+        for (n, title, notes) in [(9, "Burnt Ends 8pm", ""), (12, "Catch up", "Your reservation at Zuma is confirmed"), (15, "Dinner with Wilhelmina", ""),
+                                  (18, "Dinner Grandpa", ""), (21, "Dentist 9am", ""), (24, "Team sync", "Join https://zoom.us/j/1")] {
+            let e = EKEvent(eventStore: events)
+            e.title = title; e.notes = notes; e.calendar = cal
+            e.startDate = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: .now.addingTimeInterval(-86400 * Double(n))) ?? .now
+            e.endDate = e.startDate.addingTimeInterval(7200)
+            try? events.save(e, span: .thisEvent)
+        }
+    }
+    #elseif DEBUG
+    private func seedCalendar() async {}
+    #endif
+
     private enum Lookup { case place(Place), none, retryLater }
 
     private func run(store: Store) async {
-        guard !AppConfig.demo else { return }
+        #if DEBUG
+        let checking = Launch.has("-calendarCheck")
+        if Launch.once("-calendarCheck") { await seedCalendar() }
+        #else
+        let checking = false
+        #endif
+        guard !AppConfig.demo || checking else { return }
         let status = EKEventStore.authorizationStatus(for: .event)
         canAsk = status == .notDetermined
         guard status == .fullAccess else { return }

@@ -111,7 +111,7 @@ struct PastPhotosView: View {
         let l = past.left
         VStack(alignment: .leading, spacing: 8) {
             if l.blind > 0 { Text("Some photos don't say where or when they were taken. When you pick, check that Location is on under Options.") }
-            if l.other > 0 { Text("Some had no food, drink, menu or bill in them, or nowhere to eat or drink nearby.") }
+            if l.other > 0 { Text("Some had nowhere to eat or drink nearby, or were taken where you are most days.") }
             if l.logged > 0 { Text("Some are from visits already on your map.") }
             if l.unread > 0 { Text("Some photos couldn't be opened.") }
         }

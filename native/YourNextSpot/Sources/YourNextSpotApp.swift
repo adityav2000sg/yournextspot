@@ -480,6 +480,7 @@ struct RootView: View {
         }
         .task {
             #if DEBUG
+            if Launch.once("-calendarList") { AppRouter.shared.openCalendar = true }
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.

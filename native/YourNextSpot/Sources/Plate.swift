@@ -67,6 +67,14 @@ extension View {
     func quiet<S: InsettableShape>(_ shape: S) -> some View { background(shape.fill(Ember.wash).accessibilityHidden(true)) }
 }
 
+/// What goes inside every Menu and contextMenu. iOS colours a menu's icons with the page's tint, so Chili's red icons stood beside
+/// black words: here each icon is the colour of its words. One that deletes, removes or blocks is `role: .destructive` with
+/// `.tint(.red)`, Apple's own red for both its word and its icon.
+struct MenuItems<Items: View>: View {
+    @ViewBuilder var items: Items
+    var body: some View { items.tint(Color.primary) }
+}
+
 /// The quieter of two answers: a flat capsule, the same height as the main one.
 struct QuietButtonStyle: ButtonStyle {
     var height: CGFloat = 52

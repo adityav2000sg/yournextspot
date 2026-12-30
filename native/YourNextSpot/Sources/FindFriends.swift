@@ -64,7 +64,7 @@ final class FindFriendsModel: ObservableObject {
                 out.append(PhoneContact(id: c.identifier, name: name,
                                         phone: c.phoneNumbers.first?.value.stringValue,
                                         emailHashes: c.emailAddresses.map { FindFriendsModel.hash($0.value as String) },
-                                        phoneHashes: c.phoneNumbers.compactMap { PhoneNumbers.e164($0.value.stringValue, defaultCode: cc).map(PhoneNumbers.hash) }))
+                                        phoneHashes: c.phoneNumbers.flatMap { PhoneNumbers.readings($0.value.stringValue, defaultCode: cc).map(PhoneNumbers.hash) }))
             }
             return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }.value

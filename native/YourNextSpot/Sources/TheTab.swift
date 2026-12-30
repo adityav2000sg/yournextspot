@@ -461,8 +461,10 @@ struct BillTabRows: View {
     var body: some View {
         VStack(spacing: 0) {
             Menu {
-                ForEach(Array(seats.enumerated()), id: \.offset) { _, s in
-                    Button { Task { await tab.payer(s.key, on: outing.id) } } label: { if s.key == outing.paidBy { Label(s.name, systemImage: "checkmark") } else { Text(s.name) } }
+                MenuItems {
+                    ForEach(Array(seats.enumerated()), id: \.offset) { _, s in
+                        Button { Task { await tab.payer(s.key, on: outing.id) } } label: { if s.key == outing.paidBy { Label(s.name, systemImage: "checkmark") } else { Text(s.name) } }
+                    }
                 }
             } label: {
                 HStack(spacing: 12) {

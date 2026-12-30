@@ -398,6 +398,14 @@ struct ReceiptSheet: View {
     @State private var loaded = false
     @State private var totalText = ""
 
+    @State private var leaving = false
+    /// Typed or fixed since it opened. A receipt just read, and nothing touched, can be read again.
+    private var changed: Bool {
+        guard loaded else { return false }
+        let lines = { (l: [ReceiptItem]) in l.map { "\($0.name)|\($0.price)" } }
+        return lines(items) != lines(read.items) || lines(charges) != lines(read.charges) || total != read.total.flatMap { Self.number(Self.plain($0)) }
+    }
+
     private var cur: String { read.currency }
     private var itemsTotal: Double { items.map(\.price).reduce(0, +) }
     private var chargesTotal: Double { charges.map(\.price).reduce(0, +) }
@@ -412,7 +420,7 @@ struct ReceiptSheet: View {
     }
     private var unsureCount: Int { items.filter(\.unsure).count }
 
-    static func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
+    static func number(_ s: String) -> Double? { Money.number(s.trimmingCharacters(in: .whitespaces)) }
     static func plain(_ v: Double) -> String { String(format: "%.2f", v) }
 
     /// The receipt checking itself. Items should match the printed subtotal; without one, they can't be more than the total.
@@ -495,7 +503,7 @@ struct ReceiptSheet: View {
                             Text("Total").font(Typo.headline)
                             Spacer()
                             Text(cur).foregroundStyle(Ember.ink2)
-                            TextField("0.00", text: $totalText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            TextField("0.00", text: $totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                                 .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                         }
                     } footer: {
@@ -556,9 +564,15 @@ struct ReceiptSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { step = 0 } } else { dismiss() } }
+                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { step = 0 } } else if changed { leaving = true } else { dismiss() } }
+                        .confirmationDialog("Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { dismiss() }
+                            Button("Keep editing", role: .cancel) {}
+                        }
                 }
             }
+            // A swipe down doesn't throw away what was typed, or a receipt that was read.
+            .interactiveDismissDisabled(changed || !read.typed)
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: shared && step == 0 ? String(localized: "Next: your share") : String(localized: "Save")) {
                     if shared && step == 0 { withAnimation { step = 1 } } else { save() }

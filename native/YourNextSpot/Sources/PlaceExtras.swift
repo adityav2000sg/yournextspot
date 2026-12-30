@@ -300,7 +300,7 @@ struct OpeningHours {
 // MARK: - A picture for any place
 //
 // Free pictures only, so everyone sees the same thing, in this order: your own photo, the spot's own website
-// (SitePhotos: the picture it publishes for link previews, with whose it is; the server can turn those off), Wikimedia Commons (only where its
+// (SitePhotos: the picture it publishes for link previews, with whose it is; only while the server says on), Wikimedia Commons (only where its
 // photographer and licence are written beside it). With none, a spot wears its kind's colour and its name (KindLight). Never a street
 // view and never a map: those help you find the door, they don't show you the place.
 
@@ -350,9 +350,9 @@ final class PlaceImages {
         return img
     }
 
-    /// Photos from places' own websites are shown. The server can turn them off at once, with no new build; when it can't be
-    /// reached its last answer stands, and before it has ever answered they're on. -noSitePhotos: as if it had said off.
-    static var sites: Bool { !Launch.has("-noSitePhotos") && UserDefaults.standard.object(forKey: sitesKey) as? Bool ?? true }
+    /// Photos from places' own websites are shown. Off unless the server says on (SITE_PHOTOS), so also signed out and with
+    /// a server that doesn't say. -sitePhotos: as if it had said on.
+    static var sites: Bool { UserDefaults.standard.bool(forKey: sitesKey) || Launch.has("-sitePhotos") }
     nonisolated static let sitesKey = "site-photos"
 
     /// Where the photo we may show for a place came from. Nil: there is none, or not one for here: a website's while those

@@ -135678,6 +135678,35 @@
           }
         }
       }
+    },
+    "See photos on their site": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver fotos en su web"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver fotos no site deles"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver fotos no site deles"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz zdjęcia na ich stronie"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

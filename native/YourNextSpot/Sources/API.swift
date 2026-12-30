@@ -265,7 +265,7 @@ struct MeUser: Codable, Equatable {
     var gift: Bool?
     /// How often Chili may bring up Pro when it opens: 1 every time, 5 every fifth, 0 never. nil: every time.
     var proAskEvery: Int?
-    /// Photos from places' own websites may be shown. Nil from an older server: the last answer stands (PlaceImages.sites).
+    /// Photos from places' own websites may be shown. Only true turns them on (PlaceImages.sites).
     var sitePhotos: Bool?
     /// People who joined Chili through you.
     var invitedCount: Int?
@@ -287,7 +287,7 @@ final class Session: NSObject, ObservableObject {
     @Published var user: MeUser? {
         didSet {
             PersonColour.me = user?.id
-            if let v = user?.sitePhotos { UserDefaults.standard.set(v, forKey: PlaceImages.sitesKey) }
+            UserDefaults.standard.set(user?.sitePhotos == true, forKey: PlaceImages.sitesKey)
         }
     }
     @Published var busy = false

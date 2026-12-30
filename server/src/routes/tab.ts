@@ -257,8 +257,8 @@ ${owed.length ? said ? `<p role="status">You've said it's paid. ${who} will tick
 <script>(function(){var f=document.getElementById("f"),b=f.querySelector("button"),o=f.querySelector(".oops");f.addEventListener("submit",function(e){e.preventDefault();b.disabled=true;o.textContent="";
 fetch(location.pathname+"/paid",{method:"POST"}).then(function(r){if(!r.ok)throw 0;location.reload()}).catch(function(){b.disabled=false;o.textContent="That didn't go through. Try again."})})})()</script>` : ""}`;
   const meta = `<meta name="robots" content="noindex"><meta property="og:title" content="Your tab with ${who}"><meta property="og:description" content="What's left over from the last few bills."><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`;
-  res.send(brandPage(`Your tab with ${who}`, `${STYLE}<p class="kick">From ${who}</p>${body}
-<a class="btn glass" href="${APP_STORE_URL}">Keep these places in Chili</a>`, meta));
+  res.send(brandPage(`Your tab with ${who}`, `${STYLE}<p class="kick">From ${who}</p>${body}${/android/i.test(req.get("user-agent") ?? "") ? "" : `
+<a class="btn glass" href="${APP_STORE_URL}">Keep these places in Chili</a>`}`, meta));
 });
 
 /** "I've paid", from the page: a claim, never a tick. */

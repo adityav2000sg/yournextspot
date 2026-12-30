@@ -111,6 +111,33 @@ final class TripUITests: XCTestCase {
         }
     }
 
+    /// The credit its licence asks for is there exactly while an outline is: that's how these tests know, since the map itself is hidden from them.
+    private var outline: XCUIElement { app.staticTexts["City outline © OpenStreetMap contributors"] }
+    private func build(_ sentence: String, also: [String] = []) {
+        open("none", sentence, also: also); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Building your trip"].waitForExistence(timeout: 5))
+    }
+    /// Delhi in its own outline, then Mumbai in its own.
+    func testEachCityHasItsOutline() {
+        build("New Delhi and Mumbai, 10 to 15 January")
+        XCTAssertTrue(outline.waitForExistence(timeout: 4), "Delhi has no outline"); shot("t70 delhi")
+        XCTAssertTrue(app.staticTexts["Next stop."].waitForExistence(timeout: 40)); XCTAssertTrue(outline.waitForNonExistence(timeout: 3), "Delhi's outline stayed for the flight")
+        XCTAssertTrue(outline.waitForExistence(timeout: 6), "Mumbai has no outline"); shot("t70 mumbai")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60)); XCTAssertFalse(outline.exists, "An outline on the finished trip")
+    }
+    /// No outline of this one: its streets, nothing bigger.
+    func testACityWithoutAnOutline() {
+        build("Jaipur, 10 to 12 January")
+        let until = Date.now.addingTimeInterval(60); while Date.now < until, !id("trip.more").exists { XCTAssertFalse(outline.exists, "Jaipur has an outline"); usleep(200_000) }
+        XCTAssertTrue(id("trip.more").exists || app.staticTexts["There aren't enough places with a vote behind them there yet."].exists, "It never finished"); shot("t71 jaipur")
+    }
+    /// The places lie elsewhere: the outline goes, for good, and the trip is made all the same.
+    func testPlacesOutsideTheOutline() {
+        build("Milan, 10 to 12 January", also: ["-tripOutside", "-tripSlow"])   // slow, so the outline is there before the places are
+        XCTAssertTrue(outline.waitForExistence(timeout: 4), "Milan has no outline"); XCTAssertTrue(outline.waitForNonExistence(timeout: 20), "The outline stayed"); shot("t72 outside")
+        while app.staticTexts["Building your trip"].exists { XCTAssertFalse(outline.exists, "The outline came back"); usleep(200_000) }
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60))
+    }
     /// The finished trip's map: a pin says what it is, its label opens the place, and full screen shows one day at a time.
     func testTheTripsMap() {
         open("none", nil, also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20)); id("trips.next").tap()

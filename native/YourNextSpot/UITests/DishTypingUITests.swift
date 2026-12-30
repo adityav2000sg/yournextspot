@@ -25,8 +25,33 @@ final class DishTypingUITests: XCTestCase {
     private func thumbs(_ gap: Double) {
         field(); tap(dishes.joined(separator: "\n") + "\n", gap); sleep(2); shot("thumbs \(Int(gap * 1000))")
         let got = rows(); print("DISHES thumbs \(Int(gap * 1000)) ms:", got)
+        inView("thumbs")
         XCTAssertEqual(got.count, dishes.count, "\(got)")
         for (d, g) in zip(dishes, got) { XCTAssertEqual(g.split(separator: " ").count, d.split(separator: " ").count, "\(d) became \(g)") }
+    }
+
+    /// All at once, as when the phone stutters and hands over a second's letters together: a redraw never wipes them.
+    func testABurstAfterReturn() {
+        field()
+        for d in dishes { keys(d + "\n", 500) }
+        sleep(2); shot("burst"); let got = rows(); print("DISHES burst:", got)
+        XCTAssertEqual(got.map { $0.lowercased() }, dishes.map { $0.lowercased() }); inView("burst")
+    }
+    /// Straight from typing to Log it, no Return: the last dish and your own word for the vibe are on the visit.
+    func testStillTypingWhenYouLogIt() {
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 20))
+        let v = app.descendants(matching: .any)["Verdict"].firstMatch; XCTAssertTrue(v.waitForExistence(timeout: 5)); v.coordinate(withNormalizedOffset: CGVector(dx: 0.89, dy: 0.72)).tap(); sleep(2)
+        field(); app.typeText("Octopus\n"); sleep(1); app.typeText("Burrata")
+        app.buttons["Log it"].tap(); sleep(5); shot("logged while typing")
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Burrata'")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 8), "The dish still in the field was lost")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Octopus'")).firstMatch.exists)
+    }
+    /// The next dish is typed where you can see it: above the button, below the title.
+    private func inView(_ when: String) {
+        let f = app.textFields["Add a dish"].firstMatch, log = app.buttons["Log it"].firstMatch
+        XCTAssertTrue(f.exists, "No field, \(when)")
+        XCTAssertLessThanOrEqual(f.frame.maxY, log.frame.minY, "Hidden behind the button, \(when)"); XCTAssertGreaterThan(f.frame.minY, 100, "Hidden above, \(when)")
     }
 
     /// A word picked from the bar over the keyboard, then straight on to the next dish.

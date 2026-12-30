@@ -79,7 +79,13 @@ struct DishListEditor: View {
     @Binding var items: [OrderItem]
     var placeholder: String
     var tint: Color = Ember.ember
+    /// A dish went in and the field is ready for the next: the page keeps it in view.
+    var onNext: () -> Void = {}
+    static let nextField = "dish.next"
     @State private var draft = ""
+    /// Goes up when the field is emptied from outside it.
+    @State private var emptied = 0
+    @State private var next = 0
     @FocusState private var focus: UUID?
 
     var body: some View {
@@ -110,20 +116,22 @@ struct DishListEditor: View {
                         Text(hint).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
-                    KeepTypingField(placeholder: "", text: $draft, tint: UIColor(tint), onReturn: { add() }, onEnd: { add() })
+                    KeepTypingField(placeholder: "", text: $draft, emptied: emptied, tint: UIColor(tint), onReturn: { if add($0) { next += 1 } }, onEnd: { add($0) })
                         .accessibilityLabel(hint)
                 }
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Button("Add") { add() }
+                    Button("Add") { let name = draft; draft = ""; emptied += 1; if add(name) { next += 1 } }
                         .font(Typo.headline).foregroundStyle(tint)
                         .sensoryFeedback(.selection, trigger: items.count)
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
+            .id(Self.nextField)
         }
         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         .animation(Weight.fade, value: items.count)
+        .onChange(of: next) { _, _ in onNext() }
     }
 
     /// Marks a dish as a standout: an outline star when off, filled ember when on.
@@ -168,12 +176,12 @@ struct DishListEditor: View {
         .sensoryFeedback(.selection, trigger: item.wrappedValue.qty)
     }
 
-    private func add() {
-        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
+    @discardableResult private func add(_ typed: String) -> Bool {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return false }
         if let i = items.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { items[i].qty += 1 }
         else { items.append(OrderItem(name: name)) }
-        draft = ""
+        return true
     }
 }
 
@@ -233,15 +241,18 @@ enum OwnWords {
 /// Leaving the field (tapping elsewhere) hands over whatever was typed too.
 struct KeepTypingField: UIViewRepresentable {
     let placeholder: String
+    /// What's in the field, for the page to read. The field itself is the truth: a redraw never writes over what's being typed.
     @Binding var text: String
+    var emptied = 0
     var tint: UIColor
-    var onReturn: () -> Void
-    var onEnd: () -> Void
+    var onReturn: (String) -> Void
+    var onEnd: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> UITextField {
         let f = UITextField()
+        f.text = text
         f.font = .preferredFont(forTextStyle: .body)
         f.adjustsFontForContentSizeCategory = true
         f.autocapitalizationType = .sentences
@@ -256,23 +267,27 @@ struct KeepTypingField: UIViewRepresentable {
 
     func updateUIView(_ f: UITextField, context: Context) {
         context.coordinator.parent = self
-        if f.text != text { f.text = text }
+        if context.coordinator.emptied != emptied { context.coordinator.emptied = emptied; f.text = "" }
         if f.placeholder != placeholder { f.placeholder = placeholder }
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: KeepTypingField
-        init(_ parent: KeepTypingField) { self.parent = parent }
+        var emptied: Int
+        init(_ parent: KeepTypingField) { self.parent = parent; emptied = parent.emptied }
         @objc func changed(_ f: UITextField) { parent.text = f.text ?? "" }
         func textFieldShouldReturn(_ f: UITextField) -> Bool {
-            parent.text = f.text ?? ""
-            parent.onReturn()
-            f.text = ""
+            handOver(f, to: parent.onReturn)
             return false
         }
         func textFieldDidEndEditing(_ f: UITextField) {
-            parent.text = f.text ?? ""
-            parent.onEnd()
+            handOver(f, to: parent.onEnd)
+        }
+        private func handOver(_ f: UITextField, to take: (String) -> Void) {
+            let typed = f.text ?? ""
+            f.text = ""
+            parent.text = ""
+            take(typed)
         }
     }
 }

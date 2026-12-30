@@ -2,9 +2,11 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { slidingWindow } from "../lib/rateLimit.js";
 import { blockedIds } from "../lib/social.js";
 import { safeTimeZone } from "../lib/friendStats.js";
 import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
+import { critics } from "../lib/critics.js";
 import { guideBook, guideBooks } from "../lib/guideProgress.js";
 import { METRICS, boardRow, inPeriod, ranks, type Period } from "../lib/leaderboard.js";
 
@@ -31,6 +33,19 @@ boardsRouter.get("/guides/progress/:id", requireAuth, async (req, res) => {
   const out = guideBook(String(req.params.id), visits);
   if (!out) return res.status(404).json({ error: "That guide isn't here any more." });
   res.json(out);
+});
+
+const criticsBody = z.object({
+  places: z.array(z.object({ name: z.string().trim().min(1).max(160), kind: z.enum(["restaurant", "coffee", "bar"]), city: z.string().trim().max(100) })).max(500),
+});
+const criticAsks = slidingWindow(300, 24 * 3_600_000, "critics");
+
+/** Which best lists name each of these places, in the order sent. The verdicts stay on the phone, and nothing is kept. */
+boardsRouter.post("/critics", requireAuth, (req, res) => {
+  const parsed = criticsBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Which places?" });
+  if (!criticAsks.take(me(req).userId)) return res.status(429).json({ error: "That's a lot for one day. Try again tomorrow." });
+  res.set("Cache-Control", "private, no-store").json({ places: parsed.data.places.map(critics) });
 });
 
 const MAX_BOARD_FRIENDS = 300;

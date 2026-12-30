@@ -80,6 +80,71 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual(visits(ana).count, 1, "Ana's own visit has to stay")
     }
 
+    // MARK: a name typed before they had Chili
+
+    /// Ana typed "Aunty". Whoever joins later may be her aunt, and only Ana can say: yes puts them on the visit and asks them.
+    func testIsThisTheNameYouTyped() {
+        log(ana, Self.cafe, with: [ben.name, "Aunty"], tag: [ben], guests: ["Aunty"])
+        let mia = person("Mia")
+        friends(mia, ana)
+        XCTAssertEqual(invites(mia).count, 0, "Put on the visit on a guess")
+        open(as: ana)
+        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Is \(mia.first) \u{201C}Aunty\u{201D}?")).firstMatch
+        find(question)
+        XCTAssertTrue(question.label.contains("Tanjong Beans"), question.label)
+        shot("1 is it them")
+        find(app.buttons["Yes, that's them"]).tapWhenReady()
+        until("Mia asked") { self.invites(mia).count == 1 }
+        XCTAssertEqual((invites(mia)[0]["you"] as? [String: Any])?["accepted"] as? Bool, false, "Said yes for her")
+        XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Still asking")
+        shot("2 answered")
+        XCTAssertEqual((visits(ana)[0]["withNames"] as? [String])?.sorted(), [ben.name, mia.name].sorted())
+        // On Ana's own visit: a friend with a face, and no "Aunty" anywhere.
+        openVisit(as: ana, "Tanjong Beans")
+        onceEach([ben.first, mia.first]); neverAStranger(); nobodyCalled("Aunty", "after the yes")
+        shot("3 Ana's visit")
+        // And on Mia's phone, the usual question.
+        open(as: mia)
+        closeInvite()
+        find(app.buttons["I was there"]).tapWhenReady()
+        app.buttons["Obsessed"].tapWhenReady()
+        until("Mia's visit joined to Ana's") { self.visits(mia).first?["outingId"] is String }
+        shot("4 Mia said yes")
+    }
+
+    /// No, with a way back; then it's never asked again. The visit nobody shared stays as it was.
+    func testSomebodyElseIsNotAskedAgain() {
+        log(ana, Self.cafe, with: ["Aunty"], tag: [])
+        let mia = person("Mia")
+        friends(mia, ana)
+        open(as: ana)
+        find(app.buttons["Somebody else"]).tapWhenReady()
+        app.buttons["Undo"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Yes, that's them"].waitForExistence(timeout: 5))
+        sleep(6)
+        XCTAssertEqual(list(ana, "/outings", "who").count, 1, "Undone, but the answer went")
+        find(app.buttons["Somebody else"]).tapWhenReady()
+        until("the no kept") { self.list(self.ana, "/outings", "who").isEmpty }
+        open(as: ana)
+        sleep(4)
+        XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Asked again")
+        XCTAssertEqual(visits(ana)[0]["withNames"] as? [String], ["Aunty"])
+        XCTAssertEqual(invites(mia).count, 0)
+    }
+
+    /// Only names on it, so it was never a shared visit: a yes makes it one.
+    func testAYesSharesAVisitThatWasOnlyYours() {
+        log(ana, Self.cafe, with: ["Aunty"], tag: [])
+        let mia = person("Mia")
+        friends(mia, ana)
+        open(as: ana)
+        find(app.buttons["Yes, that's them"]).tapWhenReady()
+        until("Mia asked") { self.invites(mia).count == 1 }
+        XCTAssertEqual(visits(ana).count, 1)
+        openVisit(as: ana, "Tanjong Beans")
+        onceEach([mia.first]); neverAStranger()
+    }
+
     // MARK: 3: he'd logged it himself
 
     func testATickLinksTheVisitHeAlreadyLogged() {

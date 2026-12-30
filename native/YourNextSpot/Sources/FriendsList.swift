@@ -40,6 +40,7 @@ struct AllFriendsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)   // nobody found is a few words: the page stays as wide
             .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }

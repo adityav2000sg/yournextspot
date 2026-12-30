@@ -64,4 +64,28 @@ final class ShareInUITests: XCTestCase {
         XCTAssertTrue(text("Only the link came across").exists)
         XCTAssertTrue(app.textFields["sharein.name"].isHittable)
     }
+
+    /// Reels sent to @chili.app wait under You, Instagram, and open on the same sheet.
+    func testReelsSentToChiliWaitUnderYou() {
+        launch(["-reelInbox", "on", "-profile"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Instagram'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "No Instagram row")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.buttons["Disconnect"].waitForExistence(timeout: 8)); sleep(1); shot("reels-connected")
+        let reel = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Burnt Ends'")).firstMatch
+        XCTAssertTrue(reel.isHittable); reel.tap()
+        XCTAssertTrue(text("From Instagram").waitForExistence(timeout: 12), "The sheet never came"); sleep(3); shot("reels-sheet")
+    }
+
+    /// Not connected yet: one row, and what happens when you press it.
+    func testConnectInstagram() {
+        launch(["-reelInbox", "new", "-profile"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Instagram'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.buttons["Connect Instagram"].waitForExistence(timeout: 8)); sleep(1); shot("reels-connect")
+        XCTAssertTrue(app.buttons["Connect Instagram"].isHittable)
+    }
 }

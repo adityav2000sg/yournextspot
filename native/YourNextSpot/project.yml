@@ -25,7 +25,7 @@ targets:
     scheme:
       storeKitConfiguration: ChiliPro.storekit
       testTargets: [ChiliUITests]
-    sources: [Sources, Resources, Shared, L10n/App, Alerts/AlertService.swift, Alerts/AlertPhoto.swift]
+    sources: [Sources, Resources, Shared, L10n/App]
     dependencies:
       - package: Vortex
       - package: Firebase
@@ -33,7 +33,6 @@ targets:
       - target: ChiliWidgets
       - target: ChiliShare
       - target: ChiliMessages
-      - target: ChiliAlerts
       - target: ChiliClip
       # The Apple Watch app goes inside the iPhone app (Watch/), as Xcode's template does.
       - target: ChiliWatch
@@ -100,9 +99,6 @@ targets:
           UIColorName: LaunchGround
           UIImageName: LaunchMark
     settings:
-      configs:
-        # Only for trying alerts on a simulator (-tryAlert): the real app leaves these to ChiliAlerts.
-        Release: { EXCLUDED_SOURCE_FILE_NAMES: "AlertService.swift AlertPhoto.swift" }
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
@@ -159,7 +155,7 @@ targets:
   ChiliShare:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/ShareInbox.swift, Shared/BrandFace.swift, Resources/Fonts/BricolageChili30-SemiBold.ttf, L10n/Extensions]
+    sources: [Share, Shared/ShareInbox.swift, Sources/SpotWords.swift, Sources/KindHints.swift, Sources/Precincts.swift, Shared/BrandFace.swift, Resources/Fonts/BricolageChili30-SemiBold.ttf, L10n/Extensions]
     entitlements:
       path: Share/ChiliShare.entitlements
       properties:
@@ -212,29 +208,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: "iMessage App Icon"
-  # A friend's photo on their alert: iOS runs this for a moment before showing a push that has one (server/src/lib/push.ts).
-  ChiliAlerts:
-    type: app-extension
-    platform: iOS
-    sources: [Alerts]
-    info:
-      path: Alerts/Info.plist
-      properties:
-        CFBundleDisplayName: Chili
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.usernotifications.service
-          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).AlertService
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili.alerts
-        DEVELOPMENT_TEAM: 6KVBPSZ3WS
-        CODE_SIGN_STYLE: Automatic
-        MARKETING_VERSION: "1.3.6"
-        CURRENT_PROJECT_VERSION: "76"
-        GENERATE_INFOPLIST_FILE: YES
-        SWIFT_VERSION: "5.0"
-        TARGETED_DEVICE_FAMILY: "1,2"
-        SKIP_INSTALL: YES
   # Showdown without the app: a friend's link opens one game, as a guest, then offers Chili.
   ChiliClip:
     type: application.on-demand-install-capable

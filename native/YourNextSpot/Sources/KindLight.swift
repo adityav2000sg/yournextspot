@@ -142,6 +142,8 @@ struct KindLightArt: View {
     /// A real photo: it goes behind the same words, which step down to 40 over it.
     var photo: UIImage? = nil
     var credit: String? = nil
+    /// Where a tap on the credit goes: the photo's own page.
+    var creditPage: URL? = nil
     /// The biggest the name may be. Nil: worked out from the size of the picture.
     var step: TypoStep? = nil
     /// Room kept at the right of the line under the name, for something that overlaps there.
@@ -165,7 +167,7 @@ struct KindLightArt: View {
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
                 let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || photo != nil ? .large : .poster)
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
-                NameOnLight(kind: place.experience, photo: photo, side: side, foot: foot) {
+                NameOnLight(kind: place.experience, photo: photo, whole: credit != nil, side: side, foot: foot) {
                     VStack(alignment: .leading, spacing: 12) {
                         BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper)
                         if below > 0 {
@@ -175,7 +177,11 @@ struct KindLightArt: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: clearing)
-                                if let credit { Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8)) }
+                                if let credit {
+                                    let words = Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8))
+                                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                                    if let creditPage { Link(destination: creditPage) { words.frame(minHeight: 44).contentShape(Rectangle()) }.padding(.vertical, -12) } else { words }
+                                }
                                 if let onAddPhoto {
                                     Button(action: onAddPhoto) {
                                         Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
@@ -198,6 +204,8 @@ struct KindLightArt: View {
 private struct NameOnLight<Words: View>: View {
     let kind: Experience
     let photo: UIImage?
+    /// Somebody else's photo: at least two thirds of it shows, so a wide one sits at the top and runs out into the dark.
+    var whole = false
     let side: CGFloat
     let foot: CGFloat
     @ViewBuilder var words: Words
@@ -210,8 +218,15 @@ private struct NameOnLight<Words: View>: View {
                 GeometryReader { g in
                     let r = a.map { g[$0] }
                     if let photo {
-                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
-                            .overlay { PhotoShade(from: (r?.minY ?? g.size.height / 2) / max(1, g.size.height)) }
+                        let shape = photo.size.width / max(1, photo.size.height)
+                        let tall = whole ? min(g.size.height, g.size.width * 1.5 / max(0.1, shape)) : g.size.height
+                        let short = tall < g.size.height - 1
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: tall).clipped()
+                            .overlay { PhotoShade(from: min(1, (r?.minY ?? g.size.height / 2) / max(1, tall))) }
+                            .mask { LinearGradient(stops: [.init(color: .black, location: short ? 0.66 : 1), .init(color: short ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
+                            .frame(width: g.size.width, height: g.size.height, alignment: .top)
+                            // What it runs out into: the kind's own colour, deep enough for the name.
+                            .background { if short { LinearGradient(colors: [kind.flat, kind.deep], startPoint: .top, endPoint: .bottom) } }
                     } else {
                         KindLight(kind: kind, words: r)
                     }

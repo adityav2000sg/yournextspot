@@ -96,7 +96,7 @@ struct OnboardingView: View {
             keep()
         }
         .onChange(of: ratings) { keep() }
-        .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(300)]) }
+        .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(344), .large]) }
         // The city's spots are looked up during the film, so the next screen has them waiting.
         .task { await starter.load(store) }
         .task { prepareForScreenshot() }
@@ -1041,7 +1041,7 @@ private struct SignInSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Welcome back.").typo(.title).foregroundStyle(Ember.ink)
             Text("Sign in and your map comes straight back.").font(Typo.body).foregroundStyle(Ember.ink2)
-            SignInButtons()
+            SignInButtons(returning: true)
         }
         .padding(Theme.margin + 4)
         .frame(maxHeight: .infinity, alignment: .top)

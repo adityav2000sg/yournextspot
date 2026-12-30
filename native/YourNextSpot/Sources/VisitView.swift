@@ -425,7 +425,7 @@ struct VisitDetailView: View {
 
     @ViewBuilder private var top: some View {
         if media.isEmpty {
-            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 80 : 48)
+            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 80 : 48, credited: true)
                 .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
         } else {
             MediaCarousel(items: media, height: 420) { opening = $0 }

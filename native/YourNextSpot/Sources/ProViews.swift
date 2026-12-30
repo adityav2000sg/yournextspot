@@ -167,28 +167,28 @@ struct ChiliProView: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
+    /// No empty stretch between the words and the prices: a tall iPhone has Pro's photo above the words, which stand right on the
+    /// prices; a small one spreads its lines over the room there is.
     private var offer: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    // design-ok: beside the close button on a small iPhone, under it on the rest
-                    .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : 64)
-                VStack(alignment: .leading, spacing: short ? 8 : 12) {
-                    if let lead { perk(lead) }
-                    perk(String(localized: "Trips that plan themselves"))
-                    perk(String(localized: "Ask Chili anything, any time"))
-                    if lead == nil || !short { perk(String(localized: "As many picks as you like")) }
-                    perk(String(localized: "Your own guide, metal cards, new icons"))
-                    if lead == nil, !short { perk(String(localized: "No limit on receipts, lists or filters")) }
+        GeometryReader { g in
+            let room = g.size.height, big = size.isAccessibilitySize
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !short, !big { photo(under: g.safeAreaInsets.top) }
+                    Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                        // design-ok: beside the close button on a small iPhone, under it on the rest
+                        .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : big ? 64 : 0)
+                    perks.padding(.top, short ? 12 : 16)
+                    if short || big { nearly.padding(.top, 12) }
+                    if big { tiles.padding(.top, 20); buy.padding(.top, 24) }
                 }
-                .padding(.top, short ? 12 : 20)
-                if short || size.isAccessibilitySize { nearly.padding(.top, 12) }
-                if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
+                .padding(.bottom, short ? 8 : 16)
+                // As wide as the prices under it, or the words sit in the middle on a wide iPhone.
+                .frame(maxWidth: .infinity, minHeight: big ? nil : room, alignment: .topLeading)
+                .padding(.horizontal, Theme.margin)
+                .readableColumn()
             }
-            // As wide as the prices under it, or the words sit in the middle on a wide iPhone.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.margin).padding(.bottom, 16)
-            .readableColumn()
+            .scrollClipDisabled()
         }
         .scrollBounceBehavior(.basedOnSize)
         // The prices and the button are always in view, pinned under the page, except at the largest text sizes, where it would cover it.
@@ -210,6 +210,40 @@ struct ChiliProView: View {
         case .hottakes: String(localized: "Hot Takes any time of the year")
         default: nil
         }
+    }
+
+    private var perks: some View {
+        var all = [String(localized: "Trips that plan themselves"), String(localized: "Ask Chili anything, any time")]
+        if let lead { all.insert(lead, at: 0) }
+        if lead == nil || !short { all.append(String(localized: "As many picks as you like")) }
+        all.append(String(localized: "Your own guide, metal cards, new icons"))
+        if lead == nil, !short { all.append(String(localized: "No limit on receipts, lists or filters")) }
+        let spread = short && !size.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: spread ? 0 : 12) {
+            ForEach(all, id: \.self) { t in
+                perk(t)
+                if spread { Spacer(minLength: 8).frame(maxHeight: 32) }
+            }
+        }
+    }
+
+    /// Whatever height is left over. Too little for a picture, and it's only the room under the close button.
+    private func photo(under top: CGFloat) -> some View {
+        Color.clear.frame(minHeight: 56).overlay {
+            GeometryReader { g in
+                // The words start on its dark end. As wide as the page, whatever the column is.
+                let wide = UIScreen.main.bounds.width, tall = g.size.height + top + 40, whole = wide * 2868 / 1320
+                if g.size.height > 96 {
+                    Image("Photo-scallops").resizable().interpolation(.high).frame(width: wide, height: whole)
+                        .offset(y: -min(max(0, whole * 0.36 - tall * 0.45), max(0, whole - tall)))
+                        .frame(width: wide, height: tall, alignment: .top).clipped()
+                        .overlay(LinearGradient(colors: [.black.opacity(0.3), .clear], startPoint: .top, endPoint: .center))
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .black.opacity(0.2), location: 0.84), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                        .position(x: g.size.width / 2, y: tall / 2 - top)
+                }
+            }
+        }
+        .accessibilityHidden(true).allowsHitTesting(false)
     }
 
     private func perk(_ text: String) -> some View {
@@ -346,7 +380,8 @@ struct ChiliProView: View {
         .frame(maxWidth: .infinity)
     }
     /// Apple's standard licence.
-    static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    /// Chili's own; they lead to Apple's licence, which applies too.
+    static let termsURL = AppConfig.apiBase.appendingPathComponent("terms")
 
     /// The button says what the chosen plan does.
     private func word(_ p: Pro.Plan) -> String {

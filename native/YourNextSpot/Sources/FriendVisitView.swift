@@ -121,7 +121,7 @@ struct FriendVisitView: View {
                 } else {
                     // No photos of their own: the place's picture, with its name on it.
                     ZoomLink(value: Route.place(visit.place)) {
-                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80, hasPhoto: $heroPhoto)
+                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80, credited: true, hasPhoto: $heroPhoto)
                             // Room for the name and the line under it at the largest text.
                             .frame(height: typeSize.isAccessibilitySize ? 460 : 300).clipped()
                     }

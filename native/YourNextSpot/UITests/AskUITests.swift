@@ -249,7 +249,7 @@ final class AskUITests: XCTestCase {
         app.buttons["Tomorrow"].firstMatch.tap(); app.buttons["2"].firstMatch.tap(); sleep(1); XCTAssertTrue(has("What time?"))
         swipeAway(); book.tap(); XCTAssertTrue(has("What time?"), "What was picked is gone"); XCTAssertTrue(id("table.party").label.contains("2"))
         // Times open on the evening, so one on screen is taken whatever the phone's clock looks like.
-        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7' AND label CONTAINS '00'")).allElementsBoundByIndex.first { $0.isHittable }
+        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7' AND label CONTAINS '00'")).allElementsBoundByIndex.first { app.frame.contains($0.frame) }
         XCTAssertNotNil(time); time?.tap(); XCTAssertTrue(has("table for two.")); theirPage(); swipeAway()
         book.tap(); XCTAssertTrue(id("table.yes").waitForExistence(timeout: 8), "It forgot to ask"); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6)); shot("t22 sorted from the page"); swipeAway()
         XCTAssertTrue(id("place.table").waitForExistence(timeout: 6)); app.terminate(); launch(there, tab: "home"); XCTAssertTrue(id("place.table").waitForExistence(timeout: 40), "The table was lost"); scrollTo(id("place.table")); shot("t23 your table")

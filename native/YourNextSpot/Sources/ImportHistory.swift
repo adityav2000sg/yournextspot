@@ -524,7 +524,16 @@ final class RateQueue: ObservableObject {
         if days.isEmpty { remove(p) } else { stamps[p.id] = days }
     }
     /// Sign-out: these were the last person's imports.
-    func wipe() { places = []; stamps = [:] }
+    func wipe(parkFor id: String? = nil) {
+        if !places.isEmpty { Parked.putBit(places, "rate", for: id); Parked.putBit(stamps, "rate.stamps", for: id) }
+        places = []; stamps = [:]
+    }
+    func back(for id: String) {
+        guard let p = Parked.takeBit([Place].self, "rate", for: id) else { return }
+        add(p)
+        let s = Parked.takeBit([String: [ImportStamp]].self, "rate.stamps", for: id) ?? [:]
+        stamps = stamps.merging(s) { TimelineImport.merge($0, $1) }
+    }
 }
 
 // MARK: - The import screen
@@ -867,12 +876,14 @@ struct ImportHistoryView: View {
                     .buttonStyle(.pressable).disabled(reading)
                 }
                 #if !APPCLIP
-                Button { taps += 1; pastPhotos = true } label: {
-                    SourceRow(icon: "photo.on.rectangle.angled", title: String(localized: "Your photos"),
-                              sub: past.finds.isEmpty ? String(localized: "The plate, the menu, the sign outside. Chili works out where it was and asks you.")
-                                  : String(localized: "Some are still waiting for your answer."))
+                if PastFinds.on {
+                    Button { taps += 1; pastPhotos = true } label: {
+                        SourceRow(icon: "photo.on.rectangle.angled", title: String(localized: "Your photos"),
+                                  sub: past.finds.isEmpty ? String(localized: "The plate, the menu, the sign outside. Chili works out where it was and asks you.")
+                                      : String(localized: "Some are still waiting for your answer."))
+                    }
+                    .buttonStyle(.pressable)
                 }
-                .buttonStyle(.pressable)
                 #endif
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "clock.arrow.circlepath", title: readingFile ? String(localized: "Reading your Timeline…") : "Google Maps Timeline",

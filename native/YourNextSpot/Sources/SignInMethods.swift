@@ -75,7 +75,6 @@ struct SignInMethodsPage: View {
                     if !AppConfig.googleClientID.isEmpty {
                         row("google", icon: "g.circle.fill", title: "Google", have: have)
                     }
-                    emailRow(have)
                 } footer: {
                     Text("Link the others and any of them opens this same Chili, on iPhone, iPad or Android. Nothing is shared with Apple or Google.")
                 }
@@ -120,26 +119,6 @@ struct SignInMethodsPage: View {
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .animation(Weight.fade, value: failure?.text)
-    }
-
-    @ViewBuilder private func emailRow(_ have: [String]) -> some View {
-        let on = have.contains("email")
-        HStack(spacing: 12) {
-            SettingsIcon("envelope.fill")
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Email code").font(.system(.body, weight: .semibold))
-                Text(!on ? String(localized: "Comes with a real email on your Apple or Google sign-in")
-                     : session.user?.email.map { String(localized: "A code to \($0) gets you in") } ?? String(localized: "A code to your email gets you in"))
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if on {
-                Image(systemName: "checkmark.circle.fill").scaledFont(20, .semibold).foregroundStyle(Theme.green)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
     }
 
     private func link(_ provider: String) async {

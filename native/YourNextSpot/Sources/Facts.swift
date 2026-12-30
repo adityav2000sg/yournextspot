@@ -321,6 +321,11 @@ extension Store {
         if memo.verdicts == nil { memo.verdicts = Dictionary(Facts.spots(visits).map { ($0.key, $0.rating) }, uniquingKeysWith: { a, _ in a }) }
         return memo.verdicts?[Outlet.key(p)]
     }
+    /// Your verdict as other people may see it: from the visits that aren't Just me.
+    func openVerdict(_ p: Place) -> Rating? {
+        let k = Outlet.key(p)
+        return Facts.spots(openVisits.filter { Outlet.key($0.place) == k }).first?.rating
+    }
     /// The same, with Never again standing in for never been: for sorting.
     func verdictOrNever(_ p: Place) -> Rating { verdict(p) ?? .never }
 

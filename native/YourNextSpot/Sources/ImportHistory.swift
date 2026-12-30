@@ -866,12 +866,14 @@ struct ImportHistoryView: View {
                     .buttonStyle(.pressable).disabled(reading)
                 }
                 #if !APPCLIP
-                Button { taps += 1; pastPhotos = true } label: {
-                    SourceRow(icon: "photo.on.rectangle.angled", title: String(localized: "Your photos"),
-                              sub: past.finds.isEmpty ? String(localized: "The plate, the menu, the sign outside. Chili works out where it was and asks you.")
-                                  : String(localized: "Some are still waiting for your answer."))
+                if PastFinds.on {
+                    Button { taps += 1; pastPhotos = true } label: {
+                        SourceRow(icon: "photo.on.rectangle.angled", title: String(localized: "Your photos"),
+                                  sub: past.finds.isEmpty ? String(localized: "The plate, the menu, the sign outside. Chili works out where it was and asks you.")
+                                      : String(localized: "Some are still waiting for your answer."))
+                    }
+                    .buttonStyle(.pressable)
                 }
-                .buttonStyle(.pressable)
                 #endif
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "clock.arrow.circlepath", title: readingFile ? String(localized: "Reading your Timeline…") : "Google Maps Timeline",

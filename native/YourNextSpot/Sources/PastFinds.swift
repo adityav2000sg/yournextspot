@@ -31,6 +31,8 @@ struct PastFind: Codable, Identifiable, Hashable {
 @MainActor
 final class PastFinds: ObservableObject {
     static let shared = PastFinds()
+    /// The one switch for photos from the past. Off, no screen offers them.
+    nonisolated static let on = true
 
     /// Waiting for an answer: ones with a name to offer first, then the newest.
     @Published private(set) var finds: [PastFind] = []
@@ -329,7 +331,7 @@ final class PastFinds: ObservableObject {
         let kinds: Set<String> = ["heic", "heif", "jpg", "jpeg", "png"]
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .filter { kinds.contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        reading = (0, files.count)
+        reading = (0, files.count); PhotoReader.said = []
         await read(files.map { f in { try? Data(contentsOf: f) } })
         while !waiting.isEmpty { await look(); if stalled { stalled = false; try? await Task.sleep(for: .seconds(30)) } }
         func safe(_ s: String) -> String { s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
@@ -346,7 +348,7 @@ final class PastFinds: ObservableObject {
         let blank = finds.count { $0.options.isEmpty }
         let page = """
         <!doctype html><meta charset=utf-8><title>Was Chili right?</title><style>body{font:17px -apple-system;max-width:720px;margin:32px auto;padding:0 16px 120px}section{border-top:1px solid #ccc;padding:20px 0}img{height:200px;border-radius:12px;margin-right:8px}label{display:block;padding:8px 0}footer{position:fixed;bottom:0;left:0;right:0;background:#8E0F1E;color:#fff;padding:16px;text-align:center}</style>
-        <h1>Was Chili right?</h1><p>\(files.count) photos. Left out: \(left.blind) with no place or time, \(left.other) with no food, drink, menu or bill, \(left.unread) that wouldn't open.</p>\(cards)<footer id=f></footer>
+        <h1>Was Chili right?</h1><p>\(files.count) photos. Left out: \(left.blind) with no place or time, \(left.other) with no food, drink, menu or bill, \(left.unread) that wouldn't open.</p><details><summary>What the phone saw</summary><ol>\(PhotoReader.said.map { "<li>\(safe($0))</li>" }.joined())</ol></details>\(cards)<footer id=f></footer>
         <script>const g=(k,v)=>document.querySelectorAll(`input[data-k=${k}][value=${v}]:checked`).length;function s(){f.textContent=`Named: ${g('named','right')} right, ${g('named','wrong')} wrong. Asked: ${g('asked','right')} in the list, ${g('asked','wrong')} not. Left to you: \(blank).`}document.onchange=s;s()</script>
         """
         try? page.write(to: folder.appendingPathComponent("chili-check.html"), atomically: true, encoding: .utf8)
@@ -431,9 +433,17 @@ enum PhotoReader {
         let looked = (try? handler.perform([kinds])) != nil
         let lines = (words.results ?? []).sorted { $0.boundingBox.height > $1.boundingBox.height }
             .compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.4 }.map(\.string)
-        let food = !looked || (kinds.results ?? []).contains { $0.confidence > 0.35 && foodLabels.contains($0.identifier) }
+        let food = !looked || (kinds.results ?? []).contains { $0.confidence > 0.12 && foodLabels.contains($0.identifier) }
+        #if DEBUG
+        said.append("looked \(looked), food \(food): " + (kinds.results ?? []).prefix(6).map { "\($0.identifier) \(Int($0.confidence * 100))" }.joined(separator: ", ") + ". Words: " + lines.prefix(5).joined(separator: " / "))
+        #endif
         return (Array(lines.prefix(60)), food)
     }
+
+    #if DEBUG
+    /// What the phone made of each photo, for the check's page. Read one at a time.
+    nonisolated(unsafe) static var said: [String] = []
+    #endif
 
     /// Vision's own names for food and drink. Not "restaurant" or "bar": a photo of a room isn't a meal.
     private static let foodLabels: Set<String> = [

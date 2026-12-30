@@ -33,7 +33,7 @@ enum Reveal {
 }
 
 /// Something Chili opens by itself. When a tap opened something else in the same moment, neither came up, and what was
-/// tapped stayed dead. So taps wait while it opens, and one made just before goes first: then this doesn't open now.
+/// tapped stayed dead, or every sheet in Chili did. So taps wait while it opens, and one made just before goes first: then this doesn't open now.
 @MainActor enum ByItself {
     private static var opening = false
     @discardableResult static func open(if free: @MainActor () -> Bool, _ go: @MainActor () -> Void) async -> Bool {
@@ -47,7 +47,11 @@ enum Reveal {
         try? await Task.sleep(for: .milliseconds(350))
         guard free() else { return false }
         go()
-        try? await Task.sleep(for: .milliseconds(700))
+        // Until it's all the way up: a tap beside it while it's still coming closes it halfway, and then nothing opened any more.
+        try? await Task.sleep(for: .milliseconds(500))
+        for _ in 0..<20 where !windows.contains(where: { $0.rootViewController?.presentedViewController.map { !$0.isBeingPresented } == true }) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
         return true
     }
 }

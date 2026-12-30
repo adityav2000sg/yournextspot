@@ -56,6 +56,9 @@ struct MomentView: View {
         return spare >= artBase ? min(340, spare) : spare >= artBase * (short ? 0.65 : 0.78) ? spare : artBase
     }
 
+    /// A short phone with plenty on the card: the numbers need the room. The verdict's own words were under the slider a moment ago.
+    private var tight: Bool { UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize && entries.count >= 3 }
+
     private enum Stage: Int, Comparable {
         case start, card, badge, words, numbers, done
         static func < (a: Stage, b: Stage) -> Bool { a.rawValue < b.rawValue }
@@ -82,7 +85,7 @@ struct MomentView: View {
                 top
                 Group {
                     PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .title : .large).accessibilityAddTraits(.isHeader)
-                    Balanced { Text(line).font(.system(.body)).opacity(0.92) }.padding(.top, 8)
+                    if !tight || line != visit.rating.line { Balanced { Text(line).font(.system(.body)).opacity(0.92) }.padding(.top, 8) }
                 }
                 .opacity(stage >= .words ? 1 : 0)
                 }
@@ -93,7 +96,7 @@ struct MomentView: View {
                     .geometryGroup()
                     .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
                 VStack(alignment: .leading, spacing: 0) {
-                numbers.padding(.top, 20)
+                numbers.padding(.top, tight ? 12 : 20)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { counts = $0 }
                     .opacity(stage >= .numbers ? 1 : 0)
                 // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.

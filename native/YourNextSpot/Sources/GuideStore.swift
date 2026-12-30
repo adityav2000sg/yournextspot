@@ -15,6 +15,8 @@ final class GuideStore: ObservableObject {
         var places: [GuidePlace]
         var opens = 0
         var gets: Int?, saves: Int?
+        /// Made where Pro isn't on sale: every place and photo stays in it.
+        var whole: Bool?
         var id: String { slug }
     }
     private struct Saved: Codable { var owner: String?; var out: [Out] = []; var choices: [String: GuideChoices] = [:]; var known: Set<String> = [] }
@@ -100,14 +102,14 @@ final class GuideStore: ObservableObject {
     // MARK: The account
 
     private struct Mine: Decodable {
-        struct G: Decodable { let city: String, country: String?, slug: String, live: Bool, intro: String?, url: String, opens: Int, gets: Int?, saves: Int?; let places: [GuidePlace] }
+        struct G: Decodable { let city: String, country: String?, slug: String, live: Bool, intro: String?, url: String, opens: Int, gets: Int?, saves: Int?, whole: Bool?; let places: [GuidePlace] }
         let guides: [G]
     }
     func load() async {
         guard API.token != nil, !AppConfig.demo else { return }
         let who = Store.shared.owner
         guard let r: Mine = try? await API.call("GET", "/my-guides"), Store.shared.owner == who else { return }
-        saved.out = r.guides.map { Out(city: $0.city, country: $0.country, slug: $0.slug, url: $0.url, live: $0.live, intro: $0.intro, places: $0.places, opens: $0.opens, gets: $0.gets, saves: $0.saves) }
+        saved.out = r.guides.map { Out(city: $0.city, country: $0.country, slug: $0.slug, url: $0.url, live: $0.live, intro: $0.intro, places: $0.places, opens: $0.opens, gets: $0.gets, saves: $0.saves, whole: $0.whole) }
         for g in r.guides where saved.choices[g.city] == nil {
             // Made on another phone: the choices are read back off the guide itself.
             var c = GuideChoices()
@@ -120,21 +122,21 @@ final class GuideStore: ObservableObject {
     }
 
     enum Sent { case ok(URL), needsPro, failed(String) }
-    private struct Body: Encodable { let city: String, country: String?, intro: String?, live: Bool, places: [GuidePlace] }
-    private struct Made: Decodable { let slug: String, live: Bool, url: String }
+    private struct Body: Encodable { let city: String, country: String?, intro: String?, live: Bool, places: [GuidePlace], noShop: Bool? }
+    private struct Made: Decodable { let slug: String, live: Bool, url: String, whole: Bool? }
 
     func send(_ city: String, _ places: [GuidePlace], live: Bool = true) async -> Sent {
         let c = choices(city), country = Store.shared.visits.first { $0.place.cityKey == city }?.place.country
         let intro = c.intro.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            let (status, data) = try await API.sendReading("PUT", "/my-guides", body: Body(city: city, country: (country?.count == 2 ? country : nil) ?? out(city)?.country, intro: intro.isEmpty ? nil : String(intro.prefix(240)), live: live, places: places))
+            let (status, data) = try await API.sendReading("PUT", "/my-guides", body: Body(city: city, country: (country?.count == 2 ? country : nil) ?? out(city)?.country, intro: intro.isEmpty ? nil : String(intro.prefix(240)), live: live, places: places, noShop: Pro.shared.notSold ? true : nil))
             if status == 402 { return .needsPro }
             guard (200..<300).contains(status), let m = try? JSONDecoder().decode(Made.self, from: data), let url = URL(string: m.url) else {
                 struct E: Decodable { let error: String }
                 return .failed((try? JSONDecoder().decode(E.self, from: data))?.error ?? String(localized: "That didn't work. Try again."))
             }
             var o = out(city) ?? Out(city: city, country: country, slug: m.slug, url: m.url, live: m.live, places: places)
-            o.slug = m.slug; o.url = m.url; o.live = m.live; o.places = places; o.intro = intro.isEmpty ? nil : intro
+            o.slug = m.slug; o.url = m.url; o.live = m.live; o.places = places; o.whole = m.whole; o.intro = intro.isEmpty ? nil : intro
             saved.out.removeAll { $0.slug == m.slug }; saved.out.insert(o, at: 0)
             learn()
             return .ok(url)
@@ -143,7 +145,7 @@ final class GuideStore: ObservableObject {
     func stop(_ city: String) async -> Bool {
         guard let o = out(city), !o.places.isEmpty else { return true }
         // Without Pro there's one city: stopping frees it for another. What you chose stays on this phone.
-        if !Pro.shared.active {
+        if !Pro.shared.works {
             guard let s = try? await API.send("DELETE", "/my-guides/\(o.slug)"), s < 300 else { return false }
             saved.out.removeAll { $0.slug == o.slug }
             return true

@@ -92,7 +92,7 @@ struct TripsView: View {
         let said = TripAsk.read(s, today: TripDay(.now, .current))
         // "A day later", "in February instead": than the one they have.
         let moves = !said.hasPlace && (said.shift != nil || said.grow != nil || ((said.around != nil || said.first != nil) && TripRules.isInstead(s)))
-        desk.order = TripOrder(sentence: s, changes: !pro.active || moves || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
+        desk.order = TripOrder(sentence: s, changes: !pro.works || moves || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
     }
 
     var body: some View {
@@ -104,9 +104,9 @@ struct TripsView: View {
                     if let t = next {
                         NextTripCard(trip: t)
                         VStack(alignment: .leading, spacing: 12) {
-                            EmberTitle(title: pro.active ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
-                            say(pro.active ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
-                                pro.active ? String(localized: "Plan my trip") : String(localized: "Change my trip"))
+                            EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
+                            say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
+                                pro.works ? String(localized: "Plan my trip") : String(localized: "Change my trip"))
                         }
                         .padding(.top, 4)
                     } else {
@@ -143,14 +143,9 @@ struct TripsView: View {
             TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
             EmberButton(title: title) { make() }
                 .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
-            if !pro.active { Text(rule).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
+            if !pro.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }
-    private var rule: String {
-        guard let c = TripRules.mine else { return String(localized: "Your first trip is free, and you can change it as often as you like.") }
-        return String(localized: "Your free trip is \(TripWords.country(c)). Change it as often as you like. Anywhere else comes with Chili Pro.")
-    }
-
     // MARK: The rest of them, by what they are: still to come, been to, called off
 
     @ViewBuilder private var list: some View {
@@ -298,7 +293,9 @@ struct TripChangeSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 TripField(hint: String(localized: "Make it five days, or start a day later."), sentence: $sentence, typing: $typing, go: go).accessibilityIdentifier("tripChange")
                 EmberButton(title: String(localized: "Change my trip")) { go() }
+                if !Pro.shared.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.left") }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -333,7 +330,7 @@ private struct NextTripCard: View {
     var body: some View {
         NavigationLink(value: Route.built(trip.id)) {
             VStack(alignment: .leading, spacing: 0) {
-                TripScene(model: scene).frame(height: UIScreen.main.bounds.height < 700 ? 140 : 200)
+                TripScene(model: scene, onCard: true).frame(height: UIScreen.main.bounds.height < 700 ? 140 : 200)
                 HStack(alignment: .bottom, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(when).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)

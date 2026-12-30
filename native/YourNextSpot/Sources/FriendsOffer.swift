@@ -30,14 +30,14 @@ final class FriendsOffer: ObservableObject {
     }
 
     /// Theirs to use: Apple's sheet, at the lower price.
-    var redeem: URL? { Pro.shared.active || state?.live != true ? nil : state?.redeemUrl.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } }
+    var redeem: URL? { Pro.shared.works || state?.live != true ? nil : state?.redeemUrl.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } }
     /// Three have joined, but Apple's link for them isn't there yet: it's promised, and asked for again at the next opening.
-    var coming: Bool { !Pro.shared.active && redeem == nil && state?.live == true && (state?.joined ?? 0) >= (state?.need ?? .max) }
+    var coming: Bool { !Pro.shared.works && redeem == nil && state?.live == true && (state?.joined ?? 0) >= (state?.need ?? .max) }
     /// Any of it on screen.
     var shows: Bool { redeem != nil || coming || underway != nil }
     /// Still on the way: how many of how many, while there's a place left.
     var underway: (joined: Int, need: Int)? {
-        guard !Pro.shared.active, let s = state, s.live, redeem == nil, let need = s.need, let joined = s.joined, let left = s.left, left > 0, joined < need else { return nil }
+        guard !Pro.shared.works, let s = state, s.live, redeem == nil, let need = s.need, let joined = s.joined, let left = s.left, left > 0, joined < need else { return nil }
         return (joined, need)
     }
 }

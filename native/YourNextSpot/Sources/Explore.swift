@@ -968,7 +968,8 @@ struct ExploreView: View {
                 if !typing { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() } }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
-                    TextField("Search an area or a spot", text: $m.query)
+                    TextField("", text: $m.query)
+                        .hint("Search an area or a spot", empty: m.query.isEmpty)
                         .focused($typing)
                         .submitLabel(.search)
                         .autocorrectionDisabled()
@@ -1136,6 +1137,7 @@ struct ExploreView: View {
                 }
                 if resolving { suggestionRow(icon: "mappin.and.ellipse", title: String(localized: "Finding the area"), subtitle: String(localized: "One moment")).redacted(reason: .placeholder) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
         }
         .scrollDismissesKeyboard(.immediately)
@@ -1325,6 +1327,7 @@ struct ExploreView: View {
                         }
                         Color.clear.frame(height: 40)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.margin)
                 }
                 .scrollIndicators(.hidden)

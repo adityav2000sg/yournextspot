@@ -115,6 +115,8 @@ struct PassportView: View {
                                 }
                                 #if !APPCLIP
                                 if yearsToCompare { YearHabitsRow() }
+                                if HotTakesShelf.available(store) { Hairline(); HotTakesRow() }
+                                Hairline(); YourPastRow()
                                 #endif
                             }
                             .padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -151,7 +153,7 @@ struct PassportView: View {
             .task(id: store.spotCount) { await types.load() }
             #if DEBUG
             // -demo -tab passport -habits: Year on year (add -pro for all of it).
-            .task { if Launch.once("-habits") { path.append(Route.yearHabits) } }
+            .task { if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in

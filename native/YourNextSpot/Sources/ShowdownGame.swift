@@ -910,9 +910,9 @@ final class Here: NSObject, CLLocationManagerDelegate {
 
     /// `ask` false: use where the phone already lets us look, and never put the system's question up. Anything that runs
     /// by itself passes that, so the question only comes from something you tapped (Recommend, Surprise, near me).
-    func coordinate(ask: Bool = true) async -> CLLocationCoordinate2D? {
+    func coordinate(ask: Bool = true, within seconds: Double = 600) async -> CLLocationCoordinate2D? {
         if AppConfig.demo { return nil }
-        if let l = manager.location, l.timestamp.timeIntervalSinceNow > -600 { return l.coordinate }
+        if let l = manager.location, l.timestamp.timeIntervalSinceNow > -seconds { return l.coordinate }
         switch manager.authorizationStatus {
         case .denied, .restricted: return nil
         // Never ask during the first open, nor on landing on Home: a system question there blocks the very first tap.
@@ -926,6 +926,24 @@ final class Here: NSObject, CLLocationManagerDelegate {
             manager.requestLocation()
             Task { try? await Task.sleep(for: .seconds(6)); self.finish(nil) }
         }
+    }
+
+    /// Where you are this minute, and how far off that may be. For naming the place you're in, where ten minutes ago won't do.
+    func fix() async -> CLLocation? {
+        if AppConfig.demo { return nil }
+        func fresh(_ seconds: Double) -> CLLocation? { manager.location.flatMap { $0.timestamp.timeIntervalSinceNow > -seconds ? $0 : nil } }
+        if let l = fresh(45), l.horizontalAccuracy <= 65 { return l }
+        // The first time, iOS asks. Wait for the answer rather than giving up behind the question.
+        if manager.authorizationStatus == .notDetermined {
+            guard UserDefaults.standard.bool(forKey: "onboarded") else { return nil }
+            manager.delegate = self
+            manager.requestWhenInUseAuthorization()
+            for _ in 0..<240 where manager.authorizationStatus == .notDetermined && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(250)) }
+        }
+        guard [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return nil }
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        _ = await coordinate(within: 0)
+        return fresh(180)
     }
 
     private func finish(_ c: CLLocationCoordinate2D?) {

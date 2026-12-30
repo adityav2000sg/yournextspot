@@ -67,6 +67,8 @@ struct WaitingItem: Identifiable {
         case friend(Friend)
         case imports(Int)
         case trip(Social.Trip)
+        /// Rated with no signal: only its name is missing.
+        case unnamed(UnnamedLog)
     }
     let id: String
     let kind: Kind
@@ -80,6 +82,7 @@ struct WaitingItem: Identifiable {
         case .friend(let f): FirstName.of(f.name)
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): t.city
+        case .unnamed: String(localized: "Which place was it?")
         }
     }
 
@@ -87,7 +90,7 @@ struct WaitingItem: Identifiable {
     var isQuestion: Bool {
         switch kind {
         case .rate, .invite, .friend: true
-        case .imports, .trip: false
+        case .imports, .trip, .unnamed: false
         }
     }
 
@@ -147,6 +150,8 @@ enum WaitingInbox {
         let queued = RateQueue.shared.places.count
         if queued > 0 { out.append(WaitingItem(id: "imports", kind: .imports(queued), date: nil)) }
         if let t = Social.shared.trip { out.append(WaitingItem(id: "trip|" + t.city, kind: .trip(t), date: nil)) }
+        // Only once it can be looked up.
+        if Connectivity.shared.online { out.insert(contentsOf: UnnamedLogs.shared.waiting.map { WaitingItem(id: "unnamed|" + $0.id, kind: .unnamed($0), date: $0.date) }, at: 0) }
         // Just rated: still in its place for a few seconds.
         if let s = WaitingAnswers.shared.saved, !out.contains(where: { $0.id == s.item.id }) { out.insert(s.item, at: min(s.index, out.count)) }
         return out
@@ -364,6 +369,8 @@ struct WaitingRow: View {
             Button { present(onRate) } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
         case .trip:
             Button { present { Social.shared.showTrip = true } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
+        case .unnamed(let u):
+            Button { present { AppRouter.shared.quickLog = QuickLogStart(unnamed: u) } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
         default: summary
         }
     }
@@ -393,6 +400,7 @@ struct WaitingRow: View {
         case .friend(let f): f.name
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): String(localized: "In \(t.city)?")
+        case .unnamed: String(localized: "Which place was it?")
         }
     }
 
@@ -414,6 +422,7 @@ struct WaitingRow: View {
             return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Wants to be friends")
         case .imports: return String(localized: "One tap each and they're on your map")
         case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
+        case .unnamed(let u): return String(localized: "\(u.rating.word), \(WaitingInbox.when(u.date))")
         }
     }
 
@@ -429,6 +438,7 @@ struct WaitingRow: View {
         case .friend(let f): Avatar(friend: f, size: 56)
         case .imports: RateQueue.shared.places.first.map { photo($0) }
         case .trip(let t): t.places.first.map { photo($0.place.place) }
+        case .unnamed(let u): RatingMark(rating: u.rating, size: 56)
         }
     }
 
@@ -475,7 +485,7 @@ struct WaitingRow: View {
         case .invite(let o):
             // Logged it yourself already: the tick joins the two up, and there's nothing left to rate.
             if case .rate = OutingStore.shared.accept(o) { answers.openRating(item) }
-        case .imports, .trip: break
+        case .imports, .trip, .unnamed: break
         }
     }
 
@@ -491,7 +501,7 @@ struct WaitingRow: View {
                         CalendarWatch.shared.hide(b)
                     }
                     Task { await OutingStore.shared.decline(o.id) }
-                case .imports, .trip: break
+                case .imports, .trip, .unnamed: break
                 }
             }
         }
@@ -539,7 +549,7 @@ struct WaitingRow: View {
     private func openFull() {
         switch item.kind {
         case .rate(let place, let date, _, _):
-            present { Trips.shared.logDate = date; Trips.shared.logPlace = place }
+            present { AppRouter.shared.fullCard = .logging(place, date) }
         case .invite(let o): present { AppRouter.shared.fullCard = .joining(o) }
         default: return
         }
@@ -614,6 +624,8 @@ struct OnYourPlate: View {
     @ObservedObject private var store = Store.shared
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
+    @ObservedObject private var unnamed = UnnamedLogs.shared
+    @ObservedObject private var net = Connectivity.shared
     var onRate: () -> Void
     /// "See all": Home opens the full list.
     var onAll: () -> Void
@@ -653,6 +665,7 @@ struct WaitingAllView: View {
     @ObservedObject private var store = Store.shared
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
+    @ObservedObject private var unnamed = UnnamedLogs.shared
 
     var body: some View {
         let items = WaitingInbox.items()
@@ -675,6 +688,7 @@ struct WaitingAllView: View {
                         .transition(.opacity)
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .animation(Weight.fade, value: items.isEmpty)
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 16)

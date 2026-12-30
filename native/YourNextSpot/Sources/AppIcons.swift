@@ -22,7 +22,7 @@ struct AppIconPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-        if lockedCount > 0 {
+        if lockedCount > 0, !pro.notSold {
             HStack(spacing: 8) {
                 Text("\(lockedCount) more with").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 ProPill()
@@ -30,7 +30,7 @@ struct AppIconPicker: View {
             .accessibilityElement(children: .combine)
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 16, alignment: .top)], spacing: 16) {
-            ForEach(Self.choices) { c in
+            ForEach(Self.choices.filter { !pro.notSold || !locked($0) }) { c in
                 Button { pick(c) } label: {
                     VStack(spacing: 8) {
                         IconPreview(name: c.preview)

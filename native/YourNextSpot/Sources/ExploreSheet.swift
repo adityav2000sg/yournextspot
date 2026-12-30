@@ -141,6 +141,7 @@ struct ExploreFilters: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .safeAreaInset(edge: .bottom) {

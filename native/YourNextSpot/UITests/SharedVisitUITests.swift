@@ -127,9 +127,11 @@ final class SharedVisitUITests: XCTestCase {
         open(as: ana, "-visits")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        let came = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'With, '"))
-        find(came.firstMatch)
-        XCTAssertEqual(Set(came.allElementsBoundByIndex.map(\.label)), ["With, " + ben.name])
+        // Said twice on the page: under the verdict ("Last went ..., with Ben.") and on the visit's card ("..., With Ben").
+        for q in [app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Last went '")), app.buttons.matching(NSPredicate(format: "label CONTAINS ', With '"))] {
+            let label = find(q.firstMatch).label
+            XCTAssertEqual(label.components(separatedBy: ben.first).count - 1, 1, "Ben is named \(label)")
+        }
         shot("named once on the place's page")
     }
 
@@ -366,7 +368,7 @@ final class SharedVisitUITests: XCTestCase {
             if p.id == ben.id { closeInvite() }   // he's asked about the bar, on top of everything
             app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
             XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-            find(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You spent, " + now)).firstMatch)
+            find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You spent " + now + ".")).firstMatch)
             XCTAssertFalse(says(old).firstMatch.exists, "The old amount is still there")
             shot("\(p.first) spent \(now)")
         }
@@ -491,6 +493,42 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["¥1000, split by amount"].exists); XCTAssertTrue(app.staticTexts["¥333"].firstMatch.exists)
         shot("the bill in yen")
     }
+
+    // MARK: The tab
+
+    /// Ana paid. Ben says he's paid her back, she says it arrived, and both are square; Undo takes it back for both.
+    func testWhoOwesWhomIsTheSameForBoth() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]])
+        openVisit(as: ana, "Tanjong Beans")
+        find(app.buttons["bill.payer"]).tapWhenReady()
+        app.buttons["You"].firstMatch.tapWhenReady()
+        until("who paid") { self.tab(self.ben).first?["key"] as? String == "u:" + self.ana.id }
+        XCTAssertEqual(owed(ana), 40); XCTAssertEqual(owed(ben), -40)
+        let mine = find(app.buttons["bill.tab"]); XCTAssertTrue(mine.label.contains("S$40.00"), mine.label); shot("Ana paid")
+
+        open(as: ben, "-tab", "friends")
+        find(app.buttons["tab.row"]).tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["tab.sum"].waitForExistence(timeout: 8)); shot("Ben's tab")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ana.name)).firstMatch.tapWhenReady()
+        find(app.buttons["tab.settle"]).tapWhenReady()
+        until("Ben's word") { self.tab(self.ana).first?["claimed"] as? Bool == true }
+        XCTAssertEqual(owed(ana), 40, "His word alone settled it"); shot("Ben says he's paid")
+
+        open(as: ana, "-tab", "friends")
+        find(app.buttons["tab.row"]).tapWhenReady()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ben.name)).firstMatch.tapWhenReady()
+        let arrived = app.buttons["tab.settle"]; XCTAssertTrue(arrived.waitForExistence(timeout: 8)); XCTAssertEqual(arrived.label, "It arrived"); arrived.tapWhenReady()
+        until("all square") { self.owed(self.ana) == 0 && self.owed(self.ben) == 0 }
+        shot("square")
+        app.buttons["Undo"].firstMatch.tapWhenReady()
+        until("undone") { self.owed(self.ana) == 40 && self.owed(self.ben) == -40 }
+    }
+    private func tab(_ p: Someone) -> [[String: Any]] { (raw("GET", "/tab", p).1 as? [String: Any])?["people"] as? [[String: Any]] ?? [] }
+    private func owed(_ p: Someone) -> Double { ((tab(p).first?["totals"] as? [[String: Any]])?.first?["amount"] as? NSNumber)?.doubleValue ?? 0 }
 
     // MARK: Messages at the top of the screen
 
@@ -924,7 +962,7 @@ final class SharedVisitUITests: XCTestCase {
     func testLoggingItAgainKeepsTheKind() {
         var place = Self.bar; place["experience"] = "coffee"; place["cuisine"] = "Café"        // a bar on the map she keeps as a café
         log(ana, place, with: [ben.name], tag: [ben], daysAgo: 3)
-        open(as: ana)
+        open(as: ana, "-fullLog")
         app.buttons["Search and add"].firstMatch.tapWhenReady()
         let f = app.textFields.firstMatch
         f.tapWhenReady(); sleep(1); f.typeText("Duxton Cellar")
@@ -1008,8 +1046,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch.tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
-        pickVerdict()
-        app.buttons["Log it"].tapWhenReady()
+        app.buttons["Would go back"].tapWhenReady()
         app.buttons["Done"].tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
         open(as: ana)
@@ -1045,7 +1082,7 @@ final class SharedVisitUITests: XCTestCase {
     /// The form for a visit that isn't saved yet, from a list the place is on.
     private func openNewLog(as p: Someone) {
         api(p, "PUT", "/lists/coffee-run", ["name": "Coffee run", "items": [["placeKey": "test-cafe", "place": Self.cafe]]])
-        open(as: p)
+        open(as: p, "-fullLog")
         find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch).tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
@@ -1124,7 +1161,7 @@ final class SharedVisitUITests: XCTestCase {
 
     /// From the place's page to the visit, by its card.
     private func toCard(moment: String? = "Dinner") {
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@ OR label CONTAINS %@", ", " + (moment ?? ""), ", " + (moment ?? "") + ", ")).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

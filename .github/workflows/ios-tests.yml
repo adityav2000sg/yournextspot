@@ -69,6 +69,7 @@ jobs:
     if: needs.build.outputs.matrix != '[]'
     strategy:
       fail-fast: false
+      max-parallel: 2   # 30 Dec only: the other branches need the Macs too
       matrix:
         include: ${{ fromJSON(needs.build.outputs.matrix) }}
     name: ${{ matrix.name }}

@@ -92,6 +92,7 @@ struct ListPickerSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var naming = false
+    @State private var ask: ProAsk?
 
     var body: some View {
         NavigationStack {
@@ -103,7 +104,7 @@ struct ListPickerSheet: View {
                     ForEach(store.lists.filter { $0.id != excluding }) { l in
                         ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, progress: store.progress(l.id), on: false) { pick(l.id, l.name) }
                     }
-                    Button { naming = true } label: {
+                    Button { if FreeRules.canMakeList(store.lists) { naming = true } else { ask = .list(String(localized: "Use a list I have")) } } label: {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
                             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
@@ -114,6 +115,7 @@ struct ListPickerSheet: View {
                     }
                     .buttonStyle(.row)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
@@ -123,6 +125,7 @@ struct ListPickerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
+            .proAsk($ask, then: { naming = true })
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     let id = store.newList(name)

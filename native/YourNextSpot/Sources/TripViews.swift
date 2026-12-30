@@ -91,9 +91,11 @@ struct TripMakeView: View {
             LateSpinner().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
         case .pro:
             let mine = TripWords.country(TripRules.mine ?? ""), there = TripWords.country(maker.country ?? "")
-            ask(String(localized: "Your free trip is \(mine)."), String(localized: "Change it as often as you like. \(there) comes with Chili Pro.")) {
+            let again = TripRules.mine == maker.country
+            ask(again ? String(localized: "Third time's the charm.") : String(localized: "Your free trip is \(mine)."),
+                again ? String(localized: "Your plan stays as it is. With Chili Pro, change it as often as you like.") : String(localized: "It stays yours. \(there) comes with Chili Pro.")) {
                 VStack(spacing: 8) {
-                    EmberButton(title: String(localized: "See Chili Pro")) { offering = true }
+                    EmberButton(title: again ? String(localized: "Change it with Pro") : String(localized: "See Chili Pro")) { offering = true }
                     TextLink(title: String(localized: "Not now"), chevron: false) { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
@@ -251,6 +253,7 @@ private struct TripCalendarSheet: View {
                     TextLink(title: dated ? String(localized: "Not now") : String(localized: "I'll pick the dates"), chevron: false) { Task { await done(false) } }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
             // As tall as its words, which run longer in some languages.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = max(300, $0) }
@@ -372,7 +375,8 @@ struct TripBuildView: View {
         let meals = t.days.flatMap(\.meals).filter { spots[$0.id].map { $0.minY < size.height } ?? false }
         return ForEach(Array(meals.enumerated()), id: \.element.id) { i, m in
             if let s = m.spot, let to = spots[m.id], let c = t.cities.first(where: { $0 == m.city }) {
-                let from = scene.point(c, head)
+                // Off the city's map, or off the city's dot in its country.
+                let from = scene.mapped != nil ? CGPoint(x: head.width / 2, y: head.height / 2) : scene.point(c, head)
                 TripFace(spot: s, size: 52)
                     .scaleEffect(flying ? 1 : 0.4)
                     .position(x: flying ? to.midX : from.x, y: flying ? to.midY : from.y)
@@ -410,7 +414,7 @@ struct TripDaysView: View {
     private var off: Bool { now.cancelled != nil }
     /// The first day is everyone's, and so are the days that have been and today. What's still to come is Pro's.
     /// A day with nothing on it is open too: "planned too" is only said of days that are.
-    private func isOpen(_ d: TripDayPlan) -> Bool { pro.active || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
+    private func isOpen(_ d: TripDayPlan) -> Bool { pro.works || trip.whole == true || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
     private var shut: Int { trip.days.filter { !isOpen($0) }.count }
     init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 
@@ -429,6 +433,7 @@ struct TripDaysView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
+                if !off { TripTabRow(trip: now).padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
                 let first = trip.days.first { !isOpen($0) }
                 ForEach(trip.days) { d in
@@ -553,10 +558,5 @@ struct TripDaysView: View {
         let e = Experience(rawValue: s.kind) ?? .restaurant
         return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
     }
-}
-
-extension TripSceneModel {
-    /// A trip opened again: the map as it was left, already flat.
-    func show(_ t: BuiltTrip) { begin(country: t.country, cities: t.cities); stand(t); settleFlat() }
 }
 #endif

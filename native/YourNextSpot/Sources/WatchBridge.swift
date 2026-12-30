@@ -75,9 +75,22 @@ final class WatchBridge: NSObject {
 
     /// The meals waiting on a verdict, newest first, as Waiting on you lists them.
     private func meals() -> [Meal] {
-        WaitingInbox.items().compactMap { i in
+        let waiting = WaitingInbox.items().compactMap { i -> Meal? in
             guard case .rate(let place, let date, let bookings, _) = i.kind else { return nil }
             return Meal(item: i.id, place: place, date: date, bookings: bookings)
+        }
+        return here().filter { h in !waiting.contains { $0.item == h.item } } + waiting
+    }
+
+    /// The place you're in now, before its question is due: at the table is when your wrist is nearest. It goes by the same
+    /// id as in Waiting on you, so a verdict that arrives after the question came up still finds it.
+    private func here() -> [Meal] {
+        let store = Store.shared, cal = Calendar.current
+        return DwellLog.shared.stays.filter { $0.at > .now }.compactMap { s in
+            guard !store.visits.contains(where: { $0.place.id == s.place.id && abs($0.visitDate.timeIntervalSince(s.at)) < 36 * 3600 }) else { return nil }
+            // `at` is when the question is due; you got there up to 45 minutes before.
+            let day = Int(cal.startOfDay(for: s.at).timeIntervalSince1970)
+            return Meal(item: "rate|\(s.place.id)|\(day)", place: s.place, date: s.at.addingTimeInterval(-45 * 60), bookings: [])
         }
     }
 

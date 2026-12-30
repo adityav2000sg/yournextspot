@@ -93,7 +93,7 @@ struct ChiliProView: View {
     var body: some View {
         Group {
             switch step {
-            case .offer: offer
+            case .offer: if pro.notSold, pro.plans.isEmpty { elsewhere } else { offer }
             case .moment:
                 GoingProView(kind: .bought, button: after) { _ in
                     if carriesOn || fromPicker { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
@@ -144,8 +144,27 @@ struct ChiliProView: View {
         case .picks: String(localized: "Get my pick")
         case .guide: String(localized: "Back to the guide")
         case .ask: String(localized: "Show me the answer")
+        case .receipt: String(localized: "Read my receipt")
+        case .list: String(localized: "Name my list")
+        case .hottakes: String(localized: "Show me")
         default: String(localized: "Carry on")
         }
+    }
+
+    /// Nothing to buy in their country, so nothing is held back either. Whoever bought it elsewhere can still bring it over.
+    private var elsewhere: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("It's all yours for now.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.elsewhere")
+                Text("Chili Pro isn't on sale in your country yet. Until it is, trips, Ask Chili, picks and your guide have no limits here.")
+                    .font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Button("Restore") { Task { busy = true; restored = true; problem = await pro.restore(); restored = pro.active; busy = false } }
+                    .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2).frame(minHeight: 44).disabled(busy)
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.margin).padding(.top, 64).padding(.bottom, 24).readableColumn()   // design-ok: under the close button
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var offer: some View {
@@ -155,10 +174,12 @@ struct ChiliProView: View {
                     // design-ok: beside the close button on a small iPhone, under it on the rest
                     .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : 64)
                 VStack(alignment: .leading, spacing: short ? 8 : 12) {
+                    if let lead { perk(lead) }
                     perk(String(localized: "Trips that plan themselves"))
                     perk(String(localized: "Ask Chili anything, any time"))
-                    perk(String(localized: "As many picks as you like"))
+                    if lead == nil || !short { perk(String(localized: "As many picks as you like")) }
                     perk(String(localized: "Your own guide, metal cards, new icons"))
+                    if lead == nil, !short { perk(String(localized: "No limit on receipts, lists or filters")) }
                 }
                 .padding(.top, short ? 12 : 20)
                 if short || size.isAccessibilitySize { nearly.padding(.top, 12) }
@@ -175,6 +196,19 @@ struct ChiliProView: View {
             if !size.isAccessibilitySize {
                 VStack(spacing: short ? 12 : 20) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
+        }
+    }
+
+    /// What brought them here comes first, when it isn't one of the big four.
+    private var lead: String? {
+        switch from {
+        case .receipt: String(localized: "Every receipt read for you")
+        case .list: String(localized: "As many lists as you like")
+        case .filter: String(localized: "Filters that work together")
+        case .past: String(localized: "Your past, further back than a year")
+        case .tab: String(localized: "A tab with every friend, and whole trips settled")
+        case .hottakes: String(localized: "Hot Takes any time of the year")
+        default: nil
         }
     }
 
@@ -394,7 +428,7 @@ struct FinishPicker: View {
     private var worn: String { CardWear.worn(choice, own: own ?? "newcomer") }
     private var keys: [String] {
         let mine = own.map { [$0] } ?? []
-        return (CardWear.hasFirst ? [CardWear.first] : []) + mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own }
+        return (CardWear.hasFirst ? [CardWear.first] : []) + mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own && !(pro.notSold && locked($0)) }
     }
     /// As it would be if you wore it: the ones that come with Pro are metal.
     private func solid(_ k: String) -> Bool { pro.active || locked(k) }

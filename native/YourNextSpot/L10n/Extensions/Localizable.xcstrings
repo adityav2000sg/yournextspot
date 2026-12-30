@@ -1963,6 +1963,64 @@
           }
         }
       }
+    },
+    "Open Chili to keep it, log it or send it to a friend.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Chili para guardarlo, registrarlo o enviárselo a un amigo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o Chili para guardar, registrar ou mandar para um amigo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o Chili para guardar, registar ou enviar a um amigo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz Chili, żeby to zapisać, dodać wizytę albo wysłać znajomej osobie."
+          }
+        }
+      }
+    },
+    "Open Chili to send it to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Chili para enviárselo a %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o Chili para enviar para %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o Chili para enviar a %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz Chili, aby wysłać do: %@."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

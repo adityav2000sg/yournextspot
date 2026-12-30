@@ -9,7 +9,7 @@ import Foundation
 
 /// What the server understood (server/src/lib/askChili.ts, `filtersSchema`). Sent back as `previous` for a follow-up.
 struct AskFilters: Codable, Equatable {
-    enum Intent: String, Codable { case memory, places, count, order, opinion, friends, trip, safety, vague, offtopic }
+    enum Intent: String, Codable { case memory, places, count, order, opinion, friends, trip, safety, vague, offtopic, book }
     enum Measure: String, Codable { case none, visits, places, cities, countries, money }
     var intent = Intent.memory
     var kind = "any"
@@ -22,6 +22,8 @@ struct AskFilters: Codable, Equatable {
     var party = 0
     var price = "any", verdict = "any", isNew = false
     var measure = Measure.none
+    /// The hour, "19:00", and what kind of booking: "new", "change", "cancel" or "show". Nil from a server that doesn't say.
+    var time: String?, booking: String?
 }
 
 /// A visit as Ask sees it: words only.

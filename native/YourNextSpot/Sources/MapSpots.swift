@@ -133,7 +133,9 @@ final class StreetPins: ObservableObject {
         var centre: CLLocationCoordinate2D { .init(latitude: (Double(y) + 0.5) * high, longitude: (Double(x) + 0.5) * wide) }
         /// To its corners, and a little over.
         var radius: Double { 360 / Double(1 << size) }
-        var quarters: [Piece] { [0, 1].flatMap { a in [0, 1].map { b in Piece(size: size + 1, y: y * 2 + a, x: x * 2 + b) } } }
+        /// What to ask next: a big square goes straight to its sixteenths, about 110 m across.
+        var smaller: [Piece] { size == 0 ? quarters.flatMap(\.quarters) : quarters }
+        private var quarters: [Piece] { [0, 1].flatMap { a in [0, 1].map { b in Piece(size: size + 1, y: y * 2 + a, x: x * 2 + b) } } }
         static func holding(_ p: Place) -> Piece { Piece(size: 0, y: Int((p.lat / 0.004).rounded(.down)), x: Int((p.lng / 0.005).rounded(.down))) }
         func touches(_ r: MKCoordinateRegion) -> Bool {
             abs(centre.latitude - r.center.latitude) < (high + r.span.latitudeDelta) / 2 && abs(centre.longitude - r.center.longitude) < (wide + r.span.longitudeDelta) / 2
@@ -222,13 +224,16 @@ final class StreetPins: ObservableObject {
         for c in pins.map(at).map(screen) { boxes.add(CGRect(x: c.x - 17, y: c.y - 17, width: 34, height: 34)) }
         for g in groups { let c = screen(g.drawn); boxes.add(CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)) }
         var labels: [StreetName?] = Array(repeating: nil, count: groups.count)
-        // The biggest numbers first, then in the order they came.
-        for i in groups.indices.sorted(by: { (groups[$0].places.count, $1) > (groups[$1].places.count, $0) }) {
-            let g = groups[i]
-            let c = screen(g.drawn), size = StreetName.size(g.places[0].name, g.places.count - 1)
-            for side in [StreetName.Side.below, .right, .left, .above] {
-                let box = StreetName.box(side, size, c)
-                if boxes.free(box) { boxes.add(box); labels[i] = StreetName(text: g.places[0].name, more: g.places.count - 1, side: side, size: size); break }
+        // The malls first, then in the order they came. A narrower one, a little shortened, where there's no more room.
+        func rank(_ i: Int) -> Int { groups[i].places.count >= 10 ? -groups[i].places.count : i }
+        for i in groups.indices.sorted(by: { rank($0) < rank($1) }) {
+            let g = groups[i], c = screen(g.drawn), more = g.places.count - 1
+            sizes: for width in [88.0, 58] {
+                let size = StreetName.size(g.places[0].name, more, width)
+                for side in [StreetName.Side.below, .right, .left, .above] {
+                    let box = StreetName.box(side, size, c)
+                    if boxes.free(box) { boxes.add(box); labels[i] = StreetName(text: g.places[0].name, more: more, side: side, size: size, width: width); break sizes }
+                }
             }
         }
         let out = zip(groups, labels).map { g, label in
@@ -345,7 +350,10 @@ final class StreetPins: ObservableObject {
                 for q in next {
                     g.addTask { @MainActor in
                         if let found = await PlaceSearch.listed(q.centre, radius: q.radius, last: q.size == Piece.smallest) {
-                            Self.pieces[q] = (await Self.sorted(found.items), found.full)
+                            // Apple can stop short well before it's full: 34 places for a square, 50 for one quarter of it. So up close
+                            // the big squares are always cut up, and the small ones as soon as they look busy.
+                            let busy = q.size == 0 || (q.size < 3 && found.items.count >= 18)
+                            Self.pieces[q] = (await Self.sorted(found.items), found.full || busy)
                         }
                     }
                 }
@@ -403,7 +411,7 @@ final class StreetPins: ObservableObject {
             out += now.sorted { off($0) < off($1) }
             guard deep else { break }
             // Down to about 14 m across: a mall has that many.
-            now = now.filter { $0.size < Piece.smallest && Self.pieces[$0]?.full == true }.flatMap(\.quarters).filter { $0.touches(r) }
+            now = now.filter { $0.size < Piece.smallest && Self.pieces[$0]?.full == true }.flatMap(\.smaller).filter { $0.touches(r) }
         }
         return out
     }
@@ -425,9 +433,8 @@ private struct Boxes {
 @MainActor
 struct StreetName {
     enum Side { case below, right, left, above }
-    let text: String, more: Int, side: Side, size: CGSize
+    let text: String, more: Int, side: Side, size: CGSize, width: CGFloat
     static let pin: CGFloat = 32
-    private static let widest: CGFloat = 88
 
     static func box(_ side: Side, _ s: CGSize, _ c: CGPoint) -> CGRect {
         switch side {
@@ -441,8 +448,8 @@ struct StreetName {
     private static var font: UIFont { UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 15) }
     private static var sizes: [String: (words: String, size: CGSize)] = [:]
     /// Two lines at most, the count always in full.
-    private static func fitted(_ name: String, _ more: Int) -> (words: String, size: CGSize) {
-        let font = Self.font, key = "\(name)|\(more)|\(font.pointSize)"
+    private static func fitted(_ name: String, _ more: Int, _ widest: CGFloat) -> (words: String, size: CGSize) {
+        let font = Self.font, key = "\(name)|\(more)|\(widest)|\(font.pointSize)"
         if let k = sizes[key] { return k }
         let end = more > 0 ? " +\(more)" : ""
         func measure(_ s: String) -> CGSize {
@@ -457,12 +464,12 @@ struct StreetName {
         sizes[key] = made
         return made
     }
-    static func size(_ name: String, _ more: Int) -> CGSize { fitted(name, more).size }
+    static func size(_ name: String, _ more: Int, _ width: CGFloat) -> CGSize { fitted(name, more, width).size }
 
     private static let pictures: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 400; return c }()
     func picture(dark: Bool) -> UIImage {
-        let words = Self.fitted(text, more).words, font = Self.font
-        let key = "\(words)|\(side)|\(dark)|\(font.pointSize)" as NSString
+        let words = Self.fitted(text, more, width).words, font = Self.font
+        let key = "\(words)|\(width)|\(side)|\(dark)|\(font.pointSize)" as NSString
         if let k = Self.pictures.object(forKey: key) { return k }
         let ink = UIColor(Theme.inkOnLight), cream = UIColor(Ember.paper)
         let line = NSMutableParagraphStyle()

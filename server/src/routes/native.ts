@@ -45,6 +45,7 @@ import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
 import { pickEdit } from "../lib/visitEdit.js";
+import { placeNameOf } from "../lib/chats.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -1016,6 +1017,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     res.set("Content-Disposition", `attachment; filename="chili-spots-${stamp}.csv"`);
     return res.type("text/csv; charset=utf-8").send(visitsCsv(visits));
   }
+  const said = await prisma.chatMessage.findMany({ where: { userId: me(req).userId }, orderBy: { createdAt: "asc" }, include: { card: { select: { place: true, link: true } } } });
   res.set("Content-Disposition", `attachment; filename="chili-${stamp}.json"`);
   res.json({
     app: "Chili",
@@ -1023,6 +1025,8 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     profile: { name: user.displayName, email: user.email, friendCode: user.friendCode, homeCity: user.homeCity, joined: user.createdAt },
     visits: visits.map(exportVisit),
     lists: lists.map((l) => ({ name: l.name, places: l.items.map((i) => i.place) })),
+    // Your side of your chats. What friends wrote is theirs.
+    messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null })),
   });
 });
 
@@ -1465,15 +1469,27 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     visitId: z.string().max(100).optional(),
     userId: z.string().max(100).optional(),
     commentId: z.string().max(100).optional(),
+    messageId: z.string().max(100).optional(),
     reason: z.enum(["inappropriate", "spam", "harassment", "misleading", "other"]),
     details: z.string().trim().max(500).optional(),
-  }).refine((b) => b.visitId || b.userId || b.commentId).safeParse(req.body);
+  }).refine((b) => b.visitId || b.userId || b.commentId || b.messageId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
   const reporterId = me(req).userId;
   if (!reportTries.take(reporterId)) return res.status(429).json(TOO_MANY);
   let reportedUserId = body.data.userId;
   let commentText: string | null = null;
-  if (body.data.commentId) {
+  if (body.data.messageId) {
+    // Only someone in the chat can report what was said in it. Still possible after a block, which hides the chat.
+    const m = await prisma.chatMessage.findFirst({
+      where: { id: body.data.messageId, room: { seats: { some: { userId: reporterId } } } },
+      select: { userId: true, text: true, card: { select: { place: true, link: true } } },
+    });
+    if (!m) return res.status(404).json({ error: "That message isn't there any more." });
+    reportedUserId = m.userId;
+    commentText = m.text ?? [placeNameOf(m.card?.place), m.card?.link].filter(Boolean).join(" ");
+    body.data.visitId = undefined;
+    body.data.commentId = undefined;
+  } else if (body.data.commentId) {
     const c = await prisma.visitComment.findUnique({ where: { id: body.data.commentId }, select: { userId: true, visitId: true, text: true } });
     if (!c) return res.status(404).json({ error: "That comment is no longer there." });
     reportedUserId = c.userId;
@@ -1491,12 +1507,12 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   const report = await prisma.contentReport.create({
     data: {
       reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null,
-      commentId: body.data.commentId ?? null, commentText,
+      commentId: body.data.commentId ?? null, commentText, messageId: body.data.messageId ?? null,
     },
   });
   res.status(201).json({ received: true });
   // App Review expects reports to be acted on within a day, so someone has to hear about them.
-  const details = report.commentText ? `Comment: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
+  const details = report.commentText ? `${report.messageId ? "Message" : "Comment"}: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
   sendReportAlert({ id: report.id, reason: report.reason, details, visitId: report.visitId, reportedUserId: report.reportedUserId })
     .catch((e) => console.error("report alert", e));
 });

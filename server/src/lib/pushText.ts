@@ -204,6 +204,28 @@ export const pushText = {
       : { en: `${who} on ${place}`, es: `${who} sobre ${place}`, "pt-BR": `${who} sobre ${place}`, "pt-PT": `${who} sobre ${place}`, pl: `${who} o ${place}` }[l],
     body: quote,
   }),
+  // Chats about places. A message is its own words, under the sender's name.
+  chatPlace: (who: string, place: string, l: Lang) => pick({
+    en: { title: `${who} sent you ${place}`, body: "Want to go?" },
+    es: { title: `${who} te ha enviado ${place}`, body: "¿Te apuntas?" },
+    "pt-BR": { title: `${who} mandou ${place} para você`, body: "Vamos?" },
+    "pt-PT": { title: `${who} enviou-te ${place}`, body: "Vamos?" },
+    pl: { title: `${who} przesyła ci: ${place}`, body: "Idziemy?" },
+  }, l),
+  chatBoth: (who: string, place: string, l: Lang) => pick({
+    en: { title: `${who} wants to go too`, body: `${place}. Now pick a day.` },
+    es: { title: `${who} también quiere ir`, body: `${place}. Ahora elegid un día.` },
+    "pt-BR": { title: `${who} também quer ir`, body: `${place}. Agora escolham um dia.` },
+    "pt-PT": { title: `${who} também quer ir`, body: `${place}. Agora escolham um dia.` },
+    pl: { title: `${who} też chce iść`, body: `${place}. Teraz wybierzcie dzień.` },
+  }, l),
+  chatDay: (who: string, place: string, when: string, l: Lang) => pick({
+    en: { title: `${place}, ${when}`, body: `${who} picked the day. Change it if it doesn't suit you.` },
+    es: { title: `${place}, ${when}`, body: `${who} ha elegido el día. Cámbialo si no te va bien.` },
+    "pt-BR": { title: `${place}, ${when}`, body: `${who} escolheu o dia. Mude se não der para você.` },
+    "pt-PT": { title: `${place}, ${when}`, body: `${who} escolheu o dia. Muda-o se não te der jeito.` },
+    pl: { title: `${place}, ${when}`, body: `${who} proponuje ten dzień. Zmień go, jeśli ci nie pasuje.` },
+  }, l),
   crew: (who: string, crew: string, l: Lang) => pick({
     en: { title: `${who} put you in "${crew}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },
     es: { title: `${who} te ha metido en "${crew}"`, body: "La lista de tu grupo, el mapa y a quién le toca elegir, todo junto." },

@@ -367,7 +367,10 @@ enum FriendWatch {
             return
         }
         guard Notify.mayPost(.friends) else { return }
-        if let v = store.friendVisits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
+        // Friends' visits come from the server, minutes after they happen and with the photo (lib/friendNews.ts). Said here
+        // only when it can't push.
+        let visits = Push.live ? [] : store.friendVisits
+        if let v = visits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
             c.title = String(localized: "\(first(v.friend.name)) went to \(v.place.name)")
             c.body = String(localized: "And called it \(v.rating.word). It's on your hit list. Your move.")
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
@@ -376,7 +379,7 @@ enum FriendWatch {
                 ?? String(localized: "You and a friend both want to try \(m.place.name)")
             c.body = String(localized: "That's not a coincidence, that's a reservation.")
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(m.place.place))?.base64EncodedString() ?? ""]
-        } else if let v = store.friendVisits.first(where: { v in
+        } else if let v = visits.first(where: { v in
             !s.feed.contains(v.id) && v.rating.rawValue >= Rating.goBack.rawValue && store.visits(at: v.place).isEmpty
                 && Social.home(store).map { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < 50_000 } ?? true
         }) {

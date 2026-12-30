@@ -10,6 +10,10 @@ enum OutNow {
     private static let near: CLLocationDistance = 120
     private static let lasts: TimeInterval = 4 * 3600
 
+    /// Off, Boss's choice of 30 Dec 2026: iOS can't start one as you walk in, so it only ever came to people already in Chili.
+    /// Only a booked table gets one, from 1.3.7. Any still up from an older build goes by the same rules.
+    private static let startsAtPlaces = false
+
     /// At launch: verdicts from the Lock Screen log through the same one-tap path as Home's "Waiting on you".
     static func install() {
         OutNowBridge.onRate = { id, v in
@@ -31,6 +35,7 @@ enum OutNow {
         // Stands in for being there. Everything else goes as it does for real.
         if AppConfig.demo, Launch.has("-outNow") { if !logged(p, since: .now) { start(p) }; return }
         #endif
+        guard startsAtPlaces else { return }
         guard !AppConfig.demo, let here = Here.shared.last else { return }
         let d = CLLocation(latitude: here.latitude, longitude: here.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng))
         guard d <= near else { return }

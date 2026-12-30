@@ -86,7 +86,7 @@ final class AlertPhotoUITests: XCTestCase {
         shot(title)
         XCTAssertTrue(words.contains("They loved it."), "The words changed")
         XCTAssertTrue(words.contains("link gone"), "The photo's link stayed with the alert")
-        let found = try XCTUnwrap(words.firstMatch(of: /([0-9.]+)s, ([0-9]) photo/), words)
+        let found = try XCTUnwrap(words.firstMatch(of: #/([0-9.]+)s, ([0-9]) photo/#), words)
         return (try XCTUnwrap(Double(String(found.1))), found.2 == "1")
     }
 

@@ -372,6 +372,7 @@ struct WrappedView: View {
                     let art = max(200, min(g.size.height * 0.64, g.size.height - 480))
                     ZStack(alignment: .top) {
                         PlaceThumb(place: n1.place, size: CGSize(width: 900, height: 1000), corner: 0, hero: true)
+                            .environment(\.noStreet, true)   // it's shaded to its foot, and sent to friends
                             .frame(width: g.size.width, height: art).clipped()
                             .overlay(LinearGradient(stops: [.init(color: HT.char.opacity(0.6), location: 0), .init(color: HT.char.opacity(0), location: 0.24),
                                                             .init(color: HT.char.opacity(0), location: 0.36), .init(color: HT.char.opacity(0.18), location: 0.55),

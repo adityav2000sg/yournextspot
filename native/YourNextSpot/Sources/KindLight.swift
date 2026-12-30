@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - A spot with no photo
 //
-// It wears its kind's colour, lit from the top right, all inside one hue, with its name very large at the foot.
+// It shows the street it's on (StreetMap). Where that can't be (no coordinates, too low for a map with words over it, or a
+// picture that's saved and sent), it wears its kind's colour, lit from the top right, all inside one hue.
 // The light always ends before the words begin: `KindLight` pulls it in until the name and the line under it read 4.5:1
 // or better, whatever the size of the picture. Thumbnails too small for a name get the flat colour and the kind's mark.
 
@@ -131,7 +132,7 @@ struct PosterText: View {
     }
 }
 
-/// A spot with no photo, at any size: its light, its name at the foot, what and where it is, and Add photo at the right.
+/// A spot with no photo, at any size: its street, its name at the foot, what and where it is, and Add photo at the right.
 struct KindLightArt: View {
     let place: Place
     /// The line under the name: "Italian restaurant in Keong Saik". Nil leaves it out.
@@ -153,6 +154,8 @@ struct KindLightArt: View {
     var onAddPhoto: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.noStreet) private var noStreet
+    @Environment(\.stretchingHero) private var stretch
 
     @ViewBuilder private var creditLine: some View {
         if let credit {
@@ -169,37 +172,51 @@ struct KindLightArt: View {
             let many = (album?.pages.count ?? 0) > 1, pictured = photo != nil || album != nil
             let foot: CGFloat = (small ? 12 : many ? 32 : 20) + bottomInset
             if thumb {
-                if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { KindFlat(kind: place.experience) }
+                if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { PinTile(kind: place.experience) }
             } else {
+                let street = !pictured && !noStreet && place.hasStreet && g.size.height >= 160
                 let width = g.size.width - side * 2
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
                 let below: CGFloat = (detail != nil || onAddPhoto != nil || (credit != nil && !many)) && !small
                     ? (type.isAccessibilitySize ? max(48, min(160, g.size.height * 0.3)) : 48) : 0   // the line wraps in the largest text
-                let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
-                let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || pictured ? .large : .poster)
+                // The map keeps at least this much, and its pin its place under the buttons.
+                let room = g.size.height - (street ? topInset + (topInset > 0 ? 40 : 84) : topInset) - foot - below - (small ? 12 : 16)
+                let asked: TypoStep = step ?? (small ? .group : g.size.width < 320 || pictured || street ? .large : .poster)
+                let top: TypoStep = street && asked.size > TypoStep.large.size ? .large : asked   // no bigger than over a photo: it stays put when one comes
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
-                NameOnLight(kind: place.experience, photo: photo, album: album, whole: credit != nil, side: side, foot: foot) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper).allowsHitTesting(!many)   // a swipe that starts on the name
-                        if below > 0 {
-                            HStack(alignment: .lastTextBaseline, spacing: 16) {
-                                if let detail {
-                                    Text(detail).font(.system(.body)).foregroundStyle(pictured ? Ember.paper.opacity(0.9) : place.experience.lightText)
-                                        .fixedSize(horizontal: false, vertical: true).allowsHitTesting(!many)
+                let ink = street ? Ember.ink : Ember.paper
+                let words = VStack(alignment: .leading, spacing: 12) {
+                    BigName(name: place.name, fit: fit).foregroundStyle(ink).allowsHitTesting(!many)   // a swipe that starts on the name
+                    if below > 0 {
+                        HStack(alignment: .lastTextBaseline, spacing: 16) {
+                            if let detail {
+                                Text(detail).font(.system(.body)).foregroundStyle(street ? Ember.ink2 : pictured ? Ember.paper.opacity(0.9) : place.experience.lightText)
+                                    .fixedSize(horizontal: false, vertical: true).allowsHitTesting(!many)
+                            }
+                            Spacer(minLength: clearing)
+                            if !many { creditLine }
+                            if let onAddPhoto {
+                                Button(action: onAddPhoto) {
+                                    Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
+                                        .foregroundStyle(ink).lineLimit(1).fixedSize().frame(minHeight: 44)
+                                        .contentShape(Rectangle())
                                 }
-                                Spacer(minLength: clearing)
-                                if !many { creditLine }
-                                if let onAddPhoto {
-                                    Button(action: onAddPhoto) {
-                                        Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
-                                            .foregroundStyle(Ember.paper).lineLimit(1).fixedSize().frame(minHeight: 44)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.pressable)
-                                    .padding(.vertical, -12)
-                                }
+                                .buttonStyle(.pressable)
+                                .padding(.vertical, -12)
                             }
                         }
+                    }
+                }
+                Group {
+                    if street {
+                        VStack(alignment: .leading, spacing: 0) {
+                            StreetMap(place: place, topInset: topInset, stretching: stretch != nil)
+                            words.padding(.horizontal, side).padding(.top, small ? 12 : 16).padding(.bottom, foot)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .background { if topInset == 0 { Theme.card } }
+                    } else {
+                        NameOnLight(kind: place.experience, photo: photo, album: album, whole: credit != nil, side: side, foot: foot) { words }
                     }
                 }
                 // Whose photo it is comes and goes as you swipe. Beside the dots it has a line of its own, so the name never moves.
@@ -280,7 +297,7 @@ private struct WordsAt: PreferenceKey {
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
-/// A thumbnail with no photo: the kind's flat colour and its mark.
+/// The kind's flat colour and its mark, where there's no place yet.
 struct KindFlat: View {
     let kind: Experience
     var body: some View {

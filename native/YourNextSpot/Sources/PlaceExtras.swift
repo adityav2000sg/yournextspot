@@ -682,8 +682,8 @@ private final class Net: @unchecked Sendable {
     init() { monitor.start(queue: .global(qos: .utility)) }
 }
 
-/// A place's picture: its photo, or its kind's colour. Small ones carry the kind's mark; big ones (`hero`) are the light on
-/// its own, for a card that writes the name itself. A picture that carries the name too is a SpotHero.
+/// A place's picture: its photo, or where it is. Small ones carry its pin; big ones (`hero`) the street it's on, or its kind's
+/// light when the words leave too little room for a map, for a card that writes the name itself. A picture that carries the name too is a SpotHero.
 struct PlaceThumb: View {
     let place: Place
     var item: MKMapItem? = nil
@@ -697,6 +697,8 @@ struct PlaceThumb: View {
     @State private var image: UIImage?
     /// We've looked on the phone. Until then the square is a breath of ink, so no colour flashes before a photo we already have.
     @State private var looked = false
+    @Environment(\.noStreet) private var noStreet
+    @Environment(\.colorScheme) private var scheme
 
     init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, badge: Bool = false) {
         self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.badge = badge
@@ -712,10 +714,19 @@ struct PlaceThumb: View {
                     .transition(.opacity)
             } else if hero {
                 GeometryReader { g in
+                    if !noStreet, place.hasStreet, g.size.height * (words ?? 1) >= 104 {
+                        // Words in cream sit under it, so it's the street at night, whatever the mode.
+                        VStack(spacing: 0) {
+                            StreetMap(place: place).frame(height: (g.size.height * (words ?? 1)).rounded())
+                            if words != nil { Ember.char }
+                        }
+                        .environment(\.colorScheme, words == nil ? scheme : .dark)
+                    } else {
                     KindLight(kind: place.experience, words: words.map { CGRect(x: 0, y: g.size.height * $0, width: g.size.width * 0.9, height: g.size.height * (1 - $0)) })
+                    }
                 }
             } else if looked {
-                KindFlat(kind: place.experience)
+                PinTile(kind: place.experience)
             } else {
                 Ember.wash
             }
@@ -758,7 +769,7 @@ struct PhotoShade: View {
     }
 }
 
-/// A spot's big picture with its name at the foot: the name shows at once on the kind's light, and if there's a real photo
+/// A spot's big picture with its name at the foot: the name shows at once under the street it's on, and if there's a real photo
 /// it fades in with the name over it. The name is here, so it isn't written again under the picture.
 struct SpotHero: View {
     let place: Place

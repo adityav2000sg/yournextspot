@@ -88,6 +88,37 @@ final class MenuUITests: XCTestCase {
         }
     }
 
+    /// No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
+    /// is where it is once a photo comes.
+    func testTheStreetWithoutAPhoto() {
+        defer { XCUIDevice.shared.appearance = .unspecified }
+        var foot: CGFloat = 0
+        for (n, look, args) in [("light", XCUIDevice.Appearance.light, ["-streetSeen"]), ("dark", .dark, ["-streetSeen"]), ("nosignal", .dark, ["-streetSeen", "-noStreet"])] {
+            XCUIDevice.shared.appearance = look
+            launch(args)
+            let street = app.staticTexts["street"].firstMatch
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); XCTAssertTrue(street.waitForExistence(timeout: 10), "No street at the top")
+            if n == "nosignal" { sleep(3); XCTAssertEqual(street.label, "Street waiting") } else {
+                let done = expectation(for: NSPredicate(format: "label BEGINSWITH 'Street drawn'"), evaluatedWith: street)
+                XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 60), .completed, "Apple's map never came")
+                print("STREET", n, street.label)
+                let v = street.label.split(separator: " ").compactMap { Double($0) }
+                XCTAssertEqual(v.count, 4)
+                XCTAssertEqual(v[0], v[2] / 2, accuracy: v[2] * 0.2, "The pin is off to a side"); XCTAssertGreaterThan(v[1], 100); XCTAssertLessThan(v[1], v[3] - 10)
+            }
+            sleep(1); shot("street-\(n)"); fits()
+            let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+            if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1) }
+            print("NAME", n, name.frame, "of", app.frame)
+            for _ in 0..<3 { down() }
+            shot("street-\(n)-below")
+        }
+        launch(["-heroPhotos", "1"])
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(1); shot("street-photo")
+        let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        XCTAssertEqual(name.frame.maxY, foot, accuracy: 1, "The name moves when a photo comes")
+    }
+
     func testOneAndManyPhotos() {
         launch(["-heroPhotos", "1"])
         XCTAssertTrue(app.staticTexts["Bar Cicheti"].firstMatch.waitForExistence(timeout: 15)); sleep(1); shot("one")

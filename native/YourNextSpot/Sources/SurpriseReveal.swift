@@ -786,7 +786,7 @@ private struct ResultCard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: onOpen) {
-                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine, credited: true)
+                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine, credited: true).sameInBothModes()
                         // A small iPhone: the reason and what follows it stay above the buttons.
                         .frame(height: photo)
                         .frame(maxWidth: .infinity)

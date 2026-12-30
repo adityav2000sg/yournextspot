@@ -131,7 +131,7 @@ final class WelcomeUITests: XCTestCase {
         let name = "Pia " + letters()
         app.launchArguments = ["-freshStart", "-localSignIn", name] + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["Start my list"].waitForExistence(timeout: 15)); sleep(3)
+        XCTAssertTrue(app.buttons["Log my first place"].waitForExistence(timeout: 15)); sleep(3)
         shot("10 a link on the clipboard")
         let paste = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paste' OR label == 'Use my invite'")).firstMatch
         guard paste.exists else { throw XCTSkip("The clipboard didn't carry over to the app") }
@@ -192,7 +192,7 @@ final class WelcomeUITests: XCTestCase {
     func testLaterThenFriends() {
         app.launchArguments = ["-freshStart", "-localSignIn", "Ria " + letters()] + arguments
         app.launch()
-        begin("Start my list"); ready(app.buttons["later"], 15)
+        begin("Log my first place"); ready(app.buttons["later"], 15)
         home(); sleep(4); shot("19 home, not signed in")
         app.tabBars.buttons["Friends"].tap(); sleep(1); shot("20 friends, not signed in")
         ready(app.buttons["Sign in"]); sleep(1); shot("21 where sign in leads")
@@ -283,11 +283,11 @@ final class WelcomeUITests: XCTestCase {
     }
 
     /// A new install, no places named, signed in on the last screen.
-    private func toTheEnd(_ name: String, link: String? = nil, start: String = "Start my list") {
+    private func toTheEnd(_ name: String, link: String? = nil, start: String = "Log my first place") {
         app.launchArguments = ["-freshStart", "-localSignIn", name] + arguments
         app.launch()
         if let link {
-            XCTAssertTrue(app.buttons["Start my list"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["Log my first place"].waitForExistence(timeout: 15))
             app.open(URL(string: "yournextspot://" + link)!)
         }
         begin(start)
@@ -307,7 +307,7 @@ final class WelcomeUITests: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         sleep(3)
-        XCTAssertFalse(app.staticTexts["This is you on Chili."].exists); XCTAssertFalse(app.buttons["Start my list"].exists)
+        XCTAssertFalse(app.staticTexts["This is you on Chili."].exists); XCTAssertFalse(app.buttons["Log my first place"].exists)
     }
 
     private func keepAndGoOn() {

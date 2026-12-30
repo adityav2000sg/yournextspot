@@ -283,6 +283,8 @@ private struct HookStep: View {
     @State private var mayPaste = false
     /// A friend's guide was pasted: it opens as soon as they're in.
     @State private var guideKept = false
+    /// The eight cards that say how Chili works are up.
+    @State private var looking = Launch.has("-how")
     /// Pasted the link to a visit somebody shared with them.
     @State private var guest = UserDefaults.standard.string(forKey: "outing.waiting") != nil
 
@@ -317,8 +319,43 @@ private struct HookStep: View {
     }
     private var startTitle: String {
         if let c = crew?.crew { return String(localized: "Join \(c.name)") }
-        guard invite != nil else { return String(localized: "Start my list") }
+        guard invite != nil else { return String(localized: "Log my first place") }
         return inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")
+    }
+
+    /// What Chili is, for somebody who has never heard of it. The largest text gets the short one: the buttons have to fit too.
+    private var what: String {
+        size.isAccessibilitySize ? String(localized: "Every restaurant, café and bar you've been to, and what you thought of each.")
+            : String(localized: "Chili is your list of every restaurant, café and bar you've been to, and what you thought of each. Your friends' lists too, so you always know where to go next.")
+    }
+
+    /// Into setup. The button named who you were joining, so that's remembered.
+    private func begin() {
+        UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
+        start()
+    }
+
+    private func look(_ on: Bool) { withAnimation(.easeInOut(duration: 0.3)) { looking = on } }
+
+    /// Somebody a friend sent goes straight in on the main button. Anybody else is asked to look round first.
+    private var ways: some View {
+        VStack(spacing: 8) {
+            if invite == nil {
+                EmberButton(title: String(localized: "Take a look"), height: 56) { look(true) }.accessibilityIdentifier("hook.look")
+                second(startTitle, "hook.start") { begin() }
+            } else {
+                EmberButton(title: startTitle, height: 56) { begin() }.accessibilityIdentifier("hook.start")
+                second(String(localized: "Take a look"), "hook.look") { look(true) }
+            }
+        }
+    }
+    private func second(_ title: String, _ id: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier(id)
     }
 
     var body: some View {
@@ -346,17 +383,13 @@ private struct HookStep: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("hook.line")
                     .accessibilityAddTraits(.isHeader)
-                    Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
+                    Text(what)
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .opacity(words ? 1 : 0)
                 .offset(y: words || reduce ? 0 : 14)
                 VStack(spacing: 8) {
-                    EmberButton(title: startTitle, height: 56) {
-                        UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
-                        start()
-                    }
-                    .accessibilityIdentifier("hook.start")
+                    ways
                     if guideKept {
                         Text("Your friend's guide opens as soon as you're in.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).frame(minHeight: 50)
                     } else if guest {
@@ -437,10 +470,17 @@ private struct HookStep: View {
                     .accessibilityHidden(true)
                     .transition(.identity)   // gone at once: fading out, it ate the first tap on the button under it
             }
+            if looking {
+                // An invite's way in is a promise ("Join Priya"), so it's only ever on its own button.
+                HowChiliWorks(last: startTitle, leave: invite == nil ? String(localized: "Start logging") : String(localized: "Done"),
+                              finish: begin, skip: { invite == nil ? begin() : look(false) }, close: { look(false) })
+                    .transition(.opacity).zIndex(1)
+                    .accessibilityAddTraits(.isModal)
+            }
         }
         // The film is night in both modes (and the status bar with it). The screen it ends on wears the look you chose.
         .environment(\.colorScheme, lights && day ? .light : .dark)
-        .preference(key: PosterUp.self, value: !(lights && day))
+        .preference(key: PosterUp.self, value: looking || !(lights && day))
         .task(id: invite) {
             crew = nil
             guard let invite else { return }

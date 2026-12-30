@@ -219,7 +219,7 @@ struct SparkCanvas: View {
 }
 
 /// The globe the first screen keeps: the world in dots, and every city's light, flown back out of the mark.
-private struct CityGlobe: View, Animatable {
+struct CityGlobe: View, Animatable {
     let t: Double
     /// Where the mark landed, and the corner it goes to: the lights leave from wherever it is.
     let landed: CGRect, corner: CGRect

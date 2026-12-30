@@ -149,6 +149,37 @@ enum PlacesHere {
     }
 }
 
+// MARK: - How was it?
+
+/// The slider, as everywhere else a visit is rated: tap where you mean, or slide and let go. Either one is the answer, there's
+/// nothing to press after it. With VoiceOver or the largest text it's a button for each verdict: a slider can't be let go of
+/// without a finger, and five rows can be read.
+private struct HowWasIt: View {
+    /// The answer, once it's given: nothing here can change it after that.
+    var picked: Rating?
+    var said: Rating? = nil
+    /// The question over the buttons. The slider asks it itself.
+    var title = true
+    var pick: (Rating) -> Void
+    /// Where the finger is now.
+    @State private var now: Rating?
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityVoiceOverEnabled) private var spoken
+    @Environment(\.accessibilitySwitchControlEnabled) private var switches
+
+    var body: some View {
+        if size.isAccessibilitySize || spoken || switches {
+            if title { Text("So, how was it?").typo(.section).foregroundStyle(Ember.ink).padding(.horizontal, 8).accessibilityAddTraits(.isHeader) }
+            VerdictButtons(picked: picked, said: said, pick: pick)
+        } else {
+            RatingSlider(rating: Binding(get: { now ?? said ?? picked }, set: { now = $0 }), onSettle: { if let now { pick(now) } }, corner: Corner.tile)
+                .allowsHitTesting(picked == nil)
+                // Undone: back to the question, with nothing said.
+                .onChange(of: picked) { _, p in if p == nil { withAnimation(Weight.fade) { now = nil } } }
+        }
+    }
+}
+
 // MARK: - The sheet
 
 struct QuickLogView: View {
@@ -286,7 +317,7 @@ struct QuickLogView: View {
                     .font(.system(.body)).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true)
-            VerdictButtons(picked: picked) { r in keepForLater(r) }
+            HowWasIt(picked: picked, title: false) { r in keepForLater(r) }
         }
         findAnother
         if let u = start.unnamed {
@@ -380,8 +411,7 @@ struct QuickLogView: View {
             VStack(alignment: .leading, spacing: 12) {
                 day(spot)
                 if let v = sameDay(spot), !separate, picked == nil, !logged { again(v) } else {
-                    Text("So, how was it?").typo(.section).foregroundStyle(Ember.ink).padding(.horizontal, 8).accessibilityAddTraits(.isHeader)
-                    VerdictButtons(picked: QuickLog.verdictSaves ? picked : nil, said: picked) { r in say(r) }
+                    HowWasIt(picked: QuickLog.verdictSaves ? picked : nil, said: picked) { r in say(r) }
                     if !QuickLog.verdictSaves, let picked {
                         PrimaryButton(title: String(localized: "Log it")) { log(picked) }.transition(.opacity)
                     }
@@ -541,7 +571,7 @@ struct QuickLogView: View {
     private func say(_ r: Rating) {
         guard !logged, picked == nil || !QuickLog.verdictSaves else { return }
         withAnimation(Weight.fade) { picked = r }
-        if QuickLog.verdictSaves { log(r, card: .milliseconds(240)) }
+        if QuickLog.verdictSaves { log(r, card: .milliseconds(520)) }
     }
 
     /// Saved at the tap, so closing this or leaving Chili right after still counts. Its card waits long enough to see which one you tapped.

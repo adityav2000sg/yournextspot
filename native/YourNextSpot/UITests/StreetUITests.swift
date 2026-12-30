@@ -27,9 +27,9 @@ final class StreetUITests: XCTestCase {
 
     /// Every name Apple's own map left out, reachable by zooming alone.
     func testCrowdedStreetsAreAllThere() {
-        for (city, at, names) in [("Shibuya", "35.6595,139.7005,0.6", ["Matsuya", "McDonald", "ICHIRAN", "Negishi", "TAMAGO"]),
-                                  ("Orchard", "1.3040,103.8320,0.6", ["Chewy Junior", "Canton Paradise", "Taste Paradise", "KOI"]),
-                                  ("Istiklal", "41.0345,28.9780,0.6", ["Noveli", "Ayla", "tçü"])] {
+        for (city, at, names) in [("Shibuya", "35.6595,139.7005,0.35", ["Matsuya", "McDonald", "ICHIRAN", "Negishi", "TAMAGO"]),
+                                  ("Orchard", "1.3040,103.8320,0.35", ["Chewy Junior", "Canton Paradise", "Taste Paradise", "KOI"]),
+                                  ("Istiklal", "41.0345,28.9780,0.35", ["Noveli", "Ayla", "tçü"])] {
             let app = open(at)
             sleep(6); let first = seen()
             pinsCame(); sleep(24); let last = seen()
@@ -48,7 +48,7 @@ final class StreetUITests: XCTestCase {
 
     private func pans(_ named: String, _ more: [String]) {
         for (what, extra) in [("without", ["-noStreet"]), ("with", [])] {
-            let app = open("35.6595,139.7005,0.6", extra + more)
+            let app = open("35.6595,139.7005,0.35", extra + more)
             if extra.isEmpty { pinsCame() }
             sleep(30)
             if extra.isEmpty { XCTAssertGreaterThan(seen().pins, 0, "No pins, so this checked nothing") }
@@ -225,7 +225,7 @@ final class StreetUITests: XCTestCase {
     /// The pins ask Apple a lot, and Apple only answers so much a minute: what you ask for yourself must still come.
     func testSearchStillAnswersAfterPanning() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 35.6595, longitude: 139.7005))
-        let app = open("35.6595,139.7005,0.6"), map = big(app)
+        let app = open("35.6595,139.7005,0.35"), map = big(app)
         sleep(3)
         for i in 0..<4 { pan(map, up: i % 2 == 0); usleep(400_000) }
         let find = app.buttons["Find a spot"].firstMatch
@@ -273,7 +273,7 @@ final class StreetUITests: XCTestCase {
             XCTAssertEqual(numbers(app, top: 0, bottom: 0).count, 0, "\(what) has numbered street pins")
             app.terminate()
         }
-        let app = open("35.6595,139.7005,0.6")
+        let app = open("35.6595,139.7005,0.35")
         pinsCame(); sleep(3)
         XCTAssertGreaterThan(seen().pins, 0, "No pins up close, so this checked nothing")
         for _ in 0..<6 { big(app).twoFingerTap(); sleep(1) }

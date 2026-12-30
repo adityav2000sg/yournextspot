@@ -1,3 +1,4 @@
+import { waitingFor } from "./chats.js";
 import { slidingWindow } from "./rateLimit.js";
 import http2 from "node:http2";
 import crypto from "node:crypto";
@@ -179,6 +180,8 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
         // The red number on the icon (friend requests waiting); the app sets it right when it opens.
         ...(typeof opts.badge === "number" ? { badge: opts.badge } : {}),
         ...(quiet ? { "interruption-level": "passive" } : { sound: "default" }),
+        // Hold it to answer without opening Chili. Older apps don't know the word and show the alert as it is.
+        ...(opts.kind === "chat" ? { category: "chat" } : {}),
       },
       kind: opts.kind,
       ...(opts.data ?? {}),
@@ -226,8 +229,8 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
   try {
     const from = await prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } });
     if (!from) return;
-    // Requests still waiting for them: the icon's red number while the app is closed.
-    const waiting = await prisma.friendship.count({ where: { addresseeId: toUserId, status: "pending" } });
+    // Requests and chats still waiting for them: the icon's red number while the app is closed.
+    const waiting = await waitingFor(toUserId);
     await pushToUser(toUserId, (l) => {
       const who = firstOf(from.displayName, l, someoneFor(l));
       return ev === "added" && invited > 0 ? pushText.friendJoined(who, invited, l) : localFriendAlert(ev, who, l);

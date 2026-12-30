@@ -1201,10 +1201,10 @@ struct ExploreView: View {
                 } else {
                 Annotation("", coordinate: g.center, anchor: .bottom) {
                     StandingPin(face: .count(g.spots.count), size: 34)
-                        .pinVoice(String(localized: "\(g.spots.count) spots here. Zooms in.")) { act(.zoom(g.region), list) }
+                        .pinVoice(g.voice) { act(g.pick, list) }
                 }
                 .annotationTitles(.hidden)
-                .tag(MapSelection(MapPick.zoom(g.region)))
+                .tag(MapSelection(g.pick))
                 }
             }
         }
@@ -1658,6 +1658,12 @@ struct PinCluster: Identifiable {
         return CLLocationCoordinate2D(latitude: spots.reduce(0) { $0 + $1.place.coordinate.latitude } / n,
                                       longitude: spots.reduce(0) { $0 + $1.place.coordinate.longitude } / n)
     }
+    /// Tapped: closer in, or the list of them when they share one spot and no zoom pulls them apart.
+    var pick: MapPick {
+        let la = spots.map(\.place.lat), lo = spots.map(\.place.lng)
+        return max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0)) < 0.00015 ? .several(spots.map(\.place)) : .zoom(region)
+    }
+    var voice: String { if case .several = pick { String(localized: "\(spots.count) places") } else { String(localized: "\(spots.count) spots here. Zooms in.") } }
     /// Close enough in to pull them apart.
     var region: MKCoordinateRegion {
         let la = spots.map(\.place.coordinate.latitude), lo = spots.map(\.place.coordinate.longitude)

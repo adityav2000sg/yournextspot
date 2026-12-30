@@ -62,8 +62,25 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// Boss's rule: whatever Apple Maps offers, Chili shows. So a list never drops a place; grocers and things Apple
     /// can't say are food go to the end of it.
     static func unsure(_ i: MKMapItem) -> Bool { isGrocer(i) || !eats(i) }
+    /// The map's answers first, a few at a time with a breath between, so nothing waits when they're put together: the
+    /// same places come back in one answer after another, and each is worked out once.
+    private static func readied(_ items: [MKMapItem]) async {
+        var new = 0
+        for i in items {
+            guard let id = i.identifier?.rawValue, looks[id] == nil else { continue }
+            if looks.count > 5000 { looks = [:] }
+            looks[id] = Look(i)
+            new += 1
+            if new % 5 == 0 { try? await Task.sleep(for: .milliseconds(4)) }
+        }
+    }
+    private static var looks: [String: Look] = [:]
+    private static func look(_ i: MKMapItem) -> Look { i.identifier.flatMap { looks[$0.rawValue] } ?? Look(i) }
+    /// `unsure`, already worked out for the map.
+    static func doubtful(_ i: MKMapItem) -> Bool { look(i).unsure }
+    static func grocer(_ i: MKMapItem) -> Bool { look(i).grocer }
     static func unsureLast(_ items: [MKMapItem]) -> [MKMapItem] {
-        let doubtful = items.map(unsure)
+        let doubtful = items.map { look($0).unsure }
         return zip(items, doubtful).filter { !$0.1 }.map(\.0) + zip(items, doubtful).filter { $0.1 }.map(\.0)
     }
 
@@ -377,7 +394,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     static func merged(_ items: [MKMapItem], within near: Double = 200) -> [MKMapItem] {
         var out: [(look: Look, item: MKMapItem)] = []
         for i in items {
-            let look = Look(i)
+            let look = Self.look(i)
             if let j = out.firstIndex(where: { same($0.look, look, near) }) {
                 if look.detail > out[j].look.detail { out[j] = (look, i) }
             } else {
@@ -389,11 +406,12 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// What two entries are compared by, worked out once each: comparing every pair from scratch held the screen up.
     private struct Look {
-        let id: String?, at: CLLocationCoordinate2D, phone: String?, name: String, folded: String, core: String, detail: Int
+        let id: String?, at: CLLocationCoordinate2D, phone: String?, name: String, folded: String, core: String, detail: Int, grocer: Bool, unsure: Bool
         @MainActor init(_ i: MKMapItem) {
             id = i.identifier?.rawValue; at = i.placemark.coordinate
             phone = PlaceSearch.digits(i.phoneNumber); name = i.name ?? ""
             folded = PlaceSearch.fold(name); core = PlaceSearch.core(name); detail = PlaceSearch.detail(i)
+            grocer = PlaceSearch.isGrocer(i); unsure = grocer || !PlaceSearch.eats(i)
         }
     }
 
@@ -402,9 +420,14 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         SpotNames.plain(s ?? "").filter { $0.isLetter || $0.isNumber }
     }
 
-    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool { same(Look(a), Look(b)) }
+    /// Its ID is Apple's own ("I63802885C8189B2B"), not made up from a name or from Google.
+    nonisolated static func fromApple(_ id: String) -> Bool { id.count > 10 && id.first == "I" && id.dropFirst().allSatisfy(\.isHexDigit) }
+
+    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool { same(look(a), look(b)) }
     private static func same(_ a: Look, _ b: Look, _ near: Double = 200) -> Bool {
         if let x = a.id, x == b.id { return true }
+        // On the map, two that Apple tells apart are two, whatever their name or phone.
+        if near < 200, a.id != nil, b.id != nil { return false }
         // The names first: measuring every pair takes far longer.
         // One phone number, one venue, even when Apple names the two entries differently.
         // (Not a hotel's three restaurants, which share the front desk's number.)
@@ -535,7 +558,10 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             }
             return await group.reduce(into: ([MKMapItem](), true)) { if let some = $1 { $0.0 += some } else { $0.1 = false } }
         }
-        func metres(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: centre) ?? .infinity }
+        if forMap { await readied(found) }
+        let far = found.map { i in let c = look(i).at; return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: centre) }
+        let away = Dictionary(zip(found.map(ObjectIdentifier.init), far)) { a, _ in a }
+        func metres(_ i: MKMapItem) -> Double { away[ObjectIdentifier(i)] ?? .infinity }
         let items = unsureLast(merged(found.filter { metres($0) <= radius }, within: forMap ? 40 : 200).sorted { metres($0) < metres($1) })
         if !items.isEmpty, whole { aroundCache = (centre, forMap, radius, .now, items) }
         return (items, whole)
@@ -566,7 +592,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             // in Orchard), from a few steps around it: Apple picks a different 50 each time. Until a round brings nothing new.
             let spot = Dictionary(grouping: found) { String(format: "%.5f,%.5f", $0.placemark.coordinate.latitude, $0.placemark.coordinate.longitude) }
                 .max { $0.value.count < $1.value.count }?.value.first?.placemark.coordinate ?? c
-            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery] {
+            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery, .distillery] {
                 guard let more = await ask(kind, spot) else { return nil }
                 found += more
                 guard more.count >= 36 else { continue }
@@ -584,6 +610,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                 }
             }
         }
+        await readied(found)
         return (unsureLast(merged(found, within: 40)), full)
     }
 

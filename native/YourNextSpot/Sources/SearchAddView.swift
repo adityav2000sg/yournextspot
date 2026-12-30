@@ -262,9 +262,11 @@ struct SearchAddView: View {
     /// suffix) close by. Saved spots can sit a little off Apple's pin, so "close" is 200 m.
     static func isSame(_ p: Place, _ i: MKMapItem) -> Bool {
         if let id = i.identifier?.rawValue, id == p.id { return true }
-        guard PlaceSearch.sameName(p.name, i.name) else { return false }
+        // Two that Apple tells apart are two branches or two counters, unless they're one name on one spot.
+        let apart = i.identifier != nil && PlaceSearch.fromApple(p.id)
+        guard apart ? PlaceSearch.fold(p.name) == PlaceSearch.fold(i.name) : PlaceSearch.sameName(p.name, i.name) else { return false }
         let c = i.placemark.coordinate
-        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 200
+        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < (apart ? 50 : 200)
     }
 
     /// Every outlet of a chain gathered under one name.
@@ -302,11 +304,10 @@ struct SearchAddView: View {
         }
     }
 
-    @ViewBuilder private var results: some View {
-        let known = indexMatches
-        if !known.isEmpty {
-            ResultGroup(title: String(localized: "Your spots")) {
-                ForEach(Array(known.enumerated()), id: \.element.id) { i, p in
+    @ViewBuilder private func knownGroup(_ title: String, _ places: [Place]) -> some View {
+        if !places.isEmpty {
+            ResultGroup(title: title) {
+                ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
                     ZoomLink(value: Route.place(p)) {
                         PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                     }
@@ -315,6 +316,14 @@ struct SearchAddView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var results: some View {
+        let known = indexMatches
+        let own = Set(store.places.map(\.id))
+        knownGroup(String(localized: "Your spots"), known.filter { own.contains($0.id) })
+        // Only a friend has been: not yours, so it doesn't sit under your heading.
+        knownGroup(String(localized: "From your friends"), known.filter { !own.contains($0.id) })
         // Your own history: a dish, a note, who came, the city or a vibe. A spot already above isn't repeated here.
         let history = HistorySearch.find(apple.query, in: store, kind: filter, skipping: Set(known.map(\.id)))
         if !history.isEmpty {

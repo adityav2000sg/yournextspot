@@ -849,6 +849,7 @@ struct ExploreView: View {
                 map(list, height: h)
                     // Fixed, so dragging the sheet never moves or redraws the map under it.
                     .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle + geo.safeAreaInsets.bottom + 8)   // the pins and Apple's mark stay above the sheet
+                    .safeAreaPadding(.top, 20)   // a pin stands taller than its place
                     .ignoresSafeArea(edges: .bottom)
                 if moved, let r = mapRegion {
                     Button {

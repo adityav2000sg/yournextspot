@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import UserNotifications
 
@@ -114,11 +115,39 @@ struct ChatOutgoing: Codable, Identifiable, Equatable {
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.failed == b.failed }
 }
 
+/// The country of the App Store account on this phone, as Apple gives it (GBR, ARE, SGP). It goes with what's asked of the server
+/// for one reason: whether chats are open there.
+enum ChatCountry {
+    /// The App Stores with no chats. Jersey, Guernsey and the Isle of Man use the UK's.
+    static let closed: Set<String> = ["GBR"]
+    private static let key = "store.country"
+    /// Nil until Apple has said. Kept, so it's there with no signal.
+    static var known: String? {
+        #if DEBUG
+        // Tests: -store GBR, or -store none for a phone that hasn't heard yet.
+        if let v = Launch.value("-store") { return v == "none" ? nil : v }
+        if AppConfig.demo { return "SGP" }
+        #endif
+        return UserDefaults.standard.string(forKey: key)
+    }
+    private static func keep(_ code: String) async {
+        guard UserDefaults.standard.string(forKey: key) != code else { return }
+        UserDefaults.standard.set(code, forKey: key)
+        await Chats.shared.countryChanged()
+    }
+    /// For as long as Chili is open: now, and whenever the account's country changes.
+    static func follow() async {
+        if let s = await Storefront.current { await keep(s.countryCode) }
+        for await s in Storefront.updates { await keep(s.countryCode) }
+    }
+}
+
 @MainActor
 final class Chats: ObservableObject {
-    /// The one switch for chats: false, and nobody finds a way into one, the server is never asked, and friends' phones
-    /// send them a link instead, as in 1.3.5.
-    nonisolated static let isOn = !Launch.has("-noChats")
+    /// The one switch for chats: false, and nobody finds a way into one, nothing is asked of the server, and friends' phones
+    /// send them a link instead, as in 1.3.5. Off in the UK (Boss, 30 Dec 2026), and until Apple has said which country's
+    /// App Store this phone uses.
+    nonisolated static var isOn: Bool { !Launch.has("-noChats") && ChatCountry.known.map { !ChatCountry.closed.contains($0) } ?? false }
     static let shared = Chats()
 
     struct Row: Decodable {
@@ -207,11 +236,34 @@ final class Chats: ObservableObject {
         Store.shared.chatsWaiting = rows.values.filter { $0.unread > 0 && !quiet.contains($0.friend.id) }.count
     }
 
+    // MARK: Where there are no chats
+
+    private static let outKey = "chats.closedFor"
+    /// Apple has said which country this is, or it has changed.
+    func countryChanged() async {
+        objectWillChange.send()
+        await load(force: true)
+    }
+    /// Nothing of a chat is left on this phone, and the server hears once that this person can't get one, so friends send a link.
+    /// Their chats stay on the server, and come back if they do.
+    private func stayOut() async {
+        if ChatCountry.known != nil, !rows.isEmpty || !rooms.isEmpty || !outbox.isEmpty || !drafts.isEmpty { reset() }
+        if canChat != [] { canChat = [] }
+        guard !AppConfig.demo, ChatCountry.known != nil, API.token != nil, let id = Session.shared.user?.id,
+              UserDefaults.standard.string(forKey: Self.outKey) != id else { return }
+        #if !APPCLIP
+        ShareCard.refresh()
+        #endif
+        struct R: Decodable { let closed: Bool? }
+        if let r: R = try? await API.call("GET", "/chats"), r.closed == true { UserDefaults.standard.set(id, forKey: Self.outKey) }
+    }
+
     // MARK: Reading
 
     /// Friends is on screen, or Chili has just come forward.
     func load(force: Bool = false) async {
-        guard Self.isOn else { canChat = []; return }
+        guard Self.isOn else { await stayOut(); return }
+        UserDefaults.standard.removeObject(forKey: Self.outKey)
         if AppConfig.demo { seedDemo(); return }
         guard API.token != nil, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 10 }) ?? true else { return }
         struct R: Decodable { let chats: Lossy<Row>; let canChat: [String]?; let receipts: Bool? }
@@ -349,7 +401,7 @@ final class Chats: ObservableObject {
     /// If they didn't get through they stay in the chat, and an alert says so.
     func answer(_ text: String, to friendId: String, name: String, after messageId: String?) async {
         let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
-        guard !t.isEmpty, API.token != nil else { return }
+        guard Self.isOn, !t.isEmpty, API.token != nil else { return }
         let o = ChatOutgoing(id: UUID().uuidString.lowercased(), friendId: friendId, owner: me, text: t, at: .now)
         keep(outbox.map { var x = $0; if x.friendId == friendId { x.failed = false }; return x } + [o])
         if let messageId { await told(friendId, messageId) }

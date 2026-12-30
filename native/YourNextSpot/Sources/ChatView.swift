@@ -137,7 +137,7 @@ struct ChatView: View {
                     }
                 } else if room == nil, chats.failed.contains(friend.id) {
                     LoadFailedRow(title: String(localized: "Couldn't load this chat.")) { await chats.refresh(friend.id) }.padding(.top, 24)
-                } else if room == nil {
+                } else if room == nil, Chats.isOn {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 200)
                 } else {
                     nothingYet
@@ -468,8 +468,8 @@ struct ChatView: View {
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: String(localized: "Choose a place")) { picking = true }.padding(.top, 4)
             } else {
-                Text("\(first) needs the newest Chili").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                Text("Their app can't show chats yet. Until it's updated, open any place and send it as a link.")
+                Text("\(first) can't get chats yet").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Text("Their Chili may need an update, or chats aren't open in their country yet. For now, open any place and send it as a link.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -144,6 +144,7 @@ struct API {
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue(language, forHTTPHeaderField: "Accept-Language")
+        if path.hasPrefix("/chats"), let c = ChatCountry.known { req.setValue(c, forHTTPHeaderField: "X-Store-Country") }
         let sent = token
         if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {

@@ -88,7 +88,16 @@ final class ChatUITests: XCTestCase {
         XCTAssertTrue(says("owes you").waitForExistence(timeout: 8), "No bill in this chat")
         sleep(3); shot("chat-opens-at-end")
         XCTAssertTrue(last.isHittable && last.frame.maxY <= box.frame.minY + 1, "The end of the chat is behind the box")
-        XCTAssertFalse(app.buttons["Go to the newest"].exists, "It says there's more below")
+        let down = app.buttons["Go to the newest"], seen = app.descendants(matching: .any)["chat.howfar"].firstMatch
+        XCTAssertFalse(down.exists, "It says there's more below")
+        if seen.exists { XCTAssertLessThanOrEqual(seen.frame.maxY, box.frame.minY + 1, "The line under the last message is behind the box") }
+        app.swipeDown(); app.swipeDown(); sleep(2)
+        if down.exists {
+            down.tap(); XCTAssertTrue(down.waitForNonExistence(timeout: 4), "The arrow stays after going to the newest")
+            sleep(1); XCTAssertTrue(last.isHittable && last.frame.maxY <= box.frame.minY + 1, "The arrow stops short of the end")
+            if seen.exists { XCTAssertLessThanOrEqual(seen.frame.maxY, box.frame.minY + 1, "The arrow stops short of the last line") }
+        }
+        shot("chat-back-at-end")
     }
 
     /// What you send is there to read, above the box, with the keyboard up and every time.

@@ -32013,31 +32013,31 @@
         }
       }
     },
-    "City counts, neighbourhoods, opening hours and spot details © OpenStreetMap contributors.": {
+    "City outlines, city counts, neighbourhoods, opening hours and spot details © OpenStreetMap contributors. City outlines also from Overture Maps, Esri and geoBoundaries.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuentos por ciudad, barrios, horarios y datos de los sitios © colaboradores de OpenStreetMap."
+            "value": "Contornos y recuentos por ciudad, barrios, horarios y datos de los sitios © colaboradores de OpenStreetMap. Los contornos también son de Overture Maps, Esri y geoBoundaries."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, bairros, horários e detalhes dos lugares © colaboradores do OpenStreetMap."
+            "value": "Contornos e contagens por cidade, bairros, horários e detalhes dos lugares © colaboradores do OpenStreetMap. Os contornos também são de Overture Maps, Esri e geoBoundaries."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, bairros, horários e detalhes dos sítios © contribuidores do OpenStreetMap."
+            "value": "Contornos e contagens por cidade, bairros, horários e detalhes dos sítios © contribuidores do OpenStreetMap. Os contornos também são de Overture Maps, Esri e geoBoundaries."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liczba miejsc w miastach, dzielnice, godziny otwarcia i szczegóły © autorzy OpenStreetMap."
+            "value": "Kontury miast, liczba miejsc w miastach, dzielnice, godziny otwarcia i szczegóły © autorzy OpenStreetMap. Kontury miast także z Overture Maps, Esri i geoBoundaries."
           }
         }
       }
@@ -85532,6 +85532,64 @@
         }
       }
     },
+    "You're offline, and looking it up needs a signal.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión, y para buscarlo hace falta señal."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está offline, e para procurar é preciso ter sinal."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sem ligação, e para procurar é preciso ter rede."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jesteś offline, a do wyszukania potrzebny jest zasięg."
+          }
+        }
+      }
+    },
+    "I can't see where you are, so I looked in %@, the city on Home.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedo ver dónde estás, así que he buscado en %@, la ciudad que sale en Inicio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consigo ver onde você está, então procurei em %@, a cidade que aparece no Início."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consigo ver onde estás, por isso procurei em %@, a cidade que aparece no Início."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie widzę, gdzie jesteś, więc sprawdzam miasto z ekranu Start: %@."
+          }
+        }
+      }
+    },
     "You're offline": {
       "extractionState": "manual",
       "localizations": {
@@ -137122,6 +137180,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "Następny przystanek."
+          }
+        }
+      }
+    },
+    "Full screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla completa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tela cheia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ecrã inteiro"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pełny ekran"
+          }
+        }
+      }
+    },
+    "Show everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż wszystko"
+          }
+        }
+      }
+    },
+    "City outline © OpenStreetMap contributors": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno de la ciudad © colaboradores de OpenStreetMap"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno da cidade © colaboradores do OpenStreetMap"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno da cidade © contribuidores do OpenStreetMap"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontur miasta © autorzy OpenStreetMap"
           }
         }
       }

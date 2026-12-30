@@ -294,6 +294,7 @@ struct ShareInSheet: View {
     @EnvironmentObject var store: Store
     @ObservedObject var model = ShareIn.shared
     @StateObject private var search = PlaceSearch()
+    @ObservedObject private var net = Connectivity.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Chosen from the list, or found by typing.
@@ -355,8 +356,9 @@ struct ShareInSheet: View {
                     anotherPlace
                 }
             case .nothing:
-                asking(title: model.linkOnly ? String(localized: "Which place is it?") : String(localized: "Couldn't spot a place in that."),
-                       text: model.linkOnly ? String(localized: "Only the link came across, not the words. Type the name here, or share a screenshot of the post and Chili reads it off that.")
+                asking(title: model.linkOnly || !net.online ? String(localized: "Which place is it?") : String(localized: "Couldn't spot a place in that."),
+                       text: !net.online ? String(localized: "You're offline, and looking it up needs a signal.")
+                       : model.linkOnly ? String(localized: "Only the link came across, not the words. Type the name here, or share a screenshot of the post and Chili reads it off that.")
                                             : String(localized: "Type the name and we'll look it up."))
             }
         }
@@ -416,7 +418,10 @@ struct ShareInSheet: View {
                     rows(search.items.prefix(6).map { Place(item: $0) })
                 } else if search.loading {
                     ProgressView().tint(Ember.ink)
-                } else {
+                } else if net.online ? search.unheard : text == nil {   // offline, the words above the field have said it
+                    Text("You're offline, and looking it up needs a signal.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if net.online {
                     Text("No restaurants, cafés or bars by that name. Try fewer words.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }

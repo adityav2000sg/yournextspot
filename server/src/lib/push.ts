@@ -4,7 +4,6 @@ import http2 from "node:http2";
 import crypto from "node:crypto";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
-import { alertPhoto } from "./alertPhoto.js";
 import { unsurePlace } from "./waitingNames.js";
 
 /**
@@ -139,24 +138,12 @@ export function showdownInviteAlert(fromName: string | null | undefined): Alert 
   return { title: `${firstName(fromName)} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." };
 }
 
-/** Apple refuses an alert over this many bytes. */
-export const MAX_PAYLOAD = 4096;
-/**
- * `mutable-content` lets the app fetch the picture before the alert shows (from 1.3.6). Older apps ignore both. If it
- * wouldn't fit, the words go alone.
- */
-export function withPhoto<P extends { aps: object }>(payload: P, photo: string | null): P {
-  if (!photo) return payload;
-  const out = { ...payload, aps: { ...payload.aps, "mutable-content": 1 }, photo };
-  return Buffer.byteLength(JSON.stringify(out)) <= MAX_PAYLOAD ? out : payload;
-}
-
 /**
  * Sends one alert to every phone `toUserId` has signed in on, if that phone has the Friends switch on (everything
  * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
  * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number; from?: string; photoOf?: string; friendNews?: boolean }): Promise<boolean> {
+export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number; from?: string; friendNews?: boolean }): Promise<boolean> {
   if (!hasPush) return false;
   try {
     // A friend you muted: their alerts stop (they aren't told).
@@ -171,10 +158,8 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
     if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);
     // `friendNews`: only phones that leave friends' visits to the server; the rest say it themselves.
-    // `photoOf`: the friend's visit this is about. Its photo goes along if they may see it.
-    const photo = opts.photoOf ? await alertPhoto(toUserId, opts.photoOf) : null;
     // Each phone in the language its app is in (PushToken.locale; older apps: English, which they read).
-    const payloadFor = (locale: string | null) => withPhoto({
+    const payloadFor = (locale: string | null) => ({
       aps: {
         alert: typeof alertIn === "function" ? alertIn(asLang(locale)) : alertIn,
         "thread-id": opts.thread,
@@ -186,7 +171,7 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
       },
       kind: opts.kind,
       ...(opts.data ?? {}),
-    }, photo);
+    });
     const results = await Promise.all(tokens.map(async (t) => ({ t, r: await send(t.token, t.sandbox, payloadFor(t.locale), opts.collapseId) })));
     const isGone = (r: Sent) => r.status === 410 || (r.status === 400 && (r.reason === "BadDeviceToken" || r.reason === "DeviceTokenNotForTopic"));
     const gone = results.filter(({ r }) => isGone(r)).map(({ t }) => t.token);

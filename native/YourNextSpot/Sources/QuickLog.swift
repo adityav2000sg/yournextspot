@@ -98,10 +98,12 @@ enum PlacesHere {
         // Apple's, then yours it leaves out (or can't be asked for with no signal). One you have is always your copy of it.
         let apple = Connectivity.shared.online ? await PlaceSearch.around(fix.coordinate, radius: 150) : []
         let near = store.places.filter { metres($0) <= 150 }
-        var places: [Place] = []
+        // Not clearly somewhere to eat or drink: never named, and last among the ones it could be.
+        var places: [Place] = [], unlikely: [Place] = []
         for i in PlaceSearch.sure(apple) {
-            let p = near.first { SearchAddView.isSame($0, i) } ?? Place(item: i)
-            if !places.contains(p) { places.append(p) }
+            let mine = near.first { SearchAddView.isSame($0, i) }, p = mine ?? Place(item: i)
+            guard !places.contains(p), !unlikely.contains(p) else { continue }
+            if mine != nil || PlaceSearch.serves(i) { places.append(p) } else { unlikely.append(p) }
         }
         for p in near where !places.contains(p) { places.append(p) }
         // Booked for about now, or a stay Chili noticed and hasn't asked about yet.
@@ -113,7 +115,13 @@ enum PlacesHere {
         }, accuracy: fix.horizontalAccuracy)
         // Apple's map couldn't be asked, so the only one we know of isn't the only one there is.
         if apple.isEmpty, case .sure(let id, let others) = guess, places.first(where: { $0.id == id }).map(expected) != true { guess = .which([id] + others) }
-        return Found(fix: fix, guess: guess, places: Dictionary(places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
+        let rest = unlikely.filter { metres($0) <= 75 }.sorted { metres($0) < metres($1) }.map(\.id)
+        switch guess {
+        case .sure(let id, let others): guess = .sure(id, others: Array((others + rest).prefix(4)))
+        case .which(let ids): guess = .which(Array((ids + rest).prefix(6)))
+        case .none: if !rest.isEmpty { guess = .which(Array(rest.prefix(6))) }
+        }
+        return Found(fix: fix, guess: guess, places: Dictionary((places + unlikely).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
     }
 }
 

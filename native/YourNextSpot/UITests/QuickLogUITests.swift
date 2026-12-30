@@ -105,7 +105,7 @@ final class QuickLogUITests: XCTestCase {
         done(nil)
         let face = app.buttons["Priya"].firstMatch
         show(face); face.tap()
-        XCTAssertTrue(app.staticTexts["They'll hear about it when you tap Done."].waitForExistence(timeout: 3)); XCTAssertTrue(face.isSelected); shot("friend")
+        XCTAssertTrue(app.staticTexts["Priya will get a notification to add their own rating."].waitForExistence(timeout: 3)); XCTAssertTrue(face.isSelected); shot("friend")
 
         let had = app.buttons["moment.had"]
         show(had); had.tap()

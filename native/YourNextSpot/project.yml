@@ -25,7 +25,7 @@ targets:
     scheme:
       storeKitConfiguration: ChiliPro.storekit
       testTargets: [ChiliUITests]
-    sources: [Sources, Resources, Shared, L10n/App]
+    sources: [Sources, Resources, Shared, L10n/App, Alerts/AlertService.swift, Alerts/AlertPhoto.swift]
     dependencies:
       - package: Vortex
       - package: Firebase
@@ -100,6 +100,9 @@ targets:
           UIColorName: LaunchGround
           UIImageName: LaunchMark
     settings:
+      configs:
+        # Only for trying alerts on a simulator (-tryAlert): the real app leaves these to ChiliAlerts.
+        Release: { EXCLUDED_SOURCE_FILE_NAMES: "AlertService.swift AlertPhoto.swift" }
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili
         DEVELOPMENT_TEAM: 6KVBPSZ3WS

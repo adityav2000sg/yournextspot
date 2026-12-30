@@ -183,6 +183,7 @@ struct SocialHooks: ViewModifier {
                     FriendWatch.schedule()
                     MonthRecap.schedule(visits: store.visits)
                     WeekNotes.schedule(store: store)
+                    TableTonight.refresh()
                     NudgeBook.settle()
                 }
                 guard p == .active else { return }

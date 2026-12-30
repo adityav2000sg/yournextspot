@@ -131032,35 +131032,6 @@
         }
       }
     },
-    "They'll hear about it when you tap Done.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se enterarán cuando toques Listo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eles ficam sabendo quando você tocar em Pronto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ficam a saber quando tocares em Concluído."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dowiedzą się, gdy stukniesz Gotowe."
-          }
-        }
-      }
-    },
     "Where were you?": {
       "extractionState": "manual",
       "localizations": {

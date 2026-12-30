@@ -61,7 +61,7 @@ final class Whereabouts: ObservableObject {
         here = c
         let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
         if city != nil, let namedAt, namedAt.distance(from: me) < 2000 { return city }
-        if let m = try? await CLGeocoder().reverseGeocodeLocation(me).first, let found = HereCity(m, at: c) {
+        if let m = try? await CLGeocoder().reverseGeocodeLocation(me, preferredLocale: .theirs).first, let found = HereCity(m, at: c) {
             city = found; namedAt = me
         } else if let namedAt, namedAt.distance(from: me) > 50_000 {
             city = nil   // moved a long way and can't name it yet: say nothing rather than the last city

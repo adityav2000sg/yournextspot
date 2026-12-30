@@ -42,6 +42,8 @@ struct ChatView: View {
     /// You're at the newest and haven't scrolled away. Whatever arrives or changes height, the page stays there: a bill that
     /// loads late, a card that grows, the keyboard. Only your own finger, or going to an older message, lets go of it.
     @State private var following = true
+    /// On the way to an older message: nothing else moves the page until it's there, or you do.
+    @State private var going = false
     @State private var edges = Edges()
     @State private var opened = Date.now
     @State private var sentToEnd = Date.distantPast
@@ -73,9 +75,9 @@ struct ChatView: View {
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
                 guard let m = room?.messages.last else { return }
-                if old == nil || atEnd || following { toEnd(gliding: old != nil) } else if !m.mine { below += 1 }
+                if !going, old == nil || atEnd || following { toEnd(gliding: old != nil) } else if !m.mine { below += 1 }
             }
-            .onChange(of: typing) { _, on in if on, atEnd || following { toEnd() } }
+            .onChange(of: typing) { _, on in if on { CursorToEnd.now(); if !going, atEnd || following { toEnd() } } }
             // Taken back while you were answering it: your words still go, on their own.
             .onChange(of: room?.messages.map(\.id)) { _, ids in
                 if let a = answering, ids?.contains(a.id) == false { withAnimation(Weight.fade) { answering = nil } }
@@ -102,14 +104,14 @@ struct ChatView: View {
         chats.refused = nil
     }
 
-    private func toEnd(gliding: Bool = true) { below = 0; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
+    private func toEnd(gliding: Bool = true) { below = 0; going = false; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
 
     private var settledIn: Bool { Date.now.timeIntervalSince(opened) > 2 }
 
-    private func keepUp() { if following { toEnd(gliding: settledIn) } }
+    private func keepUp() { if following, !going { toEnd(gliding: settledIn) } }
     private func endMoved(_ y: CGFloat) { edges.end = y; whereNow() }
     private func boxMoved(_ y: CGFloat) { edges.box = y; whereNow(); keepUp() }
-    private func cameToRest(byHand: Bool) { if byHand || Date.now.timeIntervalSince(sentToEnd) > 1 { following = edges.left < 40 } }
+    private func cameToRest(byHand: Bool) { if going { return }; if byHand || Date.now.timeIntervalSince(sentToEnd) > 1 { following = edges.left < 40 } }
 
     /// The down arrow comes when the end is well under the box. Measured on the screen itself: the scroll view's own numbers
     /// count the bars and the box differently from one iPhone size to the next, and the arrow stayed on a page that was at its end.
@@ -121,11 +123,19 @@ struct ChatView: View {
 
     /// To a message that may be further back than what's here.
     private func go(to id: String) {
+        // Let go of the end first: the search page and its keyboard closing change the room, and that would pull the page back down.
+        going = true; following = false; typing = false
         Task {
-            guard await chats.reach(id, with: friend.id) else { store.fail(String(localized: "That message isn't there any more.")); return }
-            // The older ones have to be on the page before it can go to one.
-            try? await Task.sleep(for: .milliseconds(150))
-            jump = spot(id)
+            guard await chats.reach(id, with: friend.id) else { going = false; following = atEnd; store.fail(String(localized: "That message isn't there any more.")); return }
+            // The older ones have to be on the page before it can go to one. Asked for again while the keyboard finishes
+            // closing, because that can stop the first one halfway.
+            for wait in [150, 450, 500] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                guard going else { return }
+                jump = spot(id)
+            }
+            try? await Task.sleep(for: .milliseconds(600))
+            going = false
         }
     }
     /// Where a message is on the page: a place's own line, or its card when that's where it shows.
@@ -185,7 +195,7 @@ struct ChatView: View {
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .modifier(KeepsToTheEnd(changed: keepUp,
-                                touched: { following = false },
+                                touched: { following = false; going = false },
                                 settled: cameToRest))
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
@@ -966,4 +976,24 @@ private final class Edges {
     var box: CGFloat = .infinity
     /// How far the end is under the box. Nothing or less: all of it can be read.
     var left: CGFloat { end - box }
+}
+
+/// Going on with words that are already in the box: they're added to the end. A tap on the box could leave the cursor in front of them.
+@MainActor
+private enum CursorToEnd {
+    static func now() {
+        Task {
+            for wait in [30, 100] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                UIApplication.shared.sendAction(#selector(UIResponder.chatCursorToEnd(_:)), to: nil, from: nil, for: nil)
+            }
+        }
+    }
+}
+
+private extension UIResponder {
+    @objc func chatCursorToEnd(_ sender: Any?) {
+        guard let words = self as? UITextInput else { return }
+        words.selectedTextRange = words.textRange(from: words.endOfDocument, to: words.endOfDocument)
+    }
 }

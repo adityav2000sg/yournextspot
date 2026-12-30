@@ -102,7 +102,11 @@ enum AreaRepair {
         defer { running = false }
         // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey", and Apple's "Bur Dubai" becomes "Al Wasl", straight away.
         for p in store.places {
-            if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area { store.setArea(precinct, forPlace: p.id) }
+            if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area {
+                store.setArea(precinct, forPlace: p.id)
+            } else if case let plain = Precinct.plain(p.area, country: p.country), plain != p.area {
+                store.setArea(plain, forPlace: p.id)
+            }
         }
         await fixCities(store)
         var tried = Set(UserDefaults.standard.stringArray(forKey: triedKey) ?? [])

@@ -3,7 +3,7 @@ import CoreLocation
 /// Dining precincts people know better than the planning district Apple Maps gives: a café on Harding Road is
 /// "Dempsey", not "Tanglin". A spot belongs to one when its street is one of the precinct's streets, or when it sits
 /// within the precinct's radius (nearest centre wins). Dubai has its neighbourhoods' real edges (DubaiEdges.swift), because
-/// Apple calls everything this side of the Creek "Bur Dubai", or only has "Sector": a café on Al Wasl Road is "Al Wasl".
+/// Apple's district there is "Sector", inside a "Bur Dubai" that runs to Downtown: a café on Al Wasl Road is "Al Wasl".
 enum Precinct {
     private struct Zone {
         let name: String
@@ -47,6 +47,13 @@ enum Precinct {
             .map { ($0, here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng))) }
             .filter { $0.1 <= $0.0.radius }
             .min { $0.1 < $1.1 }?.0.name
+    }
+
+    /// India's districts come as a trail, smallest first: "Trade World, Kamla Mills Compound, Lower Parel" is Lower Parel.
+    static func plain(_ district: String, country: String) -> String {
+        guard country.uppercased() == "IN", district.contains(",") else { return district }
+        let parts = district.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return parts.last { !$0.contains(where: \.isNumber) } ?? parts.last ?? district
     }
 
     // MARK: Dubai
@@ -109,8 +116,10 @@ enum Precinct {
         return near.0
     }
 
-    /// Apple's halves of Dubai, given for a spot that is in neither Bur Dubai nor Deira proper: no name is better than that one.
+    /// Apple's halves of Dubai, given for a spot that is in neither Bur Dubai nor Deira proper, and the islands whole cities
+    /// stand on: no name is better than those.
     static func tooWide(_ area: String, at c: CLLocationCoordinate2D) -> Bool {
+        if ["singapore island", "long island"].contains(area.lowercased()) { return true }
         guard inDubai(c), ["bur dubai", "bar dubai", "deira"].contains(area.trimmingCharacters(in: .whitespaces).lowercased()) else { return false }
         return dubai(at: c)?.caseInsensitiveCompare(area) != .orderedSame
     }

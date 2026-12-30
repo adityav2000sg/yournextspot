@@ -611,7 +611,7 @@ extension Place {
     /// "Sector", "Zone 3" or just "15", and Dubai splits one area into "Al Barsha 1", "Al Barsha 2".
     /// India is the exception: "Sector 29" is a real place there (Gurugram, Noida, Chandigarh).
     static func cleanArea(_ raw: String?, country: String = "", at spot: CLLocationCoordinate2D? = nil) -> String? {
-        guard let s = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
+        guard let s = raw.map({ Precinct.plain($0, country: country).trimmingCharacters(in: .whitespacesAndNewlines) }), !s.isEmpty else { return nil }
         if let spot, Precinct.tooWide(s, at: spot) { return nil }
         let words = s.split(whereSeparator: \.isWhitespace).map(String.init)
         func isName(_ w: String) -> Bool {

@@ -10,6 +10,7 @@ final class AreaTests: XCTestCase {
     func testTheNamePeopleUse() {
         // The first is the one that started it (30 Dec 2026): on the Jumeirah side of Al Wasl Road, "Bur Dubai" in Chili.
         XCTAssertEqual(area(25.203042, 55.250688), "Al Wasl", "Lune Lounge")
+        XCTAssertEqual(area(25.2028826, 55.2505697), "Al Wasl", "Lune Lounge, where Apple has it")
         XCTAssertEqual(area(25.20146, 55.25016), "Al Wasl", "Boxpark")
         XCTAssertEqual(area(25.19950, 55.25299), "Al Wasl", "Dar Wasl Mall")
         XCTAssertEqual(area(25.2070, 55.2625), "City Walk", "City Walk")
@@ -47,6 +48,18 @@ final class AreaTests: XCTestCase {
         XCTAssertFalse(wide("Bur Dubai", 25.2635, 55.2972))
         XCTAssertFalse(wide("Deira", 25.2700, 55.2975))
         XCTAssertFalse(wide("Al Barsha", 25.1080, 55.2010))
+        XCTAssertTrue(wide("Long Island", 40.6818, -74.0004))
         XCTAssertFalse(wide("Bandra West", 19.06, 72.83))
+    }
+
+    func testIndiasTrailsAreOneName() {
+        // As Apple Maps gave them on 30 Dec 2026.
+        XCTAssertEqual(Precinct.plain("Trade World, Kamla Mills Compound, Lower Parel", country: "IN"), "Lower Parel")
+        XCTAssertEqual(Precinct.plain("Pali Hill, Bandra West", country: "IN"), "Bandra West")
+        XCTAssertEqual(Precinct.plain("Janki Kutir, Juhu Tara, Juhu", country: "IN"), "Juhu")
+        XCTAssertEqual(Precinct.plain("Seth Sarai, Mehrauli", country: "IN"), "Mehrauli")
+        XCTAssertEqual(Precinct.plain("DLF Cyber City, Sector 24", country: "IN"), "DLF Cyber City")
+        XCTAssertEqual(Precinct.plain("Sector 29", country: "IN"), "Sector 29")
+        XCTAssertEqual(Precinct.plain("Soho, London", country: "GB"), "Soho, London")
     }
 }

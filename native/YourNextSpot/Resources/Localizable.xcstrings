@@ -137300,35 +137300,6 @@
         }
       }
     },
-    "Chili is your list of every restaurant, café and bar you've been to, and what you thought of each. Your friends' lists too, so you always know where to go next.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili es tu lista de todos los restaurantes, cafés y bares donde has estado, y qué te pareció cada uno. Y las listas de tus amigos, para saber siempre adónde ir después."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili é a sua lista de todos os restaurantes, cafés e bares onde você já foi, e o que achou de cada um. E as listas dos seus amigos, para você sempre saber aonde ir depois."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili é a tua lista de todos os restaurantes, cafés e bares onde já foste, e o que achaste de cada um. E as listas dos teus amigos, para saberes sempre aonde ir a seguir."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili to Twoja lista odwiedzonych restauracji, kawiarni i barów i tego, co o nich myślisz. A do tego listy znajomych, więc zawsze wiesz, dokąd iść dalej."
-          }
-        }
-      }
-    },
     "Every restaurant, café and bar you've been to, and what you thought of each.": {
       "extractionState": "manual",
       "localizations": {

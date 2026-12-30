@@ -323,12 +323,6 @@ private struct HookStep: View {
         return inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")
     }
 
-    /// What Chili is, for somebody who has never heard of it. The largest text gets the short one: the buttons have to fit too.
-    private var what: String {
-        size.isAccessibilitySize ? String(localized: "Every restaurant, café and bar you've been to, and what you thought of each.")
-            : String(localized: "Chili is your list of every restaurant, café and bar you've been to, and what you thought of each. Your friends' lists too, so you always know where to go next.")
-    }
-
     /// Into setup. The button named who you were joining, so that's remembered.
     private func begin() {
         UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
@@ -383,7 +377,8 @@ private struct HookStep: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("hook.line")
                     .accessibilityAddTraits(.isHeader)
-                    Text(what)
+                    // What Chili is, for somebody who has never heard of it. Short: the globe lives in the room it leaves.
+                    Text("Every restaurant, café and bar you've been to, and what you thought of each.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .opacity(words ? 1 : 0)

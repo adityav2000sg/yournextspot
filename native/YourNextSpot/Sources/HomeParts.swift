@@ -118,7 +118,7 @@ struct HomeHero: View {
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
-            if starIDs.contains(p.id) { return Self.star }
+            if starIDs.contains(p.id) { return Self.star + 12 }   // tall, so it covers more of what stands behind it
             return Self.width(fitted)
         }
         let alone: Set<String> = Set(bunches.compactMap { $0.only?.id })

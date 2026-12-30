@@ -498,6 +498,9 @@ struct TripTabRow: View {
     @State private var ask: ProAsk?
     @State private var showing = false
     private var ids: [String] {
+        #if DEBUG
+        if AppConfig.demo, Launch.has("-tripTab") { return ["demo-outing"] }   // UI tests: a trip with a shared bill in it
+        #endif
         var seen = Set<String>()
         return store.visits.filter { v in let d = TripDay(v.visitDate, .current); return v.place.country == trip.country && d >= trip.first && d <= trip.last }.compactMap(\.outingId).filter { seen.insert($0).inserted }
     }

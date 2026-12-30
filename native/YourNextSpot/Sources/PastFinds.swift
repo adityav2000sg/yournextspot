@@ -63,7 +63,7 @@ final class PastFinds: ObservableObject {
     }
 
     /// Which finds everyone gets. The one place this is decided.
-    nonisolated static func isFree(_ date: Date) -> Bool { true }
+    static func isFree(_ date: Date) -> Bool { FreeRules.pastIsFree(date) }
 
     // MARK: Files
 

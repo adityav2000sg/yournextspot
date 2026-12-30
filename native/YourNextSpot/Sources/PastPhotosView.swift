@@ -20,7 +20,11 @@ struct PastPhotosView: View {
     @State private var logged = 0
     @State private var taps = 0
 
-    private var find: PastFind? { past.finds.first }
+    @ObservedObject private var pro = Pro.shared
+    @State private var ask: ProAsk?
+    private var find: PastFind? { past.finds.first { PastFinds.isFree($0.date) } }
+    /// Kept here and never asked about until they want to go further back than a year.
+    private var older: PastFind? { past.finds.first { !PastFinds.isFree($0.date) } }
     private var fresh: Bool { past.finds.isEmpty && past.waiting.isEmpty && past.reading == nil && logged == 0 && past.left == PastFinds.Left() }
 
     var body: some View {
@@ -61,6 +65,7 @@ struct PastPhotosView: View {
             }
             .onChange(of: find?.id) { _, _ in place = nil; verdict = nil }
             .task { past.resume() }
+            .proAsk($ask, then: {})
         }
         .sessionErrors()
     }
@@ -82,12 +87,16 @@ struct PastPhotosView: View {
 
     private var finished: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(past.stalled ? "Apple Maps isn't answering." : logged > 0 ? "That's all of them." : "Nothing left to ask.")
+            Text(past.stalled ? "Apple Maps isn't answering." : older != nil ? "Some of these are from over a year ago." : logged > 0 ? "That's all of them." : "Nothing left to ask.")
                 .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             if past.stalled {
                 Text("The rest of your photos are kept here. Try again in a minute.").font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: String(localized: "Try again")) { past.resume() }
             } else {
+                if older != nil {
+                    Text("Working out where those were is part of Chili Pro. They're kept here, and adding a place by hand is free however long ago it was.").font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    EmberButton(title: String(localized: "Look further back")) { ask = .past(nil) }.accessibilityIdentifier("pastOlder")
+                }
                 leftOut
                 picker(logged > 0 ? String(localized: "Pick more photos") : String(localized: "Pick other photos"))
             }
@@ -161,7 +170,7 @@ struct PastPhotosView: View {
             }
             .padding(16)
         }
-        .questionPlate(behind: past.finds.count - 1)
+        .questionPlate(behind: past.finds.filter { PastFinds.isFree($0.date) }.count - 1)
     }
 
     private func row(_ p: Place) -> some View {

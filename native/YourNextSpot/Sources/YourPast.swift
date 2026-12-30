@@ -28,6 +28,7 @@ struct YourPastView: View {
     @State private var rating = false
     @State private var importing = false
     @State private var adding = false
+    @State private var photos = false
     @State private var ask: ProAsk?
     @State private var calendar = EKEventStore.authorizationStatus(for: .event)
 
@@ -49,9 +50,11 @@ struct YourPastView: View {
                             Hairline()
                         }
                     } else {
-                        row(String(localized: "Look in your calendar"), String(localized: "It's read on this iPhone and nothing leaves it"), id: "past.calendar") { router.openCalendar = true }
+                        row(String(localized: "Look in your calendar"), String(localized: "It's read on this iPhone"), id: "past.calendar") { router.openCalendar = true }
                         Hairline()
                     }
+                    row(String(localized: "Start from your photos"), String(localized: "Pick a few and say where they were"), id: "past.photos") { photos = true }
+                    Hairline()
                     if !queue.places.isEmpty {
                         row(String(localized: "Rate the places you brought in"), String(localized: "One tap each"), id: "past.rate") { rating = true }
                         Hairline()
@@ -72,6 +75,7 @@ struct YourPastView: View {
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
         .proAsk($ask, then: further)
         .sheet(item: $logging) { b in LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) } }
+        .sheet(isPresented: $photos) { PastPhotosView().environmentObject(store) }
         .sheet(isPresented: $rating) { QuickRateView() }
         .sheet(isPresented: $importing) { ImportHistoryView() }
         .fullScreenCover(isPresented: $adding) { SearchAddView() }

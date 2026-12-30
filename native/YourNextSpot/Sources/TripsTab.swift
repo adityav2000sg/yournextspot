@@ -83,6 +83,15 @@ struct TripsView: View {
 
     /// The trip the field is about, when there's one still to come.
     private var next: BuiltTrip? { built.next }
+    /// With nothing planned, the cities they've eaten in the most, each a tap from their spots there.
+    private var been: [(city: City, spots: Int)] {
+        guard next == nil else { return [] }
+        let spots = Dictionary(grouping: store.visits, by: \.place.cityKey)
+        return store.cities.compactMap { c in
+            guard !c.id.isEmpty, c.id != Facts.nowhere, let vs = spots[c.id] else { return nil }
+            return (c, Set(vs.map { Outlet.key($0.place) }).count)
+        }
+    }
 
     private func make() {
         let s = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -110,7 +119,7 @@ struct TripsView: View {
                         }
                         .padding(.top, 4)
                     } else {
-                        TripGlobe(isOn: isOn && !typing)
+                        TripGlobe(isOn: isOn && !typing, isAlone: been.isEmpty && built.finished.isEmpty && built.cancelled.isEmpty && trips.plans.isEmpty)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
                             Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2)
@@ -150,6 +159,7 @@ struct TripsView: View {
 
     @ViewBuilder private var list: some View {
         let coming = Array(built.coming.dropFirst()), finished = built.finished, off = built.cancelled
+        if let t = next, let d = t.upNext { TripDayAhead(trip: t, day: d) }
         if !coming.isEmpty {
             section(String(localized: "Coming up"), coming, first: 5, all: $allComing) { t in
                 let n = TripDay(.now, .current).days(to: t.first)
@@ -175,6 +185,15 @@ struct TripsView: View {
                 }
             }
         }
+        let mine = been
+        if !mine.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                EmberTitle(title: String(localized: "Your cities"))
+                ForEach(mine.prefix(5), id: \.city.id) { b in
+                    link(MySpotsView.cityShown(b.city.name), String(localized: "\(b.spots) spots"), .spotsIn(SpotsScope(kind: nil, city: b.city.id))).accessibilityIdentifier("trips.city")
+                }
+            }
+        }
     }
     private func section(_ title: String, _ ts: [BuiltTrip], first n: Int, all: Binding<Bool>, line: @escaping (BuiltTrip) -> String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -192,6 +211,9 @@ struct TripsView: View {
         .accessibilityElement(children: .contain)
     }
     private func row<M: View>(_ title: String, _ line: String, _ to: Route, @ViewBuilder menu: @escaping () -> M) -> some View {
+        link(title, line, to).contextMenu { MenuItems { menu() } }
+    }
+    private func link(_ title: String, _ line: String, _ to: Route) -> some View {
         NavigationLink(value: to) {
             VStack(spacing: 0) {
                 HStack(spacing: 16) {
@@ -209,7 +231,6 @@ struct TripsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu { MenuItems { menu() } }
     }
 }
 
@@ -228,6 +249,53 @@ extension BuiltTrip {
             }).joined(separator: "\n"))
         }
         return (out + [String(localized: "Planned with Chili")]).joined(separator: "\n\n")
+    }
+}
+
+extension BuiltTrip {
+    /// The day to look at now: today once they're there, else the first with somewhere to go.
+    var upNext: TripDayPlan? {
+        let today = TripDay(.now, .current)
+        return days.first { $0.day >= today && $0.meals.contains { $0.spot != nil } }
+    }
+}
+
+/// The next trip's first day (or today, once they're there), under the trip itself: where they're eating, a tap away.
+private struct TripDayAhead: View {
+    let trip: BuiltTrip
+    let day: TripDayPlan
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            EmberTitle(title: day.day == TripDay(.now, .current) ? String(localized: "Today") : day.day.heading)
+            ForEach(day.meals.filter { $0.spot != nil }) { m in
+                if let s = m.spot {
+                    NavigationLink(value: Route.place(place(s, m.city))) {
+                        VStack(spacing: 0) {
+                            HStack(spacing: 16) {
+                                TripFace(spot: s)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(TripWords.slot(m.slot, s.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
+                                    Text(s.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                                }
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                EmberChevron()
+                            }
+                            .frame(minHeight: 76)
+                            Hairline()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("trips.ahead")
+    }
+    private func place(_ s: TripSpot, _ c: TripCity) -> Place {
+        let e = Experience(rawValue: s.kind) ?? .restaurant
+        return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
     }
 }
 
@@ -358,6 +426,8 @@ private struct NextTripCard: View {
 /// Drawn here from the outlines on the phone: Apple's map lies flat at this size.
 private struct TripGlobe: View {
     var isOn: Bool
+    /// Nothing under it but the field: on a tall phone it takes the room that's left.
+    var isAlone: Bool
     @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
@@ -377,7 +447,7 @@ private struct TripGlobe: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !isTurning)) { t in
             Canvas { g, size in draw(&g, size, from - angle(t.date)) }
         }
-        .frame(height: UIScreen.main.bounds.height < 700 ? 128 : 260)
+        .frame(height: UIScreen.main.bounds.height < 700 ? 128 : !isAlone ? 260 : min(360, max(260, UIScreen.main.bounds.height - 600)))
         .frame(maxWidth: .infinity)
         .opacity(world == nil ? 0 : 1)
         .animation(Weight.fade, value: world == nil)

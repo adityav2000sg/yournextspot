@@ -98,6 +98,27 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
     }
 
+    /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.
+    func testTripsWithNothingPlanned() {
+        open(["-tab", "trips"])
+        XCTAssertTrue(app.descendants(matching: .any)["tripSentence"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.descendants(matching: .any)["trips.next"].firstMatch.exists)
+        let city = app.buttons.matching(identifier: "trips.city").firstMatch
+        for _ in 0..<8 where !(city.exists && city.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.staticTexts["Your cities"].exists); XCTAssertTrue(city.label.contains("spot"), "Doesn't say how many: \(city.label)")
+        city.tap(); XCTAssertTrue(city.waitForNonExistence(timeout: 8), "It didn't open")
+    }
+    /// With one trip: where they're eating on its first day, and each opens.
+    func testTripsWithOnePlanned() {
+        open(["-tab", "trips", "-tripsMade", "one"])
+        XCTAssertTrue(app.descendants(matching: .any)["trips.next"].firstMatch.waitForExistence(timeout: 30))
+        let ahead = app.descendants(matching: .any)["trips.ahead"].firstMatch, first = ahead.buttons.firstMatch
+        for _ in 0..<8 where !(first.exists && first.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(first.exists, "The first day isn't there"); XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+        XCTAssertFalse(app.staticTexts["Your cities"].exists)
+        first.tap(); XCTAssertTrue(first.waitForNonExistence(timeout: 8), "It didn't open")
+    }
+
     private typealias Ink = (r: Double, g: Double, b: Double)
     private func plain(_ name: String) {
         let (icon, word) = inks(name)

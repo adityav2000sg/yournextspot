@@ -53,8 +53,9 @@ final class PastPhotosUITests: XCTestCase {
         let row = app.buttons["Somewhere else"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30)); sleep(2); shot("largest top")
         reach(row, in: app, "Somewhere else"); shot("largest bottom"); app.terminate()
-        for language in ["pl", "es"] {
-            app = go(["-pastDemo"], language); XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30)); sleep(3); shot(language)
+        for (language, title) in [("pl", "Z Twoich zdjęć"), ("es", "De tus fotos")] {
+            app = go(["-pastDemo"], language)
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 30), "\(language): the title isn't translated"); sleep(3); shot(language)
             app.terminate()
         }
     }

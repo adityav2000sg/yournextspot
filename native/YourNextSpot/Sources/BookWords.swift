@@ -36,6 +36,8 @@ enum BookingPage {
     /// Whether the page takes the day, time and people from its link. Only companies that say so themselves, or where
     /// another developer has shown it works. Everywhere else the person types them again, and is told so.
     static func fills(_ url: URL) -> Bool { keys(url) != nil }
+    /// Resy takes the day and the people, and no time.
+    static func takesTime(_ url: URL) -> Bool { keys(url).map { $0.joined || $0.time != nil } ?? false }
 
     private struct Keys { let day: String, time: String?, party: String; var joined = false }
     private static func keys(_ url: URL) -> Keys? {
@@ -55,14 +57,27 @@ enum BookingPage {
 
     /// The same page, opened on their day, time and people. A page that doesn't take them comes back as it was.
     static func filled(_ url: URL, _ w: TableWant) -> URL {
-        let url = page(url)
-        guard let k = keys(url), let day = w.day, w.party > 0, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        var url = page(url)
+        guard let k = keys(url), let day = w.day, w.party > 0 else { return url }
+        url = search(url)
+        guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
         var add = [(k.party, "\(w.party)")]
         if k.joined { add.append((k.day, day.description + "T" + (w.clock ?? "19:00"))) }
         else { add.append((k.day, day.description)); if let t = k.time, let clock = w.clock { add.append((t, clock)) } }
         let mine = Set(add.map { $0.0.lowercased() })
         c.queryItems = (c.queryItems ?? []).filter { !mine.contains($0.name.lowercased()) } + add.map { URLQueryItem(name: $0.0, value: $0.1) }
         return c.url ?? url
+    }
+
+    /// SevenRooms has two pages for a place. Tried by hand on 30 Dec 2026: the search page took the details, and the plain one
+    /// ignored them at four places in seven. A page for a group of places has no search page, so it stays.
+    static func search(_ url: URL) -> URL {
+        guard let host = url.host()?.lowercased(), host == "sevenrooms.com" || host.hasSuffix(".sevenrooms.com") else { return url }
+        let parts = url.path().split(separator: "/").map(String.init)
+        guard parts.count >= 2, parts[0] == "reservations" else { return url }
+        let venues = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "venues" }?.value?.split(separator: ",").map(String.init)
+        if let venues, !venues.contains(parts[1]) { return url }
+        return URL(string: "https://www.sevenrooms.com/explore/\(parts[1])/reservations/create/search/") ?? url
     }
 
     /// OpenTable's button on a website is a script. The page behind it is the same restaurant's number on another address.

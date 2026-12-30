@@ -108,7 +108,7 @@ struct NextUpCard: View {
         switch s {
         case .howWasIt: ("moon.stars.fill", String(localized: "Let Chili ask how it was"), String(localized: "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen."))
         case .signIn: ("person.crop.circle.fill", String(localized: "Keep your spots safe"), String(localized: "Sign in and they're on any phone you pick up next."))
-        case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, Beli, or a screenshot."))
+        case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, or a screenshot."))
         case .friend: ("person.badge.plus", String(localized: "Add a friend"), String(localized: "See their spots and settle where to go."))
         case .calendar: ("calendar", String(localized: "Find your bookings"), String(localized: "From your calendar, on this phone only."))
         case .diet: ("leaf", String(localized: "Anything you don't eat?"), String(localized: "Picks lean your way."))

@@ -76,6 +76,37 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 6) && done.isHittable, "Closing it closed the finished card too")
     }
 
+    /// What to tap or read clears the bar or the button at the bottom, small iPhone and large.
+    func testNothingHidesBehindTheBottom() {
+        launch(["-dayOne"])
+        let search = app.buttons["Search any spot"], bar = app.tabBars.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(3); shot("home-button")
+        XCTAssertTrue(bar.exists); XCTAssertLessThanOrEqual(search.frame.maxY, bar.frame.minY + 1, "Home's button is behind the tab bar")
+        reach(text("Nothing yet"), "The empty Hit list doesn't say so"); XCTAssertFalse(text("0 spots").exists); shot("home-hitlist-none")
+        launch(["-dayTwo", "-place", "odette", "-log"])
+        let save = app.buttons["Log it"], verdict = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20)); XCTAssertTrue(verdict.waitForExistence(timeout: 5)); sleep(1); shot("log-asking")
+        XCTAssertLessThanOrEqual(verdict.frame.maxY - 20, save.frame.minY - 8, "The ends of the slider are behind Log it")
+        verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.76)).tap(); sleep(1); shot("log-said")
+        save.tap()
+        let done = app.buttons["Done"], share = app.buttons["Share it"]
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(4); shot("log-numbers")
+        let count = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'spots so far'")).firstMatch
+        XCTAssertTrue(count.exists); XCTAssertLessThanOrEqual(count.frame.maxY, share.frame.minY - 8, "The numbers are cut off from their words")
+    }
+
+    /// Surprise me is there for somebody new before anything nearby.
+    func testSurpriseComesFirstForSomeoneNew() {
+        launch(["-dayOne"])
+        let search = app.buttons["Search any spot"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(1)
+        search.tap()
+        let surprise = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Surprise me'")).firstMatch
+        XCTAssertTrue(surprise.waitForExistence(timeout: 10)); sleep(4); shot("search-new")
+        if text("Near you").exists { XCTAssertLessThan(surprise.frame.minY, text("Near you").frame.minY, "Surprise me is under everything nearby") }
+    }
+
     /// Just started, two visits in: the picks and the critics are on Home too.
     func testDayTwo() {
         launch(["-dayTwo"])
@@ -119,13 +150,12 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); field.typeText("Maxwell Food Centre")
         let found = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Maxwell'")).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 25), "Search found nothing"); sleep(2); found.tap()
-        let verdict = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
         let way = app.buttons.matching(NSPredicate(format: "label CONTAINS \"I've been!\"")).firstMatch
         XCTAssertTrue(way.waitForExistence(timeout: 15), "No way to log it"); sleep(1); shot("first-place")
-        if !verdict.exists { way.tap() }
-        XCTAssertTrue(verdict.waitForExistence(timeout: 12)); sleep(1)
-        verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.76)).tap(); sleep(1); shot("first-verdict")
-        app.buttons["Log it"].firstMatch.tap()
+        way.tap()
+        let verdict = app.buttons["Would go back"].firstMatch
+        XCTAssertTrue(verdict.waitForExistence(timeout: 12)); sleep(1); shot("first-verdict")
+        verdict.tap()
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(6); shot("first-done")
         XCTAssertTrue(done.exists && done.isHittable, "The finished card left by itself")

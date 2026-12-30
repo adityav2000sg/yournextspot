@@ -12,12 +12,17 @@ struct BookingLink: Codable, Hashable {
     /// "SevenRooms", or "their website" when the site has its own booking page.
     let platform: String
 }
+/// What a place's own website says about booking: its page, and the number its WhatsApp button goes to.
+struct SiteBooking: Codable, Hashable {
+    var link: BookingLink?
+    var whatsapp: String?
+}
 
 enum TableBooking {
     /// Booking systems, matched on the link's host.
     static let platforms: [(host: String, name: String)] = [
         ("sevenrooms.com", "SevenRooms"), ("resy.com", "Resy"), ("opentable.", "OpenTable"), ("chope.co", "Chope"),
-        ("tablecheck.com", "TableCheck"), ("exploretock.com", "Tock"), ("quandoo.", "Quandoo"), ("thefork.", "TheFork"),
+        ("tablecheck.com", "TableCheck"), ("exploretock.com", "Tock"), ("thefork.", "TheFork"),
         ("eatapp.co", "Eat App"), ("dineout.", "Dineout"), ("eazydiner.com", "EazyDiner"), ("inline.app", "inline"),
         ("resdiary.com", "ResDiary"), ("designmynight.com", "DesignMyNight"), ("hungryhub.com", "Hungry Hub"),
         ("formitable.com", "Formitable"), ("tablein.com", "Tablein"), ("libroreserve.com", "Libro"),
@@ -31,37 +36,43 @@ enum TableBooking {
         return platforms.first { p in p.host.contains("/") ? s.contains(p.host) : host.contains(p.host) }?.name
     }
 
-    private static func cacheKey(_ p: Place) -> String { "book-" + p.id }
+    private static func cacheKey(_ p: Place) -> String { "book2-" + p.id }
 
-    static func cached(_ p: Place) -> BookingLink?? {
+    static func cached(_ p: Place) -> SiteBooking? {
         guard let data = UserDefaults.standard.data(forKey: cacheKey(p)),
               let c = try? JSONDecoder().decode(Cached.self, from: data),
               Date.now.timeIntervalSince(c.at) < 14 * 86400 else { return nil }
-        return .some(c.link)
+        return c.found
     }
 
-    private struct Cached: Codable { let link: BookingLink?; let at: Date }
+    private struct Cached: Codable { let found: SiteBooking; let at: Date }
 
     /// The booking page for a place, from its website. Cached for a fortnight, misses included.
-    static func find(_ p: Place, site: URL?) async -> BookingLink? {
+    static func find(_ p: Place, site: URL?) async -> BookingLink? { await read(p, site: site).link }
+    static func read(_ p: Place, site: URL?) async -> SiteBooking {
+        #if DEBUG
+        // Tests: `-bookLink https://…` is every place's booking page, `-bookChat 971…` its WhatsApp, and `-bookLink none` means neither.
+        if let l = Launch.value("-bookLink") { return .init(link: URL(string: l).flatMap { u in l == "none" ? nil : .init(url: u, platform: platform(for: u) ?? "their website") }, whatsapp: Launch.value("-bookChat")) }
+        #endif
         if let c = cached(p) { return c }
-        var found: BookingLink?
+        var found = SiteBooking(), sure = site == nil
         if let site {
-            if let name = platform(for: site) { found = BookingLink(url: site, platform: name) }
-            else { found = await scan(site) }
+            if let name = platform(for: site) { found.link = BookingLink(url: site, platform: name); sure = true }
+            else if let s = await scan(site) { found = s; sure = true }
         }
-        if let data = try? JSONEncoder().encode(Cached(link: found, at: .now)) { UserDefaults.standard.set(data, forKey: cacheKey(p)) }
+        // No answer (offline, a slow site) isn't "no booking page": it's looked at again next time.
+        if sure, let data = try? JSONEncoder().encode(Cached(found: found, at: .now)) { UserDefaults.standard.set(data, forKey: cacheKey(p)) }
         return found
     }
 
-    private static func scan(_ site: URL) async -> BookingLink? {
+    private static func scan(_ site: URL) async -> SiteBooking? {
         var req = URLRequest(url: site, timeoutInterval: 8)
         req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
                      forHTTPHeaderField: "User-Agent")
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
               (resp as? HTTPURLResponse).map({ (200..<400).contains($0.statusCode) }) ?? false,
               let html = String(data: data.prefix(1_500_000), encoding: .utf8) ?? String(data: data.prefix(1_500_000), encoding: .isoLatin1) else { return nil }
-        return links(in: html, base: resp.url ?? site)
+        return SiteBooking(link: links(in: html, base: resp.url ?? site), whatsapp: BookingChat.number(in: html))
     }
 
     /// Pure, so it can be checked on its own: a booking-system link wins, then the site's own "Book" page.

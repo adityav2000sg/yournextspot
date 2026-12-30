@@ -27,6 +27,7 @@ struct YourNextSpotApp: App {
         }
         #endif
         UITabBarItem.appearance().badgeColor = UIColor(Ember.ember)   // our red, not the system's
+        FreeRules.start()
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
@@ -109,6 +110,8 @@ enum Route: Hashable {
     case whereNow
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
+    /// You and a friend, about places.
+    case chat(Friend)
     /// Your verdicts beside the published best lists.
     case critics
     /// Trip mode: your trips, and one of them.
@@ -119,6 +122,12 @@ enum Route: Hashable {
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
     case yearHabits
+    /// Hot Takes for any year and city (Chili Pro).
+    case hotTakes
+    /// Places found in your calendar and photos (Chili Pro past the last year).
+    case yourPast
+    /// Who owes whom, over shared bills.
+    case tab
 }
 
 struct RootView: View {
@@ -288,7 +297,7 @@ struct RootView: View {
             Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
             #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
-                .badge(store.incoming.count)
+                .badge(store.incoming.count + store.chatsWaiting)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
@@ -331,7 +340,7 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
+                if API.token != nil { await store.pullFriends(); await Chats.shared.load(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
             }
         }
         // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).
@@ -347,6 +356,7 @@ struct RootView: View {
                 #if !APPCLIP
                 if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await Pro.shared.loadPlans() } }
                 OutNow.tidy()
+                Tables.shared.turnOver(store: store)
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
                 if Date.now.timeIntervalSince(lastMeRefresh) > 300 || (session.user != nil && session.user?.invitedCount == nil) {
@@ -354,7 +364,7 @@ struct RootView: View {
                     Task { await session.refresh() }
                 }
                 Task {
-                    await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount)
+                    await store.flush(); await store.pullFriends(); await Chats.shared.load(force: true); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount)
                     await ClosedPlaces.shared.refresh(store)   // at most once a day per place
                 }
                 #if !APPCLIP
@@ -364,12 +374,10 @@ struct RootView: View {
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
             if p == .background && onboarded {
-                // Before the others: they leave its day alone.
                 #if !APPCLIP
                 ShareNote.schedule(visits: store.visits)
                 #endif
-                Retention.schedule(spots: store.spotCount)
-                CheckIn.schedule(visits: store.visits, spots: store.spotCount)
+                OldNotes.clear()
             }
         }
         .onOpenURL { url in handle(url) }
@@ -386,9 +394,16 @@ struct RootView: View {
                 .environment(\.zoomSpace, zoomSpace).environment(\.zoomSources, zoomSources)
         }
         .task { await showdown.listenForSharePlay() }
-        .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
-            LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
+        .sheet(item: $trips.logPlace, onDismiss: {
+            trips.logDate = nil
+            #if !APPCLIP
+            // More was shared to Chili than the one just logged.
+            shareIn.check()
+            #endif
+        }) { p in
+            QuickLogView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
+        .sheet(item: $router.quickLog) { s in QuickLogView(start: s).environmentObject(store).environmentObject(session) }
         #if !APPCLIP
         .sheet(item: Binding(get: { shareIn.current }, set: { if $0 == nil { shareIn.finished() } })) { _ in
             ShareInSheet().environmentObject(store)
@@ -414,11 +429,13 @@ struct RootView: View {
                 switch c {
                 case .joining(let o): LogVisitView(place: o.place.place, joining: o)
                 case .editing(let v): LogVisitView(place: v.place, editing: v)
+                case .logging(let p, let d): LogVisitView(place: p, date: d)
                 }
             }
             .environmentObject(store).environmentObject(session)
         }
         #if DEBUG
+        .task { await NudgeShow.run(store) }
         // -worthSharing: as if the weekly note was tapped, on the newest place loved.
         .task {
             if Launch.once("-worthSharing") {
@@ -679,7 +696,7 @@ struct RootView: View {
         await past.load(force: true)
         func free() -> Bool {
             !Task.isCancelled && !Self.writes(tab) && !Self.somethingOpen && !openingUsed && !onboarding && !firstRun && !askPhotos && pendingInvite == nil
-                && router.openOuting == nil && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !past.open.isEmpty
+                && router.openOuting == nil && trips.logPlace == nil && router.quickLog == nil && !router.openCalendar && !showdown.presented && !past.presented && !past.open.isEmpty
         }
         await ByItself.open(if: free) {
             useOpening()
@@ -695,7 +712,7 @@ struct RootView: View {
         guard let o = OutingInviteNudge.next(OutingStore.shared.invites.filter { !heldInvites.contains($0.id) }) else { return }
         func free() -> Bool {
             !Task.isCancelled && !Self.writes(tab) && !onboarding && !firstRun && !askPhotos && pendingInvite == nil && router.openOuting == nil
-                && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !Self.somethingOpen
+                && trips.logPlace == nil && router.quickLog == nil && !router.openCalendar && !showdown.presented && !past.presented && !Self.somethingOpen
         }
         await ByItself.open(if: free) {
             OutingInviteNudge.opened(o.id)
@@ -890,18 +907,21 @@ extension View {
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
-                case .yearHabits:
-                    #if APPCLIP
-                    EmptyView()
-                    #else
-                    YearHabitsView()
-                    #endif
+                #if APPCLIP
+                case .yearHabits, .hotTakes, .yourPast, .tab: EmptyView()
+                #else
+                case .yearHabits: YearHabitsView()
+                case .hotTakes: HotTakesShelf()
+                case .yourPast: YourPastView()
+                case .tab: TabPage()
+                #endif
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)
                 case .friendsOf(let f): FriendsOfFriendView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
+                case .chat(let f): ChatView(friend: f)
                 case .critics:
                     #if APPCLIP
                     EmptyView()

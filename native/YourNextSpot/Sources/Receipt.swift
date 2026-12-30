@@ -260,26 +260,11 @@ struct ReceiptButton: View {
     @State private var read: ReceiptRead?
     @State private var result: String?
     @State private var failed = false
+    @State private var ask: ProAsk?
 
     var body: some View {
         Button {
-            if AppConfig.demo {
-                read = DemoSpots.singapore
-                    ? ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
-                                          ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
-                                  total: 124.70, currency: "S$", subtotal: 104,
-                                  charges: [ReceiptItem(name: "Service charge 10%", price: 10.40), ReceiptItem(name: "GST 9%", price: 10.30)])
-                    : ReceiptRead(items: [ReceiptItem(name: "Cacio e pepe", price: 28), ReceiptItem(name: "Burrata", price: 22),
-                                          ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
-                                  total: 89.28, currency: "$", subtotal: 82,
-                                  charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)])
-            } else if Self.blankForTests {
-                readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
-            } else if VNDocumentCameraViewController.isSupported {
-                choosing = true
-            } else {
-                showPhotos = true
-            }
+            if FreeRules.canScan { snap() } else { ask = .receipt }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text.viewfinder").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(tint)
@@ -341,6 +326,28 @@ struct ReceiptButton: View {
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .sensoryFeedback(.success, trigger: result)
+        .proAsk($ask, other: { read = .empty }, then: snap)
+    }
+
+    private func snap() {
+        if AppConfig.demo {
+            FreeRules.scanned()
+            read = DemoSpots.singapore
+                ? ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
+                                      ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
+                              total: 124.70, currency: "S$", subtotal: 104,
+                              charges: [ReceiptItem(name: "Service charge 10%", price: 10.40), ReceiptItem(name: "GST 9%", price: 10.30)])
+                : ReceiptRead(items: [ReceiptItem(name: "Cacio e pepe", price: 28), ReceiptItem(name: "Burrata", price: 22),
+                                      ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
+                              total: 89.28, currency: "$", subtotal: 82,
+                              charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)])
+        } else if Self.blankForTests {
+            readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
+        } else if VNDocumentCameraViewController.isSupported {
+            choosing = true
+        } else {
+            showPhotos = true
+        }
     }
 
     /// UI tests: `-receiptBlank` hands over a picture with nothing on it, in place of the camera.
@@ -356,7 +363,7 @@ struct ReceiptButton: View {
         Task {
             let r = await ReceiptReader.read(imgs)
             reading = false
-            if r.unreadable { failed = true } else { read = r }
+            if r.unreadable { failed = true } else { FreeRules.scanned(); read = r }
         }
     }
 

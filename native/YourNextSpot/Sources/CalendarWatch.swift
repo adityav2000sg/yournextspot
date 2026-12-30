@@ -11,7 +11,8 @@ import CryptoKit
 // accounts added in Settings). All on the phone, nothing uploaded. An event counts only when its title ("Dinner at
 // X", "Reservation: X", "X reservation") or its Location names a restaurant, café or bar on Apple Maps, by name:
 // - past ones you haven't logged show on Home as "From your calendar", with one notification to say they're there,
-// - upcoming ones go on your hit list, and you get a "how was it?" nudge an hour after the booking ends.
+// - upcoming ones go on your hit list, with a note two hours before if there's something to add (TableTonight), and one
+//   "How was it?" an hour after the booking ends, or the next morning when that's late.
 // Each event is looked at once. Ones you hide stay in "Hidden" and can be brought back.
 // Apple Maps allows about 50 searches a minute, so the scan paces itself, remembers each search, and keeps going
 // in the background of the app (not tied to any screen). A throttled search is retried later, never counted as "no".
@@ -74,7 +75,7 @@ final class CalendarWatch: ObservableObject {
     var rangeLabel: String { Self.ranges.first { $0.months == monthsBack }?.label ?? String(localized: "1 year") }
     /// What it reads, as a whole sentence for the range picked.
     var rangeLine: String {
-        let months = Self.ranges.contains { $0.months == monthsBack } ? monthsBack : 12
+        let months = Self.ranges.contains { $0.months == monthsBack } ? FreeRules.monthsBack(monthsBack) : 12
         return months < 12
             ? String(localized: "Chili reads the last \(months) months of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts.")
             : String(localized: "Chili reads the last \(months / 12) years of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts.")
@@ -105,6 +106,9 @@ final class CalendarWatch: ObservableObject {
         if !d.bool(forKey: "calendar.v2") {
             d.removeObject(forKey: Self.seenKey); d.removeObject(forKey: Self.pendingKey); d.set(true, forKey: "calendar.v2")
         }
+        // v3 reads titles like "Zuma 8pm", notes and booking links too, and wants the whole name: old events get one more look.
+        // What's waiting, hidden or logged stays as it is.
+        if !d.bool(forKey: "calendar.v3") { d.removeObject(forKey: Self.seenKey); d.removeObject(forKey: Self.cacheKey); d.set(true, forKey: "calendar.v3") }
         if let x = d.data(forKey: Self.pendingKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { unlogged = b }
         if let x = d.data(forKey: Self.hiddenKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { hidden = b }
         if let x = d.data(forKey: Self.loggedKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { logged = b }
@@ -157,7 +161,7 @@ final class CalendarWatch: ObservableObject {
     }
 
     private func candidates() async -> [Candidate] {
-        let ek = events, months = monthsBack
+        let ek = events, months = FreeRules.monthsBack(monthsBack)
         let all = await Task.detached(priority: .utility) { CalendarWatch.fetch(ek, monthsBack: months) }.value
         // A repeating event (a standing Friday lunch) is one event with many occurrences. Keep its latest past one
         // and its next upcoming one, each under its own id, so a new week's lunch shows up without flooding the list.
@@ -189,31 +193,44 @@ final class CalendarWatch: ObservableObject {
         if e.calendar?.type == .birthday { return false }
         if let me = e.attendees?.first(where: \.isCurrentUser), me.participantStatus == .declined { return false }
         let loc = (e.location ?? "").lowercased()
-        if onlineHints.contains(where: { loc.contains($0) }) { return false }
+        // A booking site's link in Location is a table, not a video call.
+        if onlineHints.contains(where: { loc.contains($0) }) { return !PlainBooking.names(inNotes: e.notes, link: "\(loc) \(e.url?.absoluteString ?? "")").isEmpty }
         return true
     }
 
     /// What to look up for an event, most specific first. Each must match the Apple Maps result by `name`.
     private static func queries(for e: EKEvent) -> [(text: String, name: String, region: MKCoordinateRegion?)] {
         let region = e.structuredLocation?.geoLocation.map { MKCoordinateRegion(center: $0.coordinate, latitudinalMeters: 800, longitudinalMeters: 800) }
-        let loc = ((e.structuredLocation?.title ?? e.location ?? "").components(separatedBy: "\n").first ?? "")
+        var loc = ((e.structuredLocation?.title ?? e.location ?? "").components(separatedBy: "\n").first ?? "")
             .trimmingCharacters(in: .whitespaces)
+        let link = loc.lowercased().contains("http") ? loc : ""
+        if !link.isEmpty { loc = "" }
         var out: [(String, String, MKCoordinateRegion?)] = []
-        if let name = placeInTitle(e.title) {
+        func add(_ name: String) {
+            guard !out.contains(where: { $0.1.lowercased() == name.lowercased() }) else { return }
             // "Dinner at X" with an address in Location: the address narrows the search.
-            if !loc.isEmpty, similarity(name, loc) < 0.6, region == nil { out.append(("\(name), \(loc)", name, nil)) }
+            if !loc.isEmpty, !NameMatch.same(loc, name), region == nil { out.append(("\(name), \(loc)", name, nil)) }
             out.append((name, name, region))
         }
+        if let name = placeInTitle(e.title) { add(name) }
         if !loc.isEmpty, !out.contains(where: { $0.1 == loc }) { out.append((loc, loc, region)) }
-        return out
+        // Less tidy ones: "Zuma 8pm", then what a booking site wrote in the notes or the link.
+        if placeInTitle(e.title) == nil, let name = PlainBooking.name(inTitle: e.title), !isSomebody(name, e) { add(name) }
+        PlainBooking.names(inNotes: e.notes, link: "\(link) \(e.url?.absoluteString ?? "")").forEach(add)
+        return Array(out.prefix(4))
+    }
+
+    /// "Dinner Ben": who it's with, going by the guests on the event and everyone you've logged a visit with.
+    private static func isSomebody(_ name: String, _ e: EKEvent) -> Bool {
+        let first = Set(((e.attendees ?? []).compactMap(\.name) + Store.shared.visits.flatMap(\.with)).compactMap { NameMatch.words($0).first })
+        return NameMatch.words(name).allSatisfy(first.contains)
     }
 
     /// "Dinner at Burnt Ends", "Drinks @ Atlas" → the place. Shared with trips.
     static func placeInTitle(_ title: String?) -> String? { TripCalendar.placeInTitle(title) }
 
-    private static func similarity(_ a: String, _ b: String) -> Double {
-        max(HistoryImport.similarity(a, b), HistoryImport.similarity(b, a))
-    }
+    /// The event says this place's whole name. One word in common put the wrong place on the list.
+    private static func names(_ said: String, _ p: Place) -> Bool { NameMatch.same(said, p.name, area: [p.city, p.area]) }
 
     // MARK: The scan
 
@@ -246,10 +263,11 @@ final class CalendarWatch: ObservableObject {
         for c in all where seen.contains(c.id) {
             for q in c.queries {
                 guard let hit = cache[Self.cacheKey(q.text, q.region)] else { continue }
-                if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { handle(c, p, store: store, newPast: &recovered, quiet: true); break }
+                if let p = hit, Self.names(q.name, p) { handle(c, p, store: store, newPast: &recovered, quiet: true); break }
             }
         }
         if !recovered.isEmpty { unlogged = (recovered + unlogged).sorted { $0.date > $1.date }; save() }
+        TableTonight.keep(Set(all.map(\.id)))
         total = all.count
         var todo = all.filter { !seen.contains($0.id) }
         checked = total - todo.count
@@ -265,7 +283,7 @@ final class CalendarWatch: ObservableObject {
             for q in c.queries {
                 let key = Self.cacheKey(q.text, q.region)
                 if let hit = cache[key] {
-                    if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { found = p; break }
+                    if let p = hit, Self.names(q.name, p) { found = p; break }
                     continue
                 }
                 // Pace: about 45 searches a minute.
@@ -307,17 +325,24 @@ final class CalendarWatch: ObservableObject {
             let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title, sync: c.sync)
             let known = unlogged.contains { $0.id == b.id } || hidden.contains { $0.id == b.id } || logged.contains { $0.id == b.id }
                 || newPast.contains { $0.id == b.id }
+                // The table was booked through Chili and is here already.
+                || (unlogged + hidden).contains { $0.id.hasPrefix("table-") && Self.same($0, b) }
             guard !known else { return }
             if Self.isLogged(b, in: store) { logged.insert(b, at: 0); save() }
             else if let k = b.sync, accountHidden.contains(k) { hidden.insert(b, at: 0); save() }   // hidden on another phone
             else { newPast.append(b) }
         } else {
+            TableTonight.plan(place, booking: c.id, event: e.eventIdentifier ?? "", start: e.startDate)
             guard !quiet else { return }
             if !store.visited(place) { store.setHitList(place, on: true) }
             if let json = try? JSONEncoder().encode(place) {
-                TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: e.endDate.timeIntervalSinceNow + 3600)
-                // Still not logged the next morning: one more go, opening the log on the booking's date.
-                MorningAfter.schedule(place: place, json: json, booked: e.startDate, ended: e.endDate, booking: c.id)
+                // Asked once: an hour after it ends, or the next morning when that's late.
+                let ask = e.endDate.addingTimeInterval(3600)
+                if !Notify.quiet(ask), NudgeBook.may(.howWasIt) {
+                    let line = Say.howWas(place.name, friends: Said.names(at: place))
+                    NudgeBook.add("nudge-" + place.id, .howWasIt, place: place.id, at: ask)
+                    TripNudge.schedule(title: line.title, body: line.body, placeID: place.id, placeJSON: json, after: ask.timeIntervalSinceNow)
+                } else { MorningAfter.schedule(place: place, json: json, booked: e.startDate, ended: e.endDate, booking: c.id) }
             }
         }
     }
@@ -363,7 +388,8 @@ final class CalendarWatch: ObservableObject {
             let items = try await MKLocalSearch(request: req).start().mapItems
             for item in items.prefix(5) {
                 guard let n = item.name, let cat = item.pointOfInterestCategory, Self.allowed.contains(cat) || (cat == .foodMarket && KindHints.serves(n)), !Surprise.isJunk(n) else { continue }
-                if Self.similarity(name, n) >= 0.6 { return .place(Place(item: item)) }
+                let p = Place(item: item)
+                if Self.names(name, p) { return .place(p) }
             }
             return .none
         } catch let error as MKError where error.code == .placemarkNotFound {
@@ -452,6 +478,14 @@ final class CalendarWatch: ObservableObject {
         logged = done + logged.filter { b in !done.contains { $0.id == b.id } }
         save()
     }
+
+    /// A table booked through Chili that has been: ready to log, unless the calendar already found the same evening.
+    func take(_ b: Booking, store: Store) {
+        guard !Self.isLogged(b, in: store), !(unlogged + hidden + logged).contains(where: { Self.same($0, b) }) else { return }
+        unlogged = (unlogged + [b]).sorted { $0.date > $1.date }
+        save()
+    }
+    private static func same(_ a: Booking, _ b: Booking) -> Bool { a.id == b.id || (a.place.id == b.place.id && abs(a.date.timeIntervalSince(b.date)) < 6 * 3600) }
 
     /// The log screen closed. Only a saved visit moves the booking to Logged; Cancel leaves it to log.
     func finished(_ b: Booking, store: Store) {
@@ -560,7 +594,7 @@ final class CalendarWatch: ObservableObject {
 
     private func notify(_ b: [Booking]) async {
         // Still in onboarding: the finds are on screen as they come, and notifications are asked after the first log.
-        guard let first = b.first, Notify.enabled(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
+        guard let first = b.first, NudgeBook.may(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         let c = UNMutableNotificationContent()
         c.title = b.count == 1 ? String(localized: "You went to \(first.place.name)") : String(localized: "\(b.count) spots from your calendar")
@@ -694,9 +728,7 @@ struct CalendarFindsView: View {
                 }
 
                 Section {
-                    Picker("Look back", selection: $watch.monthsBack) {
-                        ForEach(CalendarWatch.ranges, id: \.months) { Text($0.label).tag($0.months) }
-                    }
+                    LookBackPicker()
                     .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 8) {
@@ -719,7 +751,7 @@ struct CalendarFindsView: View {
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .task { await watch.scan(store: store) }
             .sheet(item: $logging) { b in
-                LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
+                QuickLogView(place: b.place, date: b.date).environmentObject(store).onDisappear { watch.finished(b, store: store) }
             }
         }
     }

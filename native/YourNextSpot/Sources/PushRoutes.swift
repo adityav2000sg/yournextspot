@@ -18,6 +18,12 @@ enum PushRoutes {
             router.tab = "friends"
             Task { await openFriendsVisit(id, owner: owner) }
             return true
+        case "chat":
+            // Friends, then what they said.
+            router.tab = "friends"
+            guard let id = info["friendId"], !id.isEmpty else { return true }
+            router.openChat = Store.shared.friends.first { $0.id == id } ?? Friend(id: id, name: title)
+            return true
         case "joined":
             guard let id = info["userId"], !id.isEmpty else { router.tab = "friends"; return true }
             router.tab = "friends"
@@ -39,6 +45,12 @@ enum PushRoutes {
                 Task { await Crews.shared.load() }
             }
             return true
+        #if !APPCLIP
+        case "tab":
+            router.tab = "friends"
+            router.openTab = true
+            return true
+        #endif
         case "hottakes":
             // Your year is ready (or on its last day): Hot Takes itself.
             router.tab = "passport"

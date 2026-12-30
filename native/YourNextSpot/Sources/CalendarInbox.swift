@@ -86,7 +86,7 @@ struct CalendarInboxView: View {
             // Logged from the place page instead of Log it: move those bookings along too.
             .onChange(of: store.visits.count) { _, _ in watch.sweep(store: store) }
             .sheet(item: $logging) { b in
-                LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
+                QuickLogView(place: b.place, date: b.date).environmentObject(store).onDisappear { watch.finished(b, store: store) }
             }
             .sheet(isPresented: $showAll) { CalendarFindsView() }
         }

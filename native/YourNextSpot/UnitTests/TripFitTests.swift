@@ -9,7 +9,7 @@ final class TripFitTests: XCTestCase {
     func jan(_ d: Int) -> TripDay { TripDay(2027, 1, d) }
     func at(_ d: Int, _ h: Double) -> Date { jan(d).at(h, india) }
     func spot(_ id: String, _ kind: String, _ p: TripPoint, _ score: Double = 5, north km: Double = 0, hit: Bool = false) -> TripSpot {
-        TripSpot(id: id, name: id, kind: kind, lat: p.lat + km / 111, lng: p.lng + 0.0003, votes: [.init(kind: "guide", line: "x")], score: score, onHitList: hit)
+        TripSpot(id: id, name: id, kind: kind, lat: p.lat + km / 111, lng: p.lng + 0.002, votes: [.init(kind: "guide", line: "x")], score: score, onHitList: hit)
     }
     /// The city's best are in the middle of town, and there's something decent beside both.
     var pool: [TripSpot] {
@@ -64,7 +64,7 @@ final class TripFitTests: XCTestCase {
         XCTAssertEqual(slots(p), [.morning, .lunch, .afternoon, .evening])
         let cafe = p.meals[2]
         XCTAssertEqual(cafe.spot?.id, "cafe by taj"); XCTAssertEqual(clock(cafe), 18)
-        XCTAssertEqual(cafe.near?.event, "dinner"); XCTAssertEqual(cafe.near?.before, true); XCTAssertEqual(cafe.near?.walk, 8)
+        XCTAssertEqual(cafe.near?.event, "dinner"); XCTAssertEqual(cafe.near?.before, true); XCTAssertEqual(cafe.near?.walk, 9)   // 540 m in a straight line
         XCTAssertNil(p.meals[3].spot)
     }
     func testABookedLunchGetsCoffeeAfterIt() {

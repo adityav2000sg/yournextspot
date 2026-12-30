@@ -9,7 +9,7 @@ export const termsFrom = (): string | null => process.env.TERMS_FROM?.trim() || 
 /** `to` is where to write to us, already a link. */
 export const termsBody = (to: string) => `<p>Chili is where you keep the restaurants, cafés and bars you've been to, and share them with friends if you want to. By using it, you agree to what's on this page. It's an agreement between you and Aditya Vaidya, who runs Chili ("we" and "us" below), and not with Apple. If you don't agree, please don't use Chili. You can write to us at ${to}.</p>
 <h2>Who can use Chili</h2>
-<p>You need to be at least 13, or older where the law where you live sets a higher age. If the law where you live says you need a parent's or guardian's permission to use an app like this, ask them first. Your account is yours alone, so don't use somebody else's name or photo to pretend to be them.</p>
+<p>You need to be at least 16, or older where the law where you live sets a higher age. If the law where you live says you need a parent's or guardian's permission to use an app like this, ask them first. Your account is yours alone, so don't use somebody else's name or photo to pretend to be them.</p>
 <h2>What's yours</h2>
 <p>Everything you log, write and photograph stays yours. You let us store, copy, resize, translate and show it, anywhere in the world and for free, only so that Chili can work and only to the people you choose. That ends when you delete it or your account, apart from backups for up to 30 days, what friends already have on a visit or in a chat you shared, and the reports described below. You can download it or delete your account at any time, in Profile.</p>
 <p>You're responsible for what you add and write. Only add photos and words you have the right to share.</p>
@@ -38,7 +38,7 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 <li><b>Terrorism.</b> We remove accounts we find that are run by or for a terrorist organisation banned in the UK, and content that supports one.</li>
 <li><b>Harmful but legal things</b>, such as posts that encourage self-harm or bully somebody, can be removed too, because people under 18 may use Chili.</li>
 </ul>
-<p>We don't check everything people share before others see it, and we can't promise to find or stop everything. What people write and post is theirs, not ours, and it doesn't mean we agree with it.</p>
+<p>We don't check everything people share before others see it, and we can't promise to find or stop everything. If something is false, hurtful or uses your photo or words without permission, tell us: once we know, we look at it and take it down if it breaks these terms or the law. That goes for people and for places, on Chili or not. As far as the law allows, we aren't responsible for something nobody has told us about. What people write and post is theirs, not ours, and it doesn't mean we agree with it.</p>
 <h2>How to report something</h2>
 <p>Press and hold a visit, comment or message and choose Report. For a person, open their profile, tap the three dots and choose Report. If you think it breaks the law, choose "This is illegal". You can also email us, with or without an account.</p>
 <p>We never tell anybody who reported them. The person at Chili who deals with reports can see who sent each one. A post or comment you report is hidden from everyone but the person who wrote it straight away. We aim to look at every report within 24 to 48 hours. If we decide it's fine, it comes back.</p>
@@ -53,7 +53,7 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 <h2>Reports we keep</h2>
 <p>A report stays after an account is deleted, so that something harmful isn't forgotten. It doesn't keep the name of the person who made it. What they wrote on it is deleted once we've dealt with it. One year after we've dealt with it, the whole report is deleted.</p>
 <h2>Chili Pro</h2>
-<p>Chili Pro is optional. The app shows the price and any free time before you buy. Apple takes the payment, and a subscription renews until you cancel it in your Apple account, at least 24 hours before it ends. Apple handles refunds, under its own rules. If you stop, everything you've logged stays. What Pro includes can change over time.</p>
+<p>Chili Pro is optional. The app shows the price and any free time before you buy. Apple takes every payment, and we never see your card. The price is the one Apple shows you, and a subscription renews until you cancel it in your Apple account, at least 24 hours before it ends. Apple handles refunds, under its own rules. If you stop, everything you've logged stays. What Pro includes can change over time.</p>
 <h2>Places, bookings and bills</h2>
 <p>Chili helps you remember and choose. It isn't advice. Picks, ratings, opening times, prices, menus and maps can be wrong or out of date, so check with the place before you go.</p>
 <p><b>Never rely on Chili for allergies, diets or anything about your health.</b> Ask the place every time. If you drink, follow the law where you are, and never drink and drive.</p>

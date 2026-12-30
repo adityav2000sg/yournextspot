@@ -90,7 +90,8 @@ struct TripsView: View {
         typing = false; sentence = ""
         // Free, everything said here is about the one trip. With Pro it's a new one, unless it says it changes something.
         let said = TripAsk.read(s, today: TripDay(.now, .current))
-        let moves = !said.hasPlace && (said.shift != nil || said.grow != nil)   // "A day later": than the one they have.
+        // "A day later", "in February instead": than the one they have.
+        let moves = !said.hasPlace && (said.shift != nil || said.grow != nil || ((said.around != nil || said.first != nil) && TripRules.isInstead(s)))
         desk.order = TripOrder(sentence: s, changes: !pro.active || moves || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
     }
 

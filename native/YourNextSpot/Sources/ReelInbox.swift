@@ -106,7 +106,7 @@ struct ReelInboxPage: View {
                                 }
                             } icon: { Image(systemName: "play.rectangle") }
                         }
-                        .contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { inbox.done(r.id) } }
+                        .contextMenu { MenuItems { Button("Remove", systemImage: "trash", role: .destructive) { inbox.done(r.id) }.tint(.red) } }
                     }
                 }
             }

@@ -9,6 +9,7 @@ extension TripDay {
     private var label: Date { at(12, TimeZone(identifier: "UTC")!) }
     private func say(_ f: Date.FormatStyle) -> String { var f = f; f.timeZone = TimeZone(identifier: "UTC")!; return label.formatted(f) }
     var short: String { say(.dateTime.day().month(.abbreviated)) }
+    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
     /// "3–8 Mar", with the year when it isn't this one.
@@ -17,7 +18,6 @@ extension TripDay {
         let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
         return (last.y == y && self.y == y ? style : style.year()).format(at(12, .current)..<last.at(12, .current))
     }
-    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     /// A line of its own. Spanish, Portuguese and Polish write days with a small letter, but not at the start of one.
     var heading: String { full.lineStart }
 }
@@ -45,6 +45,8 @@ struct TripMakeView: View {
     @State private var picking = false
     @State private var picked = Set<TripDay>()
     @State private var asking = false
+    /// The days have taken the map's place.
+    @State private var there = false
     var body: some View {
         ZStack {
             if maker.needsAccount {
@@ -54,7 +56,7 @@ struct TripMakeView: View {
                 }
                 .transition(.opacity)
             } else if maker.step == .building || maker.step == .done || (maker.step == .reading && maker.early) {
-                TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
+                TripBuildView(maker: maker, scene: maker.scene, solid: there).transition(.opacity)
             } else {
                 ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
                     .transition(.opacity)
@@ -64,7 +66,8 @@ struct TripMakeView: View {
         .animation(Weight.fade, value: maker.needsAccount)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // The days never run under the back button.
+        // The days never run under the back button; the map does.
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(mapping ? .hidden : .visible, for: .navigationBar)
         .onAppear { if maker.step == .reading, !maker.started { maker.start(order) } }
         // Back stops it. Another tab doesn't: it's still being built when they return.
         .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
@@ -73,6 +76,9 @@ struct TripMakeView: View {
         .onChange(of: session.user?.id) { _, id in if id != nil { maker.signedIn() } }
         .onChange(of: maker.step) { _, s in
             asking = s == .calendar
+            there = false
+            // The bar turns solid once the map has faded: sooner, it cuts a dark strip off its top.
+            if s == .done { Task { try? await Task.sleep(for: .seconds(0.5)); if maker.step == .done { there = true } } }
             if case .nights(let d) = s { picked = Set(d) }
         }
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in await pick(c) } }
@@ -80,6 +86,8 @@ struct TripMakeView: View {
             TripCalendarSheet(dated: maker.saidWhen) { yes in asking = false; await maker.useCalendar(yes) }
         }
     }
+
+    private var mapping: Bool { !maker.needsAccount && (maker.step == .building || (maker.step == .done && !there) || (maker.step == .reading && maker.early)) }
 
     private func pick(_ c: HereCity) async {
         if case .nights = maker.step { await maker.answer(picked.sorted(), TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)) } else { await maker.place(c) }
@@ -299,112 +307,124 @@ enum TripWords {
 struct TripBuildView: View {
     @ObservedObject var maker: TripMaker
     @ObservedObject var scene: TripSceneModel
+    var solid = true
     @State private var landed = false
-    @State private var leaving = false
-    @State private var flying = false
-    @State private var settled = false
-    @State private var spots: [String: CGRect] = [:]
+    @State private var foot: CGFloat = 220
+    @State private var slow = false
+    @State private var bar = 0.02
 
     var body: some View {
-        GeometryReader { g in
-            let tall = max(260, g.size.height * 0.64)
-            ZStack(alignment: .top) {
-                if landed, let t = maker.trip {
-                    TripDaysView(trip: t, facesShown: settled, mapShown: settled, scene: scene).transition(.opacity)
-                }
-                // One map all the way: it shrinks and flattens into the top of the days, and only then scrolls with them.
-                if !settled {
-                    VStack(spacing: 0) {
-                        TripScene(model: scene, ends: TripDaysView.mapHeight).frame(height: tall)
-                        words.padding(.horizontal, Theme.margin).opacity(leaving ? 0 : 1)
-                        Spacer(minLength: 0)
+        ZStack {
+            if landed, let t = maker.trip {
+                TripDaysView(trip: t, solid: solid).transition(scene.still ? .opacity : .opacity.combined(with: .offset(y: 32)))
+            } else {
+                GeometryReader { g in
+                    ZStack(alignment: .bottom) {
+                        TripBuildMap(model: scene, foot: foot + g.safeAreaInsets.bottom, top: g.safeAreaInsets.top).ignoresSafeArea()
+                        panel
                     }
-                    .allowsHitTesting(!landed)
                 }
-                if landed, !settled, let t = maker.trip { flight(t, g.size) }
+                .transition(.opacity)
             }
-            .coordinateSpace(name: "trip")
-            .onPreferenceChange(TripFaceFrames.self) { spots = $0 }
-            .onChange(of: maker.step) { _, s in if s == .done { Task { await land() } } }
         }
+        .onChange(of: maker.step, initial: true) { _, s in if s == .done { withAnimation(.smooth(duration: scene.still ? 0.2 : 0.45)) { landed = true } } }
+    }
+
+    /// What it's doing, always in words, how far it is, and a way out.
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            words
+            if maker.problem == nil {
+                Capsule().fill(Ember.ink.opacity(0.12)).frame(height: 4)
+                    .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(Ember.ember).frame(width: max(4, g.size.width * bar)) } }
+                    .accessibilityHidden(true)
+                if maker.step == .building {
+                    TextLink(title: String(localized: "Cancel"), chevron: false) { maker.cancel() }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+            // Its licence asks for this wherever an outline shows. Its line is kept while the trip has one, so the words never jump.
+            if !scene.shapes.isEmpty {
+                Text("City outline © OpenStreetMap contributors").scaledFont(11, cap: 1.35).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trip.outline." + (scene.at?.name ?? ""))
+                    .opacity(scene.outline == nil ? 0 : 1).accessibilityHidden(scene.outline == nil).animation(Weight.fade, value: scene.outline == nil)
+            }
+        }
+        .readableColumn()
+        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, maker.problem == nil ? 8 : 24)
+        .frame(maxWidth: .infinity)
+        .background {
+            LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.27), .init(color: Theme.ground, location: 0.5)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
+        // Quickly to where it is, then slowly on towards the next part: it never stands still.
+        .task(id: stage) {
+            slow = false
+            guard maker.problem == nil else { return }
+            let (a, b) = reach
+            if scene.still { bar = a } else {
+                withAnimation(.smooth(duration: 0.6)) { bar = max(bar, a) }
+                try? await Task.sleep(for: .seconds(0.6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 14)) { bar = max(bar, b) }
+            }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { withAnimation(Weight.fade) { slow = true } }
+        }
+        .onChange(of: scene.began) { bar = 0.02 }
+    }
+    /// Changes with every part of the work, not with every place.
+    private var stage: String { [scene.at?.key ?? "", scene.leg?.to.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined(separator: "/") }
+    /// Where the bar is at this part, and how far it may creep before the next.
+    private var reach: (Double, Double) {
+        guard !scene.routed else { return (0.95, 1) }
+        guard let c = scene.leg?.to ?? scene.at, let i = scene.cities.firstIndex(of: c) else { return (0.02, 0.12) }
+        let one = 0.8 / Double(max(1, scene.cities.count)), from = 0.12 + one * Double(i)
+        return scene.kept > 0 ? (from + one * 0.8, from + one) : scene.count > 0 ? (from + one * 0.2, from + one * 0.75) : (from, from + one * 0.2)
     }
 
     @ViewBuilder private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let p = maker.problem {
-                Text("That didn't finish.").typo(.title).foregroundStyle(Ember.ink)
+                Text(maker.sparse ? scene.cities.map(\.shown).formatted(.list(type: .and)) : String(localized: "That didn't finish.")).typo(.title).foregroundStyle(Ember.ink)
                 Text(p).font(Typo.body).foregroundStyle(Ember.ink2)
-                EmberButton(title: String(localized: "Try again")) { maker.build() }.padding(.top, 12)
-            } else if scene.routed {
-                Text(TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
+                EmberButton(title: maker.sparse ? String(localized: "Change it") : String(localized: "Try again")) { if maker.sparse { maker.cancel(); maker.change() } else { maker.build() } }.padding(.top, 12)
+            } else {
+              Text("Building your trip").font(Typo.secondary).foregroundStyle(Ember.ink2)
+              if scene.routed {
+                Text(scene.cities.map(\.shown).formatted(.list(type: .and))).typo(.title).foregroundStyle(Ember.ink)
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
-            } else if let c = scene.at {
+              } else if let l = scene.leg {
+                Text(l.to.shown).typo(.title).foregroundStyle(Ember.ink)
+                Text("Next stop.").font(Typo.body).foregroundStyle(Ember.ink2)
+              } else if let c = scene.at {
                 Text(c.shown).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
                 Text(scene.cities.count > 1 ? "Finding your cities." : "Reading who loves what here.").font(Typo.body).foregroundStyle(Ember.ink2)
+              }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         // A new city's name replaces the last one at once: fading, the two sat on top of each other.
-        .id([scene.at?.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined())
+        .id(stage)
         .transition(.identity)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.updatesFrequently)
     }
-
-    private func land() async {
-        // The words go first, so the days never fade in through them.
-        withAnimation(.easeOut(duration: 0.2)) { leaving = true }
-        scene.flatten()
-        if scene.still { withAnimation(Weight.fade) { landed = true; settled = true }; return }
-        try? await Task.sleep(for: .seconds(0.45))
-        withAnimation(.easeOut(duration: 0.4)) { landed = true }
-        try? await Task.sleep(for: .seconds(0.45))
-        flying = true
-        try? await Task.sleep(for: .seconds(0.95 + 0.09 * Double(min(8, spots.count))))
-        settled = true
-    }
-
-    /// Each photo lifts off the city it's in and lands in its day.
-    private func flight(_ t: BuiltTrip, _ size: CGSize) -> some View {
-        let head = CGSize(width: size.width, height: TripDaysView.mapHeight)
-        let meals = t.days.flatMap(\.meals).filter { spots[$0.id].map { $0.minY < size.height } ?? false }
-        return ForEach(Array(meals.enumerated()), id: \.element.id) { i, m in
-            if let s = m.spot, let to = spots[m.id], let c = t.cities.first(where: { $0 == m.city }) {
-                // Off the city's map, or off the city's dot in its country.
-                let from = scene.mapped != nil ? CGPoint(x: head.width / 2, y: head.height / 2) : scene.point(c, head)
-                TripFace(spot: s, size: 52)
-                    .scaleEffect(flying ? 1 : 0.4)
-                    .position(x: flying ? to.midX : from.x, y: flying ? to.midY : from.y)
-                    .opacity(flying ? 1 : 0)
-                    .animation(.spring(response: 0.7, dampingFraction: 0.84).delay(Double(i) * 0.09), value: flying)
-            }
-        }
-        .allowsHitTesting(false)
-    }
 }
 
-private struct TripFaceFrames: PreferenceKey {
-    static let defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { a, _ in a } }
-}
-
-/// The days. The first one is open for everyone; the rest are Pro's, planned and waiting.
+/// The days, all of them open for everyone. What Pro adds is more trips and more changes (TripRules).
 struct TripDaysView: View {
-    static let mapHeight: CGFloat = 220
+    private static var mapHeight: CGFloat { UIScreen.main.bounds.height < 700 ? 220 : 260 }
     let trip: BuiltTrip
-    var facesShown = true
-    var mapShown = true
-    @StateObject private var own = TripSceneModel()
-    private let given: TripSceneModel?
+    /// False while it takes the building map's place.
+    var solid = true
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
-    @State private var offering = false
     @State private var changing = false
     @State private var change: String?
     @Environment(\.dismiss) private var dismiss
@@ -412,18 +432,13 @@ struct TripDaysView: View {
     /// As it is now: it may have been called off, or brought back, since this page opened.
     private var now: BuiltTrip { built.all.first { $0.id == trip.id } ?? trip }
     private var off: Bool { now.cancelled != nil }
-    /// The first day is everyone's, and so are the days that have been and today. What's still to come is Pro's.
-    /// A day with nothing on it is open too: "planned too" is only said of days that are.
-    private func isOpen(_ d: TripDayPlan) -> Bool { pro.works || trip.whole == true || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
-    private var shut: Int { trip.days.filter { !isOpen($0) }.count }
-    init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 
     var body: some View {
         let went = Facts.went(now, store.visits)
         ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                TripScene(model: given ?? own).frame(height: Self.mapHeight).opacity(mapShown ? 1 : 0)
+                TripMap(trip: trip, went: went).frame(height: Self.mapHeight).clipShape(Corner.shape(Corner.card)).padding(.horizontal, Theme.margin)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
@@ -435,10 +450,8 @@ struct TripDaysView: View {
                 .padding(.horizontal, Theme.margin)
                 if !off { TripTabRow(trip: now).padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
-                let first = trip.days.first { !isOpen($0) }
                 ForEach(trip.days) { d in
-                    if d == first, !off { offer }
-                    Group { if isOpen(d) { day(d, went) } else { closed(d) } }.id(d.id)
+                    day(d, went).id(d.id)
                 }
                 .padding(.horizontal, Theme.margin)
             }
@@ -446,8 +459,6 @@ struct TripDaysView: View {
             .readableColumn()
         }
         .task {
-            guard given == nil else { return }
-            own.show(trip)
             // Under way: it opens on today.
             guard !off, trip.first < today, today <= trip.last, let d = trip.days.first(where: { $0.day == today }) else { return }
             try? await Task.sleep(for: .seconds(0.4))
@@ -455,31 +466,24 @@ struct TripDaysView: View {
         }
         }
         .background(Theme.ground)
-        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(solid ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
-                    if !off { ShareLink(item: trip.words(isOpen)) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
-                    TripActions(trip: now) { dismiss() }
+                    MenuItems {
+                        if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
+                        if !off { ShareLink(item: trip.words { _ in true }) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
+                        TripActions(trip: now) { dismiss() }
+                    }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More").accessibilityIdentifier("trip.more")
             }
         }
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
             TripChangeSheet { change = $0; changing = false }
         }
         // All of its days open: that's one Pro planned.
         .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
-    }
-
-    private var offer: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(shut == 1 ? "Your other day is planned too." : "Your other \(shut) days are planned too.").font(Typo.body).foregroundStyle(Ember.ink)
-            EmberButton(title: String(localized: "See every day")) { offering = true }
-        }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func head(_ d: TripDayPlan) -> some View {
@@ -498,12 +502,12 @@ struct TripDaysView: View {
                 case .booked(_, let name, let at):
                     row(m, name, String(localized: "Already booked, \(time(at, m.city))"), nil)
                 case .spot(let s):
-                    let v = went[s.id], p = v?.place ?? place(s, m.city)
+                    let v = went[s.id], p = v?.place ?? s.place(in: m.city)
                     NavigationLink(value: Route.place(p)) {
                         row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "", s, went: v != nil)
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { if d.day <= today { Button("Log a visit", systemImage: "square.and.pencil") { Trips.shared.logPlace = p } } }
+                    .contextMenu { if d.day <= today { MenuItems { Button("Log a visit", systemImage: "square.and.pencil") { Trips.shared.logPlace = p } } } }
                 }
             }
         }
@@ -511,10 +515,9 @@ struct TripDaysView: View {
     private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?, went: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Group {
-                if let s { TripFace(spot: s).overlay(alignment: .bottomTrailing) { if went { tick } }.opacity(facesShown ? 1 : 0) }
+                if let s { TripFace(spot: s).overlay(alignment: .bottomTrailing) { if went { tick } } }
                 else { Image(systemName: "checkmark").scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true) }
             }
-            .background(GeometryReader { g in Color.clear.preference(key: TripFaceFrames.self, value: [m.id: g.frame(in: .named("trip"))]) })
             VStack(alignment: .leading, spacing: 4) {
                 Text(TripWords.slot(m.slot, s?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
                 Text(name).font(Typo.headline).foregroundStyle(Ember.ink)
@@ -531,32 +534,6 @@ struct TripDaysView: View {
             .frame(width: 20, height: 20).background(Theme.primary, in: Circle()).overlay(Circle().stroke(Theme.ground, lineWidth: 2))
             .offset(x: 4, y: 4).accessibilityHidden(true)
     }
-    /// Planned, and not named: the shapes stand in for the words, so nothing behind them can be read or heard.
-    private func closed(_ d: TripDayPlan) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            head(d)
-            ForEach(d.meals) { m in
-                HStack(spacing: 16) {
-                    Group { if let s = m.spot { TripFace(spot: s) } else { Circle().fill(Ember.deckB).frame(width: 52, height: 52) } }.blur(radius: 9).clipShape(Circle())
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(TripWords.slot(m.slot, m.spot?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
-                        Capsule().fill(Ember.wash).frame(width: 150, height: 14)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 72)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { offering = true }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(d.day.heading). Planned, with Chili Pro.")
-        .accessibilityAddTraits(.isButton)
-    }
     private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }
-    private func place(_ s: TripSpot, _ c: TripCity) -> Place {
-        let e = Experience(rawValue: s.kind) ?? .restaurant
-        return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
-    }
 }
 #endif

@@ -88,6 +88,8 @@ struct ChiliProView: View {
 
     /// An iPhone SE: everything a little closer together, so it all fits.
     private var short: Bool { UIScreen.main.bounds.height < 700 }
+    /// Text too big for the prices to stay pinned: the whole page scrolls instead.
+    private var flows: Bool { size.isAccessibilitySize || short && size > .xLarge }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
     var body: some View {
@@ -171,13 +173,13 @@ struct ChiliProView: View {
     /// prices; a small one spreads its lines over the room there is.
     private var offer: some View {
         GeometryReader { g in
-            let room = g.size.height, big = size.isAccessibilitySize
+            let room = g.size.height, big = flows
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !short, !big { photo(under: g.safeAreaInsets.top) }
                     Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         // design-ok: beside the close button on a small iPhone, under it on the rest
-                        .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : big ? 64 : 0)
+                        .fixedSize(horizontal: false, vertical: true).frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : big ? 64 : 0)
                     perks.padding(.top, short ? 12 : 16)
                     if short || big { nearly.padding(.top, 12) }
                     if big { tiles.padding(.top, 20); buy.padding(.top, 24) }
@@ -193,7 +195,7 @@ struct ChiliProView: View {
         .scrollBounceBehavior(.basedOnSize)
         // The prices and the button are always in view, pinned under the page, except at the largest text sizes, where it would cover it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !size.isAccessibilitySize {
+            if !flows {
                 VStack(spacing: short ? 12 : 20) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
         }
@@ -218,7 +220,7 @@ struct ChiliProView: View {
         if lead == nil || !short { all.append(String(localized: "As many picks as you like")) }
         all.append(String(localized: "Your own guide, metal cards, new icons"))
         if lead == nil, !short { all.append(String(localized: "No limit on receipts, lists or filters")) }
-        let spread = short && !size.isAccessibilitySize
+        let spread = short && !flows
         return VStack(alignment: .leading, spacing: spread ? 0 : 12) {
             ForEach(all, id: \.self) { t in
                 perk(t)
@@ -243,6 +245,8 @@ struct ChiliProView: View {
                 }
             }
         }
+        // It comes with the prices: before them its height isn't known yet.
+        .opacity(pro.plans.isEmpty && pro.loading ? 0 : 1).animation(Weight.fade, value: pro.plans.isEmpty)
         .accessibilityHidden(true).allowsHitTesting(false)
     }
 
@@ -277,7 +281,7 @@ struct ChiliProView: View {
     @ViewBuilder private var tiles: some View {
         if pro.plans.isEmpty {
             if pro.loading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 96)
+                ProgressView().frame(maxWidth: .infinity, minHeight: size.isAccessibilitySize ? 96 : short ? 176 : 240)   // about the prices' own height, so the page stands still when they come
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("The App Store isn't answering, so there's no price to show.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -364,9 +368,9 @@ struct ChiliProView: View {
                 Text("Asked. Pro turns on by itself once they say yes.").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 52)
             } else if let plan {
-                EmberButton(title: word(plan), height: short ? 52 : 56) { Task { await buy(plan) } }
+                EmberButton(title: word(plan), height: 52) { Task { await buy(plan) } }
                     .disabled(busy).accessibilityIdentifier("pro.buy")
-                Text(terms(plan)).font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                Text(terms(plan)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             let links = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 24))
@@ -624,7 +628,8 @@ struct ProPage: View {
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }
-                if pro.current?.lifetime != true || pro.current?.stillPaying == true { Button("Manage subscription") { managing = true } }
+                // Pro that came with the account has no subscription to manage.
+                if let c = pro.current, !c.lifetime || c.stillPaying { Button("Manage subscription") { managing = true } }
                 if let c = pro.current, !c.lifetime, let l = pro.plans.first(where: \.lifetime), let p = l.product {
                     Button { Task { await keep(p) } } label: { LabeledContent("Keep Pro for good", value: l.price) }.disabled(keeping)
                 }

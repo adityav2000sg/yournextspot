@@ -399,16 +399,16 @@ struct TabPersonView: View {
         VStack(spacing: 12) {
             if p.youOwe {
                 // Someone without Chili can't agree to it, so there your word settles it.
-                if !p.claimed { EmberButton(title: String(localized: "I've paid \(p.first)"), height: 56) { settle(p) }.accessibilityIdentifier("tab.settle") }
+                if !p.claimed { EmberButton(title: String(localized: "I've paid \(p.first)"), height: 52) { settle(p) }.accessibilityIdentifier("tab.settle") }
             } else if p.claimed {
-                EmberButton(title: String(localized: "It arrived"), height: 56) { settle(p) }.accessibilityIdentifier("tab.settle")
+                EmberButton(title: String(localized: "It arrived"), height: 52) { settle(p) }.accessibilityIdentifier("tab.settle")
             } else {
                 if let link {
                     ShareLink(item: link, message: Text("What's left from our last few bills")) { Text("Send \(p.first) the tab") }
-                        .buttonStyle(EmberButtonStyle(height: 56)).accessibilityIdentifier("tab.send")
+                        .buttonStyle(EmberButtonStyle(height: 52)).accessibilityIdentifier("tab.send")
                         .simultaneousGesture(TapGesture().onEnded { tab.used(key) })
                 }
-                Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "We're square")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("tab.settle")
+                Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "We're square")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 52)).accessibilityIdentifier("tab.settle")
             }
         }
         .disabled(busy)
@@ -461,8 +461,10 @@ struct BillTabRows: View {
     var body: some View {
         VStack(spacing: 0) {
             Menu {
-                ForEach(Array(seats.enumerated()), id: \.offset) { _, s in
-                    Button { Task { await tab.payer(s.key, on: outing.id) } } label: { if s.key == outing.paidBy { Label(s.name, systemImage: "checkmark") } else { Text(s.name) } }
+                MenuItems {
+                    ForEach(Array(seats.enumerated()), id: \.offset) { _, s in
+                        Button { Task { await tab.payer(s.key, on: outing.id) } } label: { if s.key == outing.paidBy { Label(s.name, systemImage: "checkmark") } else { Text(s.name) } }
+                    }
                 }
             } label: {
                 HStack(spacing: 12) {
@@ -601,8 +603,8 @@ struct TripTabView: View {
                         }
                         .plate(Corner.shape(Corner.card))
                         let my = FirstName.of(Session.shared.user?.displayName ?? "")
-                        ShareLink(item: ([title] + r.payments.map { $0.sent(my) }).joined(separator: "\n")) { Text("Send it to everyone") }.buttonStyle(EmberButtonStyle(height: 56))
-                        Button("Everyone has paid") { busy = true; Task { await load(settle: true); busy = false } }.buttonStyle(QuietButtonStyle(height: 56)).disabled(busy).accessibilityIdentifier("trip.settled")
+                        ShareLink(item: ([title] + r.payments.map { $0.sent(my) }).joined(separator: "\n")) { Text("Send it to everyone") }.buttonStyle(EmberButtonStyle(height: 52))
+                        Button("Everyone has paid") { busy = true; Task { await load(settle: true); busy = false } }.buttonStyle(QuietButtonStyle(height: 52)).disabled(busy).accessibilityIdentifier("trip.settled")
                     }
                 } else if failed {
                     LoadFailedRow(title: String(localized: "Couldn't add it up.")) { await load() }

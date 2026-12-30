@@ -36,11 +36,11 @@ final class MapUITests: XCTestCase {
         for i in 0..<4 { big().pinch(withScale: 3, velocity: 3); look("m3 in \(i)") }
         let close = name.label
         // Two fingers tapped once is one step out. A pinch by the test slides the map instead.
-        for i in 0..<12 where name.label != "World" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
+        for i in 0..<12 where name.label != "Worldwide" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
         print("NAMES", seen.joined(separator: " > "))
         // Apple knows no neighbourhood here, only "Sector": one of the names people use, or between them the city's. Brooklyn is looked at below.
-        XCTAssertTrue(["Dubai", "Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "Al Satwa", "Jumeirah", "Umm Suqeim", "Al Barsha", "Dubai Marina", "Dubai Hills"].contains(close), "Up close it said \(close)"); XCTAssertFalse(seen.contains("Sector"), "\(seen)")
-        for n in ["Dubai", "United Arab Emirates", "World"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
+        XCTAssertTrue(["United Arab Emirates, Dubai", "Dubai, Al Quoz", "Dubai, Downtown Dubai", "Dubai, Business Bay", "Dubai, DIFC", "Dubai, City Walk", "Dubai, Al Satwa", "Dubai, Jumeirah", "Dubai, Umm Suqeim", "Dubai, Al Barsha", "Dubai, Dubai Marina", "Dubai, Dubai Hills"].contains(close), "Up close it said \(close)"); XCTAssertFalse(seen.contains { $0.contains("Sector") }, "\(seen)")
+        for n in ["United Arab Emirates, Dubai", "United Arab Emirates", "Worldwide"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
         XCTAssertFalse(seen.contains("")); XCTAssertFalse(seen.contains { $0.contains("\u{2026}") })
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(map.waitForExistence(timeout: 8)); sleep(1); shot("m5 home again")
     }

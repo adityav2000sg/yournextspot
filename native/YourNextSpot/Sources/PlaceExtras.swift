@@ -205,7 +205,16 @@ struct OpeningHours {
         let names = ["mo", "tu", "we", "th", "fr", "sa", "su"]
         let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
         var any = false
-        for rule in s.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !rule.isEmpty {
+        // "Mo-Fr 09:00-17:00, Sa 10:00-14:00": a comma before a day starts a rule that adds to the ones before it, where a
+        // semicolon's replaces them. Words in quotes, and what comes after "||", are notes.
+        let plain = (s.components(separatedBy: "||").first ?? s)
+            .replacingOccurrences(of: #""[^"]*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?<=[\d+]),\s*(?=(?i:mo|tu|we|th|fr|sa|su|ph|sh)\b)"#, with: ";&", options: .regularExpression)
+        for part in plain.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !part.isEmpty {
+            let adds = part.hasPrefix("&")
+            // "PH,Mo-Su": public holidays, and every day as well.
+            let rule = (adds ? String(part.dropFirst()) : part).trimmingCharacters(in: .whitespaces)
+                .replacingOccurrences(of: #"^(?i:(ph|sh)\s*,\s*)+(?=[a-zA-Z])"#, with: "", options: .regularExpression)
             let lower = rule.lowercased()
             if lower.hasPrefix("ph") || lower.hasPrefix("sh") || months.contains(where: { lower.hasPrefix($0) }) { continue }
             // Split into the day part and the time part at the first digit or "off"/"closed".
@@ -240,7 +249,7 @@ struct OpeningHours {
                 ranges.append(a...b)
             }
             guard !ranges.isEmpty else { continue }
-            for d in days { week[d] = ranges }
+            for d in days { week[d] = adds ? (week[d] + ranges).sorted { $0.lowerBound < $1.lowerBound } : ranges }
             any = true
         }
         if !any { return nil }

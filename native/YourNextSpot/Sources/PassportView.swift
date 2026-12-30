@@ -31,7 +31,8 @@ struct PassportView: View {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
     private var recapReady: Bool {
-        store.visits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
+        // Just me visits are never in Hot Takes, so they can't open it either ("you went out 0 times").
+        store.openVisits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
     }
 
     /// Another year to hold this one against, or enough of this one to be worth reading.
@@ -174,9 +175,11 @@ struct PassportView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             Menu {
-                Picker("Show", selection: $filter) {
-                    Text("Everything").tag(Experience?.none)
-                    ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
+                MenuItems {
+                    Picker("Show", selection: $filter) {
+                        Text("Everything").tag(Experience?.none)
+                        ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
+                    }
                 }
             } label: {
                 HStack(spacing: 8) {
@@ -201,12 +204,14 @@ struct PassportView: View {
                         Button { sharePassport(shareImage) } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
                     } else {
                         Menu {
-                            Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
-                            #if !APPCLIP
-                            ForEach(cities.prefix(5), id: \.self) { c in
-                                Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
+                            MenuItems {
+                                Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
+                                #if !APPCLIP
+                                ForEach(cities.prefix(5), id: \.self) { c in
+                                    Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
+                                }
+                                #endif
                             }
-                            #endif
                         } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
                     }
                 }

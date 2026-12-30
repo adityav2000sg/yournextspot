@@ -36,6 +36,21 @@ enum Currency {
         return symbols.first { $0.value == t && !["CNY", "LKR", "NPR"].contains($0.key) }?.key
     }
 
+    /// The symbol for what a bill prints: "SGD" and Singapore's "$" are S$, India's "Rs." is ₹. Nothing printed, or a word
+    /// that's no currency: the spot's own.
+    static func printed(_ s: String, country: String) -> String {
+        let local = code(forCountry: country), t = s.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let own = symbol(local ?? home)
+        switch t.lowercased() {
+        case "": return own
+        case "rs", "re", "rupees", "₨": return ["INR", "PKR", "LKR", "NPR"].contains(local ?? "") ? own : symbol("INR")
+        case "dh", "dhs", "د.إ": return local == "MAD" ? own : symbol("AED")
+        default: break
+        }
+        guard let c = code(forSymbol: t, country: country), symbols[c] != nil || Locale.commonISOCurrencyCodes.contains(c) else { return own }
+        return symbol(c)
+    }
+
     /// Money nobody pays in fractions of.
     private static let whole: Set<String> = ["JPY", "KRW", "VND", "IDR", "CLP", "ISK", "PYG", "UGX", "XAF", "XOF", "RWF", "KMF",
                                              "DJF", "GNF", "VUV", "XPF", "BIF"]
@@ -117,8 +132,10 @@ struct CostField: View {
                 .monospacedDigit()
                 .padding(.horizontal, 16).frame(minHeight: 52)
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-                .onChange(of: amount) { _, new in
-                    let clean = Self.clean(new, decimals: Currency.digits(code: code))
+                .onChange(of: amount) { old, new in
+                    // Pasted: "1,412.00" is over a thousand, not 1.41.
+                    let pasted = new.count > old.count + 1 ? Money.parse(new).map { String(format: "%.2f", $0.value) } : nil
+                    let clean = Self.clean(pasted ?? new, decimals: Currency.digits(code: code))
                     if clean != new { amount = clean }
                 }
         }

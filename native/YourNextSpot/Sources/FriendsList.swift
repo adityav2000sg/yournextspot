@@ -29,11 +29,13 @@ struct AllFriendsView: View {
                             ZoomLink(value: Route.friend(r.friend)) { FriendListRow(row: r) }
                                 .buttonStyle(.row)
                                 .contextMenu {
-                                    Button("See their Passport", systemImage: "person.crop.circle") { onOpen(r.friend) }
-                                    MuteButton(friend: r.friend)
-                                    Button("Remove friend", systemImage: "person.badge.minus") { removing = r.friend }
-                                    Button("Report", systemImage: "flag") { reporting = r.friend }
-                                    Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = r.friend }
+                                    MenuItems {
+                                        Button("See their Passport", systemImage: "person.crop.circle") { onOpen(r.friend) }
+                                        MuteButton(friend: r.friend)
+                                        Button("Report", systemImage: "flag") { reporting = r.friend }
+                                        Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) { removing = r.friend }.tint(.red)
+                                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = r.friend }.tint(.red)
+                                    }
                                 }
                                 .friendActionDialogs(on: r.friend, blocking: $blocking, removing: $removing, reporting: $reporting)
                         }

@@ -1464,8 +1464,10 @@ struct ExploreTopPick: View {
                     store.undoable(saved ? String(localized: "Took \(place.name) off your Hit list") : String(localized: "Added \(place.name) to your Hit list")) { store.setHitList(place, on: !saved) }
                 }
                 Menu {
-                    ForEach(TastePrefs.NotForMe.allCases) { why in
-                        Button(why.title) { onNotForMe(why) }
+                    MenuItems {
+                        ForEach(TastePrefs.NotForMe.allCases) { why in
+                            Button(why.title) { onNotForMe(why) }
+                        }
                     }
                 } label: {
                     IconCircleLabel(icon: "hand.thumbsdown", size: 46)

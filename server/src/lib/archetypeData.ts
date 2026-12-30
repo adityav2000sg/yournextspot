@@ -4,6 +4,7 @@ import { CARD_COLOURS, colourFor, hex } from "./cardColours.js";
 import { env } from "../env.js";
 import { brandKey } from "./placeMatch.js";
 import { credsFrom, type Cred } from "./creds.js";
+import type { Lang } from "./pushText.js";
 
 const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
 
@@ -11,7 +12,7 @@ const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
  * Everything the eating type needs: this person's visits, with our tags for the places where we have them.
  * `timeZone` decides the weekday in "Usually out"; UTC when not known.
  */
-export async function archetypeFor(userId: string, timeZone = "UTC", opts: { forOthers?: boolean } = {}): Promise<{ a: Archetype; spots: number; cities: number; creds: Cred[] }> {
+export async function archetypeFor(userId: string, timeZone = "UTC", opts: { forOthers?: boolean; lang?: Lang } = {}): Promise<{ a: Archetype; spots: number; cities: number; creds: Cred[] }> {
   const visits = await prisma.visitEntry.findMany({
     // Seen by someone else (a friend's profile): "just me" visits don't count.
     where: { userId, ...(opts.forOthers ? { justMe: false } : {}) },
@@ -31,7 +32,7 @@ export async function archetypeFor(userId: string, timeZone = "UTC", opts: { for
     };
   });
   // What the best-of lists say about them, for the type's description (lib/creds.ts).
-  const creds = credsFrom(visits.map((v) => ({ customName: v.customName ?? v.spot?.name ?? null, customCategory: v.customCategory, city: v.city, visitDate: v.visitDate })));
+  const creds = credsFrom(visits.map((v) => ({ customName: v.customName ?? v.spot?.name ?? null, customCategory: v.customCategory, city: v.city, visitDate: v.visitDate })), opts.lang);
   return { a: archetype(rows, { timeZone }), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size, creds };
 }
 

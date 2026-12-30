@@ -1,4 +1,6 @@
 import { cityKey } from "./guide.js";
+import { credWords } from "./credWords.js";
+import type { Lang } from "./pushText.js";
 import { guideTicks, type Tick, type TickVisit } from "./guideProgress.js";
 
 /**
@@ -73,7 +75,7 @@ export type Cred = {
 
 const capital = (s: string) => s.replace(/^the /, "The ");
 
-function credFor(f: Family, ticks: Tick[]): Cred | null {
+function credFor(f: Family, ticks: Tick[], lang: Lang): Cred | null {
   const mine = ticks.filter(f.pick);
   if (!mine.length) return null;
   const places = new Map<string, Tick>();
@@ -98,13 +100,15 @@ function credFor(f: Family, ticks: Tick[]): Cred | null {
     fact = `One ${singular} off the best-of lists: ${only.entry.name}, ${only.entry.city}.`;
   } else if (lists.length === 1) fact = `${count} ${plural} off the best-of lists, all from ${lists[0].title}.`;
   else fact = `${count} ${plural} off the best-of lists, ${lists[0].been} from ${lists[0].title}.`;
-  return { key: f.key, level: f.levels.indexOf(rung) + 1, title: rung.title, fact, quip: rung.quip, count, lists };
+  const step = f.levels.indexOf(rung), only = f.count !== "cities" && count === 1 ? [...places.values()][0].entry : undefined;
+  const words = credWords(lang, f.key, step, { count, cities: f.count === "cities", only, list: lists[0], lists: lists.length });
+  return { key: f.key, level: step + 1, title: rung.title, fact, quip: rung.quip, ...words, count, lists };
 }
 
-/** Everything they've earned, strongest first. */
-export function credsFrom(visits: TickVisit[]): Cred[] {
+/** Everything they've earned, strongest first, in the reader's language. */
+export function credsFrom(visits: TickVisit[], lang: Lang = "en"): Cred[] {
   const ticks = [...guideTicks(visits).values()];
-  return FAMILIES.map((f) => credFor(f, ticks))
+  return FAMILIES.map((f) => credFor(f, ticks, lang))
     .filter((c): c is Cred => c !== null)
     .sort((a, b) => b.level - a.level || b.count - a.count);
 }

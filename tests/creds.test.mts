@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { credsFrom } from "../server/src/lib/creds.ts";
+import { credWords } from "../server/src/lib/credWords.ts";
 import { GUIDE_ENTRIES, cityKey, guideEntriesFor, matchGuide } from "../server/src/lib/guide.ts";
 
 const v = (name: string, kind: string, city: string, date = "2026-03-01") => ({
@@ -83,4 +84,34 @@ test("the new world lists match, with local area names", () => {
   assert.ok(guideEntriesFor("Uliassi", "restaurant", "Senigallia").some((e) => e.list.id === "world-restaurants-51-2026"));
   assert.equal(cityKey("Miraflores"), cityKey("Lima"));
   assert.equal(cityKey("CABA"), cityKey("Buenos Aires"));
+});
+
+const LANGS = ["es", "pt-BR", "pt-PT", "pl"] as const;
+
+test("every rung has its own title and joke in every language", () => {
+  const rungs = { bars: 4, tables: 4, coffee: 4, stars: 2, globe: 2 };
+  for (const l of LANGS) for (const [family, n] of Object.entries(rungs)) {
+    for (let i = 0; i < n; i++) assert.ok(credWords(l, family, i, { count: 3, cities: family === "globe", list: { title: "A list", been: 2 }, lists: 2 }), `${l} ${family} ${i}`);
+    assert.equal(credWords(l, family, n, { count: 3, cities: false, list: { title: "A list", been: 2 }, lists: 2 }), null);
+  }
+  assert.equal(credWords("en", "bars", 0, { count: 1, cities: false, list: { title: "A list", been: 1 }, lists: 1 }), null);
+});
+
+test("creds come in the reader's language, with the same numbers and order", () => {
+  const visits = [...onlyOn("asia-bars-2026", "bar", 3).map((b) => v(b.name, "bar", b.city)), v("Kjolle", "restaurant", "Lima"), v("Orfali Bros", "restaurant", "Dubai")];
+  const en = credsFrom(visits);
+  assert.ok(en.length >= 2);
+  for (const l of LANGS) {
+    const there = credsFrom(visits, l);
+    assert.deepEqual(there.map(({ key, level, count, lists }) => ({ key, level, count, lists })), en.map(({ key, level, count, lists }) => ({ key, level, count, lists })));
+    there.forEach((c, i) => {
+      assert.notEqual(c.title, en[i].title); assert.notEqual(c.fact, en[i].fact); assert.notEqual(c.quip, en[i].quip);
+      assert.match(c.fact, new RegExp(String(c.count)));
+    });
+  }
+});
+
+test("one place on a list is named in every language", () => {
+  const [bar] = onlyOn("asia-bars-2026", "bar", 1);
+  for (const l of LANGS) assert.match(credsFrom([v(bar.name, "bar", bar.city)], l).find((c) => c.key === "bars")!.fact, /: .+, .+\.$/);
 });

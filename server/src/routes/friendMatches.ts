@@ -6,6 +6,7 @@ import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { PlaceIndex, metres, type MatchPlace } from "../lib/placeMatch.js";
 import { guideFor } from "../lib/guide.js";
+import { langFrom } from "../lib/pushText.js";
 import { pickTogether, type TogetherPerson } from "../lib/together.js";
 
 /**
@@ -315,7 +316,7 @@ friendMatchesRouter.post("/friends/together", requireAuth, async (req, res) => {
     }),
   }));
   const { kind, lat, lng, city } = body.data;
-  const picks = pickTogether(people, userId, { kind, city, here: lat != null && lng != null ? { lat, lng } : undefined });
+  const picks = pickTogether(people, userId, { lang: langFrom(req.get("accept-language")), kind, city, here: lat != null && lng != null ? { lat, lng } : undefined });
   res.json({
     friends: ids.map((id) => friends.get(id)!),
     picks: picks.map((p) => ({

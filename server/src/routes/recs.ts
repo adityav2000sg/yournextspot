@@ -22,7 +22,8 @@ import { blockedIds } from "../lib/social.js";
 import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
 import { langFrom } from "../lib/pushText.js";
 import { slidingWindow } from "../lib/rateLimit.js";
-import { votesIn } from "../lib/voteText.js";
+import { voteIn, votesIn } from "../lib/voteText.js";
+import { picksIn } from "../lib/whyText.js";
 
 /**
  * Smart picks for Recommend me and Surprise me. The phone sends nearby candidates (Apple Maps, free) and a summary
@@ -625,6 +626,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
 
   // The last word: Gemini weighs the best eight against this person's profile, the way a friend who knows them would.
   const top = scored.slice(0, 8);
+  const byAI = new Set<string>();
   if (top.length >= 3 && left() > 3500 && env.geminiApiKey && (await spend("recs-rerank", env.recsRerankDailyCap))) {
     const lines = top.map((s) => {
       const g = s.g ?? facts.get(s.c.key);
@@ -646,7 +648,7 @@ mall food unless they go for that), and good-looking if they care about looks. G
       if (!s) continue;
       const fit = Math.min(10, Math.max(0, Math.round(j.fit ?? 5)));
       s.score += (fit - 5) * 0.9;
-      if (!s.personal && !s.bz && !s.vouch && j.reason && fit >= 6) s.reason = j.reason.slice(0, 100);
+      if (!s.personal && !s.bz && !s.vouch && j.reason && fit >= 6) { s.reason = j.reason.slice(0, 100); byAI.add(s.c.key); }
     }
     top.sort((a, b2) => b2.score - a.score);
     scored = [...top, ...scored.slice(8)];
@@ -693,7 +695,7 @@ mall food unless they go for that), and good-looking if they care about looks. G
     }).catch(() => undefined);
     if (Math.random() < 0.1) await prisma.recShown.deleteMany({ where: { userId, shownAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } }).catch(() => undefined);
   }
-  res.json({ picks: out });
+  res.json({ picks: picksIn(out, langFrom(req.get("accept-language")), byAI) });
 });
 
 const guideQuery = z.object({
@@ -859,8 +861,9 @@ recsRouter.get("/recs/guide", requireAuth, async (req, res) => {
   const city = String(req.query.city ?? "").slice(0, 80);
   const kind = String(req.query.kind ?? "");
   const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 60) || 60));
+  const lang = langFrom(req.get("accept-language"));
   const places = guideFor(city, ["bar", "restaurant", "coffee"].includes(kind) ? kind : undefined).slice(0, limit);
-  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, everyday: _e, local: _l, lead: _d, ...p }) => p) });
+  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, everyday: _e, local: _l, lead: _d, ...p }) => ({ ...p, line: voteIn(p.line, lang) })) });
 });
 
 /**

@@ -35,7 +35,7 @@ import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } fro
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { ALERT_GROUPS, hasPush, pushFollowEvent, pushFriendEvent, pushToUser, type AlertGroup } from "../lib/push.js";
-import { firstOf, pushText } from "../lib/pushText.js";
+import { firstOf, langFrom, pushText, type Lang } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, claimedNames, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
@@ -1093,14 +1093,14 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   const friendCount = await prisma.friendship.count({ where: { status: "accepted", OR: [{ requesterId: other }, { addresseeId: other }] } });
   const account = { publicProfile: friend.publicProfile, friendCount, muted: (await mutedIds(userId)).has(other) };
   if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false, ...account });
-  res.json({ friend: person(friend), sharing: true, ...account, ...(await passportFor(userId, friend, "friend", req.query.tz)) });
+  res.json({ friend: person(friend), sharing: true, ...account, ...(await passportFor(userId, friend, "friend", req.query.tz, langFrom(req.get("accept-language")))) });
 });
 
 /**
  * Someone's numbers, cities, type, favourites and visits, for a viewer who may see them. Friends get the day of each
  * visit. A follower or a stranger gets only the month, and nothing else that would say when.
  */
-export async function passportFor(userId: string, owner: { id: string; timeZone: string | null }, near: Closeness, tz: unknown) {
+export async function passportFor(userId: string, owner: { id: string; timeZone: string | null }, near: Closeness, tz: unknown, lang: Lang = "en") {
   const other = owner.id, close = near === "friend" || near === "self";
 
   // `all` for how many places and when; what they thought only from the ones that aren't sealed (lib/sealed.ts).
@@ -1114,7 +1114,7 @@ export async function passportFor(userId: string, owner: { id: string; timeZone:
   // "You've both been": only on this friend's page, every place the two of you have logged.
   const both = sharedPlaces(mine, visits);
   // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
-  const { a, creds } = await archetypeFor(other, validTimeZone(owner.timeZone) ?? "UTC", { forOthers: true });
+  const { a, creds } = await archetypeFor(other, validTimeZone(owner.timeZone) ?? "UTC", { forOthers: true, lang });
   const stats = profileStats(all, new Date(), safeTimeZone(tz));
   return {
     stats: close ? stats : { ...stats, since: stats.since && `${stats.since.slice(0, 7)}-01T00:00:00.000Z` },

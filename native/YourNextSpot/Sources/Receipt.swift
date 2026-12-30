@@ -397,8 +397,8 @@ struct ReceiptButton: View {
                                       ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
                               total: 89.28, currency: "$", subtotal: 82,
                               charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)]))
-        } else if Self.blankForTests {
-            readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
+        } else if let picture = Self.pictureForTests {
+            readImages([picture])
         } else if VNDocumentCameraViewController.isSupported {
             choosing = true
         } else {
@@ -407,12 +407,25 @@ struct ReceiptButton: View {
     }
 
 
-    /// UI tests: `-receiptBlank` hands over a picture with nothing on it, in place of the camera.
-    #if DEBUG
-    private static let blankForTests = Launch.has("-receiptBlank")
-    #else
-    private static let blankForTests = false
-    #endif
+    /// UI tests, in place of the camera: `-receiptBlank` hands over a picture with nothing on it, and
+    /// `-receiptBill "Steak|880.00;Total|S$880.00"` one with those lines printed on it, to be read like any photo.
+    private static var pictureForTests: UIImage? {
+        #if DEBUG
+        let size = CGSize(width: 1000, height: 1500), bill = Launch.value("-receiptBill")
+        guard bill != nil || Launch.has("-receiptBlank") else { return nil }
+        return UIGraphicsImageRenderer(size: size).image { c in
+            (bill == nil ? UIColor.lightGray : .white).setFill(); c.fill(CGRect(origin: .zero, size: size))
+            let ink: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 38), .foregroundColor: UIColor.black]
+            for (i, line) in (bill ?? "").split(separator: ";").enumerated() {
+                let part = line.split(separator: "|").map(String.init), y = 80 + CGFloat(i) * 90
+                (part[0] as NSString).draw(at: CGPoint(x: 60, y: y), withAttributes: ink)
+                if part.count > 1 { (part[1] as NSString).draw(at: CGPoint(x: 940 - (part[1] as NSString).size(withAttributes: ink).width, y: y), withAttributes: ink) }
+            }
+        }
+        #else
+        return nil
+        #endif
+    }
 
     private func open(_ r: ReceiptRead) { draft = ReceiptDraft(r); read = r }
 

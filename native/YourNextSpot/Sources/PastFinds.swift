@@ -8,8 +8,7 @@ import ImageIO
 
 // MARK: - Photos you pick, turned into questions about where they were taken
 //
-// You pick the photos: Chili never looks through the library. Each one is read on the phone (when, where, the words in it,
-// whether it's food), and PastRules decides what to offer. Every find is a question. Nothing is logged, sent or backed up
+// You pick the photos: Chili never looks through the library. Each one is read on the phone (when, where, the words in it), and PastRules decides what to offer. Every find is a question. Nothing is logged, sent or backed up
 // until you've said where it was and how it was. Finds wait here, on this phone only, until they're answered.
 
 struct PastFind: Codable, Identifiable, Hashable {
@@ -49,7 +48,7 @@ final class PastFinds: ObservableObject {
     struct Left: Equatable {
         /// No location or no time in the photo.
         var blind = 0
-        /// No food, drink, menu or bill in them.
+        /// Nowhere to eat or drink nearby, or where you are most days.
         var other = 0
         /// Already on your map that day.
         var logged = 0
@@ -328,9 +327,9 @@ final class PastFinds: ObservableObject {
     /// are, and writes chili-check.html beside them, to mark right or wrong. No account, so nothing goes to Chili's server.
     func check(folder: URL) async {
         wipe()
-        let kinds: Set<String> = ["heic", "heif", "jpg", "jpeg", "png"]
+        let types: Set<String> = ["heic", "heif", "jpg", "jpeg", "png"]
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-            .filter { kinds.contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .filter { types.contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         reading = (0, files.count); PhotoReader.said = []
         await read(files.map { f in { try? Data(contentsOf: f) } })
         while !waiting.isEmpty { await look(); if stalled { stalled = false; try? await Task.sleep(for: .seconds(30)) } }
@@ -348,7 +347,7 @@ final class PastFinds: ObservableObject {
         let blank = finds.count { $0.options.isEmpty }
         let page = """
         <!doctype html><meta charset=utf-8><title>Was Chili right?</title><style>body{font:17px -apple-system;max-width:720px;margin:32px auto;padding:0 16px 120px}section{border-top:1px solid #ccc;padding:20px 0}img{height:200px;border-radius:12px;margin-right:8px}label{display:block;padding:8px 0}footer{position:fixed;bottom:0;left:0;right:0;background:#8E0F1E;color:#fff;padding:16px;text-align:center}</style>
-        <h1>Was Chili right?</h1><p>\(files.count) photos. Left out: \(left.blind) with no place or time, \(left.other) with no food, drink, menu or bill, \(left.unread) that wouldn't open.</p><details><summary>What the phone saw</summary><ol>\(PhotoReader.said.map { "<li>\(safe($0))</li>" }.joined())</ol></details>\(cards)<footer id=f></footer>
+        <h1>Was Chili right?</h1><p>\(files.count) photos. Left out: \(left.blind) with no place or time, \(left.other) with nowhere to eat or drink nearby, \(left.unread) that wouldn't open.</p><details><summary>The words in them</summary><ol>\(PhotoReader.said.map { "<li>\(safe($0))</li>" }.joined())</ol></details>\(cards)<footer id=f></footer>
         <script>const g=(k,v)=>document.querySelectorAll(`input[data-k=${k}][value=${v}]:checked`).length;function s(){f.textContent=`Named: ${g('named','right')} right, ${g('named','wrong')} wrong. Asked: ${g('asked','right')} in the list, ${g('asked','wrong')} not. Left to you: \(blank).`}document.onchange=s;s()</script>
         """
         try? page.write(to: folder.appendingPathComponent("chili-check.html"), atomically: true, encoding: .utf8)
@@ -365,7 +364,7 @@ final class PastFinds: ObservableObject {
                   let day = cal.date(byAdding: .day, value: -n, to: .now), let at = cal.date(bySettingHour: hour, minute: 14, second: 0, of: day) else { return nil }
             let id = "demo-\(n)"
             try? d.write(to: Self.file(id, in: Self.folder))
-            return PastFind(sitting: Sitting(photos: [PastPhoto(id: id, date: at, lat: p.lat, lng: p.lng, accuracy: 10, food: true)], lat: p.lat, lng: p.lng, vague: false), options: options)
+            return PastFind(sitting: Sitting(photos: [PastPhoto(id: id, date: at, lat: p.lat, lng: p.lng, accuracy: 10)], lat: p.lat, lng: p.lng, vague: false), options: options)
         }
         finds = [night(40, 20, "News-ramen", places[0], [.init(place: places[0], clues: [.read, .booked])]),
                  night(75, 13, "News-pizza", places[1], [.init(place: places[1]), .init(place: places[2]), .init(place: places[3])]),
@@ -375,7 +374,7 @@ final class PastFinds: ObservableObject {
     #endif
 }
 
-/// One photo: when, where, the words in it and whether it's food. All on the phone.
+/// One photo: when, where and the words in it. All on the phone.
 enum PhotoReader {
     enum Result { case photo(PastPhoto), blind, unreadable }
 
@@ -389,7 +388,7 @@ enum PhotoReader {
         // The same photo picked again is the same photo.
         var p = PastPhoto(id: "\(Int(date.timeIntervalSince1970))-\(data.count)", date: date)
         if let at = place(props) { p.lat = at.lat; p.lng = at.lng; p.accuracy = at.accuracy }
-        (p.lines, p.food) = look(cg)
+        p.lines = look(cg)
         guard let jpg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.82),
               (try? jpg.write(to: dir.appendingPathComponent(p.id + ".jpg"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil else { return .unreadable }
         return .photo(p)
@@ -416,42 +415,25 @@ enum PhotoReader {
         return (lat, lng, g[kCGImagePropertyGPSHPositioningError] as? Double)
     }
 
-    private static func look(_ cg: CGImage) -> ([String], Bool) {
+    private static func look(_ cg: CGImage) -> [String] {
         let words = VNRecognizeTextRequest()
         words.recognitionLevel = .accurate
         words.automaticallyDetectsLanguage = true
         // Names aren't dictionary words: correcting them turns "Koyo" into "Kayo".
         words.usesLanguageCorrection = false
-        let kinds = VNClassifyImageRequest()
-        #if targetEnvironment(simulator)
-        // The simulator has no Neural Engine: without this it can't say what's in a picture at all.
-        if let cpu = (try? kinds.supportedComputeStageDevices)?[.main]?.first(where: { if case .cpu = $0 { true } else { false } }) { kinds.setComputeDevice(cpu, for: .main) }
-        #endif
         let handler = VNImageRequestHandler(cgImage: cg)
         try? handler.perform([words])
-        // You picked this photo. If the phone can't say what's in it, ask about it rather than leave it out.
-        let looked = (try? handler.perform([kinds])) != nil
         let lines = (words.results ?? []).sorted { $0.boundingBox.height > $1.boundingBox.height }
             .compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.4 }.map(\.string)
-        let food = !looked || (kinds.results ?? []).contains { $0.confidence > 0.12 && foodLabels.contains($0.identifier) }
         #if DEBUG
-        said.append("looked \(looked), food \(food): " + (kinds.results ?? []).prefix(6).map { "\($0.identifier) \(Int($0.confidence * 100))" }.joined(separator: ", ") + ". Words: " + lines.prefix(5).joined(separator: " / "))
+        said.append(lines.isEmpty ? "No words" : lines.prefix(8).joined(separator: " / "))
         #endif
-        return (Array(lines.prefix(60)), food)
+        return Array(lines.prefix(60))
     }
 
     #if DEBUG
     /// What the phone made of each photo, for the check's page. Read one at a time.
     nonisolated(unsafe) static var said: [String] = []
     #endif
-
-    /// Vision's own names for food and drink. Not "restaurant" or "bar": a photo of a room isn't a meal.
-    private static let foodLabels: Set<String> = [
-        "food", "drink", "beverage", "meal", "dish", "dessert", "baked_goods", "bread", "cake", "pastry", "cookie", "croissant",
-        "coffee", "latte", "cappuccino", "espresso", "tea", "tea_drink", "wine", "red_wine", "white_wine", "beer", "cocktail", "liquor", "juice", "smoothie", "milkshake",
-        "pizza", "sushi", "sashimi", "burger", "hamburger", "sandwich", "salad", "soup", "pasta", "noodles", "ramen", "rice", "curry", "dumpling",
-        "meat", "steak", "seafood", "shellfish", "chicken", "fries", "taco", "burrito", "ice_cream", "chocolate", "cheese",
-        "egg", "breakfast", "brunch", "pancake", "waffle", "barbecue", "kebab", "dim_sum", "tableware", "wine_glass",
-        "wine_bottle", "chopsticks", "cutlery"]
 }
 #endif

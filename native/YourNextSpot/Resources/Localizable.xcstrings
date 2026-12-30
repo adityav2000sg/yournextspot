@@ -127599,31 +127599,31 @@
         }
       }
     },
-    "Some had no food, drink, menu or bill in them, or nowhere to eat or drink nearby.": {
+    "Some had nowhere to eat or drink nearby, or were taken where you are most days.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En algunas no había comida, bebida, carta ni cuenta, o no hay ningún sitio para comer o beber cerca."
+            "value": "En algunas no había dónde comer o beber cerca, o se hicieron donde estás casi todos los días."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na niektórych nie było jedzenia, napoju, menu ani rachunku albo w pobliżu nie ma gdzie zjeść ani się napić."
+            "value": "Przy niektórych nie było gdzie zjeść ani się napić albo zrobiono je tam, gdzie bywasz prawie codziennie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algumas não tinham comida, bebida, cardápio nem conta, ou não há onde comer ou beber por perto."
+            "value": "Algumas não tinham onde comer ou beber por perto, ou foram tiradas onde você está quase todo dia."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algumas não tinham comida, bebida, ementa nem conta, ou não há onde comer ou beber por perto."
+            "value": "Algumas não tinham onde comer ou beber por perto, ou foram tiradas onde estás quase todos os dias."
           }
         }
       }

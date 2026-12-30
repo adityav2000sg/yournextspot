@@ -372,7 +372,6 @@ private struct TripCityMap: View {
                     }
                 }
             }
-            .annotationTitles(.hidden)
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
             .allowsHitTesting(false)

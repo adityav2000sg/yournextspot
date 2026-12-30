@@ -175,9 +175,11 @@ struct PassportView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             Menu {
-                Picker("Show", selection: $filter) {
-                    Text("Everything").tag(Experience?.none)
-                    ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
+                MenuItems {
+                    Picker("Show", selection: $filter) {
+                        Text("Everything").tag(Experience?.none)
+                        ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
+                    }
                 }
             } label: {
                 HStack(spacing: 8) {
@@ -202,12 +204,14 @@ struct PassportView: View {
                         Button { sharePassport(shareImage) } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
                     } else {
                         Menu {
-                            Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
-                            #if !APPCLIP
-                            ForEach(cities.prefix(5), id: \.self) { c in
-                                Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
+                            MenuItems {
+                                Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
+                                #if !APPCLIP
+                                ForEach(cities.prefix(5), id: \.self) { c in
+                                    Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
+                                }
+                                #endif
                             }
-                            #endif
                         } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
                     }
                 }

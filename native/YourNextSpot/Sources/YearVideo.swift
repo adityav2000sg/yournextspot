@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 import MapKit
 import AVFoundation
@@ -378,7 +379,7 @@ struct YearVideoEndCard: View {
     }
 }
 
-// MARK: - Making it: a sheet with progress, then the share sheet with the file
+// MARK: - Making it: a sheet with progress, then the video to watch, and a button to share it
 
 struct YearVideoSheet: View {
     @EnvironmentObject var store: Store
@@ -390,41 +391,89 @@ struct YearVideoSheet: View {
     @State private var failure: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(file == nil ? "Drawing your year on the map" : "Your video is ready").typo(.section).foregroundStyle(Ember.ink)
-            Text("15 seconds, every city in the order you went, ending on your Chili card. Made for Reels, TikTok and Stories.")
-                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            if let failure {
-                Text(failure).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.link)
-                Button("Try again") { Task { await run() } }.buttonStyle(.ember)
-            } else if let file {
-                Button { YearVideo.share(file) } label: { Label("Share video", systemImage: "square.and.arrow.up") }
-                    .buttonStyle(.ember)
-            } else {
-                ProgressView(value: progress).tint(Ember.ember)
-                    .accessibilityLabel("Making your video")
-                    .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(file == nil ? "Drawing your year on the map" : "Your video is ready").typo(.section).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("15 seconds, every city in the order you went, ending on your Chili card. Made for Reels, TikTok and Stories.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                // The video in its own shape, the same size while it's being drawn, so nothing jumps when it's done.
+                frame.aspectRatio(CGFloat(YearVideo.width) / CGFloat(YearVideo.height), contentMode: .fit)
+                    .clipShape(Corner.shape(Corner.card))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if failure != nil {
+                    Button("Try again") { Task { await run() } }.buttonStyle(.ember)
+                } else {
+                    Button { if let file { YearVideo.share(file) } } label: { Label("Share video", systemImage: "square.and.arrow.up") }
+                        .buttonStyle(.ember).disabled(file == nil).opacity(file == nil ? 0.4 : 1)
+                }
             }
+            .padding(.horizontal, Theme.margin).padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.ground)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .toolbarBackground(Theme.ground, for: .navigationBar)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeOut(duration: 0.25), value: file)
-        .animation(.easeOut(duration: 0.25), value: failure)
-        .presentationDetents([.height(280)])
+        .animation(Weight.fade, value: file)
+        .animation(Weight.fade, value: failure)
+        .presentationDetents([.large])
         .presentationBackground(Theme.ground)
         .sensoryFeedback(.success, trigger: file)
         .task { await run() }
     }
 
+    @ViewBuilder private var frame: some View {
+        if let file {
+            YearVideoPlayer(file: file)
+        } else {
+            ZStack {
+                Color.black
+                if let failure {
+                    Text(failure).font(.system(.subheadline, weight: .medium)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
+                } else {
+                    ProgressView(value: progress).tint(Ember.ember).padding(.horizontal, 32)
+                        .accessibilityLabel("Making your video")
+                        .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
+                }
+            }
+        }
+    }
+
     private func run() async {
+        guard file == nil else { return }
         failure = nil; progress = 0
         do {
-            let url = try await YearVideo.make(store: store, session: session, year: year) { progress = $0 }
-            file = url
-            YearVideo.share(url)
+            // Seen first, then shared: it never goes straight to the share sheet.
+            file = try await YearVideo.make(store: store, session: session, year: year) { progress = $0 }
         } catch {
             failure = (error as? LocalizedError)?.errorDescription ?? YearVideo.Failure.writer.errorDescription
         }
+    }
+}
+
+/// The finished video, going round and round. No sound of its own, so music that's playing carries on.
+private struct YearVideoPlayer: View {
+    let file: URL
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var player: AVQueuePlayer?
+    @State private var looper: AVPlayerLooper?
+    var body: some View {
+        ZStack {
+            Color.black
+            if let player { VideoPlayer(player: player) }
+        }
+        .onAppear {
+            if player == nil {
+                let p = AVQueuePlayer()
+                p.isMuted = true
+                looper = AVPlayerLooper(player: p, templateItem: AVPlayerItem(url: file))
+                player = p
+            }
+            // With Reduce Motion it waits for the play button.
+            if !still { player?.play() }
+        }
+        .onDisappear { player?.pause() }
     }
 }
 

@@ -37,10 +37,10 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 10)); shot("t4 understood")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Florence'")).firstMatch.exists)
         build(cities: "Milan and Rome")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your other'")).firstMatch.exists)
-        scrollTo(app.buttons["See every day"]); shot("t8 the offer")
-        app.buttons["See every day"].tap()
-        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came"); shot("t9 pro")
+        // A free person's trip is whole: no day is shut, and nothing on it sells Pro.
+        for i in 0..<8 { app.swipeUp(); if i % 3 == 0 { shot("t8 days \(i)") } }
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'with Chili Pro'")).firstMatch.exists, "A day is shut")
+        XCTAssertFalse(app.buttons["See every day"].exists, "The trip is selling Pro")
     }
     func testATableAlreadyBookedStaysPut() {
         open("booked", "Italy food trip", pro: true)
@@ -109,6 +109,31 @@ final class TripUITests: XCTestCase {
             XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Back didn't land on the trip"); shot("t26 back \(turn)")
             XCTAssertFalse(app.staticTexts["Is this right?"].exists)
         }
+    }
+
+    /// Two cities whose places all have to be found on Apple Maps: always in words what it's doing, and done without a long wait.
+    func testDelhiThenMumbai() {
+        open("india", "India food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Building your trip"].waitForExistence(timeout: 3)); let from = Date.now
+        for i in 0..<14 { usleep(900_000); shot("t40 india \(i)") }
+        XCTAssertTrue(app.staticTexts["New Delhi and Mumbai"].waitForExistence(timeout: 90) && id("trip.more").waitForExistence(timeout: 60), "The trip never finished")
+        print("TRIPTIME \(Date.now.timeIntervalSince(from))"); XCTAssertLessThan(Date.now.timeIntervalSince(from), 40); sleep(2); shot("t40 india")
+    }
+    /// Cancel, early and late, goes back to what they asked for: nothing is kept, no change is used up, and it can be made again.
+    func testCancelThenAgain() {
+        open("none", "Milan next week")
+        for wait in [0, 2, 4] as [UInt32] {
+            XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+            XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5)); sleep(wait)
+            if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
+        }
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 5)); sleep(8); shot("t41 cancelled")
+        XCTAssertTrue(app.staticTexts["Is this right?"].exists, "It went on after Cancel")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(app.staticTexts["Going somewhere?"].waitForExistence(timeout: 8), "A cancelled trip was kept")
+        say("Milan next week"); app.buttons["Plan my trip"].tap(); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "It couldn't be made again")
+        app.navigationBars.buttons.firstMatch.tap(); let rule = id("trips.rule"); scrollTo(rule); XCTAssertTrue(rule.label.contains("two changes left"), rule.label)
     }
 
     /// Under way, on the last night in Milan with Rome still to come: planned again, every city keeps its own days.
@@ -206,19 +231,19 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["That didn't finish."].waitForExistence(timeout: 60)); shot("t20 no connection")
         app.buttons["Try again"].tap()
         XCTAssertTrue(app.staticTexts["Milan"].firstMatch.waitForExistence(timeout: 90))
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "Trying again never finished")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "Trying again never finished")
     }
     /// Kept, and there again after closing the app. A second trip is Pro's.
     func testTheTripIsKeptAndTheNextOneIsPro() {
         open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90))
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90))
         app.terminate(); app.launch()
         let kept = id("trips.next"); XCTAssertTrue(kept.waitForExistence(timeout: 30), "The trip isn't in Trips"); sleep(2); shot("t21 kept"); kept.tap()
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10)); sleep(1); shot("t22 opened again")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 10)); sleep(1); shot("t22 opened again")
         app.navigationBars.buttons.firstMatch.tap()
         // The same country is the same trip. It takes the old one's place.
         say("Rome instead, 10 to 13 March"); app.buttons["Change my trip"].tap()
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The change never finished"); XCTAssertTrue(app.staticTexts["Rome"].firstMatch.exists); sleep(2); shot("t23 changed")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The change never finished"); XCTAssertTrue(app.staticTexts["Rome"].firstMatch.exists); sleep(2); shot("t23 changed")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(kept.waitForExistence(timeout: 8)); XCTAssertTrue(kept.label.contains("Rome")); XCTAssertFalse(app.staticTexts["Milan"].exists, "The old one is still there")
         tokyo("t24")
         // Taking it away doesn't give another free one.
@@ -233,7 +258,7 @@ final class TripUITests: XCTestCase {
         open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
         let kept = id("trips.next")
         func done(_ left: String, _ name: String) {
-            XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "\(name) never finished")
+            XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "\(name) never finished")
             app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(kept.waitForExistence(timeout: 8))
             let rule = id("trips.rule"); scrollTo(rule); XCTAssertTrue(rule.label.contains(left), rule.label); sleep(1); shot(name)
         }
@@ -247,7 +272,7 @@ final class TripUITests: XCTestCase {
         app.buttons["Change it with Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came"); shot("c5 Pro")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 8)); app.buttons["Not now"].tap()
         XCTAssertTrue(kept.waitForExistence(timeout: 8)); XCTAssertTrue(kept.label.contains("Rome")); kept.tap()
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10), "The trip doesn't open any more"); sleep(1); shot("c6 still theirs")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 10), "The trip doesn't open any more"); sleep(1); shot("c6 still theirs")
     }
 
     /// A trip belongs to the account that made it: put aside at sign-out, never shown to the next person, back with its owner.
@@ -263,7 +288,7 @@ final class TripUITests: XCTestCase {
         // Signed out, that sign-in is over: a new one for the same person.
         app.launchArguments = arguments("none", as: signIn(myName)); app.launch()
         XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30), "The trip didn't come back"); XCTAssertTrue(id("trips.next").label.contains("Milan")); sleep(2); shot("o4 back")
-        id("trips.next").tap(); XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10))
+        id("trips.next").tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 10))
     }
 
     /// Kept with the account: there on a new phone, called off with no signal and sent later, changed and deleted on another phone.
@@ -361,7 +386,7 @@ final class TripUITests: XCTestCase {
         app.buttons["Continue with Google"].firstMatch.tap()
         // What they typed was kept: straight on to checking it.
         let right = app.buttons["Build my trip"]; if right.waitForExistence(timeout: 25) { right.tap() }
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 120), "It didn't carry on"); shot("o6 carried on")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 120), "It didn't carry on"); shot("o6 carried on")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); XCTAssertTrue(id("trips.next").label.contains("Milan"))
         app.terminate(); app.launch()
         XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30), "It went"); shot("o7 kept")
@@ -377,13 +402,13 @@ final class TripUITests: XCTestCase {
         for i in 0..<10 { usleep(350_000); shot("f1 ask \(i)") }
         XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 15), "Trips never opened")
         for i in 0..<8 { usleep(700_000); shot("f2 build \(i)") }
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The trip never finished"); sleep(3); shot("f3 the trip")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(3); shot("f3 the trip")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); sleep(2); shot("f4 in trips")
         app.tabBars.buttons["Ask"].tap(); sleep(1); shot("f5 ask is at rest again")
         ask("Actually no, redo the trip")
         XCTAssertTrue(app.staticTexts["Back to Milan."].waitForExistence(timeout: 12)); shot("f6 redo")
         XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 15))
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "Planning it again never finished"); sleep(3); shot("f7 again")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "Planning it again never finished"); sleep(3); shot("f7 again")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
         XCTAssertFalse(app.staticTexts["Coming up"].exists, "The old one is still there")
         // Half a sentence, then the rest.
@@ -451,7 +476,7 @@ final class TripUITests: XCTestCase {
         }
         ask("Make me a food trip to Milan, 10 to 13 March")
         XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 20), "Trips never opened")
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The trip never finished"); sleep(4)
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(4)
         app.swipeUp(velocity: .slow); sleep(1); app.swipeUp(velocity: .slow); sleep(2); app.swipeDown(velocity: .slow); app.swipeDown(velocity: .slow); sleep(1)
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); sleep(4)
     }
@@ -469,7 +494,6 @@ final class TripUITests: XCTestCase {
     }
     private func milan() {
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
-        // Not "See every day": that sells Pro, and isn't there with it.
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
     }

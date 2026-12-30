@@ -118,7 +118,7 @@ final class FreeLimitsUITests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
     }
     func testFurtherBackAsksAndByHandDoesnt() {
-        go(["-tab", "passport", "-yourPast"])
+        go(["-tab", "passport", "-yourPast", "-pastOn"])
         reach(app.buttons["past.further"], "Look further back"); shot("your past"); app.buttons["past.further"].tap()
         theAsk("The last 12 months are free.", "past")
         app.buttons["Close"].firstMatch.tap(); sleep(1)

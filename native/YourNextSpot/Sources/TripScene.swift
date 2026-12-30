@@ -91,18 +91,18 @@ final class TripSceneModel: ObservableObject {
 
     /// The ones without the votes go down, the chosen ones stand up.
     func settle(_ c: TripCity, chosen: [TripSpot]) async {
-        await rest(0.8)
+        await rest(max(0.25, min(1, (dots.last?.born ?? .now).timeIntervalSinceNow + 0.35)))
         let ids = Set(chosen.map(\.id)), now = Date.now
         var n = 0
         for i in dots.indices where dots[i].city == c {
             if ids.contains(dots[i].spot.id) {
-                dots[i].stood = now.addingTimeInterval(still ? 0 : 0.45 + Double(n) * 0.06)
+                dots[i].stood = now.addingTimeInterval(still ? 0 : 0.2 + Double(n) * 0.05)
                 n += 1
             } else { dots[i].sunk = now.addingTimeInterval(still ? 0 : Double(i % 7) * 0.05) }
         }
         withAnimation(Weight.settle) { kept = n }
         if n > 0 { feel(0.45, 0.8) }
-        await rest(1.9 + Double(min(n, 12)) * 0.06)
+        await rest(1.1 + Double(min(n, 12)) * 0.05)
         dots.removeAll { $0.city == c && $0.sunk != nil }
         objectWillChange.send()
     }

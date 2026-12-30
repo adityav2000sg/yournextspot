@@ -3,8 +3,8 @@ import XCTest
 /// Which place was it? What names a place from the past, and what only gets asked. Every name and photo here is made up.
 final class PastRulesTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
-    private func photo(_ id: String, _ minutes: Double, _ lat: Double?, _ lng: Double?, food: Bool = false, off: Double? = 10, _ lines: [String] = []) -> PastPhoto {
-        PastPhoto(id: id, date: start + minutes * 60, lat: lat, lng: lng, accuracy: off, food: food, lines: lines)
+    private func photo(_ id: String, _ minutes: Double, _ lat: Double?, _ lng: Double?, off: Double? = 10, _ lines: [String] = []) -> PastPhoto {
+        PastPhoto(id: id, date: start + minutes * 60, lat: lat, lng: lng, accuracy: off, lines: lines)
     }
 
     func testAWholeNameOrNothing() {
@@ -23,13 +23,13 @@ final class PastRulesTests: XCTestCase {
     }
 
     func testPhotosBecomeSittings() {
-        let s = PastRules.sittings([photo("a", 0, 1.3, 103.8, food: true), photo("b", 20, 1.3001, 103.8), photo("c", 25, nil, nil),
-                                    photo("d", 200, 1.3, 103.8), photo("e", 210, 1.31, 103.8, food: true), photo("f", 900, nil, nil, food: true)])
+        let s = PastRules.sittings([photo("a", 0, 1.3, 103.8), photo("b", 20, 1.3001, 103.8), photo("c", 25, nil, nil),
+                                    photo("d", 200, 1.3, 103.8), photo("e", 210, 1.31, 103.8), photo("f", 900, nil, nil)])
         XCTAssertEqual(s.map { $0.photos.map(\.id).joined() }, ["abc", "d", "e"])
-        XCTAssertEqual(PastRules.worthAsking(s).map(\.id), ["a", "e"])
-        XCTAssertTrue(PastRules.sittings([photo("v", 0, 1.3, 103.8, food: true, off: 500)])[0].vague)
+        XCTAssertEqual(PastRules.worthAsking(s).map(\.id), ["a", "d", "e"])
+        XCTAssertTrue(PastRules.sittings([photo("v", 0, 1.3, 103.8, off: 500)])[0].vague)
         // Dinner in the same spot six days running is home.
-        XCTAssertTrue(PastRules.worthAsking(PastRules.sittings((0..<6).map { photo("h\($0)", Double($0) * 1440, 1.3, 103.8, food: true) })).isEmpty)
+        XCTAssertTrue(PastRules.worthAsking(PastRules.sittings((0..<6).map { photo("h\($0)", Double($0) * 1440, 1.3, 103.8) })).isEmpty)
     }
 
     func testBeingNearestNamesNothing() {

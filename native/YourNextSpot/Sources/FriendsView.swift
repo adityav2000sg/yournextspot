@@ -237,9 +237,9 @@ struct FriendsView: View {
             Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
         }
         MuteButton(friend: f)
-        Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
         Button("Report", systemImage: "flag") { reportingFriend = f }
-        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
+        Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) { removing = f }.tint(.red)
+        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }.tint(.red)
     }
 }
 

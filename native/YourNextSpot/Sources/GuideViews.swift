@@ -197,8 +197,10 @@ struct GuideEditor: View {
                 if live {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            if let u = out.flatMap({ URL(string: $0.url) }) { Button("Copy the link", systemImage: "link") { UIPasteboard.general.url = u; store.banner = String(localized: "Copied.") } }
-                            Button("Stop sharing", systemImage: "eye.slash") { stopping = true }
+                            MenuItems {
+                                if let u = out.flatMap({ URL(string: $0.url) }) { Button("Copy the link", systemImage: "link") { UIPasteboard.general.url = u; store.banner = String(localized: "Copied.") } }
+                                Button("Stop sharing", systemImage: "eye.slash", role: .destructive) { stopping = true }.tint(.red)
+                            }
                         } label: { Image(systemName: "ellipsis.circle") }
                         .accessibilityLabel("Guide options")
                     }

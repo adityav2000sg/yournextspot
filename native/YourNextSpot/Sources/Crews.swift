@@ -685,8 +685,11 @@ struct CrewView: View {
             }
             .buttonStyle(.row)
             Menu {
-                Button(role: .destructive) { Task { await crews.removePlace(crewId, item) } } label: {
-                    Label("Take off the list", systemImage: "minus.circle")
+                MenuItems {
+                    Button(role: .destructive) { Task { await crews.removePlace(crewId, item) } } label: {
+                        Label("Take off the list", systemImage: "minus.circle")
+                    }
+                    .tint(.red)
                 }
             } label: {
                 Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.3).foregroundStyle(Ember.ink3)
@@ -756,14 +759,16 @@ struct CrewView: View {
 
     private func menu(_ c: CrewDetail) -> some View {
         Menu {
-            Button { Task { await crews.share(crewId) } } label: { Label("Send the link to the group chat", systemImage: "square.and.arrow.up") }
-                .disabled(c.members.count >= Crews.maxMembers)
-            Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
-            Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }
-                .disabled(c.members.count >= Crews.maxMembers)
-            Divider()
-            Button { confirmingLinkOff = true } label: { Label("Turn off the link", systemImage: "link.badge.minus") }
-            Button(role: .destructive) { confirmingLeave = true } label: { Label("Leave crew", systemImage: "rectangle.portrait.and.arrow.right") }
+            MenuItems {
+                Button { Task { await crews.share(crewId) } } label: { Label("Send the link to the group chat", systemImage: "square.and.arrow.up") }
+                    .disabled(c.members.count >= Crews.maxMembers)
+                Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
+                Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }
+                    .disabled(c.members.count >= Crews.maxMembers)
+                Divider()
+                Button(role: .destructive) { confirmingLinkOff = true } label: { Label("Turn off the link", systemImage: "link.badge.minus") }.tint(.red)
+                Button(role: .destructive) { confirmingLeave = true } label: { Label("Leave crew", systemImage: "rectangle.portrait.and.arrow.right") }.tint(.red)
+            }
         } label: {
             Image(systemName: "ellipsis").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 .frame(width: 44, height: 44).contentShape(Rectangle())

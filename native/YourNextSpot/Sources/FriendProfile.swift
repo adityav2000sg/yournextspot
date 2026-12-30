@@ -294,9 +294,11 @@ struct FriendProfileView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        MuteButton(friend: friend)
-                        Button("Report", systemImage: "flag") { reporting = true }
-                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
+                        MenuItems {
+                            MuteButton(friend: friend)
+                            Button("Report", systemImage: "flag") { reporting = true }
+                            Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
+                        }
                     } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More for \(friend.name)")
                     .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {

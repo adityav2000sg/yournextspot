@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bannedMay, CUT_OFF, removalEmail } from "../server/src/lib/moderation.ts";
+import { isRealEmail, placeholderEmail } from "../server/src/lib/placeholderEmail.ts";
+import { writeTo } from "../server/src/routes/pages.ts";
 
 test("a banned account may do what only touches itself", () => {
   for (const [m, p] of [
@@ -28,4 +30,14 @@ test("whoever loses something is told what, why and how to object, in their lang
   }
   assert.match(removalEmail({ kind: "comment", name: "x" }, "en").text, /reply to this email/);
   assert.equal(CUT_OFF.code, "banned");
+});
+
+test("made-up addresses can't be written to or signed in with", () => {
+  assert.equal(isRealEmail(placeholderEmail("apple-000123.AbC")), false);
+  assert.equal(isRealEmail("someone@example.com"), true);
+});
+
+test("no address in the code: people are sent to Chili's own Instagram until Railway has one", () => {
+  assert.match(writeTo(""), /instagram\.com\/chili\.app/);
+  assert.match(writeTo("a@example.com"), /mailto:a@example\.com/);
 });

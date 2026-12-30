@@ -47,7 +47,7 @@ export const env = {
   appleSigninKeyId: process.env.APPLE_SIGNIN_KEY_ID ?? "",
   appleSigninPrivateKey: (process.env.APPLE_SIGNIN_PRIVATE_KEY ?? "").replace(/\\n/g, "\n"),
   appleTeamId: process.env.APPLE_TEAM_ID ?? "6KVBPSZ3WS",
-  appleBundleIds: (process.env.APPLE_BUNDLE_IDS ?? "com.yournextspot.app").split(",").map((s) => s.trim()).filter(Boolean),
+  appleBundleIds: (process.env.APPLE_BUNDLE_IDS ?? "com.adityavaidya.chili").split(",").map((s) => s.trim()).filter(Boolean),
   googleClientIds: (process.env.GOOGLE_IOS_CLIENT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   // Cloudflare R2 (S3-compatible) for visit photos tied to the account.
   r2AccountId: process.env.R2_ACCOUNT_ID ?? "",
@@ -116,6 +116,9 @@ export const env = {
   proBanner: proBannerFrom(process.env.PRO_BANNER, process.env.PRO_BANNER_LINES),
   // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.
   reportsEmail: (process.env.REPORTS_EMAIL ?? "").trim(),
+  // Where people write to us: the Support, Privacy and Press pages, and the reply address on ban and removal emails.
+  // Only ever set in Railway. It's a person's own address, and this repository is public.
+  supportEmail: (process.env.SUPPORT_EMAIL ?? "").trim(),
   // Public web page that opens invite links (and hosts privacy/support pages).
   publicWebBase: (process.env.PUBLIC_WEB_BASE || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "") || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };

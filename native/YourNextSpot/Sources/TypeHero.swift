@@ -158,7 +158,7 @@ struct TypeHero<Accessory: View>: View {
                 if let also, !also.isEmpty {
                     Text(also).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.7))
                         .frame(maxWidth: 300, alignment: .leading)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
                 accessory.padding(.top, 8)
@@ -166,9 +166,11 @@ struct TypeHero<Accessory: View>: View {
             .foregroundStyle(Ember.ink)
             .padding(.horizontal, Theme.margin)
             .padding(.top, textTop)
+            .padding(.bottom, 32)
             .environment(\.colorScheme, artDark.map { $0 ? ColorScheme.dark : ColorScheme.light } ?? scheme)
         }
-        .frame(height: height, alignment: .top)
+        // At least this tall, and taller when the name and its lines need it, so they never run into what's under them.
+        .frame(minHeight: height, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
     }

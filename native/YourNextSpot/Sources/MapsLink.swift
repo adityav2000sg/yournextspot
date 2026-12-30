@@ -252,7 +252,7 @@ extension PlaceSearch {
         if let hit = best(await foodAround(c)) { return hit }
         if let hit = best(await inArabic(name, near: c)) { return hit }
         if let hit = best(await Self.google(name, near: c)) { return hit }
-        let around = try? await CLGeocoder().reverseGeocodeLocation(pin).first
+        let around = try? await CLGeocoder().reverseGeocodeLocation(pin, preferredLocale: .theirs).first
         let item = MKMapItem(placemark: around.map { MKPlacemark(coordinate: c, postalAddress: $0.postalAddress ?? CNPostalAddress()) } ?? MKPlacemark(coordinate: c))
         item.name = name
         return item

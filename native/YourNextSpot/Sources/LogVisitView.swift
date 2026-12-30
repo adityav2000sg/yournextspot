@@ -626,7 +626,11 @@ struct LogVisitView: View {
                             if q.key == "cost" {
                                 CostField(text: $answers[i], country: spot.country, tint: tint)
                             } else if q.key == "order" {
-                                DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember)
+                                PickFromMenu(place: spot, dishes: $dishes) { sum, code in
+                                    if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
+                                }
+                                DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
+                                               onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } })
                             } else {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
@@ -1158,6 +1162,8 @@ struct LogVisitView: View {
             AccessibilityNotification.Announcement(String(localized: "Say how it was first.")).post()
             return
         }
+        // A dish or a word of your own still in its field counts too: ending the typing hands it over.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         // A name still being typed in the split counts: the last one first, as naming one moves up those after it.
         if costIsTable {
             for (id, name) in splitNames.sorted(by: { $0.key.localizedStandardCompare($1.key) == .orderedDescending }) { nameInSplit(id, name) }
@@ -1171,6 +1177,8 @@ struct LogVisitView: View {
         let picked = photos
         late.saving = true
         Task {
+            // The fields that hand theirs over once they've lost the keyboard get their turn.
+            try? await Task.sleep(for: .milliseconds(80))
             let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
             finishSave(files: keptPhotos + written)
         }

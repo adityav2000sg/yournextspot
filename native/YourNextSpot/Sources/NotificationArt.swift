@@ -30,7 +30,7 @@ enum NotificationArt {
             UNNotificationAction(identifier: "rate-\(r.rawValue)", title: r.word, options: [], icon: UNNotificationActionIcon(systemImageName: icon))
         }
         let howWas = UNNotificationCategory(identifier: TripNudge.category, actions: rate, intentIdentifiers: [], options: [])
-        UNUserNotificationCenter.current().setNotificationCategories([walk, trip, howWas])
+        AlertLine.categories([walk, trip, howWas])
     }
 
     /// The best picture we already have on the phone for a place. Never downloads anything (notifications fire in
@@ -117,13 +117,13 @@ enum NotificationArt {
         c.threadIdentifier = "nudges"
         c.userInfo = ["placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
         c.attachments = attachment(howWasItArt(p))
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "dwell-" + p.id, content: c,
+        AlertLine.add(UNNotificationRequest(identifier: "dwell-" + p.id, content: c,
                                                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, seconds), repeats: false)))
     }
 
     static func cancelDwell(_ placeID: String) {
         DwellLog.shared.remove(placeID)
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["dwell-" + placeID])
+        AlertLine.remove(["dwell-" + placeID])
     }
 
     // MARK: Landing somewhere new

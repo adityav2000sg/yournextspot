@@ -10,7 +10,7 @@ struct PlacePage: View {
     var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
-        case log, edit(Visit), visit(Visit), lists, web(URL)
+        case log, edit(Visit), visit(Visit), lists, web(URL), menu
         var id: String {
             switch self {
             case .log: "log"
@@ -18,10 +18,11 @@ struct PlacePage: View {
             case .visit(let v): "visit-" + v.id
             case .lists: "lists"
             case .web(let u): "web-" + u.absoluteString
+            case .menu: "menu"
             }
         }
     }
-    @State private var sheet: Sheet? = Launch.once("-log") ? .log : Launch.once("-lists") ? .lists : nil
+    @State private var sheet: Sheet? = Launch.once("-log") ? .log : Launch.once("-lists") ? .lists : Launch.once("-menu") ? .menu : nil
     @State private var lookupFailed = false
 
     @State private var item: MKMapItem?
@@ -34,9 +35,6 @@ struct PlacePage: View {
     @State private var chooseMaps: MapsFrom?
     @State private var saved = false
     @State private var deleting: Visit?
-    /// A visit's photos open full screen, swiping across all of them.
-    @State private var viewing: Viewing?
-    private struct Viewing: Identifiable { let items: [MediaItem]; let start: Int; var id: String { (items.first?.id ?? "") + "#\(start)" } }
     @State private var sharing: ShareCardContent?
     @State private var opened = 0
     @State private var info: PlaceInfo?
@@ -48,6 +46,11 @@ struct PlacePage: View {
     @ObservedObject private var diet = Dietary.shared
     @ObservedObject private var outings = OutingStore.shared
     @State private var loadingInfo = true
+    @ObservedObject private var menus = MenuStore.shared
+    /// What friends ordered here, from their visits.
+    @State private var friendDishes: [FriendDish] = []
+    /// All of what you've had, not just the first few.
+    @State private var allHad = false
     @State private var booking = false
     @State private var bookLink: BookingLink?
     /// Three or more people called it Obsessed: the venue has a Loved on Chili page to send them (G4).
@@ -87,18 +90,29 @@ struct PlacePage: View {
 
     var body: some View {
         ScrollView {
-            // Ember: the photo edge to edge, the name where it fades, plain round actions, then rows, not boxes.
+            // Ember: the photo edge to edge, the name where it fades, plain round actions, then what helps you now. Before a
+            // visit: who loved it, what to order, what it costs. After one: what you had and what to try next.
             TidyStack(spacing: 0) {
                 hero
-                actions.padding(.horizontal, Theme.margin).gapAbove(20)
+                status.padding(.horizontal, Theme.margin).gapAbove(16)
+                roundActions.padding(.horizontal, Theme.margin).gapAbove(20)
                 if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(16).transition(.opacity) }
-                if let take { friendTake(take).padding(.horizontal, Theme.margin).gapAbove(32) }
+                if let take { friendLead(take).padding(.horizontal, Theme.margin).gapAbove(32) }
                 standing.padding(.horizontal, Theme.margin).gapAbove(32)
-                rows.padding(.horizontal, Theme.margin).gapAbove(history.isEmpty ? 24 : 12)
-                OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
+                if history.isEmpty {
+                    if take == nil, let lead { friendLead(lead).padding(.horizontal, Theme.margin).gapAbove(32) }
+                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(16)
+                    menuSection.padding(.horizontal, Theme.margin).gapAbove(48)
+                } else {
+                    hadSection.padding(.horizontal, Theme.margin).gapAbove(32)
+                    menuSection.padding(.horizontal, Theme.margin).gapAbove(48)
+                    historySection.padding(.horizontal, Theme.margin).gapAbove(48)
+                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(48)
+                }
                 goodToKnow.padding(.horizontal, Theme.margin).gapAbove(48)
+                saidRows.padding(.horizontal, Theme.margin).gapAbove(24)
                 infoCard.padding(.horizontal, Theme.margin).gapAbove(48)
-                if !history.isEmpty { historySection.padding(.horizontal, Theme.margin).gapAbove(48) }
+                OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
             }
             .padding(.bottom, 24)
             .readableColumn()
@@ -200,6 +214,7 @@ struct PlacePage: View {
                                 onDelete: { after(sheetCloses: { withAnimation { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } }) })
             case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
+            case .menu: MenuSheet(place: place, had: HadDish.of(history), friends: friendDishes).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
@@ -225,8 +240,11 @@ struct PlacePage: View {
             await load()
         }
         .task { await readableNames() }
+        .task(id: store.friendVisits.filter { $0.place.id == place.id }.map(\.id)) {
+            let d = await FriendDishes.at(place, visits: store.friendVisits)
+            withAnimation(Weight.fade) { friendDishes = d }
+        }
         .sensoryFeedback(.selection, trigger: opened)
-        .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
         // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -257,7 +275,65 @@ struct PlacePage: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// "Obsessed. Been once.": where you stand with it, in one line.
+    /// Open until when, and how far: one line under the name. Tap it for the week.
+    private var status: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 16) { hoursButton; if hasHours { Spacer(minLength: 0) }; distance }
+                VStack(alignment: .leading, spacing: 4) { hoursButton; distance }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if showWeek, let h = hours { week(h) }
+        }
+        .task(id: place.id) { clock = await CityClock.known(place) }
+    }
+    private var hasHours: Bool { info?.hours != nil }
+
+    @ViewBuilder private var hoursButton: some View {
+        if let h = hours {
+            let st = (item?.timeZone ?? clock).flatMap { h.status(in: $0) }
+            Button { withAnimation(Weight.settle) { showWeek.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Text(st?.text ?? String(localized: "See the week")).font(.system(.body, weight: .semibold)).foregroundStyle(st?.open == false ? Ember.ink2 : Ember.ink)
+                    Image(systemName: "chevron.down").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
+                        .rotationEffect(.degrees(showWeek ? 180 : 0)).accessibilityHidden(true)
+                }
+                .tapTarget()
+            }
+            .buttonStyle(.pressable)
+            .accessibilityHint("Shows the week")
+        } else if let raw = info?.hours {
+            Text(raw.replacingOccurrences(of: "; ", with: "\n")).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var distance: some View {
+        if let c = Here.shared.last {
+            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+            Text("\(Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) away").font(.system(.body)).foregroundStyle(Ember.ink2)
+        }
+    }
+
+    private func week(_ h: OpeningHours) -> some View {
+        let today = (Calendar(identifier: .gregorian).dateComponents(in: item?.timeZone ?? clock ?? .current, from: .now).weekday! + 5) % 7
+        return VStack(spacing: 8) {
+            ForEach(Array(h.rows.enumerated()), id: \.offset) { i, row in
+                HStack {
+                    Text(row.day).frame(width: 48, alignment: .leading)
+                    Spacer()
+                    Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink2 : Ember.ink)
+                }
+                .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
+                .foregroundStyle(i == today ? Ember.link : Ember.ink2)
+            }
+            Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+        }
+        .padding(.top, 16)
+        .transition(.opacity)
+    }
+
+    /// "Obsessed. Been twice.": where you stand with it, then the last time in a sentence.
     @ViewBuilder private var standing: some View {
         let fits = diet.fitsClearly(enriched)
         if !history.isEmpty || fits {
@@ -269,6 +345,7 @@ struct PlacePage: View {
                             .typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                    Text(lastTime(v)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
                 if fits { FitsYouChip().transition(.opacity) }
@@ -277,112 +354,176 @@ struct PlacePage: View {
         }
     }
 
-    /// Rows with fine lines, not boxes: hours, what you had, what you spend, when you last went, how far, friends.
-    private var rows: some View {
-        let order = usualOrder
-        // Each friend once, with what they think now. The take shown above isn't listed again here.
-        let fv = FriendVisit.latest(store.friendVisits.filter { $0.place.id == place.id }).filter { $0.id != take?.id }
-        return VStack(spacing: 0) {
-            if history.isEmpty { Hairline() }
-            hoursRow
-            if let order { dishes(order.label, order.items); Hairline() }
-            if let sp = Usual(history).spend { line(history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp); Hairline() }
-            if let w = history.first.map({ store.shownCompany($0) }), !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
-            if let v = history.first { line(String(localized: "Last went"), v.date); Hairline() }
-            if let c = Here.shared.last {
-                let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
-                line(String(localized: "From you"), Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))); Hairline()
-            }
-            if let pay = info?.facts.first(where: { f in ["Apple Pay", "Contactless", "Card only", "Cash only"].contains { $0 == f.text || loc($0) == f.text } }) {
-                line(String(localized: "Pay"), loc(pay.text)); Hairline()
-            }
-            ForEach(Array(fv.enumerated()), id: \.element.id) { i, f in
-                // Tap a friend to see their visit here.
-                ZoomLink(value: Route.friendVisit(f)) {
-                    HStack(spacing: 12) {
-                        Text(i == 0 ? "Friends" : "").font(.system(.body)).foregroundStyle(Ember.ink2)
-                        Spacer(minLength: 8)
-                        Avatar(friend: f.friend, size: 28)
-                        Text(FirstName.of(f.friend.name))
-                            .font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(1)
-                        RatingMark(rating: f.rating, size: 20)
-                    }
-                    .padding(.vertical, 16)
-                }
-                .buttonStyle(.row)
-                .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
-                Hairline()
-            }
-            if let loved {
-                LovedOnChiliRow(place: place, loved: loved).transition(.opacity)
-                Hairline()
-            }
-            // What people are saying is read by AI on our server: only while that's switched on.
-            if Session.shared.user?.ai == true {
-                WordOnTheStreet(place: place)
-                Hairline()
-            }
-        }
+    private static func long(_ d: Date) -> String {
+        Calendar.current.isDate(d, equalTo: .now, toGranularity: .year) ? d.formatted(.dateTime.weekday(.wide).day().month(.wide)) : d.formatted(.dateTime.day().month(.wide).year())
+    }
+    private func lastTime(_ v: Visit) -> String {
+        let with = store.shownCompany(v), day = Self.long(v.visitDate)
+        let went = with.isEmpty ? String(localized: "Last went \(day).") : String(localized: "Last went \(day), with \(Outing.list(with)).")
+        guard let sp = Usual(history).spend else { return went }
+        return went + " " + (history.count > 1 ? String(localized: "You spend about \(sp).") : String(localized: "You spent \(sp)."))
     }
 
-    /// One friend's visit, up top: who and when (tap for the whole visit), their verdict, then what they said.
-    private func friendTake(_ v: FriendVisit) -> some View {
+    // MARK: Friends
+
+    /// Each friend once, with what they think now.
+    private var friendVisits: [FriendVisit] { FriendVisit.latest(store.friendVisits.filter { $0.place.id == place.id }) }
+    /// The friend who leads the page before you've been: the one who liked it most, and one who said why before one who didn't.
+    private var lead: FriendVisit? {
+        friendVisits.enumerated().max { a, b in
+            (a.element.rating.rawValue, a.element.note.isEmpty ? 0 : 1, -a.offset) < (b.element.rating.rawValue, b.element.note.isEmpty ? 0 : 1, -b.offset)
+        }?.element
+    }
+
+    /// Their verdict as the headline, then what they said. Tap for the whole visit.
+    private func friendLead(_ v: FriendVisit) -> some View {
         let name = FirstName.of(v.friend.name)
-        let sameYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
-        let date = sameYear ? v.visitDate.formatted(.dateTime.day().month(.wide)) : v.visitDate.formatted(.dateTime.day().month(.wide).year())
-        return VStack(alignment: .leading, spacing: 16) {
-            ZoomLink(value: Route.friendVisit(v)) {
+        let line = switch v.rating {
+        case .obsessed: String(localized: "\(name) is obsessed.")
+        case .goBack: String(localized: "\(name) would go back.")
+        case .solid: String(localized: "\(name) says it's solid.")
+        case .meh: String(localized: "\(name) found it meh.")
+        case .never: String(localized: "\(name) wouldn't go back.")
+        }
+        return ZoomLink(value: Route.friendVisit(v)) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     Avatar(friend: v.friend, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(name)'s take").typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
-                        Text("Went \(date)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(line).typo(.section).foregroundStyle(Ember.ink)
+                        Text("Went \(Self.long(v.visitDate))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    EmberChevron()
-                }
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.row)
-            .accessibilityHint("Opens \(name)'s visit")
-            HStack(spacing: 8) {
-                RatingMark(rating: v.rating, size: 20)
-                Text(v.rating.word).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(name)'s verdict: \(v.rating.word)")
-            if !v.note.isEmpty {
-                Text("\u{201C}\(v.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    RatingMark(rating: v.rating, size: 28)
+                }
+                if !v.note.isEmpty {
+                    Text("\u{201C}\(v.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens \(name)'s visit")
+    }
+
+    /// The friends the page hasn't already led with.
+    @ViewBuilder private var otherFriends: some View {
+        let led = take?.friend.id ?? (history.isEmpty ? lead?.friend.id : nil)
+        let rest = friendVisits.filter { $0.friend.id != led }
+        if !rest.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if led == nil || !history.isEmpty { EmberTitle(title: String(localized: "Friends who've been")) }
+                VStack(spacing: 0) {
+                    ForEach(Array(rest.enumerated()), id: \.element.id) { i, f in
+                        ZoomLink(value: Route.friendVisit(f)) {
+                            HStack(spacing: 12) {
+                                Avatar(friend: f.friend, size: 28)
+                                Text(FirstName.of(f.friend.name)).font(.system(.body)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading).words()
+                                Text(f.rating.word).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                                RatingMark(rating: f.rating, size: 20)
+                            }
+                            .padding(.vertical, 12).frame(minHeight: 52).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.row)
+                        .lineBelow(i < rest.count - 1)
+                        .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: What to eat
+
+    /// What you've had, your standout first, with today's price beside it when the menu says.
+    @ViewBuilder private var hadSection: some View {
+        let had = HadDish.of(history)
+        if !had.isEmpty {
+            let m = menus.menu(place), index = m.map(MenuIndex.of), code = m?.code(in: place.country) ?? "", shown = allHad ? had : Array(had.prefix(5))
+            VStack(alignment: .leading, spacing: 4) {
+                EmberTitle(title: String(localized: "What you've had here"))
+                VStack(spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
+                        if i > 0 { Hairline() }
+                        MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "")
+                    }
+                }
+                if had.count > shown.count {
+                    Button { withAnimation(Weight.settle) { allHad = true } } label: { LinkLabel(title: String(localized: "See all \(had.count)")) }.buttonStyle(.textLink)
+                }
+            }
+        }
+    }
+
+    /// Friends' dishes you haven't had yet, else the top of the menu; how old it is; and all of it a tap away.
+    @ViewBuilder private var menuSection: some View {
+        let m = menus.menu(place), code = m?.code(in: place.country) ?? "", had = HadDish.of(history)
+        let tips = friendDishes.filter { f in !had.contains { MenuReading.same($0.name, f.name) } }.prefix(4)
+        let index = m.map(MenuIndex.of)
+        VStack(alignment: .leading, spacing: 4) {
+            if !tips.isEmpty {
+                EmberTitle(title: history.isEmpty ? String(localized: "What friends had") : String(localized: "Try next time"))
+                VStack(spacing: 0) {
+                    ForEach(Array(tips.enumerated()), id: \.offset) { i, f in
+                        if i > 0 { Hairline() }
+                        let d = index?.find(f.name)
+                        MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d?.shown(code) ?? "")
+                    }
+                }
+                .padding(.bottom, 32)
+            }
+            EmberTitle(title: String(localized: "Menu"))
+            if let m {
+                VStack(alignment: .leading, spacing: 4) {
+                    // Which branch's it is, when they have several.
+                    if let t = m.title { Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink) }
+                    Text(m.trust)
+                    if m.readable, let c = m.currency { Text("Prices in \(c).") }
+                }
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                if m.readable {
+                    // With friends' dishes above, the whole menu is one tap; without them, a taste of it.
+                    if tips.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(Array(m.dishes.prefix(4).enumerated()), id: \.offset) { i, d in
+                                if i > 0 { Hairline() }
+                                MenuDishRow(name: d.name, price: d.shown(code))
+                            }
+                        }
+                    }
+                    Button("See all \(m.dishes.count)") { sheet = .menu }.buttonStyle(.quiet).padding(.top, 8)
+                } else if m.asks {
+                    MenuBranches(place: place, menu: m).padding(.top, 8)
+                } else {
+                    if let s = m.source { Button("Open their menu") { sheet = .web(s) }.buttonStyle(.quiet).padding(.top, 8) }
+                    MenuPhotoButton(place: place).padding(.top, 8)
+                }
+            } else if menus.states[place.id] == MenuStore.State.none || menus.states[place.id] == .unreachable {
+                Text(menus.states[place.id] == .unreachable ? "We couldn't check for a menu right now." : "We couldn't find one online.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                MenuPhotoButton(place: place).padding(.top, 8)
+            } else {
+                Text("Looking on their website…").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Weight.fade, value: menus.states[place.id])
     }
 
-    private func line(_ label: String, _ value: String, color: Color = Ember.ink) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(label).font(.system(.body)).foregroundStyle(Ember.ink2)
-            Spacer(minLength: 8)
-            Text(value).font(.system(.body)).foregroundStyle(color).multilineTextAlignment(.trailing).lineLimit(3)
-        }
-        .padding(.vertical, 16)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Everything you had, on two lines at most, then "and 2 more".
-    private func dishes(_ label: String, _ items: [String]) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(label).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize()
-            TwoLines(items: items)
-        }
-        .padding(.vertical, 16)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var actions: some View {
-        VStack(spacing: 16) {
-            roundActions
+    /// What Chili and the web say about it, when they say anything.
+    private var saidRows: some View {
+        VStack(spacing: 0) {
+            if let loved { LovedOnChiliRow(place: place, loved: loved).transition(.opacity) }
+            // What people are saying is read by AI on our server: only while that's switched on.
+            if Session.shared.user?.ai == true {
+                if loved != nil { Hairline() }
+                WordOnTheStreet(place: place)
+            }
         }
     }
 
@@ -394,11 +535,17 @@ struct PlacePage: View {
 
     private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = .button }
+            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions"), column: true) { chooseMaps = .button }
                 .frame(maxWidth: .infinity)
                 .modifier(mapsChoice(.button))
+            RoundAction(icon: "menucard", label: String(localized: "Menu"), column: true) {
+                guard let m = menus.menu(place) else { return }
+                if !m.readable, !m.asks, let s = m.source { sheet = .web(s) } else { sheet = .menu }
+            }
+            .disabled(menus.menu(place) == nil)
+            .frame(maxWidth: .infinity)
             if place.experience != .coffee {
-                RoundAction(icon: "calendar", label: String(localized: "Book")) { booking = true }
+                RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) { booking = true }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
@@ -406,26 +553,14 @@ struct PlacePage: View {
                             .presentationDetents([.medium]).presentationBackground(Theme.ground)
                     }
             }
-            RoundAction(icon: "phone", label: String(localized: "Call")) {
+            RoundAction(icon: "phone", label: String(localized: "Call"), column: true) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
             .disabled(item?.phoneNumber == nil)
             .frame(maxWidth: .infinity)
-            RoundAction(icon: "globe", label: siteLabel) { if let url = item?.url { UIApplication.shared.open(url) } }
-                .disabled(item?.url == nil)
-                .frame(maxWidth: .infinity)
         }
-        .modifier(RoundLabels(labels: [String(localized: "Directions")]
-            + (place.experience != .coffee ? [String(localized: "Book")] : []) + [String(localized: "Call"), siteLabel]))
-    }
-
-    /// What you had here, from your own visits: a dish you keep coming back for is "your usual";
-    /// otherwise what you had last time, all of it.
-    private var usualOrder: (label: String, items: [String])? {
-        let u = Usual(history)
-        guard let o = u.topOrder else { return nil }
-        let had = OrderText.items(history.first { $0.order != nil }?.order)
-        return u.orderCount > 1 || had.isEmpty ? (u.orderCount > 1 ? String(localized: "Your usual") : String(localized: "You had"), [o]) : (String(localized: "You had"), had)
+        .modifier(RoundLabels(labels: [String(localized: "Directions"), String(localized: "Menu")]
+            + (place.experience != .coffee ? [String(localized: "Book")] : []) + [String(localized: "Call")]))
     }
 
     /// Many venues list only a social page as their "website": say which.
@@ -439,49 +574,14 @@ struct PlacePage: View {
     private var historySection: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: String(localized: "Your visits"))
-            ForEach(history) { v in
-                VisitPoster(visit: v, onPhoto: { viewing = Viewing(items: MediaItem.of(v), start: $0) }) {
-                    Button("Edit", systemImage: "pencil") { sheet = .edit(v) }
-                    Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
-                }
-                .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .onTapGesture { opened += 1; sheet = .visit(v) }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint("Opens this visit")
-                .contextMenu {
-                    Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
-                    Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
-                    Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var friendsSection: some View {
-        let fv = store.friendVisits.filter { $0.place.id == place.id }
-        if !fv.isEmpty {
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: String(localized: "Friends who've been"))
-                ForEach(fv) { f in
-                    // Tap a friend to see their visit here.
-                    ZoomLink(value: Route.friendVisit(f)) {
-                        CardBox {
-                            HStack(alignment: .top, spacing: 12) {
-                                Avatar(friend: f.friend)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text(f.friend.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                                        Spacer()
-                                        ScoreBadge(rating: f.rating).foregroundStyle(Theme.ink)
-                                    }
-                                    if !f.note.isEmpty { Text(f.note).font(Typo.secondary).foregroundStyle(Theme.ink) }
-                                    Text(f.when).font(Typo.caption).foregroundStyle(Ember.ink2)
-                                }
-                            }
-                        }
+            VStack(spacing: 0) {
+                ForEach(Array(history.enumerated()), id: \.element.id) { i, v in
+                    VisitRow(visit: v) { opened += 1; sheet = .visit(v) } actions: {
+                        Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
+                        Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
+                        Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }
                     }
-                    .buttonStyle(.pressable)
+                    .lineBelow(i < history.count - 1)
                 }
             }
         }
@@ -511,7 +611,11 @@ struct PlacePage: View {
                         .accessibilityLabel("See the street")
                         .transition(.opacity)
                 }
-                if let ig = info?.instagram {
+                if let site = item?.url {
+                    Hairline()
+                    InfoRow(icon: "globe", label: siteLabel, value: (site.host() ?? site.absoluteString).replacingOccurrences(of: "www.", with: ""), chevron: true) { UIApplication.shared.open(site) }
+                }
+                if let ig = info?.instagram, siteLabel != "Instagram" {
                     Hairline()
                     InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? String(localized: "Open") : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
                 }
@@ -539,53 +643,11 @@ struct PlacePage: View {
         }
     }
 
-    @ViewBuilder private var hoursRow: some View {
-        if let h = hours {
-            VStack(spacing: 0) {
-                Button { withAnimation(Weight.settle) { showWeek.toggle() } } label: {
-                    HStack(spacing: 8) {
-                        Text("Hours").font(.system(.body)).foregroundStyle(Ember.ink2)
-                        Spacer(minLength: 8)
-                        let st = (item?.timeZone ?? clock).flatMap { h.status(in: $0) }
-                        Text(st?.text ?? String(localized: "See the week")).font(.system(.body)).foregroundStyle(st?.open == false ? Ember.ink2 : Ember.ink)
-                        Image(systemName: "chevron.down").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
-                            .rotationEffect(.degrees(showWeek ? 180 : 0))
-                    }
-                    .padding(.vertical, 16)
-                }
-                .buttonStyle(.row)
-                if showWeek {
-                    let today = (Calendar(identifier: .gregorian).dateComponents(in: item?.timeZone ?? clock ?? .current, from: .now).weekday! + 5) % 7
-                    VStack(spacing: 8) {
-                        ForEach(Array(h.rows.enumerated()), id: \.offset) { i, row in
-                            HStack {
-                                Text(row.day).frame(width: 48, alignment: .leading)
-                                Spacer()
-                                Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink2 : Ember.ink)
-                            }
-                            .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
-                            .foregroundStyle(i == today ? Ember.link : Ember.ink2)
-                        }
-                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
-                    }
-                    .padding(.bottom, 16)
-                    .transition(.opacity)
-                }
-            }
-            .task(id: place.id) { clock = await CityClock.known(place) }
-            Hairline()
-        } else if let raw = info?.hours {
-            line(String(localized: "Hours"), raw.replacingOccurrences(of: "; ", with: "\n"))
-            Hairline()
-        }
-    }
-
     private var smallMap: some View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))) {
-            Annotation(place.name, coordinate: place.coordinate, anchor: .center) { Pin(experience: place.experience) }
+            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) { StandingPin(face: .been(place.experience), size: 36) }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .frame(height: 150)
         .allowsHitTesting(false)
     }
@@ -611,7 +673,7 @@ struct PlacePage: View {
     private func readableNames() async {
         guard place.area.isEmpty, !place.country.isEmpty, Locale.current.language.script == .latin,
               Locale.Language(identifier: "und-\(place.country)").script != .latin,
-              let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: place.lat, longitude: place.lng)).first else { return }
+              let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: place.lat, longitude: place.lng), preferredLocale: .theirs).first else { return }
         let city = Place.cityState(country: place.country, lat: place.lat, lng: place.lng) ?? mark.locality ?? "", area = Place.area(from: mark, name: place.name)
         withAnimation(Weight.fade) { named = (city.isEmpty || Place.unreadable(city) ? place.city : city, Place.unreadable(area) ? "" : area) }
     }
@@ -619,14 +681,23 @@ struct PlacePage: View {
     private func load() async {
         async let details: PlaceInfo? = PlaceInfoStore.shared.info(for: place)
         await lookUp()
+        // Side by side: nothing on the page waits for somebody else's website, and a menu Apple's address leads to doesn't
+        // wait for the opening hours.
+        let apple = item?.url.flatMap { SitePhotos.isTheirs($0) ? $0 : nil }
+        async let menu: Void = readMenu(apple)
+        async let seen = LovedOnChili.check(place)
         let found = await details
-        if place.experience != .coffee {
-            let site = item?.url ?? found?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
-            bookLink = await TableBooking.find(place, site: site)
-        }
         withAnimation(Weight.settle) { info = found; loadingInfo = false }
-        let l = await LovedOnChili.check(place)
+        if place.experience != .coffee { bookLink = await TableBooking.find(place, site: item?.url ?? Self.site(found)) }
+        let l = await seen
         withAnimation(Weight.fade) { loved = l }
+        await menu
+        if apple == nil { await menus.look(place, site: Self.site(found), sure: item != nil && Connectivity.shared.online) }
+    }
+    private func readMenu(_ site: URL?) async { if let site { await menus.look(place, site: site) } }
+    /// The website its details name, when Apple has none.
+    private static func site(_ found: PlaceInfo?) -> URL? {
+        found?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
     }
 
     private func lookUp() async {
@@ -690,30 +761,6 @@ struct InfoRow: View {
     }
 }
 
-/// A list of dishes that never runs past two lines: as many as fit, then how many more.
-private struct TwoLines: View {
-    let items: [String]
-    @State private var width: CGFloat = 0
-    @Environment(\.dynamicTypeSize) private var type
-
-    private var words: String {
-        guard width > 0 else { return Outing.list(items) }
-        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type)))
-        for n in stride(from: items.count, through: 1, by: -1) {
-            let s = n == items.count ? Outing.list(items) : String(localized: "\(items.prefix(n).joined(separator: ", ")) and \(items.count - n) more")
-            let h = (s as NSString).boundingRect(with: CGSize(width: width - 2, height: .infinity), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height
-            if h <= font.lineHeight * 2.4 || n == 1 { return s }
-        }
-        return ""
-    }
-    var body: some View {
-        Text(words).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
-}
-
 struct Avatar: View {
     let friend: Friend
     var size: CGFloat = 40
@@ -737,184 +784,59 @@ struct IdentifiedImage: Identifiable {
     var id: ObjectIdentifier { ObjectIdentifier(image) }
 }
 
-
-private extension View {
-    /// The pill style for the badges on a place's photo: white text on a solid colour, always readable.
-    func heroBadge(_ fill: Color) -> some View {
-        self.font(Typo.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-            .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(fill, in: Capsule())
-    }
-}
-
-
-/// One of your visits as a little poster: the photo across the top (swipe through them), your verdict on it,
-/// then everything you had, what it cost, who came and what you said.
-struct VisitPoster<Actions: View>: View {
+/// One of your visits in a row: a picture, the day, and what you had. All of it opens; the dots are for changing it.
+struct VisitRow<Actions: View>: View {
     let visit: Visit
-    /// Which photo was tapped, to open them all full screen from there.
-    var onPhoto: (Int) -> Void = { _ in }
+    let open: () -> Void
     @ViewBuilder var actions: Actions
-    @State private var page = 0
-    @ObservedObject private var outings = OutingStore.shared
 
-    private var dishes: [String] { visit.orderItems.map(\.label) }
-    private var cost: String? { visit.answer("cost") }
-    /// The experience's other questions (not the order or the bill), as label and answer.
-    private var others: [(String, String)] {
-        visit.answers.filter { !["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"].contains($0.key) }
-            .filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
-            .sorted { $0.key < $1.key }
-            .map { (Experience.answerLabel($0.key), $0.value) }
-    }
-
-    private var hasDetails: Bool {
-        !dishes.isEmpty || cost != nil || !Store.shared.shownCompany(visit).isEmpty || !others.isEmpty || !visit.note.isEmpty || !visit.vibes.isEmpty
+    /// What says most about it: the dishes, else what you wrote, else who came.
+    private var line: String {
+        let had = visit.orderItems.map(\.label), with = Store.shared.shownCompany(visit)
+        if !had.isEmpty { return Outing.list(had) }
+        if !visit.note.isEmpty { return "\u{201C}\(visit.note)\u{201D}" }
+        return with.isEmpty ? "" : String(localized: "With \(Outing.list(with))")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if visit.photoFiles.isEmpty && visit.videoFiles.isEmpty { plainHeader } else { header }
-            // Nothing written down: the picture is the whole card.
-            if hasDetails { VStack(alignment: .leading, spacing: 16) {
-                if !dishes.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
-                        FlowLayout(spacing: 8) {
-                            ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
-                                Text(d).font(.system(.subheadline, weight: .medium))
-                                    .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .quiet(Capsule())
-                            }
+        HStack(spacing: 4) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    picture
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(visit.dayAndMeal).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            if hasPicture { RatingMark(rating: visit.rating, size: 16) }
                         }
+                        if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                     }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .words()
                 }
-                let company = Store.shared.shownCompany(visit)
-                if cost != nil || !company.isEmpty {
-                    HStack(spacing: 16) {
-                        if let cost { Label(cost, systemImage: "creditcard.fill") }
-                        if !company.isEmpty { Label("With \(Outing.list(company))", systemImage: "person.2.fill").fixedSize(horizontal: false, vertical: true) }
-                    }
-                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                }
-                ForEach(others, id: \.0) { q, a in
-                    (Text(q + ": ").foregroundStyle(Ember.ink2) + Text(a)).font(Typo.secondary)
-                }
-                if !visit.note.isEmpty {
-                    Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body)
-                }
-                if !visit.vibes.isEmpty {
-                    Text(visit.vibes.map(loc).joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2)
-                }
+                .padding(.vertical, 12).contentShape(Rectangle())
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading) }
-        }
-        .background(Ember.ink.opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-    }
-
-    /// No photo of that night: the verdict, the day and who came, on the card itself.
-    private var plainHeader: some View {
-        HStack(spacing: 12) {
-            RatingMark(rating: visit.rating, size: 24)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(visit.rating.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                Text(visit.dayAndMeal).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            VisitFaces(visit: visit, size: 30)
+            .buttonStyle(.row)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel([visit.rating.word, visit.dayAndMeal, line].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityHint("Opens this visit")
             Menu { actions } label: {
-                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink).frame(width: 34, height: 34).tapTarget()
+                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2).frame(width: 34, height: 34).tapTarget()
             }
             .accessibilityLabel("Visit options")
         }
-        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, hasDetails ? 0 : 16)
+        .contextMenu { actions }
     }
 
-    private var header: some View {
-        ZStack(alignment: .bottomLeading) {
-            if visit.photoFiles.count > 1 {
-                TabView(selection: $page) {
-                    ForEach(Array(visit.photoFiles.enumerated()), id: \.offset) { i, f in
-                        photo(f, i).tag(i)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .sensoryFeedback(.selection, trigger: page)
-            } else if let f = visit.photoFiles.first {
-                photo(f, 0)
-            } else if let clip = visit.videoFiles.first {
-                // Only clips: the first one's opening frame stands in for a photo.
-                Color.clear
-                    .overlay { MediaPicture(item: MediaItem(id: clip, kind: .video, url: Videos.url(clip)), maxSide: 900) }
-                    .clipped()
-                    .overlay { PlayMark(size: 48) }
-                    .contentShape(Rectangle())
-                    .onTapGesture { onPhoto(0) }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Play the video")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { onPhoto(0) }
-            }
-            PhotoShade(from: 0.6)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    RatingMark(rating: visit.rating, size: 16)
-                    Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
-                }
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .background(.white, in: Capsule())
-                .foregroundStyle(Theme.inkOnLight)
-                Text(visit.dayAndMeal).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
-            }
-            .padding(16)
-            .allowsHitTesting(false)
-            if visit.photoFiles.count > 1 {
-                PageDots(count: visit.photoFiles.count, page: page)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(16)
-                    .allowsHitTesting(false)
-            }
-        }
-        .frame(height: 210)
-        .frame(maxWidth: .infinity)
-        .clipped()
-        .overlay(alignment: .topLeading) {
-            // Clips live in the visit view: say there are some.
-            if !visit.videoFiles.isEmpty {
-                Label("\(visit.videoFiles.count)", systemImage: "play.fill")
-                    .font(.system(.footnote, weight: .bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.black.opacity(0.4), in: Capsule())
-                    .padding(12)
-                    .accessibilityLabel("\(visit.videoFiles.count) videos")
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            HStack(spacing: 8) {
-                VisitFaces(visit: visit, size: 30).allowsHitTesting(false)
-                Menu { actions } label: {
-                    Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white)
-                        .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle()).tapTarget()
-                }
-                .accessibilityLabel("Visit options")
-            }
-            .padding(12)
-        }
-    }
-
-    @ViewBuilder private func photo(_ f: String, _ i: Int) -> some View {
-        if let img = PhotoCache.large(f) {
-            Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).clipped()
-                .contentShape(Rectangle())
-                .onTapGesture { onPhoto(i) }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Photo")
-                .accessibilityHint("Opens it full screen")
+    private var hasPicture: Bool { !visit.photoFiles.isEmpty || !visit.videoFiles.isEmpty }
+    @ViewBuilder private var picture: some View {
+        let shape = Corner.shape(Corner.small)
+        if let f = visit.photoFiles.first, let img = PhotoCache.image(f, maxSide: 240) {
+            Image(uiImage: img).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(shape).accessibilityHidden(true)
+        } else if let clip = visit.videoFiles.first {
+            MediaPicture(item: MediaItem(id: clip, kind: .video, url: Videos.url(clip)), maxSide: 240).frame(width: 56, height: 56).clipShape(shape).accessibilityHidden(true)
         } else {
-            PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true, words: 0.6)
+            RatingMark(rating: visit.rating, size: 28).frame(width: 56, height: 56).quiet(shape)
         }
     }
 }

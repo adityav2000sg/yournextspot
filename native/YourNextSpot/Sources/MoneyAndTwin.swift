@@ -380,9 +380,9 @@ struct MoneyView: View {
         let places = Dictionary(grouping: month == nil ? c.spends : thisYear, by: { Outlet.key($0.visit.place) }).map { _, s in
             (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count), best: store.verdictOrNever(s[0].visit.place).rawValue)
         }
-        let priciest = places.sorted { $0.avg > $1.avg }.prefix(3)
+        let priciest = places.sorted { $0.avg != $1.avg ? $0.avg > $1.avg : ($0.place.name, $0.place.id) < ($1.place.name, $1.place.id) }.prefix(3)
         list(String(localized: "Priciest"), Array(priciest), c.symbol, foot: nil)
-        let value = places.filter { $0.best == Rating.obsessed.rawValue }.sorted { $0.avg < $1.avg }.prefix(3)
+        let value = places.filter { $0.best == Rating.obsessed.rawValue }.sorted { $0.avg != $1.avg ? $0.avg < $1.avg : ($0.place.name, $0.place.id) < ($1.place.name, $1.place.id) }.prefix(3)
         if !value.isEmpty {
             list(String(localized: "Best value"), Array(value), c.symbol, foot: String(localized: "Obsessed, and the least it cost you."))
         }

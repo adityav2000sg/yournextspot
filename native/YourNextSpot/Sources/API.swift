@@ -648,6 +648,8 @@ enum LocalData {
         Social.shared.reset()
         ActivityStore.shared.reset()
         TotalSurprise.reset()
+        MenuStore.shared.reset()
+        FriendDishes.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
         TripPlans.shared.reset(parkFor: id)
@@ -685,9 +687,7 @@ enum LocalData {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
-        let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
+        AlertLine.removeAll()
     }
 }
 

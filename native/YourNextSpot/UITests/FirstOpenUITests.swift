@@ -47,8 +47,15 @@ final class FirstOpenUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.41)).tap()
         XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 20), "The map didn't open")
         sleep(2)
-        let zuma = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zuma'")).firstMatch
-        if zuma.waitForExistence(timeout: 4), zuma.isHittable { zuma.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.513, dy: 0.6575)).tap() }
+        // Home keeps its own Zuma underneath, so the one that can be tapped. From across the city it can share a numbered
+        // pin with its neighbours: a tap on that goes closer.
+        func zuma() -> XCUIElement? { app.buttons.matching(NSPredicate(format: "label == 'Zuma'")).allElementsBoundByIndex.first { $0.isHittable } }
+        for _ in 0..<4 where zuma() == nil {
+            let shared = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'spots here. Zooms in.'")).allElementsBoundByIndex.first { $0.isHittable }
+            shared?.tap(); sleep(3)
+        }
+        guard let pin = zuma() else { return XCTFail("Zuma isn't on the map") }
+        pin.tap()
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 8), "No card for the pin")
         XCTAssertFalse(app.staticTexts["How was it?"].exists, "A tap asked for a verdict")
     }
@@ -286,6 +293,16 @@ private extension XCUIElement {
     func waitForIt(_ t: TimeInterval = 12) { XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came") }
     func waitThenTap(_ t: TimeInterval = 12) {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
+        // While a page is still sliding in, asking whether its button can be tapped fails the test outright.
+        // So wait until it has a place on the screen and has stopped moving.
+        let screen = XCUIApplication().frame
+        var last = CGRect.null
+        for _ in 0..<Int(t * 4) {
+            let f = frame
+            if !f.isEmpty, f == last, screen.contains(CGPoint(x: f.midX, y: f.midY)) { break }
+            last = f
+            usleep(250_000)
+        }
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
         if XCTWaiter().wait(for: [x], timeout: t) != .completed {
             // What was in the way, and whether it was only slow.

@@ -155,6 +155,8 @@ struct ListDetailView: View {
     @State private var editors = Launch.has("-listEditors")
     @State private var renaming = false
     @State private var adding = false
+    /// Nothing of yours to add yet: find one.
+    @State private var finding = false
     @State private var saving: Place?
     @State private var sharing: ShareCardContent?
     @State private var menuTaps = 0
@@ -321,7 +323,12 @@ struct ListDetailView: View {
                             }
                         }
                     }
-                    if !selecting { EmberButton(title: String(localized: "Add spots"), icon: "plus") { adding = true }.padding(.top, 8) }
+                    // Nothing of yours to pick from yet: straight to searching.
+                    if !selecting { EmberButton(title: String(localized: "Add spots"), icon: "plus") { if store.visits.isEmpty, store.wantToGo.isEmpty { finding = true } else { adding = true } }.padding(.top, 8) }
+                    #if !APPCLIP
+                    // On your own: three to begin with, each with who vouches for it. Its page saves it here.
+                    if isHitList, progress.total == 0, store.friends.isEmpty { FirstPicksShelf().padding(.horizontal, -Theme.margin).padding(.top, 24) }
+                    #endif
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
@@ -340,6 +347,8 @@ struct ListDetailView: View {
         }
         .sensoryFeedback(.selection, trigger: picked)
         .sensoryFeedback(.impact(weight: .light), trigger: selecting)
+        // Pulled down: anything waiting goes up, and the server's copy of your lists comes back.
+        .pullToRefresh { await store.refresh() }
         .sheet(isPresented: $moving) {
             ListPickerSheet(title: String(localized: "Move \(picked.count) spots to…"), excluding: listID) { id, target in move(to: id, named: target) }
         }
@@ -407,6 +416,7 @@ struct ListDetailView: View {
             ListNameSheet(title: String(localized: "Rename list"), action: String(localized: "Save"), initial: list?.name ?? "") { new in store.undoable(String(localized: "Renamed it \(new)")) { store.renameList(listID, to: new) } }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
+        .fullScreenCover(isPresented: $finding) { SearchAddView().environmentObject(store).chosenAppearance() }
         .sheet(isPresented: $editors) { ListEditorsSheet(listID: listID) }
         // Nearest needs where you are; Open now needs hours, fetched for the spots that have none yet, nearest first.
         .task(id: "\(openNow)|\(nearest)") {
@@ -417,8 +427,6 @@ struct ListDetailView: View {
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        // Pulled down: anything waiting goes up, and the server's copy of your lists comes back.
-        .pullToRefresh { await store.refresh() }
     }
 }
 

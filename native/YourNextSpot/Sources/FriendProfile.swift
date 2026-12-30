@@ -144,7 +144,7 @@ struct FriendSummary {
         spots = Set(vs.map { Outlet.key($0.place) }).count
         let groups = Dictionary(grouping: vs.filter { $0.place.cityKey != "Elsewhere" }, by: \.place.cityKey)
         cityRows = groups.map { FriendProfile.CityRow(name: $0.key, country: $0.value.first?.place.country, spots: Set($0.value.map { Outlet.key($0.place) }).count) }
-            .sorted { $0.spots > $1.spots }
+            .sorted { ($0.spots, $1.name) > ($1.spots, $0.name) }
         cities = cityRows.count
         monthSpots = Set(vs.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count
         since = vs.last?.visitDate
@@ -428,7 +428,7 @@ struct FriendProfileView: View {
     private func framing(_ s: FriendSummary) -> MapCameraPosition {
         let all = pins(s)
         let main = city.map { c in all.filter { inCity($0.place) } }.flatMap { $0.isEmpty ? nil : $0 }
-            ?? Dictionary(grouping: all, by: \.place.cityKey).max { $0.value.count < $1.value.count }?.value ?? all
+            ?? Dictionary(grouping: all, by: \.place.cityKey).max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.value ?? all
         let lats = main.map(\.place.lat), lngs = main.map(\.place.lng)
         let span = max(0.04, min(40, max((lats.max() ?? 0) - (lats.min() ?? 0), (lngs.max() ?? 0) - (lngs.min() ?? 0)) * 1.5))
         let centre = CLLocationCoordinate2D(latitude: ((lats.max() ?? 0) + (lats.min() ?? 0)) / 2, longitude: ((lngs.max() ?? 0) + (lngs.min() ?? 0)) / 2)
@@ -439,8 +439,8 @@ struct FriendProfileView: View {
         let all = pins(s)
         return Map(position: Binding(get: { camera ?? framing(s) }, set: { camera = $0 })) {
             ForEach(all) { v in
-                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) {
-                    Pin(experience: v.place.experience).opacity(inCity(v.place) ? 1 : 0.3)
+                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .bottom) {
+                    StandingPin(face: .been(v.place.experience), size: 26).opacity(inCity(v.place) ? 1 : 0.3)
                 }
                 .annotationTitles(.hidden)
             }
@@ -463,8 +463,9 @@ struct FriendProfileView: View {
                 withAnimation(.smooth(duration: 0.8)) { camera = framing(s) }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)
+        .safeAreaPadding(.top, 16)   // a pin's head stands above its place
         .frame(height: 180)
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
@@ -638,9 +639,10 @@ struct BothBeenRow: View {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 4) {
                 Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                // Both verdicts in full, on two lines when they need it: the friend's was the one cut off.
+                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)

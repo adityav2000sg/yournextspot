@@ -61,7 +61,7 @@ final class Whereabouts: ObservableObject {
         here = c
         let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
         if city != nil, let namedAt, namedAt.distance(from: me) < 2000 { return city }
-        if let m = try? await CLGeocoder().reverseGeocodeLocation(me).first, let found = HereCity(m, at: c) {
+        if let m = try? await CLGeocoder().reverseGeocodeLocation(me, preferredLocale: .theirs).first, let found = HereCity(m, at: c) {
             city = found; namedAt = me
         } else if let namedAt, namedAt.distance(from: me) > 50_000 {
             city = nil   // moved a long way and can't name it yet: say nothing rather than the last city
@@ -96,7 +96,7 @@ struct AwayCard: View {
     var body: some View {
         if where_.nearby == false {
             HStack(spacing: 12) {
-                Image(systemName: "location.slash.fill").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                Image(systemName: "location.fill").accessibilityHidden(true).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 38, height: 38).glass(Circle(), shadow: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)

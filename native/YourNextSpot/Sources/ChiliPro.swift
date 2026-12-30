@@ -167,6 +167,8 @@ final class Pro: ObservableObject {
 
     @Published private(set) var plans: [Plan] = []
     @Published private(set) var loading = false
+    /// Which question to the App Store is the latest.
+    private var asked = 0
     @Published private(set) var current: Current?
     @Published private(set) var groupID: String?
     private var updates: Task<Void, Never>?
@@ -205,7 +207,16 @@ final class Pro: ObservableObject {
     func loadPlans() async {
         guard !loading else { return }
         loading = true
-        defer { loading = false }
+        asked += 1
+        let mine = asked
+        // The App Store can leave a question open for minutes on a bad connection: after a while the screen says so and
+        // offers another try. An answer that comes later still counts.
+        let limit = Task { try? await Task.sleep(for: .seconds(12)); if !Task.isCancelled, asked == mine { loading = false } }
+        defer { limit.cancel(); if asked == mine { loading = false } }
+        #if DEBUG
+        // -proSlow 25: the first answer takes that long.
+        if mine == 1, let s = Launch.value("-proSlow").flatMap(Double.init) { try? await Task.sleep(for: .seconds(s)) }
+        #endif
         let products = Launch.has("-proFail") ? [] : (try? await Product.products(for: Self.ids)) ?? []
         var out: [Plan] = []
         let monthly = products.first { $0.id == Self.monthlyID }
@@ -231,7 +242,8 @@ final class Pro: ObservableObject {
         // Long prices, to see they fit: -longPrice.
         if AppConfig.demo, Launch.has("-longPrice") { out = [Plan(id: Self.yearlyID, price: "AED 4,499.99", aMonth: "AED 374.99", saves: 30, trial: true), Plan(id: Self.monthlyID, price: "₹12,999.00", trial: true), Plan(id: Self.lifetimeID, price: "Rp 1.499.000")] }
         #endif
-        plans = out
+        // A late, empty answer never takes away prices a second try already brought.
+        if !out.isEmpty || plans.isEmpty { plans = out }
     }
 
     /// 49.99 against 12 × 5.99 is 30. Nothing when a year saves nothing worth saying.
@@ -398,12 +410,9 @@ final class Pro: ObservableObject {
     /// Two days before and one day before. Set again on every check, so they follow someone who leaves or comes back, and
     /// survive signing out.
     private func remind() async {
-        let center = UNUserNotificationCenter.current()
         // Already shown is fine to leave; one still waiting is for a trial that's over, or says what's no longer so.
-        // Off the main thread: it waits for iOS to answer, which right after a restart can take many seconds, and this
-        // runs on every open.
         let ids = Self.reminderIDs
-        await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }.value
+        AlertLine.remove(ids)
         guard let c = current, c.trial, let ends = c.expires, await Self.canRemind() else { return }
         let n = UNMutableNotificationContent()
         n.title = freeNow.over
@@ -412,7 +421,7 @@ final class Pro: ObservableObject {
         n.userInfo = ["kind": "trial"]
         for (id, at) in zip(ids, ProTiming.alerts(ends: ends)) where at > .now {
             let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-            try? await center.add(UNNotificationRequest(identifier: id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+            AlertLine.add(UNNotificationRequest(identifier: id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }
     }
     #endif

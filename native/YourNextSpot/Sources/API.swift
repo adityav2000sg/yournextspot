@@ -287,6 +287,9 @@ final class Session: NSObject, ObservableObject {
     @Published var user: MeUser? {
         didSet {
             PersonColour.me = user?.id
+            #if !APPCLIP
+            if user != nil { UserDefaults.standard.set(true, forKey: AgeBand.hadAccount) }
+            #endif
             UserDefaults.standard.set(user?.sitePhotos == true, forKey: PlaceImages.sitesKey)
         }
     }

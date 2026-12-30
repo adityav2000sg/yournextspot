@@ -675,6 +675,8 @@ struct BlockedView: View {
 
 /// Apple first (required when offering other sign-ins), Google when configured.
 struct SignInButtons: View {
+    /// They've said they already have an account.
+    var returning = false
     @EnvironmentObject var session: Session
     @Environment(\.colorScheme) private var scheme
     #if !APPCLIP
@@ -683,9 +685,9 @@ struct SignInButtons: View {
     #endif
     var body: some View {
         #if !APPCLIP
-        // An account is for 13 and over. Only known where a law has Apple say so.
-        if AgeBand.known == .under13 {
-            Text("Accounts are for people aged 13 and over. What you log stays on this phone.")
+        // An account is for 16 and over. Only known where a law has Apple say so; everyone else is told below the buttons.
+        if AgeBand.stopsNewAccount(returning: returning) {
+            Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).id(band)
         } else { buttons }
@@ -718,6 +720,9 @@ struct SignInButtons: View {
                 }
                 .buttonStyle(.plain)
             }
+            Text("You need to be 16 or over to use Chili.")
+                .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             if session.busy { ProgressView().padding(.top, 4) }
         }
         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))

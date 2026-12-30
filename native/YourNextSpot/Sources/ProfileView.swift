@@ -644,6 +644,7 @@ struct AboutPage: View {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("terms")) { Label("Terms", systemImage: "doc.text") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("parents")) { Label("For parents", systemImage: "figure.and.child.holdinghands") }
             }
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
@@ -696,12 +697,15 @@ struct SignInButtons: View {
     #endif
     var body: some View {
         #if !APPCLIP
-        // An account is for 16 and over. Only known where a law has Apple say so; everyone else is told below the buttons.
-        if AgeBand.stopsNewAccount(returning: returning) {
+        // An account is for 16 and over. Known when their Apple Account shares it; everyone is told below the buttons.
+        if session.tooYoung || AgeBand.stopsNewAccount(returning: returning) {
             Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).id(band)
-        } else { buttons }
+        } else {
+            // Everybody new, once. Not somebody who says they already have an account.
+            buttons.asksAge(!returning && session.user == nil, everyone: true)
+        }
         #else
         buttons
         #endif

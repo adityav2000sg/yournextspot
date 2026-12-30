@@ -289,6 +289,23 @@ struct MeUser: Codable, Equatable {
     var cardFinish: String?
 }
 
+/// What goes with a sign-in: whether they're 16 or over, and how we know: Apple's answer ("apple") or the line by the
+/// buttons ("said"). Never an age. The server refuses only a new account, so somebody who has one gets in whatever this says.
+struct AgeSaid: Encodable {
+    let over16: Bool, how: String
+    static var now: AgeSaid {
+        #if APPCLIP
+        AgeSaid(over16: true, how: "said")
+        #else
+        switch AgeBand.known {
+        case .under13?, .from13?: AgeSaid(over16: false, how: "apple")
+        case .from16?, .adult?: AgeSaid(over16: true, how: "apple")
+        case nil: AgeSaid(over16: true, how: "said")
+        }
+        #endif
+    }
+}
+
 struct AuthResponse: Decodable { let token: String; let user: MeUser }
 
 @MainActor
@@ -306,6 +323,8 @@ final class Session: NSObject, ObservableObject {
     }
     @Published var busy = false
     @Published var error: String?
+    /// They said they had an account, there was none, and Apple says they're under 16: the server made no new one.
+    @Published var tooYoung = false
     /// The Google sign-in sheet is up: a second tap mustn't open another.
     private var googleOpen = false
 
@@ -405,8 +424,8 @@ final class Session: NSObject, ObservableObject {
         let name = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
         // Apple's one-time code lets the server unlink Sign in with Apple if you ever delete your account.
         let code = cred.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
-        struct Body: Encodable { let identityToken: String; let fullName: String?; let authorizationCode: String? }
-        await run { try await API.call("POST", "/auth/apple", body: Body(identityToken: token, fullName: name.isEmpty ? nil : name, authorizationCode: code)) }
+        struct Body: Encodable { let identityToken: String; let fullName: String?; let authorizationCode: String?; let age: AgeSaid }
+        await run { try await API.call("POST", "/auth/apple", body: Body(identityToken: token, fullName: name.isEmpty ? nil : name, authorizationCode: code, age: .now)) }
     }
 
     // Google, via the system web sheet with PKCE (no SDK needed)
@@ -414,14 +433,15 @@ final class Session: NSObject, ObservableObject {
         #if DEBUG
         // UI tests: "Continue with Google" signs in as a made-up person on a server on this Mac, never the real one.
         if let n = Launch.value("-localSignIn"), ["localhost", "127.0.0.1"].contains(AppConfig.apiBase.host() ?? "") {
-            await run { try await API.call("POST", "/auth/dev", body: ["name": n]) }
+            struct Body: Encodable { let name: String; let age: AgeSaid }
+            await run { try await API.call("POST", "/auth/dev", body: Body(name: n, age: .now)) }
             return
         }
         #endif
         do {
             guard let idToken = try await googleIDToken() else { return }
-            struct Body: Encodable { let idToken: String }
-            await run { try await API.call("POST", "/auth/google", body: Body(idToken: idToken)) }
+            struct Body: Encodable { let idToken: String; let age: AgeSaid }
+            await run { try await API.call("POST", "/auth/google", body: Body(idToken: idToken, age: .now)) }
         } catch {
             self.error = String(localized: "Google sign-in didn't finish. Try again.")
         }
@@ -490,7 +510,11 @@ final class Session: NSObject, ObservableObject {
     private func run(_ call: () async throws -> AuthResponse) async {
         busy = true; error = nil
         defer { busy = false }
-        do { await adopt(try await call()) } catch { self.error = error.localizedDescription }
+        do { await adopt(try await call()) } catch {
+            // Said where the buttons are: a sign-in sheet can be over the page that shows errors.
+            if !AgeSaid.now.over16, case APIError.server(let m)? = error as? APIError, m.hasPrefix("Accounts are for people aged 16") { tooYoung = true }
+            else { self.error = error.localizedDescription }
+        }
     }
 
     func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil,

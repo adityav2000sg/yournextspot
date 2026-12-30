@@ -1729,7 +1729,7 @@ final class Store: ObservableObject {
         await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
             if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
-            self.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
+            self.banner = ReportReason.thanks(reason)
         }
     }
 

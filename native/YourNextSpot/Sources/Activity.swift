@@ -28,10 +28,11 @@ final class ActivityStore: ObservableObject {
     /// How many came in since you last opened the page: the number on the heart.
     @Published private(set) var unseen = 0
     @Published private(set) var failed = false
-    private var more = false
+    /// There are older ones: "Show more" at the end.
+    @Published private(set) var more = false
     private var before: String?
     private var loadedAt: Date?
-    private var loading = false
+    @Published private(set) var loading = false
 
     func reset() { items = nil; unseen = 0; failed = false; more = false; before = nil; loadedAt = nil }
 
@@ -140,8 +141,9 @@ struct ActivityView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let items, !items.isEmpty {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                        row(a).lineAbove(i > 0).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
+                        row(a).lineAbove(i > 0)
                     }
+                    if activity.more { ShowMore(loading: activity.loading) { Task { await activity.loadMore() } } }
                 } else if items != nil {
                     Text("Nothing yet. Likes, comments and friend requests show up here.")
                         .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 24)
@@ -245,6 +247,24 @@ struct ActivityView: View {
     }
 }
 
+/// The end of a list that has more: the next page comes when it's asked for, never by itself. The UK's rule for under-16s
+/// (draft, May 2027) is about lists that keep loading, and nobody has to scroll without an end.
+struct ShowMore: View {
+    let loading: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Text("Show more").opacity(loading ? 0 : 1)
+                if loading { ProgressView() }
+            }
+        }
+        .buttonStyle(.glass(height: 44)).disabled(loading)
+        .frame(maxWidth: .infinity).padding(.top, 24)
+        .accessibilityIdentifier("show-more")
+    }
+}
+
 // MARK: - Everything from friends: the feed, as far back as it goes
 
 struct FriendFeedPage: Hashable {}
@@ -294,10 +314,8 @@ struct FriendFeedView: View {
                 if failed {
                     LoadFailedRow { await more() }.padding(.top, 12)
                 } else if !done {
-                    // Comes into view at the end of the list, and brings the next page in. A new page makes a new one.
-                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
-                        .id(cursor ?? "first")
-                        .onAppear { Task { await more() } }
+                    if rows.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 48) }
+                    else { ShowMore(loading: loading) { Task { await more() } } }
                 } else if rows.isEmpty {
                     Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.vertical, 16)
                 }
@@ -311,6 +329,8 @@ struct FriendFeedView: View {
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .pullToRefresh { await store.pullFriends() }
+        // One page past what the phone already has, so the button is only there when it has something to show.
+        .task { if cursor == nil { await more() } }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
             ForEach(ReportReason.all, id: \.1) { label, reason in
                 Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }

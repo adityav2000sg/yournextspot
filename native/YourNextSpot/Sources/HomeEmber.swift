@@ -19,49 +19,6 @@ extension Rating {
     }
 }
 
-/// A map pin in the kind's colour. The better you rated it, the more it glows. It never moves by itself.
-struct EmberPin: View {
-    let experience: Experience
-    var rating: Rating? = nil
-    var hollow = false
-    var body: some View {
-        if hollow {
-            Circle().strokeBorder(experience.flat, lineWidth: 3).padding(1.5)   // design-ok: inside a pin
-                .background(Circle().fill(Ember.paper))
-                .frame(width: 18, height: 18)
-                .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
-        } else {
-            Circle().fill(experience.flat)
-                .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 2))
-                .frame(width: 18, height: 18)
-                .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
-        }
-    }
-}
-
-/// The best few spots on the map: their photo, small, in a thin ring.
-/// Only a real photo goes in: with none, the kind's pin, never a street view or a tiny map on top of the map.
-struct PhotoBubble: View {
-    let place: Place
-    private static let size = CGSize(width: 120, height: 120)
-    @State private var photo: UIImage?
-    var body: some View {
-        ZStack {
-            Pin(experience: place.experience)
-            if let photo {
-                Image(uiImage: photo).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
-                    .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 1.5))
-                    .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
-                    .transition(.opacity)
-            }
-        }
-        .task(id: place.id) {
-            let img = await PlaceImages.shared.image(for: place, size: Self.size)
-            if let img { withAnimation(Weight.fade) { photo = img } }
-        }
-    }
-}
-
 /// The four round actions under the map. They carry Surprise and Showdown, so nothing from "Can't decide?" is lost.
 struct HomeActions: View {
     @EnvironmentObject var sd: Showdown

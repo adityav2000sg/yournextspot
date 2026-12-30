@@ -759,7 +759,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let byDistance = order.compactMap { byID[$0] }.sorted {
             CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: o) < CLLocation(latitude: $1.place.lat, longitude: $1.place.lng).distance(from: o)
         }
-        let city = cityName.isEmpty ? "the city" : cityName
+        let city = cityName.isEmpty ? "the city" : locCity(cityName)
         for (n, s) in byDistance.prefix(24).enumerated() where !s.vouched && !Surprise.isChain(s.place.name) {
             let h = Self.stableHash(s.id)
             var v = s
@@ -1190,19 +1190,15 @@ struct ExploreView: View {
             }
             ForEach(groups) { g in
                 if let s = g.only {
-                Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
-                    pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
+                Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .bottom) {
+                    pin(s)
                         .pinVoice(s.place.name) { act(.place(s.place), list) }
                 }
-                .annotationTitles(.hidden)
+                .annotationTitles(selected == s.id ? .visible : s.vouched ? .automatic : .hidden)
                 .tag(MapSelection(MapPick.place(s.place)))
                 } else {
-                Annotation("", coordinate: g.center, anchor: .center) {
-                    Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Ember.selectedFill))
-                        .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
-                        .tapTarget()
+                Annotation("", coordinate: g.center, anchor: .bottom) {
+                    StandingPin(face: .count(g.spots.count), size: 34)
                         .pinVoice(String(localized: "\(g.spots.count) spots here. Zooms in.")) { act(.zoom(g.region), list) }
                 }
                 .annotationTitles(.hidden)
@@ -1210,7 +1206,7 @@ struct ExploreView: View {
                 }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil)))
+        .mapStyle(.standard(pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
@@ -1243,23 +1239,16 @@ struct ExploreView: View {
         }
     }
 
-    @ViewBuilder private func pin(_ s: ExploreSpot) -> some View {
-        if s.vouched {
-            Pin(experience: s.place.experience)
-        } else {
-            Circle().fill(s.place.experience.flat)
-                .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 2))
-                .frame(width: 16, height: 16)
-                .frame(width: 30, height: 30)
-                .contentShape(Circle())
-        }
+    /// Someone vouches for it: a size larger, and named.
+    private func pin(_ s: ExploreSpot) -> some View {
+        PlacePin(place: s.place, size: s.vouched ? 30 : 22, picked: selected == s.id)
     }
 
     // MARK: The sheet
 
     private var title: String {
         let what = m.text.map { "\u{201C}\($0)\u{201D}" } ?? m.cuisine.map(loc) ?? m.kind.name
-        if let a = m.areaName { return a == "This area" ? String(localized: "\(what) in this area") : String(localized: "\(what) in \(a)") }
+        if let a = m.areaName { return a == "This area" ? String(localized: "\(what) in this area") : String(localized: "\(what) in \(locCity(a))") }
         if m.unplaced, m.withFriends.isEmpty { return String(localized: "\(what) in this area") }
         return m.withFriends.isEmpty ? String(localized: "\(what) near you") : m.groupLine(.title(what))
     }

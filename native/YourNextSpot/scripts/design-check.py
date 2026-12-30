@@ -35,6 +35,7 @@ EXEMPT = {
     "CardSheen.swift": "Wallet card", "YearVideo.swift": "year video", "Wrapped.swift": "Hot Takes stories",
     "NotificationArt.swift": "notification picture", "AppIcons.swift": "app icon art",
     "GoingProStage.swift": "going Pro moment", "GoingPro.swift": "going Pro moment", "ProFilm.swift": "Pro film", "ProPromo.swift": "Pro picture",
+    "SurpriseDoor.swift": "Surprise me's door",
     # Where the tokens themselves are written.
     "Ember.swift": "tokens", "Theme.swift": "tokens", "Plate.swift": "tokens", "KindLight.swift": "tokens",
 }

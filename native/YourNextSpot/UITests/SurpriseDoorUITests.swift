@@ -1,0 +1,100 @@
+import XCTest
+
+/// Surprise me's door: shut and red with its brass handle, then open onto the spot's page, which fits both iPhones.
+final class SurpriseDoorUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private var another: XCUIElement { app.buttons["Another"] }
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func open(_ more: [String] = []) {
+        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0"] + more
+        app.launch()
+        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25)); sleep(2)
+    }
+    private func keep(_ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    private struct Colour { let r, g, b: Int }
+    /// The colour of one point of the screen, in points from the top left; negative x is from the right.
+    private func colour(_ shot: UIImage, _ x: CGFloat, _ y: CGFloat) -> Colour {
+        guard let all = shot.cgImage else { return Colour(r: 0, g: 0, b: 0) }
+        let k = CGFloat(all.width) / app.frame.width
+        let at = CGRect(x: (x < 0 ? app.frame.width + x : x) * k, y: y * app.frame.height * k, width: 4, height: 4)
+        guard let bit = all.cropping(to: at) else { return Colour(r: 0, g: 0, b: 0) }
+        var px = [UInt8](repeating: 0, count: 4)
+        CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+            .draw(bit, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Colour(r: Int(px[0]), g: Int(px[1]), b: Int(px[2]))
+    }
+    /// Whether the shut door is on screen: red lacquer at the left, the handle's brass at the right.
+    private func door(_ s: UIImage) -> Bool {
+        let wood = colour(s, 22, 0.515), brass = colour(s, -52, 0.47)
+        return wood.r > 40 && wood.r > wood.g * 2 && wood.r > wood.b * 2 && brass.r > 120 && brass.g > 70 && brass.r > brass.b + 40
+    }
+    private func seesDoor(for seconds: Double) -> Bool {
+        let end = Date.now + seconds
+        while Date.now < end { if door(XCUIScreen.main.screenshot().image) { return true } }
+        return false
+    }
+
+    func testTheDoorOpensOntoTheSpot() {
+        open()
+        app.buttons["Surprise"].tap()
+        XCTAssertTrue(seesDoor(for: 8), "The door never showed")
+        XCTAssertTrue(another.waitForExistence(timeout: 15), "It never opened")
+        sleep(4); keep("page")
+        XCTAssertFalse(door(app.screenshot().image), "The door is still there")
+        page()
+        another.tap()
+        XCTAssertTrue(seesDoor(for: 6), "Another has no door")
+        XCTAssertTrue(another.waitForExistence(timeout: 15)); sleep(3); keep("another")
+        XCTAssertTrue(another.isHittable && app.buttons["Go"].isHittable)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Log it"].isHittable, "Home doesn't answer after the door")
+    }
+
+    /// Full, and nothing under anything else.
+    private func page() {
+        let head = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nobody you know has been'")).firstMatch
+        XCTAssertTrue(head.waitForExistence(timeout: 5), "It doesn't say nobody you know has been")
+        let map = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Map'")).firstMatch, go = app.buttons["Go"]
+        XCTAssertTrue(map.waitForExistence(timeout: 5), "No map")
+        print("LAYOUT screen \(app.frame.size) head \(head.frame) map \(map.frame) '\(map.label)' go \(go.frame)")
+        XCTAssertGreaterThan(head.frame.minY, app.frame.height * 0.3, "The picture is squashed")
+        XCTAssertLessThan(head.frame.minY, app.frame.height * 0.55, "The words start too low")
+        XCTAssertGreaterThanOrEqual(map.frame.minY, head.frame.maxY, "The map is over the words")
+        XCTAssertLessThanOrEqual(map.frame.maxY, go.frame.minY + 1, "The map runs under Go")
+        XCTAssertGreaterThan(map.frame.height, 115, "The map is squashed")
+        XCTAssertLessThan(go.frame.minY - map.frame.maxY, 60, "There's an empty stretch above Go")
+        XCTAssertLessThanOrEqual(another.frame.maxY, app.frame.height)
+        for b in [go, another, app.buttons["Save"]] { XCTAssertTrue(b.isHittable) }
+        let photo = colour(app.screenshot().image, -30, 0.02)
+        XCTAssertGreaterThan(photo.r + photo.g + photo.b, 60, "The picture doesn't reach the top of the screen")
+    }
+
+    /// Tapping the door hurries it along.
+    func testATapSkips() {
+        open()
+        app.buttons["Surprise"].tap()
+        XCTAssertTrue(seesDoor(for: 8))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        XCTAssertTrue(another.waitForExistence(timeout: 10)); sleep(1)
+        XCTAssertTrue(another.isHittable)
+    }
+
+    /// The largest text: the page scrolls, and the buttons stay in reach.
+    func testLargestText() {
+        open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.buttons["Surprise"].tap()
+        XCTAssertTrue(another.waitForExistence(timeout: 20)); sleep(3); keep("largest text")
+        for b in [app.buttons["Go"], another, app.buttons["Save"]] {
+            XCTAssertTrue(b.isHittable)
+            XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1); XCTAssertLessThanOrEqual(b.frame.maxY, app.frame.height + 1)
+        }
+        app.swipeUp(); sleep(1); keep("largest text, scrolled")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Map'")).firstMatch.isHittable, "The map can't be reached")
+    }
+}

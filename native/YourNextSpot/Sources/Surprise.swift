@@ -23,6 +23,8 @@ enum Surprise {
         var vouch: SmartPicks.Vouch? = nil
         /// Somewhere a friend has been or you'd saved, rather than a find (Surprise me's mix counts these).
         var familiar = false
+        /// Asked about, and none of your friends has logged it.
+        var unseen = false
     }
 
     private static let junk = ["mart", "minimart", "mini mart", "supermarket", "supermarkets", "hypermarket", "grocer", "grocers", "grocery", "provision", "provisions", "convenience", "7-eleven", "7 eleven",

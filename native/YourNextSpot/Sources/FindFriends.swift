@@ -96,7 +96,7 @@ final class FindFriendsModel: ObservableObject {
         let before = onChili[i].match.status
         onChili[i].match.status = "requested"
         let sent = await Store.shared.saving {
-            let r: R = try await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
+            let r: R = try await API.call("POST", Follows.on && before != "incoming" ? "/follow/\(m.id)" : "/friends/\(m.id)/request", body: [String: String]())
             // Look it up again: the list may have changed while the request was out.
             if let j = self.onChili.firstIndex(where: { $0.match.id == m.id }) { self.onChili[j].match.status = r.status }
             if r.status == "requested" { Push.askForFriends() }
@@ -253,10 +253,12 @@ struct FindFriendsView: View {
         switch m.status {
         case "friends":
             Label("Friends", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.ink2)
+        case "following":
+            Label("Following", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.ink2)
         case "requested":
             RequestedButton(friend: m.friend) { model.cancelled(m) }
         default:
-            Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
+            Button(m.status == "incoming" ? "Accept" : Follows.on ? "Follow" : "Add") { Task { await model.add(m) } }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                 .padding(.horizontal, 16).padding(.vertical, 8).emberFill(Capsule())
                 .buttonStyle(.plain)

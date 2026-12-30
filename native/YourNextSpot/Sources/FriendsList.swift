@@ -162,9 +162,11 @@ private struct FriendActionDialogs: ViewModifier {
                                 isPresented: shown($blocking), titleVisibility: .visible) {
                 Button("Block", role: .destructive) { if let b = blocking { blocking = nil; Task { await store.block(b) } } }
             }
-            .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
+            .confirmationDialog(removing.map { Follows.on ? "Unfollow \($0.name)? You'll stop being friends. They aren't told." : "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
                                 isPresented: shown($removing), titleVisibility: .visible) {
-                Button("Remove", role: .destructive) { if let f = removing { removing = nil; Task { await store.removeFriend(f) } } }
+                Button(Follows.on ? "Unfollow" : "Remove", role: .destructive) {
+                    if let f = removing { removing = nil; Task { if Follows.on { await Follows.shared.unfollow(f) } else { await store.removeFriend(f) } } }
+                }
             }
             .confirmationDialog(reporting.map { "What's wrong with \(TasteMatch.first($0.name))'s account?" } ?? "",
                                 isPresented: shown($reporting), titleVisibility: .visible) {
@@ -315,13 +317,17 @@ struct RequestRow: View {
 struct RequestsCard: View {
     var onAccepted: (Friend) -> Void
     @EnvironmentObject var store: Store
+    @ObservedObject private var follows = Follows.shared
     var body: some View {
-        let n = store.incoming.count
+        // Asking to follow you, then asking to be friends (an older app, or before you chose an account).
+        let asks = Array(follows.asking.prefix(2)), friends = store.incoming.prefix(2 - asks.count)
+        let n = store.incoming.count + follows.asking.count, waiting = store.incoming.count + follows.waiting.count
         VStack(alignment: .leading, spacing: 4) {
             if n > 0 {
-                EmberTitle(title: String(localized: "\(n) people want to be friends")).padding(.bottom, 4)
-                ForEach(Array(store.incoming.prefix(2).enumerated()), id: \.element.id) { i, f in
-                    RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0)
+                EmberTitle(title: asks.isEmpty ? String(localized: "\(n) people want to be friends") : waiting == 0 ? String(localized: "Requests") : String(localized: "\(waiting) people want to follow you")).padding(.bottom, 4)
+                ForEach(Array(asks.enumerated()), id: \.element.id) { i, p in FollowRequestRow(card: p).lineAbove(i > 0) }
+                ForEach(Array(friends.enumerated()), id: \.element.id) { i, f in
+                    RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0 || !asks.isEmpty)
                 }
                 if n > 2 || !store.outgoing.isEmpty { Hairline() }
             }
@@ -391,19 +397,28 @@ struct FriendAlertsRow: View {
 
 struct RequestsView: View {
     var onAccepted: (Friend) -> Void
+    @ObservedObject private var follows = Follows.shared
     @EnvironmentObject var store: Store
     @State private var adding = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
+                if !follows.asking.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        EmberTitle(title: String(localized: "Want to follow you"), count: follows.waiting.isEmpty ? nil : "\(follows.waiting.count)")
+                        ForEach(Array(follows.asking.enumerated()), id: \.element.id) { i, p in FollowRequestRow(card: p).lineAbove(i > 0) }
+                    }
+                }
+                if follows.asking.isEmpty || !store.incoming.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    EmberTitle(title: String(localized: "Want to be friends"), count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
+                    EmberTitle(title: Follows.on && store.incoming.isEmpty ? String(localized: "Want to follow you") : String(localized: "Want to be friends"), count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
                     if store.incoming.isEmpty {
                         Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8)
                     }
                     ForEach(Array(store.incoming.enumerated()), id: \.element.id) { i, f in
                         RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0)
                     }
+                }
                 }
                 if !store.outgoing.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {

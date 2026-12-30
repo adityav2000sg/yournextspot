@@ -123,8 +123,8 @@ struct API {
     }
 
     /// `send`, with what the server said back.
-    static func sendReading(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> (Int, Data) {
-        let (data, status) = try await raw(method, path, body: body, query: [:])
+    static func sendReading(_ method: String, _ path: String, body: (any Encodable)? = nil, query: [String: String] = [:]) async throws -> (Int, Data) {
+        let (data, status) = try await raw(method, path, body: body, query: query)
         if (200..<300).contains(status), !data.isEmpty, (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) == nil {
             throw APIError.offline
         }
@@ -235,6 +235,12 @@ struct MeUser: Codable, Equatable {
     /// you have. Choosing one sets sharePhotos to match, but an older app's photos switch moves sharePhotos alone, so
     /// the two can differ: what's said about photos goes by sharePhotos. nil from an older server.
     var publicProfile: Bool?
+    /// "public" or "private", the way Instagram's are. nil: not chosen yet, so only friends see anything.
+    var account: String?
+    /// Following is on. nil or false: friends only, as before.
+    var follows: Bool?
+    var followerCount: Int?
+    var followingCount: Int?
     var isPublic: Bool { publicProfile ?? sharePhotos ?? false }
     var photosShown: Bool { sharePhotos ?? false }
     var shareCompany: Bool?
@@ -353,6 +359,8 @@ final class Session: NSObject, ObservableObject {
             if u?.ledCount == nil { u?.ledCount = was.ledCount }
             if u?.signIns == nil { u?.signIns = was.signIns }
             if u?.notices == nil { u?.notices = was.notices }
+            if u?.followerCount == nil { u?.followerCount = was.followerCount }
+            if u?.followingCount == nil { u?.followingCount = was.followingCount }
         }
         user = u
         // The founder's card starts in the Scoville finish. Another can be picked under Card finish.
@@ -494,10 +502,11 @@ final class Session: NSObject, ObservableObject {
     }
 
     func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil,
-                publicProfile: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil) async {
+                publicProfile: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil, account: String? = nil) async {
         struct Body: Encodable {
             let displayName: String?; let shareVisits: Bool?; let publicList: Bool?
             let publicProfile: Bool?; let shareCompany: Bool?; let shareSpend: Bool?; let leaderboards: Bool?
+            let account: String?
         }
         struct R: Decodable { let user: MeUser }
         // Show the switch moved straight away; the server's answer settles it.
@@ -507,10 +516,11 @@ final class Session: NSObject, ObservableObject {
             if let shareCompany { u.shareCompany = shareCompany }
             if let shareSpend { u.shareSpend = shareSpend }
             if let leaderboards { u.leaderboards = leaderboards }
+            if let account { u.account = account }
             save(u)
         }
         let body = Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList,
-                        publicProfile: publicProfile, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards)
+                        publicProfile: publicProfile, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards, account: account)
         let ok = await Store.shared.saving {
             let r: R = try await API.call("PATCH", "/me", body: body)
             self.save(r.user)
@@ -693,6 +703,8 @@ enum LocalData {
         WalletCard.shared.reset()
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
+        Follows.shared.reset()
+        UserDefaults.standard.removeObject(forKey: AccountChoice.askedKey)
         SpotlightIndex.clear()
         URLCache.shared.removeAllCachedResponses()   // what the server last answered: visits, friends, photos
         PlaceImages.shared.forgetOwn()

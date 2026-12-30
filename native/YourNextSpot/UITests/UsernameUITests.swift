@@ -159,7 +159,7 @@ final class UsernameUITests: XCTestCase {
     private func open(as p: Someone, _ more: String...) {
         app?.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
         app.launch()
     }
 

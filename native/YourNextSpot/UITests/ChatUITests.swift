@@ -410,13 +410,13 @@ final class ChatUITests: XCTestCase {
         app.launch()
     }
     private func open(_ p: Someone, _ args: String...) {
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + there(args) + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + there(args) + extra
         app.launch()
     }
     /// Closed and opened again, still signed in, with everything it had.
     private func again(_ p: Someone, _ args: String...) {
         app.terminate()
-        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
+        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
         app.launch()
     }
     /// Ben has sent Ana a place, so the two can talk.

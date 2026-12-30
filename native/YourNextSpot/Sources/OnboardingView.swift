@@ -970,7 +970,7 @@ private struct SaveStep: View {
                     Text(count > 0 ? "Keep your \(count) spots." : "Keep your spots.")
                         .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Backed up, private to you, back on any phone you pick up next, and ready to swap with friends.")
+                    Text("Backed up, back on any phone you pick up next, and ready to swap with friends.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 8) {
                         if settling {

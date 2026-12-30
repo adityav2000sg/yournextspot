@@ -13,6 +13,8 @@ struct FriendVisitDetail: Decodable {
         let place: PlaceDTO?
         let verdict: Int?
         let visitDate: Date?
+        /// In place of the date for anyone who isn't a friend.
+        var month: String? = nil
         let moment: String?
         let vibes: [String]?
         let dishes: [Dish]?
@@ -33,8 +35,13 @@ struct FriendVisitDetail: Decodable {
             chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0)
         }
     }
-    let friend: Who
     let visit: Body
+
+    /// A friend's from the friends' route, anyone else's from the one that says only the month.
+    @MainActor static func load(_ id: String, owner: String) async throws -> FriendVisitDetail {
+        let friend = !Follows.on || Store.shared.friends.contains { $0.id == owner }
+        return try await API.call("GET", "/\(friend ? "friends" : "people")/\(owner)/visits/\(id)")
+    }
 }
 
 extension FriendVisit: Hashable {
@@ -219,7 +226,7 @@ struct FriendVisitView: View {
     private func load() async {
         if AppConfig.demo { detail = Self.demo(visit); return }
         do {
-            let d = try await API.call("GET", "/friends/\(visit.friend.id)/visits/\(visit.id)", as: FriendVisitDetail.self)
+            let d = try await FriendVisitDetail.load(visit.id, owner: visit.friend.id)
             if let s = d.visit.social { Reactions.shared.seed(visit.id, s) }
             withAnimation(Weight.fade) { detail = d.visit; failed = false }
         } catch {
@@ -389,6 +396,10 @@ struct FriendVisitView: View {
     }
 
     private var dateLine: String {
+        if let m = detail?.month ?? visit.month, let t = VisitMonth.text(m) {
+            if let when = detail?.moment, !when.isEmpty { return "\(t), \(loc(when))" }
+            return t
+        }
         let sameYear = Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
         let d = sameYear ? date.formatted(.dateTime.weekday(.wide).day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year())
         if let m = detail?.moment, !m.isEmpty { return "\(d), \(loc(m))" }

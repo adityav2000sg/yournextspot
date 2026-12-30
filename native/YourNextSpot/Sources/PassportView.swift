@@ -67,6 +67,10 @@ struct PassportView: View {
                         topBar.padding(.top, topInset + 8)
                     }
 
+                    if Follows.on, filter == nil, let me = session.user, let a = me.followerCount, let b = me.followingCount {
+                        FollowNumbers(followers: a, following: b).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 12 : 24)
+                    }
+
                     let d = data.flatMap { $0.key == dataKey ? $0.d : nil } ?? PassportData.make(filter, store: store)
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)

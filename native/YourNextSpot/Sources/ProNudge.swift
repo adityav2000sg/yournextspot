@@ -109,7 +109,7 @@ final class ProNudge: ObservableObject {
     private func onceFirst() async -> Bool {
         let past = PastVisits.shared
         if past.mayOffer { await past.load(); if !past.open.isEmpty { return true } }
-        return !AppConfig.demo && Store.shared.visits.contains { !$0.photoFiles.isEmpty } && PhotoShareAsk.due(Session.shared.user)
+        return !AppConfig.demo && !Store.shared.visits.isEmpty && AccountChoice.due(Session.shared.user)
     }
 
     // MARK: Offering

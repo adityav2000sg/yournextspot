@@ -99,6 +99,8 @@ enum Route: Hashable {
     case friend(Friend)
     /// A friend's friends, from their Passport (public accounts only).
     case friendsOf(Friend)
+    /// Followers or following: theirs, or yours when it's nobody's.
+    case follows(Friend?, FollowSide)
     /// One friend's visit: their photos, verdict, dishes and note.
     case friendVisit(FriendVisit)
     case coverage
@@ -547,12 +549,18 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
         .modifier(NoticeAlert())
-        .sheet(isPresented: $askPhotos, onDismiss: { UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey) }) {
-            PhotoShareAsk { yes in
-                UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey)
+        .sheet(isPresented: $askPhotos, onDismiss: { UserDefaults.standard.set(true, forKey: AccountChoice.askedKey) }) {
+            AccountChoice { account in
                 askPhotos = false
-                if yes { Task { await session.update(publicProfile: true) } }
+                guard let account else { return }
+                Task {
+                    await session.update(account: account)
+                    guard session.user?.account == account else { return }
+                    store.banner = account == "public" ? String(localized: "Your account is public.") : String(localized: "Your account is private.")
+                    await store.pullFriends()
+                }
             }
+            .environmentObject(store)
         }
         // Swiped away is the same as Not now. Until there's an answer, a waiting invite stays saved.
         .sheet(item: Binding(get: { pendingInvite }, set: { new in
@@ -681,7 +689,7 @@ struct RootView: View {
     /// Somewhere they type: nothing comes up over it by itself.
     private static func writes(_ tab: String) -> Bool { tab == "ask" || tab == "trips" }
 
-    /// The one-time photo question, a few seconds in, never over onboarding or an invite.
+    /// The one-time question, public or private, a few seconds in, never over onboarding or an invite.
     /// Nobody known to be under 18 is offered to go public.
     private static var isMinor: Bool {
         #if APPCLIP
@@ -692,11 +700,11 @@ struct RootView: View {
     }
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
-        // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
+        // About who sees your spots, so not before there's one, and never over something you're in the middle of: it closed your profile.
         func free() -> Bool {
-            (store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo) && !Self.writes(tab) && !Self.somethingOpen && !openingUsed
+            !store.visits.isEmpty && !Self.writes(tab) && !Self.somethingOpen && !openingUsed
                 && !onboarding && !firstRun && pendingInvite == nil && router.openOuting == nil && !past.presented && !Self.isMinor
-                && PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user)
+                && AccountChoice.due(session.user)
         }
         await ByItself.open(if: free) {
             useOpening()
@@ -759,8 +767,6 @@ struct RootView: View {
     private static var somethingOpen: Bool {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
-
-    private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }
 
     /// Claims a guest link, then opens its shared visit to add your rating. The server's words when it can't.
     private func claimGuest(_ token: String) {
@@ -936,6 +942,7 @@ extension View {
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)
                 case .friendsOf(let f): FriendsOfFriendView(friend: f)
+                case .follows(let f, let side): FollowListView(owner: f, side: side)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
                 case .chat(let f): ChatView(friend: f)

@@ -108,12 +108,19 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
     where: { status: "open", OR: [{ commentId: { not: null } }, { visitId: { not: null } }, { reportedUserId: { not: null } }] },
     orderBy: { createdAt: "desc" },
     take: 300,
-    include: { reportedUser: { select: { id: true, displayName: true, bannedAt: true } } },
+    include: {
+      reportedUser: { select: { id: true, displayName: true, bannedAt: true } },
+      reporter: { select: { displayName: true, username: true } },
+    },
   });
+  // Who said so: for the editors only, never for the person reported. It goes in `details`, which every version shows.
+  const by = (u: { displayName: string | null; username: string | null } | null) => (u ? [u.displayName ?? "Someone without a name", u.username ? `(@${u.username})` : ""].filter(Boolean).join(" ") : "someone who has left Chili");
+  const said = new Map<string, string[]>();
   const rows = new Map<string, { id: string; kind: string; reason: string; details: string | null; commentText: string | null; visitId: string | null; reportedUser: { id: string; name: string; banned: boolean } | null; reporters: number; createdAt: Date }>();
   for (const r of open) {
     const kind = r.messageId ? "message" : r.commentId ? "comment" : r.visitId ? "visit" : "user";
     const key = r.messageId ? `m:${r.messageId}` : r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
+    said.set(key, [...(said.get(key) ?? []), by(r.reporter)]);
     const cur = rows.get(key);
     if (cur) { cur.reporters++; if (r.reason === "illegal") cur.reason = r.reason; continue; }
     rows.set(key, {
@@ -122,6 +129,7 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
       reporters: 1, createdAt: r.createdAt,
     });
   }
+  for (const [key, row] of rows) row.details = [row.details, `Reported by ${[...new Set(said.get(key))].slice(0, 5).join(", ")}`].filter(Boolean).join(" · ");
   // Anything somebody called illegal comes first.
   const urgent = (r: { reason: string }) => (r.reason === "illegal" ? 0 : 1);
   res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()].sort((a, b) => urgent(a) - urgent(b)) });

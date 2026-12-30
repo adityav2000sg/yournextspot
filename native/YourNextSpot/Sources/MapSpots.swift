@@ -261,6 +261,7 @@ final class StreetPins: ObservableObject {
         if there.count < all.count, adding == nil {
             adding = Task {
                 while !places.isEmpty {
+                    await still()
                     let next = inView(kept?.marks ?? []).map(\.id).filter { !drawn.contains($0) }.prefix(10)
                     if next.isEmpty { break }
                     objectWillChange.send()
@@ -282,8 +283,13 @@ final class StreetPins: ObservableObject {
     private static func point(_ r: MKCoordinateRegion) -> Double { r.span.longitudeDelta * narrow(r) / max(320, UIScreen.main.bounds.width) }
     private static func narrow(_ r: MKCoordinateRegion) -> Double { max(0.2, cos(r.center.latitude * .pi / 180)) }
 
+    /// New pins wait until the map lies still, so they never get in the way of a finger.
+    private var moved = Date.distantPast
+    private func still() async { while moved.timeIntervalSinceNow > -0.15, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) } }
+
     /// Still under the fingers: pins and names are laid out again at each step of the zoom, so they never pile up on the way out.
     func moving(_ r: MKCoordinateRegion) {
+        moved = .now
         guard !places.isEmpty, r.span.longitudeDelta > 0 else { return }
         let size = Self.steps(r)
         guard size.cell != shown.cell || size.close != shown.close else { return }
@@ -319,6 +325,8 @@ final class StreetPins: ObservableObject {
             Self.asked = []
         }
         task = Task {
+            if !places.isEmpty { await still() }
+            guard !Task.isCancelled else { return }
             show(r)
             try? await Task.sleep(for: .milliseconds(400))
             // Offline, or turned away: a while later, again.
@@ -347,6 +355,7 @@ final class StreetPins: ObservableObject {
                 if Self.extras[piece, default: []].contains(where: { $0.id == p.id }) { continue }
                 Self.extras[piece, default: []].append(p)
             }
+            await still()
             guard !Task.isCancelled else { return false }   // the map is elsewhere by now
             show(r)
         }
@@ -375,6 +384,7 @@ final class StreetPins: ObservableObject {
                     }
                 }
             }
+            await still()
             guard !Task.isCancelled else { return false }
             show(r)
             for q in next where Self.pieces[q] == nil { refused.insert(q) }
@@ -476,28 +486,54 @@ struct StreetName {
     }
 
     private static var font: UIFont { UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 15) }
-    private static var sizes: [String: (words: String, size: CGSize)] = [:]
-    /// Two lines at most, the count always in full.
+    /// Each letter's width, measured once: names are fitted by adding up. Measuring every name whole, at every new pin, held the map up.
+    private static var letters: [Character: CGFloat] = [:]
+    private static var lettersFor: CGFloat = 0
+    private static func wide(_ s: some StringProtocol) -> CGFloat {
+        let font = Self.font
+        if lettersFor != font.pointSize { letters = [:]; fits = [:]; lettersFor = font.pointSize }
+        return s.reduce(0) { sum, c in
+            if let w = letters[c] { return sum + w }
+            let w = (String(c) as NSString).size(withAttributes: [.font: font]).width
+            letters[c] = w
+            return sum + w
+        }
+    }
+    private static var tall: CGFloat { (font.pointSize * 1.25).rounded(.up) }
+
+    private static var fits: [String: (words: String, size: CGSize)] = [:]
+    /// Two lines at most, the count always in full. Broken between words, and anywhere in Chinese, Japanese and Korean.
     private static func fitted(_ name: String, _ more: Int, _ widest: CGFloat) -> (words: String, size: CGSize) {
-        let font = Self.font, key = "\(name)|\(more)|\(widest)|\(font.pointSize)"
-        if let k = sizes[key] { return k }
-        let end = more > 0 ? " +\(more)" : ""
-        func measure(_ s: String) -> CGSize {
-            (s as NSString).boundingRect(with: CGSize(width: widest, height: 200), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).size
+        let end = more > 0 ? "+\(more)" : "", space = wide(" ")
+        let key = "\(name)|\(more)|\(widest)"
+        if let k = fits[key] { return k }
+        var lines = [""], cut = false
+        parts: for (n, word) in name.split(separator: " ").enumerated() {
+            let loose = word.unicodeScalars.contains { $0.value >= 0x2E80 }
+            for (m, part) in (loose ? word.map { String($0) } : [String(word)]).enumerated() {
+                let gap = n > 0 && m == 0 && !lines[lines.count - 1].isEmpty
+                if wide(lines[lines.count - 1]) + (gap ? space : 0) + wide(part) <= widest { lines[lines.count - 1] += (gap ? " " : "") + part }
+                else if lines[0].isEmpty { lines[0] = part; cut = true; break parts }   // one word wider than there's room for
+                else if lines.count == 1, wide(part) <= widest { lines.append(part) }
+                else { if lines.count == 1 { lines.append(part) } else { lines[1] += (gap ? " " : "") + part }; cut = true; break parts }
+            }
         }
-        var left = String(name.prefix(40)), words = left + (left.count < name.count ? "\u{2026}" : "") + end, s = measure(words)
-        while s.height > font.lineHeight * 2.4, left.count > 4 {
-            left.removeLast(2); words = left.trimmingCharacters(in: .whitespaces) + "\u{2026}" + end; s = measure(words)
+        // The count, on a line of its own where the first is full.
+        if !cut, lines.count == 1, !end.isEmpty, wide(lines[0]) + space + wide(end) > widest { lines.append(end) } else {
+            var last = lines.removeLast()
+            func whole() -> String { last + (cut ? "\u{2026}" : "") + (end.isEmpty ? "" : " " + end) }
+            while wide(whole()) > widest, last.count > 1 { last.removeLast(); cut = true; while last.last == " " { last.removeLast() } }
+            lines.append(whole())
         }
-        let made = (words, CGSize(width: min(widest, s.width.rounded(.up)) + 4, height: s.height.rounded(.up) + 4))
-        if sizes.count > 2000 { sizes = [:] }
-        sizes[key] = made
+        let made = (lines.joined(separator: "\n"), CGSize(width: (lines.map { wide($0) }.max() ?? 0).rounded(.up) + 4, height: CGFloat(lines.count) * tall + 4))
+        if fits.count > 4000 { fits = [:] }
+        fits[key] = made
         return made
     }
     /// No word has to be broken in the middle.
     static func whole(_ name: String, _ width: CGFloat) -> Bool {
         !name.split(separator: " ").contains { w in
-            w.unicodeScalars.allSatisfy { $0.value < 0x2E80 } && (String(w) as NSString).size(withAttributes: [.font: font]).width > width
+            w.unicodeScalars.allSatisfy { $0.value < 0x2E80 } && wide(w) > width
         }
     }
     static func size(_ name: String, _ more: Int, _ width: CGFloat) -> CGSize { fitted(name, more, width).size }
@@ -508,9 +544,10 @@ struct StreetName {
         let ink = UIColor(Theme.inkOnLight), cream = UIColor(Ember.paper)
         let line = NSMutableParagraphStyle()
         line.alignment = side == .right ? .left : side == .left ? .right : .center
-        // As wide as it was measured in, not as wide as it came out: otherwise a line can break somewhere else, and the count is lost.
-        let x = side == .right ? 2 : side == .left ? size.width - 2 - width : (size.width - width) / 2
-        let box = CGRect(x: place.minX + x, y: place.minY + 2, width: width, height: size.height - 2)
+        line.minimumLineHeight = Self.tall; line.maximumLineHeight = Self.tall
+        // The lines are broken already, so with room to spare none breaks again.
+        let spare: CGFloat = 12, x = side == .right ? 2 : side == .left ? -2 - spare : -spare / 2
+        let box = CGRect(x: place.minX + x, y: place.minY + 2, width: size.width + spare, height: size.height)
         let base: [NSAttributedString.Key: Any] = [.font: Self.font, .paragraphStyle: line]
         // The halo is the words themselves, moved a little all the way round: a drawn outline shoots out at sharp corners.
         let halo = base.merging([.foregroundColor: dark ? ink : cream]) { $1 }

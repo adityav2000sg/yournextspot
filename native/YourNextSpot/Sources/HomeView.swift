@@ -845,9 +845,12 @@ struct FullMapView: View {
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
             street.look(at: ctx.region)
-            near = Self.around(ctx.rect)
+            // Only when it's really different: each of these draws the whole map again.
+            let wide = Self.around(ctx.rect)
+            if near.map({ !$0.contains(ctx.rect) || $0.width > ctx.rect.width * 8 }) ?? (wide != nil) { near = wide }
             named.rest(ctx.camera)
-            withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
+            let now = ctx.rect.width / max(1, UIScreen.main.bounds.width)
+            if abs(now - scale) > scale * 0.005 { withAnimation(Weight.fade) { scale = now } }
         }
         .onMapCameraChange(frequency: .continuous) { ctx in
             named.moving(ctx.camera)

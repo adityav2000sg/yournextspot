@@ -30,6 +30,7 @@ import { validTimeZone } from "../lib/archetype.js";
  * writing, no alerts, no seat in a crew's chat, whatever the others do.
  *
  * GET    /chats                              every chat with something in it, newest first; who can get one; your crews
+ * GET    /chats/my-trips/:tripId             what friends added to it
  * POST   /chats/crews/:id/join | /leave      come into a crew's chat, or go
  * PUT    /chats/crews/:id/mute               {muted}
  * GET    /chats/with/:who?rev=&before=       one chat, newest 50 messages; {same:true} when nothing changed since rev
@@ -905,6 +906,18 @@ chatsRouter.put("/chats/my-trips/:tripId", requireAuth, async (req, res) => {
     });
   }
   res.json({ chats: changed });
+});
+
+/** For the trip's own page: what friends added to it, in every chat it's in that its owner is still in. */
+chatsRouter.get("/chats/my-trips/:tripId", requireAuth, async (req, res) => {
+  const userId = me(req).userId, hidden = await blockedIds(userId);
+  const stops = await prisma.chatTripStop.findMany({
+    where: { userId: { notIn: [...hidden, userId] }, trip: { userId, tripId: req.params.tripId, room: mySeat(userId) } }, orderBy: { createdAt: "asc" }, take: 200,
+  });
+  const people = await prisma.user.findMany({ where: { id: { in: stops.map((s) => s.userId) } }, select: { id: true, displayName: true } });
+  // The same place from two chats is one place.
+  const once = stops.filter((s, i) => stops.findIndex((o) => o.placeKey === s.placeKey) === i);
+  res.set("Cache-Control", "private, no-store").json({ stops: once.map((s) => ({ placeKey: s.placeKey, place: s.place, day: s.day, by: s.userId, name: people.find((p) => p.id === s.userId)?.displayName ?? null })) });
 });
 
 /** The database keeps an object's keys in its own order. */

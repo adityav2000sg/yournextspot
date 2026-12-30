@@ -231,7 +231,7 @@ struct ProFilm: View {
             Spacer(minLength: 16)
             if case .week = ending {
                 VStack(spacing: 4) {
-                    EmberButton(title: monthly ? String(localized: "Keep Pro") : String(localized: "Give me the year"), height: 56) { if renews { dismiss() } else { managing = true } }.accessibilityIdentifier("week.keep")
+                    EmberButton(title: monthly ? String(localized: "Keep Pro") : String(localized: "Give me the year"), height: 52) { if renews { dismiss() } else { managing = true } }.accessibilityIdentifier("week.keep")
                     Button { if renews { managing = true } else { dismiss() } } label: {
                         Text(renews ? "Not this time" : "Chili is plenty").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.62)).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
                     }
@@ -255,12 +255,12 @@ struct ProFilm: View {
             .modifier(Come(q: Ease.out(t, 0, 1.1), from: 120))
     }
     private func closing(_ t: Double) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Text(headline).typo(.large).foregroundStyle(Ember.ink).lineLimit(textSize.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("proFilm.end")
             Text(line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.76)).fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.center).frame(maxWidth: 420)
-        .padding(.top, 28)
+        .padding(.top, 24)
         .modifier(Come(q: Ease.out(t, 1.1, 1.9), from: 24))
     }
 

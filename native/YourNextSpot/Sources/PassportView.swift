@@ -31,7 +31,8 @@ struct PassportView: View {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
     private var recapReady: Bool {
-        store.visits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
+        // Just me visits are never in Hot Takes, so they can't open it either ("you went out 0 times").
+        store.openVisits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
     }
 
     /// Another year to hold this one against, or enough of this one to be worth reading.

@@ -216,9 +216,9 @@ final class FriendProfiles: ObservableObject {
     }
 
     /// Everyone at once, for the league's all-time numbers.
-    func loadAll(_ friends: [Friend]) async {
+    func loadAll(_ friends: [Friend], force: Bool = false) async {
         await withTaskGroup(of: Void.self) { g in
-            for f in friends { g.addTask { await self.load(f) } }
+            for f in friends { g.addTask { await self.load(f, force: force) } }
         }
     }
 }
@@ -248,7 +248,7 @@ struct FriendProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header(s)
-                if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
+                if !store.friends.contains(where: { $0.id == friend.id }) && (!store.friends.isEmpty || store.friendsLoaded) {
                     typeHero(s)
                     if store.incoming.contains(where: { $0.id == friend.id }) {
                         note(String(localized: "\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots."))

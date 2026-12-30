@@ -214,7 +214,7 @@ private struct TripRouteMap: View {
 }
 
 /// A city on the way: a dot, with its name under it.
-private struct TripStop: View {
+struct TripStop: View {
     var name: String?
     var there = true
     var body: some View {
@@ -298,7 +298,7 @@ private struct TripCityMap: View {
         var taken: [MKMapPoint] = [], ids: Set<String> = []
         for d in dots {
             let p = MKMapPoint(d.spot.at)
-            if taken.contains(where: { hypot($0.x - p.x, $0.y - p.y) < pin * 0.8 * k }) { continue }
+            if taken.contains(where: { abs($0.x - p.x) < pin * k && abs($0.y - p.y) < StandingPin.height(pin) * 0.9 * k }) { continue }   // No head over another: the rest stay dots.
             taken.append(p); ids.insert(d.spot.id)
         }
         return ids
@@ -315,6 +315,8 @@ struct TripBuildMap: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var held: MKMapRect?
     @State private var opened = false
+    /// The first city's streets are here. Until then Apple's map is an empty grey grid.
+    @State private var drawn = false
     /// The map between two cities, as a picture: ready before it's needed, so flying never waits for Apple's map.
     private struct Shot { let whole: UIImage, upper: UIImage, rect: MKMapRect, scale: Double }
     @State private var shots: [String: Shot] = [:]
@@ -376,7 +378,8 @@ struct TripBuildMap: View {
             }
             .clipped()
             // Before the first city is known there's nothing to look at yet, least of all the wrong place.
-            .opacity(model.cities.first?.lat == nil ? 0 : 1)
+            .opacity(model.cities.first?.lat == nil || !drawn ? 0 : 1).animation(.easeOut(duration: 0.3), value: drawn)
+            .task(id: "\(model.cities.first?.key ?? "")\(model.cities.first?.lat != nil)\(Int(g.size.width))") { await draw(clear) }
             .animation(.smooth(duration: model.still ? 0.25 : 0.65), value: model.leg)
             .allowsHitTesting(false)
             .task(id: model.cities.map(\.key).joined() + "\(Int(g.size.width))") { await fetch(g.size, clear) }
@@ -403,6 +406,17 @@ struct TripBuildMap: View {
         .accessibilityHidden(true)
     }
 
+    /// Shown once its streets are in the phone's own store of maps, and within a second whatever happens.
+    private func draw(_ clear: CGSize) async {
+        guard !drawn, clear.width > 0, let c = model.cities.first, c.lat != nil else { return }
+        let o = MKMapSnapshotter.Options()
+        o.mapRect = frame(c, [], clear); o.size = clear
+        o.traitCollection = UITraitCollection { $0.userInterfaceStyle = scheme == .dark ? .dark : .light; $0.displayScale = display }
+        let m = MKStandardMapConfiguration(); m.pointOfInterestFilter = .excludingAll; o.preferredConfiguration = m
+        Task { _ = try? await MKMapSnapshotter(options: o).start(); drawn = true }
+        try? await Task.sleep(for: .seconds(0.8))
+        drawn = true
+    }
     /// The maps still to come are fetched while this city is on: flying out never shows an empty grid.
     private func fetch(_ size: CGSize, _ clear: CGSize) async {
         guard size.width > 0 else { return }
@@ -461,8 +475,8 @@ struct TripBuildMap: View {
         } else { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 2)).frame(width: 14, height: 14) }
     }
     /// A gentle bow, not a ruler's line.
-    fileprivate static let dotted = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [0.1, 12])
-    fileprivate static func way(_ a: MKMapPoint, _ b: MKMapPoint) -> [MKMapPoint] {
+    static let dotted = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [0.1, 12])
+    static func way(_ a: MKMapPoint, _ b: MKMapPoint) -> [MKMapPoint] {
         let c = MKMapPoint(x: (a.x + b.x) / 2 + (b.y - a.y) * 0.18, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.18)
         return (0...48).map { i in
             let t = Double(i) / 48, u = 1 - t
@@ -488,13 +502,13 @@ struct TripBuildMap: View {
         var taken: [MKMapPoint] = [], ids: Set<String> = []
         for d in dots {
             let p = MKMapPoint(d.spot.at)
-            if taken.contains(where: { hypot($0.x - p.x, $0.y - p.y) < pin * 0.8 * k }) { continue }
+            if taken.contains(where: { abs($0.x - p.x) < pin * k && abs($0.y - p.y) < StandingPin.height(pin) * 0.9 * k }) { continue }   // No head over another: the rest stay dots.
             taken.append(p); ids.insert(d.spot.id)
         }
         return ids
     }
 }
-private extension TripCity { var point: MKMapPoint? { lat.flatMap { a in lng.map { MKMapPoint(.init(latitude: a, longitude: $0)) } } } }
+extension TripCity { var point: MKMapPoint? { lat.flatMap { a in lng.map { MKMapPoint(.init(latitude: a, longitude: $0)) } } } }
 
 /// Comes down onto its spot once, when its time comes. One that landed before this map opened is simply there.
 private struct TripLanding<Content: View>: View {
@@ -511,7 +525,7 @@ private struct TripLanding<Content: View>: View {
 }
 
 /// A chosen place standing on its spot, with the picture the rest of the trip shows for it once there is one.
-private struct TripPin: View {
+struct TripPin: View {
     let spot: TripSpot
     let size: CGFloat
     @State private var image: UIImage?
@@ -528,5 +542,5 @@ private struct TripPin: View {
             }
     }
 }
-private extension TripSpot { var at: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) } }
+extension TripSpot { var at: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) } }
 #endif

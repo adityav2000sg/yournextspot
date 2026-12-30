@@ -39,6 +39,8 @@ struct MomentView: View {
     @State private var failed = false
     /// The full card, from a visit that only has its verdict so far.
     @State private var editing: Full?
+    /// The visit as it was when the full card opened over it.
+    @State private var opened: Visit?
     /// The sheet's own item says whether it's for splitting the bill: beside it, the first sheet was built with the old answer.
     private struct Full: Identifiable { let visit: Visit; let splitting: Bool; var id: String { visit.id } }
     @State private var seen: (ids: Set<String>, names: Set<String>) = ([], [])
@@ -248,7 +250,7 @@ struct MomentView: View {
                     .opacity(rows > i || quick != nil && stage == .done ? 1 : 0)
                 }
                 if let quick {
-                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { splits in editing = Full(visit: live, splitting: splits) }
+                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { splits in opened = live; editing = Full(visit: live, splitting: splits) }
                         .opacity(stage >= .words ? 1 : 0)
                 }
             }
@@ -549,8 +551,9 @@ struct MomentView: View {
             closed = true; onDone()
             return
         }
-        // The form sends who came itself.
-        seen = ([], [])
+        // The form sends who came itself. The same people as when it opened may be a Cancel, and then they've still to be
+        // told on the way out; telling them twice changes nothing.
+        if let o = opened, live.with != o.with || live.withIds != o.withIds { seen = ([], []) }
         let s = store.standing(of: place, place.experience)
         withAnimation(Weight.fade) { frozen = (s, work(s)) }
         rows = entries.count

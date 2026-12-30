@@ -247,7 +247,7 @@ struct BothWantBand: View {
                 Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true, words: 0.45))
                     .frame(height: 320).clipped()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).accessibilityLabel(match.place.name)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     FaceStack(people: match.friends.map(\.friend))

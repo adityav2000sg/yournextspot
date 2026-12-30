@@ -28,8 +28,15 @@ struct PullStaysHere: UIViewControllerRepresentable {
 
     final class Host: UIViewController {
         override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
+        // From the moment it starts to open: the page has only "appeared" once it's done growing, and a quick pull before
+        // that still closed it. iOS adds the gesture somewhere along the way, so it's looked for a few times.
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            off()
+            for wait in [0, 0.05, 0.15, 0.3, 0.5, 0.8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.off() } }
+        }
+        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); off() }
+        private func off() {
             guard let nav = navigationController, nav.viewControllers.count > 1 else { return }
             var page: UIViewController = self
             while let p = page.parent, p !== nav { page = p }

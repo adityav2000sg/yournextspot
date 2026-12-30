@@ -485,7 +485,7 @@ struct EmberCrave: View {
                         VStack(alignment: .leading, spacing: 4) {
                             FullName(x.name, step: .section).foregroundStyle(Ember.ink)
                             if !x.topPlace.isEmpty {
-                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Text(x.places > 1 && x.tied ? "\(x.places) places" : x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         Spacer(minLength: 8)

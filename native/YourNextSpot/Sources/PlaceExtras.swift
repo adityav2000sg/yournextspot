@@ -352,6 +352,9 @@ final class PlaceImages {
         return img
     }
 
+    /// Off since 30 Dec 2026: taken near a place and named after it isn't the same as a picture of it. Dishoom Shoreditch got
+    /// a street with a van and a bin.
+    static let commons = false
     /// Photos from places' own websites are shown. Off unless the server says on (SITE_PHOTOS), so also signed out and with
     /// a server that doesn't say. -sitePhotos: as if it had said on.
     static var sites: Bool { UserDefaults.standard.bool(forKey: sitesKey) || Launch.has("-sitePhotos") }
@@ -370,7 +373,7 @@ final class PlaceImages {
         switch stored(p) {
         case .own?: .own
         case .website?: credited && Self.sites(p) && credit(p) != nil ? .website : nil
-        case .wikimedia?: credited && credit(p) != nil ? .wikimedia : nil
+        case .wikimedia?: Self.commons && credited && credit(p) != nil ? .wikimedia : nil
         case nil: nil
         }
     }
@@ -463,7 +466,7 @@ final class PlaceImages {
             if Task.isCancelled { return nil }
         }
         // 2. Wikimedia Commons: openly licensed, taken right there, and named after the place.
-        if let (w, by) = await Self.commonsImage(p) {
+        if Self.commons, let (w, by) = await Self.commonsImage(p) {
             let img = save(w, p, size, .wikimedia, by)
             return credited ? img : nil
         }

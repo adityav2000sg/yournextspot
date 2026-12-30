@@ -30,13 +30,21 @@ final class ShareInUITests: XCTestCase {
         XCTAssertTrue(text("Added Burnt Ends to your Hit list").waitForExistence(timeout: 6), "Not on the Hit list"); shot("sharein-kept")
     }
 
-    /// "I've been" closes this and opens the log card on that place.
+    /// "I've been" closes this and opens the log card on that place: the verdict saves it, and Done ends it. The place
+    /// isn't asked about again.
     func testBeenOpensTheLogCard() {
         launch(["-shareIn", "one"])
         XCTAssertTrue(app.buttons["I've been"].waitForExistence(timeout: 20))
         app.buttons["I've been"].tap()
-        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10), "No log card"); sleep(1); shot("sharein-log")
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 10), "No log card"); sleep(1); shot("sharein-log")
         XCTAssertTrue(text("Burnt Ends").exists)
+        let verdict = app.buttons["Would go back"].firstMatch
+        XCTAssertTrue(verdict.isHittable); verdict.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The verdict didn't save it"); sleep(3); shot("sharein-logged")
+        done.tap(); sleep(3); shot("sharein-after")
+        XCTAssertFalse(app.buttons["I've been"].exists, "Asked about the same place again")
+        XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Not back on Home")
     }
 
     /// Not sure: it asks, and a tap on one leads to the same three things.

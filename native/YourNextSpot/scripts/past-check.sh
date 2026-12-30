@@ -7,7 +7,7 @@
 set -euo pipefail
 folder="${1:?Which folder of photos?}"; folder="${folder:A}"
 app="${2:-${0:A:h}/../build/Build/Products/Debug-iphonesimulator/YourNextSpot.app}"
-[[ -d "$folder" && -d "$app" ]] || { echo "No folder, or no built app at $app"; exit 1 }
+[[ -d "$folder" && -d "$app" ]] || { echo "No folder, or no built app at $app"; exit 1; }
 # An iPhone of its own, so nobody else's test is touched.
 name="Chili photo check"
 id=$(xcrun simctl list devices available | sed -nE "s/^ *$name \(([0-9A-F-]{36})\).*/\1/p" | head -1)
@@ -18,7 +18,7 @@ xcrun simctl install "$id" "$app"
 xcrun simctl launch --terminate-running-process "$id" com.adityavaidya.chili -demo -onboarded YES -whatsnew.seen 9 -import -pastFolder "$folder" >/dev/null
 echo "Reading the photos. Thirty take about five minutes."
 for i in {1..240}; do
-  [[ "$(stat -f %m "$page" 2>/dev/null || echo 0)" != "$before" ]] && { open "$page"; echo "Done: $page"; exit 0 }
+  [[ "$(stat -f %m "$page" 2>/dev/null || echo 0)" != "$before" ]] && { open "$page"; echo "Done: $page"; exit 0; }
   sleep 5
 done
 echo "No answer after 20 minutes"; exit 1

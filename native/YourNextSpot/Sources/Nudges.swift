@@ -25,13 +25,32 @@ enum NudgeBook {
     }
 
     static func add(_ id: String, _ k: NotifyKind, place: String? = nil, at date: Date = .now) {
-        notes = notes.filter { $0.id != id || $0.at <= .now && date > .now } + [NudgeNote(id: id, kind: k.rawValue, place: place, at: date)]
+        let now = Date.now, crowded = NudgeRules.crowded(notes, k.rawValue, at: date, by: id, now: now)
+        notes = NudgeRules.adding(NudgeNote(id: id, kind: k.rawValue, place: place, at: date), to: notes, now: now)
+        takeBack(crowded)
     }
 
     /// Taken back before it arrived.
     static func remove(_ id: String) {
         let all = notes, left = all.filter { $0.id != id || $0.at <= .now }
         if left.count != all.count { notes = left }
+    }
+
+    /// Switched off: what was already planned doesn't come either.
+    static func off(_ k: NotifyKind) {
+        count(k.rawValue, .off)
+        takeBack(notes.filter { $0.kind == k.rawValue && $0.at > .now })
+    }
+
+    private static func takeBack(_ planned: [NudgeNote]) {
+        guard !planned.isEmpty else { return }
+        AlertLine.remove(planned.map(\.id))
+        let ids = Set(planned.map(\.id))
+        notes = notes.filter { !ids.contains($0.id) || $0.at <= .now }
+        #if !APPCLIP
+        // Or it would count as one that came and was left alone.
+        if ids.contains(ShareNote.id) { ShareNote.giveWay() }
+        #endif
     }
 
     static func opened(_ id: String) {
@@ -72,7 +91,7 @@ enum NudgeBook {
     }
 
     /// Sign-out: the next person's list starts empty.
-    static func reset() { UserDefaults.standard.removeObject(forKey: key); UserDefaults.standard.removeObject(forKey: HitSince.key) }
+    static func reset() { for k in [key, HitSince.key, TableTonight.key] { UserDefaults.standard.removeObject(forKey: k) } }
 }
 
 /// When you saved a place yourself, on this phone. Saves from before this, or from another phone, have no date and none is shown.
@@ -153,18 +172,40 @@ extension UNMutableNotificationContent {
 enum TableTonight {
     private static let prefix = "table-"
     private static let ahead: TimeInterval = 2 * 3600
-    private struct Table: Codable { let id: String, event: String, place: Place, start: Date }
-    private static let key = "tables-ahead"
+    private struct Table: Codable { let id: String, event: String, place: Place, start: Date, end: Date }
+    static let key = "tables-ahead"
     private static var tables: [Table] {
         get { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([Table].self, from: $0) } ?? [] }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: key) }
     }
 
-    static func plan(_ p: Place, booking: String, event: String, start: Date) {
+    static func plan(_ p: Place, booking: String, event: String, start: Date, end: Date) {
         guard start > .now else { return }
-        tables = tables.filter { $0.id != booking } + [Table(id: booking, event: event, place: p, start: start)]
-        schedule(tables.last!)
+        let was = tables.first { $0.id == booking }, t = Table(id: booking, event: event, place: p, start: start, end: end)
+        tables = tables.filter { $0.id != booking } + [t]
+        schedule(t)
+        // Moved: "How was it?" moves with it.
+        if let was, was.start != start || was.end != end { ask(p, booking: booking, start: start, end: end) }
     }
+
+    /// "How was it?", once: an hour after it ends, or the next morning when that's late.
+    static func ask(_ p: Place, booking: String, start: Date, end: Date) {
+        guard let json = try? JSONEncoder().encode(p) else { return }
+        unask(p.id)
+        let at = end.addingTimeInterval(3600)
+        guard !Notify.quiet(at) else { MorningAfter.schedule(place: p, json: json, booked: start, ended: end, booking: booking); return }
+        guard NudgeBook.may(.howWasIt) else { return }
+        let line = Say.howWas(p.name, friends: Said.names(at: p))
+        NudgeBook.add("nudge-" + p.id, .howWasIt, place: p.id, at: at)
+        TripNudge.schedule(title: line.title, body: line.body, placeID: p.id, placeJSON: json, after: at.timeIntervalSinceNow)
+    }
+    private static func unask(_ place: String) {
+        TripNudge.cancel(placeID: place); NudgeBook.remove("nudge-" + place)
+        MorningAfter.cancel(placeID: place)
+    }
+
+    /// You're leaving Chili: a visit logged, changed or deleted, or a switch, since it was last set.
+    static func refresh() { tables.filter { $0.start > .now }.forEach(schedule) }
 
     /// The bookings still in the calendar after a whole look through it.
     static func keep(_ ids: Set<String>) {
@@ -175,6 +216,8 @@ enum TableTonight {
         tables = tables.filter { $0.id != t.id }
         guard t.start > .now else { return }
         AlertLine.remove([prefix + t.id]); NudgeBook.remove(prefix + t.id)
+        // Cancelled: nobody went, so nobody's asked, unless there's another table there.
+        if !tables.contains(where: { $0.place.id == t.place.id }) { unask(t.place.id) }
     }
 
     private static func schedule(_ t: Table) {
@@ -190,7 +233,10 @@ enum TableTonight {
         c.sound = .default
         c.threadIdentifier = "plans"
         c.userInfo = ["kind": "place", "place": (try? JSONEncoder().encode(t.place))?.base64EncodedString() ?? ""]
-        let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
+        // Two hours before the table itself, wherever the phone has flown to by then.
+        var comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+        comps.timeZone = cal.timeZone
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
         AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
         NudgeBook.add(id, .table, place: t.place.id, at: when)
     }
@@ -203,7 +249,7 @@ enum TableTonight {
         for t in tables where t.start < .now.addingTimeInterval(2 * 86_400) {
             let same = soon.filter { $0.eventIdentifier == t.event && $0.status != .canceled }
             guard let e = same.min(by: { abs($0.startDate.timeIntervalSince(t.start)) < abs($1.startDate.timeIntervalSince(t.start)) }) else { drop(t); continue }
-            plan(t.place, booking: t.id, event: t.event, start: e.startDate)
+            plan(t.place, booking: t.id, event: t.event, start: e.startDate, end: e.endDate)
         }
     }
 }
@@ -235,6 +281,10 @@ enum NudgeShow {
         // Somewhere a friend has been and written about, if the demo has one.
         let written = FriendVisit.stillLoved(store.friendVisits).first { Said.note($0) != nil }?.place
         guard let loved = Said.loved(store.visits).first else { return }
+        // Again every few seconds: a banner is gone in five, before a slow Mac has looked.
+        for _ in 0..<8 { await show(what, written: written, loved: loved, store); try? await Task.sleep(for: .seconds(8)) }
+    }
+    private static func show(_ what: String, written: Place?, loved: Visit, _ store: Store) async {
         switch what {
         case "near": await NotificationArt.postWalkPast(written ?? store.wantToGo.first ?? loved.place, metres: 320)
         case "city":

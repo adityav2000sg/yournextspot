@@ -26,7 +26,8 @@ struct TabPerson: Decodable, Identifiable, Hashable {
         let amount: Double; let left: Double
         let youPaid: Bool; let claimed: Bool; let settled: Bool
         var id: String { outingId }
-        var words: String { (amount < 0 ? "−" : "") + Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
+        var words: String { (amount < 0 ? "−" : "") + plain }
+        var plain: String { Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
     }
     let key: String; let userId: String?; let name: String?; let avatarVersion: Int64?
     let totals: [Total]; let claimed: Bool; let settledAt: Date?; let bills: [Bill]
@@ -45,9 +46,11 @@ struct TabPerson: Decodable, Identifiable, Hashable {
 final class TabStore: ObservableObject {
     static let shared = TabStore()
     @Published private(set) var people: [TabPerson] = []
-    /// Whose tab is free for good: the first one opened.
+    /// Whose tab is free for good: the first one sent or settled. Looking uses nothing up.
     @Published private(set) var free: String?
     @Published private(set) var loaded = false
+    /// Nothing to show and no answer.
+    @Published private(set) var failed = false
     @Published var problem: String?
     private var whose = ""
 
@@ -65,7 +68,7 @@ final class TabStore: ObservableObject {
         return by.values.filter { $0.amount != 0 }.sorted { abs($0.amount) > abs($1.amount) }
     }
 
-    func reset() { people = []; free = nil; loaded = false }
+    func reset() { people = []; free = nil; loaded = false; failed = false }
 
     func load() async {
         let me = Session.shared.user?.id ?? ""
@@ -73,14 +76,17 @@ final class TabStore: ObservableObject {
         if AppConfig.demo { if !loaded { people = Self.demo; loaded = true }; return }
         guard API.token != nil else { return }
         struct R: Decodable { let people: Lossy<TabPerson>; let free: String? }
-        guard let r: R = try? await API.call("GET", "/tab"), Session.shared.user?.id == me else { return }
+        let r: R? = try? await API.call("GET", "/tab")
+        guard Session.shared.user?.id == me else { return }
+        failed = r == nil && !loaded
+        guard let r else { return }
         FirstName.meet(r.people.items.compactMap { $0.userId == nil ? nil : $0.friend })
         people = r.people.items; free = r.free; loaded = true
     }
 
-    /// This one opens without Pro: theirs is the free one, or there isn't one yet.
-    func opens(_ key: String) -> Bool { FreeRules.tabIsFree(key, free: free) }
-    func opened(_ key: String) {
+    /// This one opens without Pro: theirs is the free one, there isn't one yet, or you're the one who owes.
+    func opens(_ key: String) -> Bool { person(key)?.youOwe == true || FreeRules.tabIsFree(key, free: free) }
+    func used(_ key: String) {
         guard free == nil, !Pro.shared.active, Pro.shared.canBuy || AppConfig.demo else { return }
         free = key
         if AppConfig.demo { return }
@@ -99,20 +105,38 @@ final class TabStore: ObservableObject {
 
     func payer(_ who: String, on outing: String) async {
         struct B: Encodable { let who: String }
-        OutingStore.shared.patch(outing) { $0.paidBy = who; $0.paid = []; $0.claimed = [] }
-        guard !AppConfig.demo else { return }
-        _ = await change { let _: Empty = try await API.call("PUT", "/outings/\(outing)/payer", body: B(who: who)) }
-        _ = await OutingStore.shared.get(outing)
+        await onBill(outing, { $0.paidBy = who; $0.paid = []; $0.claimed = [] }) {
+            let _: Empty = try await API.call("PUT", "/outings/\(outing)/payer", body: B(who: who))
+        }
     }
     func paid(_ who: String, _ on: Bool, on outing: String, sure: Bool) async {
         struct B: Encodable { let who: String; let paid: Bool }
-        OutingStore.shared.patch(outing) { o in
+        await onBill(outing, { o in
             o.paid = (o.paid ?? []).filter { $0 != who }; o.claimed = (o.claimed ?? []).filter { $0 != who }
             if on { if sure { o.paid?.append(who) } else { o.claimed?.append(who) } }
-        }
+        }) { let _: Empty = try await API.call("PUT", "/outings/\(outing)/paid", body: B(who: who, paid: on)) }
+    }
+    /// Shown at once, and saved one after another so two quick taps can't arrive the wrong way round.
+    private var saving: Task<Void, Never>?
+    private var waiting = 0
+    private var saved: [String: Outing] = [:]
+    private func onBill(_ outing: String, _ shown: (inout Outing) -> Void, save: @escaping () async throws -> Void) async {
+        let bills = OutingStore.shared
+        if waiting == 0 { saved = [:] }
+        if saved[outing] == nil { saved[outing] = bills.byId[outing] }
+        bills.patch(outing, shown)
         guard !AppConfig.demo else { return }
-        _ = await change { let _: Empty = try await API.call("PUT", "/outings/\(outing)/paid", body: B(who: who, paid: on)) }
-        _ = await OutingStore.shared.get(outing)
+        let before = saving
+        waiting += 1
+        let mine = Task {
+            await before?.value
+            // It didn't save: back to what's true, not what was tapped.
+            if await change(save) { saved[outing] = await bills.get(outing) }
+            else if let was = saved[outing] { bills.patch(outing) { $0.paidBy = was.paidBy; $0.paid = was.paid; $0.claimed = was.claimed } }
+            waiting -= 1
+        }
+        saving = mine
+        await mine.value
     }
     struct Empty: Decodable {}
     private struct Settled: Decodable { let batch: String? }
@@ -133,10 +157,11 @@ final class TabStore: ObservableObject {
         return batch
     }
     private var demoBefore: TabPerson?
-    func undo(_ batch: String) async {
+    @discardableResult
+    func undo(_ batch: String) async -> Bool {
         struct B: Encodable { let batch: String }
-        if AppConfig.demo { if let b = demoBefore, let i = people.firstIndex(where: { $0.key == b.key }) { people[i] = b }; return }
-        _ = await change { let _: Empty = try await API.call("POST", "/tab/undo", body: B(batch: batch)) }
+        if AppConfig.demo { if let b = demoBefore, let i = people.firstIndex(where: { $0.key == b.key }) { people[i] = b }; return true }
+        return await change { let _: Empty = try await API.call("POST", "/tab/undo", body: B(batch: batch)) }
     }
     func link(_ key: String) async -> URL? {
         struct B: Encodable { let with: String }
@@ -190,7 +215,9 @@ struct TabPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                if tab.people.isEmpty {
+                if tab.failed {
+                    LoadFailedRow(title: String(localized: "Couldn't add it up.")) { await tab.load() }
+                } else if tab.people.isEmpty {
                     Text(tab.loaded ? "Nothing on the tab. Say who paid on a shared bill and what's left adds up here." : "Adding it up…")
                         .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -274,7 +301,9 @@ private struct TabPersonRow: View {
         if p.claimed { return p.youOwe ? String(localized: "You've said you've paid") : String(localized: "Says they've paid") }
         if let d = p.settledAt { return String(localized: "Since \(d.formatted(.dateTime.day().month(.wide)))") }
         var seen = Set<String>()
-        return p.bills.filter { !$0.settled }.map(\.place).filter { seen.insert($0).inserted }.prefix(3).joined(separator: ", ")
+        let places = p.bills.filter { !$0.settled }.map(\.place).filter { seen.insert($0).inserted }
+        guard let first = places.first else { return "" }
+        return places.count == 1 ? first : String(localized: "\(first) and \(places.count - 1) more")
     }
 }
 
@@ -303,19 +332,25 @@ struct TabPersonView: View {
                 .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
                 .readableColumn()
                 .animation(Weight.settle, value: p)
+            } else {
+                Group {
+                    if tab.failed { LoadFailedRow(title: String(localized: "Couldn't add it up.")) { await tab.load() } }
+                    else if tab.loaded { Text("Nothing on the tab.").font(.system(.body)).foregroundStyle(Ember.ink2) }
+                    else { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.margin).padding(.top, 16).readableColumn()
             }
         }
         .background(Theme.ground)
         .navigationTitle(tab.person(key)?.first ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
-            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { await tab.undo(b) } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
         }
         .animation(Weight.fade, value: undo)
         .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
         .task {
             if !tab.loaded { await tab.load() }
-            tab.opened(key)
             if let p = tab.person(key), p.totals.contains(where: { $0.amount > 0 }) { link = await tab.link(key) }
         }
         .modifier(TabProblem())
@@ -339,7 +374,9 @@ struct TabPersonView: View {
     }
 
     private func rows(_ bills: [TabPerson.Bill]) -> some View {
-        VStack(spacing: 0) {
+        // A minus only where some go the other way: when it's all yours to pay, the page has said so.
+        let mixed = bills.contains { $0.amount > 0 } && bills.contains { $0.amount < 0 }
+        return VStack(spacing: 0) {
             ForEach(bills) { b in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -349,7 +386,7 @@ struct TabPersonView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Text(b.words).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(b.settled ? Ember.ink2 : Ember.ink).lineLimit(1)
+                    Text(mixed ? b.words : b.plain).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(b.settled ? Ember.ink2 : Ember.ink).lineLimit(1)
                 }
                 .padding(16).accessibilityElement(children: .combine)
                 if b.id != bills.last?.id { Hairline().padding(.leading, 16) }
@@ -369,6 +406,7 @@ struct TabPersonView: View {
                 if let link {
                     ShareLink(item: link, message: Text("What's left from our last few bills")) { Text("Send \(p.first) the tab") }
                         .buttonStyle(EmberButtonStyle(height: 56)).accessibilityIdentifier("tab.send")
+                        .simultaneousGesture(TapGesture().onEnded { tab.used(key) })
                 }
                 Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "We're square")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("tab.settle")
             }
@@ -381,6 +419,7 @@ struct TabPersonView: View {
         Task {
             let b = await tab.settle(p.key)
             busy = false
+            if b != nil, !p.youOwe { tab.used(p.key) }
             if b != nil { Haptics.verdictSaved(); undo = b }
         }
     }
@@ -533,6 +572,7 @@ struct TripTabView: View {
     private struct R: Decodable { let bills: Int; let batch: String?; let payments: [Pay] }
     @State private var got: R?
     @State private var failed = false
+    @State private var busy = false
     @State private var undo: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -562,7 +602,7 @@ struct TripTabView: View {
                         .plate(Corner.shape(Corner.card))
                         let my = FirstName.of(Session.shared.user?.displayName ?? "")
                         ShareLink(item: ([title] + r.payments.map { $0.sent(my) }).joined(separator: "\n")) { Text("Send it to everyone") }.buttonStyle(EmberButtonStyle(height: 56))
-                        Button("Everyone has paid") { Task { await load(settle: true) } }.buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("trip.settled")
+                        Button("Everyone has paid") { busy = true; Task { await load(settle: true); busy = false } }.buttonStyle(QuietButtonStyle(height: 56)).disabled(busy).accessibilityIdentifier("trip.settled")
                     }
                 } else if failed {
                     LoadFailedRow(title: String(localized: "Couldn't add it up.")) { await load() }
@@ -575,9 +615,10 @@ struct TripTabView: View {
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
         .safeAreaInset(edge: .bottom) {
-            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { await TabStore.shared.undo(b); await load() } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { if await TabStore.shared.undo(b) { await load() } else { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
         }
         .task { await load() }
+        .modifier(TabProblem())
     }
 
     private func load(settle: Bool = false) async {
@@ -588,7 +629,11 @@ struct TripTabView: View {
             return
         }
         failed = false
-        guard let r: R = try? await API.call("POST", "/tab/trip", body: B(outingIds: Array(ids.prefix(120)), settle: settle)) else { failed = got == nil; return }
+        guard let r: R = try? await API.call("POST", "/tab/trip", body: B(outingIds: Array(ids.prefix(120)), settle: settle)) else {
+            failed = got == nil
+            if settle { TabStore.shared.problem = String(localized: "That didn't go through. Try again.") }
+            return
+        }
         got = r
         if settle { Haptics.verdictSaved(); undo = r.batch; await TabStore.shared.load() }
     }

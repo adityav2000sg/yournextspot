@@ -346,7 +346,7 @@ final class Session: NSObject, ObservableObject {
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)
         #if !APPCLIP
-        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id) }
+        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id); Tables.shared.back(for: id) }
         #endif
         if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }
@@ -662,6 +662,7 @@ enum LocalData {
         TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
+        Tables.shared.reset(parkFor: id); BookCount.shared.reset()
         GuideStore.shared.reset(parkFor: id)
         #endif
         Pro.shared.forgetAccount()

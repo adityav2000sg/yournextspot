@@ -129,7 +129,11 @@ struct MomentExtras: View {
                 }
                 .scrollClipDisabled()
                 if !v.withIds.isEmpty {
-                    Text("They'll hear about it when you tap Done.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                    // The same words as on the full form. It goes when you tap Done.
+                    let told = store.friends.filter { v.withIds.contains($0.id) }.map { FirstName.of($0.name, beside: v.with) }
+                    Text(told.count == 1 && v.withIds.count == 1 ? "\(told[0]) will get a notification to add their own rating."
+                         : told.count == v.withIds.count && told.count < 4 ? "\(Outing.list(told)) will each get a notification to add their own rating."
+                         : "They'll each get a notification to add their own rating.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true).transition(.opacity)
                 }
             }
@@ -186,23 +190,35 @@ struct MomentExtras: View {
 /// Your latest photos in a row, in Apple's own picker: Chili is handed the ones you tap and never sees the others, so
 /// nothing asks for your library.
 struct PhotoStrip: View {
+    /// Lives as long as a photo is still coming in: closing the card with Done doesn't lose it.
+    @MainActor final class Picks: ObservableObject {
+        @Published var picks: [PhotosPickerItem] = []
+        @Published var files: [PhotosPickerItem: String] = [:]
+        @Published var loading: Set<PhotosPickerItem> = []
+        @Published var failed = false
+    }
     let visitID: String
     let change: UUID
     @EnvironmentObject var store: Store
-    @State private var picks: [PhotosPickerItem] = []
-    @State private var files: [PhotosPickerItem: String] = [:]
-    @State private var loading: Set<PhotosPickerItem> = []
-    @State private var failed = false
+    @StateObject private var mine = Picks()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Text("Photos").font(.system(.body)).foregroundStyle(Ember.ink2)
                 Spacer(minLength: 0)
-                if !loading.isEmpty { ProgressView().accessibilityLabel("Loading") }
-                else if !files.isEmpty { Text("\(files.count) added").font(.system(.subheadline)).foregroundStyle(Ember.ink2).contentTransition(.numericText()) }
+                if !mine.loading.isEmpty { ProgressView().accessibilityLabel("Loading") }
+                else if !mine.files.isEmpty { Text("\(mine.files.count) added").font(.system(.subheadline)).foregroundStyle(Ember.ink2).contentTransition(.numericText()) }
             }
-            PhotosPicker(selection: $picks, maxSelectionCount: 10, selectionBehavior: .continuous, matching: .images, preferredItemEncoding: .automatic, photoLibrary: .shared()) {
+            // At the largest text settings Apple's row is one photo, zoomed until it's a blur: a button to the whole library instead.
+            if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
+                PhotosPicker(selection: $mine.picks, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images, photoLibrary: .shared()) {
+                    Text("Add").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Photos").accessibilityIdentifier("moment.photos")
+            } else {
+            PhotosPicker(selection: $mine.picks, maxSelectionCount: 10, selectionBehavior: .continuous, matching: .images, preferredItemEncoding: .automatic, photoLibrary: .shared()) {
                 Text("Photos")
             }
             .photosPickerStyle(.compact)
@@ -210,39 +226,42 @@ struct PhotoStrip: View {
             .photosPickerAccessoryVisibility(.hidden, edges: .all)
             .frame(height: 88)
             .clipShape(Corner.shape(Corner.small))
+            .dynamicTypeSize(.large)
             .accessibilityIdentifier("moment.photos")
-            if failed {
+            }
+            if mine.failed {
                 Text("That photo couldn't be added. Try another.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .fixedSize(horizontal: false, vertical: true).transition(.opacity)
             }
         }
         .padding(.vertical, 12)
-        .onChange(of: picks) { was, now in
+        .onChange(of: mine.picks) { was, now in
             for i in now where !was.contains(i) { bring(i) }
             for i in was where !now.contains(i) { drop(i) }
         }
     }
 
     private func bring(_ item: PhotosPickerItem) {
-        withAnimation(Weight.fade) { failed = false; _ = loading.insert(item) }
+        let mine = mine, store = store
+        withAnimation(Weight.fade) { mine.failed = false; _ = mine.loading.insert(item) }
         Task {
             let more = LateMedia.keepGoing(); defer { more() }
             await LateMedia.slowly()
             let img = await PhotoLoad.image(item)
             let file = await Task.detached(priority: .userInitiated) { img.flatMap(Photos.save) }.value
             withAnimation(Weight.settle) {
-                loading.remove(item)
-                guard let file else { failed = true; return }
+                mine.loading.remove(item)
+                guard let file else { mine.failed = true; return }
                 // Tapped off again while it was coming in.
-                guard picks.contains(item) else { Photos.delete([file]); return }
-                files[item] = file
+                guard mine.picks.contains(item) else { Photos.delete([file]); return }
+                mine.files[item] = file
                 store.addLate(photos: [file], clips: [], to: visitID, change: change)
             }
         }
     }
 
     private func drop(_ item: PhotosPickerItem) {
-        guard let file = files.removeValue(forKey: item) else { return }
+        guard let file = mine.files.removeValue(forKey: item) else { return }
         withAnimation(Weight.settle) { store.amend(visitID) { $0.photoFiles.removeAll { $0 == file } } }
         PhotoSync.shared.leave([file])
     }
@@ -259,7 +278,7 @@ struct HadSheet: View {
     @State private var dishes: [OrderItem] = []
     @State private var cost = ""
     @State private var loaded = false
-    @State private var kept = false
+    @Environment(\.scenePhase) private var phase
 
     private var visit: Visit? { store.visits.first { $0.id == visitID } }
     /// What you had here before and haven't put on this one.
@@ -318,6 +337,7 @@ struct HadSheet: View {
         }
         // Pulled down instead of Done: what you put in still counts.
         .onDisappear { keep() }
+        .onChange(of: phase) { _, p in if p == .background { keep() } }
     }
 
     /// A dish still in its field counts: ending the typing hands it over, and that takes a moment.
@@ -327,8 +347,7 @@ struct HadSheet: View {
     }
 
     private func keep() {
-        guard loaded, !kept, let v = visit else { return }
-        kept = true
+        guard loaded, let v = visit else { return }
         guard OrderItem.encode(dishes) != OrderItem.encode(v.orderItems) || cost != (v.answer("cost") ?? "") else { return }
         store.amend(visitID) { v in
             v.answers["dishes"] = OrderItem.encode(dishes)

@@ -34,6 +34,19 @@ enum NudgeRules {
         return !notes.contains { own.contains($0.kind) && $0.id != skip && $0.at <= date && date.timeIntervalSince($0.at) < week }
     }
 
+    /// Planned ones of Chili's own that would now come within a week after this one: they make way. The two yearly notes,
+    /// which are about no one place, stay.
+    static func crowded(_ notes: [NudgeNote], _ kind: String, at date: Date, by id: String, now: Date) -> [NudgeNote] {
+        guard own.contains(kind) else { return [] }
+        return notes.filter { own.contains($0.kind) && $0.place != nil && $0.id != id && $0.at > now && $0.at >= date && $0.at.timeIntervalSince(date) < week }
+    }
+
+    /// The list with this one in it. A planned one with the same id is replaced; one that has arrived stays, since being
+    /// left alone counts.
+    static func adding(_ n: NudgeNote, to notes: [NudgeNote], now: Date) -> [NudgeNote] {
+        notes.filter { $0.id != n.id || ($0.at <= now && (n.at > now || now.timeIntervalSince($0.at) > 3600)) } + [n]
+    }
+
     static func resting(_ notes: [NudgeNote], _ kind: String, at now: Date) -> Bool {
         let past = notes.filter { $0.kind == kind && now.timeIntervalSince($0.at) >= settle }.sorted { $0.at > $1.at }.prefix(patience(kind))
         guard past.count == patience(kind), let newest = past.first, now.timeIntervalSince(newest.at) < rest else { return false }

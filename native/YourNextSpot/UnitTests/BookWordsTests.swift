@@ -49,6 +49,10 @@ final class BookWordsTests: XCTestCase {
         XCTAssertEqual(filled("https://www.opentable.com/widget/reservation/loader?rid=77&type=standard"), "https://www.opentable.com/restref/client?rid=77&restref=77&partysize=4&datetime=2027-01-08T19:00")
         XCTAssertEqual(filled("https://resy.com/cities/sg/venues/x?date=2026-01-01&seats=2"), "https://resy.com/cities/sg/venues/x?seats=4&date=2027-01-08")
         XCTAssertEqual(filled("https://www.sevenrooms.com/explore/zuma/reservations/create/search"), "https://www.sevenrooms.com/explore/zuma/reservations/create/search?party_size=4&date=2027-01-08&start_time=19:00")
+        let search = "https://www.sevenrooms.com/explore/lpmdubai/reservations/create/search/?party_size=4&date=2027-01-08&start_time=19:00"
+        for s in ["lpmdubai", "lpmdubai/ig", "lpmdubai/", "lpmdubai?venues=lpmdubai%2Clpmabudhabi", "lpmdubai?tracking=site"] { XCTAssertEqual(filled("https://www.sevenrooms.com/reservations/" + s), search) }
+        XCTAssertTrue(filled("https://www.sevenrooms.com/reservations/lpmgroup?venues=lpmdubai%2Clpmabudhabi").hasPrefix("https://www.sevenrooms.com/reservations/lpmgroup?"))
+        XCTAssertFalse(BookingPage.takesTime(URL(string: "https://resy.com/x")!)); XCTAssertTrue(BookingPage.takesTime(URL(string: "https://www.opentable.com/r/x")!))
         XCTAssertEqual(filled("https://bookings.zenchef.com/results?rid=9"), "https://bookings.zenchef.com/results?rid=9&pax=4&day=2027-01-08&slot=19:00")
         XCTAssertEqual(filled("https://booking.resdiary.com/widget/Standard/Place/1"), "https://booking.resdiary.com/widget/Standard/Place/1?partySize=4&date=2027-01-08&time=19:00")
     }

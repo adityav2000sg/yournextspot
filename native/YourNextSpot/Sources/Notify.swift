@@ -169,7 +169,7 @@ enum MonthRecap {
         c.threadIdentifier = "recap"
         c.userInfo = ["kind": "recap"]
         guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth), yearly || NudgeBook.may(.recap, at: when) else { return }
-        NudgeBook.add(id, .recap, at: when)
+        NudgeBook.add(id, .recap, place: yearly ? nil : best?.place.id, at: when)
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
         AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
     }
@@ -390,7 +390,7 @@ struct NotificationSettings: View {
                 .foregroundStyle(Theme.primaryText)
             }
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
-                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if !$0 { NudgeBook.count(k.rawValue, .off) }; if k == .friends { Task { await Push.upload() } } })) {
+                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if !$0 { NudgeBook.off(k) }; if k == .friends { Task { await Push.upload() } } })) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(k.title)
                         Text(k.detail).font(Typo.caption).foregroundStyle(Ember.ink2)

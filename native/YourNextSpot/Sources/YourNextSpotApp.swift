@@ -492,6 +492,9 @@ struct RootView: View {
             if Launch.once("-crewAsk") { try? await Task.sleep(for: .seconds(1)); pendingInvite = InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
+            #if !APPCLIP
+            if let link = Launch.value("-tryAlert"), Launch.once("-tryAlert") { await TryAlert.send(link) }
+            #endif
             if Launch.once("-pushList") { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "list", info: ["listId": "demo-l5"], title: "") }
             if Launch.once("-joined") { try? await Task.sleep(for: .seconds(1)); router.openJoined = JoinedRef(id: "demo-joined", name: "Sam") }
             if Launch.once("-pushComment"), let v = store.friendVisits.first { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "comment", info: ["visitId": v.id], title: "") }
@@ -969,9 +972,11 @@ private struct TextCap: UIViewRepresentable {
 struct BannerStack: View {
     @ObservedObject private var store = Store.shared
     @ObservedObject private var net = Connectivity.shared
+    /// Said once each time the signal goes. Left up, it sat over the title and the X of every sheet.
+    @State private var saidOffline = false
     var body: some View {
         VStack(spacing: 8) {
-            if !net.online {
+            if !net.online, !saidOffline {
                 Toast(icon: "wifi.slash", text: String(localized: "You're offline. Keep logging, we'll sync when you're back."))
             }
             if let u = store.undoOffer {
@@ -991,6 +996,12 @@ struct BannerStack: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ToastWindow.shared.banners = $0 }
         .padding(.horizontal, 16)
+        .task(id: net.online) {
+            saidOffline = false
+            guard !net.online else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation(Weight.settle) { saidOffline = true } }
+        }
         .animation(Weight.settle, value: net.online)
         .animation(Weight.settle, value: store.banner)
         .animation(Weight.settle, value: store.undoOffer)

@@ -42,7 +42,13 @@ final class GuideUITests: XCTestCase {
         open(["-pro", "-guidePhotos"]); XCTAssertTrue(text("Tess's London").waitForExistence(timeout: 30))
         sleep(4)
         app.switches.element(boundBy: 0).switches.firstMatch.tap(); app.switches.element(boundBy: 1).switches.firstMatch.tap(); sleep(1); shot("g5 both on")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Padella'")).firstMatch.tap()
+        // On a small phone its notes push the row under the button at the bottom, which would take the tap.
+        let padella = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Padella' AND label CONTAINS 'Order:'")).firstMatch, below = app.buttons["See what people will see"]
+        for _ in 0..<4 where !padella.exists || padella.frame.maxY > below.frame.minY {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.2); sleep(1)
+        }
+        padella.tap()
         let line = app.descendants(matching: .any)["guideLine"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 8)); sleep(1); shot("g6 one place")
         line.tap(); line.typeText(" Go at five."); app.buttons["Save"].tap(); sleep(1)

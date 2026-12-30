@@ -174,10 +174,12 @@ struct ChiliProView: View {
                     // design-ok: beside the close button on a small iPhone, under it on the rest
                     .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : 64)
                 VStack(alignment: .leading, spacing: short ? 8 : 12) {
+                    if let lead { perk(lead) }
                     perk(String(localized: "Trips that plan themselves"))
                     perk(String(localized: "Ask Chili anything, any time"))
-                    perk(String(localized: "As many picks as you like"))
+                    if lead == nil || !short { perk(String(localized: "As many picks as you like")) }
                     perk(String(localized: "Your own guide, metal cards, new icons"))
+                    if lead == nil, !short { perk(String(localized: "No limit on receipts, lists or filters")) }
                 }
                 .padding(.top, short ? 12 : 20)
                 if short || size.isAccessibilitySize { nearly.padding(.top, 12) }
@@ -194,6 +196,19 @@ struct ChiliProView: View {
             if !size.isAccessibilitySize {
                 VStack(spacing: short ? 12 : 20) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
+        }
+    }
+
+    /// What brought them here comes first, when it isn't one of the big four.
+    private var lead: String? {
+        switch from {
+        case .receipt: String(localized: "Every receipt read for you")
+        case .list: String(localized: "As many lists as you like")
+        case .filter: String(localized: "Filters that work together")
+        case .past: String(localized: "Your past, further back than a year")
+        case .tab: String(localized: "A tab with every friend, and whole trips settled")
+        case .hottakes: String(localized: "Hot Takes any time of the year")
+        default: nil
         }
     }
 

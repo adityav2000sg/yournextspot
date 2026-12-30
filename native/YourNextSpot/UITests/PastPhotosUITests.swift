@@ -15,6 +15,8 @@ final class PastPhotosUITests: XCTestCase {
         guard let out = ProcessInfo.processInfo.environment["LOOK_OUT"], !out.isEmpty else { return }
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out + "/past " + name + ".png"))
     }
+    /// Ours, not one on Home behind the sheet.
+    private func obsessed(_ app: XCUIApplication) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == 'pastVerdict' AND label == 'Obsessed'")).firstMatch }
     private func reach(_ e: XCUIElement, in app: XCUIApplication, _ what: String) {
         XCTAssertTrue(e.waitForExistence(timeout: 20), "\(what) isn't there")
         for _ in 0..<10 where !e.isHittable { app.swipeUp(velocity: .slow) }
@@ -27,24 +29,52 @@ final class PastPhotosUITests: XCTestCase {
         let app = go(["-pastDemo"])
         let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is in your photo, and in your calendar'")).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 30), "Doesn't say why it offers that place"); sleep(2); shot("one name")
-        XCTAssertFalse(app.buttons["Obsessed"].exists, "Asked how before where")
+        XCTAssertFalse(obsessed(app).exists, "Asked how before where")
         let name = String(said.label.components(separatedBy: " is in your photo")[0])
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         reach(row, in: app, "The place"); row.tap()
-        reach(app.buttons["Obsessed"], in: app, "Obsessed"); shot("how was it")
+        reach(obsessed(app), in: app, "Obsessed"); shot("how was it")
         XCTAssertEqual(app.switches.firstMatch.value as? String, "0", "The photo would have been added without asking")
         // Changed your mind about where.
         app.buttons["Somewhere else"].firstMatch.tap()
         reach(row, in: app, "The place again"); row.tap()
-        reach(app.buttons["Obsessed"], in: app, "Obsessed"); app.buttons["Obsessed"].tap()
+        reach(obsessed(app), in: app, "Obsessed"); obsessed(app).tap()
         XCTAssertTrue(app.staticTexts["These are the places we found right there."].waitForExistence(timeout: 10), "The next photo didn't come"); sleep(1); shot("three places")
-        reach(app.buttons["Skip this one"], in: app, "Skip"); app.buttons["Skip this one"].tap()
+        reach(app.buttons["pastSkip"].firstMatch, in: app, "Skip"); app.buttons["pastSkip"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so we won'")).firstMatch.waitForExistence(timeout: 10), "It guessed in a crowded place"); sleep(1); shot("too many")
         reach(app.buttons["Find the place"], in: app, "Find the place"); app.buttons["Find the place"].tap()
         let field = app.textFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 10)); sleep(6); shot("find it")
         app.buttons["Close"].firstMatch.tap()
-        reach(app.buttons["Skip this one"], in: app, "Skip"); app.buttons["Skip this one"].tap()
+        reach(app.buttons["pastSkip"].firstMatch, in: app, "Skip"); app.buttons["pastSkip"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["That's all of them."].waitForExistence(timeout: 10)); shot("done")
+    }
+
+    /// Swiped away halfway, opened again, answered, taken back, and the app closed: the question is always still there.
+    func testNothingIsLostOnTheWay() {
+        let app = go(["-pastDemo"])
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is in your photo, and in your calendar'")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 30)); sleep(1)
+        let name = String(said.label.components(separatedBy: " is in your photo")[0])
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        reach(row, in: app, "The place"); row.tap()
+        XCTAssertTrue(obsessed(app).waitForExistence(timeout: 10))
+        let bar = app.navigationBars["From your photos"]
+        func away() { bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))) }
+        for n in 1...3 {
+            away(); XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Didn't close, time \(n)")
+            let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
+            reach(open, in: app, "Your photos"); open.tap()
+            XCTAssertTrue(said.waitForExistence(timeout: 10), "The question was gone, time \(n)"); sleep(1)
+        }
+        reach(row, in: app, "The place"); row.tap(); reach(obsessed(app), in: app, "Obsessed"); obsessed(app).tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "A slip of the thumb can't be taken back"); undo.tap()
+        XCTAssertTrue(said.waitForExistence(timeout: 10), "Undo didn't bring the question back")
+        app.terminate()
+        app.launchArguments = app.launchArguments.filter { $0 != "-pastDemo" }; app.launch()
+        let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
+        reach(open, in: app, "Your photos"); open.tap()
+        XCTAssertTrue(said.waitForExistence(timeout: 10), "Closing the app lost the question")
     }
 
     /// Everything can be read and tapped at the largest text, and in the longest languages.
@@ -66,10 +96,29 @@ final class PastPhotosUITests: XCTestCase {
         let pick = app.buttons["pastPick"].firstMatch
         reach(pick, in: app, "Pick photos"); sleep(1); shot("start"); pick.tap()
         let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'"))
-        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 30), "The photo picker didn't open"); sleep(2)
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 60), "The photo picker didn't open"); sleep(2)
         photos.element(boundBy: 0).tap()
         app.buttons["Add"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Pick other photos"].waitForExistence(timeout: 60), "It never finished"); shot("left out")
-        XCTAssertFalse(app.buttons["Obsessed"].exists)
+        XCTAssertFalse(obsessed(app).exists)
+    }
+
+    /// Real photo files through the real thing: read on the phone, looked up on Apple Maps. A name in the photo is offered, a
+    /// mall with no name isn't guessed at, and a photo with no place is counted. The photos are our own, with made-up places in them.
+    func testReadsPhotoFiles() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("past-photos")
+        try? FileManager.default.removeItem(at: folder); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["named", "crowded", "nowhere"] {
+            let from = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "jpg"), name)
+            try FileManager.default.copyItem(at: from, to: folder.appendingPathComponent(name + ".jpg"))
+        }
+        let app = go(["-pastFolder", folder.path])
+        let page = folder.appendingPathComponent("chili-check.html")
+        for _ in 0..<36 where !FileManager.default.fileExists(atPath: page.path) { sleep(5) }
+        let said = try String(contentsOf: page, encoding: .utf8).replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression)
+        XCTAssertTrue(said.contains("3 photos. Left out: 1 with no place or time, 0 with no food"), said)
+        XCTAssertTrue(app.staticTexts["We read Odette in your photo."].waitForExistence(timeout: 20), said); shot("read from a file")
+        reach(app.buttons["pastSkip"].firstMatch, in: app, "Skip"); app.buttons["pastSkip"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so we won'")).firstMatch.waitForExistence(timeout: 10), "It guessed in a mall: " + said)
     }
 }

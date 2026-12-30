@@ -219,6 +219,48 @@ final class AskUITests: XCTestCase {
         id("table.pro").tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 12)); shot("t16 the offer"); app.buttons["Close"].firstMatch.tap(); sleep(1)
         app.terminate(); open(page + ["-pro"]); sleep(4); ask("Book Fortuna for 2 tomorrow at 1"); ready(); XCTAssertFalse(id("table.pro").exists); XCTAssertFalse(has("One booking a month is free."))
     }
+    /// Other tabs, the home screen, their page swiped away, two quick taps, and Chili closed in the middle: nothing is lost or asked twice.
+    func testABookingSurvivesComingAndGoing() {
+        diary(); open(page); ask("Book Odette for 4 tomorrow at 7"); ready()
+        for _ in 0..<3 { app.tabBars.buttons["Home"].tap(); app.tabBars.buttons["Ask"].tap() }
+        sleep(1); XCTAssertTrue(has("table for four."))
+        XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(2); XCTAssertTrue(id("table.go").exists, "Coming back lost it"); XCTAssertFalse(id("table.yes").exists, "It asked before anything was opened")
+        scrollTo(id("table.go")); id("table.go").doubleTap(); XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 15))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        if app.buttons["Done"].firstMatch.waitForExistence(timeout: 2) { app.buttons["Done"].firstMatch.tap() }
+        XCTAssertTrue(id("table.yes").waitForExistence(timeout: 8), "Swiped away, it never asked"); sleep(2); XCTAssertFalse(app.buttons["Done"].exists, "Two taps opened it twice")
+        // Not yet: the same booking, all there.
+        id("table.notyet").tap(); XCTAssertTrue(id("table.go").waitForExistence(timeout: 5)); XCTAssertTrue(has("table for four."))
+        // Asked again from the start, it's still the month's one, not another.
+        id("ask.new").tap(); ask("Book Odette for 4 tomorrow at 7"); ready(); XCTAssertFalse(id("table.pro").exists, "The same booking was counted twice")
+        scrollTo(id("table.go")); id("table.go").tap(); XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 15))
+        // Closed while their page is up.
+        app.terminate(); open(page); XCTAssertTrue(id("table.yes").waitForExistence(timeout: 20), "It never asked how it went"); shot("t20 asked after a restart")
+        id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6))
+        app.terminate(); open(page); sleep(3); XCTAssertFalse(id("table.yes").exists, "It asked again"); ask("What have I booked?"); found(for: 40); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 8), "The table was lost")
+    }
+    /// The Book button on a place's own page: what was picked, the question and the table all outlast a swipe.
+    func testBookingFromThePlacesPage() {
+        diary(); open(page); sleep(4); app.terminate()
+        let there = page + ["-place", "t-odette"]
+        launch(there, tab: "home"); let book = app.buttons["Book"].firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 40), "No Book button"); sleep(3); book.tap(); XCTAssertTrue(id("table.title").waitForExistence(timeout: 8)); XCTAssertTrue(has("When, and how many?")); shot("t21 from the page")
+        XCTAssertFalse(has("One booking a month is free."), "This one is free for everybody")
+        app.buttons["Tomorrow"].firstMatch.tap(); app.buttons["2"].firstMatch.tap(); sleep(1); XCTAssertTrue(has("What time?"))
+        swipeAway(); book.tap(); XCTAssertTrue(has("What time?"), "What was picked is gone"); XCTAssertTrue(id("table.party").label.contains("2"))
+        // Times open on the evening, so one on screen is taken whatever the phone's clock looks like.
+        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7' AND label CONTAINS '00'")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(time); time?.tap(); XCTAssertTrue(has("table for two.")); theirPage(); swipeAway()
+        book.tap(); XCTAssertTrue(id("table.yes").waitForExistence(timeout: 8), "It forgot to ask"); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6)); shot("t22 sorted from the page"); swipeAway()
+        XCTAssertTrue(id("place.table").waitForExistence(timeout: 6)); app.terminate(); launch(there, tab: "home"); XCTAssertTrue(id("place.table").waitForExistence(timeout: 40), "The table was lost"); scrollTo(id("place.table")); shot("t23 your table")
+        // Another account on this phone has no tables.
+        app.terminate(); me = signIn("Other " + tag); diary(); open(page); ask("What have I booked?"); found(for: 40); XCTAssertTrue(has("No tables to come."), "Somebody else's table")
+    }
+    private func swipeAway() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(id("table.title").waitForNonExistence(timeout: 5), "It didn't close"); sleep(1)
+    }
+
     /// Where Pro isn't on sale nobody meets a limit they can't buy past, and nothing says Pro.
     func testBookingWhereProIsNotSold() {
         diary(); open(page + ["-notSold"]); sleep(3)

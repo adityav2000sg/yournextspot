@@ -846,6 +846,7 @@ struct SpotFilterSheet: View {
     @Binding var country: String
     @Environment(\.dismiss) private var dismiss
     /// Both of these, once they have Pro: what a second filter took the place of.
+    @State private var tall: PresentationDetent = .medium
     @State private var both: (filter: SpotFilter, occasion: String?)?
     @State private var ask = false
 
@@ -984,7 +985,9 @@ struct SpotFilterSheet: View {
             both = nil; occasion = b.occasion; filter = b.filter
         }) { ChiliProView(carriesOn: true, from: .filter) }
         #endif
-        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+        // Room for the offer under the filter they just picked.
+        .onChange(of: both != nil) { _, on in if on { tall = .large } }
+        .presentationDetents([.medium, .large], selection: $tall).presentationBackground(Theme.ground)
     }
 
     private func chips(_ labels: [String], on: @escaping (Int) -> Bool, toggle: @escaping (Int) -> Void) -> some View {

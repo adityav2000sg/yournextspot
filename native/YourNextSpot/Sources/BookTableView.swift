@@ -252,6 +252,7 @@ struct TableSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .modifier(TableHands(talk: talk))
+        .onDisappear { if talk.step == .details { Tables.shared.left(talk.place, talk.want) } }
         .presentationDetents([.large]).presentationBackground(Theme.ground)
     }
 }

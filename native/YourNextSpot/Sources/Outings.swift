@@ -1269,7 +1269,7 @@ struct BillSplitEditor: View {
             if mode != .even {
                 HStack(spacing: 8) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    Text(problem ?? (mode == .amount ? String(localized: "Comes to \(Money.exact(currency, total ?? 0, country: country)). The total follows your shares.") : String(localized: "Adds up to 100%")))
+                    Text(problem ?? (mode == .amount ? String(localized: "Comes to \(Money.exact(currency, total ?? 0, country: country)).") : String(localized: "Adds up to 100%")))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(.subheadline, weight: .medium))

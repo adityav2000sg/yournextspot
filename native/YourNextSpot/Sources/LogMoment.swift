@@ -39,6 +39,8 @@ struct MomentView: View {
     @State private var failed = false
     /// The full card, from a visit that only has its verdict so far.
     @State private var editing: Visit?
+    /// Opened to split the bill.
+    @State private var splitting = false
     @State private var seen: (ids: Set<String>, names: Set<String>) = ([], [])
     /// Undone or finished: nothing more is sent.
     @State private var closed = false
@@ -143,7 +145,7 @@ struct MomentView: View {
         .onDisappear { if !sharing { store.releaseUndo() } }
         // Put away without Done: whoever's on it is told now, not whenever Chili is opened next.
         .onChange(of: phase) { _, p in if p == .background { tell() } }
-        .sheet(item: $editing, onDismiss: edited) { v in LogVisitView(place: v.place, editing: v).environmentObject(store).chosenAppearance() }
+        .sheet(item: $editing, onDismiss: edited) { v in LogVisitView(place: v.place, editing: v, splitting: splitting).environmentObject(store).chosenAppearance() }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         // Whoever shows this screen does it from outside a NavigationStack: iOS refreshes what's in there as the picker opens.
         .sheet(isPresented: $picking) { OnePhoto { picked in
@@ -246,7 +248,7 @@ struct MomentView: View {
                     .opacity(rows > i || quick != nil && stage == .done ? 1 : 0)
                 }
                 if let quick {
-                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { editing = live }
+                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { splitting = $0; editing = live }
                         .opacity(stage >= .words ? 1 : 0)
                 }
             }

@@ -31,7 +31,8 @@ struct MomentExtras: View {
     /// Everyone who has been on it since it was logged: taken off again, they have to be said by name.
     @Binding var seen: (ids: Set<String>, names: Set<String>)
     /// The full card, for what doesn't fit here: splitting a bill, the vibe, a note, the ranking.
-    var openFull: () -> Void
+    /// True: to split the bill.
+    var openFull: (Bool) -> Void
     @EnvironmentObject var store: Store
     @Environment(\.dynamicTypeSize) private var type
     @State private var choosing = false
@@ -50,12 +51,12 @@ struct MomentExtras: View {
                 line(String(localized: "You had"), Outing.list(v.orderItems.map(\.label)).ifEmpty(v.answer("order") ?? "")) { had = true }
                     .accessibilityIdentifier("moment.had")
                 Hairline()
-                line(String(localized: "You paid"), v.answer("cost") ?? "") { if split(v) { openFull() } else { had = true } }
+                line(String(localized: "You paid"), v.answer("cost") ?? "") { if split(v) { openFull(true) } else { had = true } }
                     .accessibilityIdentifier("moment.paid")
                 Hairline()
                 PhotoStrip(visitID: visitID, change: change)
                 Hairline()
-                Button(action: openFull) {
+                Button { openFull(false) } label: {
                     HStack(spacing: 12) {
                         Text("Notes, vibe and ranking").fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
@@ -72,7 +73,7 @@ struct MomentExtras: View {
                                  friendIds: Binding(get: { visit?.withIds ?? [] }, set: { set(visit?.with ?? [], $0) }))
                     .environmentObject(store).chosenAppearance()
             }
-            .sheet(isPresented: $had) { HadSheet(visitID: visitID, split: { had = false; Task { try? await Task.sleep(for: .milliseconds(450)); openFull() } }).environmentObject(store).chosenAppearance() }
+            .sheet(isPresented: $had) { HadSheet(visitID: visitID, split: { had = false; Task { try? await Task.sleep(for: .milliseconds(450)); openFull(true) } }).environmentObject(store).chosenAppearance() }
         }
     }
 

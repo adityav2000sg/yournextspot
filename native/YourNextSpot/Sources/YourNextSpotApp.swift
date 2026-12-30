@@ -124,6 +124,8 @@ enum Route: Hashable {
     case hotTakes
     /// Places found in your calendar and photos (Chili Pro past the last year).
     case yourPast
+    /// Who owes whom, over shared bills.
+    case tab
 }
 
 struct RootView: View {
@@ -896,11 +898,12 @@ extension View {
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
                 #if APPCLIP
-                case .yearHabits, .hotTakes, .yourPast: EmptyView()
+                case .yearHabits, .hotTakes, .yourPast, .tab: EmptyView()
                 #else
                 case .yearHabits: YearHabitsView()
                 case .hotTakes: HotTakesShelf()
                 case .yourPast: YourPastView()
+                case .tab: TabPage()
                 #endif
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)

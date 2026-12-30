@@ -431,6 +431,7 @@ struct TripDaysView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
+                if !off { TripTabRow(trip: now).padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
                 let first = trip.days.first { !isOpen($0) }
                 ForEach(trip.days) { d in

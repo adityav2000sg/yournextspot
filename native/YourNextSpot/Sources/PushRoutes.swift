@@ -39,6 +39,12 @@ enum PushRoutes {
                 Task { await Crews.shared.load() }
             }
             return true
+        #if !APPCLIP
+        case "tab":
+            router.tab = "friends"
+            router.openTab = true
+            return true
+        #endif
         case "hottakes":
             // Your year is ready (or on its last day): Hot Takes itself.
             router.tab = "passport"

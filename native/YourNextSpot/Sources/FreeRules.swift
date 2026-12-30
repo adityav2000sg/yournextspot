@@ -67,6 +67,12 @@ enum FreeRules {
     /// How far back the calendar is read, of what was asked for.
     static func monthsBack(_ asked: Int) -> Int { open ? asked : min(asked, pastMonths) }
 
+    // MARK: The tab
+
+    /// New for everyone, so having been here before changes nothing: one friend's is free for good, the rest are Pro.
+    static func tabIsFree(_ key: String, free: String?) -> Bool { tripTabIsFree || free == nil || free == key }
+    static var tripTabIsFree: Bool { Pro.shared.active || !Pro.shared.canBuy || off }
+
     // MARK: Hot Takes
 
     /// December's year is everyone's. Any other time, and any city, is Pro.

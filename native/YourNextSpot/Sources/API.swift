@@ -661,6 +661,7 @@ enum LocalData {
         #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP
+        TabStore.shared.reset()
         WidgetBridge.shared.wipe()
         Critics.shared.reset()
         FirstPicks.shared.reset()

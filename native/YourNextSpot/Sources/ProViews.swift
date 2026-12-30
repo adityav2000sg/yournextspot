@@ -346,7 +346,8 @@ struct ChiliProView: View {
         .frame(maxWidth: .infinity)
     }
     /// Apple's standard licence.
-    static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    /// Chili's own; they lead to Apple's licence, which applies too.
+    static let termsURL = AppConfig.apiBase.appendingPathComponent("terms")
 
     /// The button says what the chosen plan does.
     private func word(_ p: Pro.Plan) -> String {

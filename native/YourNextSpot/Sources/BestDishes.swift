@@ -244,7 +244,7 @@ struct BestDishPlacesView: View {
                 Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: ", "))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")

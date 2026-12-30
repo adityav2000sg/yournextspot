@@ -1,0 +1,596 @@
+import SwiftUI
+
+// MARK: - The tab: who owes whom, added up over shared bills
+//
+// A bill counts once somebody has said who paid it. Whoever paid ticks a share off when it arrives; whoever owes can say
+// they've paid, and it's still owed until the other one agrees. Chili only keeps the sums: people pay each other however they
+// like, outside it. Ticking off one bill is free, and so is the first friend's tab opened, for good; a tab with everyone and a
+// whole trip settled at once are Pro. Server: server/src/routes/tab.ts.
+
+/// "u:<user id>" for somebody on Chili, "n:<name in small letters>" for a name typed in: the server's own spelling.
+enum TabKey {
+    static func of(userId: String?, name: String?) -> String {
+        if let userId { return "u:" + userId }
+        return "n:" + (name ?? "").lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    @MainActor static var me: String { "u:" + (AppConfig.demo ? "me" : Session.shared.user?.id ?? "") }
+}
+
+struct TabPerson: Decodable, Identifiable, Hashable {
+    struct Total: Decodable, Hashable { let currency: String; let country: String?; let amount: Double
+        var words: String { Money.exact(currency, abs(amount), country: country ?? "") }
+    }
+    struct Bill: Decodable, Hashable, Identifiable {
+        let outingId: String; let clientKey: String?; let place: String; let country: String?; let visitDate: Date; let currency: String
+        /// + they owe you. `left` is what's still to pay of it.
+        let amount: Double; let left: Double
+        let youPaid: Bool; let claimed: Bool; let settled: Bool
+        var id: String { outingId }
+        var words: String { (amount < 0 ? "−" : "") + Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
+    }
+    let key: String; let userId: String?; let name: String?; let avatarVersion: Int64?
+    let totals: [Total]; let claimed: Bool; let settledAt: Date?; let bills: [Bill]
+    var id: String { key }
+    var full: String { name.map(loc) ?? String(localized: "Someone") }
+    var first: String { userId == nil ? full : FirstName.of(full) }
+    var friend: Friend { Friend(id: userId ?? "contact-" + full, name: full, avatarVersion: avatarVersion) }
+    /// Every sum goes one way, or there's nothing left.
+    var owesYou: Bool { !totals.isEmpty && totals.allSatisfy { $0.amount > 0 } }
+    var youOwe: Bool { !totals.isEmpty && totals.allSatisfy { $0.amount < 0 } }
+    var square: Bool { totals.isEmpty }
+}
+
+#if !APPCLIP
+@MainActor
+final class TabStore: ObservableObject {
+    static let shared = TabStore()
+    @Published private(set) var people: [TabPerson] = []
+    /// Whose tab is free for good: the first one opened.
+    @Published private(set) var free: String?
+    @Published private(set) var loaded = false
+    @Published var problem: String?
+    private var whose = ""
+
+    var unsettled: [TabPerson] { people.filter { !$0.square } }
+    var shows: Bool { !people.isEmpty }
+    func person(_ key: String) -> TabPerson? { people.first { $0.key == key } }
+
+    /// "S$149.10", with the side it's on: everyone together, in the money there's most of.
+    var sums: [TabPerson.Total] {
+        var by: [String: TabPerson.Total] = [:]
+        for t in people.flatMap(\.totals) {
+            let k = t.currency + (Currency.digits(t.currency, country: t.country ?? "") == 0 ? "0" : "2")
+            by[k] = .init(currency: t.currency, country: t.country, amount: (((by[k]?.amount ?? 0) + t.amount) * 100).rounded() / 100)
+        }
+        return by.values.filter { $0.amount != 0 }.sorted { abs($0.amount) > abs($1.amount) }
+    }
+
+    func reset() { people = []; free = nil; loaded = false }
+
+    func load() async {
+        let me = Session.shared.user?.id ?? ""
+        if whose != me { reset(); whose = me }
+        if AppConfig.demo { if !loaded { people = Self.demo; loaded = true }; return }
+        guard API.token != nil else { return }
+        struct R: Decodable { let people: Lossy<TabPerson>; let free: String? }
+        guard let r: R = try? await API.call("GET", "/tab"), Session.shared.user?.id == me else { return }
+        FirstName.meet(r.people.items.compactMap { $0.userId == nil ? nil : $0.friend })
+        people = r.people.items; free = r.free; loaded = true
+    }
+
+    /// This one opens without Pro: theirs is the free one, or there isn't one yet.
+    func opens(_ key: String) -> Bool { FreeRules.tabIsFree(key, free: free) }
+    func opened(_ key: String) {
+        guard free == nil, !Pro.shared.active, Pro.shared.canBuy || AppConfig.demo else { return }
+        free = key
+        if AppConfig.demo { return }
+        struct B: Encodable { let with: String }
+        struct R: Decodable { let free: String? }
+        Task { if let r: R = try? await API.call("POST", "/tab/free", body: B(with: key)) { free = r.free } }
+    }
+    var freeName: String? { free.flatMap { person($0)?.first } }
+
+    // MARK: Changes
+
+    private func change(_ go: () async throws -> Void) async -> Bool {
+        do { try await go(); await load(); return true }
+        catch { problem = (error as? APIError)?.errorDescription ?? String(localized: "That didn't go through. Try again."); return false }
+    }
+
+    func payer(_ who: String, on outing: String) async {
+        struct B: Encodable { let who: String }
+        OutingStore.shared.patch(outing) { $0.paidBy = who; $0.paid = []; $0.claimed = [] }
+        guard !AppConfig.demo else { return }
+        _ = await change { let _: Empty = try await API.call("PUT", "/outings/\(outing)/payer", body: B(who: who)) }
+        _ = await OutingStore.shared.get(outing)
+    }
+    func paid(_ who: String, _ on: Bool, on outing: String, sure: Bool) async {
+        struct B: Encodable { let who: String; let paid: Bool }
+        OutingStore.shared.patch(outing) { o in
+            o.paid = (o.paid ?? []).filter { $0 != who }; o.claimed = (o.claimed ?? []).filter { $0 != who }
+            if on { if sure { o.paid?.append(who) } else { o.claimed?.append(who) } }
+        }
+        guard !AppConfig.demo else { return }
+        _ = await change { let _: Empty = try await API.call("PUT", "/outings/\(outing)/paid", body: B(who: who, paid: on)) }
+        _ = await OutingStore.shared.get(outing)
+    }
+    struct Empty: Decodable {}
+    private struct Settled: Decodable { let batch: String? }
+    /// Everything between the two of you. Gives back what Undo needs.
+    func settle(_ key: String) async -> String? {
+        struct B: Encodable { let with: String }
+        if AppConfig.demo {
+            guard let i = people.firstIndex(where: { $0.key == key }) else { return nil }
+            demoBefore = people[i]
+            let p = people[i]
+            people[i] = TabPerson(key: p.key, userId: p.userId, name: p.name, avatarVersion: nil, totals: p.youOwe ? p.totals : [], claimed: p.youOwe, settledAt: p.youOwe ? nil : .now,
+                                  bills: p.bills.map { .init(outingId: $0.outingId, clientKey: $0.clientKey, place: $0.place, country: $0.country, visitDate: $0.visitDate, currency: $0.currency,
+                                                             amount: $0.amount, left: p.youOwe ? $0.left : 0, youPaid: $0.youPaid, claimed: p.youOwe, settled: !p.youOwe) })
+            return "demo"
+        }
+        var batch: String?
+        _ = await change { let r: Settled = try await API.call("POST", "/tab/settle", body: B(with: key)); batch = r.batch }
+        return batch
+    }
+    private var demoBefore: TabPerson?
+    func undo(_ batch: String) async {
+        struct B: Encodable { let batch: String }
+        if AppConfig.demo { if let b = demoBefore, let i = people.firstIndex(where: { $0.key == b.key }) { people[i] = b }; return }
+        _ = await change { let _: Empty = try await API.call("POST", "/tab/undo", body: B(batch: batch)) }
+    }
+    func link(_ key: String) async -> URL? {
+        struct B: Encodable { let with: String }
+        struct R: Decodable { let url: String }
+        if AppConfig.demo { return AppConfig.apiBase.appendingPathComponent("t/demo") }
+        let r: R? = try? await API.call("POST", "/tab/link", body: B(with: key))
+        return r.flatMap { URL(string: $0.url) }
+    }
+
+    /// Made-up friends and dinners, for the demo and its tests.
+    private static var demo: [TabPerson] {
+        guard !Launch.early else { return [] }
+        let c = DemoSpots.money, land = DemoSpots.place("cicheti").country
+        func bill(_ id: String, _ days: Int, _ amount: Double, _ mine: Bool) -> TabPerson.Bill {
+            .init(outingId: "demo-tab-\(id)-\(days)", clientKey: nil, place: DemoSpots.place(id).name, country: land, visitDate: .now.addingTimeInterval(-86_400 * Double(days)), currency: c, amount: amount, left: amount, youPaid: mine, claimed: false, settled: false)
+        }
+        func who(_ id: String, _ name: String, _ bills: [TabPerson.Bill]) -> TabPerson {
+            let sum = (bills.map(\.left).reduce(0, +) * 100).rounded() / 100
+            return .init(key: "u:" + id, userId: id, name: name, avatarVersion: nil, totals: sum == 0 ? [] : [.init(currency: c, country: land, amount: sum)], claimed: false, settledAt: nil, bills: bills)
+        }
+        return [who("f-arjun", "Arjun", [bill("cicheti", 2, 55.8, true), bill("burnt-ends", 11, 62, true), bill("cicheti", 18, -24.5, false)]),
+                who("f-priya", "Priya", [bill("cicheti", 2, 55.8, true), bill("burnt-ends", 20, 28.4, true)]),
+                who("f-mei", "Mei", [bill("burnt-ends", 5, -28.4, false)])]
+    }
+}
+
+// MARK: - Everyone
+
+/// On Friends, while there's anything on it.
+struct TabRow: View {
+    @ObservedObject private var tab = TabStore.shared
+    var body: some View {
+        if tab.shows {
+            ZoomLink(value: Route.tab) { PlainRowLabel(title: String(localized: "The tab"), subtitle: line) }
+                .buttonStyle(.row).accessibilityIdentifier("tab.row")
+        }
+    }
+    private var line: String {
+        guard let s = tab.sums.first else { return tab.unsettled.isEmpty ? String(localized: "Everyone's square") : String(localized: "What's left from shared bills") }
+        return s.amount > 0 ? String(localized: "\(s.words) is coming back to you") : String(localized: "You owe \(s.words)")
+    }
+}
+
+struct TabPage: View {
+    @ObservedObject private var tab = TabStore.shared
+    @ObservedObject private var pro = Pro.shared
+    @State private var asked: TabPerson?
+    @State private var ask: ProAsk?
+    @State private var going: TabPerson?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                if tab.people.isEmpty {
+                    Text(tab.loaded ? "Nothing on the tab. Say who paid on a shared bill and what's left adds up here." : "Adding it up…")
+                        .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    head
+                    group(nil, tab.unsettled.filter { !$0.youOwe })
+                    group(String(localized: "You owe"), tab.unsettled.filter(\.youOwe))
+                    group(String(localized: "All square"), tab.people.filter(\.square))
+                    Text("Pay each other however you usually do. Chili only keeps the sums.")
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationTitle("The tab").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .task { await tab.load() }
+        .pullToRefresh { await tab.load() }
+        .navigationDestination(item: $going) { p in TabPersonView(key: p.key) }
+        .proAsk($ask, then: { going = asked })
+        .modifier(TabProblem())
+    }
+
+    @ViewBuilder private var head: some View {
+        let sums = tab.sums
+        VStack(alignment: .leading, spacing: 4) {
+            if sums.isEmpty {
+                Text(tab.unsettled.isEmpty ? "Everyone's square." : "It evens out.").typo(.title).foregroundStyle(Ember.ink)
+            }
+            ForEach(Array(sums.enumerated()), id: \.offset) { _, s in
+                Text(s.words).typo(.hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
+                Text(s.amount > 0 ? "is coming back to you." : "is yours to pay.").typo(.section).foregroundStyle(Ember.ink)
+            }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("tab.sum")
+    }
+
+    @ViewBuilder private func group(_ title: String?, _ people: [TabPerson]) -> some View {
+        if !people.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                if let title { EmberTitle(title: title) }
+                VStack(spacing: 0) {
+                    ForEach(people) { p in
+                        let opens = tab.opens(p.key)
+                        Button { if opens { going = p } else { asked = p; ask = .tab(tab.freeName) } } label: { TabPersonRow(p: p, pro: !opens) }.buttonStyle(.row)
+                        if p.id != people.last?.id { Hairline().padding(.leading, 12) }
+                    }
+                }
+                .clipShape(Corner.shape(Corner.card)).plate(Corner.shape(Corner.card))
+            }
+        }
+    }
+}
+
+private struct TabPersonRow: View {
+    let p: TabPerson
+    let pro: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(friend: p.friend, size: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(p.full).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text(sub).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 4) {
+                ForEach(Array(p.totals.enumerated()), id: \.offset) { _, t in
+                    Text((t.amount < 0 && !p.youOwe ? "−" : "") + t.words).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            if pro { ProPill() }
+            EmberChevron()
+        }
+        .padding(.horizontal, 12).padding(.vertical, 12).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+    private var sub: String {
+        if p.claimed { return p.youOwe ? String(localized: "You've said you've paid") : String(localized: "Says they've paid") }
+        if let d = p.settledAt { return String(localized: "Since \(d.formatted(.dateTime.day().month(.wide)))") }
+        var seen = Set<String>()
+        return p.bills.filter { !$0.settled }.map(\.place).filter { seen.insert($0).inserted }.prefix(3).joined(separator: ", ")
+    }
+}
+
+// MARK: - One friend
+
+struct TabPersonView: View {
+    let key: String
+    @ObservedObject private var tab = TabStore.shared
+    @State private var link: URL?
+    @State private var busy = false
+    @State private var undo: String?
+
+    var body: some View {
+        ScrollView {
+            if let p = tab.person(key) {
+                VStack(alignment: .leading, spacing: 24) {
+                    head(p)
+                    let left = p.bills.filter { !$0.settled }, done = p.bills.filter(\.settled)
+                    if !left.isEmpty { rows(left) }
+                    if !p.square { actions(p) }
+                    if !done.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) { EmberTitle(title: String(localized: "Settled")); rows(done) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
+                .readableColumn()
+                .animation(Weight.settle, value: p)
+            }
+        }
+        .background(Theme.ground)
+        .navigationTitle(tab.person(key)?.first ?? "").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom) {
+            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { await tab.undo(b) } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+        }
+        .animation(Weight.fade, value: undo)
+        .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
+        .task {
+            if !tab.loaded { await tab.load() }
+            tab.opened(key)
+            if let p = tab.person(key), p.totals.contains(where: { $0.amount > 0 }) { link = await tab.link(key) }
+        }
+        .modifier(TabProblem())
+    }
+
+    private func head(_ p: TabPerson) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if p.square {
+                Text("You and \(p.first) are all square.").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(p.totals.enumerated()), id: \.offset) { _, t in
+                Text(t.amount > 0 ? "\(p.first) owes you" : "You owe \(p.first)").typo(.section).foregroundStyle(Ember.ink)
+                Text(t.words).typo(.hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
+            }
+            if p.claimed {
+                Text(p.youOwe ? "You've said you've paid. It's settled once \(p.first) agrees." : "\(p.first) says it's paid.")
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("tab.person")
+    }
+
+    private func rows(_ bills: [TabPerson.Bill]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(bills) { b in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(b.place).font(.system(.body)).foregroundStyle(Ember.ink)
+                        let day = b.visitDate.formatted(.dateTime.day().month(.wide))
+                        Text(b.youPaid ? "\(day), you paid" : "\(day), \(tab.person(key)?.first ?? "") paid").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Text(b.words).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(b.settled ? Ember.ink2 : Ember.ink).lineLimit(1)
+                }
+                .padding(16).accessibilityElement(children: .combine)
+                if b.id != bills.last?.id { Hairline().padding(.leading, 16) }
+            }
+        }
+        .plate(Corner.shape(Corner.card))
+    }
+
+    @ViewBuilder private func actions(_ p: TabPerson) -> some View {
+        VStack(spacing: 12) {
+            if p.youOwe {
+                // Someone without Chili can't agree to it, so there your word settles it.
+                if !p.claimed { EmberButton(title: String(localized: "I've paid \(p.first)"), height: 56) { settle(p) }.accessibilityIdentifier("tab.settle") }
+            } else if p.claimed {
+                EmberButton(title: String(localized: "It arrived"), height: 56) { settle(p) }.accessibilityIdentifier("tab.settle")
+            } else {
+                if let link {
+                    ShareLink(item: link, message: Text("What's left from our last few bills")) { Text("Send \(p.first) the tab") }
+                        .buttonStyle(EmberButtonStyle(height: 56)).accessibilityIdentifier("tab.send")
+                }
+                Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "We're square")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("tab.settle")
+            }
+        }
+        .disabled(busy)
+    }
+
+    private func settle(_ p: TabPerson) {
+        busy = true
+        Task {
+            let b = await tab.settle(p.key)
+            busy = false
+            if b != nil { Haptics.verdictSaved(); undo = b }
+        }
+    }
+}
+
+private struct TabProblem: ViewModifier {
+    @ObservedObject private var tab = TabStore.shared
+    func body(content: Content) -> some View {
+        content.alert("The tab", isPresented: Binding(get: { tab.problem != nil }, set: { if !$0 { tab.problem = nil } })) { Button("OK", role: .cancel) {} } message: { Text(tab.problem ?? "") }
+    }
+}
+
+// MARK: - On the bill itself
+
+/// Under the shares: who paid, and the way to the tab with whoever it's between.
+struct BillTabRows: View {
+    let outing: Outing
+    @ObservedObject private var tab = TabStore.shared
+    @State private var showing: Shown?
+    @State private var ask: ProAsk?
+    @State private var asked: Shown?
+    private struct Shown: Identifiable { let id: String }
+
+    /// Everyone with a share, as the tab knows them.
+    private var seats: [(key: String, name: String)] {
+        (outing.shares ?? []).map { s in
+            let k = TabKey.of(userId: s.userId, name: s.name)
+            return (k, k == TabKey.me ? String(localized: "You") : outing.seat(s))
+        }
+    }
+    /// The one it's between: whoever paid, or the only one who still owes you.
+    private var other: String? {
+        guard let by = outing.paidBy else { return nil }
+        if by != TabKey.me { return seats.contains { $0.key == TabKey.me } ? by : nil }
+        let left = seats.map(\.key).filter { $0 != by && !(outing.paid ?? []).contains($0) }
+        return left.count == 1 ? left[0] : nil
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Menu {
+                ForEach(Array(seats.enumerated()), id: \.offset) { _, s in
+                    Button { Task { await tab.payer(s.key, on: outing.id) } } label: { if s.key == outing.paidBy { Label(s.name, systemImage: "checkmark") } else { Text(s.name) } }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Text("Who paid?").font(.system(.body)).foregroundStyle(Ember.ink)
+                    Spacer(minLength: 8)
+                    Text(payer ?? String(localized: "Choose")).font(.system(.body, weight: .semibold)).foregroundStyle(payer == nil ? Ember.link : Ember.ink)
+                    Image(systemName: "chevron.up.chevron.down").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("bill.payer")
+            if let other, let p = tab.person(other) {
+                Hairline().padding(.leading, 16)
+                Button {
+                    let s = Shown(id: other)
+                    if tab.opens(other) { showing = s } else { asked = s; ask = .tab(tab.freeName) }
+                } label: {
+                    HStack(spacing: 12) {
+                        Text("Your tab with \(p.first)").font(.system(.body)).foregroundStyle(Ember.ink)
+                        Spacer(minLength: 8)
+                        Text(p.totals.first?.words ?? String(localized: "All square")).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
+                        EmberChevron()
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.row).accessibilityIdentifier("bill.tab")
+            }
+        }
+        .clipShape(Corner.shape(Corner.tile)).emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .task(id: outing.id) { await tab.load() }
+        .proAsk($ask, then: { showing = asked })
+        .sheet(item: $showing) { s in
+            NavigationStack { TabPersonView(key: s.id).toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { showing = nil } } } }
+                .presentationBackground(Theme.ground)
+        }
+    }
+    private var payer: String? {
+        guard let by = outing.paidBy else { return nil }
+        return seats.first { $0.key == by }?.name ?? outing.people.first { "u:" + $0.id == by }?.first
+    }
+}
+
+/// Beside a share: open, said to be paid, or paid.
+struct PaidTick: View {
+    let outing: Outing
+    let key: String
+    let name: String
+    var body: some View {
+        let paid = outing.paid?.contains(key) == true, said = outing.claimed?.contains(key) == true
+        // Whoever paid the bill says it arrived; whoever owes says it's sent. A payer without Chili can't, so anyone can.
+        let sure = outing.paidBy == TabKey.me || outing.paidBy?.hasPrefix("n:") == true
+        let can = sure || (key == TabKey.me && !paid)
+        Button { Haptics.verdictSaved(); Task { await TabStore.shared.paid(key, sure ? !paid : !said, on: outing.id, sure: sure) } } label: {
+            Image(systemName: paid ? "checkmark.circle.fill" : said ? "circle.dotted" : "circle").scaledFont(22, cap: 1.35)
+                .foregroundStyle(paid ? Ember.yes : Ember.ink3).contentTransition(.symbolEffect(.replace))
+                .frame(width: 32, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!can)
+        .accessibilityLabel(key == TabKey.me ? Text("You've paid") : Text("\(name) has paid"))
+        .accessibilityValue(paid ? Text("Yes") : said ? Text("Said so") : Text("Not yet"))
+        .accessibilityAddTraits(paid ? .isSelected : [])
+        .accessibilityIdentifier("paid.\(key)")
+    }
+}
+
+// MARK: - A whole trip
+
+/// On a trip with shared bills in it.
+struct TripTabRow: View {
+    let trip: BuiltTrip
+    @ObservedObject private var store = Store.shared
+    @State private var ask: ProAsk?
+    @State private var showing = false
+    private var ids: [String] {
+        #if DEBUG
+        if AppConfig.demo, Launch.has("-tripTab") { return ["demo-outing"] }   // UI tests: a trip with a shared bill in it
+        #endif
+        var seen = Set<String>()
+        return store.visits.filter { v in let d = TripDay(v.visitDate, .current); return v.place.country == trip.country && d >= trip.first && d <= trip.last }.compactMap(\.outingId).filter { seen.insert($0).inserted }
+    }
+    var body: some View {
+        if !ids.isEmpty {
+            Button { if FreeRules.tripTabIsFree { showing = true } else { ask = .tab(TabStore.shared.freeName) } } label: {
+                PlainRowLabel(title: String(localized: "Settle the trip"), subtitle: String(localized: "Every shared bill, in as few payments as possible"), pro: !FreeRules.tripTabIsFree)
+            }
+            .buttonStyle(.row).accessibilityIdentifier("trip.settle")
+            .proAsk($ask, then: { showing = true })
+            .sheet(isPresented: $showing) { NavigationStack { TripTabView(title: trip.title, ids: ids) }.presentationBackground(Theme.ground) }
+        }
+    }
+}
+
+struct TripTabView: View {
+    let title: String, ids: [String]
+    private struct Who: Decodable { let key: String; let userId: String?; let name: String?; let avatarVersion: Int64?
+        @MainActor var me: Bool { key == TabKey.me }
+        @MainActor var shown: String { me ? String(localized: "You") : userId == nil ? (name.map(loc) ?? String(localized: "Someone")) : FirstName.of(name ?? "") }
+        var friend: Friend { Friend(id: userId ?? "contact-" + (name ?? ""), name: name ?? "", avatarVersion: avatarVersion) }
+    }
+    private struct Pay: Decodable { let from: Who; let to: Who; let currency: String; let country: String?; let amount: Double
+        var words: String { Money.exact(currency, amount, country: country ?? "") }
+        /// Each way round is a sentence of its own, so other languages can say it right.
+        @MainActor var line: String { from.me ? String(localized: "You pay \(to.shown)") : to.me ? String(localized: "\(from.shown) pays you") : String(localized: "\(from.shown) pays \(to.shown)") }
+        /// For everyone: "you" is nobody in particular there.
+        @MainActor func sent(_ my: String) -> String { String(localized: "\(from.me ? my : from.shown) pays \(to.me ? my : to.shown)") + ": " + words }
+    }
+    private struct R: Decodable { let bills: Int; let batch: String?; let payments: [Pay] }
+    @State private var got: R?
+    @State private var failed = false
+    @State private var undo: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let r = got {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(r.payments.isEmpty ? "Everyone's square." : r.payments.count == 1 ? "One payment and it's settled." : "\(r.payments.count) payments and it's settled.")
+                            .typo(.title).foregroundStyle(Ember.ink).accessibilityIdentifier("trip.payments")
+                        if r.bills < ids.count { Text("Bills that don't say who paid aren't in it.").font(.system(.body)).foregroundStyle(Ember.ink2) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    if !r.payments.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(Array(r.payments.enumerated()), id: \.offset) { i, p in
+                                HStack(spacing: 12) {
+                                    Avatar(friend: p.from.friend, size: 40)
+                                    Text(p.line).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 8)
+                                    Text(p.words).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
+                                }
+                                .padding(12).accessibilityElement(children: .combine)
+                                if i < r.payments.count - 1 { Hairline().padding(.leading, 12) }
+                            }
+                        }
+                        .plate(Corner.shape(Corner.card))
+                        let my = FirstName.of(Session.shared.user?.displayName ?? "")
+                        ShareLink(item: ([title] + r.payments.map { $0.sent(my) }).joined(separator: "\n")) { Text("Send it to everyone") }.buttonStyle(EmberButtonStyle(height: 56))
+                        Button("Everyone has paid") { Task { await load(settle: true) } }.buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("trip.settled")
+                    }
+                } else if failed {
+                    LoadFailedRow(title: String(localized: "Couldn't add it up.")) { await load() }
+                } else { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48).readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
+        .safeAreaInset(edge: .bottom) {
+            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { await TabStore.shared.undo(b); await load() } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+        }
+        .task { await load() }
+    }
+
+    private func load(settle: Bool = false) async {
+        struct B: Encodable { let outingIds: [String]; let settle: Bool }
+        if AppConfig.demo {
+            let me = Who(key: TabKey.me, userId: "me", name: "You", avatarVersion: nil), arjun = Who(key: "u:f-arjun", userId: "f-arjun", name: "Arjun", avatarVersion: nil), mei = Who(key: "u:f-mei", userId: "f-mei", name: "Mei", avatarVersion: nil)
+            got = R(bills: ids.count, batch: nil, payments: settle ? [] : [Pay(from: mei, to: me, currency: "¥", country: "JP", amount: 21_400), Pay(from: arjun, to: mei, currency: "¥", country: "JP", amount: 6_250)])
+            return
+        }
+        failed = false
+        guard let r: R = try? await API.call("POST", "/tab/trip", body: B(outingIds: Array(ids.prefix(120)), settle: settle)) else { failed = got == nil; return }
+        got = r
+        if settle { Haptics.verdictSaved(); undo = r.batch; await TabStore.shared.load() }
+    }
+}
+#endif

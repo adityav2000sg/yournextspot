@@ -156,7 +156,8 @@ struct RatingSlider: View {
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
             .sensoryFeedback(trigger: rating) { _, r in r.flatMap(Self.thump) }
         }
-        .frame(height: typeSize.isAccessibilitySize ? 400 : 250)
+        // Lower on a short phone, or its two ends fade out behind the button under the page. Bigger text needs the room.
+        .frame(height: typeSize.isAccessibilitySize ? 400 : UIScreen.main.bounds.height < 700 && typeSize <= .large ? 220 : 250)
         // VoiceOver can't drag the card: it's one adjustable control instead (swipe up or down for the next verdict).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Verdict")

@@ -685,6 +685,8 @@ final class Store: ObservableObject {
     }
     @Published private(set) var syncing = false
     /// A short message at the top of the screen. A new one replaces the last and gets its own few seconds.
+    /// Friends with something in their chat you haven't read: counted on the Friends tab.
+    @Published var chatsWaiting = 0
     @Published var banner: String? { didSet { bannerIsError = false } }
     /// The banner is something that went wrong: shown with a warning mark, not a tick.
     @Published private(set) var bannerIsError = false
@@ -828,6 +830,17 @@ final class Store: ObservableObject {
         undoRevert = h.revert
         withAnimation(Weight.settle) { undoOffer = h.offer }
     }
+
+    /// Undo on the after-log screen itself: the log goes, and nothing is offered afterwards.
+    func undoHeld() {
+        guard let h = heldUndo else { return }
+        heldUndo = nil
+        undoRevert = h.revert
+        undo()
+    }
+
+    /// The log it was for is gone already, so there's nothing to offer when the screen closes.
+    func dropHeldUndo() { heldUndo = nil }
 
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
@@ -1479,8 +1492,10 @@ final class Store: ObservableObject {
         enqueue(.putList(list.id))
     }
 
+    /// A friend's trip, kept as a list.
     func addList(_ name: String, emoji: String, with p: Place) {
         let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: emoji, places: [p])
+        SavedLists.add(l.id)
         lists.insert(l, at: 0)
         enqueue(.putList(l.id))
     }
@@ -1500,6 +1515,7 @@ final class Store: ObservableObject {
         var seen = Set<String>()
         let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: "",
                          places: ps.filter { seen.insert($0.id).inserted })
+        SavedLists.add(l.id)
         lists.insert(l, at: 0)
         enqueue(.putList(l.id))
         return l.id
@@ -1663,6 +1679,7 @@ final class Store: ObservableObject {
         friendVisits.removeAll { $0.friend.id == f.id }
         enqueue(.unfriend(f.id))
         Leaderboards.shared.drop(f.id)
+        Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
     }
 
@@ -1694,6 +1711,7 @@ final class Store: ObservableObject {
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
         Leaderboards.shared.drop(f.id)
+        Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
         Task { await Social.shared.refresh() }
         banner = String(localized: "Blocked \(f.name). They can't see your visits and you won't see theirs.")
@@ -1709,7 +1727,7 @@ final class Store: ObservableObject {
         await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
             if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
-            self.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
+            self.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
         }
     }
 

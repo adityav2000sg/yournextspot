@@ -30,6 +30,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
               CLLocation(latitude: here.latitude, longitude: here.longitude)
                 .distance(from: CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) < 50_000
         else { return }
+        // One of the answers to "Where were you?" later on.
+        Headed.note(place)
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.
@@ -64,8 +66,16 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         if notification.request.content.userInfo["kind"] as? String == "friends" {
             Task { @MainActor in await Store.shared.pullFriends() }
         }
+        // Something said in a chat: Friends catches up, and nothing drops over the chat you're reading it in.
+        let said = notification.request.content.userInfo["kind"] as? String == "chat" ? notification.request.content.userInfo["friendId"] as? String : nil
+        if let said {
+            Task { @MainActor in await Chats.shared.load(force: true); if Chats.shared.onScreen == said { await Chats.shared.refresh(said) } }
+        }
         // On the main thread, like the answer below.
-        DispatchQueue.main.async { done([.banner, .sound]) }
+        DispatchQueue.main.async {
+            let reading = said != nil && MainActor.assumeIsolated { Chats.shared.onScreen == said }
+            done(reading ? [] : [.banner, .sound])
+        }
     }
 
     // Not the `async` version of this: that one answers iOS off the main thread, and iOS then closes the app
@@ -137,9 +147,9 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         #endif
-        // An older build's evening check-in, still on the lock screen: straight to search, to log today's spot.
+        // An older build's evening check-in, still on the lock screen: Log it, which knows where you were or asks.
         if kind == "checkin" {
-            await MainActor.run { AppRouter.shared.openSearch = true }
+            await MainActor.run { AppRouter.shared.quickLog = QuickLogStart() }
             return
         }
         if kind == "recap" || kind == "friends" {

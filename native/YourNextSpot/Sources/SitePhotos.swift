@@ -41,17 +41,32 @@ enum SitePhotos {
     }
 
     /// The first good photo on the site. Cancelling the task stops it between two requests.
-    static func find(_ start: URL, pages limit: Int = maxPages, within seconds: Double = 40) async -> Answer {
+    /// `spot` decides whose site it is (SpotSite): on a hotel's or a mall's, only pages that name the spot count.
+    static func find(_ start: URL, for spot: SpotSite, pages limit: Int = maxPages, within seconds: Double = 40) async -> Answer {
         guard isTheirs(start) else { return .nothing }
         let end = Date().addingTimeInterval(seconds)
         let robots = await Robots.load(for: start)
         var queue: [(URL, PageKind)] = [(start, .home)], seen: Set<String> = [key(start)], tried: Set<String> = [], read = 0
+        // On somebody else's site, what's on its front page too is a picture of the hotel, not of the restaurant.
+        var shared: Set<String>?
+        // Once a site is the spot's own, so is every page of it: "Gallery" doesn't say the name again.
+        var ours: String?
         while !queue.isEmpty, read < limit, Date() < end, !Task.isCancelled {
             let (url, kind) = queue.removeFirst()
             guard robots.allows(url), let page = await html(url) else { trace("no page \(url)"); continue }
             read += 1
-            trace("read \(page.url), \(pictures(in: page.text, base: page.url).count) pictures")
-            for u in pictures(in: page.text, base: page.url) where !tried.contains(u.absoluteString) {
+            let whose = ours != nil && ours == page.url.host() ? .own : spot.judge(page.url, html: page.text)
+            if whose == .own { ours = page.url.host() }
+            trace("read \(page.url), \(whose), \(pictures(in: page.text, base: page.url).count) pictures")
+            var found = whose == .elsewhere ? [] : pictures(in: page.text, base: page.url)
+            if whose == .about, !found.isEmpty {
+                if shared == nil, let front = URL(string: "/", relativeTo: page.url)?.absoluteURL {
+                    let f = robots.allows(front) ? await html(front) : nil
+                    shared = Set(f.map { pictures(in: $0.text, base: $0.url).map(stem) } ?? [])
+                }
+                found = found.filter { !(shared ?? []).contains(stem($0)) }
+            }
+            for u in found where !tried.contains(u.absoluteString) {
                 guard tried.count < read * picturesPerPage, Date() < end, !Task.isCancelled else { break }
                 tried.insert(u.absoluteString)
                 if u.host() == page.url.host(), !robots.allows(u) { continue }
@@ -60,9 +75,11 @@ enum SitePhotos {
                 if let img = got, await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read)) }
             }
             if read < limit {
-                var more = links(in: page.text, base: page.url, site: page.url).filter { seen.insert(key($0.0)).inserted }
+                // From a hotel's page, only to the pages whose address or link names the spot.
+                var more = links(in: page.text, base: page.url, site: page.url).filter { whose == .own || spot.isNamed(in: $0.2 + " " + $0.0.path()) }
+                    .filter { seen.insert(key($0.0)).inserted }
                 more.sort { rank($0.1) < rank($1.1) }
-                queue = (queue + more).enumerated().sorted { (rank($0.element.1), $0.offset) < (rank($1.element.1), $1.offset) }.map(\.element)
+                queue = (queue + more.map { ($0.0, $0.1) }).enumerated().sorted { (rank($0.element.1), $0.offset) < (rank($1.element.1), $1.offset) }.map(\.element)
             }
         }
         return read == 0 && robots.allows(start) ? .unreachable : .nothing
@@ -168,6 +185,9 @@ enum SitePhotos {
 
     private static func key(_ u: URL) -> String { (u.host() ?? "").replacingOccurrences(of: "www.", with: "") + "/" + u.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased() }
 
+    /// The same picture whatever size it's asked for in.
+    private static func stem(_ u: URL) -> String { (u.host() ?? "") + u.path() }
+
     private static func rank(_ k: PageKind) -> Int { PageKind.allCases.firstIndex(of: k) ?? 9 }
 
     static func kind(_ words: String) -> PageKind {
@@ -180,7 +200,7 @@ enum SitePhotos {
         return .other
     }
 
-    private static func links(in html: String, base: URL, site: URL) -> [(URL, PageKind)] {
+    private static func links(in html: String, base: URL, site: URL) -> [(URL, PageKind, String)] {
         let host = (site.host() ?? "").replacingOccurrences(of: "www.", with: "").lowercased()
         let skip = ["privacy", "terms", "cookie", "login", "account", "cart", "checkout", "basket", "career", "jobs", "press", "gift", "voucher", "policy", "sitemap",
                     "legal", "impressum", "wp-json", "feed", "tel:", "mailto:", "javascript:"]
@@ -190,7 +210,7 @@ enum SitePhotos {
             let l = u.absoluteString.lowercased()
             guard !skip.contains(where: l.contains), !["pdf", "jpg", "jpeg", "png", "webp", "zip", "ics", "xml"].contains(u.pathExtension.lowercased()) else { return nil }
             let said = g[1].replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
-            return (u, kind(u.path() + " " + said))
+            return (u, kind(u.path() + " " + said), said)
         }
     }
 

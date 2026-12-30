@@ -52,33 +52,46 @@ struct AskReply {
     var cautious = false
     /// These fit what was asked. Otherwise they're a guess, and "Neither" is an answer too.
     var isSure = false
+    /// A table on its way. Its own words are on it, and it changes in place.
+    var table: TableTalk?
+    /// "Which one?": places to book, or tables they have.
+    var options: [Option] = []
+    struct Option: Identifiable { enum What { case place(Place), table(BookedTable) }; let id: String; let label: String; let line: String; let what: What }
 }
 
 @MainActor
 final class AskTalk: ObservableObject {
     /// `consent`: a first question is waiting for a yes or a no to Claude reading it.
     enum Stage { case resting, consent, looking([String]), answered(AskReply) }
-    @Published private(set) var stage = Stage.resting
-    @Published private(set) var question = ""
+    @Published var stage = Stage.resting
+    @Published var question = ""
     /// Goes up when an answer lands.
-    @Published private(set) var turn = 0
+    @Published var turn = 0
     private var last: AskFilters?
     /// What the answer on screen was asked with, understood or guessed.
     private var asked: AskFilters?
-    private var run = 0
+    var run = 0
+    /// A booking that asked "which place?" or "which one?": what it already knows.
+    var halfTable: BookingNote?
+    /// The answer that was on screen when this question was asked, for "book it" and "make it 8".
+    private(set) var before: AskReply?
+    /// The table that question was asked with.
+    var lastTable: TableWant? { last?.intent == .book ? last.map { TableWant(day: TableWant.day($0.from), minutes: $0.time.flatMap(TableWant.minutes), party: $0.party) } : nil }
     /// "Make me a food trip", and it asked where: what they say next is the rest of that sentence.
     private var halfTrip: String?
     /// Friends they picked by hand in this question.
     private var chosen: [Friend] = []
 
     /// "New": forget the question before.
-    func clear() { run += 1; last = nil; asked = nil; halfTrip = nil; question = ""; stage = .resting }
+    func clear() { run += 1; last = nil; asked = nil; halfTrip = nil; halfTable = nil; before = nil; question = ""; stage = .resting }
 
     func ask(_ raw: String, _ friends: [Friend] = []) async {
         let q = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
         guard !q.isEmpty else { return }
         run += 1
         let me = run, store = Store.shared, started = Date.now
+        // Kept through the yes to Claude: asking again right after must not lose it.
+        if case .answered(let r) = stage { before = r } else if case .resting = stage { before = nil }
         question = q; chosen = friends
         // Offline there's nothing to send, so nothing to ask about yet.
         if AskConsent.shared.said == nil, Self.canSend { stage = .consent; return }
@@ -88,6 +101,8 @@ final class AskTalk: ObservableObject {
         var f = understood ?? AskFilters()
         if understood == nil {
             f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q)
+            // An allergy wins over everything, a booking over the rest.
+            if f.intent != .safety, let b = BookingAsk.read(q, today: TripDay(.now, .current)) { f = Self.filters(b, AskGuess.places(q)) }
             if f.intent == .places { f = AskGuess.places(q) }
             if f.intent == .friends { f.where = AskGuess.city(q) }
             // The two offered under picks mean the ones on screen.
@@ -101,6 +116,8 @@ final class AskTalk: ObservableObject {
             if f.intent == .places { f.party = 1 }
             else if f.intent == .memory, !f.vibes.contains(where: AskSolo.isSolo) { f.vibes.append(AskSolo.tag) }
         }
+        // "Zuma", after "Where shall I book?", and "make it 8" while a table is on screen.
+        if understood == nil { f = heard(q, f) }
         let rest = halfTrip
         halfTrip = nil
         var said = q
@@ -117,7 +134,7 @@ final class AskTalk: ObservableObject {
         let left = 0.9 * Double(steps.count) - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
-        last = understood; asked = f
+        last = understood ?? (f.intent == .book ? f : nil); asked = f
         stage = .answered(reply)
         turn += 1
     }
@@ -163,8 +180,8 @@ final class AskTalk: ObservableObject {
         turn += 1
     }
 
-    private static var canSend: Bool { API.token != nil && Session.shared.user != nil && Connectivity.shared.online }
-    private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters? }
+    static var canSend: Bool { API.token != nil && Session.shared.user != nil && Connectivity.shared.online }
+    private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters?; var booking = true }
     /// Nil when the server can't say: offline, slow, or out of allowance. The phone then reads the words itself.
     /// Without their yes to Claude it always is nil: this is the only place a question leaves the phone to be understood.
     private static func understand(_ q: String, _ previous: AskFilters?) async -> AskFilters? {
@@ -182,6 +199,7 @@ final class AskTalk: ObservableObject {
         case .opinion, .friends: return s.friends.isEmpty ? [String(localized: "No friends on Chili yet")] : [String(localized: "Asking around your \(s.friends.count) friends")]
         case .places: return [f.where.isEmpty ? String(localized: "What you love, near you") : String(localized: "Looking for votes in \(f.where)")]
         case .trip: return [String(localized: "Reading your dates")]
+        case .book: return f.booking == "show" || f.booking == "cancel" ? [String(localized: "Looking at your tables")] : [String(localized: "Finding how they take bookings")]
         case .safety, .vague, .offtopic: return [String(localized: "Reading that")]
         }
     }
@@ -213,6 +231,7 @@ final class AskTalk: ObservableObject {
                             lines: [String(localized: "I'll plan where to eat and drink each day, with a vote behind every place.")], action: (.plan(q), String(localized: "Plan the trip")))
         case .places: return await places(f, q, s, guessed: guessed)
         case .friends: return await friends(f, s)
+        case .book: return await book(f, q, guessed: guessed, s)
         case .opinion: return opinion(f, s)
         case .memory, .count, .order: return own(f, q, guessed: guessed, s)
         }
@@ -378,7 +397,7 @@ final class AskTalk: ObservableObject {
     /// The closest city that has an answer, only when this one has none.
     private struct Near: Decodable { let city: String; let country: String }
 
-    private func places(_ f: AskFilters, _ q: String, _ s: Store, country: String? = nil, guessed: Bool = false) async -> AskReply {
+    func places(_ f: AskFilters, _ q: String, _ s: Store, country: String? = nil, guessed: Bool = false) async -> AskReply {
         // On their own: what they've logged can answer even when nothing else can.
         let solo = f.party == 1 || f.vibes.contains(where: AskSolo.isSolo)
         func theirs() -> AskReply? {
@@ -516,10 +535,10 @@ final class AskTalk: ObservableObject {
         return p
     }
 
-    private func offline() -> AskReply {
+    func offline() -> AskReply {
         AskReply(pose: .declining(.drop), title: String(localized: "You're offline."), lines: [String(localized: "Picks need a signal. Everything you've logged is on your phone, so ask me about that.")])
     }
-    private func trouble() -> AskReply {
+    func trouble() -> AskReply {
         AskReply(pose: .declining(.drop), title: String(localized: "That didn't come through."), lines: [String(localized: "Ask me again in a moment. This one didn't count.")])
     }
 

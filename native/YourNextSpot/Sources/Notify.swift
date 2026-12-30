@@ -40,11 +40,12 @@ enum NotifyKind: String, CaseIterable, Identifiable {
 
 /// The alerts inside Friends, each with its own switch. The server keeps to them (PUT /me/push, `kinds`).
 enum FriendAlert: String, CaseIterable, Identifiable {
-    case requests, likes, comments, showdowns, lists
+    case requests, messages, likes, comments, showdowns, lists
     var id: String { rawValue }
     var title: String {
         switch self {
         case .requests: String(localized: "Friend requests")
+        case .messages: String(localized: "Messages")
         case .likes: String(localized: "Likes")
         case .comments: String(localized: "Comments")
         case .showdowns: String(localized: "Showdown invites")

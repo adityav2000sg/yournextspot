@@ -15,6 +15,8 @@ struct SharedThing: Codable, Identifiable, Hashable {
     var text: String?
     /// A JPEG in the group folder (a screenshot), by file name.
     var image: String?
+    /// A friend whose face was tapped in the iPhone's share row, by id.
+    var to: String? = nil
     var at = Date()
 }
 
@@ -36,9 +38,10 @@ enum ShareInbox {
 
     /// From the extension. Keeps the last ten, so a forgotten pile never grows.
     @discardableResult
-    static func append(url: String?, text: String?, imageData: Data?) -> Bool {
+    static func append(url: String?, text: String?, imageData: Data?, to: String? = nil) -> Bool {
         guard let folder = ChiliGroup.folder else { return false }
         var thing = SharedThing(url: url, text: text)
+        thing.to = to
         if let imageData {
             let name = "shared-\(thing.id).jpg"
             guard (try? imageData.write(to: folder.appendingPathComponent(name), options: .atomic)) != nil else { return false }

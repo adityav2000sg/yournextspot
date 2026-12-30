@@ -6,6 +6,8 @@ struct PlaceToAdd: Identifiable {
     let id = UUID()
     let name: String
     let near: CLLocationCoordinate2D?
+    /// `near` is where it was, from a photo: the pin starts there, not at your feet.
+    var exact = false
 }
 
 /// Add a place no map has: its name, what it is, and a pin you put on the spot. Anything the map already has right
@@ -94,7 +96,7 @@ struct AddPlaceSheet: View {
         .task {
             guard pin == nil else { return }
             // At your feet when the phone knows, else over the area being looked at.
-            let here = await Here.shared.coordinate()
+            let here = await (start.exact ? start.near : Here.shared.coordinate())
             let centre = here ?? start.near ?? store.city.center
             pin = centre
             camera = .region(MKCoordinateRegion(center: centre, latitudinalMeters: here == nil ? 1500 : 250, longitudinalMeters: here == nil ? 1500 : 250))

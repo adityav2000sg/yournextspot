@@ -56,7 +56,7 @@ final class Connectivity: ObservableObject {
                 let was = Connectivity.shared.online
                 Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
                 if !was && path.status == .satisfied {
-                    await SignOutQueue.flush(); await Store.shared.flush()
+                    await SignOutQueue.flush(); await Store.shared.flush(); await Chats.shared.flush()
                     await Session.shared.refreshIfHalf()
                 }
             }
@@ -242,8 +242,12 @@ struct MeUser: Codable, Equatable {
     var minVersion: String?
     /// The Pro card on Home: off, or in other words. nil: on, in its own.
     var proBanner: ProBannerSetting?
+    /// The account was made before free had limits (FreeRules). nil from an older server.
+    var early: Bool?
     /// The country their free trip went to. nil: not made yet, or an older server.
     var tripCountry: String?
+    /// Changes made to the free trip. Nil from a server that doesn't count them yet.
+    var tripChanges: Int?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
     /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.
@@ -635,6 +639,9 @@ enum LocalData {
         if let id { Store.shared.park(for: id) }
         Store.shared.wipeLocal()
         RateQueue.shared.wipe()
+        #if !APPCLIP
+        PastFinds.shared.wipe()
+        #endif
         WalletCard.shared.reset()
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
@@ -650,6 +657,8 @@ enum LocalData {
         FriendDishes.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
+        UnnamedLogs.shared.reset()
+        Headed.reset()
         TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
@@ -657,6 +666,7 @@ enum LocalData {
         #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP
+        TabStore.shared.reset()
         WidgetBridge.shared.wipe()
         Critics.shared.reset()
         FirstPicks.shared.reset()
@@ -664,6 +674,7 @@ enum LocalData {
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         Crews.shared.reset()
+        Chats.shared.reset()
         OutingStore.shared.reset()
         PastVisits.shared.reset()
         TasteTwins.shared.reset()

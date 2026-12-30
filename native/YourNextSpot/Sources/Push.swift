@@ -80,7 +80,9 @@ enum Push {
     static func upload() async {
         guard API.token != nil, let token = d.string(forKey: tokenKey) else { return }
         /// `locale`: alerts come in the language Chili is shown in.
-        struct Body: Encodable { let token: String; let sandbox: Bool; let friends: Bool; let locale: String; let kinds: [String: Bool] }
+        struct Body: Encodable { let token: String; let sandbox: Bool; let friends: Bool; let locale: String; let kinds: [String: Bool]
+            /// Friends' visits are the server's to say: FriendWatch leaves them alone while `live`.
+            let friendNews = true }
         struct R: Decodable { let live: Bool? }
         #if DEBUG
         let sandbox = true      // a build from Xcode gets Apple's test push service

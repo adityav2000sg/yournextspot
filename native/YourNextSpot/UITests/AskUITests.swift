@@ -157,6 +157,83 @@ final class AskUITests: XCTestCase {
         ask("Where should I eat now?"); found(); XCTAssertTrue(has("You're offline.")); sleep(1); shot("a34 offline, no picks")
     }
 
+    // MARK: Booking a table
+
+    /// A page that is only itself: nothing here opens a real restaurant's booking.
+    private let page = ["-bookLink", "https://example.com/book"]
+    /// More than one place of that name: the first is theirs.
+    private func ready(_ go: String = "table.go") {
+        found(for: 40); if id("ask.option.0").waitForExistence(timeout: 2) { id("ask.option.0").tap(); found(for: 40) }
+        XCTAssertTrue(id(go).waitForExistence(timeout: 8), "Never got to the table")
+    }
+    private func scrollTo(_ e: XCUIElement) { for _ in 0..<5 where !e.isHittable { app.swipeUp(velocity: .slow) } }
+    private func theirPage() {
+        scrollTo(id("table.go")); id("table.go").tap(); let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Their page never opened"); shot("t their page"); done.tap(); XCTAssertTrue(id("table.yes").waitForExistence(timeout: 8), "It never asked how it went")
+    }
+    private var tomorrow: String { let f = DateFormatter(); f.dateFormat = "EEEE"; return f.string(from: .now.addingTimeInterval(86_400)) }
+
+    /// Asked, opened, "yes": in the list, on the place's page, there after a restart; then moved and cancelled.
+    func testATableFromAskingToCancelling() {
+        diary(); open(page); ask("Book Odette for 4 tomorrow at 7"); ready(); sleep(1); shot("t1 the details")
+        XCTAssertTrue(has("Odette, table for four.")); XCTAssertTrue(id("table.day").label.contains(tomorrow)); XCTAssertTrue(id("table.party").label.contains("4")); XCTAssertTrue(id("table.go").isEnabled)
+        XCTAssertFalse(has("booked"), "It said booked before anybody confirmed")
+        // Any line opens to pick something else.
+        id("table.party").tap(); sleep(1); shot("t2 how many"); app.buttons["5"].firstMatch.tap(); sleep(1); XCTAssertTrue(has("table for five."))
+        theirPage(); sleep(1); shot("t3 did you get it"); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6)); XCTAssertTrue(has("sorted.")); sleep(1); shot("t4 booked")
+        scrollTo(id("table.calendar")); id("table.calendar").tap(); XCTAssertTrue(app.navigationBars.buttons["Add"].waitForExistence(timeout: 12) || has("New Event")); shot("t5 the calendar"); app.navigationBars.buttons["Cancel"].firstMatch.tap(); sleep(1)
+        if app.buttons["Discard Changes"].waitForExistence(timeout: 2) { app.buttons["Discard Changes"].tap() }
+        app.terminate(); open(page); ask("What have I booked?"); found(for: 40); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 8), "The table was lost"); XCTAssertTrue(has("Odette"))
+        // Said, and it's the table they have that moves. The old one stands until they say it's done.
+        ask("Move my table at Odette to 9"); ready(); XCTAssertTrue(has("It stands until they change it.")); sleep(1); shot("t6 changing")
+        ask("Cancel my table at Odette"); ready("table.keep"); sleep(1); shot("t7 cancelling"); id("table.keep").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6))
+    }
+    /// Only what's missing is asked for, and nothing goes until it's there.
+    func testWhatIsMissingIsAskedFor() {
+        diary(); open(page); ask("Book Odette for tomorrow"); ready(); sleep(1); shot("t8 when and how many")
+        XCTAssertTrue(has("When, and how many?")); XCTAssertFalse(id("table.go").isEnabled)
+        app.buttons["2"].firstMatch.tap(); sleep(1); XCTAssertTrue(has("What time?")); XCTAssertFalse(id("table.go").isEnabled); shot("t9 what time")
+        // The rest can be typed.
+        ask("at 8"); found(for: 20); XCTAssertTrue(has("table for two.")); XCTAssertTrue(id("table.go").isEnabled); shot("t10 all there")
+        // No name at all.
+        id("ask.new").tap(); ask("Book a table for 2 tomorrow at 8"); found(for: 20); XCTAssertTrue(has("Where shall I book?")); shot("t11 where")
+        ask("Odette"); ready(); XCTAssertTrue(has("Odette, table for two."))
+    }
+    func testTheyAreFull() {
+        diary(); company(); open(page); sleep(4); ask("Book Odette for 2 tomorrow at 7"); ready(); theirPage(); id("table.full").tap()
+        XCTAssertTrue(id("table.option.0").waitForExistence(timeout: 8)); XCTAssertTrue(has("Dinner isn't.")); sleep(1); shot("t12 full")
+        id("table.option.0").tap(); XCTAssertTrue(id("table.go").waitForExistence(timeout: 20)); XCTAssertTrue(id("table.go").isEnabled); shot("t13 another time")
+    }
+    func testWhatsAppAndTheMessage() {
+        diary(); open(["-bookLink", "none", "-bookChat", "6500000000"]); ask("Book Odette for 4 tomorrow at 7"); ready(); scrollTo(id("table.go"))
+        XCTAssertTrue(id("table.message").label.hasPrefix("Hello, could I book a table for 4 on ")); XCTAssertTrue(id("table.message").label.contains("at 7 pm?")); XCTAssertEqual(id("table.go").label, "Open in WhatsApp"); shot("t14 whatsapp")
+    }
+    /// One a month is free, a full restaurant doesn't use it up, and the account remembers across a new phone.
+    func testOneBookingAMonthWithoutPro() {
+        diary(); let sold = page + ["-picks", "0"]; open(sold); sleep(4)
+        ask("Book Odette for 2 tomorrow at 7"); ready(); XCTAssertTrue(has("One booking a month is free.")); theirPage(); id("table.full").tap(); XCTAssertTrue(id("table.option.0").waitForExistence(timeout: 8))
+        id("ask.new").tap(); ask("Book Cicheti for 2 tomorrow at 8"); ready(); theirPage(); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6))
+        ask("Book Fortuna for 2 tomorrow at 1"); ready("table.pro"); sleep(1); shot("t15 the month's one is used"); XCTAssertFalse(id("table.go").exists)
+        // The Book button on a place's page is still free.
+        app.terminate(); open(sold); sleep(4); ask("Book Fortuna for 2 tomorrow at 1"); ready("table.pro")
+        id("table.pro").tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 12)); shot("t16 the offer"); app.buttons["Close"].firstMatch.tap(); sleep(1)
+        app.terminate(); open(page + ["-pro"]); sleep(4); ask("Book Fortuna for 2 tomorrow at 1"); ready(); XCTAssertFalse(id("table.pro").exists); XCTAssertFalse(has("One booking a month is free."))
+    }
+    /// Where Pro isn't on sale nobody meets a limit they can't buy past, and nothing says Pro.
+    func testBookingWhereProIsNotSold() {
+        diary(); open(page + ["-notSold"]); sleep(3)
+        ask("Book Odette for 2 tomorrow at 7"); ready(); XCTAssertFalse(has("One booking a month is free.")); theirPage(); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6))
+        ask("Book Cicheti for 2 tomorrow at 1"); ready(); XCTAssertFalse(id("table.pro").exists); XCTAssertTrue(id("table.go").isEnabled); shot("t19 not on sale")
+    }
+    func testTableAtTheLargestText() {
+        size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        diary(); open(page); ask("Book Odette for 4 tomorrow at 7"); ready(); sleep(1); shot("t17 large"); scrollTo(id("table.go")); XCTAssertTrue(id("table.go").isHittable); shot("t18 large, the button")
+    }
+    /// Before the yes to Claude nothing is sent, and a no still books.
+    func testBookingAfterANo() {
+        unasked = true; diary(); open(page); ask("Book Odette for 4 tomorrow at 7"); XCTAssertTrue(id("ask.consent.no").waitForExistence(timeout: 6)); id("ask.consent.no").tap(); ready(); XCTAssertTrue(has("table for four.")); XCTAssertEqual(read(me), 0)
+    }
+
     // MARK: Free, and Pro
 
     /// The third is the last free one. After that the answer waits, but a place's name always finds it, and asking the
@@ -237,6 +314,8 @@ final class AskUITests: XCTestCase {
         app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
             // The free three are counted on the phone, so the tests before this one would have used them up.
             + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"])
+            // The month's booking too. The account keeps its own count, and every test has a new account.
+            + (more.contains("-bookings.free") ? [] : ["-bookings.free", "<7b7d>"])
             // An offer that comes by itself only in the tests about it.
             + (more.contains("-ask.offered") || more.contains("-keepOffered") ? [] : ["-ask.offered", "\(Date.now.timeIntervalSinceReferenceDate)"]) + more
         app.launch()

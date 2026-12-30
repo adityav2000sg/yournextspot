@@ -180,6 +180,27 @@ final class ChatUITests: XCTestCase {
         sleep(5); XCTAssertEqual(lines(ben, ana), ["On my way"], "Sent twice")
     }
 
+    /// Something of Ana's is taken down: Chili tells her why when she opens it, once.
+    func testToldWhenSomethingIsTakenDown() throws {
+        let (ana, ben) = try started()
+        let editor = Someone(id: "", name: "", token: (raw("POST", "/auth/dev", nil, ["name": "Chilieditor"]).1 as? [String: Any])?["token"] as? String ?? "")
+        let mine = UUID().uuidString.lowercased()
+        XCTAssertLessThan(raw("POST", "/chats/with/\(ben.id)/messages", ana, ["id": mine, "text": "Something rude"]).0, 300)
+        XCTAssertEqual(raw("POST", "/reports", ben, ["messageId": mine, "reason": "harassment"]).0, 201)
+        let all = (raw("GET", "/admin/reports", editor).1 as? [String: Any])?["reports"] as? [[String: Any]] ?? []
+        guard let report = all.first(where: { $0["commentText"] as? String == "Something rude" })?["id"] as? String else { throw XCTSkip("Start the server with ADMIN_EMAILS=apple-dev-chilieditor@users.chili.invalid") }
+        XCTAssertEqual(raw("POST", "/admin/reports/\(report)/hide", editor, [:]).0, 200)
+
+        open(ana)
+        let told = app.alerts["We took something of yours down on Chili"]
+        XCTAssertTrue(told.waitForExistence(timeout: 15), "Nobody told her")
+        XCTAssertTrue(told.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Something rude' AND label CONTAINS 'tell us why'")).firstMatch.exists)
+        shot("told"); told.buttons["OK"].tap()
+        XCTAssertTrue(told.waitForNonExistence(timeout: 5)); sleep(2)
+        again(ana)
+        XCTAssertFalse(told.waitForExistence(timeout: 8), "Told twice")
+    }
+
     /// Blocked from the chat: gone for both.
     func testBlockingEndsIt() throws {
         let (ana, ben) = try two()

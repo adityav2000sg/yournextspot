@@ -544,6 +544,9 @@ struct RootView: View {
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
+        .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { _ in }), presenting: notice) { n in
+            Button("OK", role: .cancel) { session.sawNotice(n.id) }
+        } message: { Text($0.text) }
         .sheet(isPresented: $askPhotos, onDismiss: { UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey) }) {
             PhotoShareAsk { yes in
                 UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey)
@@ -563,6 +566,9 @@ struct RootView: View {
             }
         }
     }
+
+    /// Something of yours was taken down: said once, before anything else, in words the server wrote in your language.
+    private var notice: MeUser.Notice? { session.user?.notices?.first }
 
     /// Into the crew, then onto its page.
     private func joinCrew(_ ask: InviteAsk, mine: Bool = false) {

@@ -267,7 +267,7 @@ struct MySpotsView: View {
                         ForEach(sections(list), id: \.title) { s in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(s.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(s.title).typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 8)
                                     Text("\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
@@ -567,7 +567,7 @@ struct MySpotsView: View {
             ForEach(all) { day in
                 if !day.title.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(day.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
+                        Text(day.title).typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
                         if day.visits.count > 1 { Text("\(day.visits.count) visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                     }

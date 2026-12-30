@@ -208,10 +208,10 @@ struct ListDeck: View {
             }
             .padding(.top, 12)
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 let n = count ?? places.count
                 Text(progress?.line ?? String(localized: "\(n) spots")).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1) }
+                if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .frame(width: 136, alignment: .leading)
@@ -274,7 +274,7 @@ struct EmberTitle: View {
     var count: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             if let count { Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
         }
         .accessibilityElement(children: .combine)

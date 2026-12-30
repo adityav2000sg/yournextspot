@@ -103,9 +103,17 @@ struct DishListEditor: View {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
                 // UIKit's field, so Return adds the dish and the keyboard stays up for the next one.
-                KeepTypingField(placeholder: items.isEmpty ? placeholder : String(localized: "Add a dish"), text: $draft,
-                                tint: UIColor(tint), onReturn: { add() }, onEnd: { add() })
-                    .frame(minHeight: 24)
+                // The hint wraps: a field on its own cuts a long one short with dots.
+                let hint = items.isEmpty ? placeholder : String(localized: "Add a dish")
+                ZStack(alignment: .leading) {
+                    if draft.isEmpty {
+                        Text(hint).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                    KeepTypingField(placeholder: "", text: $draft, tint: UIColor(tint), onReturn: { add() }, onEnd: { add() })
+                        .accessibilityLabel(hint)
+                }
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
                     Button("Add") { add() }
                         .font(Typo.headline).foregroundStyle(tint)

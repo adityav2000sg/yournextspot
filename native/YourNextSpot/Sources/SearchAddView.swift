@@ -697,7 +697,7 @@ struct ResultRow: View {
                 .quiet(Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
-                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }

@@ -55,6 +55,12 @@ struct LogVisitView: View {
     @State private var shownIds: Set<String> = []
     @State private var shownNames: Set<String> = []
     @State private var openedBill: OutingBill?
+    /// The table's bill, when what you spent is an amount you typed yourself: the form opens on yours, and "Whole table" brings it in.
+    @State private var tableBill: OutingBill?
+    /// What the cost read on the other side of "Just mine" and "Whole table", so tapping between them loses nothing.
+    @State private var tableCost: String?
+    @State private var ownCost: String?
+    @State private var shareShown: String?
     /// On the visit, but not in its bill: it stays that way until you add them to the split.
     @State private var notInBill: [BillSplitEditor.Person] = []
     /// The ones you've put in the split since, so the minus takes them out again.
@@ -286,6 +292,12 @@ struct LogVisitView: View {
     /// The same total, to the cent.
     private static func sameMoney(_ a: Double, _ b: Double) -> Bool {
         abs(a - b) < 0.005
+    }
+
+    private static func sameCost(_ a: String?, _ b: String?) -> Bool {
+        let a = a ?? "", b = b ?? ""
+        if let x = Money.parse(a), let y = Money.parse(b) { return x.symbol == y.symbol && sameMoney(x.value, y.value) }
+        return a == b
     }
 
     private func setSplitMode(_ m: OutingBill.Mode) {
@@ -562,8 +574,12 @@ struct LogVisitView: View {
                     field(String(localized: "The bill")) {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
                         HStack(spacing: 12) {
-                            billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { costIsTable = false }
-                            billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, seated.count) }
+                            billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { justMine() }
+                            billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { wholeTable() }
+                        }
+                        if billStays {
+                            Text("Only what you spent changes. The bill stays for everyone else.")
+                                .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         }
                         if costIsTable {
                             Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {
@@ -871,8 +887,61 @@ struct LogVisitView: View {
         }
         shownIds.formUnion(withIds); shownNames.formUnion(with)
         normalizeWho()
+        // An amount you typed yourself is yours, whatever the table's bill says: opened as the whole table, saving
+        // anything else put your part of the bill over it.
+        let own = v.outingId != nil && !(v.answer("cost") ?? "").isEmpty && (v.answer("costTable") ?? "").isEmpty
+        if own {
+            tableBill = v.clearBill == true ? nil : bill ?? v.outingId.flatMap { OutingStore.shared.byId[$0]?.bill }
+            bill = nil
+        }
         hadBill = bill != nil
         if let bill { loadSplit(bill) }
+    }
+
+    private var costRow: Int? {
+        spot.experience.questions.firstIndex { $0.key == "cost" }.flatMap { $0 < answers.count ? $0 : nil }
+    }
+
+    /// "Just mine": your own amount, starting from your part of the bill. The table's total used to stay in the field,
+    /// and saving it said you'd paid for everyone.
+    private func justMine() {
+        guard costIsTable else { return }
+        if let i = costRow, let was = openedBill, let t = tableTotal, t.symbol == was.currency, Self.sameMoney(t.value, was.total) {
+            tableCost = answers[i]
+            let share = costAnswers()["cost"] ?? ""
+            shareShown = ownCost == nil ? share : nil
+            answers[i] = ownCost ?? share
+        }
+        costIsTable = false
+    }
+
+    private func wholeTable() {
+        guard !costIsTable else { return }
+        if let b = tableBill {
+            if let i = costRow { ownCost = answers[i] }
+            tableBill = nil
+            loadSplit(b)
+            openedBill = currentBill
+            return
+        }
+        if let i = costRow, let t = tableCost {
+            ownCost = answers[i] == shareShown ? nil : answers[i]
+            answers[i] = t
+            tableCost = nil
+        }
+        costIsTable = true
+        tableSize = max(tableSize, seated.count)
+    }
+
+    /// Nobody else has rated this shared visit yet, so its bill is only yours to take off. Not known counts as no.
+    private var billOnlyYours: Bool {
+        guard let id = editing?.outingId else { return true }
+        return OutingStore.shared.byId[id]?.people.allSatisfy { !$0.joined } ?? false
+    }
+
+    /// There's a bill on the shared visit that "Just mine" leaves alone.
+    private var billStays: Bool {
+        !costIsTable && (tableBill != nil || hadBill && !billOnlyYours || joining != nil && openedBill != nil)
     }
 
     /// The shared copy, fetched as the form opens: taken only while nothing on the form has been touched.
@@ -882,6 +951,8 @@ struct LogVisitView: View {
         let had = OutingStore.shared.byId[id].map { "\($0.updatedAt ?? .distantPast)" }
         guard let o = await OutingStore.shared.get(id), had != "\(o.updatedAt ?? .distantPast)", !changed, !numberPad else { return }
         costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even; notInBill = []; putIn = []
+        tableBill = nil; tableCost = nil; ownCost = nil; shareShown = nil
+        if let i = costRow { answers[i] = v.answer("cost") ?? "" }
         with = v.with; withIds = v.withIds
         shownIds = []; shownNames = []
         takeShared(v)
@@ -1124,6 +1195,9 @@ struct LogVisitView: View {
         for (i, q) in spot.experience.questions.enumerated() where i < answers.count && !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
             a[q.key] = answers[i].trimmingCharacters(in: .whitespaces)
         }
+        // An amount of your own isn't part of a bill any more: with the old total still beside it, the next change to the
+        // bill took its place.
+        if let editing, !costIsTable, hadBill || !Self.sameCost(a["cost"], editing.answer("cost")) { a["costTable"] = nil }
         a.merge(costAnswers()) { _, new in new }
         a["dishes"] = OrderItem.encode(dishes)
         if dishes.isEmpty { a["order"] = nil }
@@ -1138,8 +1212,9 @@ struct LogVisitView: View {
                           rank: rank.map { $0 + 1 }, vibes: editing.flatMap { Set($0.vibes) == vibes ? $0.vibes : nil } ?? Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with + left.filter { n in !with.contains { $0 == n || PastVisits.sameName($0, n) } }, photoFiles: files,
                           videoFiles: clips, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
-                          // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
-                          clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
+                          // Back to "Just mine" on a shared visit that had a bill: it comes off, unless a friend is in it by now.
+                          // Taken from them too, what they'd spent was gone.
+                          clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill && billOnlyYours || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
         var unsent = false

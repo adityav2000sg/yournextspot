@@ -98,7 +98,7 @@ struct OutingTagBody: Encodable {
     let friendIds: [String]
     let guests: [String]
     let bill: OutingBill?
-    /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
+    /// The bill comes off for everyone: "Just mine" while nobody else has rated it, or Undo of adding one.
     let clearBill: Bool?
     /// There was no bill on it when this one was typed: if there is one by now, that one stays.
     let newBill: Bool?

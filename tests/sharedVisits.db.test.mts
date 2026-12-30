@@ -507,3 +507,20 @@ test("your part of a bill keeps the table's total beside it, so it goes on follo
     assert.equal((await answers()).cost, "S$25");
   } finally { await t.done(); }
 });
+
+test("a block ends the invitations between two people, so an unblock doesn't bring them back", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo Ang"), b = await t.join("Kim Lee"), c = await t.join("Dev Rao");
+    await t.befriend(a, b); await t.befriend(a, c);
+    await a.log("a1");
+    await a.tag("a1", { friendIds: [b.id, c.id] });
+    assert.equal((await b.waiting()).invites.length, 1);
+    await a.call("POST", `/blocks/${b.id}`, undefined, 204);
+    assert.equal((await b.waiting()).invites.length, 0);
+    await a.call("DELETE", `/blocks/${b.id}`, undefined, 204);
+    assert.equal((await b.waiting()).invites.length, 0);
+    // Somebody else's invitation to the same visit isn't touched.
+    assert.equal((await c.waiting()).invites.length, 1);
+  } finally { await t.done(); }
+});

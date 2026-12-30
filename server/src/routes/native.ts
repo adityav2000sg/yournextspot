@@ -1519,6 +1519,11 @@ nativeRouter.post("/blocks/:userId", requireAuth, async (req, res) => {
     prisma.friendship.deleteMany({
       where: { OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
     }),
+    // An invitation nobody answered goes too: hidden by the block, it came back when the block was taken off.
+    prisma.outingMember.updateMany({
+      where: { status: "invited", acceptedAt: null, OR: [{ userId, invitedById: other }, { userId: other, invitedById: userId }] },
+      data: { status: "declined" },
+    }),
   ]);
   await clearFollows(userId, other);
   // As on Instagram, once you've chosen an account: their likes and comments go from your visits, and yours from theirs.

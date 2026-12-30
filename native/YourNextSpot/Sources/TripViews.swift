@@ -45,6 +45,8 @@ struct TripMakeView: View {
     @State private var picking = false
     @State private var picked = Set<TripDay>()
     @State private var asking = false
+    /// The days have taken the map's place.
+    @State private var there = false
     var body: some View {
         ZStack {
             if maker.needsAccount {
@@ -54,7 +56,7 @@ struct TripMakeView: View {
                 }
                 .transition(.opacity)
             } else if maker.step == .building || maker.step == .done || (maker.step == .reading && maker.early) {
-                TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
+                TripBuildView(maker: maker, scene: maker.scene, solid: there).transition(.opacity)
             } else {
                 ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
                     .transition(.opacity)
@@ -74,6 +76,9 @@ struct TripMakeView: View {
         .onChange(of: session.user?.id) { _, id in if id != nil { maker.signedIn() } }
         .onChange(of: maker.step) { _, s in
             asking = s == .calendar
+            there = false
+            // The bar turns solid once the map has faded: sooner, it cuts a dark strip off its top.
+            if s == .done { Task { try? await Task.sleep(for: .seconds(0.5)); if maker.step == .done { there = true } } }
             if case .nights(let d) = s { picked = Set(d) }
         }
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in await pick(c) } }
@@ -82,7 +87,7 @@ struct TripMakeView: View {
         }
     }
 
-    private var mapping: Bool { !maker.needsAccount && (maker.step == .building || (maker.step == .reading && maker.early)) }
+    private var mapping: Bool { !maker.needsAccount && (maker.step == .building || (maker.step == .done && !there) || (maker.step == .reading && maker.early)) }
 
     private func pick(_ c: HereCity) async {
         if case .nights = maker.step { await maker.answer(picked.sorted(), TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)) } else { await maker.place(c) }
@@ -302,6 +307,7 @@ enum TripWords {
 struct TripBuildView: View {
     @ObservedObject var maker: TripMaker
     @ObservedObject var scene: TripSceneModel
+    var solid = true
     @State private var landed = false
     @State private var foot: CGFloat = 220
     @State private var slow = false
@@ -310,7 +316,7 @@ struct TripBuildView: View {
     var body: some View {
         ZStack {
             if landed, let t = maker.trip {
-                TripDaysView(trip: t).transition(scene.still ? .opacity : .opacity.combined(with: .offset(y: 32)))
+                TripDaysView(trip: t, solid: solid).transition(scene.still ? .opacity : .opacity.combined(with: .offset(y: 32)))
             } else {
                 GeometryReader { g in
                     ZStack(alignment: .bottom) {
@@ -338,7 +344,7 @@ struct TripBuildView: View {
             }
         }
         .readableColumn()
-        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, maker.problem == nil ? 8 : 24)
         .frame(maxWidth: .infinity)
         .background {
             LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.27), .init(color: Theme.ground, location: 0.5)], startPoint: .top, endPoint: .bottom)
@@ -409,6 +415,8 @@ struct TripBuildView: View {
 struct TripDaysView: View {
     static let mapHeight: CGFloat = 220
     let trip: BuiltTrip
+    /// False while it takes the building map's place.
+    var solid = true
     @StateObject private var own = TripSceneModel()
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var built = BuiltTrips.shared
@@ -455,7 +463,7 @@ struct TripDaysView: View {
         }
         }
         .background(Theme.ground)
-        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(solid ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

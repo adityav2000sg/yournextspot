@@ -568,6 +568,8 @@ const pushTokenSchema = z.object({
   locale: z.enum(["en", "es", "pt-BR", "pt-PT", "pl"]).optional(),
   // 1.3.5+: switches under Friends. Left out keeps what this phone had.
   kinds: z.object(Object.fromEntries(ALERT_GROUPS.map((g) => [g, z.boolean().optional()])) as Record<AlertGroup, z.ZodOptional<z.ZodBoolean>>).optional(),
+  // 1.3.6+: this app leaves "Sara went to Kiln" to the server. Left out: it still makes them itself.
+  friendNews: z.boolean().optional(),
 });
 nativeRouter.put("/me/push", requireAuth, async (req, res) => {
   const userId = me(req).userId;
@@ -579,7 +581,10 @@ nativeRouter.put("/me/push", requireAuth, async (req, res) => {
     userId, sandbox: body.data.sandbox ?? false, friends: body.data.friends ?? true, locale: body.data.locale ?? null,
     ...(kinds ? { offKinds: ALERT_GROUPS.filter((g) => kinds[g] === false) } : {}),
   };
-  await prisma.pushToken.upsert({ where: { token }, create: { token, ...data }, update: data });
+  const had = await prisma.pushToken.findUnique({ where: { token }, select: { userId: true, friendNewsSince: true } });
+  // From the first time only, and afresh for someone else signing in: nothing from before is news.
+  const friendNewsSince = !body.data.friendNews ? null : (had?.userId === userId && had.friendNewsSince) || new Date();
+  await prisma.pushToken.upsert({ where: { token }, create: { token, ...data, friendNewsSince }, update: { ...data, friendNewsSince } });
   // Phones come and go: keep the ten most recent per person.
   const stale = await prisma.pushToken.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, skip: 10, select: { token: true } });
   if (stale.length) await prisma.pushToken.deleteMany({ where: { token: { in: stale.map((t) => t.token) } } });

@@ -154,7 +154,7 @@ export function withPhoto<P extends { aps: object }>(payload: P, photo: string |
  * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
  * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number; from?: string; photoOf?: string }): Promise<boolean> {
+export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number; from?: string; photoOf?: string; friendNews?: boolean }): Promise<boolean> {
   if (!hasPush) return false;
   try {
     // A friend you muted: their alerts stop (they aren't told).
@@ -164,10 +164,11 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
       prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
       // anyPhone: Chili's own once-a-year moments (Hot Takes, New Year), which aren't friend news.
       // Each phone's own switches under Friends (requests, likes, comments, showdowns, lists).
-      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }), ...(group ? { NOT: { offKinds: { has: group } } } : {}) }, select: { token: true, sandbox: true, locale: true } }),
+      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }), ...(opts.friendNews ? { friendNewsSince: { not: null } } : {}), ...(group ? { NOT: { offKinds: { has: group } } } : {}) }, select: { token: true, sandbox: true, locale: true } }),
     ]);
     if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);
+    // `friendNews`: only phones that leave friends' visits to the server; the rest say it themselves.
     // `photoOf`: the friend's visit this is about. Its photo goes along if they may see it.
     const photo = opts.photoOf ? await alertPhoto(toUserId, opts.photoOf) : null;
     // Each phone in the language its app is in (PushToken.locale; older apps: English, which they read).

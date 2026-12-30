@@ -48,6 +48,9 @@ const verdictWord = (v: number, l: Lang) => VERDICTS[l][Math.min(5, Math.max(1, 
 type T = Record<Lang, Alert>;
 const pick = (t: T, l: Lang) => t[l] ?? t.en;
 
+/** What's known about a friend's visit, for the lines about one. `yesterday`: where the reader is. */
+export type FriendsVisit = { who: string; place: string; verdict: number; kind: string; area: string | null; note: string | null; yesterday: boolean };
+
 export const pushText = {
   friendRequest: (who: string, l: Lang) => pick({
     en: { title: `${who} wants to be friends on Chili`, body: "Say yes and you'll see each other's spots." },
@@ -164,6 +167,28 @@ export const pushText = {
       "pt-BR": { title: `${who} amou ${p} graças a você`, body: "Viu primeiro no seu perfil. Bom gosto pega." },
       "pt-PT": { title: `${who} adorou ${p} graças a ti`, body: "Viu primeiro no teu perfil. O bom gosto pega-se." },
       pl: { title: `${who} uwielbia ${p} dzięki tobie`, body: "Najpierw było u ciebie. Dobry gust się udziela." },
+    }, l);
+  },
+  /** A friend went somewhere on your hit list. The app's own words, from when phones made this alert themselves. */
+  wentTo: ({ who, place, verdict }: FriendsVisit, l: Lang) => {
+    const p = short(place, l), said = verdictWord(verdict, l);
+    return pick({
+      en: { title: `${who} went to ${p}`, body: `And called it ${said}. It's on your hit list. Your move.` },
+      es: { title: `${who} fue a ${p}`, body: `Su veredicto: ${said}. Está en tu lista de antojos. Te toca.` },
+      "pt-BR": { title: `${who} foi a ${p}`, body: `E o veredito foi ${said}. Está na sua lista de desejos. Sua vez.` },
+      "pt-PT": { title: `${who} foi a ${p}`, body: `E o veredito foi ${said}. Está na tua lista de desejos. Agora é contigo.` },
+      pl: { title: `${who} i nowa wizyta: ${p}`, body: `Werdykt: ${said}. Masz to na liście życzeń. Twój ruch.` },
+    }, l);
+  },
+  /** A friend loved somewhere in your city that you haven't been to. */
+  lovedIt: ({ who, place, verdict }: FriendsVisit, l: Lang) => {
+    const p = short(place, l), most = verdict >= 5;
+    return pick({
+      en: { title: most ? `${who} is obsessed with ${p}` : `${who} would go back to ${p}`, body: "You haven't been. That's fixable." },
+      es: { title: most ? `${p} es la obsesión de ${who}` : `${who} volvería a ${p}`, body: "Aún no has ido. Tiene arreglo." },
+      "pt-BR": { title: most ? `${who} tem obsessão por ${p}` : `${who} voltaria a ${p}`, body: "Você ainda não foi. Tem conserto." },
+      "pt-PT": { title: most ? `${who} tem uma obsessão: ${p}` : `${who} voltava a ${p}`, body: "Ainda não foste. Resolve-se." },
+      pl: { title: most ? `${who} ma nową obsesję: ${p}` : `${who} chętnie tu wróci: ${p}`, body: "Jeszcze nie znasz. Da się naprawić." },
     }, l);
   },
   chili: (who: string, place: string, l: Lang) => pick({

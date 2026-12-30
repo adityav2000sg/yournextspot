@@ -892,8 +892,29 @@ model ProSubscription {
   priceMilli Int?
   currency   String?
   sandbox    Boolean
+  // When it began, when its free trial ended, and when it was first paid for.
+  startedAt   DateTime?
+  trialEndsAt DateTime?
+  paidAt      DateTime?
+  events      ProEvent[]
 
   @@index([userId])
+}
+
+/// What Apple said happened to a subscription, one row per notification (lib/proLeaving.ts): turned renewing off
+/// ("cancelled") or on again ("kept"), "ended", "failed" to charge, "refunded", or "returned" after it had ended.
+model ProEvent {
+  // Apple's own id for the notification, so one sent twice counts once.
+  id         String          @id
+  sub        ProSubscription @relation(fields: [originalId], references: [originalId], onDelete: Cascade)
+  originalId String
+  kind       String
+  productId  String
+  trial      Boolean
+  at         DateTime
+
+  @@index([at])
+  @@index([originalId])
 }
 
 /// One App Store code each for 25% off Chili Pro's first year, for bringing friends (lib/inviteOffer.ts). Loaded by hand from

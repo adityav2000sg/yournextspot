@@ -33,6 +33,8 @@ export async function readAppleJws(jws: string, root = APPLE_ROOT): Promise<Reco
 export type ProTransaction = {
   originalId: string; productId: string; expiresAt: Date; revokedAt: Date | null; signedAt: Date;
   trial: boolean; priceMilli: number | null; currency: string | null; sandbox: boolean;
+  /** When the subscription first began, and when this stretch of it was bought. */
+  startedAt?: Date | null; boughtAt?: Date | null;
 };
 
 /** A Chili Pro transaction out of a verified payload, or null when it's for something else. */
@@ -47,6 +49,7 @@ export function proTransaction(p: Record<string, unknown>, bundleId: string): Pr
     priceMilli: typeof p.price === "number" && Number.isInteger(p.price) ? p.price : null,
     currency: typeof p.currency === "string" ? p.currency.slice(0, 3) : null,
     sandbox: p.environment !== "Production",
+    startedAt: time(p.originalPurchaseDate), boughtAt: time(p.purchaseDate),
   };
 }
 

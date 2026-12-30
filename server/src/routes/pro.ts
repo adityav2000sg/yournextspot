@@ -5,6 +5,7 @@ import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { isPro, proTransaction, readAppleJws } from "../lib/appStore.js";
 import { saveProTransaction } from "../lib/pro.js";
+import { countLeaving } from "../lib/proLeaving.js";
 import { inviteOfferOf } from "../lib/inviteOffer.js";
 
 /**
@@ -12,7 +13,7 @@ import { inviteOfferOf } from "../lib/inviteOffer.js";
  * lives here: the finish on the Wallet card, and the numbers.
  * - POST /me/pro: the app sends each verified transaction.
  * - GET /me/invite-offer: how close they are to 25% off for bringing friends, and their code once it's earned.
- * - POST /app-store/notifications: Apple says a subscription renewed, ended or was refunded.
+ * - POST /app-store/notifications: Apple says a subscription renewed, was cancelled, ended or was refunded.
  */
 export const proRouter = Router();
 
@@ -46,6 +47,9 @@ proRouter.post("/app-store/notifications", async (req, res) => {
   const inner = Jws.safeParse((note.data as { signedTransactionInfo?: unknown } | undefined)?.signedTransactionInfo);
   const payload = inner.success ? await readAppleJws(inner.data).catch(() => null) : null;
   const t = payload && proTransaction(payload, BUNDLE);
-  if (t) await saveProTransaction(t, null);
+  if (t) {
+    await saveProTransaction(t, null);
+    await countLeaving(note, t);
+  }
   res.status(200).end();
 });

@@ -2,6 +2,7 @@ import { prisma } from "../prisma.js";
 import { addDays, cohorts, kFactor, loggers, numbersFor, PERSON_SOURCES, sgDay, type Cohort, type DayNumbers, type Loggers } from "./growth.js";
 import { shareLine, shareWeeks } from "./shares.js";
 import { sendAdminEmail } from "./email.js";
+import { firstToday } from "./onceADay.js";
 
 /**
  * N1 The growth dashboard, read every day without opening the app: at 09:00 Singapore time Chili's editors get
@@ -71,6 +72,6 @@ export function startDailyNumbers() {
     const day = sg.toISOString().slice(0, 10);
     if (sg.getUTCHours() !== 9 || lastDay === day) return;
     lastDay = day;
-    sendDailyNumbers().catch((e) => console.warn("Daily numbers failed:", (e as Error).message));
+    firstToday("numbers", day).then((yes) => (yes ? sendDailyNumbers() : undefined)).catch((e) => console.warn("Daily numbers failed:", (e as Error).message));
   }, 5 * 60_000).unref();
 }

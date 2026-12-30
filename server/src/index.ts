@@ -54,6 +54,7 @@ import { startBackups } from "./lib/backup.js";
 import { startRestoreDrill } from "./lib/restoreDrill.js";
 import { startMoments } from "./lib/seasonal.js";
 import { startDailyNumbers } from "./lib/dailyNumbers.js";
+import { startReportReminder } from "./lib/editors.js";
 import { hasPush } from "./lib/push.js";
 import { startShowdownStore } from "./lib/showdownStore.js";
 import { showdownRouter } from "./routes/showdown.js";
@@ -209,6 +210,7 @@ startRestoreDrill();
 startMoments();
 startInbox();
 startDailyNumbers();
+startReportReminder();
 startShowdownStore().catch((e) => console.error("Showdown store failed:", e));
 // Must-update: know the App Store version before the first /me.
 primeAppVersion().catch(() => {});

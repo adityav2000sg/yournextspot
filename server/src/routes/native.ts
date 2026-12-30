@@ -25,6 +25,7 @@ import { markActive } from "../lib/growth.js";
 import { socialCounts } from "./visitsSocial.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
+import { tellEditorsOfReport } from "../lib/editors.js";
 import { isRealEmail, placeholderEmail } from "../lib/placeholderEmail.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
@@ -1536,6 +1537,7 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   const details = report.commentText ? `${report.messageId ? "Message" : "Comment"}: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
   sendReportAlert({ id: report.id, reason: report.reason, details, visitId: report.visitId, reportedUserId: report.reportedUserId })
     .catch((e) => console.error("report alert", e));
+  tellEditorsOfReport(report).catch((e) => console.error("report push", e));
 });
 
 nativeRouter.get("/blocks", requireAuth, async (req, res) => {

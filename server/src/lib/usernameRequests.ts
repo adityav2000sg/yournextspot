@@ -1,7 +1,6 @@
 import { prisma } from "../prisma.js";
-import { env } from "../env.js";
 import { sendAdminEmail } from "./email.js";
-import { pushToUser } from "./push.js";
+import { pushToEditors } from "./editors.js";
 
 /**
  * Is this (cleaned) username someone else's? Also yes for a name an editor moved someone off: it stays held for them,
@@ -22,9 +21,5 @@ export async function tellEditors(r: { oldUsername: string; username: string; re
     await sendAdminEmail(`Username change: @${r.oldUsername} to @${r.username}`,
       [line, r.reason ? `Their words: ${r.reason}` : "", "Say yes or no in Chili: Profile > Reports."].filter(Boolean).join("\n\n"));
   } catch (e) { console.warn("Username request email failed:", e); }
-  try {
-    const editors = await prisma.user.findMany({ where: { email: { in: env.adminEmails, mode: "insensitive" } }, select: { id: true } });
-    await Promise.all(editors.map((u) => pushToUser(u.id, { title: "Username change asked", body: `${line} Profile > Reports.` },
-      { thread: "admin", kind: "admin", collapseId: `username-${r.oldUsername}`, anyPhone: true })));
-  } catch (e) { console.warn("Username request push failed:", e); }
+  await pushToEditors({ title: "Username change asked", body: `${line} Profile > Reports.` }, `username-${r.oldUsername}`);
 }

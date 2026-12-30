@@ -17,7 +17,7 @@ struct OutNowAttributes: ActivityAttributes {
     /// "restaurant", "coffee" or "bar": picks the finish.
     let kind: String
     let since: Date
-    /// When the table is. Nil only on ones left over from 1.3.6, which started when you opened a place you were at.
+    /// When the table is. Nil only on ones left over from builds before 78, which started when you opened a place you were at.
     var table: Date?
     /// "19:30" on the wall there, in the phone's own style.
     var clock: String?

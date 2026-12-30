@@ -67,7 +67,7 @@ enum OutNow {
         for a in Activity<OutNowAttributes>.activities {
             // Once its time has come it's no longer about the booking: tidy() decides.
             guard let at = a.attributes.table, at > .now, a.activityState != .ended, a.activityState != .dismissed else { continue }
-            if let c = coming, c.place.id == a.attributes.placeID, c.at == at { standing = true }
+            if let c = coming, c.place.id == a.attributes.placeID, abs(c.at.timeIntervalSince(at)) < 1 { standing = true }
             else {
                 shown.removeAll { $0 == key(a.attributes.placeID, at) }
                 Task { await a.end(nil, dismissalPolicy: .immediate) }
@@ -93,7 +93,19 @@ enum OutNow {
             }
             keep(p)
             shown.append(k)
-        } catch { }   // Too many on the phone already, or switched off: the usual notification still asks.
+            note("set for \(starts), it's \(Date.now)")
+        } catch {
+            // Too many on the phone already, or switched off: the usual notification still asks.
+            note("refused: \(error)")
+        }
+    }
+    /// For the screen tests: what iOS said.
+    private static func note(_ s: String) {
+        #if DEBUG
+        guard AppConfig.demo, Launch.has("-outTable") else { return }
+        let states = Activity<OutNowAttributes>.activities.map { "\($0.activityState)" }
+        try? (s + ". Here now: " + states.joined(separator: ", ")).write(toFile: "/tmp/chili-table.txt", atomically: true, encoding: .utf8)
+        #endif
     }
     private static func key(_ id: String, _ at: Date) -> String { id + "@" + String(Int(at.timeIntervalSince1970)) }
 

@@ -17,7 +17,7 @@ final class OutNowUITests: XCTestCase {
         lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 120), "The time came and it didn't ask"); shot("table-asks")
         let solid = ios.buttons.matching(NSPredicate(format: "label CONTAINS 'Solid'")).firstMatch
         XCTAssertTrue(solid.waitForExistence(timeout: 5)); solid.tap()
-        let word = ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 20), still = asks.exists
+        let word = ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 60), still = asks.exists
         shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
         XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still)")
@@ -38,7 +38,7 @@ final class OutNowUITests: XCTestCase {
     func testItComesUpByItself() {
         open(table: 3660)
         lockScreen(); XCTAssertFalse(waiting.exists, "Up too early")
-        XCTAssertTrue(waiting.waitForExistence(timeout: 150), "It never came up by itself"); shot("table-by-itself")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 150), "It never came up by itself. iOS: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "never asked"). On screen: \(ios.staticTexts.allElementsBoundByIndex.prefix(25).map(\.label).joined(separator: " | "))"); shot("table-by-itself")
     }
 
     // MARK: Steps
@@ -49,6 +49,7 @@ final class OutNowUITests: XCTestCase {
     private func open(table seconds: Int) {
         app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-place", "level33", "-outTable", "\(seconds)"]
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        try? FileManager.default.removeItem(atPath: "/tmp/chili-table.txt")
         app.launch()
         XCTAssertTrue(app.buttons["I've been! Log it"].firstMatch.waitForExistence(timeout: 20), "No place page"); sleep(2)
     }

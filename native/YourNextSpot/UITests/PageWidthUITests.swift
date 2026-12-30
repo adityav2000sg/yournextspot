@@ -68,7 +68,7 @@ final class PageWidthUITests: XCTestCase {
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 25)); field.tap(); field.typeText("zzqx"); wide("your spots, no match"); app.terminate()
 
-        go(["-tab", "friends", "-friend", "f-priya"])
+        go(["-tab", "friends", "-friend", "f-priya", "-bothBeen"])
         let all = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'See all'"))
         XCTAssertTrue(text("You've both been").waitForExistence(timeout: 25))
         for _ in 0..<12 where !(all.firstMatch.exists && all.firstMatch.isHittable) { app.swipeUp(velocity: .slow) }

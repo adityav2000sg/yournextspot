@@ -35,13 +35,13 @@ struct AllFriendsView: View {
                                     Button("Report", systemImage: "flag") { reporting = r.friend }
                                     Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = r.friend }
                                 }
+                                .friendActionDialogs(on: r.friend, blocking: $blocking, removing: $removing, reporting: $reporting)
                         }
                     }
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
-            .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reporting)
         }
         .background(Theme.ground)
         .navigationTitle("Your friends")
@@ -52,9 +52,9 @@ struct AllFriendsView: View {
                 Button("Add friends", systemImage: "person.badge.plus") { adding = true }.labelStyle(.iconOnly).tint(Theme.primaryText)
             }
         }
+        .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
         .searchable(text: $query, prompt: "Find a friend")
-        .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .task { await profiles.loadAll(store.friends) }
     }
 }
@@ -74,6 +74,8 @@ struct MuteButton: View {
 struct FriendListRow: View {
     struct Row: Identifiable {
         let friend: Friend, summary: FriendSummary, last: FriendVisit?
+        /// Their page has loaded, so nothing there means nothing logged, not a bad connection.
+        var known = true
         var id: String { friend.id }
     }
     let row: Row
@@ -84,7 +86,7 @@ struct FriendListRow: View {
         return store.friends.map { f in
             let s = profiles.summary(f, store: store)
             let last = [s.visits.first, latest[f.id]].compactMap { $0 }.max { $0.visitDate < $1.visitDate }
-            return Row(friend: f, summary: s, last: s.sharing ? last : nil)
+            return Row(friend: f, summary: s, last: s.sharing ? last : nil, known: AppConfig.demo || profiles.loaded[f.id] != nil)
         }
         .sorted { a, b in
             let x = a.summary.sharing ? a.summary.spots : -1, y = b.summary.sharing ? b.summary.spots : -1
@@ -97,7 +99,7 @@ struct FriendListRow: View {
         if row.friend.muted == true { return String(localized: "Muted") }
         guard row.summary.sharing else { return String(localized: "Keeps their visits private") }
         // Theirs may be a visit you're on and haven't rated: it stays secret, but "nothing" would be wrong.
-        guard let v = row.last else { return row.summary.spots > 0 ? "" : String(localized: "Nothing logged yet") }
+        guard let v = row.last else { return row.summary.spots > 0 || !row.known ? "" : String(localized: "Nothing logged yet") }
         return v.withYou == true ? String(localized: "With you at \(v.place.name)") : String(localized: "\(v.place.name), \(ago(v.visitDate))")
     }
 
@@ -145,19 +147,21 @@ struct FriendListRow: View {
 
 private struct FriendActionDialogs: ViewModifier {
     @EnvironmentObject var store: Store
+    /// The friend whose row this is on, so the question points at them.
+    let friend: Friend
     @Binding var blocking: Friend?
     @Binding var removing: Friend?
     @Binding var reporting: Friend?
-    private func shown(_ b: Binding<Friend?>) -> Binding<Bool> { Binding(get: { b.wrappedValue != nil }, set: { if !$0 { b.wrappedValue = nil } }) }
+    private func shown(_ b: Binding<Friend?>) -> Binding<Bool> { Binding(get: { b.wrappedValue?.id == friend.id }, set: { if !$0 { b.wrappedValue = nil } }) }
     func body(content: Content) -> some View {
         content
             .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
                                 isPresented: shown($blocking), titleVisibility: .visible) {
-                Button("Block", role: .destructive) { if let b = blocking { Task { await store.block(b) } } }
+                Button("Block", role: .destructive) { if let b = blocking { blocking = nil; Task { await store.block(b) } } }
             }
             .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
                                 isPresented: shown($removing), titleVisibility: .visible) {
-                Button("Remove", role: .destructive) { if let f = removing { Task { await store.removeFriend(f) } } }
+                Button("Remove", role: .destructive) { if let f = removing { removing = nil; Task { await store.removeFriend(f) } } }
             }
             .confirmationDialog(reporting.map { "What's wrong with \(TasteMatch.first($0.name))'s account?" } ?? "",
                                 isPresented: shown($reporting), titleVisibility: .visible) {
@@ -169,8 +173,8 @@ private struct FriendActionDialogs: ViewModifier {
 }
 
 extension View {
-    func friendActionDialogs(blocking: Binding<Friend?>, removing: Binding<Friend?>, reporting: Binding<Friend?>) -> some View {
-        modifier(FriendActionDialogs(blocking: blocking, removing: removing, reporting: reporting))
+    func friendActionDialogs(on friend: Friend, blocking: Binding<Friend?>, removing: Binding<Friend?>, reporting: Binding<Friend?>) -> some View {
+        modifier(FriendActionDialogs(friend: friend, blocking: blocking, removing: removing, reporting: reporting))
     }
 }
 

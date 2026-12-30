@@ -96,7 +96,7 @@ struct AwayCard: View {
     var body: some View {
         if where_.nearby == false {
             HStack(spacing: 12) {
-                Image(systemName: "location.slash.fill").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                Image(systemName: "location.fill").accessibilityHidden(true).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 38, height: 38).glass(Circle(), shadow: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)

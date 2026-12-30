@@ -12,7 +12,7 @@ import { cityIn, linkKind, placeNames } from "../lib/linkReader.js";
 import { readLink } from "../lib/linkFetch.js";
 import { venuePageHtml } from "../lib/venuePageHtml.js";
 import { liveVenuePages, venuePage } from "../data/venuePages.js";
-import { APP_STORE_ID, APP_STORE_URL, brandPage, esc } from "./pages.js";
+import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
  * The public side of Chili's growth loops:
@@ -32,11 +32,6 @@ const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 export const LOVED_MIN = 3;
 const KIND_LABEL: Record<string, string> = { restaurant: "Restaurants", coffee: "Cafés", bar: "Bars" };
 
-/** App Store link with Apple's campaign tags, so App Store Connect shows which page brought the download. */
-export function storeLink(ct: string): string {
-  const pt = process.env.APP_STORE_PT ?? "";
-  return `${APP_STORE_URL}?${pt ? `pt=${encodeURIComponent(pt)}&` : ""}ct=${encodeURIComponent(ct)}&mt=8`;
-}
 const base = (req: Request) => env.publicWebBase || `https://${req.get("host")}`;
 const ogMeta = (o: { title: string; desc: string; url: string; image?: string; index?: boolean; appArg?: string }) => `
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="${o.title}"><meta property="og:description" content="${o.desc}">
@@ -208,7 +203,7 @@ publicPagesRouter.get("/best/:city/:topic", async (req, res) => {
 <p class="kick">Chili city guide</p>
 <h1>The best ${label} in <span class="hot">${City}</span></h1>
 <p>${esc(desc)}</p>
-<a class="btn ember" href="${storeLink(`topic-${topic}`.slice(0, 40))}">Get Chili on the App Store</a>
+<a class="btn ember" href="${storeLink(`topic-${topic}`.slice(0, 30))}">Get Chili on the App Store</a>
 ${lovedHtml}${guideHtml}
 <p style="margin-top:28px"><a href="/best/${esc(slug)}" style="color:#FF9A6E;margin-right:16px">All of ${City}</a>${others}</p>`,
     listCss + ogMeta({ title: esc(title), desc: esc(desc), url: `${base(req)}/best/${slug}/${topic}`, index: total >= TOPIC_MIN }) + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`));
@@ -232,7 +227,7 @@ publicPagesRouter.get("/robots.txt", (req, res) => {
 publicPagesRouter.get("/cafe/:slug", (req, res) => {
   const v = venuePage(req.params.slug.toLowerCase());
   if (!v) return res.status(404).type("html").send(brandPage("Chili", `<h1>No page here <span class="hot">yet</span></h1><p>Chili keeps every restaurant, café and bar you love.</p><a class="btn ember" href="${storeLink("cafe")}">Get Chili</a>`, `<meta name="robots" content="noindex">`));
-  res.set("Cache-Control", v.status === "live" ? "public, max-age=600" : "no-store").type("html").send(venuePageHtml(v, base(req), storeLink(`cafe-${v.slug}`.slice(0, 40))));
+  res.set("Cache-Control", v.status === "live" ? "public, max-age=600" : "no-store").type("html").send(venuePageHtml(v, base(req), storeLink(`cafe-${v.slug}`.slice(0, 30))));
 });
 
 // ---------- G4 Loved on Chili ----------

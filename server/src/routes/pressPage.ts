@@ -4,7 +4,7 @@ import { env } from "../env.js";
 import { sgDay, addDays } from "../lib/growthDays.js";
 import { pressTiles, weekGrowth, type PressCounts } from "../lib/pressNumbers.js";
 import { APP_STORE_ID, brandPage, esc } from "./pages.js";
-import { storeLink } from "./publicPages.js";
+import { storeLink } from "./pages.js";
 
 /**
  * /press: "Chili in numbers" for journalists, investors and anyone writing about Chili. Live counts (each shown

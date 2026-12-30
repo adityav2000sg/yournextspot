@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { APP_STORE_ID, APP_STORE_URL, brandPage, esc } from "./pages.js";
+import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 import { TYPES } from "../lib/archetype.js";
 import { CARD_2 } from "../lib/cardColours2.js";
 import { slidingWindow } from "../lib/rateLimit.js";
@@ -171,7 +171,7 @@ function typeHtml(key: string, base: string, android: boolean, counted: boolean)
   const t = TYPES[key], c = CARD_2[key];
   const store = android
     ? `<p>Chili is on iPhone for now.</p>`
-    : `<a class="btn ember" id="get" href="${APP_STORE_URL}">Keep it on Chili</a>`;
+    : `<a class="btn ember" id="get" href="${storeLink("type")}">Keep it on Chili</a>`;
   return `${STYLE}
 <div class="view">
 ${card(key)}

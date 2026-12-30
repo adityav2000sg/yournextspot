@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { env } from "../env.js";
 import { APP_STORE_ID, brandPage, esc } from "./pages.js";
-import { storeLink } from "./publicPages.js";
+import { storeLink } from "./pages.js";
 
 /**
  * /creators: anyone who posts about food can ask for the First Edition card and 3 months of Chili Pro. They write to

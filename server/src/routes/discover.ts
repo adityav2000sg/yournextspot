@@ -101,5 +101,7 @@ discoverRouter.get("/starter", requireAuth, async (req, res) => {
     if (popular[i]) add(popular[i].name, popular[i].kind ?? "restaurant", popular[i].area, POPULAR);
     if (guide[i]) add(guide[i].name, guide[i].kind, null, guide[i].line);
   }
-  res.set("Cache-Control", "private, max-age=3600").vary("Accept-Language").json({ city, places: out.map((p) => ({ ...p, why: p.why === POPULAR ? popularIn[lang] : voteIn(p.why, lang) })) });
+  res.set("Cache-Control", "private, max-age=3600").vary("Accept-Language").json({
+    city, places: out.map((p) => p.why === POPULAR ? { ...p, by: "chili", why: popularIn[lang] } : { ...p, by: "guide", why: voteIn(p.why, lang) }),
+  });
 });

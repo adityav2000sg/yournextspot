@@ -1,7 +1,10 @@
 import XCTest
 
 /// A friend's photo on the alert about their visit: a good one, one that never comes, one that's gone, one that isn't a
-/// picture. The words always arrive. Alerts are sent by scripts/alert-host.py, on the Mac the simulator runs on.
+/// picture. The words always arrive.
+/// A simulator doesn't run ChiliAlerts for a test push (seen on iOS 27: no picture, and the link still there). So the photo
+/// tests go through TryAlert, which runs the same AlertService inside the app, and the taps through real test pushes, sent
+/// by scripts/alert-host.py on the Mac the simulator runs on. iOS starting ChiliAlerts itself needs a real iPhone.
 final class AlertPhotoUITests: XCTestCase {
     private var app: XCUIApplication!
     private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -74,25 +77,41 @@ final class AlertPhotoUITests: XCTestCase {
         return (banner, took)
     }
 
-    func testAGoodPhotoComesWithTheWords() throws {
-        try allowAlerts()
-        XCUIDevice.shared.press(.home)
-        let before = pictures()
-        let (_, took) = alert("good", "Mei went to Candlenut")
-        XCTAssertLessThan(took, 9, "Too slow")
-        XCTAssertEqual(pictures(), before + 1, "No picture on the alert")
-        XCTAssertEqual(ask("/kept")?["links"] as? Int, 0, "The photo's link stayed on the iPhone")
+    /// Runs the alert through AlertService. How long it took, and whether it has a photo.
+    private func made(_ link: String, _ title: String) throws -> (seconds: Double, photo: Bool) {
+        launch(["-tryAlert", link, "-tryAlertTitle", title])
+        let banner = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS ' photo, link '", title)).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 40), "\(title): the alert never showed")
+        let words = banner.label
+        shot(title)
+        XCTAssertTrue(words.contains("They loved it."), "The words changed")
+        XCTAssertTrue(words.contains("link gone"), "The photo's link stayed with the alert")
+        let found = try XCTUnwrap(words.firstMatch(of: /([0-9.]+)s, ([0-9]) photo/), words)
+        return (try XCTUnwrap(Double(String(found.1))), found.2 == "1")
     }
 
-    /// Words alone, once each, and never long after.
+    func testAGoodPhotoComesWithTheWords() throws {
+        try allowAlerts()
+        let before = pictures()
+        let good = try made("https://images.pexels.com/photos/29707927/pexels-photo-29707927.jpeg?w=1200", "Mei went to Candlenut")
+        XCTAssertTrue(good.photo, "No photo")
+        XCTAssertLessThan(good.seconds, 6.5)
+        XCTAssertEqual(pictures(), before + 1, "iOS didn't keep the picture")
+    }
+
+    /// Words alone, and never long after.
     func testTheWordsComeWithoutAPhoto() throws {
         try allowAlerts()
-        XCUIDevice.shared.press(.home)
         let before = pictures()
-        for (kind, title) in [("gone", "Arjun went to Level33"), ("odd", "Priya went to Atlas"), ("slow", "Sam went to Tiong Bahru")] {
-            let (_, took) = alert(kind, title)
-            XCTAssertLessThan(took, 12, "The \(kind) photo held the words back")
+        for (link, title) in [("https://images.pexels.com/photos/1/none.jpeg", "Arjun went to Level33"), ("https://example.com/", "Priya went to Atlas"),
+                              ("http://images.pexels.com/photos/29707927/pexels-photo-29707927.jpeg?w=1200", "Priya went to Kiln")] {
+            let r = try made(link, title)
+            XCTAssertFalse(r.photo, "\(title): a picture from nowhere")
+            XCTAssertLessThan(r.seconds, 6.5, title)
         }
+        let slow = try made("https://10.255.255.1/none.jpg", "Sam went to Tiong Bahru")
+        XCTAssertFalse(slow.photo)
+        XCTAssertLessThan(slow.seconds, 7, "A slow photo held the words back")
         XCTAssertEqual(pictures(), before, "A picture from nowhere")
     }
 

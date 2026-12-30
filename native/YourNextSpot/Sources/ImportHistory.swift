@@ -1040,7 +1040,7 @@ struct ImportHistoryView: View {
                         ForEach($rows) { $row in
                             if row.kind == k {
                                 ImportRowView(row: $row, already: !row.asking && row.place.map { known.contains($0.id) } ?? false)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row) }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row).tint(Ember.stem) }
                                     .contextMenu { MenuItems { moveButton($row) } }
                             }
                         }
@@ -1088,7 +1088,6 @@ struct ImportHistoryView: View {
         return Button { withAnimation { row.wrappedValue.kind = to } } label: {
             Label(to == .been ? "Move to Been" : "Move to Want to try", systemImage: to == .been ? "fork.knife" : "bookmark")
         }
-        .tint(Ember.stem)
     }
 
     /// Everything that isn't the main action lives here, not in a row of loose links under the button.

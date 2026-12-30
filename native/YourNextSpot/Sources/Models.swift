@@ -1346,6 +1346,12 @@ final class Store: ObservableObject {
         if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
     }
 
+    /// A visit of yours that the server made a shared one, and the people on it by name. Kept here only, like `nameGuests`.
+    func nowShared(_ visitID: String, _ o: Outing) {
+        if let i = visits.firstIndex(where: { $0.id == visitID }), visits[i].outingId != o.id { visits[i].outingId = o.id; save() }
+        nameGuests(from: o)
+    }
+
     /// What you spent is your part of the bill, whoever last changed it. Without this, a friend's new split showed on the
     /// bill and nowhere else: "You spent" and every total kept the old amount until you saved the visit yourself.
     /// An amount you typed that never came from a bill is yours, and stays. `asked`: when the server was asked for `o`.
@@ -2859,6 +2865,12 @@ enum Money {
         guard figures.count > 3 else { return n }
         let out = figures.enumerated().map { i, c in (i > 0 && (figures.count - i) % 3 == 0 ? "," : "") + String(c) }.joined()
         return sign + out + n.dropFirst(whole.count)
+    }
+
+    /// A saved cost as it's read: "Rp1500000" is Rp1,500,000. What somebody wrote in words stays as it is.
+    static func shown(_ cost: String, country: String) -> String {
+        guard let m = parse(cost), precise(m.symbol, m.value) == cost else { return cost }
+        return m.value == m.value.rounded() ? join(m.symbol, grouped(String(format: "%.0f", m.value))) : exact(m.symbol, m.value, country: country)
     }
 
     /// What a cost is saved as: to the cent, and no decimals on a round number.

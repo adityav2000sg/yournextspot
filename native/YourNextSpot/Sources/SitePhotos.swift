@@ -277,6 +277,10 @@ enum SitePhotos {
             let k = (attr("property", in: g[0]) ?? attr("name", in: g[0]) ?? "").lowercased()
             if ["og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src"].contains(k), let c = attr("content", in: g[0]), let u = ok(c) { out.append(u) }
         }
+        // Two older ways of declaring the page's picture, and the one search engines read: what the business says it looks like.
+        for g in matches("<link\\b([^>]*)>", in: html) where (attr("rel", in: g[0]) ?? "").lowercased() == "image_src" { if let h = attr("href", in: g[0]), let u = ok(h) { out.append(u) } }
+        for g in matches("<meta\\b([^>]*)>", in: html) where (attr("itemprop", in: g[0]) ?? "").lowercased() == "image" { if let c = attr("content", in: g[0]), let u = ok(c) { out.append(u) } }
+        out += business(html).compactMap(ok)
         var seen = Set<String>()
         func once(_ l: [URL]) -> [URL] { l.filter { seen.insert($0.absoluteString.components(separatedBy: "?")[0]).inserted } }
         if previews { return once(out) }
@@ -293,6 +297,29 @@ enum SitePhotos {
         // Sites drawn by script keep their pictures in the page's data.
         for g in matches("(https?:(?:\\\\?/){2}[^\"'\\s<>()]+?\\.(?:jpe?g|webp|png))", in: html) { if let u = ok(g[0]) { out.append(u) } }
         return once(out)
+    }
+
+    /// The pictures a page gives for the business itself in its schema.org data, never its logo or its dishes'.
+    static func business(_ html: String) -> [String] {
+        let kinds = ["restaurant", "cafeorcoffeeshop", "barorpub", "foodestablishment", "localbusiness", "bakery", "winery", "brewery", "nightclub", "fastfoodrestaurant", "icecreamshop"]
+        func addresses(_ v: Any?) -> [String] {
+            switch v {
+            case let s as String: [s]
+            case let a as [Any]: a.flatMap(addresses)
+            case let d as [String: Any]: addresses(d["contentUrl"] ?? d["url"])
+            default: []
+            }
+        }
+        func walk(_ v: Any, _ depth: Int) -> [String] {
+            guard depth < 6 else { return [] }
+            if let a = v as? [Any] { return a.flatMap { walk($0, depth + 1) } }
+            guard let d = v as? [String: Any] else { return [] }
+            let types = ((d["@type"] as? [String]) ?? (d["@type"] as? String).map { [$0] } ?? []).map { $0.lowercased() }
+            return (types.contains(where: kinds.contains) ? addresses(d["image"]) + addresses(d["photo"]) : []) + (d["@graph"].map { walk($0, depth + 1) } ?? [])
+        }
+        return matches("<script\\b[^>]*application/ld\\+json[^>]*>(.*?)</script>", in: html).flatMap { g in
+            (g[0].data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) }).map { walk($0, 0) } ?? []
+        }
     }
 
     private static func matches(_ pattern: String, in s: String) -> [[String]] {

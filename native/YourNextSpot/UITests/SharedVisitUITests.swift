@@ -80,6 +80,151 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual(visits(ana).count, 1, "Ana's own visit has to stay")
     }
 
+    // MARK: a name typed before they had Chili
+
+    /// Ana typed "Aunty". Whoever joins later may be her aunt, and only Ana can say: yes puts them on the visit and asks them.
+    func testIsThisTheNameYouTyped() {
+        log(ana, Self.cafe, with: [ben.name, "Aunty"], tag: [ben], guests: ["Aunty"])
+        let mia = person("Mia")
+        friends(mia, ana)
+        XCTAssertEqual(invites(mia).count, 0, "Put on the visit on a guess")
+        open(as: ana)
+        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Is \(mia.first) \u{201C}Aunty\u{201D}?")).firstMatch
+        find(question)
+        XCTAssertTrue(question.label.contains("Tanjong Beans"), question.label)
+        shot("1 is it them")
+        find(app.buttons["Yes, that's them"]).tapWhenReady()
+        until("Mia asked") { self.invites(mia).count == 1 }
+        XCTAssertEqual((invites(mia)[0]["you"] as? [String: Any])?["accepted"] as? Bool, false, "Said yes for her")
+        XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Still asking")
+        shot("2 answered")
+        XCTAssertEqual((visits(ana)[0]["withNames"] as? [String])?.sorted(), [ben.name, mia.name].sorted())
+        // On Ana's own visit: a friend with a face, and no "Aunty" anywhere.
+        openVisit(as: ana, "Tanjong Beans")
+        onceEach([ben.first, mia.first]); neverAStranger(); nobodyCalled("Aunty", "after the yes")
+        shot("3 Ana's visit")
+        // And on Mia's phone, the usual question.
+        open(as: mia)
+        closeInvite()
+        find(app.buttons["I was there"]).tapWhenReady()
+        app.buttons["Obsessed"].tapWhenReady()
+        until("Mia's visit joined to Ana's") { self.visits(mia).first?["outingId"] is String }
+        shot("4 Mia said yes")
+    }
+
+    /// No, with a way back; then it's never asked again. The visit nobody shared stays as it was.
+    func testSomebodyElseIsNotAskedAgain() {
+        log(ana, Self.cafe, with: ["Aunty"], tag: [])
+        let mia = person("Mia")
+        friends(mia, ana)
+        open(as: ana)
+        find(app.buttons["Somebody else"]).tapWhenReady()
+        app.buttons["Undo"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Yes, that's them"].waitForExistence(timeout: 5))
+        sleep(6)
+        XCTAssertEqual(list(ana, "/outings", "who").count, 1, "Undone, but the answer went")
+        find(app.buttons["Somebody else"]).tapWhenReady()
+        until("the no kept") { self.list(self.ana, "/outings", "who").isEmpty }
+        open(as: ana)
+        sleep(4)
+        XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Asked again")
+        XCTAssertEqual(visits(ana)[0]["withNames"] as? [String], ["Aunty"])
+        XCTAssertEqual(invites(mia).count, 0)
+    }
+
+    /// Only names on it, so it was never a shared visit: a yes makes it one.
+    func testAYesSharesAVisitThatWasOnlyYours() {
+        log(ana, Self.cafe, with: ["Aunty"], tag: [])
+        let mia = person("Mia")
+        friends(mia, ana)
+        open(as: ana)
+        find(app.buttons["Yes, that's them"]).tapWhenReady()
+        until("Mia asked") { self.invites(mia).count == 1 }
+        XCTAssertEqual(visits(ana).count, 1)
+        openVisit(as: ana, "Tanjong Beans")
+        onceEach([mia.first]); neverAStranger()
+    }
+
+    // MARK: it turns up by itself, with Chili open and nobody touching it (no notifications on a simulator)
+
+    /// Somebody new joins through Ana's link and logs a place: she sees both within seconds.
+    func testANewFriendAndTheirVisitTurnUpByThemselves() {
+        open(as: ana, "-tab", "friends")
+        XCTAssertTrue(shows(ben.name, 15))
+        let mia = person("Mia")
+        joinByLink(mia, of: ana)
+        XCTAssertTrue(shows(mia.name, 14), "Mia joined and Ana doesn't see her")
+        log(mia, Self.bar, with: [], tag: [])
+        XCTAssertTrue(shows("Duxton Cellar", 14), "Mia logged a bar and Ana doesn't see it")
+        shot("a new friend, by herself")
+        // And gone the same way.
+        api(mia, "DELETE", "/friends/\(ana.id)", nil)
+        until("Mia gone from Ana's friends", 14) { !self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", mia.name)).firstMatch.exists }
+    }
+
+    /// Tagged while Chili is open: the question opens by itself. Taken back before it's answered: it goes.
+    func testATagTurnsUpByItselfAndGoesWhenItsTakenBack() {
+        open(as: ben)
+        sleep(6)
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 14), "The tag didn't turn up")
+        app.buttons["Close"].firstMatch.tapWhenReady()
+        find(app.buttons["I was there"])
+        api(ana, "DELETE", "/visits/\(key)", nil)
+        until("the question gone with the visit", 16) { !self.app.buttons["I was there"].exists }
+        XCTAssertEqual(visits(ben).count, 0)
+    }
+
+    /// The case from 30 December: two friends at the table, a third typed in before she had Chili, joined by one friend's
+    /// link and then the other's. The visit is on her phone, once, without closing anything.
+    func testNamedBeforeJoiningThenInvitedByBoth() {
+        let mia = person("Mia")
+        log(ana, Self.cafe, with: [ben.name, "Mia"], tag: [ben], guests: ["Mia"])
+        open(as: mia)
+        sleep(6)
+        joinByLink(mia, of: ben)
+        joinByLink(mia, of: ana)
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 16), "The visit didn't turn up")
+        XCTAssertEqual(invites(mia).count, 1)
+        shot("named, then joined")
+        app.buttons["Close"].firstMatch.tapWhenReady()
+        find(app.buttons["I was there"]).tapWhenReady()
+        app.buttons["Solid"].tapWhenReady()
+        until("Mia's visit joined to Ana's") { self.visits(mia).first?["outingId"] is String }
+        XCTAssertEqual(visits(mia).count, 1)
+    }
+
+    /// A visit's link tapped with no signal: it says so, keeps the link, and the friend and the visit are there once there's signal.
+    func testAVisitsLinkOpenedWithNoSignalTurnsUpLater() {
+        let mia = person("Mia"), key = log(ana, Self.cafe, with: ["Mia"], tag: [], guests: ["Mia"])
+        let token = URL(string: link(from: ana, "Mia", key: key))?.lastPathComponent ?? ""
+        open(as: mia, "-noSignal", "25")
+        app.open(URL(string: "yournextspot://outing/" + token)!)
+        XCTAssertTrue(shows("Check your connection", 12), "Nothing said there was no signal")
+        XCTAssertEqual(outings(mia).count + invites(mia).count, 0)
+        shot("no signal")
+        until("the link gone up by itself", 50) { self.invites(mia).count + self.outings(mia).count == 1 }
+        XCTAssertTrue(shows("Tanjong Beans", 15), "The visit didn't turn up on Mia's phone")
+        shot("signal again")
+    }
+
+    /// Opened in a lift: friends are there soon after the signal is, not on the next launch.
+    func testFriendsComeOnceTheresSignal() {
+        open(as: ana, "-tab", "friends", "-noSignal", "8")
+        XCTAssertTrue(shows(ben.name, 30))
+    }
+
+    private func joinByLink(_ p: Someone, of inviter: Someone) {
+        let me = (raw("GET", "/me", inviter).1 as? [String: Any])?["user"] as? [String: Any]
+        let u = URLComponents(string: me?["inviteUrl"] as? String ?? "")
+        XCTAssertNotNil(u?.queryItems?.first?.value, "No invite link: \(me ?? [:])")
+        api(p, "POST", "/friends/invite", ["code": u?.path.components(separatedBy: "/").last ?? "", "key": u?.queryItems?.first { $0.name == "k" }?.value ?? ""])
+    }
+
+    private func shows(_ words: String, _ t: TimeInterval) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: t)
+    }
+
     // MARK: 3: he'd logged it himself
 
     func testATickLinksTheVisitHeAlreadyLogged() {
@@ -1272,7 +1417,13 @@ final class SharedVisitUITests: XCTestCase {
 
     /// From the place's page to the visit, by its card.
     private func toCard(moment: String? = "Dinner") {
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@ OR label CONTAINS %@", ", " + (moment ?? ""), ", " + (moment ?? "") + ", ")).firstMatch).tapWhenReady()
+        let card = app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@ OR label CONTAINS %@", ", " + (moment ?? ""), ", " + (moment ?? "") + ", ")).firstMatch
+        // Made-up people and places, so what is there instead can be printed.
+        if !card.waitForExistence(timeout: 8) {
+            app.swipeUp(); app.swipeUp()
+            if !card.exists { XCTFail("No visit on the page. Buttons: " + app.buttons.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: " | ")) }
+        }
+        find(card).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

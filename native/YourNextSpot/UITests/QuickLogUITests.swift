@@ -208,6 +208,14 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(ask.waitForNonExistence(timeout: 8), "It's still asking")
     }
 
+    /// The search on a line like that: another way on while it's still looking, and never "nothing called that".
+    func testSearchWithBarsButNothingGetsThrough() {
+        launch(here: "nowhere", ["-deadLine", "-search", "-q", "Qwistleby"])
+        XCTAssertTrue(app.staticTexts["Can't find it?"].waitForExistence(timeout: 30)); shot("dead-search-slow")
+        XCTAssertTrue(app.staticTexts["You're offline"].waitForExistence(timeout: 60)); shot("dead-search")
+        XCTAssertFalse(app.staticTexts["Nothing called that. Yet."].exists)
+    }
+
     // MARK: Large text
 
     /// The largest text Chili shows: the verdicts stack, and both taps are still there.

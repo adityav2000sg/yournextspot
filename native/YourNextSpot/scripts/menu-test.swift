@@ -59,9 +59,11 @@ read("<h2>麺類</h2><dl><dt>醤油ラーメン</dt><dd>¥900</dd><dt>味噌ラ�
 // Arabic.
 read("<h2>القهوة</h2>" + [("قهوة عربية", 15), ("كرك", 8), ("لاتيه", 24)].map { "<p>\($0.0)</p><p>\($0.1) د.إ</p>" }.joined() + "<h2>الحلويات</h2>" + [("كنافة", 35), ("لقيمات", 28)].map { "<p>\($0.0)</p><p>\($0.1) د.إ</p>" }.joined(),
      "AED", [("القهوة", [("قهوة عربية", 15), ("كرك", 8), ("لاتيه", 24)]), ("الحلويات", [("كنافة", 35), ("لقيمات", 28)])], "Arabic")
-// Beans and mugs aren't lunch.
+// A mug and a tote for sale: it's a shop, and nothing on it is taken for the table's menu.
+none("<h2 class=t>Coffee</h2>" + ["Espresso", "Filter", "Mocha", "Latte", "Cortado"].enumerated().map { shop($1, "Hot", "AED \(18 + $0)") }.joined() + "" + shop("Ceramic Mug", "Blue", "AED 90") + shop("Tote", "Canvas", "AED 60"),
+     "AED", "a mug among the coffee")
 read("<h2 class=t>Coffee</h2>" + ["Espresso", "Filter", "Mocha", "Latte", "Cortado"].enumerated().map { shop($1, "Hot", "AED \(18 + $0)") }.joined() + "<h2 class=t>Retail</h2>" + shop("Ceramic Mug", "Blue", "AED 90") + shop("Tote", "Canvas", "AED 60"),
-     "AED", [("Coffee", [("Espresso", 18), ("Filter", 19), ("Mocha", 20), ("Latte", 21), ("Cortado", 22)])], "leaves the shop out")
+     "AED", [("Coffee", [("Espresso", 18), ("Filter", 19), ("Mocha", 20), ("Latte", 21), ("Cortado", 22)])], "leaves the retail shelf out")
 
 // Squarespace's own menu block.
 func block(_ n: String, _ d: String, _ p: String) -> String { "<div class=\"menu-item\"><div class=\"menu-item-title\">\(n)</div><div class=\"menu-item-description\">\(d)</div><div class=\"menu-item-price-bottom\"><span class=\"currency-sign\">£</span>\(p)</div></div>" }
@@ -127,6 +129,54 @@ check(MenuLinks.choose(areas, name: "Imad's", area: "Soho", city: "London", coun
 check(links("<a href='#menu'>Menu</a>").isEmpty, "a link down the same page")
 check(links("<a href='/a.jpg'><img alt='Our menu' src=x></a>").first?.form == .picture, "a picture named by its alt text")
 check(links("<a href='/ja/メニュー'>メニュー</a>").count == 1, "Japanese link")
+
+// MARK: This spot's, or nothing
+// Two real ones that went wrong on 30 December 2026, rebuilt from what was on them.
+func siteOf(_ name: String, _ area: String, _ city: String, _ country: String, _ home: String, _ html: String) -> MenuSite { MenuSite(name: name, area: area, city: city, country: country, home: URL(string: home)!, html: html) }
+func url(_ s: String) -> URL { URL(string: s)! }
+// Burnt Ends, the restaurant, links to its bakery's web shop.
+let ends = siteOf("Burnt Ends", "Dempsey", "Singapore", "SG", "https://burntends.com.sg/", "<title>Burnt Ends</title><a href='/menu'>Menu</a><a href='https://bakery.burntends.com.sg/'>Bakery</a>")
+check(!ends.reads(url("https://bakery.burntends.com.sg/"), "Menu"), "never the bakery's own site")
+check(!ends.reads(url("https://bakery.burntends.com.sg/menu.pdf"), "Menu"), "nor a file on it")
+check(!ends.reads(url("https://orders.burntends.com.sg/menu"), "Menu"), "never another subdomain")
+check(ends.reads(url("https://www.burntends.com.sg/menu"), "Menu") && ends.fits(url("https://burntends.com.sg/menu"), words: "Menu", names: "Menu | Burnt Ends"), "its own menu")
+check(ends.reads(url("https://static1.squarespace.com/static/a/menu.pdf"), "Menu") && ends.reads(url("https://cdn.burntends.com.sg/menu.pdf"), "Menu"), "a file where the site builder keeps it")
+check(!ends.reads(url("https://burntends.com.sg/gift-cards"), "Gift cards") && !ends.reads(url("https://burntends.com.sg/shop/menu"), "Menu"), "no gift page and no shop")
+check(siteOf("Tiong Bahru Bakery", "Tiong Bahru", "Singapore", "SG", "https://tiongbahrubakery.com/", "").reads(url("https://tiongbahrubakery.com/bakery-menu"), "Bakery menu"), "a bakery's own menu")
+let sold = [("Galette des Rois", 58), ("Candy Cane Cookie x6", 36), ("New York Cheesecake", 98), ("Lemon Meringue Doughnuts", 13), ("Nutella Doughnuts", 13), ("Sourdough Loaf", 14)]
+none(sold.map { shop($0.0, "Order ahead", "$\($0.1)") }.joined() + shop("Tote Bag", "Canvas", "$25") + shop("Burnt Ends Book", "Signed", "$95"), "SGD", "the bakery's shop")
+none(sold.map { shop($0.0, "Order ahead", "$\($0.1)") + "<a href='/?add-to-cart=1'>Add to cart</a>" }.joined(), "SGD", "a shop by its buttons")
+check(!MenuReading.isName("From") && !MenuReading.isName("from") && !MenuReading.isName("Per piece") && !MenuReading.isName("Platter serves"), "words beside a price aren't dishes")
+check(["Tote Bag", "Burnt Ends Book", "Ceramic Mug", "Gift Card", "T-shirt", "House Coffee Beans"].allSatisfy(MenuReading.isGoods) && !["Mug Cake", "Broad Beans", "Green Beans", "Shepherd's Pie", "Booked Beef", "Mushroom Cap"].contains(where: MenuReading.isGoods), "goods and dishes")
+// Reif in Bur Dubai: the only menu linked is Abu Dhabi's, by its title and its hotel.
+let reifHome = "<title>Reif Japanese Kushiyaki</title><a href='/visual-menu-reif-intercontinental-residence'>Visual menu</a><a href='/dar-wasl'>Dar Wasl</a><a href='/dubai-hills'>Dubai Hills</a><a href='/mirdif'>Mirdif</a>"
+let abu = url("https://reifkushiyaki.com/visual-menu-reif-intercontinental-residence")
+for area in ["Bur Dubai", "Al Fahidi", "Dubai Hills", ""] {
+    let r = siteOf("Reif Japanese Kushiyaki", area, "Dubai", "AE", "https://reifkushiyaki.com/", reifHome)
+    check(r.several && !r.fits(abu, words: "Visual menu", names: "Visual Menu - Reif Abu Dhabi"), "never Abu Dhabi's in \(area)")
+    check(!r.fits(abu, words: "Visual menu"), "nor by its address alone in \(area)")
+    check(!r.fits(url("https://reifkushiyaki.com/menu"), words: "Menu", names: "Menu | Reif Japanese Kushiyaki"), "several places, and it doesn't say which: \(area)")
+    check(r.fits(url("https://reifkushiyaki.com/dubai-hills-menu"), words: "Dubai Hills menu") == (area == "Dubai Hills"), "Dubai Hills only in Dubai Hills: \(area)")
+}
+check(siteOf("Reif Japanese Kushiyaki", "Al Wasl", "Dubai", "AE", "https://reifkushiyaki.com/", reifHome).fits(url("https://reifkushiyaki.com/dar-wasl-menu"), words: "Dar Wasl menu"), "Dar Wasl is in Al Wasl")
+let sticks = MenuHTML.menu("<h1>Kushiyaki</h1>" + [("Negima", 38), ("Tsukune", 36), ("Wagyu", 85), ("Asparagus", 28), ("Shiitake", 26), ("Unagi", 48)].map { "<div class=n>\($0.0) 2</div><div class=u>PCS</div><div class=p>AED \($0.1)</div>" }.joined(), local: "AED")
+check(sticks?.dishes.map(\.price) == [38, 36, 85, 28, 26, 48] && sticks?.groups.contains { $0.title.lowercased().contains("pcs") } == false, "two pieces isn't two dirhams", show(sticks))
+none(["KUSHIYAKI", "GYOZA", "NEGIMA", "TSUKUNE", "TEBASAKI", "KARAAGE", "UNAGI"].enumerated().map { "<div class=n>\($1) \($0 + 2)</div><div class=u>\(["PCS", "pieces", "pax", "g", "ml", "PCS", "pcs"][$0])</div>" }.joined(), "AED", "how many, with no price at all")
+// Saddle's café list says over it that it's One Za'abeel's.
+let zaabeel = "<title>Saddle Cafe - Saddle Group</title><span class=s>One Za'abel UAE</span><h6>SADDLE CAFE MENU</h6><h2>TOASTS</h2>" + shop("Avocado Toast", "Sourdough", "AED 42.00")
+for (area, ok) in [("Al Wasl", false), ("One Za'abeel", true)] {
+    let home = "<title>Home - Saddle Group</title><a href='/saddle-truck-menu-uae'>Truck</a><a href='/locations'>Locations</a>"
+    check(siteOf("Saddle Café", area, "Dubai", "AE", "https://saddledubai.com/", home).fits(url("https://saddledubai.com/saddle-cafe-uae/"), words: "Saddle Cafe Menu", names: MenuHTML.names(zaabeel)) == ok, "the branch written over the list: \(area)", MenuHTML.names(zaabeel))
+}
+let halves = MenuHTML.menu("<h2 class=t>Savoury</h2><h3 class=n>Mozzarella &amp; Tomato</h3><h3 class=n>Sourdough Sandwich</h3><b class=p>AED 44</b>" + ["Toast", "Croissant", "Granola", "Omelette", "Pancakes"].enumerated().map { "<h3 class=n>\($1)</h3><b class=p>AED \(30 + $0)</b>" }.joined(), local: "AED")
+check(halves?.dishes.map(\.name) == ["Toast", "Croissant", "Granola", "Omelette", "Pancakes"], "never half a name", show(halves))
+// Other branches, countries and hotels.
+let one = siteOf("Brat", "Shoreditch", "London", "GB", "https://brat.example/", "<title>Brat</title><a href='/menu'>Menu</a>")
+check(!one.several && one.fits(url("https://brat.example/menu"), words: "Menu", names: "Menu | Brat Restaurant, Shoreditch"), "one place, one menu")
+check(!one.fits(url("https://brat.example/menu"), words: "Menu", names: "Brat Soho"), "a heading that names another part of town")
+check(!one.fits(url("https://brat.example/menu-dubai"), words: "Menu"), "another country's")
+check(one.fits(url("https://brat.example/x"), words: "Food", under: true), "what hangs off its own menu page")
+check(siteOf("Zuma", "DIFC", "Dubai", "AE", "https://z.example/", "<title>Zuma</title><a href='/locations'>Locations</a>").fits(url("https://z.example/menu"), words: "Menu", names: "Zuma") == false, "a page of locations and a menu that names none")
 
 // MARK: PDFs and photos
 func piece(_ t: String, _ x: Double, _ y: Double, _ w: Double = 0.2, _ h: Double = 0.015) -> MenuPiece { MenuPiece(text: t, x: x, y: y, w: w, h: h) }

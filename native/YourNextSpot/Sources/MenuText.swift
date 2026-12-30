@@ -114,7 +114,7 @@ enum MenuReading {
     private static let size = #"(?:small|medium|large|regular|glass|bottle|btl|single|double|half|full|hot|iced|cold|s|m|l|r|gls|\d{2,3}\s?ml|\d{1,2}\s?oz)"#
     /// A comma between two prices has a space after it, or it's part of a number; and nothing on a menu has more than six
     /// prices. Without both, a line like "20,21,22,…" could be read in millions of ways, and the phone tried them all.
-    private static let between = "(?:\\s*[/|·•]\\s*|\\s*,\\s+|\\s+)"
+    private static let between = "(?:\\s*[/|·•–—]\\s*|\\s+-\\s+|\\s*,\\s+|\\s+)"
     private static let onlyRe = try! NSRegularExpression(pattern: "^(?:from\\s+|\(size)\\s*:?\\s*)?\(one)(\(between)(?:\(size)\\s*:?\\s*)?\(one)){0,5}$", options: .caseInsensitive)
     private static let firstRe = try! NSRegularExpression(pattern: one, options: .caseInsensitive)
     /// A price at the end of a line that starts with words.
@@ -131,7 +131,7 @@ enum MenuReading {
             return MenuMoney.number(n + k, currency: currency).map { ($0, g(1) ?? g(4)) }
         }
         // "250ml 18" and "8oz 4.50": the size isn't the price.
-        let sized = s.replacingOccurrences(of: #"\d{1,4}\s?(?:ml|cl|oz|g|gr|kg|cm|pcs?|pieces)\b"#, with: "", options: [.regularExpression, .caseInsensitive])
+        let sized = s.replacingOccurrences(of: #"\d{1,4}\s?(?:ml|cl|oz|g|gr|kg|cm|pcs?|pieces?|pax|persons?|people|servings?)\b"#, with: "", options: [.regularExpression, .caseInsensitive])
         if sized != s { return prices(in: sized, currency: currency) }
         let found = all.compactMap(price)
         guard let first = found.first(where: { $0.1 != nil }) ?? found.first, MenuMoney.sane(first.0, currency) else { return nil }
@@ -198,7 +198,23 @@ enum MenuReading {
         if said.isSubset(of: days) || l.range(of: #"(?:^|[\s,])(?:street|floor|level|block|unit|building|table for|tables? of|gate|phase|route|since|page)$|\d.*\sroad$"#, options: .regularExpression) != nil { return false }
         // "Mon to Fri, 8am" and phone numbers.
         if l.range(of: #"\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\d{1,2}:\d{2}|\+\d{2,}|\d{3}[ -]\d{3,4}"#, options: .regularExpression) != nil { return false }
+        // "From", "Per piece": what stands beside a price, never a dish.
+        if said.isSubset(of: besides) || l.range(of: #"\b(?:serves|for|from)$"#, options: .regularExpression) != nil { return false }
+        // Dates, and a price that got into the name.
+        if !said.isDisjoint(with: months), said.count <= 6, said.contains(where: { $0.allSatisfy(\.isNumber) }) || said.isSubset(of: months.union(days)) { return false }
+        if markRe.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil { return false }
         return !s.hasSuffix("?")
+    }
+    private static let months: Set<String> = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
+    private static let besides: Set<String> = ["from", "to", "price", "prices", "per", "each", "only", "starting", "starts", "at", "piece", "pieces", "pc", "pcs", "pax", "person", "persons", "people", "serving", "servings", "g", "gr", "kg", "ml", "cl", "oz", "size",
+                                               "small", "medium", "large", "regular", "the", "and", "or", "of", "a", "x"]
+    /// Things you'd carry home, not eat. One of them for sale and the page is a shop's, whatever else is on it.
+    static func isGoods(_ s: String) -> Bool {
+        let w = words(s.lowercased())
+        if !w.isDisjoint(with: ["tote", "totes", "tshirt", "shirt", "shirts", "hoodie", "hoodies", "sweatshirt", "apron", "aprons", "tumbler", "tumblers", "keychain", "keychains", "keyring", "sticker", "stickers", "cookbook", "cookbooks", "notebook",
+                                "poster", "posters", "postcard", "postcards", "candle", "candles", "giftcard", "hamper", "hampers", "voucher", "vouchers", "merch", "merchandise", "socks", "umbrella", "aeropress", "chemex", "subscription"]) { return true }
+        let l = key(s)
+        return l.range(of: #"\b(?:book|books|mug|mugs|gift cards?|gift sets?|gift box(?:es)?|t shirts?|baseball cap|filter papers?|whole beans?|wholesale coffee|coffee beans?)$"#, options: .regularExpression) != nil
     }
     private static let days: Set<String> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "to", "and", "daily", "weekdays", "weekends"]
     private static func words(_ l: String) -> Set<String> { Set(l.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }) }
@@ -218,10 +234,9 @@ enum MenuReading {
     /// Words a section could be called.
     private static func isTitle(_ s: String) -> Bool {
         let l = s.lowercased()
-        return s.unicodeScalars.contains(where: CharacterSet.letters.contains) && !["cookie", "©", "http", "@", "copyright", "add to", "view", "click", "download", "back to"].contains { l.contains($0) }
+        return !s.hasPrefix("(") && s.unicodeScalars.contains(where: CharacterSet.letters.contains) && !["cookie", "©", "http", "@", "copyright", "add to", "view", "click", "download", "back to"].contains { l.contains($0) }
             && l.range(of: #"^(?:v|vg|vegan|vegetarian|gf|new|popular|spicy|n|d|g)$"#, options: .regularExpression) == nil
     }
-    /// Beans, mugs and gift cards are on many cafés' sites; they aren't what you'd order at the table.
     private static func isShop(_ title: String) -> Bool {
         let w = words(title.lowercased())
         return !w.isDisjoint(with: ["merch", "merchandise", "retail", "gift", "gifts", "equipment", "accessories", "subscription", "subscriptions", "apparel", "beans"])
@@ -234,6 +249,10 @@ enum MenuReading {
         var lines = lines.map { l -> MenuLine in
             var l = l; l.text = l.text.replacingOccurrences(of: "\u{00A0}", with: " ").trimmingCharacters(in: .whitespacesAndNewlines); return l
         }.filter { !$0.text.isEmpty }
+        // "Kushiyaki 2" and "PCS" in two boxes: how many you get, not what it costs.
+        lines = lines.reduce(into: []) { out, l in
+            if let last = out.last, last.text.last?.isNumber == true, l.text.range(of: #"(?i)^(?:pcs?|pieces?|pax|persons?|people|servings?|gr?|kg|ml|cl|oz)\b"#, options: .regularExpression) != nil { out[out.count - 1].text += " " + l.text } else { out.append(l) }
+        }
         guard let code = currency(lines.map(\.text), local: local) else { return nil }
 
         enum Kind { case words, price(Price), dish(String, Price, Bool) }
@@ -296,7 +315,7 @@ enum MenuReading {
         let describing = follow.max { $0.value < $1.value }?.key ?? "\u{0}"
         var groups: [MenuGroup] = [], had = Set<String>()
         run = []
-        var afterDish = false
+        var afterDish = false, goods = false
         // How often each look turns up: a section's title is rarer than its dishes, a description isn't.
         let looks = Dictionary(lines.map { ($0.style, 1) }, uniquingKeysWith: +), priced = kinds.filter { if case .words = $0 { false } else { true } }.count
         /// `before`: the lines between the last price and this dish. Names the section they start, if they do.
@@ -313,6 +332,7 @@ enum MenuReading {
         }
         func add(_ raw: String, _ p: Price) {
             let name = clean(raw), key = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            if isGoods(name), !isShop(groups.last?.title ?? "") { goods = true }
             // The same page is often written twice, once for phones: one dish, once.
             guard isName(name) else { return }
             guard had.insert(key).inserted else {
@@ -341,9 +361,13 @@ enum MenuReading {
                 while c.count > 1, describes(lines[c.last!].text, after: lines[c[c.count - 2]]) { c.removeLast() }
                 guard let n = c.last else { continue }
                 open(run.prefix { $0 < n })
+                // Two lines of the names' own look and one price: a long name on two lines, or a dish with no price before this
+                // one. "Sourdough Sandwich" alone would be half of either.
+                if styled, n > 0, run.contains(n - 1), lines[n - 1].style == nameStyle, lines[n].style == nameStyle, lines[n - 1].style.contains("."), !lines[n - 1].style.hasSuffix("."), isName(clean(lines[n - 1].text)) { continue }
                 add(lines[n].text, p)
             }
         }
+        if goods { return nil }
         return tidy(MenuText(groups: groups, currency: code.said ? code.code : nil), local: code.code)
     }
 
@@ -369,7 +393,11 @@ enum MenuReading {
     /// Sections with something in them, and only if the whole reads like a menu.
     static func tidy(_ m: MenuText, local: String) -> MenuText? {
         var m = m
-        m.groups = m.groups.filter { !$0.dishes.isEmpty && !isShop($0.title) }.reduce(into: []) { out, g in
+        // Beans under "Retail" are kept apart by the menu itself. A mug among the food means a shop's page, and who knows which
+        // of the rest is served at the table.
+        m.groups = m.groups.filter { !$0.dishes.isEmpty && !isShop($0.title) }
+        if m.dishes.contains(where: { isGoods($0.name) }) { return nil }
+        m.groups = m.groups.reduce(into: []) { out, g in
             if let last = out.last, last.title == g.title { out[out.count - 1].dishes += g.dishes } else { out.append(g) }
         }
         let all = m.dishes, prices = all.compactMap(\.price).sorted()
@@ -445,10 +473,29 @@ struct MenuIndex {
 
 enum MenuHTML {
     static func menu(_ html: String, local: String) -> MenuText? {
+        if isShop(html) { return nil }
         // What the page tells search engines is the cleanest, then what it shows, then the data it draws itself from.
         let said = structured(html, local: local), shown = MenuReading.menu(lines(html), local: local)
         if let said, said.dishes.count >= (shown?.dishes.count ?? 0) / 2 { return said }
         return shown ?? embedded(html, local: local)
+    }
+
+    /// A web shop: it sells to take home or have sent, not what's on the table's menu.
+    static func isShop(_ html: String) -> Bool {
+        func times(_ p: String) -> Int { (try? NSRegularExpression(pattern: p, options: .caseInsensitive))?.numberOfMatches(in: html, range: NSRange(html.startIndex..., in: html)) ?? 0 }
+        return times(#"add(?:ed)? to (?:cart|bag|basket)|class="[^"]*add_to_cart"#) >= 3 || times(#"href="[^"]*/product-category/"#) >= 3 || times(#"href="[^"]*/products?/[^"]"#) >= 5
+    }
+    /// What the page calls itself: its title and its main heading.
+    static func names(_ html: String) -> String {
+        func first(_ t: String) -> String {
+            guard let re = try? NSRegularExpression(pattern: "<\(t)\\b[^>]*>(.*?)</\(t)\\s*>", options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return "" }
+            return re.matches(in: html, range: NSRange(html.startIndex..., in: html)).prefix(2).compactMap { Range($0.range(at: 1), in: html).map { decode(html[$0].replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)) } }.joined(separator: " ")
+        }
+        let h1 = first("h1")
+        // An icon can have a title of its own; the page's comes first.
+        // And what stands above the first price: "One Za'abeel" over the café's list.
+        let top = lines(html), at = top.firstIndex { $0.text.range(of: #"\d"#, options: .regularExpression) != nil && MenuReading.onlyPrice($0.text, currency: "") != nil } ?? min(6, top.count)
+        return first("title") + " " + (h1.contains(where: \.isLetter) ? h1 : first("h2")) + " " + top[..<at].suffix(8).filter { $0.text.count <= 40 }.map(\.text).joined(separator: " ")
     }
 
     // MARK: What it shows
@@ -716,7 +763,7 @@ enum MenuLinks {
         if has(menuWords) || all.contains(where: { $0.hasPrefix("menu") && $0.count <= 8 }) { score = tokens(said).contains(where: { menuWords.contains($0) }) ? 10 : 8 }
         else if form == .page, has(foodWords), said.split(separator: " ").count <= 4 { score = 4 }
         guard score > 0 else { return nil }
-        if path.contains("/product") || path.contains("/collections/") || path.contains("/shop/") { score -= 5 }
+        if path.contains("/product") || path.contains("/collections/") || path.contains("/shop/") { return nil }
         return score > 0 ? MenuLink(url: u, words: words, form: form, score: score) : nil
     }
     static func tokens(_ s: String) -> Set<String> { Set(s.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }) }
@@ -724,14 +771,14 @@ enum MenuLinks {
     // MARK: Branches
 
     /// Where a menu can be from, as sites write it, by country code.
-    private static let countries: [String: [String]] = [
+    fileprivate static let countries: [String: [String]] = [
         "AE": ["uae", "dubai", "abu dhabi", "sharjah", "emirates", "ajman", "ras al khaimah"], "SA": ["ksa", "saudi", "riyadh", "jeddah", "khobar"], "QA": ["qatar", "doha"], "KW": ["kuwait"], "BH": ["bahrain", "manama"], "OM": ["oman", "muscat"],
         "GB": ["uk", "london", "manchester", "edinburgh", "united kingdom"], "SG": ["singapore"], "TH": ["thailand", "bangkok", "phuket"], "MY": ["malaysia", "kuala lumpur"], "HK": ["hong kong"], "ID": ["indonesia", "jakarta", "bali"],
         "US": ["usa", "new york", "los angeles", "miami", "chicago"], "IN": ["india", "mumbai", "delhi", "bangalore"], "EG": ["egypt", "cairo"], "JO": ["jordan", "amman"], "LB": ["lebanon", "beirut"], "TR": ["turkey", "istanbul"], "FR": ["france", "paris"],
         "ES": ["spain", "madrid", "barcelona"], "IT": ["italy", "milan", "rome"], "DE": ["germany", "berlin", "munich"], "JP": ["japan", "tokyo"], "AU": ["australia", "sydney", "melbourne"], "PH": ["philippines", "manila"], "VN": ["vietnam", "hanoi", "saigon"],
     ]
     /// The ones above that are the country itself, and so say nothing about which of its branches.
-    private static let whole: Set<String> = ["uae", "emirates", "ksa", "saudi", "qatar", "kuwait", "bahrain", "oman", "uk", "united kingdom", "singapore", "thailand", "malaysia", "hong kong", "indonesia", "usa", "india", "egypt", "jordan",
+    fileprivate static let whole: Set<String> = ["uae", "emirates", "ksa", "saudi", "qatar", "kuwait", "bahrain", "oman", "uk", "united kingdom", "singapore", "thailand", "malaysia", "hong kong", "indonesia", "usa", "india", "egypt", "jordan",
                                              "lebanon", "turkey", "france", "spain", "italy", "germany", "japan", "australia", "philippines", "vietnam"]
     private static let parts: Set<String> = ["food", "drink", "drinks", "beverage", "beverages", "breakfast", "lunch", "dinner", "brunch", "wine", "wines", "coffee", "tea", "dessert", "desserts", "cocktail", "cocktails", "bar", "main", "all", "day", "a", "la", "carte",
                                              "full", "our", "the", "view", "see", "download", "pdf", "menu", "menus", "carta", "kids", "daily", "set", "tasting", "evening", "weekend", "weekday", "and", "page", "open", "here", "click", "new", "winter", "summer", "spring", "autumn",
@@ -781,7 +828,103 @@ enum MenuLinks {
         // One menu, whatever it's called. Several, and none of them named for here: another branch's prices would be worse than none.
         return here.count == 1 ? Choice(same: here, others: []) : Choice(same: [], others: here, asks: true)
     }
-    private static func tokensInOrder(_ s: String) -> [String] { s.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty } }
+    static func tokensInOrder(_ s: String) -> [String] { s.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty } }
+}
+
+// MARK: - Whether it's this spot's
+
+/// A spot's site, and what on it can be this spot's menu. Another branch's dishes, or a bakery's web shop, are worse than no
+/// dishes at all: whenever it isn't clear, the answer is no, and the page offers their site to open instead.
+struct MenuSite {
+    let name, area, city, country: String
+    /// Where the site is, once it has sent us on.
+    let home: URL
+    /// The site is for several places, so a menu has to say it's this one's.
+    let several: Bool
+    private let mine: Set<String>, kinds: Set<String>
+
+    private static let shops: Set<String> = ["shop", "shops", "store", "eshop", "webshop", "estore", "bakery", "gift", "gifts", "giftcard", "giftcards", "merch", "merchandise", "retail", "hamper", "hampers", "wholesale", "cart", "checkout"]
+    /// Hosts that only hold a site's files.
+    private static let files: Set<String> = ["cdn", "static", "assets", "media", "files", "images", "img", "uploads"]
+    private static let areas: [String: [String]] = [
+        "AE": ["dubai marina", "marina", "jbr", "jlt", "difc", "downtown", "dubai hills", "dubai mall", "mall of the emirates", "city walk", "business bay", "palm jumeirah", "the palm", "jumeirah", "umm suqeim", "al quoz", "alserkal", "al wasl", "dar wasl", "al safa",
+               "mirdif", "mirdiff", "deira", "bur dubai", "karama", "satwa", "al barsha", "barsha heights", "motor city", "silicon oasis", "sports city", "bluewaters", "la mer", "festival city", "creek harbour", "expo city", "al khawaneej", "nad al sheba", "one zaabeel", "one za abel", "one zabeel",
+               "zabeel", "al fahidi", "al seef", "ibn battuta", "jebel ali", "media city", "internet city", "production city", "al ain", "yas", "saadiyat", "al reem", "al maryah", "al bateen", "galleria", "khalidiya", "al qana", "aljada", "al jada", "dxb", "the greens", "arabian ranches", "town square", "damac hills"],
+        "SG": ["orchard", "marina bay", "marina square", "sentosa", "holland village", "tiong bahru", "katong", "joo chiat", "dempsey", "raffles city", "raffles place", "jewel", "changi", "tanjong pagar", "keong saik", "duxton", "bugis", "clarke quay", "robertson quay", "boat quay",
+               "river valley", "novena", "serangoon", "siglap", "east coast", "bukit timah", "funan", "vivocity", "suntec", "paragon", "takashimaya", "great world", "telok ayer", "amoy street", "ann siang", "club street", "chinatown", "little india", "kampong glam", "haji lane",
+               "arab street", "beach road", "harding road", "ann siang hill", "martin road", "mohamed sultan", "stanley street", "cluny court", "tampines", "jurong", "punggol", "woodlands", "yishun", "bishan", "paya lebar", "one north", "fusionopolis", "harbourfront", "quayside isle", "jalan besar", "outram", "guoco tower", "capitaspring", "centrepoint", "wisma atria", "forum"],
+        "GB": ["soho", "shoreditch", "mayfair", "covent garden", "camden", "borough", "brixton", "islington", "marylebone", "fitzrovia", "notting hill", "chelsea", "kensington", "hackney", "dalston", "clapham", "battersea", "canary wharf", "kings cross", "king s cross", "white city", "leeds", "bristol", "birmingham", "liverpool", "glasgow", "brighton", "oxford", "cambridge", "bath"],
+    ]
+    /// Kinds of places a branch is named for.
+    private static let venues: Set<String> = ["hotel", "residence", "residences", "mall", "airport", "tower", "towers", "plaza", "intercontinental", "hilton", "marriott", "sheraton", "hyatt", "souk", "resort", "arcade", "outlet", "terminal"]
+    /// Words that don't say which branch.
+    private static let loose: Set<String> = ["the", "al", "of", "and", "city", "town", "street", "road", "bay", "place", "square", "village", "restaurant", "restaurants", "bistro", "kitchen", "at", "by", "in", "st", "rd", "menu", "food", "dining"]
+
+    private static func words(_ s: String) -> [String] { MenuLinks.tokensInOrder(s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)) }
+    private static func line(_ s: String) -> String { " " + words(s).joined(separator: " ") + " " }
+    private static func path(_ u: URL) -> String { u.path.removingPercentEncoding ?? u.path }
+
+    init(name: String, area: String, city: String, country: String, home: URL, html: String) {
+        self.name = name; self.area = area; self.city = city; self.country = country; self.home = home
+        let brand = Set(Self.words(MenuHTML.names(html))), host = Self.words(home.host ?? "").joined(separator: " ")
+        let of = Set(Self.words(city)).union(Self.loose), kinds: Set<String> = ["cafe", "house", "truck", "bar", "kiosk", "express", "bakery", "roastery", "lounge", "beach", "garden", "rooftop"]
+        // The brand's own words are on every branch's page. "Café" isn't the brand where there's also a truck.
+        mine = Set(Self.words(area)).union(Set(Self.words(name)).filter { !brand.contains($0) && !host.contains($0) }).subtracting(of)
+        self.kinds = Set(Self.words(name)).intersection(kinds)
+        // What its links lead to: two places, or a page of them.
+        let links = Self.links(html, home), said = links.map { Self.line($0.words + " " + Self.path($0.url)) }
+        let here = (Self.areas[country] ?? []) + (MenuLinks.countries[country] ?? []).filter { !MenuLinks.whole.contains($0) && !Self.words(city).contains($0) && $0 != city.lowercased() }
+        var found = Set<String>()
+        for t in said { if let a = here.filter({ t.contains(" \($0) ") }).max(by: { $0.count < $1.count }) { found.insert(a) } }
+        let listed = said.contains { t in ["locations", "branches", "outlets", "our restaurants", "our cafes", "our stores", "our shops", "our venues", "find a store", "store locator", "sucursales", "standorte"].contains { t.contains(" \($0) ") } }
+        several = found.count >= 2 || listed
+    }
+
+    private static func links(_ html: String, _ base: URL) -> [(words: String, url: URL)] {
+        guard let re = try? NSRegularExpression(pattern: "<a\\b([^>]*)>(.{0,400}?)</a>", options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return [] }
+        return re.matches(in: html, range: NSRange(html.startIndex..., in: html)).prefix(400).compactMap { m in
+            guard let a = Range(m.range(at: 1), in: html), let b = Range(m.range(at: 2), in: html), let h = MenuHTML.attribute("href", html[a]), let u = URL(string: h.trimmingCharacters(in: .whitespaces), relativeTo: base)?.absoluteURL else { return nil }
+            return (MenuHTML.decode(html[b].replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)), u)
+        }
+    }
+
+    private static func bare(_ u: URL) -> String { let h = (u.host ?? "").lowercased(); return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h }
+    /// "burntends.com.sg" of "bakery.burntends.com.sg".
+    private static func root(_ h: String) -> String {
+        let p = h.split(separator: "."), two = p.count >= 3 && p[p.count - 1].count == 2 && p[p.count - 2].count <= 3
+        return p.suffix(two ? 3 : 2).joined(separator: ".")
+    }
+    /// Never a shop, a bakery's counter or a gift page, unless that's what the spot is.
+    func isShop(_ u: URL, _ words: String = "") -> Bool {
+        let sub = Self.words(Self.bare(u)).filter { !Self.words(Self.bare(home)).contains($0) }
+        return !Set(sub + Self.words(words) + Self.words(Self.path(u))).intersection(Self.shops).subtracting(Self.words(name)).isEmpty
+    }
+    /// Whether to read it at all: the site itself, and files wherever a site builder keeps them. Another subdomain is another business.
+    func reads(_ u: URL, _ words: String = "") -> Bool {
+        if isShop(u, words) { return false }
+        let a = Self.bare(u), b = Self.bare(home)
+        if a == b { return true }
+        guard MenuLinks.form(u) != .page else { return false }
+        return Self.root(a) != Self.root(b) || Self.files.contains(String(a.prefix { $0 != "." }))
+    }
+
+    /// Whether what a link and its page call themselves is this spot. `under`: it hangs off a page that already is.
+    func fits(_ u: URL, words: String, names: String = "", under: Bool = false) -> Bool {
+        let link = Self.line(words + " " + Self.path(u)), all = Self.line(words + " " + Self.path(u) + " " + names)
+        let own = Self.line(area + " " + name + " " + city), town = Self.line(city + " " + area)
+        // Another country or city, and not this one as well.
+        let cities = MenuLinks.countries.flatMap { c, w in w.map { (c, $0) } }.filter { all.contains(" \($0.1) ") }
+        let away = cities.contains { c, w in c != country || (!MenuLinks.whole.contains(w) && !town.contains(" \(w) ")) }
+        if away, !all.contains(Self.line(city)) || city.isEmpty { return false }
+        // Another part of town, and not this one as well.
+        let parts = (Self.areas[country] ?? []).filter { all.contains(" \($0) ") }
+        func isMine(_ a: String) -> Bool { !Set(Self.words(a)).subtracting(Self.loose).subtracting(Self.words(city)).isDisjoint(with: mine) || own.contains(" \(a) ") }
+        if !parts.isEmpty, !parts.contains(where: isMine) { return false }
+        let at = Set(Self.words(link)).intersection(Self.venues)
+        if !at.isEmpty, at.isDisjoint(with: Self.words(own)) { return false }
+        if !several || under { return true }
+        return !mine.isDisjoint(with: Self.words(all)) || !kinds.isDisjoint(with: Self.words(link)) || parts.contains(where: isMine)
+    }
 }
 
 // MARK: - Words with places on a page (a PDF or a photo)

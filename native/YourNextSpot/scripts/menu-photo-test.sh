@@ -16,7 +16,9 @@ for a in CommandLine.arguments.dropFirst() {
     let w = MenuReader.words(in: img), m = MenuLayout.menu(pages: [w], local: code)
     print("===", file.split(separator: "/").last ?? "", "\(img.width)x\(img.height)", w.count, "pieces ->", m.map { "\($0.dishes.count) dishes" } ?? "no menu")
     for g in m?.groups ?? [] { print("  {\(g.title)}", g.dishes.map { "\($0.name)=\($0.price.map { "\($0)" } ?? "?")\($0.more == true ? "+" : "")" }.joined(separator: ", ")) }
-    if m == nil { print("  words:", w.prefix(40).map(\.text).joined(separator: " | ")) }
+    // What the reader saw, to tell its mistakes from ours.
+    if m != nil { print("  seen:", w.sorted { $0.y < $1.y }.prefix(90).map(\.text).joined(separator: " | ")) }
+    if m == nil { print("  words:", w.prefix(90).map(\.text).joined(separator: " | ")) }
 }
 S
 swiftc -swift-version 5 -o "$t/run" Sources/MenuText.swift "$t/words.swift" "$t/main.swift"

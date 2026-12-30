@@ -20,6 +20,8 @@ struct HomeHero: View {
     /// Where each pin landed on the map, so a tap on one opens that spot (anywhere else opens the full map).
     @State private var spots: [String: CGPoint] = [:]
     @State private var camera: MapCameraPosition = .automatic
+    /// Tonight's pick is up over the foot of the map. It can come late, or not at all.
+    @State private var picked = false
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
     static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) }
 
@@ -50,24 +52,28 @@ struct HomeHero: View {
     @MapContentBuilder
     private func pinned(wants: [Place], visited: [Place], crowds: [PinBunch], stars: [Place], fitted: Bool) -> some MapContent {
         ForEach(wants) { p in
-            Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
-                .annotationTitles(.hidden)
+            Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .want(p.experience), size: Self.width(fitted)) }
+                .annotationTitles(fitted ? .automatic : .hidden)
         }
         ForEach(visited) { p in
-            Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                // A few spots: each says what it is. Once there are many, dots, or the map is all icons.
-                if fitted { Pin(experience: p.experience) } else { EmberPin(experience: p.experience, rating: store.verdict(p)) }
-            }
-            .annotationTitles(.hidden)
+            // A few spots: a size larger, with their names. Once there are many, the map would be all names.
+            Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .been(p.experience), size: Self.width(fitted)) }
+                .annotationTitles(fitted ? .automatic : .hidden)
         }
         ForEach(crowds) { b in
-            Annotation("", coordinate: b.centre, anchor: .center) { CountPin(count: b.places.count) }.annotationTitles(.hidden)
+            Annotation("", coordinate: b.centre, anchor: .bottom) { StandingPin(face: .count(b.places.count)) }.annotationTitles(.hidden)
         }
         ForEach(stars) { p in
-            Annotation(p.name, coordinate: p.coordinate, anchor: .center) { PhotoBubble(place: p) }
-                .annotationTitles(.hidden)
+            Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { PlacePin(place: p, size: Self.star, photo: true) }
+                .annotationTitles(.automatic)
         }
     }
+
+    /// How wide the pins are: the best few, and the rest.
+    private static let star: CGFloat = 44
+    private static func width(_ fitted: Bool) -> CGFloat { fitted ? 30 : 24 }
+    /// The rounded top of the page, which lies over the foot of the map.
+    private static let lip: CGFloat = 28
 
     /// What the camera was last set for, as one word to compare.
     private func seen(_ few: [Place], _ city: String, _ fitted: Bool, _ width: CGFloat, _ top: CGFloat) -> String {
@@ -77,11 +83,11 @@ struct HomeHero: View {
 
     /// Many spots, all in one part of a city: framed on them (and on you, when you're there), or they'd sit in a corner
     /// under the buttons. Spread wider than the city's own frame, it's the city.
-    private static func many(_ spots: [CLLocationCoordinate2D], _ city: MKCoordinateRegion, _ size: CGSize, _ top: CGFloat) -> MKMapRect {
+    private static func many(_ spots: [CLLocationCoordinate2D], _ city: MKCoordinateRegion, _ size: CGSize, _ clear: CGRect) -> MKMapRect {
         // The city's frame in the map's own shape, as the map would show it.
         let r = PinFrame.rect(city), scale = max(r.width / max(1, size.width), r.height / max(1, size.height))
         let whole = MKMapRect(x: r.midX - size.width * scale / 2, y: r.midY - size.height * scale / 2, width: size.width * scale, height: size.height * scale)
-        let close = PinFrame.rect(spots, in: size, clear: PinFrame.home(size, top: top))
+        let close = PinFrame.rect(spots, in: size, clear: clear)
         return close.width < whole.width ? close : whole
     }
 
@@ -106,13 +112,16 @@ struct HomeHero: View {
         let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
                                         span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span))
         GeometryReader { g in
-        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top))
-            : Self.many(few.map(\.coordinate) + (where_.nearby == true ? [centre] : []), region, g.size, top)
+        let clear = PinFrame.home(g.size, top: top, card: picked)
+        // The map runs on under the page's edge, and frames what's in sight above it.
+        let open = CGSize(width: g.size.width, height: g.size.height - 12)
+        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
+            : Self.many(few.map(\.coordinate) + (where_.nearby == true ? [centre] : []), region, open, clear)
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
-            if starIDs.contains(p.id) { return 34 }
-            return fitted && store.verdict(p) != nil ? 26 : 18
+            if starIDs.contains(p.id) { return Self.star }
+            return Self.width(fitted)
         }
         let alone: Set<String> = Set(bunches.compactMap { $0.only?.id })
         let crowds: [PinBunch] = bunches.filter { $0.only == nil }
@@ -124,7 +133,8 @@ struct HomeHero: View {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
                 Map(position: $camera) { pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted) }
-                .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+                .mapStyle(.standard(pointsOfInterest: .excludingAll))
+                .safeAreaPadding(.bottom, Self.lip)   // Apple's mark stays in sight above the page
                 .allowsHitTesting(false)
                 .onMapCameraChange(frequency: .onEnd) { _ in place(bunches, proxy, g.size) }
                 // Another kind picked, or a spot logged: the camera may not move, but the pins do.
@@ -134,13 +144,21 @@ struct HomeHero: View {
                     guard g.size.width > 0 else { return }
                     camera = .rect(rect)
                 }
+                // The pick arrived: the pins make room for it.
+                .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
                 // Night only: a little darkness under the status bar. By day the map runs clean to the top.
                 .overlay(alignment: .top) {
                     LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
                         .allowsHitTesting(false)
                 }
-                .frame(height: Self.height)
-                .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 34, bottomTrailingRadius: 34, style: .continuous))
+                .frame(height: Self.height + Self.lip - 12)
+                // The page lies over the map: its rounded top edge, and the soft shadow it throws.
+                .overlay(alignment: .bottom) {
+                    UnevenRoundedRectangle(topLeadingRadius: Self.lip, topTrailingRadius: Self.lip, style: .continuous).fill(Theme.ground)
+                        .frame(height: Self.lip)
+                        .shadow(color: Ember.shadow.opacity(0.2), radius: 12, y: -4)
+                }
+                .clipped()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -212,8 +230,9 @@ struct HomeHero: View {
             // Not yet when it could only hand back one of the few you've just named.
             if !store.justStarted {
                 TonightCard(glass: true)
+                    .onGeometryChange(for: Bool.self) { $0.size.height > 40 } action: { picked = $0 }
                     .padding(.horizontal, Theme.margin)
-                    .frame(height: Self.height, alignment: .bottom)
+                    .frame(height: Self.height - 36, alignment: .bottom)
             }
         }
         .coordinateSpace(.named(Self.space))
@@ -237,7 +256,7 @@ extension HomeHero {
         for p in bunches where out[p.id] == nil {
             guard out.count < 40, let at = proxy.convert(p.centre, to: .named(Self.space)), bounds.contains(at) else { continue }
             if crowded, out.values.contains(where: { hypot($0.x - at.x, $0.y - at.y) < 44 }) { continue }
-            out[p.id] = at
+            out[p.id] = CGPoint(x: at.x, y: at.y - (p.only == nil ? 20 : 16))   // on its head, not its foot
         }
         spots = out
     }
@@ -251,9 +270,12 @@ enum PinFrame {
         return MKMapRect(x: a.x, y: a.y, width: abs(b.x - a.x), height: abs(b.y - a.y))
     }
     /// The part of Home's map with nothing over it.
-    static func home(_ size: CGSize, top: CGFloat) -> CGRect {
-        let over: CGFloat = HomeHero.short ? 180 : 188
-        return CGRect(x: 48, y: top + over, width: max(80, size.width - 96), height: max(80, HomeHero.height - top - over - 56))
+    /// Counted for the foot of a pin: its head needs room above, its name below. `card`: tonight's pick is up.
+    static func home(_ size: CGSize, top: CGFloat, card: Bool) -> CGRect {
+        let start = top + (HomeHero.short ? 164 : 180)
+        // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
+        let end = max(start + 90, HomeHero.height - (card ? 154 : 40))
+        return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
     }
 
     static func rect(_ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {

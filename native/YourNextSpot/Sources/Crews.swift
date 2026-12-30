@@ -728,19 +728,20 @@ struct CrewView: View {
         return VStack(alignment: .leading, spacing: 12) {
             EmberTitle(title: String(localized: "Where you've been"), count: "\(all.count)").accessibilityAddTraits(.isHeader)
             Map(initialPosition: framing(all)) {
-                ForEach(PinBunch.make(all.map(\.place), scale: mapScale) { _ in 28 }) { b in
-                    Annotation(b.only?.name ?? "", coordinate: b.centre, anchor: .center) {
+                ForEach(PinBunch.make(all.map(\.place), scale: mapScale) { _ in 32 }) { b in
+                    Annotation(b.only?.name ?? "", coordinate: b.centre, anchor: .bottom) {
                         if let p = b.only, let who = all.first(where: { $0.id == p.id })?.who {
-                            Avatar(friend: who, size: 24).padding(2).background(Ember.paper, in: Circle())   // design-ok: a ring round a face
-                        } else { CountPin(count: b.places.count) }
+                            StandingPin(face: .paper, size: 32).overlay(alignment: .top) { Avatar(friend: who, size: 28).padding(.top, 2) }   // design-ok: a ring round a face
+                        } else { StandingPin(face: .count(b.places.count)) }
                     }
                     .annotationTitles(.hidden)
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mapWidth = $0 }
             .onMapCameraChange { c in if mapWidth > 0 { mapScale = c.rect.width / mapWidth } }
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .allowsHitTesting(false)
+            .safeAreaPadding(.top, 16)   // a pin's head stands above its place
             .frame(height: 240)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .accessibilityLabel("Map of \(all.count) places the crew has been")

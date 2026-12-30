@@ -136,7 +136,7 @@ struct PlacePage: View {
         }
         .background(Theme.ground)
         // The cream tint below is for the bar over the picture: on the page it made Apple Maps and Google Maps unreadable by day.
-        .tint(Theme.primaryText)
+        .tint(Ember.link)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
@@ -279,18 +279,20 @@ struct PlacePage: View {
         guard !coverPrefs.usesVenue(place.id) else { return nil }
         return history.lazy.compactMap { $0.photoFiles.first }.compactMap(PhotoCache.large).first
     }
+    /// Every photo you took here, newest visit first, that's on this phone.
+    private var ownPhotos: [String] { history.flatMap(\.photoFiles).filter(Photos.has) }
 
     /// On the light the buttons sit on a quiet dark wash; glass there comes out brighter than the name.
     private var quietBar: Bool { !heroPhoto && !pastHero }
 
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, hasPhoto: $heroPhoto) {
+        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto) {
             // A photo belongs to a visit: your last one here, or the one you're about to log.
             sheet = history.first.map { .edit($0) } ?? .log
         }
         .frame(height: Self.heroHeight)
-        .parallax(height: Self.heroHeight)
-        .clipped()
+        .environment(\.stretchingHero, Self.heroHeight)
+        .clipShape(OpenTop())
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -353,7 +355,7 @@ struct PlacePage: View {
                     Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink2 : Ember.ink)
                 }
                 .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
-                .foregroundStyle(i == today ? Ember.link : Ember.ink2)
+                .foregroundStyle(i == today ? Ember.mark : Ember.ink2)
             }
             Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)

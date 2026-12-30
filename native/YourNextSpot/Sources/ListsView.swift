@@ -30,7 +30,7 @@ struct SaveToListSheet: View {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
+                                Text("New list").font(Typo.headline).foregroundStyle(Ember.link).words()
                                 Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(4)
                             }
                             Spacer()

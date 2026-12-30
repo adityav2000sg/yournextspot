@@ -22,6 +22,8 @@ Checked in Sources/ (the phone app and the App Clip):
   glow      a red gradient (Ember.band, Ember.hot, Ember.hotNight) outside fixed-size art
   loop      repeatForever on a screen that isn't waiting for something
   narrow    a scrolling page that doesn't say it's as wide as the phone, so it shrinks when it runs empty
+  red       a button, link or icon to tap in red that doesn't delete, remove or block; or a page tinted red
+  menu      a Menu or contextMenu whose items aren't in MenuItems { }, or one that deletes without .tint(.red)
   section   room above a part of a page that isn't 12 (belongs to what's above), 24 (a card of its own) or 32 (a new heading)
   button    a button that isn't 52 (the main one) or 44 (every other) high
   second    the line under a name or a sentence in 13 pt: second lines are 15
@@ -234,6 +236,69 @@ def check(sw):
     for x in re.finditer(r"\brepeatForever\b|\.repeating\b", m):
         yield "loop", x.start(), x.group()
     yield from narrow_pages(sw)
+    yield from reds(sw)
+
+
+RED = re.compile(r"\bEmber\.(mark|kicker|ember|emberHi|emberLo|glow|wine|saffronText|yes)\b|\bTheme\.(primary|primaryText)\b|(?<![\w)])(Color)?\.red\b")
+TAPS = re.compile(r"\b(Button|NavigationLink|ZoomLink|ShareLink|InviteShareLink|Link|PhotosPicker|GuestLinkMenu|Menu)\s*(?=[({])")
+# What a tint colours by itself: a switch, a bar, a cursor or a day in the calendar, where chili red is the brand and not a warning.
+FILLED = {"Toggle", "ProgressView", "Slider", "DatePicker", "TextField", "Picker", "TabView"}
+
+
+def chain(sw, i):
+    """From just after a view, its closures and modifiers: (name, opening bracket or None, closing). Ends where they do."""
+    m, out, name = sw.mask, [], ""
+    while True:
+        x = re.compile(r"\s*(?:\.(\w+)|(\w+)\s*:\s*(?=\{))?\s*").match(m, i)
+        if x.group(1) or x.group(2): name = x.group(1) or x.group(2)
+        j = x.end()
+        if j < len(m) and m[j] in "({" and j in sw.match and (x.group(1) or x.group(2) or m[j] == "{" or not out):
+            if not (x.group(1) or x.group(2)) and "\n" in x.group() and m[j] == "(": return out, i
+            out.append((name, j, sw.match[j])); i = sw.match[j] + 1
+            continue
+        if x.group(1): out.append((name, None, j)); i = x.end(1); continue
+        return out, i
+
+
+def reds(sw):
+    m = sw.mask
+    wrapped = [(x.end() - 1, sw.match.get(x.end() - 1, 0)) for x in re.finditer(r"\bMenuItems\s*\{", m)]
+    inside = lambda i: any(a < i < b for a, b in wrapped)
+    for x in re.finditer(r"\bMenu\s*(?=[({])|\.contextMenu\s*(?=[({])", m):
+        if inside(x.start()): continue
+        parts, _ = chain(sw, x.end())
+        body = next((o for n, o, _ in parts if o is not None and m[o] == "{"), None)
+        if body is None: continue
+        if not re.match(r"\{\s*(if [^{}]*\{\s*)?MenuItems\b", m[body:]): yield "menu", x.start(), "its items aren't in MenuItems { }"
+    for x in re.finditer(r"\bButton\s*(?=\()", m):
+        parts, _ = chain(sw, x.end())
+        o, e = parts[0][1], parts[0][2]
+        gone = "role: .destructive" in m[o:e]
+        if gone and (inside(x.start()) or "systemImage:" in m[o:e]) and not any(n == "tint" and ".red" in m[a:b] for n, a, b in parts if a): yield "menu", x.start(), "deletes, without .tint(.red)"
+    for x in TAPS.finditer(m):
+        parts, _ = chain(sw, x.end())
+        text = sw.text[x.start():parts[0][2] + 1] if parts else ""
+        if "role: .destructive" in text or re.search(r'"(Delete|Remove|Block)\b', text): continue
+        spans = [(n, a, b) for n, a, b in parts if a and n in ("tint", "foregroundStyle", "foregroundColor")]
+        for n, a, b in parts:
+            # What it's made of, when that's one view: its own colour is the button's.
+            if a is None or m[a] != "{" or n not in ("", "label"): continue
+            w = re.compile(r"\s*[A-Z]\w*\s*(?=[({])").match(m, a + 1)
+            if not w: continue
+            inner, end = chain(sw, w.end())
+            if m[end:b].strip(): continue
+            spans += [(k, c, d) for k, c, d in inner if c and k in ("tint", "foregroundStyle", "foregroundColor")]
+        for n, a, b in spans:
+            r = RED.search(m, a, b)
+            # Red for what's chosen and grey for what isn't is a tick, not a warning.
+            if r and not re.search(r"\?\s*" + re.escape(r.group()) + r"\s*:\s*Ember\.ink[23]\b", m[a:b]): yield "red", a, f"{r.group()} on something you tap"
+    # A tint reaches every button under it.
+    for x in re.finditer(r"\.tint\(", m):
+        r = RED.search(m, x.end(), sw.match.get(x.end() - 1, x.end()))
+        w = sw.head(x.start())[0]
+        # With `label:` or `header:` after its first brace the head can't be read: then the lines above it say what it is.
+        above = m[sw.head(x.start())[1]:x.start()] if w else "\n".join(m[:x.start()].split("\n")[-14:])
+        if r and w != "Button" and not re.search(r"\b(" + "|".join(FILLED) + r"|destructive)\b", above): yield "red", x.start(), f"{r.group()} as the tint of a {w or 'view'}"
 
 
 # Always as wide as they're allowed, whatever is in them.

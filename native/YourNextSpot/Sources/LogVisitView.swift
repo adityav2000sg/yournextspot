@@ -71,6 +71,8 @@ struct LogVisitView: View {
     /// How a whole-table bill is split, and each person's % or amount as typed.
     @State private var splitMode: OutingBill.Mode = .even
     @State private var splitValues: [String: String] = [:]
+    /// By amount, the total was the last thing changed, not a share or who's in it.
+    @State private var totalLeads = false
     /// Whose share you've set yourself, oldest first: the others make up the rest.
     @State private var splitTyped: [String] = []
     /// Set once, and given way to a newer one since: still not a share for somebody new to take half of.
@@ -272,7 +274,8 @@ struct LogVisitView: View {
     /// By amount, the table's total is the shares added up: written back into "What did it cost?" (or the receipt's
     /// total) as you type, so nobody has to redo the sum to the cent.
     private func totalFollowsShares() {
-        guard costIsTable, splitMode == .amount, let b = currentBill else { return }
+        // A total being typed is ahead of the shares fitted to it: they never put an earlier one back.
+        guard costIsTable, splitMode == .amount, !totalLeads, let b = currentBill else { return }
         // Already that number: leave it as it was typed.
         if let t = tableTotal?.value, Self.sameMoney(t, b.total) { return }
         let text = Money.precise(b.currency, b.total)
@@ -327,6 +330,7 @@ struct LogVisitView: View {
     /// takes their share off the total, and somebody new starts at nothing.
     private func splitPeopleChanged() {
         guard costIsTable, splitMode != .even, let whole = splitWhole ?? (splitMode == .percent ? 100 : nil) else { return }
+        totalLeads = false
         let ids = splitPeople.map(\.id)
         var typed = splitTyped.filter { ids.contains($0) }
         // Somebody new: only the shares nobody has set make room for them.
@@ -355,6 +359,7 @@ struct LogVisitView: View {
     private func totalChanged(_ t: Double?) {
         guard costIsTable, splitMode == .amount else { return }
         if let t, Self.sameMoney(t, splitValues.values.compactMap(OutingBill.share).reduce(0, +)) { return }   // it followed the shares
+        totalLeads = true
         splitWhole = t
         settleSplit()
     }
@@ -421,6 +426,7 @@ struct LogVisitView: View {
 
     /// A share as it's typed: the others follow at once, and a letter or a third decimal doesn't stick.
     private func editShare(_ id: String, _ share: String) {
+        totalLeads = false
         splitValues[id] = share
         settleSplit(editing: id)
         let clean = CostField.clean(share, decimals: splitMode == .percent ? 1 : splitDigits)
@@ -728,7 +734,7 @@ struct LogVisitView: View {
                             .transition(.opacity)
                     }
                     if asked > 0, rating == nil {
-                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.link)
+                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.mark)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
                     }
@@ -1406,7 +1412,7 @@ struct LogVisitView: View {
                 Text(spot.name).typo(.section)
                 Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 Button { choosingKind = true } label: {
-                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
                         .frame(minHeight: 30)
                 }
                 .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")

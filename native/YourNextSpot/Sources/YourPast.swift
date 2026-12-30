@@ -61,7 +61,7 @@ struct YourPastView: View {
                         row(String(localized: "Rate the places you brought in"), String(localized: "One tap each"), id: "past.rate") { rating = true }
                         Hairline()
                     }
-                    row(String(localized: "Bring in a list"), String(localized: "From Notes, Google Maps, Apple Maps or Beli"), id: "past.list") { importing = true }
+                    row(String(localized: "Bring in a list"), String(localized: "From Notes, Google Maps or Apple Maps"), id: "past.list") { importing = true }
                     Hairline()
                     row(String(localized: "Add a place by hand"), String(localized: "However long ago it was"), id: "past.hand") { adding = true }
                 }

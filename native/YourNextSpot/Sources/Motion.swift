@@ -2,24 +2,30 @@ import SwiftUI
 
 // MARK: - Motion: small things that make the app feel alive. All of it stands still with Reduce Motion.
 
-/// The place page's hero: it moves slower than the page as you scroll, and stretches when you pull down.
-struct Parallax: ViewModifier {
-    let height: CGFloat
+/// The picture at the top of a page fills the room when you pull the page down. Only ever put this on the picture: with the
+/// name inside it, the words grew too.
+private struct Stretch: ViewModifier {
+    let height: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var still
     func body(content: Content) -> some View {
-        if still { content } else {
-            content.visualEffect { c, proxy in
-                let y = proxy.frame(in: .scrollView).minY
-                return c
-                    .scaleEffect(y > 0 ? 1 + y / height : 1, anchor: .bottom)
-                    .offset(y: y > 0 ? 0 : -y * 0.35)
-            }
-        }
+        if let height, !still {
+            content.visualEffect { c, proxy in c.scaleEffect(1 + max(0, proxy.frame(in: .scrollView).minY) / height, anchor: .bottom) }
+        } else { content }
     }
 }
 
 extension View {
-    func parallax(height: CGFloat) -> some View { modifier(Parallax(height: height)) }
+    func stretches(height: CGFloat?) -> some View { modifier(Stretch(height: height)) }
+}
+
+extension EnvironmentValues {
+    /// How tall the picture at the top of this page is, when it stretches as the page is pulled down. Nil: it stays as it is.
+    @Entry var stretchingHero: CGFloat? = nil
+}
+
+/// Clips the sides and the foot, and leaves the top open for a picture that stretches up.
+struct OpenTop: Shape {
+    func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY - 2000, width: r.width, height: r.height + 2000)) }
 }
 
 /// A tile value like "#3", "4×" or "12" counts up to its number; anything else ("New") just shows.

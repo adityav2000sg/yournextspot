@@ -478,7 +478,7 @@ struct HomeEmpty: View {
                 Label("Or bring your list from Notes, Google or Apple Maps", systemImage: "square.and.arrow.down.on.square")
                     .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 40)
             }
-            .tint(Theme.primaryText)
+            .tint(Ember.link)
             .staggerIn(4)
         }
         .padding(16)

@@ -44,7 +44,7 @@ struct UsernameStep: View {
                         .padding(.top, -8)
                     field
                     if let line {
-                        Text(line.text).font(Typo.secondary).foregroundStyle(line.bad ? Ember.link : Ember.ink2)
+                        Text(line.text).font(Typo.secondary).foregroundStyle(line.bad ? Ember.mark : Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 16).padding(.top, -8)
                             .accessibilityIdentifier("usernameLine")

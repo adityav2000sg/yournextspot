@@ -269,6 +269,23 @@ extension Outing {
     }
 }
 
+/// "Is Meera Shah “Aunty”?": a name you typed on a visit, and the new friend it may be. Chili never guesses, because the
+/// bill and the photos are on that visit: only you can say.
+struct WhoQuestion: Decodable, Identifiable, Equatable {
+    let clientKey: String
+    let place: String
+    let visitDate: Date
+    let name: String
+    let person: Friend
+    var id: String { "\(clientKey)|\(name)|\(person.id)" }
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    /// Their first name, or all of it when that's the name you typed: "Is Meera Shah “Meera”?"
+    var who: String {
+        let typed = name.split(separator: " ").first?.lowercased(), first = person.name.split(separator: " ").first?.lowercased()
+        return typed == first ? person.name : FirstName.of(person.name)
+    }
+}
+
 /// The shared visits you're in and the ones waiting on you.
 @MainActor
 final class OutingStore: ObservableObject {
@@ -279,19 +296,24 @@ final class OutingStore: ObservableObject {
     @Published private var yes = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.yes") ?? [])
     @Published private var skipped = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.skipped") ?? [])
     @Published private(set) var byId: [String: Outing] = [:]
+    /// Names you typed that may be a new friend: yours to say.
+    @Published private(set) var who: [WhoQuestion] = []
+    /// Answered here, the answer still on its way.
+    private var whoSent: Set<String> = []
 
     /// Sign-out: visits the last person was tagged on. What they answered stays, under their own account.
-    func reset() { invites = []; byId = [:] }
+    func reset() { invites = []; byId = [:]; who = []; whoSent = [] }
 
     func load() async {
         if AppConfig.demo { loadDemo(); return }
         guard API.token != nil else { return }
-        struct R: Decodable { let invites: Lossy<Outing>; let outings: Lossy<Outing> }
+        struct R: Decodable { let invites: Lossy<Outing>; let outings: Lossy<Outing>; let who: Lossy<WhoQuestion>? }
         let asked = Store.shared.changeMark, who = Store.shared.owner
         guard let r: R = try? await API.call("GET", "/outings"), Store.shared.owner == who else { return }
         // Answered here and still on its way up: done, whatever the server's copy says.
         let answered = Set(Store.shared.visits.compactMap(\.outingId))
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
+        take(r.who)
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
         FirstName.meet((r.invites.items + r.outings.items).flatMap { $0.faces })
@@ -376,6 +398,34 @@ final class OutingStore: ObservableObject {
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: names, outingId: o.id, withIds: o.people.map(\.id))
         _ = store.log(v, rankPosition: nil)
         joined(o.id)
+    }
+
+    private func take(_ questions: Lossy<WhoQuestion>?) {
+        who = (questions?.items ?? []).filter { !whoSent.contains($0.id) }
+        FirstName.meet(who.map(\.person))
+    }
+
+    /// Yes: they take that name's place on your visit, with its part of the bill, and are asked if they were there.
+    /// No: it isn't asked again. Said on another phone meanwhile, that answer stands.
+    func answer(_ q: WhoQuestion, _ yes: Bool) async {
+        who.removeAll { $0 == q }
+        guard !AppConfig.demo else { return }
+        struct B: Encodable { let clientKey: String, name: String, personId: String, yes: Bool }
+        struct R: Decodable { let outing: Outing?; let who: Lossy<WhoQuestion>? }
+        whoSent.insert(q.id)
+        let store = Store.shared, account = store.owner
+        await store.saving {
+            let (status, data) = try await API.sendReading("POST", "/outings/who", body: B(clientKey: q.clientKey, name: q.name, personId: q.person.id, yes: yes))
+            guard store.owner == account else { return }
+            guard (200..<300).contains(status) || status == 409 else { throw APIError.offline }
+            self.whoSent.remove(q.id)
+            guard let r = try? JSONDecoder.api.decode(R.self, from: data) else { return }
+            self.take(r.who)
+            guard let o = r.outing else { return }
+            self.byId[o.id] = o
+            store.nowShared(q.clientKey, o)
+            store.banner = String(localized: "\(q.who) will be asked if they were there.")
+        }
     }
 
     /// You were there but don't want to rate it: it stops waiting on you. Your yes stands.
@@ -1130,6 +1180,8 @@ struct BillSplitEditor: View {
     var onSeen: (Bool) -> Void = { _ in }
     @FocusState private var naming: String?
     @FocusState private var typing: String?
+    /// Goes up with every figure typed into a share.
+    @State private var keyed = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Room for "100.00" and more, growing with the text: at a fixed width large text read "3…".
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = 84
@@ -1169,7 +1221,7 @@ struct BillSplitEditor: View {
                         } else {
                             HStack(spacing: 4) {
                                 if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }
-                                TextField(mode == .amount && Currency.digits(currency, country: country) > 0 ? "0.00" : "0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { onEdit(p.id, $0) } }))
+                                TextField(mode == .amount && Currency.digits(currency, country: country) > 0 ? "0.00" : "0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { keyed += 1; onEdit(p.id, $0) } }))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
@@ -1202,7 +1254,16 @@ struct BillSplitEditor: View {
             .onChange(of: typing) { old, now in
                 if old != nil, old != now { onDone() }
                 guard now != nil else { return }
-                Task { @MainActor in UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+                let was = keyed
+                Task { @MainActor in
+                    // Asked too early, it's the field you came from that gets selected, or none: 40.25 typed on 60.25 was
+                    // 6040.25, and everybody else's share nothing. So it's asked again, until a number is typed.
+                    for wait in [0, 60, 150] {
+                        if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
+                        guard typing == now, keyed == was else { return }
+                        UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                    }
+                }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if mode != .even {

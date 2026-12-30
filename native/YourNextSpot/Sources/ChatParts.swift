@@ -53,13 +53,12 @@ struct ReactionMarks: View {
             HStack(spacing: 8) {
                 // Both picked the same one: it shows once, with a 2.
                 if known.count == 2, known[0].what == known[1].what {
-                    known[0].what.mark
+                    known[0].what.mark.foregroundStyle(Ember.ember)
                     Text("2").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                 } else {
-                    ForEach(known.map { $0.what }) { $0.mark }
+                    ForEach(known.map { $0.what }) { $0.mark.foregroundStyle(Ember.ember) }
                 }
             }
-            .foregroundStyle(Ember.ember)
             .padding(.horizontal, 12).frame(minHeight: 28)
             .background(Ember.solidGlass, in: Capsule())
             .overlay(Capsule().strokeBorder(Ember.line))

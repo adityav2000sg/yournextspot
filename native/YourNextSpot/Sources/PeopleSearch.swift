@@ -108,7 +108,7 @@ private struct UsernameLine: View {
     var body: some View {
         if !name.isEmpty, Username.valid(name), let answer {
             Text(answer.problem ?? String(localized: "Nobody has this one yet."))
-                .foregroundStyle(answer == .fine ? Ember.ink2 : Ember.link)
+                .foregroundStyle(answer == .fine ? Ember.ink2 : Ember.mark)
                 .accessibilityIdentifier("usernameLine")
         }
     }
@@ -158,7 +158,7 @@ private struct UsernameAsk: View {
             .accessibilityIdentifier("askUsername")
         } header: { Text("Need a different one?") } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                if let problem { Text(problem).foregroundStyle(Ember.link) }
+                if let problem { Text(problem).foregroundStyle(Ember.mark) }
                 Text("Only Chili can change it. Tell us which one you'd like, and we'll say yes or no.")
             }
         }
@@ -241,7 +241,7 @@ struct UsernamePage: View {
                     .accessibilityIdentifier("pickUsername")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        if let problem { Text(problem).foregroundStyle(Ember.link) } else { UsernameLine(name: name, answer: answer) }
+                        if let problem { Text(problem).foregroundStyle(Ember.mark) } else { UsernameLine(name: name, answer: answer) }
                         if let mine = session.user?.username {
                             Text("You're @\(mine) for now. Keep it or change it, then it's yours for good.").fontWeight(.semibold)
                         } else {

@@ -702,7 +702,7 @@ struct BlockedView: View {
                     Avatar(friend: f, size: 32)
                     Text(f.name)
                     Spacer()
-                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
+                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Ember.link)
                 }
                 .listRowBackground(emberRow)
             }
@@ -770,7 +770,7 @@ struct SignInButtons: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text(agreement).font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Theme.primaryText).multilineTextAlignment(.center)
+            Text(agreement).font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Ember.link).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             if session.busy { ProgressView().padding(.top, 4) }
         }

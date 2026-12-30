@@ -3,7 +3,7 @@ import json, os, re, pathlib
 
 here = pathlib.Path(__file__).parent.parent / "UITests"
 tests = {f.name.removesuffix("UITests.swift"): re.findall(r"func (test\w+)", f.read_text()) for f in here.glob("*UITests.swift")}
-tests.pop("Sweep", None)  # by hand only
+for hand in ("Sweep", "Tour"): tests.pop(hand, None)  # by hand only: they take pictures
 
 words = re.search(r"\[ios-test([^\]]*)\]", os.environ.get("MESSAGE", "")).group(1).split()
 sizes = [w for w in words if w in ("small", "large")] or ["small", "large"]

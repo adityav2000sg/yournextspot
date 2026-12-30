@@ -43,6 +43,7 @@ import { tripsRouter } from "./routes/trips.js";
 import { keptRouter } from "./routes/kept.js";
 import { publicApiRouter, publicPagesRouter } from "./routes/publicPages.js";
 import { pressRouter } from "./routes/pressPage.js";
+import { creatorsRouter } from "./routes/creatorsPage.js";
 import { startDigest } from "./lib/digest.js";
 import { startLedTo } from "./lib/ledTo.js";
 import { startBackups } from "./lib/backup.js";
@@ -162,6 +163,7 @@ app.use("/", pagesRouter);
 app.use("/", publicPagesRouter);
 app.use("/", cityGuidesPages);
 app.use("/", pressRouter);
+app.use("/", creatorsRouter);
 
 // ---- Static client (production) ----
 // In the built image, client/dist sits next to server/dist.

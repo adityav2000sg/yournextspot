@@ -39,7 +39,7 @@ final class ActivityStore: ObservableObject {
 
     /// Friends is on screen: at most every 20 seconds, unless you pulled to refresh or opened the page.
     func load(force: Bool = false) async {
-        if AppConfig.demo { if items == nil { items = Self.demo; unseen = 2 }; return }
+        if AppConfig.demo { if items == nil { items = Launch.early ? [] : Self.demo; unseen = Launch.early ? 0 : 2 }; return }
         guard API.token != nil, !loading, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 20 }) ?? true else { return }
         loading = true
         defer { loading = false }

@@ -53,6 +53,8 @@ struct YourNextSpotApp: App {
 enum Launch {
     static let args = ProcessInfo.processInfo.arguments
     static func has(_ flag: String) -> Bool { args.contains(flag) }
+    /// The demo of somebody new and on their own.
+    static var early: Bool { has("-dayOne") || has("-dayTwo") }
     /// Screenshot flags that open a screen: only the first time, so browsing afterwards behaves normally.
     nonisolated(unsafe) private static var used: Set<String> = []
     static func once(_ flag: String) -> Bool {

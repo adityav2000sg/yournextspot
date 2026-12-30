@@ -95,10 +95,8 @@ final class AloneUITests: XCTestCase {
     /// The Hit list with nothing in it, and nothing to put in it: a way to find somewhere, not a dead end.
     func testAnEmptyHitListLeadsSomewhere() {
         launch(["-dayOne", "-hitlist"])
-        XCTAssertTrue(text("Nothing here yet.").waitForExistence(timeout: 20)); shot("hitlist-none")
+        XCTAssertTrue(text("Nothing here yet.").waitForExistence(timeout: 20)); XCTAssertTrue(id("first.pick.0").waitForExistence(timeout: 8), "Nowhere to start"); sleep(2); shot("hitlist-none")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add spots'")).firstMatch.tap()
-        XCTAssertTrue(id("list.search").waitForExistence(timeout: 8)); sleep(1); shot("hitlist-add")
-        id("list.search").tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8), "Search didn't open"); shot("hitlist-search")
     }
 
@@ -107,15 +105,64 @@ final class AloneUITests: XCTestCase {
         launch(["-dayOne", "-spotsList"])
         let log = app.buttons["Log your first spot"]
         XCTAssertTrue(log.waitForExistence(timeout: 20)); sleep(1); shot("spots-none")
+        XCTAssertFalse(app.textFields.firstMatch.exists || text("0 spots").exists, "Something to search or count when there's nothing")
         log.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)); shot("spots-none-search")
+    }
+
+    /// The first spot ever, logged from Your spots: the finished card stays until it's closed, and the spot is there after.
+    func testFirstLogFromYourSpots() {
+        launch(["-dayOne", "-spotsList"])
+        let first = app.buttons["Log your first spot"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20)); sleep(1); first.tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); field.typeText("Maxwell Food Centre")
+        let found = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Maxwell'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 25), "Search found nothing"); sleep(2); found.tap()
+        let verdict = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
+        let way = app.buttons.matching(NSPredicate(format: "label CONTAINS \"I've been!\"")).firstMatch
+        XCTAssertTrue(way.waitForExistence(timeout: 15), "No way to log it"); sleep(1); shot("first-place")
+        if !verdict.exists { way.tap() }
+        XCTAssertTrue(verdict.waitForExistence(timeout: 12)); sleep(1)
+        verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.76)).tap(); sleep(1); shot("first-verdict")
+        app.buttons["Log it"].firstMatch.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(6); shot("first-done")
+        XCTAssertTrue(done.exists && done.isHittable, "The finished card left by itself")
+        done.tap(); sleep(2); shot("first-after")
+        for _ in 0..<3 where app.buttons["Close"].firstMatch.exists { app.buttons["Close"].firstMatch.tap(); sleep(1) }
+        XCTAssertFalse(app.buttons["Log your first spot"].exists, "Your spots still says there are none")
+        XCTAssertTrue(text("Maxwell").waitForExistence(timeout: 8), "The first spot isn't in Your spots")
+    }
+
+    /// Day one in Polish at the largest text: nothing cut short, and no button off the side.
+    func testDayOneInTheLargestText() throws {
+        continueAfterFailure = true
+        for (name, args) in [("home", []), ("friends", ["-tab", "friends"]), ("passport", ["-tab", "passport"]), ("ask", ["-tab", "ask"]), ("spots", ["-spotsList"]), ("hitlist", ["-hitlist"])] {
+            launch(["-dayOne", "-AppleLanguages", "(pl)", "-AppleLocale", "pl_PL", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + args)
+            XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20)); sleep(4); shot("largest-pl-" + name)
+            try app.performAccessibilityAudit(for: .textClipped) { issue in
+                XCTFail("\(name): \(issue.compactDescription) \(issue.element?.label ?? "?")"); return true
+            }
+            app.terminate()
+        }
+    }
+
+    /// Surprise me on day one finds something, and an empty Activity says so.
+    func testSurpriseAndActivityOnDayOne() {
+        launch(["-dayOne", "-surpriseResult"])
+        sleep(12); shot("surprise-day-one")
+        XCTAssertFalse(text("Nothing new with a vote").exists, "Surprise me is a dead end for somebody new")
+        app.terminate()
+        launch(["-dayOne", "-tab", "friends"])
+        XCTAssertTrue(text("Take on the critics.").waitForExistence(timeout: 20)); XCTAssertFalse(text("Arjun").exists, "Somebody's friend on an empty account")
     }
 
     /// The weekly note, tapped: the card of the newest place they loved, ready to send.
     func testWorthSharingOpensTheCard() {
         launch(["-worthSharing"])
         XCTAssertTrue(text("Bar Cicheti").waitForExistence(timeout: 20)); sleep(3); shot("worth-sharing")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Share' OR label CONTAINS 'Send'")).firstMatch.exists, "No way to share it")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Share' OR label CONTAINS 'Send'")).firstMatch.waitForExistence(timeout: 12), "No way to share it")
     }
 
     /// It has its own switch, and Growth counts who shares.

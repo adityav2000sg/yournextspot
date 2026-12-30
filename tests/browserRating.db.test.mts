@@ -63,7 +63,8 @@ test("the guest page, sealed verdicts and because of you", { skip: !process.env.
       const droid = (await page(token, android)).html;
       assert.ok(droid.includes("You owe Ana") && !droid.includes("apps.apple.com") && !droid.includes("tap Paste"));
       await prisma.tabMark.create({ data: { outingId: id, debtor: "n:zed", payer: `u:${ana.id}`, cents: 5000, claimed: false, batch: "b1" } });
-      assert.ok(!(await page(token)).html.includes("AED"), "paid: nothing left to say");
+      html = (await page(token)).html;
+      assert.ok(!html.includes("You owe") && html.includes("50.00 AED<small>All settled"), "paid: nothing left to pay");
       const other = await fetch(`${base}/o/${token}/rate`, { method: "POST" });
       assert.equal(other.status, 404, "no rating in the browser");
 
@@ -90,7 +91,8 @@ test("the guest page, sealed verdicts and because of you", { skip: !process.env.
       assert.equal((await dan.call("POST", "/friends/invite", { code: old[1], key: old[2] })).body.status, "requested", "a used one is an ordinary request");
       assert.equal((await dan.call("GET", "/friends")).body.friends.length, 0);
       assert.equal((await dan.call("GET", "/outings")).body.invites.length, 0);
-      assert.equal((await page(token)).status, 404);
+      const used = await page(token);
+      assert.ok(used.status === 410 && used.html.includes("been opened") && used.html.includes(`yournextspot://outing/${token}`), "whoever used it can still get to the visit");
       // Somebody else's code with that key is an ordinary request, not a way in.
       const { friendCode: code } = await prisma.user.findUniqueOrThrow({ where: { id: ben.id } });
       assert.equal((await dan.call("POST", "/friends/invite", { code, key: old[2] })).body.status, "requested");

@@ -82,6 +82,14 @@ enum MenuMoney {
         default: v >= 0.5 && v <= 5_000
         }
     }
+    /// From here up, a menu's middle price written as a bare whole number may be in cents.
+    static func couldBeCents(_ code: String) -> Double {
+        switch code {
+        case "JPY", "KRW", "VND", "IDR", "CLP", "COP", "PYG", "ISK", "HUF": .infinity   // no cents to count in
+        case "INR", "THB", "PHP", "TWD", "LKR", "PKR", "NPR", "BDT", "EGP", "NGN", "KES", "RUB", "CZK", "TRY", "ARS", "UAH", "MXN": 2_000
+        default: 100
+        }
+    }
     /// The middle price of a real menu isn't this high: the numbers are cents, or they're not prices.
     static func tooDear(_ middle: Double, _ code: String) -> Bool { ["USD", "GBP", "EUR", "AED", "SGD", "AUD", "CAD", "NZD", "CHF", "SAR", "QAR"].contains(code) && middle > 400 }
 }
@@ -104,10 +112,13 @@ enum MenuReading {
     private static let one = "(?:(\(MenuMoney.pattern))\\s{0,3}(\(amount))k?|(\(amount))k?\\s{0,3}(\(MenuMoney.pattern))?)(?:\\s?/-)?"
     /// What may stand between two sizes' prices: "12 / 18", "S 12 L 18", "Glass 45 | Bottle 210".
     private static let size = #"(?:small|medium|large|regular|glass|bottle|btl|single|double|half|full|hot|iced|cold|s|m|l|r|gls|\d{2,3}\s?ml|\d{1,2}\s?oz)"#
-    private static let onlyRe = try! NSRegularExpression(pattern: "^(?:from\\s+|\(size)\\s*:?\\s*)?\(one)((?:\\s*[/|,·•]\\s*|\\s+)(?:\(size)\\s*:?\\s*)?\(one))*$", options: .caseInsensitive)
+    /// A comma between two prices has a space after it, or it's part of a number; and nothing on a menu has more than six
+    /// prices. Without both, a line like "20,21,22,…" could be read in millions of ways, and the phone tried them all.
+    private static let between = "(?:\\s*[/|·•]\\s*|\\s*,\\s+|\\s+)"
+    private static let onlyRe = try! NSRegularExpression(pattern: "^(?:from\\s+|\(size)\\s*:?\\s*)?\(one)(\(between)(?:\(size)\\s*:?\\s*)?\(one)){0,5}$", options: .caseInsensitive)
     private static let firstRe = try! NSRegularExpression(pattern: one, options: .caseInsensitive)
     /// A price at the end of a line that starts with words.
-    private static let endRe = try! NSRegularExpression(pattern: "^(.*?\\p{L}.*?)([\\s.…·_:|–—-]+)(?:\(size)\\s*:?\\s*)?\(one)((?:\\s*[/|,·•]\\s*|\\s+)(?:\(size)\\s*:?\\s*)?\(one))*$", options: .caseInsensitive)
+    private static let endRe = try! NSRegularExpression(pattern: "^(.*?\\p{L}.*?)([\\s.…·_:|–—-]+)(?:\(size)\\s*:?\\s*)?\(one)(\(between)(?:\(size)\\s*:?\\s*)?\(one)){0,5}$", options: .caseInsensitive)
 
     struct Price: Equatable { var value: Double; var mark: String?; var more: Bool }
 
@@ -391,13 +402,33 @@ enum MenuReading {
         let (few, many) = a.count < b.count ? (a, b) : (b, a)
         return few.count >= 2 && few.isSubset(of: many) && many.count - few.count <= 2
     }
-    /// The dish on the menu somebody means, when exactly one fits best.
-    static func find(_ typed: String, in dishes: [MenuDish]) -> MenuDish? {
-        let k = key(typed)
-        if let exact = dishes.first(where: { key($0.name) == k }) { return exact }
-        let close = dishes.filter { same(typed, $0.name) }
-        return close.count == 1 ? close[0] : nil
+    /// The words of a name, whatever their order, number or little words: "Flat whites" and "flat white" are one dish, "Iced
+    /// latte" and "Iced oat latte" are two. Everything we say about a dish (its price, who had it) goes by this.
+    static func exact(_ s: String) -> String {
+        let k = key(s)
+        let w = k.split(separator: " ").map { w in w.count > 3 && w.hasSuffix("s") && !w.hasSuffix("ss") ? String(w.dropLast()) : String(w) }.filter { !["the", "a", "of", "with", "and", "de", "al"].contains($0) }
+        return w.isEmpty ? k : w.sorted().joined(separator: " ")
     }
+}
+
+/// A menu made ready to look things up in, once: a long one is asked about on every letter you type.
+struct MenuIndex {
+    private var byName: [String: MenuDish] = [:], twice = Set<String>(), keys: [String: String] = [:]
+    init(_ dishes: [MenuDish]) {
+        for d in dishes {
+            keys[d.name] = MenuReading.key(d.name)
+            let e = MenuReading.exact(d.name)
+            guard !e.isEmpty else { continue }
+            if let had = byName[e] { if had != d { twice.insert(e) } } else { byName[e] = d }
+        }
+    }
+    /// The dish of that name. Two that read the same at different prices: neither, so no price is ever a guess.
+    func find(_ typed: String) -> MenuDish? {
+        let e = MenuReading.exact(typed)
+        return twice.contains(e) ? nil : byName[e]
+    }
+    /// `q` is a `MenuReading.key`.
+    func matches(_ d: MenuDish, _ q: String) -> Bool { q.isEmpty || (keys[d.name] ?? MenuReading.key(d.name)).contains(q) }
 }
 
 // MARK: - A web page
@@ -559,13 +590,15 @@ enum MenuHTML {
 
     /// Pages drawn by script keep their menu in a block of data. Anything in it with a name and a price, in a list of at least three.
     private static func embedded(_ html: String, local: String) -> MenuText? {
-        let names = ["name", "title", "itemName", "item_name", "label"], costs = ["price", "basePrice", "base_price", "priceValue", "itemPrice", "displayPrice", "formattedPrice"]
-        var groups: [MenuGroup] = [], had = Set<String>()
+        let names = ["name", "title", "itemName", "item_name", "label"], costs = ["displayPrice", "formattedPrice", "price", "basePrice", "base_price", "priceValue", "itemPrice"]
+        var groups: [MenuGroup] = [], had = Set<String>(), bare: [Double] = []
         func dish(_ d: [String: Any]) -> MenuDish? {
             guard let n = names.lazy.compactMap({ d[$0] as? String }).first, let c = costs.lazy.compactMap({ d[$0] }).first else { return nil }
             let inner = (c as? [String: Any]).flatMap { $0["value"] ?? $0["amount"] ?? $0["formatted"] } ?? c
             let name = MenuReading.clean(decode(n))
             guard let p = number(inner, local), MenuReading.isName(name) else { return nil }
+            // A whole number with no currency beside it: 350 can be three fifty.
+            if "\(inner)".allSatisfy(\.isNumber) { bare.append(p) }
             return MenuDish(name: name, price: p)
         }
         func walk(_ v: Any, _ title: String, _ depth: Int) {
@@ -585,6 +618,9 @@ enum MenuHTML {
             for (_, x) in d.sorted(by: { $0.key < $1.key }) where x is [Any] || x is [String: Any] { walk(x, own.flatMap { $0.count <= 50 ? $0 : nil } ?? title, depth + 1) }
         }
         scripts(html, type: "application/json").forEach { walk($0, "", 0) }
+        // Shops often count in cents. If these could be, no price is better than one a hundred times too high.
+        let whole = bare.sorted()
+        if whole.count * 2 > groups.flatMap(\.dishes).count, whole[whole.count / 2] >= MenuMoney.couldBeCents(local) { return nil }
         return MenuReading.tidy(MenuText(groups: groups, currency: nil), local: local)
     }
 
@@ -680,7 +716,8 @@ enum MenuLinks {
                                              "full", "our", "the", "view", "see", "download", "pdf", "menu", "menus", "carta", "kids", "daily", "set", "tasting", "evening", "weekend", "weekday", "and", "page", "open", "here", "click", "new", "winter", "summer", "spring", "autumn",
                                              "english", "en", "ar", "arabic", "2024", "2025", "2026", "2027", "html", "php", "www", "com", "wp", "content", "uploads", "files", "file", "static", "assets", "pages", "bites", "snacks", "sweet", "savoury", "savory", "speisekarte", "restaurant"]
 
-    struct Choice { var same: [MenuLink]; var others: [MenuLink] }
+    /// `asks`: there are several and nothing says which is this spot's, so `others` is the question and `same` is empty.
+    struct Choice { var same: [MenuLink]; var others: [MenuLink]; var asks = false }
     /// Which of these are this spot's: another country's go, one named after this branch wins, food and drinks belong together,
     /// and what's left is a choice only the person can make.
     static func choose(_ links: [MenuLink], name: String, area: String, city: String, country: String) -> Choice {
@@ -702,12 +739,16 @@ enum MenuLinks {
         if bestHit > 0 {
             let hits = named.filter { $0.1 == bestHit }, exact = hits.map(\.2).min() ?? 0
             let same = hits.filter { $0.2 == exact }.map(\.0)
+            // "Dubai Mall" and "Dubai Marina" both say Dubai, and a spot in Al Wasl is neither. Only its own name or area settles it.
+            let own = spot.union(words(area)), rest = Set(same.map { extra($0).subtracting(place).subtracting(spot) })
+            if here.count > 1, exact > 0, rest.count > 1 || !same.contains(where: { !extra($0).isDisjoint(with: own) }) { return Choice(same: [], others: here, asks: true) }
             // Plain food and drinks pages beside a branch's own belong to every branch.
             return Choice(same: Array(same.prefix(4)), others: here.filter { !same.contains($0) && !extra($0).isEmpty })
         }
         let plain = here.filter { extra($0).isEmpty }
         if !plain.isEmpty { return Choice(same: Array(plain.prefix(4)), others: here.filter { !plain.contains($0) }) }
-        return Choice(same: [here[0]], others: Array(here.dropFirst()))
+        // One menu, whatever it's called. Several, and none of them named for here: another branch's prices would be worse than none.
+        return here.count == 1 ? Choice(same: here, others: []) : Choice(same: [], others: here, asks: true)
     }
     private static func tokensInOrder(_ s: String) -> [String] { s.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty } }
 }

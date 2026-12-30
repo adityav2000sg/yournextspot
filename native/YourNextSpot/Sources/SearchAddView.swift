@@ -67,6 +67,7 @@ struct SearchAddView: View {
                         if askedNear, apple.locationDenied {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
                                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                            TextLink(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                         }
                         emptyState
                         if !store.cityWants.isEmpty && near.isEmpty {
@@ -250,7 +251,8 @@ struct SearchAddView: View {
         }
         var out: [(String, [OutletGroup])] = []
         if !near.isEmpty { out.append((String(localized: "Near you"), groups(near))) }
-        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : String(localized: "In \(loc(c))"), groups(byCity[c]!))) }
+        // A city, or the country when Apple gives no city.
+        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : String(localized: "In \(loc(locCity(c)))"), groups(byCity[c]!))) }
         return out
     }
 

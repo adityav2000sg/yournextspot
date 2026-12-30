@@ -15,14 +15,19 @@ extension PlaceMenu {
         Calendar.current.isDate(d, equalTo: .now, toGranularity: .year) ? d.formatted(.dateTime.day().month(.wide)) : d.formatted(.dateTime.day().month(.wide).year())
     }
     /// Older than six months: prices move, so it says so.
-    private var stale: Bool { ((form == .photo ? checked : changed) ?? .now) < Date.now.addingTimeInterval(-182 * 86_400) }
+    private var stale: Bool { (changed ?? (form == .photo ? checked : .now)) < Date.now.addingTimeInterval(-182 * 86_400) }
 
     /// How far to trust it, in one sentence: where it's from and how old it is.
     var trust: String {
         let today = Calendar.current.isDateInToday(checked), read = Self.day(checked)
         if form == .photo {
-            return stale ? String(localized: "From your photo on \(read). Prices may have changed.") : String(localized: "From your photo on \(read).")
+            guard let changed else {
+                return stale ? String(localized: "From a photo you added on \(read). Prices may have changed.") : String(localized: "From a photo you added on \(read).")
+            }
+            let day = Self.day(changed)
+            return stale ? String(localized: "From your photo on \(day). Prices may have changed.") : String(localized: "From your photo on \(day).")
         }
+        if asks { return String(localized: "They have more than one menu. Pick the one for this place.") }
         guard readable else {
             return form == .page ? String(localized: "It can't be read here. Open it on their website.") : String(localized: "Their menu is a file we can't read here. Open it on their website.")
         }
@@ -40,6 +45,17 @@ extension MenuDish {
         guard let price else { return "" }
         let n = price.formatted(.number.precision(.fractionLength(price == price.rounded() ? 0 : max(2, Currency.digits(code: code)))))
         return more == true ? String(localized: "from \(n)") : n
+    }
+}
+
+extension MenuIndex {
+    /// The last one made: the page, the sheet and the picker all ask about the same menu.
+    @MainActor private static var last: (menu: PlaceMenu, index: MenuIndex)?
+    @MainActor static func of(_ m: PlaceMenu) -> MenuIndex {
+        if let last, last.menu == m { return last.index }
+        let i = MenuIndex(m.dishes)
+        last = (m, i)
+        return i
     }
 }
 
@@ -77,18 +93,19 @@ struct FriendDish: Identifiable, Hashable {
 enum FriendDishes {
     private static var kept: [String: [String]] = [:]
 
-    /// What your friends ordered on their last visits here, most ordered first. Asked for once each while Chili is open.
+    /// What your friends ordered on their last visits here, most ordered first, from the ones who'd eat here again: a friend
+    /// who found it meh isn't recommending anything. Asked for once each while Chili is open.
     static func at(_ place: Place, visits: [FriendVisit]) async -> [FriendDish] {
         var out: [FriendDish] = []
-        for v in FriendVisit.latest(visits.filter { $0.place.id == place.id && $0.sealed != true }).prefix(4) {
+        for v in FriendVisit.latest(visits.filter { $0.place.id == place.id }).filter({ $0.sealed != true && $0.rating.rawValue >= Rating.solid.rawValue }).prefix(4) {
             guard !Task.isCancelled else { return [] }
             if kept[v.id] == nil {
                 if AppConfig.demo { kept[v.id] = FriendVisitView.demo(v).dishes?.map(\.name) ?? [] }
                 else if let d = try? await API.call("GET", "/friends/\(v.friend.id)/visits/\(v.id)", as: FriendVisitDetail.self) { kept[v.id] = d.visit.sealed == true ? [] : (d.visit.dishes ?? []).map(\.name) }
             }
             let who = FirstName.of(v.friend.name)
-            for n in (kept[v.id] ?? []).flatMap(BestDish.split) {
-                if let i = out.firstIndex(where: { MenuReading.same($0.name, n) }) { if !out[i].who.contains(who) { out[i].who.append(who) } } else { out.append(FriendDish(name: n, who: [who])) }
+            for n in kept[v.id] ?? [] {
+                if let i = out.firstIndex(where: { MenuReading.exact($0.name) == MenuReading.exact(n) }) { if !out[i].who.contains(who) { out[i].who.append(who) } } else { out.append(FriendDish(name: n, who: [who])) }
             }
         }
         return out.enumerated().sorted { ($1.element.who.count, $0.offset) < ($0.element.who.count, $1.offset) }.map(\.element)
@@ -117,14 +134,14 @@ struct HadDish: Identifiable, Hashable {
         var out: [HadDish] = []
         for v in history {
             var seen = Set<String>()
-            for item in v.orderItems { for n in BestDish.split(item.name) {
-                let k = MenuReading.key(n)
+            for item in v.orderItems {
+                let n = item.name, k = MenuReading.key(n)
                 guard !k.isEmpty else { continue }
                 if let i = out.firstIndex(where: { $0.id == k }) {
                     if seen.insert(k).inserted { out[i].times += 1 }
                     out[i].star = out[i].star || item.star
                 } else { seen.insert(k); out.append(HadDish(name: n, times: 1, star: item.star)) }
-            } }
+            }
         }
         return out.enumerated().sorted { a, b in
             if a.element.star != b.element.star { return a.element.star }
@@ -145,7 +162,6 @@ struct MenuSheet: View {
     @State private var query = ""
     @State private var group: String?
     @State private var web: WebPage?
-    @State private var viewing = false
     @State private var choosing = false
 
     private var menu: PlaceMenu? { store.menu(place) }
@@ -158,6 +174,7 @@ struct MenuSheet: View {
                     Text("Menu").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     if let menu, !looking {
                         about(menu)
+                        if menu.asks { MenuBranches(place: place, menu: menu) }
                         if menu.readable { list(menu) }
                         foot(menu)
                     } else if looking {
@@ -179,9 +196,6 @@ struct MenuSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .sheet(item: $web) { SafariView(url: $0.url).ignoresSafeArea() }
-        .fullScreenCover(isPresented: $viewing) {
-            MediaViewer(items: store.photos(place).map { MediaItem(id: $0.lastPathComponent, kind: .photo, url: $0) }, start: 0)
-        }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
@@ -194,7 +208,7 @@ struct MenuSheet: View {
             if m.readable, let c = m.currency { Text("Prices in \(c).").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        if !m.others.isEmpty {
+        if !m.others.isEmpty, !m.asks {
             Button { choosing = true } label: { LinkLabel(title: String(localized: "Not this branch?")) }
                 .buttonStyle(.textLink)
                 .confirmationDialog("Which one are you looking at?", isPresented: $choosing, titleVisibility: .visible) {
@@ -204,6 +218,7 @@ struct MenuSheet: View {
     }
 
     @ViewBuilder private func list(_ m: PlaceMenu) -> some View {
+        let index = MenuIndex.of(m), notes = self.notes(index), q = MenuReading.key(query)
         let code = m.code(in: place.country), titles = m.groups.map(\.title).filter { !$0.isEmpty }
         if m.dishes.count > 12 { MenuSearchField(text: $query, prompt: String(localized: "Find a dish")) }
         if titles.count > 1, query.isEmpty {
@@ -220,7 +235,7 @@ struct MenuSheet: View {
         }
         let shown = m.groups.compactMap { g -> MenuGroup? in
             guard query.isEmpty ? group == nil || g.title == group : true else { return nil }
-            let d = g.dishes.filter { matches($0.name) }
+            let d = g.dishes.filter { index.matches($0, q) }
             return d.isEmpty ? nil : MenuGroup(title: g.title, dishes: d)
         }
         if shown.isEmpty { Text("Nothing on the menu by that name.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.vertical, 16) }
@@ -232,21 +247,19 @@ struct MenuSheet: View {
                         .padding(.top, i == 0 ? 8 : 32).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
                 }
                 ForEach(Array(g.dishes.enumerated()), id: \.offset) { j, d in
-                    MenuDishRow(name: d.name, note: note(d, in: m.dishes), price: d.shown(code))
+                    MenuDishRow(name: d.name, note: notes[d.name] ?? "", price: d.shown(code))
                     if j < g.dishes.count - 1 { Hairline() }
                 }
             }
         }
     }
 
-    private func matches(_ name: String) -> Bool {
-        let q = MenuReading.key(query)
-        return q.isEmpty || MenuReading.key(name).contains(q)
-    }
-    /// Yours first, then theirs.
-    private func note(_ d: MenuDish, in all: [MenuDish]) -> String {
-        if let h = had.first(where: { MenuReading.find($0.name, in: all) == d }) { return h.line.isEmpty ? String(localized: "You've had it once") : h.line }
-        return friends.first { MenuReading.find($0.name, in: all) == d }?.line ?? ""
+    /// What to say under a dish, by its name: yours first, then theirs.
+    private func notes(_ index: MenuIndex) -> [String: String] {
+        var out: [String: String] = [:]
+        for f in friends { if let d = index.find(f.name), out[d.name] == nil { out[d.name] = f.line } }
+        for h in had.reversed() { if let d = index.find(h.name) { out[d.name] = h.line.isEmpty ? String(localized: "You've had it once") : h.line } }
+        return out
     }
 
     @ViewBuilder private func foot(_ m: PlaceMenu) -> some View {
@@ -256,14 +269,20 @@ struct MenuSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let s = m.source { Button("Open it on their website") { web = WebPage(url: s) }.buttonStyle(.quiet) }
-            if !store.photos(place).isEmpty { Button("Your photo of the menu") { viewing = true }.buttonStyle(.quiet) }
             MenuPhotoButton(place: place, title: m.form == .photo ? String(localized: "Photograph it again") : String(localized: "Photograph the menu"))
-            if m.form == .photo {
-                Button("Remove your photo", role: .destructive) { store.removePhotos(place) }
-                    .font(.system(.body)).frame(maxWidth: .infinity, minHeight: 44)
-            }
         }
         .padding(.top, 16)
+    }
+}
+
+/// They have several, and only you know which one you mean.
+struct MenuBranches: View {
+    let place: Place
+    let menu: PlaceMenu
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(menu.others, id: \.self) { o in Button(o.title) { Task { await MenuStore.shared.choose(o, for: place) } }.buttonStyle(.quiet) }
+        }
     }
 }
 
@@ -297,8 +316,11 @@ struct MenuPhotoButton: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var reading = false
     @State private var failed = false
+    @State private var viewing = false
+    @ObservedObject private var store = MenuStore.shared
 
     var body: some View {
+        let mine = store.photos(place)
         VStack(alignment: .leading, spacing: 8) {
             Button { if VNDocumentCameraViewController.isSupported { choosing = true } else { showPhotos = true } } label: {
                 HStack(spacing: 8) {
@@ -315,28 +337,46 @@ struct MenuPhotoButton: View {
             Text(failed ? String(localized: "Your photo is kept, but the dishes couldn't be read. Flat, without flash and filling the frame works best.")
                         : String(localized: "Your phone reads the dishes, so logging is a tap. The photo stays on this phone."))
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            // Yours to see and to take away, whether or not it could be read.
+            if !mine.isEmpty {
+                Button("Your photo of the menu") { viewing = true }.buttonStyle(.quiet).padding(.top, 4)
+                Button("Remove your photo", role: .destructive) { withAnimation(Weight.fade) { failed = false; store.removePhotos(place) } }
+                    .font(.system(.body)).frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .fullScreenCover(isPresented: $viewing) {
+            MediaViewer(items: mine.map { MediaItem(id: $0.lastPathComponent, kind: .photo, url: $0) }, start: 0)
         }
         .fullScreenCover(isPresented: $scanning) {
-            ReceiptCamera { imgs in scanning = false; read(imgs) }.ignoresSafeArea()
+            ReceiptCamera(most: MenuStore.mostPhotos) { imgs in scanning = false; read(imgs, taken: .now) }.ignoresSafeArea()
         }
-        .photosPicker(isPresented: $showPhotos, selection: $picked, maxSelectionCount: 6, selectionBehavior: .ordered, matching: .images)
+        .photosPicker(isPresented: $showPhotos, selection: $picked, maxSelectionCount: MenuStore.mostPhotos, selectionBehavior: .ordered, matching: .images)
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             reading = true
             Task {
-                var imgs: [UIImage] = []
-                for i in items { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { imgs.append(img) } }
+                var imgs: [UIImage] = [], days: [Date?] = []
+                for i in items { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { imgs.append(img); days.append(Self.taken(d)) } }
                 picked = []
-                read(imgs)
+                // As old as the oldest of them, and only when every one says.
+                read(imgs, taken: days.contains { $0 == nil } ? nil : days.compactMap { $0 }.min())
             }
         }
     }
 
-    private func read(_ imgs: [UIImage]) {
+    /// The day the camera wrote on it.
+    private static func taken(_ d: Data) -> Date? {
+        guard let src = CGImageSourceCreateWithData(d as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let s = (p[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String, s.count >= 10 else { return nil }
+        let day = MenuHTML.day(s.prefix(10).replacingOccurrences(of: ":", with: "-"))
+        return day.flatMap { $0 <= .now ? $0 : nil }
+    }
+
+    private func read(_ imgs: [UIImage], taken: Date?) {
         guard !imgs.isEmpty else { reading = false; return }
         reading = true
         Task {
-            let ok = await MenuStore.shared.read(photos: imgs, for: place)
+            let ok = await MenuStore.shared.read(photos: imgs, taken: taken, for: place)
             withAnimation(Weight.fade) { reading = false; failed = !ok }
         }
     }
@@ -371,10 +411,12 @@ struct MenuPicker: View {
     @State private var query = ""
     @State private var useBill = false
     @State private var loaded = false
+    @State private var leaving = false
 
     private var code: String { menu.code(in: place.country) }
     private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private func onMenu(_ i: OrderItem) -> MenuDish? { MenuReading.find(i.name, in: menu.dishes) }
+    private func onMenu(_ i: OrderItem) -> MenuDish? { MenuIndex.of(menu).find(i.name) }
+    private var changed: Bool { loaded && OrderItem.encode(had) != OrderItem.encode(dishes) }
     /// The bill, only when every dish has one price on the menu: a sum with a guess in it isn't a bill.
     private var sum: Double? {
         let prices = had.map { i in onMenu(i).flatMap { $0.more == true ? nil : $0.price }.map { $0 * Double(i.qty) } }
@@ -382,6 +424,7 @@ struct MenuPicker: View {
     }
 
     var body: some View {
+        let left = self.left, picked = Dictionary(had.compactMap { i in onMenu(i).map { ($0.name, i) } }, uniquingKeysWith: { a, _ in a })
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -406,7 +449,7 @@ struct MenuPicker: View {
                         }
                         ForEach(Array(left.enumerated()), id: \.offset) { n, g in
                             heading(g.title.isEmpty ? String(localized: "On the menu") : g.title, first: n == 0 && (had.isEmpty || !typed.isEmpty))
-                            ForEach(Array(g.dishes.enumerated()), id: \.offset) { _, d in row(d.name, d, had.first { onMenu($0) == d }) }
+                            ForEach(Array(g.dishes.enumerated()), id: \.offset) { _, d in row(d.name, d, picked[d.name]) }
                         }
                     }
                 }
@@ -417,18 +460,28 @@ struct MenuPicker: View {
             .background(Theme.ground)
             .groundBar()
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    CloseButton { if changed { leaving = true } else { dismiss() } }
+                        .confirmationDialog("Leave without what you picked?", isPresented: $leaving, titleVisibility: .visible) {
+                            Button("Keep what I picked") { finish() }
+                            Button("Leave it", role: .destructive) { dismiss() }
+                        }
+                }
+            }
             .safeAreaInset(edge: .bottom) { foot }
         }
+        // A swipe down can't lose what you picked either.
+        .interactiveDismissDisabled(changed)
         .onAppear { if !loaded { had = dishes; loaded = true } }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     /// The menu, without what's already in "You had" (unless you're searching for it).
     private var left: [MenuGroup] {
-        let taken = typed.isEmpty ? Set(had.compactMap { onMenu($0)?.name }) : [], q = MenuReading.key(typed)
+        let taken = typed.isEmpty ? Set(had.compactMap { onMenu($0)?.name }) : [], q = MenuReading.key(typed), index = MenuIndex.of(menu)
         return menu.groups.compactMap { g in
-            let d = g.dishes.filter { !taken.contains($0.name) && (q.isEmpty || MenuReading.key($0.name).contains(q)) }
+            let d = g.dishes.filter { !taken.contains($0.name) && index.matches($0, q) }
             return d.isEmpty ? nil : MenuGroup(title: g.title, dishes: d)
         }
     }
@@ -478,6 +531,12 @@ struct MenuPicker: View {
         withAnimation(Weight.fade) { if had[i].qty > 1 { had[i].qty -= 1 } else { had.remove(at: i) } }
     }
 
+    private func finish() {
+        dishes = had
+        if useBill, let sum { bill(sum, code) }
+        dismiss()
+    }
+
     private var foot: some View {
         VStack(spacing: 12) {
             if let sum, sum > 0 {
@@ -492,9 +551,9 @@ struct MenuPicker: View {
                 }
             }
             PrimaryButton(title: String(localized: "Done")) {
-                dishes = had
-                if useBill, let sum { bill(sum, code) }
-                dismiss()
+                // Typed and not added yet, and nothing on the menu it could be a search for: that's a dish too.
+                if !typed.isEmpty, left.isEmpty { add(typed) }
+                finish()
             }
         }
         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)

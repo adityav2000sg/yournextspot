@@ -18,6 +18,9 @@ struct MomentView: View {
     @Environment(\.requestReview) private var requestReview
     @State private var stage = Stage.start
     @State private var sharing = false
+    /// How many best lists name it, known before this opened, and their page.
+    @State private var guides: Int?
+    @State private var toCritics = false
     /// The card's dip as the verdict lands, and the one wave of light it sends out.
     @State private var dip: CGFloat = 0
     @State private var wave: CGFloat = 0
@@ -123,6 +126,15 @@ struct MomentView: View {
             case .photo(let data): Task { await add(data) }
             }
         }.ignoresSafeArea() }
+        #if !APPCLIP
+        .sheet(isPresented: $toCritics) {
+            NavigationStack {
+                CriticsView(visit: visit).appDestinations()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { toCritics = false } } }
+            }
+            .plainPushes().chosenAppearance()
+        }
+        #endif
         .task { await play() }
     }
 
@@ -218,7 +230,7 @@ struct MomentView: View {
     }
 
     private struct Entry: Identifiable {
-        enum Kind { case value(String), note(String), covers, photo }
+        enum Kind { case value(String), note(String), covers, photo, critics(String) }
         let id: String
         var label = ""
         let kind: Kind
@@ -243,6 +255,9 @@ struct MomentView: View {
         }
         // A milestone that wasn't the headline (a bad night on spot 50) still gets its mention.
         if result.firstTime, news.kind != .milestone, let m = Milestone.line(result.spotNumber) { out.append(.init(id: "milestone", kind: .note(m))) }
+        #if !APPCLIP
+        if let guides { out.append(.init(id: "critics", label: String(localized: "The guides"), kind: .critics(Critics.guides(guides)))) }
+        #endif
         if let r = ranking { out.append(.init(id: "rank", kind: .note(r))) }
         if let t = result.ticked { out.append(.init(id: "ticked", kind: .note(t))) }
         if !visit.note.isEmpty { out.append(.init(id: "note", kind: .note("\u{201C}" + visit.note + "\u{201D}"))) }
@@ -262,6 +277,11 @@ struct MomentView: View {
         case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
         case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
         case .covers: covers.padding(.vertical, 12)
+        case .critics(let v):
+            Button { toCritics = true } label: {
+                pair(e.label) { Text(v).fontWeight(.semibold).foregroundStyle(Ember.link).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }.contentShape(Rectangle())
+            }
+            .buttonStyle(.row).accessibilityIdentifier("moment.critics")
         case .photo where coming > 0:
             pair(e.label) { ProgressView().accessibilityLabel("Loading") }
         case .photo:
@@ -423,7 +443,7 @@ struct MomentView: View {
                 let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
-                    Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
+                    Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
                     Button(action: onDone) {
                         Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
                     }
@@ -499,6 +519,10 @@ struct MomentView: View {
     private func play() async {
         // Once. Coming back from the photo picker or the share screen isn't a second landing.
         guard stage == .start, frozen == nil else { return }
+        // Only when it's known already: a row that came in later would move everything under it.
+        #if !APPCLIP
+        if Critics.shared.say(visit) != nil { guides = Critics.shared.answer(place)?.lists.count }
+        #endif
         let s = store.standing(of: place, place.experience)
         frozen = (s, work(s))
         if still {

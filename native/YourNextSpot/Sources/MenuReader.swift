@@ -3,6 +3,7 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 import ImageIO
+import Network
 import PDFKit
 import UIKit
 import Vision
@@ -27,9 +28,11 @@ struct PlaceMenu: Codable, Hashable {
     /// The original, on the restaurant's own address.
     var source: URL?
     var form: Form
-    /// When it last changed, if the site or the file says.
+    /// When it last changed, if the site or the file says. For your own photo, the day it was taken.
     var changed: Date?
     var checked: Date
+    /// There are several and nothing on their site says which is this spot's: yours to say.
+    var asks: Bool { groups.isEmpty && title == nil && !others.isEmpty }
     /// Which branch's it is, when the site has several.
     var title: String?
     /// The other branches' menus.
@@ -62,7 +65,11 @@ enum MenuReader {
         var fetches = 0
         var asked = Set<String>()
         private var robots: [String: Robots] = [:]
-        init(seconds: Double, local: String) { end = Date().addingTimeInterval(seconds); self.local = local }
+        /// How much may still be loaded in all: opening a spot shouldn't use up somebody's data.
+        var left: Int
+        /// Menus too big for that: there to open, not to read.
+        var tooBig = Set<URL>()
+        init(seconds: Double, local: String, bytes: Int) { end = Date().addingTimeInterval(seconds); self.local = local; left = bytes }
         var over: Bool { fetches >= MenuReader.maxFetches || Date() >= end || Task.isCancelled }
         func allows(_ u: URL) async -> Bool {
             let host = u.host()?.lowercased() ?? ""
@@ -76,10 +83,12 @@ enum MenuReader {
     // MARK: Looking
 
     /// The menu on a spot's website. `chosen`: the branch somebody picked, read instead of looking.
-    static func find(_ start: URL, for spot: Spot, chosen: PlaceMenu.Other? = nil, within seconds: Double = 30) async -> Answer {
-        let v = Look(seconds: seconds, local: Currency.code(forCountry: spot.country) ?? "")
+    static func find(_ start: URL, for spot: Spot, chosen: PlaceMenu.Other? = nil, within seconds: Double = 30, bytes: Int = 16_000_000) async -> Answer {
+        let v = Look(seconds: seconds, local: Currency.code(forCountry: spot.country) ?? "", bytes: bytes)
         if let chosen {
-            guard let p = await read(chosen.url, v) else { return .unreachable }
+            guard let p = await read(chosen.url, v) else {
+                return v.tooBig.contains(chosen.url) ? .menu(made([], title: chosen.title, others: [], fallback: chosen.url)) : .unreachable
+            }
             var parts = [p]
             if p.text == nil { parts += await deeper(p, spot, v).parts }
             return .menu(made(parts, title: chosen.title, others: [], fallback: chosen.url))
@@ -94,16 +103,18 @@ enum MenuReader {
         if named {
             let c = MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country)
             others = c.others
+            if c.asks { return .menu(made([], title: nil, others: others, fallback: home.url)) }
             if !c.others.isEmpty { title = c.same.first.map(self.title) }
             for l in c.same {
                 // Somewhere we don't read (a shared drive, a flip book): theirs to open, not ours to copy.
                 guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
-                if let p = await read(l.url, v) { parts.append(p); original = original ?? p.url } else if !(await v.allows(l.url)) { original = original ?? l.url }
+                if let p = await read(l.url, v) { parts.append(p); original = original ?? p.url } else if v.tooBig.contains(l.url) { original = original ?? l.url } else if !(await v.allows(l.url)) { original = original ?? l.url }
             }
             // The menu page only points at the menu: "Food", "Drinks", a PDF, a photo of the card.
             if !parts.contains(where: { $0.text != nil }) {
                 for p in parts {
                     let more = await deeper(p, spot, v)
+                    if more.asks { return .menu(made([], title: nil, others: more.others, fallback: p.url)) }
                     parts += more.parts
                     if others.isEmpty { others = more.others; if !others.isEmpty { title = more.title } }
                     if let o = more.original { original = o }
@@ -121,7 +132,11 @@ enum MenuReader {
                 for u in tries where !parts.contains(where: { $0.text != nil }) {
                     guard let p = await read(u, v) else { continue }
                     parts.append(p)
-                    if p.text == nil { parts += await deeper(p, spot, v).parts }
+                    if p.text == nil {
+                        let more = await deeper(p, spot, v)
+                        if more.asks { return .menu(made([], title: nil, others: more.others, fallback: p.url)) }
+                        parts += more.parts
+                    }
                 }
             }
         }
@@ -131,15 +146,16 @@ enum MenuReader {
     }
 
     /// What a menu page leads to: its own menu links, then pictures of the menu on it.
-    private static func deeper(_ p: Part, _ spot: Spot, _ v: Look) async -> (parts: [Part], others: [MenuLink], title: String?, original: URL?) {
-        guard let html = p.html else { return ([], [], nil, nil) }
+    private static func deeper(_ p: Part, _ spot: Spot, _ v: Look) async -> (parts: [Part], others: [MenuLink], title: String?, original: URL?, asks: Bool) {
+        guard let html = p.html else { return ([], [], nil, nil, false) }
         var out: [Part] = [], original: URL?
         // A page can link back to the pages we came from.
         let links = MenuLinks.find(html, base: p.url).filter { opens($0.url) && $0.score >= 8 && !v.asked.contains(MenuLinks.plain($0.url)) }
         let c = links.isEmpty ? MenuLinks.Choice(same: [], others: []) : MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country)
+        if c.asks { return ([], c.others, nil, nil, true) }
         for l in c.same {
             guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
-            if let q = await read(l.url, v) { out.append(q); if q.form != .page { original = original ?? q.url } }
+            if let q = await read(l.url, v) { out.append(q); if q.form != .page { original = original ?? q.url } } else if v.tooBig.contains(l.url) { original = original ?? l.url }
         }
         if !out.contains(where: { $0.text != nil }) {
             let said = SitePhotos.pictures(in: html, base: p.url).filter { u in
@@ -148,7 +164,7 @@ enum MenuReader {
             }
             for u in said.prefix(3) { if let q = await read(u, v), q.text != nil { out.append(q) } }
         }
-        return (out, c.others, c.others.isEmpty ? nil : c.same.first.map(title), original)
+        return (out, c.others, c.others.isEmpty ? nil : c.same.first.map(title), original, false)
     }
 
     /// Several parts (food, drinks, each PDF) as one menu; with none readable, just where to open it.
@@ -182,9 +198,16 @@ enum MenuReader {
     // MARK: Reading one thing
 
     private static func read(_ url: URL, _ v: Look) async -> Part? {
-        guard !v.over, SitePhotos.isTheirs(url), v.asked.insert(MenuLinks.plain(url)).inserted, await v.allows(url) else { return nil }
+        guard !v.over, v.left > 100_000, SitePhotos.isTheirs(url), v.asked.insert(MenuLinks.plain(url)).inserted, await v.allows(url) else { return nil }
         v.fetches += 1
-        guard let r = await SitePhotos.get(url, accept: "text/html,application/xhtml+xml,application/pdf,image/*;q=0.8,*/*;q=0.5", limit: 25_000_000), SitePhotos.isTheirs(r.url) else { return nil }
+        let r: (data: Data, url: URL, type: String, modified: String?)
+        switch await SitePhotos.load(url, accept: "text/html,application/xhtml+xml,application/pdf,image/*;q=0.8,*/*;q=0.5", limit: v.left) {
+        case .got(let d, let u, let t, let m): r = (d, u, t, m)
+        case .tooBig: v.tooBig.insert(url); return nil
+        case .failed: return nil
+        }
+        v.left -= r.data.count
+        guard SitePhotos.isTheirs(r.url) else { return nil }
         // Sent on to somewhere else: that page has rules of its own.
         if r.url.host() != url.host(), !(await v.allows(r.url)) { return nil }
         let sent = r.modified.flatMap(MenuHTML.httpDate), uploaded = uploadDay(r.url)
@@ -282,6 +305,8 @@ final class MenuStore: ObservableObject {
         var again: Date
         /// The branch you picked: read from then on.
         var chosen: PlaceMenu.Other? = nil
+        /// When you last looked, so the ones you never go back to make room.
+        var seen: Date? = nil
     }
     /// Your own photos of a menu, and what they said.
     private struct Own: Codable { var files: [String]; var menu: PlaceMenu? }
@@ -291,18 +316,27 @@ final class MenuStore: ObservableObject {
     /// The look under way for each spot. A newer one takes over, and the older one's answer is dropped.
     private var looks: [String: UUID] = [:]
 
+    /// On wifi a big PDF is fine; on mobile data a few pages are.
+    private let path = NWPathMonitor()
+    /// Files are written and removed in order, off the main thread.
+    private static let disk = DispatchQueue(label: "chili.menus", qos: .utility)
+    /// Goes up when somebody signs out, so nothing still being read lands on the next person's phone.
+    private var people = 0
     private static let file = URL.cachesDirectory.appending(path: "place-menus-v1.json")
     private static let folder = URL.applicationSupportDirectory.appending(path: "menu-photos", directoryHint: .isDirectory)
     private static let ownFile = folder.appending(path: "menus.json")
 
     private init() {
+        path.start(queue: Self.disk)
         sites = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
         own = (try? Data(contentsOf: Self.ownFile)).flatMap { try? JSONDecoder().decode([String: Own].self, from: $0) } ?? [:]
     }
 
-    /// A menu you can read wins, the site's before your photo's; then the original to open; then what looking found out.
+    /// Your own photo of the menu wins while it's fresh: you took it because you were there. Then the site's, an older photo's,
+    /// the original to open, and what looking found out.
     private func state(_ id: String) -> State? {
         let site = sites[id], mine = own[id]?.menu
+        if let mine, mine.readable, (mine.changed ?? mine.checked) > .now.addingTimeInterval(-182 * 86_400) { return .found(mine) }
         if let m = site?.menu, m.readable { return .found(m) }
         if let mine, mine.readable { return .found(mine) }
         if let m = site?.menu { return .found(m) }
@@ -316,15 +350,16 @@ final class MenuStore: ObservableObject {
     }
 
     /// Shows what we have at once, and asks the site again when that's older than three days.
-    func look(_ p: Place, site: URL?) async {
+    /// `sure`: whether no site means it has none, or only that we couldn't find out (offline).
+    func look(_ p: Place, site: URL?, sure: Bool = true) async {
         if AppConfig.demo {
             states[p.id] = menu(p).map { .found($0) } ?? State.none
             return
         }
         let had = sites[p.id]
         // No address for a site (this time): what we know stands, and nothing is written down.
-        guard let site else { states[p.id] = state(p.id) ?? State.none; return }
-        if let had, had.again > .now, had.site?.host() == site.host() { states[p.id] = state(p.id); return }
+        guard let site else { states[p.id] = state(p.id) ?? (sure ? State.none : .unreachable); return }
+        if let had, had.again > .now, had.site?.host() == site.host() { sites[p.id]?.seen = .now; states[p.id] = state(p.id); return }
         await read(p, site: site, chosen: had?.site?.host() == site.host() ? had?.chosen : nil)
     }
 
@@ -339,7 +374,8 @@ final class MenuStore: ObservableObject {
         looks[p.id] = look
         // Something to read stays up while we check. A branch just picked replaces it, so that waits.
         if !picked, case .found(let m)? = state(p.id) { states[p.id] = .found(m) } else { states[p.id] = .looking }
-        let answer = await MenuReader.find(site, for: .init(name: p.name, area: p.area, city: p.city, country: p.country), chosen: chosen)
+        let answer = await MenuReader.find(site, for: .init(name: p.name, area: p.area, city: p.city, country: p.country), chosen: chosen,
+                                           bytes: path.currentPath.isExpensive || path.currentPath.isConstrained || path.currentPath.status != .satisfied ? 4_000_000 : 16_000_000)
         guard looks[p.id] == look else { return }
         looks[p.id] = nil
         // You left the page: it didn't fail, it never finished.
@@ -358,7 +394,7 @@ final class MenuStore: ObservableObject {
             // It could be read last time and can't now: more likely today's hiccup than a new menu.
             if !picked, !m.readable, let old = had?.menu, old.readable, Date.now.timeIntervalSince(old.checked) < 30 * 86_400 {
                 sites[p.id] = Entry(menu: old, reached: true, site: site, again: from(1), chosen: chosen)
-            } else { sites[p.id] = Entry(menu: m, reached: true, site: site, again: from(3), chosen: chosen) }
+            } else { sites[p.id] = Entry(menu: m, reached: true, site: site, again: from(m.readable || m.asks ? 3 : 1), chosen: chosen) }
         case .none:
             if let old = had?.menu, old.readable, Date.now.timeIntervalSince(old.checked) < 30 * 86_400 {
                 sites[p.id] = Entry(menu: old, reached: true, site: site, again: from(1), chosen: had?.chosen)
@@ -367,19 +403,26 @@ final class MenuStore: ObservableObject {
             // The old one is still the best we have, and it says when it was checked.
             sites[p.id] = Entry(menu: had?.menu, reached: had?.menu != nil, site: site, again: from(hour), chosen: had?.chosen)
         }
+        sites[p.id]?.seen = .now
         states[p.id] = state(p.id)
-        if let d = try? JSONEncoder().encode(sites) { try? d.write(to: Self.file, options: .atomic) }
+        // The last hundred spots you looked at.
+        if sites.count > 100 {
+            for (id, _) in sites.sorted(by: { ($0.value.seen ?? .distantPast) < ($1.value.seen ?? .distantPast) }).prefix(sites.count - 100) { sites[id] = nil }
+        }
+        let all = sites
+        Self.disk.async { if let d = try? JSONEncoder().encode(all) { try? d.write(to: Self.file, options: .atomic) } }
     }
 
     // MARK: Your own photos of it
 
     /// Reads your photos of the menu, page by page in the order you took them. The photos are kept even when no dish could be.
-    func read(photos: [UIImage], for p: Place) async -> Bool {
+    func read(photos: [UIImage], taken: Date? = nil, for p: Place) async -> Bool {
         guard !photos.isEmpty else { return false }
+        let who = people
         let local = Currency.code(forCountry: p.country) ?? ""
         let got = await Task.detached(priority: .userInitiated) { () -> (jpegs: [Data], text: MenuText?) in
             var jpegs: [Data] = [], pages: [[MenuPiece]] = []
-            for img in photos.prefix(8) {
+            for img in photos.prefix(Self.mostPhotos) {
                 autoreleasepool {
                     let small = Self.sized(img)
                     if let d = small.jpegData(compressionQuality: 0.82) { jpegs.append(d) }
@@ -388,6 +431,7 @@ final class MenuStore: ObservableObject {
             }
             return (jpegs, MenuLayout.menu(pages: pages, local: local))
         }.value
+        guard who == people else { return false }
 
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         let files = got.jpegs.compactMap { d -> String? in
@@ -401,13 +445,15 @@ final class MenuStore: ObservableObject {
         mine.files += files
         if let text = got.text {
             let all = MenuReading.join([mine.menu.map { MenuText(groups: $0.groups, currency: $0.currency) }, text].compactMap { $0 }) ?? text
-            mine.menu = PlaceMenu(groups: all.groups, currency: all.currency, source: nil, form: .photo, changed: nil, checked: .now, title: nil, others: [])
+            mine.menu = PlaceMenu(groups: all.groups, currency: all.currency, source: nil, form: .photo, changed: [taken, sameMenu ? mine.menu?.changed : nil].compactMap { $0 }.min(), checked: .now, title: nil, others: [])
         }
         own[p.id] = mine
         saveOwn()
         states[p.id] = state(p.id) ?? State.none
         return got.text != nil
     }
+
+    nonisolated static let mostPhotos = 12
 
     func photos(_ p: Place) -> [URL] {
         (own[p.id]?.files ?? []).map { Self.folder.appending(path: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
@@ -420,9 +466,11 @@ final class MenuStore: ObservableObject {
         states[p.id] = AppConfig.demo ? Self.demo(p).map { .found($0) } ?? State.none : state(p.id) ?? State.none
     }
 
-    /// Signed out: your photos and what they said go. What a restaurant puts on its own website is nobody's secret.
+    /// Signed out: your photos go, what they said, and which places' menus you looked at.
     func reset() {
-        own = [:]
+        people += 1
+        own = [:]; sites = [:]; looks = [:]
+        Self.disk.async { try? FileManager.default.removeItem(at: Self.file) }
         try? FileManager.default.removeItem(at: Self.folder)
         states = [:]
     }
@@ -452,6 +500,10 @@ final class MenuStore: ObservableObject {
         var c = DateComponents(); c.year = 2026; c.month = 9; c.day = 23; c.hour = 12
         let changed = Calendar(identifier: .gregorian).date(from: c), code = Currency.code(forCountry: p.country)
         let source = URL(string: "https://example.com/menu")
+        if Launch.has("-menuBranches") {
+            return PlaceMenu(groups: [], currency: nil, source: source, form: .page, changed: nil, checked: .now, title: nil,
+                             others: ["Orchard menu", "Marina menu"].compactMap { t in source.map { PlaceMenu.Other(title: t, url: $0) } })
+        }
         if Launch.has("-menuPicture") {
             return PlaceMenu(groups: [], currency: nil, source: source, form: .picture, changed: nil, checked: .now, title: nil, others: [])
         }

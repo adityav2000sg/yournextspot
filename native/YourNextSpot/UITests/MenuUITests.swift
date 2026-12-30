@@ -113,6 +113,35 @@ final class MenuUITests: XCTestCase {
         XCTAssertFalse(has("See all").exists, "Offers dishes nobody could read")
     }
 
+    /// They have several and none is named for here: you're asked, and nobody else's prices are shown.
+    func testWhichBranch() {
+        launch(["-menuBranches"])
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15))
+        find(app.buttons["Marina menu"], "The other branch"); shot("16-branches")
+        XCTAssertTrue(app.buttons["Orchard menu"].exists)
+        XCTAssertFalse(app.buttons["Open their menu"].exists)
+    }
+
+    /// Closing asks first, and a dish typed but not added is kept by Done.
+    func testNothingPickedIsLost() {
+        launch(["-log"])
+        let pick = app.buttons["Pick from the menu"], add = app.buttons["Add Burrata"], close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 15))
+        find(pick, "Pick from the menu"); pick.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 8)); add.tap()
+        close.tap()
+        let keep = app.buttons["Keep what I picked"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5), "Closing dropped it without a word"); shot("17-leaving")
+        keep.tap()
+        XCTAssertTrue(pick.wait(for: \.isHittable, toEqual: true, timeout: 8)); pick.tap()
+        XCTAssertTrue(app.buttons["Remove Burrata"].waitForExistence(timeout: 8), "What was kept isn't there")
+        let field = app.textFields["Find or type a dish"]
+        field.tap(); field.typeText("Off the board")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(pick.wait(for: \.isHittable, toEqual: true, timeout: 8)); pick.tap()
+        XCTAssertTrue(app.buttons["Remove Off the board"].waitForExistence(timeout: 8), "What was typed is gone")
+    }
+
     func testBiggestTextInPolish() {
         launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleLanguages", "(pl)", "-AppleLocale", "pl_PL"])
         let menu = app.buttons["Menu"]

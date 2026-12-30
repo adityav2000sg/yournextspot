@@ -96,6 +96,29 @@ enum SitePhotos {
         return (data, resp.url ?? url, http?.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? "", http?.value(forHTTPHeaderField: "Last-Modified"))
     }
 
+    enum Loaded { case got(Data, url: URL, type: String, modified: String?), tooBig, failed }
+    /// The same, stopping as soon as it's more than `limit`, so a huge file is never loaded only to be thrown away.
+    static func load(_ url: URL, accept: String, limit: Int) async -> Loaded {
+        var r = URLRequest(url: secure(url))
+        r.setValue(accept, forHTTPHeaderField: "Accept")
+        r.setValue(agent, forHTTPHeaderField: "User-Agent")
+        guard let (bytes, resp) = try? await session.bytes(for: r), let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return .failed }
+        guard resp.expectedContentLength <= Int64(limit) else { bytes.task.cancel(); return .tooBig }
+        var data = Data(), chunk: [UInt8] = []
+        chunk.reserveCapacity(65_536)
+        do {
+            for try await b in bytes {
+                chunk.append(b)
+                if chunk.count == 65_536 {
+                    data.append(contentsOf: chunk); chunk.removeAll(keepingCapacity: true)
+                    if data.count > limit { bytes.task.cancel(); return .tooBig }
+                }
+            }
+        } catch { return .failed }
+        data.append(contentsOf: chunk)
+        return data.count > limit ? .tooBig : .got(data, url: resp.url ?? url, type: http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? "", modified: http.value(forHTTPHeaderField: "Last-Modified"))
+    }
+
     private static func html(_ url: URL) async -> (text: String, url: URL)? {
         guard let r = await get(url, accept: "text/html,application/xhtml+xml", limit: 12_000_000), isTheirs(r.url) else { return nil }
         return (String(decoding: r.data.prefix(2_000_000), as: UTF8.self), r.url)

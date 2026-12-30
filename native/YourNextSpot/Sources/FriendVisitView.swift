@@ -50,6 +50,8 @@ enum MediaFetch {
     }
     static func needsAuth(_ url: URL) -> Bool { url.host == AppConfig.apiBase.host }
     static func data(_ url: URL) async -> Data? {
+        // A photo kept on this phone (your own of a menu).
+        if url.isFileURL { return await Task.detached { try? Data(contentsOf: url) }.value }
         var req = URLRequest(url: url, timeoutInterval: 30)
         if needsAuth(url), let t = API.token { req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }

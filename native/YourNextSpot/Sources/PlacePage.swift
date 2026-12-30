@@ -444,13 +444,13 @@ struct PlacePage: View {
     @ViewBuilder private var hadSection: some View {
         let had = HadDish.of(history)
         if !had.isEmpty {
-            let m = menus.menu(place), code = m?.code(in: place.country) ?? "", shown = allHad ? had : Array(had.prefix(5))
+            let m = menus.menu(place), index = m.map(MenuIndex.of), code = m?.code(in: place.country) ?? "", shown = allHad ? had : Array(had.prefix(5))
             VStack(alignment: .leading, spacing: 4) {
                 EmberTitle(title: String(localized: "What you've had"))
                 VStack(spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Hairline() }
-                        MenuDishRow(name: d.name, note: d.line, price: m.flatMap { MenuReading.find(d.name, in: $0.dishes)?.shown(code) } ?? "")
+                        MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "")
                     }
                 }
                 if had.count > shown.count {
@@ -464,14 +464,14 @@ struct PlacePage: View {
     @ViewBuilder private var menuSection: some View {
         let m = menus.menu(place), code = m?.code(in: place.country) ?? "", had = HadDish.of(history)
         let tips = friendDishes.filter { f in !had.contains { MenuReading.same($0.name, f.name) } }.prefix(4)
-        let onMenu = m?.dishes ?? []
+        let index = m.map(MenuIndex.of)
         VStack(alignment: .leading, spacing: 4) {
             if !tips.isEmpty {
                 EmberTitle(title: history.isEmpty ? String(localized: "What friends had") : String(localized: "Try next time"))
                 VStack(spacing: 0) {
                     ForEach(Array(tips.enumerated()), id: \.offset) { i, f in
                         if i > 0 { Hairline() }
-                        let d = MenuReading.find(f.name, in: onMenu)
+                        let d = index?.find(f.name)
                         MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d?.shown(code) ?? "")
                     }
                 }
@@ -480,6 +480,8 @@ struct PlacePage: View {
             EmberTitle(title: String(localized: "Menu"))
             if let m {
                 VStack(alignment: .leading, spacing: 4) {
+                    // Which branch's it is, when they have several.
+                    if let t = m.title { Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink) }
                     Text(m.trust)
                     if m.readable, let c = m.currency { Text("Prices in \(c).") }
                 }
@@ -495,12 +497,14 @@ struct PlacePage: View {
                         }
                     }
                     Button("See all \(m.dishes.count)") { sheet = .menu }.buttonStyle(.quiet).padding(.top, 8)
+                } else if m.asks {
+                    MenuBranches(place: place, menu: m).padding(.top, 8)
                 } else {
                     if let s = m.source { Button("Open their menu") { sheet = .web(s) }.buttonStyle(.quiet).padding(.top, 8) }
                     MenuPhotoButton(place: place).padding(.top, 8)
                 }
             } else if menus.states[place.id] == MenuStore.State.none || menus.states[place.id] == .unreachable {
-                Text(menus.states[place.id] == .unreachable ? "Their website isn't answering right now." : "We couldn't find one online.")
+                Text(menus.states[place.id] == .unreachable ? "We couldn't check for a menu right now." : "We couldn't find one online.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 MenuPhotoButton(place: place).padding(.top, 8)
             } else {
@@ -536,7 +540,7 @@ struct PlacePage: View {
                 .modifier(mapsChoice(.button))
             RoundAction(icon: "menucard", label: String(localized: "Menu")) {
                 guard let m = menus.menu(place) else { return }
-                if !m.readable, let s = m.source { sheet = .web(s) } else { sheet = .menu }
+                if !m.readable, !m.asks, let s = m.source { sheet = .web(s) } else { sheet = .menu }
             }
             .disabled(menus.menu(place) == nil)
             .frame(maxWidth: .infinity)
@@ -688,7 +692,7 @@ struct PlacePage: View {
         let l = await seen
         withAnimation(Weight.fade) { loved = l }
         await menu
-        if apple == nil { await menus.look(place, site: Self.site(found)) }
+        if apple == nil { await menus.look(place, site: Self.site(found), sure: item != nil && Connectivity.shared.online) }
     }
     private func readMenu(_ site: URL?) async { if let site { await menus.look(place, site: site) } }
     /// The website its details name, when Apple has none.

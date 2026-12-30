@@ -7,7 +7,7 @@ import CoreLocation
 
 /// Every kind of notification, each with its own switch in Profile > Notifications.
 enum NotifyKind: String, CaseIterable, Identifiable {
-    case arrival, walkPast, favourites, howWasIt, checkIn, friends, recap, comeback, fridayPlan, lastCall
+    case arrival, walkPast, favourites, howWasIt, checkIn, friends, recap, comeback, fridayPlan, share, lastCall
     var id: String { rawValue }
 
     var title: String {
@@ -21,6 +21,7 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .recap: String(localized: "Your week and month, rated")
         case .comeback: String(localized: "Gone-quiet reminders")
         case .fridayPlan: String(localized: "Friday plan")
+        case .share: String(localized: "Worth sharing")
         case .lastCall: String(localized: "Hot Takes last call")
         }
     }
@@ -35,6 +36,7 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .recap: String(localized: "Mondays: last week in one line. On the 1st: last month in numbers.")
         case .comeback: String(localized: "If you haven't logged anything for a few days.")
         case .fridayPlan: String(localized: "Fridays at 5pm: a spot from your hit list for tonight.")
+        case .share: String(localized: "Once a week at most: a place you loved, its card ready to send. Never one you kept to yourself.")
         case .lastCall: String(localized: "30 December: your Hot Takes go away on the 31st.")
         }
     }

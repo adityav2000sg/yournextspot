@@ -102,11 +102,16 @@ check(found.count == 4, "four menus, no catering", "\(found.map(\.words))")
 let cafe = MenuLinks.choose(found, name: "Saddle Café", area: "Al Wasl", city: "Dubai", country: "AE")
 check(cafe.same.map(\.words) == ["Café Menu UAE"] && cafe.others.count == 2, "the café's own", "\(cafe.same.map(\.words)) \(cafe.others.map(\.words))")
 let unsure = MenuLinks.choose(found, name: "Saddle", area: "Al Wasl", city: "Dubai", country: "AE")
-check(unsure.same.count == 1 && unsure.others.count == 2 && !unsure.others.contains { $0.words.contains("KSA") }, "you choose, but never from another country", "\(unsure.same.map(\.words)) \(unsure.others.map(\.words))")
+check(unsure.asks && unsure.same.isEmpty && unsure.others.count == 3 && !unsure.others.contains { $0.words.contains("KSA") }, "you choose, but never from another country", "\(unsure.same.map(\.words)) \(unsure.others.map(\.words))")
 let both = links("<a href='/food-menu.pdf'>Food menu</a><a href='/drinks-menu.pdf'>Drinks menu</a><a href='https://x.example/privacy'>Privacy</a>")
 let joined = MenuLinks.choose(both, name: "Brat", area: "Shoreditch", city: "London", country: "GB")
 check(joined.same.count == 2 && joined.others.isEmpty && joined.same.allSatisfy { $0.form == .pdf }, "food and drinks together", "\(joined)")
 let areas = links("<a href='/soho-menu'>Soho menu</a><a href='/shoreditch-menu'>Shoreditch menu</a>")
+check(MenuLinks.choose(areas, name: "Imad's", area: "Covent Garden", city: "London", country: "GB").asks, "nobody's branch: ask")
+let malls = links("<a href='/dubai-mall-menu'>Dubai Mall menu</a><a href='/dubai-marina-menu'>Dubai Marina menu</a>")
+check(MenuLinks.choose(malls, name: "Saddle", area: "Al Wasl", city: "Dubai", country: "AE").asks, "the city alone doesn't say which branch")
+check(MenuLinks.choose(malls, name: "Saddle", area: "Dubai Marina", city: "Dubai", country: "AE").same.map(\.words) == ["Dubai Marina menu"], "the marina's own")
+check(!MenuLinks.choose(links("<a href='/menu'>Menu</a>"), name: "Brat", area: "Soho", city: "London", country: "GB").asks, "one menu, no question")
 check(MenuLinks.choose(areas, name: "Imad's", area: "Soho", city: "London", country: "GB").same.map(\.words) == ["Soho menu"], "the branch by its area")
 check(links("<a href='#menu'>Menu</a>").isEmpty, "a link down the same page")
 check(links("<a href='/a.jpg'><img alt='Our menu' src=x></a>").first?.form == .picture, "a picture named by its alt text")
@@ -127,8 +132,24 @@ check(MenuLayout.menu(pages: [[piece("We are closed", 0.1, 0.1)]], local: "SGD")
 
 // MARK: Your dishes on the menu
 let dishes = ["Saddle Tiramisu Bowl", "Cloudy Matcha", "Coco Matcha", "Chicken Burger", "Flat White"].map { MenuDish(name: $0, price: 1) }
-for (t, n) in [("cloudy matcha", "Cloudy Matcha"), ("Tiramisu bowl", "Saddle Tiramisu Bowl"), ("Flat whites", "Flat White")] { check(MenuReading.find(t, in: dishes)?.name == n, "find \(t)") }
-for t in ["matcha", "chicken", "", "Chicken wings"] { check(MenuReading.find(t, in: dishes) == nil, "too vague: \(t)", "\(String(describing: MenuReading.find(t, in: dishes)))") }
+let index = MenuIndex(dishes)
+for (t, n) in [("cloudy matcha", "Cloudy Matcha"), ("Saddle tiramisu bowls", "Saddle Tiramisu Bowl"), ("Flat whites", "Flat White")] { check(index.find(t)?.name == n, "find \(t)") }
+for t in ["matcha", "chicken", "", "Chicken wings", "Tiramisu bowl"] { check(index.find(t) == nil, "not the same dish: \(t)", "\(String(describing: index.find(t)))") }
+let lattes = MenuIndex([MenuDish(name: "Iced Oat Latte", price: 28), MenuDish(name: "Soup", price: 20), MenuDish(name: "Soups", price: 30)])
+check(lattes.find("Iced latte") == nil && lattes.find("soup") == nil, "never another dish's price")
+// Hundreds of numbers in a row used to take for ever.
+let began = Date()
+let row: [String] = (20...49).map { String($0) }, priced: [String] = row.map { $0 + " AED" }
+let rows: [String] = ["Salad " + row.joined(separator: ","), "Salad " + priced.joined(separator: " ") + " x", row.joined(separator: ",") + "x"]
+for s in rows { _ = MenuReading.endPrice(s, currency: "AED"); _ = MenuReading.onlyPrice(s, currency: "AED") }
+check(Date().timeIntervalSince(began) < 1, "a long row of numbers is quick", "\(Date().timeIntervalSince(began)) s")
+let numbers = ["one", "two", "three", "four", "five", "six"]
+func data(_ p: [String]) -> String {
+    let items: [String] = zip(numbers, p).map { n, c in "{\"name\":\"Dish number " + n + "\",\"price\":" + c + "}" }
+    return "<script type='application/json'>{\"items\":[" + items.joined(separator: ",") + "]}</script>"
+}
+check(MenuHTML.menu(data(["350", "420", "380", "650", "500", "275"]), local: "GBP") == nil, "cents are never pounds")
+check(MenuHTML.menu(data(["3.5", "4.2", "3.8", "6.5", "5", "2.75"]), local: "GBP")?.dishes.first?.price == 3.5, "pounds are")
 check(MenuHTML.httpDate("Wed, 23 Sep 2026 10:11:12 GMT") != nil && MenuHTML.day("2025-11-04T10:00:00Z") != nil, "dates")
 let parts = MenuReading.join([MenuText(groups: [MenuGroup(title: "Food", dishes: [dishes[3]])], currency: nil), MenuText(groups: [MenuGroup(title: "All", dishes: [dishes[3], dishes[4]])], currency: "AED")])
 check(parts?.groups.map(\.title) == ["Food", "All"] && parts?.dishes.count == 2 && parts?.currency == "AED", "parts joined once")

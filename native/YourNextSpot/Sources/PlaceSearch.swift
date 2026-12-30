@@ -438,11 +438,27 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     private static var asked: [String: (at: Date, items: [MKMapItem])] = [:]
 
     /// Apple turns a phone away when it asks too often. That isn't "nothing there": wait a moment and ask again.
-    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] { await answer(search) ?? [] }
+    private static func ask(forMap: Bool = false, _ search: () -> MKLocalSearch) async -> [MKMapItem] { await answer(forMap: forMap, search) ?? [] }
+
+    /// When Apple was last asked. It takes about 50 questions a minute from a phone, then refuses.
+    private static var questions: [Date] = []
+    /// The map up close can ask a lot by itself, so it waits for its turn: it never takes the last of the minute, and it
+    /// stands back while you search. False when the map has moved on meanwhile.
+    private static func mapsTurn() async -> Bool {
+        while !Task.isCancelled {
+            questions.removeAll { $0.timeIntervalSinceNow < -60 }
+            if questions.count < 36, personAsked.timeIntervalSinceNow < -3 { return true }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return false
+    }
+    private static var personAsked = Date.distantPast
 
     /// Nil when Apple gave no answer, which isn't the same as nothing being there.
-    private static func answer(_ search: () -> MKLocalSearch) async -> [MKMapItem]? {
+    private static func answer(forMap: Bool = false, _ search: () -> MKLocalSearch) async -> [MKMapItem]? {
         for wait in [1.5, 4, 0] {
+            if forMap { guard await mapsTurn() else { return nil } } else { personAsked = .now }
+            questions.append(.now)
             do { return try await search().start().mapItems } catch {
                 let code = (error as? MKError)?.code
                 if code == .placemarkNotFound { return [] }
@@ -465,7 +481,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// Everything to eat or drink around a point, nearest first. Apple's own "what's around here" leaves places out
     /// (Saddle, 190 m from شاي مخمخة), so it's asked for each kind by word as well.
-    static func around(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+    static func around(_ c: CLLocationCoordinate2D, radius: Double, forMap: Bool = false) async -> [MKMapItem] {
         let centre = CLLocation(latitude: c.latitude, longitude: c.longitude)
         if let k = aroundCache, k.radius == radius, k.c.distance(from: centre) < radius / 10, k.at.timeIntervalSinceNow > -600 { return k.items }
         let region = MKCoordinateRegion(center: c, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
@@ -475,7 +491,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                 group.addTask { @MainActor in
                     let r = MKLocalPointsOfInterestRequest(center: c, radius: metres)
                     r.pointOfInterestFilter = nearFilter
-                    return await ask { MKLocalSearch(request: r) }
+                    return await ask(forMap: forMap) { MKLocalSearch(request: r) }
                 }
             }
             for word in ["restaurant", "cafe", "bar", "bakery", "food"] {
@@ -485,7 +501,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                     r.region = region
                     r.resultTypes = .pointOfInterest
                     r.pointOfInterestFilter = foodFilter
-                    return await ask { MKLocalSearch(request: r) }
+                    return await ask(forMap: forMap) { MKLocalSearch(request: r) }
                 }
             }
             return await group.reduce(into: []) { $0 += $1 }
@@ -500,7 +516,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> (items: [MKMapItem], full: Bool)? {
         let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
         r.pointOfInterestFilter = nearFilter
-        guard let found = await answer({ MKLocalSearch(request: r) }) else { return nil }
+        guard let found = await answer(forMap: true, { MKLocalSearch(request: r) }) else { return nil }
         // About 50 is all it gives, however many there are, and it has stopped at 42 (Shibuya).
         return (unsureLast(merged(found)), found.count >= 36)
     }

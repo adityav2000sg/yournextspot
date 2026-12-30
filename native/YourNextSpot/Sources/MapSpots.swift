@@ -230,7 +230,7 @@ final class StreetPins: ObservableObject {
             let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
             let centre = CLLocation(latitude: r.center.latitude, longitude: r.center.longitude)
             if !Self.asked.contains(where: { $0.at.distance(from: centre) < radius / 3 && abs($0.radius - radius) < 60 }) {
-                let more = await PlaceSearch.around(r.center, radius: radius)
+                let more = await PlaceSearch.around(r.center, radius: radius, forMap: true)
                 guard !Task.isCancelled else { return }
                 if !more.isEmpty { Self.asked.append((centre, radius)) }
                 // Kept by piece, so they stay when you zoom back out.

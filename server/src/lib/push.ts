@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { alertPhoto } from "./alertPhoto.js";
+import { unsurePlace } from "./waitingNames.js";
 
 /**
  * Instant friend alerts through Apple's push service (APNs), so "Maya wants to be friends on Chili" arrives the
@@ -231,8 +232,11 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
     if (!from) return;
     // Requests and chats still waiting for them: the icon's red number while the app is closed.
     const waiting = await waitingFor(toUserId);
+    // Someone new, and a visit of yours with a name that could be theirs ("Aunty"): only you can say.
+    const place = ev === "request" ? null : await unsurePlace(toUserId, fromUserId).catch(() => null);
     await pushToUser(toUserId, (l) => {
       const who = firstOf(from.displayName, l, someoneFor(l));
+      if (place) return { ...localFriendAlert(ev, who, l), body: pushText.wereTheyThere(place, l) };
       return ev === "added" && invited > 0 ? pushText.friendJoined(who, invited, l) : localFriendAlert(ev, who, l);
     }, {
       thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}`,

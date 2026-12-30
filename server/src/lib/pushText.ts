@@ -150,6 +150,17 @@ export const pushText = {
       pl: { title: `${who} zapisał(a) ${p} z tobą`, body: "To byłeś(-aś) ty? Potwierdź, a potem oceń, jeśli chcesz." },
     }, l);
   },
+  /** Under "<Name> added you": a visit of yours has a name nobody answers to, and it may be them. */
+  wereTheyThere: (place: string, l: Lang) => {
+    const p = short(place, l);
+    return {
+      en: `Were they at ${p} with you? Edit that visit, take off the name you typed and pick them.`,
+      es: `¿Estuvo contigo en ${p}? Edita esa visita, quita el nombre que escribiste y elige a esta persona.`,
+      "pt-BR": `Estava com você em ${p}? Edite essa visita, tire o nome que você digitou e escolha essa pessoa.`,
+      "pt-PT": `Esteve contigo em ${p}? Edita essa visita, tira o nome que escreveste e escolhe esta pessoa.`,
+      pl: `Czy to osoba, z którą byłeś(-aś) w ${p}? Edytuj wizytę, usuń wpisane imię i wybierz ją z listy.`,
+    }[l];
+  },
   outingPast: (who: string, l: Lang) => pick({
     en: { title: `${who} linked past visits with you`, body: "Rate them and they're in your Passport too." },
     es: { title: `${who} ha enlazado visitas pasadas contigo`, body: "Puntúalas y también irán a tu Pasaporte." },

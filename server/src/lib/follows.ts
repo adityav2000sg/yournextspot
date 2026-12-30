@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 import { blockedIds } from "./social.js";
+import { nowFriends } from "./waitingNames.js";
 
 /**
  * Accounts that work the way Instagram's do. You follow people: a public account at once, a private one when they say
@@ -110,7 +111,7 @@ export type FollowResult = "following" | "requested" | "friends";
  * told once.
  */
 export async function follow(viewer: string, other: string): Promise<{ status: FollowResult; news: boolean }> {
-  return pairLocked(viewer, other, async (db) => {
+  const done = await pairLocked<{ status: FollowResult; news: boolean }>(viewer, other, async (db) => {
     if (await db.friendship.findFirst({ where: { ...between(viewer, other), status: "accepted" } })) return { status: "friends", news: false };
     const key = { followerId_followeeId: { followerId: viewer, followeeId: other } };
     const [had, target] = await Promise.all([db.follow.findUnique({ where: key }), db.user.findUniqueOrThrow({ where: { id: other }, select: { account: true } })]);
@@ -129,6 +130,8 @@ export async function follow(viewer: string, other: string): Promise<{ status: F
     await db.follow.create({ data: { followerId: viewer, followeeId: other, status: "pending" } });
     return { status: "requested", news: true };
   });
+  if (done.news && done.status === "friends") await nowFriends(viewer, other);
+  return done;
 }
 
 /**
@@ -149,7 +152,7 @@ export async function endFollow(from: string, to: string): Promise<void> {
 
 /** Yes to a request. An old friend request joins both, as it said it would. Null: no longer open. */
 export async function acceptFollower(me: string, from: string): Promise<FollowResult | null> {
-  return pairLocked(me, from, async (db) => {
+  const done = await pairLocked<FollowResult | null>(me, from, async (db) => {
     if (await db.friendship.findFirst({ where: { requesterId: from, addresseeId: me, status: "pending" } })) {
       await makeFriends(db, from, me);
       return "friends";
@@ -158,6 +161,8 @@ export async function acceptFollower(me: string, from: string): Promise<FollowRe
     if (asked?.status !== "pending") return null;
     return (await connect(db, from, me)) ? "friends" : "following";
   });
+  if (done === "friends") await nowFriends(me, from);
+  return done;
 }
 
 /** Everyone waiting for a yes, newest first: follow requests, and friend requests from before. */
@@ -182,10 +187,10 @@ export async function acceptEveryone(me: string): Promise<string[]> {
       const old = await db.friendship.deleteMany({ where: { requesterId: id, addresseeId: me, status: "pending" } });
       const asked = await db.follow.findUnique({ where: { followerId_followeeId: { followerId: id, followeeId: me } } });
       if (!old.count && asked?.status !== "pending") return false;   // taken back meanwhile
-      await connect(db, id, me);
-      return true;
+      return (await connect(db, id, me)) ? "friends" as const : "following" as const;
     });
     if (ok) let_in.push(id);
+    if (ok === "friends") await nowFriends(me, id);
   }
   return let_in;
 }

@@ -403,13 +403,10 @@ final class TripMaker: ObservableObject {
         for c in order where !found.nights.values.contains(c) {
             if let twin = order.first(where: { $0 != c && found.nights.values.contains($0) && TripCities.twins($0, c) }) { found = found.calling(c, twin); order.removeAll { $0 == c } }
         }
-        let since = scene.began.map { Date.now.timeIntervalSince($0) } ?? 0
         if early, problem == nil, scene.country == found.country { scene.meet(order) } else { scene.begin(country: found.country, cities: order) }
-        let wait = early ? max(0.2, 1.7 - since) : 1.7
         early = false
         let taste = TripTaste.read(Self.history(store), country: found.country)
         let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store))
-        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : wait))
         var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false, cut = false
         ahead = [:]
         // Every city is looked up at the same time, from the start: by the time the map gets to the second, its places are here.
@@ -425,10 +422,9 @@ final class TripMaker: ObservableObject {
         }
         var hours: [Task<[String: Set<Int>], Never>] = []
         defer { jobs.forEach { $0.cancel() }; hours.forEach { $0.cancel() } }
-        _ = await hold
         for (n, c) in order.enumerated() {
             guard !Task.isCancelled else { return }
-            scene.go(to: c)
+            if n == 0 { scene.go(to: c) } else { await scene.fly(to: c) }
             for s in ahead[c] ?? [] where !Task.isCancelled {
                 scene.drop(s, city: c)
                 if !scene.still { try? await Task.sleep(for: .milliseconds(45)) }
@@ -450,6 +446,7 @@ final class TripMaker: ObservableObject {
         // No answer for a city: only their own hit list to go on, so it would be a trip of empty days.
         guard reached, !cut else { return fail(String(localized: "No connection. Nothing was lost, so try again when you're back online.")) }
         var days = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
+        scene.wrapUp()
         // Shut on the day it's planned for, where OpenStreetMap knows: that meal is chosen again.
         var shut: [String: Set<Int>] = [:]
         for h in hours { shut.merge(await h.value) { a, _ in a } }
@@ -468,8 +465,6 @@ final class TripMaker: ObservableObject {
             return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
-        await scene.route(t)
-        guard !Task.isCancelled else { return }
         // Planned again while they're there: the days they've had stay as they were.
         if let o = old, o.first < today, found.first == today {
             let had = o.days.filter { $0.day < today }
@@ -814,3 +809,5 @@ enum TripMadeUp {
 }
 #endif
 #endif
+
+

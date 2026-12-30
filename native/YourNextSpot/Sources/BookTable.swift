@@ -69,7 +69,10 @@ final class Tables: ObservableObject {
         guard !AppConfig.demo else { return }
         if !store.visited(t.place) { store.setHitList(t.place, on: true) }
         guard let json = try? JSONEncoder().encode(t.place) else { return }
-        if Notify.enabled(.howWasIt) { TripNudge.schedule(name: t.place.name, placeID: t.place.id, placeJSON: json, after: t.ends.timeIntervalSinceNow + 3600) }
+        if Notify.enabled(.howWasIt) {
+            let ask = Say.howWas(t.place.name)
+            TripNudge.schedule(title: ask.title, body: ask.body, placeID: t.place.id, placeJSON: json, after: t.ends.timeIntervalSinceNow + 3600)
+        }
         MorningAfter.schedule(place: t.place, json: json, booked: t.date, ended: t.ends, booking: Self.booking(t).id)
     }
     /// They cancelled it with the place.

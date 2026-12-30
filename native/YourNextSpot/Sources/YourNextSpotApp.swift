@@ -540,6 +540,7 @@ struct RootView: View {
     }
 
     private func openFromSearch(_ a: NSUserActivity) {
+        if OpenLog.unfinished { Task { await OpenLog.closed(); openFromSearch(a) }; return }
         guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
         let list = id.hasPrefix(SpotlightIndex.listPrefix)
         guard let enc = String(id.dropFirst(list ? SpotlightIndex.listPrefix.count : 0)).addingPercentEncoding(withAllowedCharacters: .alphanumerics),

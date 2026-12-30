@@ -108,6 +108,7 @@ final class AppRouter: ObservableObject {
     /// Log it for the restaurant, café or bar you're standing in (within about 60 m); anywhere else, search.
     func logNearest() {
         Task { @MainActor in
+            await OpenLog.closed()
             if let here = await Here.shared.coordinate() {
                 let req = MKLocalPointsOfInterestRequest(center: here, radius: 60)
                 req.pointOfInterestFilter = PlaceSearch.nearFilter

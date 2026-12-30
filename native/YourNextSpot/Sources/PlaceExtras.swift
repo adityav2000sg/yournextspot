@@ -300,7 +300,7 @@ struct OpeningHours {
 // MARK: - A picture for any place
 //
 // Free pictures only, so everyone sees the same thing, in this order: your own photo, the spot's own website
-// (SitePhotos, only while the server says so: nobody gave permission for those), Wikimedia Commons (only where its
+// (SitePhotos: the picture it publishes for link previews, with whose it is; the server can turn those off), Wikimedia Commons (only where its
 // photographer and licence are written beside it). With none, a spot wears its kind's colour and its name (KindLight). Never a street
 // view and never a map: those help you find the door, they don't show you the place.
 
@@ -320,13 +320,15 @@ final class PlaceImages {
         try? FileManager.default.removeItem(at: caches.appendingPathComponent("place-images"))
         // And v5 could hold a photo from a hotel's or a mall's site, of somewhere else entirely.
         try? FileManager.default.removeItem(at: caches.appendingPathComponent("place-photos-v5"))
-        let d = caches.appendingPathComponent("place-photos-v6")
+        // v6 took any picture on a site; now only the one it publishes for previews, kept with whose it is.
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("place-photos-v6"))
+        let d = caches.appendingPathComponent("place-photos-v7")
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }()
 
     private static func hash(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() }
-    private func key(_ p: Place, _ size: CGSize) -> String { Self.hash("v6|\(p.id)|\(Int(size.width))x\(Int(size.height))") }
+    private func key(_ p: Place, _ size: CGSize) -> String { Self.hash("v7|\(p.id)|\(Int(size.width))x\(Int(size.height))") }
     /// The one photo we keep for a place, at full width; every size is cut from it.
     private static func cover(_ p: Place) -> URL { dir.appendingPathComponent("c-" + hash("c|" + p.id) + ".jpg") }
 
@@ -348,8 +350,10 @@ final class PlaceImages {
         return img
     }
 
-    /// Photos from places' own websites are shown. Off unless the server says on, so also signed out, and with an older server.
-    static var sites: Bool { Session.shared.user?.sitePhotos == true || Launch.has("-sitePhotos") }
+    /// Photos from places' own websites are shown. The server can turn them off at once, with no new build; when it can't be
+    /// reached its last answer stands, and before it has ever answered they're on. -noSitePhotos: as if it had said off.
+    static var sites: Bool { !Launch.has("-noSitePhotos") && UserDefaults.standard.object(forKey: sitesKey) as? Bool ?? true }
+    nonisolated static let sitesKey = "site-photos"
 
     /// Where the photo we may show for a place came from. Nil: there is none, or not one for here: a website's while those
     /// are off, or Wikimedia's on a screen that doesn't write who took it (`credited`: this one does).
@@ -362,14 +366,15 @@ final class PlaceImages {
         }
     }
 
-    /// Who took a Wikimedia photo, under which licence, and its page there. Most of those licences ask for it beside the photo.
+    /// Who took a Wikimedia photo, under which licence, and its page there (most of those licences ask for it beside the
+    /// photo). For a website's: its name, no licence, and the page the photo is on.
     struct Credit: Codable { let by: String, licence: String, page: URL }
     func credit(_ p: Place) -> Credit? {
         (try? Data(contentsOf: Self.cover(p).appendingPathExtension("credit"))).flatMap { try? JSONDecoder().decode(Credit.self, from: $0) }
     }
 
     /// Where the photo on the phone came from, whether or not it may be shown.
-    private func stored(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img6-src-" + p.id).flatMap(Source.init(rawValue:)) ?? Self.kept(p) }
+    private func stored(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img7-src-" + p.id).flatMap(Source.init(rawValue:)) ?? Self.kept(p) }
 
     /// Where the full photo we keep came from, written beside it: a photo that's on the phone is never lost to a missing
     /// setting, which left one screen with the photo and the next, at another size, without.
@@ -426,7 +431,7 @@ final class PlaceImages {
         var answered = true, told = true
         if Self.sites {
             let (found, a, t) = await sitePhoto(p, item: item, big: big)
-            if let found { return save(found, p, size, .website) }
+            if let found { return save(UIImage(cgImage: found.image), p, size, .website, Credit(by: Self.name(of: found.site), licence: "", page: found.site)) }
             answered = a; told = t
             if Task.isCancelled { return nil }
         }
@@ -441,14 +446,14 @@ final class PlaceImages {
     }
 
     /// The photo on the spot's own website; whether everyone we asked answered, and whether Apple did.
-    private func sitePhoto(_ p: Place, item: MKMapItem?, big: Bool) async -> (UIImage?, answered: Bool, told: Bool) {
+    private func sitePhoto(_ p: Place, item: MKMapItem?, big: Bool) async -> (SitePhotos.Found?, answered: Bool, told: Bool) {
         let (apple, told) = await address(p, item: item)
         var answered = told
         let whose = SpotSite(name: p.name, area: p.area, city: p.city)
         SitePhotos.trace("\(p.name): Apple answered \(told), site \(apple?.absoluteString ?? "none"), big \(big)")
         if let apple, SitePhotos.isTheirs(apple) {
             switch await SitePhotos.find(apple, for: whose) {
-            case .found(let f): return (UIImage(cgImage: f.image), true, told)
+            case .found(let f): return (f, true, told)
             case .nothing: break
             case .unreachable: answered = false
             }
@@ -459,7 +464,7 @@ final class PlaceImages {
         if let site = info?.website.flatMap({ URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }), SitePhotos.isTheirs(site), site.host() != apple?.host() {
             SitePhotos.trace("\(p.name): OpenStreetMap's site \(site)")
             switch await SitePhotos.find(site, for: whose) {
-            case .found(let f): return (UIImage(cgImage: f.image), true, told)
+            case .found(let f): return (f, true, told)
             case .nothing: break
             case .unreachable: answered = false
             }
@@ -501,8 +506,8 @@ final class PlaceImages {
         let img = Self.fill(full, size), k = key(p, size), new = stored(p) != src
         memory.setObject(img, forKey: k as NSString)
         defer { if new { changed.send(p.id) } }
-        UserDefaults.standard.set(src.rawValue, forKey: "img6-src-" + p.id)
-        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "img6-cuts-" + p.id) ?? []).filter { $0 != k } + [k], forKey: "img6-cuts-" + p.id)
+        UserDefaults.standard.set(src.rawValue, forKey: "img7-src-" + p.id)
+        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "img7-cuts-" + p.id) ?? []).filter { $0 != k } + [k], forKey: "img7-cuts-" + p.id)
         if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
         return img
     }
@@ -513,11 +518,11 @@ final class PlaceImages {
         for k in UserDefaults.standard.dictionaryRepresentation().keys where k.hasPrefix("img-own-") { forget(String(k.dropFirst("img-own-".count))) }
     }
     private func forget(_ id: String) {
-        for k in UserDefaults.standard.stringArray(forKey: "img6-cuts-" + id) ?? [] {
+        for k in UserDefaults.standard.stringArray(forKey: "img7-cuts-" + id) ?? [] {
             memory.removeObject(forKey: k as NSString)
             try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent(k + ".jpg"))
         }
-        for k in ["img6-cuts-", "img6-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + id) }
+        for k in ["img7-cuts-", "img7-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + id) }
         // The photo we found before yours, if we ever did, is still good: `source` reads it from the phone.
     }
 
@@ -571,6 +576,12 @@ final class PlaceImages {
         guard let info = hit?.imageinfo?.first, let by = info.extmetadata?.credit(info.descriptionurl), let s = info.thumburl, let u = URL(string: s),
               let (data, _) = try? await URLSession.shared.data(from: u), let img = UIImage(data: data) else { return nil }
         return (img, by)
+    }
+
+    /// "pastadini.com", the way you'd say it.
+    private static func name(of site: URL) -> String {
+        let h = site.host()?.lowercased() ?? ""
+        return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
     }
 
     /// Wikimedia writes the photographer as a scrap of web page: the words alone.
@@ -740,15 +751,17 @@ struct SpotHero: View {
             withAnimation(Weight.fade) { image = img }
         }
     }
+    /// Whose photo it is, on the page itself: "Photo from pastadini.com", or who took it and the licence.
     private var credit: String? {
+        guard let c = PlaceImages.shared.credit(place) else { return nil }
         switch PlaceImages.shared.source(place, credited: true) {
-        case .website?: String(localized: "Their website")
-        case .wikimedia?: PlaceImages.shared.credit(place).map { String(localized: "Photo: \($0.by), \($0.licence), cropped") }
-        default: nil
+        case .website?: return String(localized: "Photo from \(c.by)")
+        case .wikimedia?: return String(localized: "Photo: \(c.by), \(c.licence), cropped")
+        default: return nil
         }
     }
-    /// Its page on Wikimedia, with the whole photo and its licence.
-    private var page: URL? { PlaceImages.shared.source(place, credited: true) == .wikimedia ? PlaceImages.shared.credit(place)?.page : nil }
+    /// Where a tap on that goes: the place's site, or the photo's page on Wikimedia with the whole picture.
+    private var page: URL? { credit == nil ? nil : PlaceImages.shared.credit(place)?.page }
 }
 
 /// A gentle moving highlight, for anything still loading.

@@ -370,7 +370,8 @@ final class Chats: ObservableObject {
             if let note { rooms[friend.id]?.messages.append(ChatMessage(id: UUID().uuidString, mine: true, kind: note.rawValue, text: nil, cardId: old.id, createdAt: .now)) }
             return
         }
-        if await !Store.shared.saving({ try await work() }) { withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = old } }
+        let kept = await Store.shared.saving { try await work() }
+        if !kept { withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = old } }
         await refresh(friend.id)
     }
 

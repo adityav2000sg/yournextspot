@@ -281,7 +281,7 @@ struct FriendsRanking<Actions: View>: View {
     }
 
     @ViewBuilder private func row(_ r: Row) -> some View {
-        let label = FriendRankRow(rank: r.rank, count: r.count, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1, new: r.new) {
+        let label = FriendRankRow(rank: r.rank, count: r.count, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1, unread: r.new ? max(1, chats.rows[r.friend.id]?.unread ?? 1) : 0) {
             if r.me { MyFace(size: 48) } else { Avatar(friend: r.friend, size: 48) }
         }
         .accessibilityElement(children: .ignore)
@@ -303,8 +303,9 @@ struct FriendRankRow<Face: View>: View {
     let rank: Int?, count: Int?
     let name: String, line: String
     var top = false
-    /// Something they said that you haven't read: the line is in ink, and a dot stands where the count was.
-    var new = false
+    /// How many things they've said that you haven't read: the line is in ink, and that number stands where the count was.
+    var unread = 0
+    private var new: Bool { unread > 0 }
     @ViewBuilder var face: Face
     @ScaledMetric(relativeTo: .body) private var rankWidth: CGFloat = 27
 
@@ -321,7 +322,8 @@ struct FriendRankRow<Face: View>: View {
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading).words()
             if new {
-                Circle().fill(Ember.ember).frame(width: 12, height: 12).accessibilityHidden(true)
+                Text(unread > 99 ? "99+" : "\(unread)").font(.system(.footnote, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.paper).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 8).frame(minWidth: 24, minHeight: 24).background(Ember.yes, in: Capsule()).accessibilityHidden(true)
             } else if let count {
                 Text("\(count)").typo(.section).monospacedDigit().foregroundStyle(Ember.ink).lineLimit(1).fixedSize()
             }

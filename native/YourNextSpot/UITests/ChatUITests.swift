@@ -52,11 +52,11 @@ final class ChatUITests: XCTestCase {
         XCTAssertFalse(row.exists, "Still new after reading it")
     }
 
-    /// Somebody you've never written to: it starts with a place, and there's no empty box to type in.
+    /// Somebody you've never written to: a place is offered, and the box is there too.
     func testANewChatStartsWithAPlace() {
         demo("-chat", "f-mei")
         ready(app.buttons["Choose a place"]); shot("chat-empty")
-        XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["chat.box"].exists)
         app.buttons["Choose a place"].tap()
         let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send ' AND label CONTAINS ' to Mei'")).firstMatch
         ready(first); first.tap()
@@ -72,7 +72,87 @@ final class ChatUITests: XCTestCase {
         XCTAssertTrue(says("Waiting for Priya").waitForExistence(timeout: 12), "Not in the chat"); sleep(1); shot("reel-sent")
     }
 
+    /// Or with words, and no place at all.
+    func testANewChatStartsWithWords() {
+        demo("-chat", "f-mei")
+        write("Are you around on Friday?")
+        XCTAssertTrue(says("You: Are you around on Friday?").waitForExistence(timeout: 6)); XCTAssertFalse(app.buttons["Choose a place"].exists)
+        sleep(1); shot("chat-words")
+    }
+
+    /// Everything one message can do: a mark on hers, an answer by swiping, then yours changed and taken back.
+    func testWhatAMessageCanDo() {
+        demo("-chat", "f-priya", "-chatTyping")
+        let hers = says("Priya: We're going. I'm not asking."); ready(hers)
+        XCTAssertTrue(says("Priya is typing").exists, "No dots"); shot("chat-typing")
+        hers.press(forDuration: 1.2); ready(app.buttons["Spicy"]); shot("chat-hold")
+        XCTAssertFalse(app.buttons["Edit"].exists, "Offers to change her words"); app.buttons["Spicy"].tap()
+        XCTAssertTrue(app.buttons["You: Spicy"].waitForExistence(timeout: 5), "No mark on it"); sleep(1); shot("chat-mark")
+        app.buttons["You: Spicy"].tap(); XCTAssertTrue(app.buttons["You: Spicy"].waitForNonExistence(timeout: 5), "The mark stays")
+        swipeRight(hers)
+        XCTAssertTrue(says("Answering Priya").waitForExistence(timeout: 5), "The swipe doesn't answer"); shot("chat-answering")
+        write("Fine, ten")
+        let mine = says("You: Fine, ten")
+        XCTAssertTrue(mine.waitForExistence(timeout: 6)); XCTAssertTrue((mine.value as? String ?? "").contains("We're going"), "It doesn't say what it answers"); sleep(1); shot("chat-answered")
+        XCTAssertFalse(says("Answering Priya").exists)
+        mine.press(forDuration: 1.2); ready(app.buttons["Edit"]); app.buttons["Edit"].tap()
+        let box = app.descendants(matching: .any)["chat.box"].firstMatch
+        until("the words in the box") { box.value as? String == "Fine, ten" }
+        shot("chat-editing"); box.typeText(" o'clock"); app.buttons["Save"].tap()
+        let changed = says("You: Fine, ten o'clock")
+        XCTAssertTrue(changed.waitForExistence(timeout: 6)); XCTAssertTrue((changed.value as? String ?? "").contains("Edited")); sleep(1); shot("chat-edited")
+        changed.press(forDuration: 1.2); ready(app.buttons["Take it back"]); app.buttons["Take it back"].tap()
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 6), "Still there")
+    }
+
     // MARK: Two people
+
+    /// Sent, delivered, read, his dots, his mark and his changed words all turn up on her screen by themselves.
+    func testWhatsHappeningOnTheOtherPhone() throws {
+        let (ana, ben) = try two()
+        open(ana, "-chat", ben.id)
+        write("Dinner tonight?")   // words first: no place in this chat
+        until("it with Ben") { self.lines(ben, ana) == ["Dinner tonight?"] }
+        until("delivered") { self.says("Delivered").exists }
+        let hers = messages(ben, ana)[0]["id"] as? String ?? ""
+        _ = raw("POST", "/chats/with/\(ana.id)/read", ben, ["upTo": hers])
+        until("read") { self.says("Read").exists }
+        _ = raw("POST", "/chats/with/\(ana.id)/typing", ben, [:])
+        XCTAssertTrue(says("Ben is typing").waitForExistence(timeout: 7), "No dots")
+        let his = UUID().uuidString.lowercased()
+        _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": his, "text": "Yes. Wher", "replyTo": hers])
+        XCTAssertTrue(says("Ben: Yes. Wher").waitForExistence(timeout: 10)); sleep(1); shot("live-answer")
+        _ = raw("PUT", "/chats/messages/\(his)", ben, ["text": "Yes. Where?"])
+        XCTAssertTrue(says("Ben: Yes. Where?").waitForExistence(timeout: 10), "His new words never came")
+        _ = raw("PUT", "/chats/messages/\(hers)/reaction", ben, ["kind": "spicy"])
+        XCTAssertTrue(app.buttons["Ben: Spicy"].waitForExistence(timeout: 10), "His mark never came"); sleep(1); shot("live-mark")
+        until("what she's read") { ((self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["read"] as? String) != nil }
+        // She keeps reading to herself: neither of them is told any more.
+        app.buttons["More for \(ben.name)"].tap(); let keep = says("Read receipts"); ready(keep); shot("live-menu"); keep.tap()
+        until("not told any more") { ((self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["read"] as? String) == nil }
+        until("delivered again") { !self.says("Read").exists }
+    }
+
+    /// A long chat: something said far back is found by its words and gone to.
+    func testFindingSomethingFarBack() throws {
+        let (ana, ben) = try two()
+        _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "The door code is under the lantern"])
+        for i in 1...28 { _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Line \(i)"]) }
+        for i in 1...28 { _ = raw("POST", "/chats/with/\(ben.id)/messages", ana, ["id": UUID().uuidString.lowercased(), "text": "Reply \(i)"]) }
+        open(ana, "-chat", ben.id)
+        XCTAssertTrue(says("You: Reply 28").waitForExistence(timeout: 25)); XCTAssertFalse(says("lantern").exists); shot("long")
+        app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Search"]); app.buttons["Search"].tap()
+        let field = app.searchFields.firstMatch; ready(field); field.tap(); field.typeText("LANTERN")
+        let found = app.buttons["chat.found"].firstMatch; ready(found); shot("found"); found.tap()
+        let far = says("Ben: The door code is under the lantern")
+        until("the old message on screen") { far.exists && far.isHittable }
+        shot("gone-back")
+        // He writes while she's up there: it doesn't pull her down, and there's a way back to it.
+        _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Found it?"])
+        let down = app.buttons["New messages below"]
+        ready(down); XCTAssertTrue(far.isHittable, "It moved the page away"); shot("new-below"); down.tap()
+        until("his new line") { self.says("Ben: Found it?").isHittable }
+    }
 
     /// Ben sends a place and a line; Ana reads both, wants to go, answers. The server has all of it, and he can take his line back.
     func testTwoPeople() throws {
@@ -243,6 +323,10 @@ final class ChatUITests: XCTestCase {
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: e)
         XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: 8), .completed, "\(e) can't be tapped", line: line)
         sleep(1)
+    }
+    private func swipeRight(_ e: XCUIElement) {
+        let from = e.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 140, dy: 0)))
     }
     private func write(_ t: String) {
         let box = app.descendants(matching: .any)["chat.box"].firstMatch

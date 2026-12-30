@@ -95,6 +95,14 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let action = response.actionIdentifier
         let note = response.notification.request.identifier
         await MainActor.run { NudgeBook.opened(note) }
+        // Answered on the alert itself: the words go, and nothing opens.
+        if kind == "chat", action == "reply" {
+            let who = response.notification.request.content.title, messageId = info["messageId"] as? String
+            if let words = (response as? UNTextInputNotificationResponse)?.userText, let id = info["friendId"] as? String, !id.isEmpty {
+                await Chats.shared.answer(words, to: id, name: who, after: messageId)
+            }
+            return
+        }
         #if !APPCLIP
         // The end of the free week: what it did and what happens next. Any other alert: Pro isn't brought up on this opening.
         if kind == "trial" { await MainActor.run { ProNudge.shared.tappedAlert() }; return }

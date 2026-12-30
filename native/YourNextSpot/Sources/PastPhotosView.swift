@@ -45,6 +45,7 @@ struct PastPhotosView: View {
                         finished
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
                 .readableColumn()
             }

@@ -91,6 +91,7 @@ struct SharedListView: View {
                         content
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
                 .animation(Weight.fade, value: savedTo)
                 .animation(Weight.fade, value: choosing)

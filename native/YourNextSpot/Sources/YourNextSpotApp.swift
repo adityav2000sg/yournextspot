@@ -588,6 +588,7 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        if OpenLog.unfinished { Task { await OpenLog.closed(); handle(url) }; return }
         #if !APPCLIP
         ProNudge.shared.take()
         #endif

@@ -256,6 +256,12 @@ final class AskUITests: XCTestCase {
         // Another account on this phone has no tables.
         app.terminate(); me = signIn("Other " + tag); diary(); open(page); ask("What have I booked?"); found(for: 40); XCTAssertTrue(has("No tables to come."), "Somebody else's table")
     }
+    /// The one switch: with it off nothing of booking shows, and a place's Book button is the plain list it was.
+    func testBookingSwitchedOff() {
+        diary(); open(page + ["-noBooking"]); sleep(3); ask("Book Odette for 4 tomorrow at 7"); found(for: 40); XCTAssertFalse(id("table.go").exists); XCTAssertFalse(id("table.pro").exists); XCTAssertTrue(id("ask.field").exists)
+        app.terminate(); launch(page + ["-noBooking", "-place", "t-odette"], tab: "home"); let book = app.buttons["Book"].firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 40)); sleep(3); book.tap(); XCTAssertTrue(has("Book on their website")); XCTAssertFalse(id("table.title").exists); shot("t24 switched off")
+    }
     private func swipeAway() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
         XCTAssertTrue(id("table.title").waitForNonExistence(timeout: 5), "It didn't close"); sleep(1)

@@ -289,6 +289,7 @@ private struct GuidePlaceEditor: View {
                     Button("Leave it out of the guide", role: .destructive) { remove(); dismiss() }
                         .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
             }
             .background(Theme.ground).scrollDismissesKeyboard(.interactively)

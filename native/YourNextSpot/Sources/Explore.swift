@@ -1137,6 +1137,7 @@ struct ExploreView: View {
                 }
                 if resolving { suggestionRow(icon: "mappin.and.ellipse", title: String(localized: "Finding the area"), subtitle: String(localized: "One moment")).redacted(reason: .placeholder) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
         }
         .scrollDismissesKeyboard(.immediately)
@@ -1326,6 +1327,7 @@ struct ExploreView: View {
                         }
                         Color.clear.frame(height: 40)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.margin)
                 }
                 .scrollIndicators(.hidden)

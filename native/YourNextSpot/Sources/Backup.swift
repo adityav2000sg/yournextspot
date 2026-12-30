@@ -304,6 +304,7 @@ struct BackupRestoreView: View {
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.margin)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

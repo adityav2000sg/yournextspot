@@ -61,6 +61,7 @@ struct CalendarInboxView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
             }

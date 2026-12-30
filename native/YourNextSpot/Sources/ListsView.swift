@@ -40,6 +40,7 @@ struct SaveToListSheet: View {
                     }
                     .buttonStyle(.row)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16).padding(.vertical, 4)
                 .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
                 .plate(Corner.shape(Corner.card))
@@ -69,6 +70,8 @@ struct ListNameSheet: View {
     var onDone: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
+    /// A second tap while the sheet closes would make the same list twice.
+    @State private var finished = false
     @FocusState private var focused: Bool
     private let ideas = [String(localized: "Date night"), String(localized: "Laptop cafés"), String(localized: "Cheap and cheerful"), String(localized: "Out-of-towners"), String(localized: "Late night")]
 
@@ -109,7 +112,8 @@ struct ListNameSheet: View {
 
     private func done() {
         let n = name.trimmingCharacters(in: .whitespaces)
-        guard !n.isEmpty else { return }
+        guard !n.isEmpty, !finished else { return }
+        finished = true
         onDone(n)
         dismiss()
     }

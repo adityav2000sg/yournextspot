@@ -253,6 +253,7 @@ private struct TripCalendarSheet: View {
                     TextLink(title: dated ? String(localized: "Not now") : String(localized: "I'll pick the dates"), chevron: false) { Task { await done(false) } }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
             // As tall as its words, which run longer in some languages.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = max(300, $0) }

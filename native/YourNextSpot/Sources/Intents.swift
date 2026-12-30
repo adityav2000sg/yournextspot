@@ -107,7 +107,10 @@ struct ChiliShortcuts: AppShortcutsProvider {
 final class AppRouter: ObservableObject {
     /// Log it for where you are. It names the place when it's sure, asks which one when it isn't, and never takes the nearest
     /// on a guess.
-    func logNearest() { if quickLog == nil { quickLog = QuickLogStart() } }
+    func logNearest() {
+        // A half-filled log is finished or put away first.
+        Task { @MainActor in await OpenLog.closed(); if quickLog == nil { quickLog = QuickLogStart() } }
+    }
 
     /// Log it, from Home, the Lock Screen, the Action button and Siri.
     @Published var quickLog: QuickLogStart?

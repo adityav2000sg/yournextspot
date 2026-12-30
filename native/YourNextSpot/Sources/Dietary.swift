@@ -173,6 +173,7 @@ struct DietarySettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 DietaryChips()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
         }
         .background(Theme.ground)

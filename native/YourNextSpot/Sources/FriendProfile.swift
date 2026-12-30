@@ -151,7 +151,14 @@ struct FriendSummary {
         type = AppConfig.demo ? Self.demoType[friend.id] : nil
         var seen = Set<String>()
         favourites = FriendVisit.stillLoved(vs).filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+        #if DEBUG
+        // -demo -friend f-priya -bothBeen: places you've both logged, enough of them for the whole list and its search.
+        bothBeen = AppConfig.demo && Launch.has("-bothBeen") ? store.places.prefix(6).map {
+            .init(place: PlaceDTO($0), mine: store.latestVisit($0)?.rating.rawValue, theirs: Rating.goBack.rawValue, myVisits: 1, theirVisits: 1, lastAt: nil)
+        } : []
+        #else
         bothBeen = []
+        #endif
         taste = AppConfig.demo ? Self.demoTaste[friend.id] : nil
         // Demo: Priya's account is public, everyone else's private.
         publicProfile = AppConfig.demo && friend.id == "f-priya"
@@ -663,15 +670,22 @@ struct BothBeenList: View {
                 || ($0.place.city ?? "").localizedCaseInsensitiveContains(q) || ($0.place.cuisine ?? "").localizedCaseInsensitiveContains(q)
         }
         ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 16) }
-                    ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+            // Words or rows, never an empty card with the words under it, and always as wide as the phone.
+            Group {
+                if shown.isEmpty {
+                    Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 32)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
+                            if i > 0 { Hairline().padding(.leading, 16) }
+                            ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+                        }
+                    }
+                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .frame(maxWidth: .infinity)
             .padding(16)
-            if shown.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding() }
         }
         .background(Theme.ground)
         .searchable(text: $query, prompt: "Search places")

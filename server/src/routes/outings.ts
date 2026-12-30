@@ -122,7 +122,7 @@ async function outingView(outingId: string, viewerId: string) {
   const claimed = joined
     ? await prisma.outingGuest.findMany({ where: { outingId: o.id, claimedById: { not: null } }, select: { name: true, claimedById: true } })
     : [];
-  // Rated on the web page, without Chili (POST /o/:token/rate): still a name here until they join.
+  // Rated on the web page while it still took ratings (until 30 Dec 2026): still a name here until they join.
   const links = await prisma.outingGuest.findMany({ where: { outingId: o.id, verdict: { not: null } }, select: { name: true, verdict: true, claimedById: true } });
   // Someone who said no isn't at the table: a name they gave back is a name again.
   const guests = guestsBesides(o.guests, o.members.filter((m) => m.status === "invited" || m.status === "joined").map((m) => m.user));
@@ -491,7 +491,7 @@ outingsRouter.post("/outings/by-visit/:clientKey/guest-link", requireAuth, async
   const visit = await prisma.visitEntry.findFirst({ where: { userId, clientKey: clientKey.data, verdict: { not: null } } });
   const answer = (name: string, token: string, place: string | undefined, outing: Awaited<ReturnType<typeof outingView>>) => {
     const url = guestUrl(token);
-    return { name, url, text: `I logged ${place?.trim() || "dinner"} with you on Chili. Add your own rating here: ${url}`, outing };
+    return { name, url, text: `I logged ${place?.trim() || "dinner"} with you on Chili. It's waiting for you here: ${url}`, outing };
   };
   if (!visit) {
     const { name, place } = body.data;
@@ -554,14 +554,19 @@ outingsRouter.post("/outings/by-visit/:clientKey/guest-link", requireAuth, async
  * list and your share of the bill becomes yours. One person per link; the same person again is fine.
  */
 outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
-  const userId = me(req).userId;
-  const gone = () => res.status(404).json({ error: "This invite has run out. Ask whoever sent it for a new link." });
-  const token = z.string().regex(/^[A-Za-z0-9_-]{16}$/).safeParse(req.params.token);
+  const got = await claimLink(me(req).userId, String(req.params.token));
+  res.status(got.status).json(got.body);
+});
+
+export async function claimLink(userId: string, raw: string): Promise<{ status: number; body: object }> {
+  const answer = (status: number, body: object) => ({ status, body });
+  const gone = () => answer(404, { error: "This invite has run out. Ask whoever sent it for a new link." });
+  const token = z.string().regex(/^[A-Za-z0-9_-]{16}$/).safeParse(raw);
   if (!token.success) return gone();
   const link = await prisma.outingGuest.findUnique({ where: { token: token.data } });
   if (!link) return gone();
-  if (link.invitedById === userId) return res.status(400).json({ error: `That's your own link. Send it to ${link.name}.` });
-  if (link.claimedById && link.claimedById !== userId) return res.status(410).json({ error: "Someone's already used this invite. Ask for a new link." });
+  if (link.invitedById === userId) return answer(400, { error: `That's your own link. Send it to ${link.name}.` });
+  if (link.claimedById && link.claimedById !== userId) return answer(410, { error: "Someone's already used this invite. Ask for a new link." });
   if (!link.claimedById && guestLinkExpired(link)) return gone();
   const [blocked, inviter] = await Promise.all([
     blockedIds(userId),
@@ -572,7 +577,7 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
     const took = await prisma.outingGuest.updateMany({ where: { token: link.token, claimedById: null }, data: { claimedById: userId, claimedAt: new Date() } });
     if (took.count === 0) {
       const now = await prisma.outingGuest.findUnique({ where: { token: link.token }, select: { claimedById: true } });
-      if (now?.claimedById !== userId) return res.status(410).json({ error: "Someone's already used this invite. Ask for a new link." });
+      if (now?.claimedById !== userId) return answer(410, { error: "Someone's already used this invite. Ask for a new link." });
     } else {
       const added = await befriend(inviter.id, userId);
       const isNew = await creditInvite(userId, inviter.id);
@@ -584,15 +589,15 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
   if (!outingId) {
     // They're friends already; the visit turns up on its own once it's saved. An app that doesn't know `pending` shows the words.
     const first = inviter.displayName?.trim().split(/\s+/)[0] || "Your friend";
-    return res.status(409).json({ error: `You and ${first} are friends now. Their visit shows up here once they've saved it.`, pending: true, friend: person(inviter), ...(link.verdict ? { yourVerdict: link.verdict } : {}) });
+    return answer(409, { error: `You and ${first} are friends now. Their visit shows up here once they've saved it.`, pending: true, friend: person(inviter), ...(link.verdict ? { yourVerdict: link.verdict } : {}) });
   }
   if (!link.claimedById) await seatGuest(outingId, link.name, userId, inviter.id);
   // Offered the visit by name already, and now they've opened the link they were sent: that's a yes.
   else await prisma.outingMember.updateMany({ where: { outingId, userId, status: "invited", acceptedAt: null }, data: { acceptedAt: new Date() } });
   const view = await outingView(outingId, userId);
   if (!view) return gone();
-  res.json({ outing: view, friend: person(inviter), ...(link.verdict ? { yourVerdict: link.verdict } : {}) });
-});
+  return answer(200, { outing: view, friend: person(inviter), ...(link.verdict ? { yourVerdict: link.verdict } : {}) });
+}
 
 /** "Yes, I was there": answered, with your rating still to come if you want to add one. Safe to send twice. */
 outingsRouter.post("/outings/:id/accept", requireAuth, async (req, res) => {

@@ -121,7 +121,7 @@ final class AloneUITests: XCTestCase {
         sleep(4); shot("passport-two-top")
         reach(text("Still to come"), "Nothing says what's coming"); shot("passport-two-coming")
         XCTAssertTrue(text("2 of 5").exists)
-        for early in ["Just you", "is home.", "Your best dishes", "My year on the map", "Year on year"] { XCTAssertFalse(text(early).exists, "Too soon: \(early)") }
+        for early in ["Just you", "is home.", "Your best dishes", "My year on the map", "This year and last year"] { XCTAssertFalse(text(early).exists, "Too soon: \(early)") }
     }
 
     /// The Hit list with nothing in it, and nothing to put in it: a way to find somewhere, not a dead end.

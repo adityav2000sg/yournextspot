@@ -74,10 +74,10 @@ private struct DeleteBarStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.body, weight: .semibold))
-            .foregroundStyle(Ember.cream)
+            .foregroundStyle(.white)
             .padding(.horizontal, 20)
             .frame(minHeight: 50)
-            .background(Ember.ember, in: Capsule())
+            .background(.red, in: Capsule())
             .contentShape(Capsule())
             .opacity(enabled ? 1 : 0.45)
             .weightedPress(configuration.isPressed, feel: PressFeel.firm)

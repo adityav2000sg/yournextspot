@@ -4,7 +4,8 @@ import Foundation
 //
 // Used for photos from your past, calendar entries and imported lists. In order:
 //  1. Photos close in time and place are one sitting.
-//  2. A sitting counts only if something in it is food, a drink, a menu or a bill.
+//  2. You picked the photo, so it's asked about, unless it was taken where you are most days. Whether it's food isn't judged:
+//     a dim bowl of ramen looked like a night sky to the phone, and would have been left out.
 //  3. A place is named only by a clue that says its whole name: read in the photo, in the calendar, in Google history.
 //  4. No name and four or more places around: Chili doesn't guess. It asks, and you find it.
 // Being the nearest never names anything: in a mall or an airport the nearest place is usually the wrong one.
@@ -87,13 +88,8 @@ struct PastPhoto: Codable, Hashable {
     var lng: Double?
     /// How far off the location may be, in metres, when the photo says.
     var accuracy: Double?
-    /// Food or a drink can be seen in it.
-    var food = false
     /// The text in it, biggest first.
     var lines: [String] = []
-
-    /// Food, a drink, a menu or a bill.
-    var counts: Bool { food || PastRules.paper(lines) }
 }
 
 /// One meal or one round: photos taken close together in time and place.
@@ -154,12 +150,12 @@ enum PastRules {
         return metres((a, b), (q.lat!, q.lng!)) <= max(walk, (p.accuracy ?? 0) + (q.accuracy ?? 0))
     }
 
-    /// Step 2. Only meals and drinks, and not where you are most days (home, the office), unless a name was read there.
+    /// Step 2. Not where you are most days (home, the office), unless a name was read there.
     static func worthAsking(_ all: [Sitting], calendar: Calendar = .current) -> [Sitting] {
         func cell(_ s: Sitting) -> String { "\(Int((s.lat * 1000).rounded())),\(Int((s.lng * 1000).rounded()))" }
         var days: [String: Set<Date>] = [:]
         for s in all { days[cell(s), default: []].insert(calendar.startOfDay(for: s.date)) }
-        return all.filter { s in s.photos.contains(where: \.counts) && (days[cell(s)]!.count < 5 || PastRules.paper(s.lines)) }
+        return all.filter { s in days[cell(s)]!.count < 5 || paper(s.lines) }
     }
 
     /// What says a place's name.

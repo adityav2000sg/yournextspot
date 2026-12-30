@@ -6,6 +6,10 @@ struct TripAsk: Equatable {
     /// ISO code, when a country (or a city's country) was named.
     var country: String?
     var city: TripCity?
+    /// "Delhi and Mumbai": all of them, in the order said, when there's more than one in the country.
+    var cities: [TripCity] = []
+    /// "Instead of Milan".
+    var instead: [TripCity] = []
     var first: TripDay?
     var last: TripDay?
     /// "for 5 days" with no start: kept, so only the start is asked.
@@ -21,19 +25,40 @@ struct TripAsk: Equatable {
 
     static func read(_ text: String, today: TripDay, also: [TripCity] = []) -> TripAsk {
         var a = TripAsk()
-        let hits = TripCities.find(in: text, also: also)
+        // A comma between two cities is an "and".
+        let row = text.replacingOccurrences(of: "[,;&+/]", with: " and ", options: .regularExpression), all = TripCities.find(in: row, also: also)
+        // Where they come from, and what it's instead of, isn't where they're going: "from Dubai to Milan". Alone, it's all there is.
+        let going = all.filter { !isLeft(row, $0.range.lowerBound) }, hits = going.isEmpty ? all : going
         // "Nice", "Bath" and "Split" count here: someone writing where they're going means the place, if nothing surer is said.
         if let c = countryIn(text) { a.country = c; a.city = hits.last { $0.city.country == c && $0.sure }?.city }
         else if let h = hits.last(where: \.sure) ?? hits.last { a.city = h.city; a.country = h.city.country }
+        // "Goa" is a word too, but not in "Goa and Mumbai".
+        let words = TripCities.fold(row).split(separator: " ").map(String.init), joins: Set = ["and", "then", "y", "e", "i", "luego", "depois", "potem"]
+        func listed(_ h: TripCities.Hit) -> Bool {
+            hits.contains { o in
+                let gap = o.range.lowerBound >= h.range.upperBound ? h.range.upperBound..<o.range.lowerBound : o.range.upperBound..<max(o.range.upperBound, h.range.lowerBound)
+                return o.city != h.city && (1...2).contains(gap.count) && gap.allSatisfy { joins.contains(words[$0]) }
+            }
+        }
+        let named = hits.filter { ($0.sure || listed($0)) && $0.city.country == a.country }.map(\.city).reduce(into: [TripCity]()) { if !$0.contains($1) { $0.append($1) } }
+        if named.count > 1 { a.cities = named }
+        a.instead = all.filter { $0.sure && isLeft(row, $0.range.lowerBound, from: false) }.map(\.city)
         dates(text, today, &a)
         return a
+    }
+    /// The word before the city says it's not one they're going to.
+    private static func isLeft(_ text: String, _ i: Int, from: Bool = true) -> Bool {
+        let w = TripCities.fold(text).split(separator: " ").map(String.init)
+        if i >= 1, w.indices.contains(i), (from ? ["from", "desde", "zamiast"] : ["zamiast"]).contains(w[i - 1]) { return true }
+        return i >= 2 && w.indices.contains(i) && ["instead of", "en vez de", "em vez de", "vez de", "lugar de"].contains(w[(i - 2)..<i].joined(separator: " "))
     }
 
     // MARK: Countries
 
     private static let extra: [String: String] = ["uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "britain": "GB", "great britain": "GB", "inglaterra": "GB", "escocia": "GB", "anglia": "GB", "anglii": "GB",
         "usa": "US", "us": "US", "the states": "US", "america": "US", "estados unidos": "US", "eua": "US", "stany": "US", "stanow": "US", "uae": "AE", "emirates": "AE", "emiratos": "AE", "holland": "NL", "holanda": "NL", "holandia": "NL", "holandii": "NL",
-        "turkey": "TR", "turkiye": "TR", "korea": "KR", "south korea": "KR", "corea": "KR", "coreia": "KR", "czech republic": "CZ", "hong kong": "HK", "macau": "MO", "bali": "ID", "sicily": "IT", "sardinia": "IT", "tuscany": "IT", "sicilia": "IT", "toscana": "IT", "cerdena": "IT",
+        "turkey": "TR", "turkiye": "TR", "korea": "KR", "south korea": "KR", "corea": "KR", "coreia": "KR", "czech republic": "CZ", "hong kong": "HK", "macau": "MO", "bali": "ID", "sicily": "IT", "sardinia": "IT", "tuscany": "IT", "sicilia": "IT", "toscana": "IT", "cerdena": "IT", "puglia": "IT", "amalfi": "IT", "amalfi coast": "IT",
+        "rajasthan": "IN", "kerala": "IN", "provence": "FR", "andalusia": "ES", "andalucia": "ES", "basque country": "ES", "algarve": "PT", "bavaria": "DE", "hokkaido": "JP", "california": "US", "texas": "US", "florida": "US", "hawaii": "US",
         // Polish names its countries differently after "do".
         "wloch": "IT", "wloszech": "IT", "wlochy": "IT", "hiszpanii": "ES", "portugalii": "PT", "francji": "FR", "niemiec": "DE", "grecji": "GR", "japonii": "JP", "turcji": "TR", "tajlandii": "TH", "chorwacji": "HR", "wietnamu": "VN", "meksyku": "MX", "indii": "IN", "chin": "CN", "maroka": "MA", "szwajcarii": "CH", "austrii": "AT", "belgii": "BE", "danii": "DK", "szwecji": "SE", "norwegii": "NO", "irlandii": "IE", "indonezji": "ID", "singapuru": "SG"]
     private static let countries: [String: String] = {
@@ -73,7 +98,7 @@ struct TripAsk: Equatable {
     }()
     private static let weekdays: [String: Int] = {
         var m: [String: Int] = [:]
-        for (i, all) in ["sunday sun domingo niedziela niedziele", "monday mon lunes segunda poniedzialek", "tuesday tue tues martes terca wtorek", "wednesday wed miercoles quarta sroda srode", "thursday thu thurs jueves quinta czwartek", "friday fri viernes sexta piatek", "saturday sat sabado sobota sobote"].enumerated() {
+        for (i, all) in ["sunday sun domingo niedziela niedziele niedzieli", "monday mon lunes segunda poniedzialek poniedzialku", "tuesday tue tues martes terca wtorek wtorku", "wednesday wed miercoles quarta sroda srode srody", "thursday thu thurs jueves quinta czwartek czwartku", "friday fri viernes sexta piatek piatku", "saturday sat sabado sobota sobote soboty"].enumerated() {
             for w in all.split(separator: " ") { m[String(w)] = i + 1 }
         }
         return m
@@ -133,7 +158,71 @@ struct TripAsk: Equatable {
         return on > today ? on : today.adding(1)
     }
 
-    private static func dates(_ text: String, _ today: TripDay, _ a: inout TripAsk) {
+    /// "12/1" is the first of December only where people write the month first.
+    static var monthFirst = Locale.current.region?.identifier == "US"
+    /// "12/1/2027", "15/1" and "2027-01-12" as words the rest can read: "12 january 2027".
+    private static func written(_ text: String) -> String {
+        let names = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+        var out = text
+        func swap(_ pattern: String, _ make: ([String]) -> String?) {
+            guard let r = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return }
+            for m in r.matches(in: out, range: NSRange(out.startIndex..., in: out)).reversed() {
+                let bits = (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: out).map { String(out[$0]) } ?? "" }
+                if let s = make(bits), let all = Range(m.range, in: out) { out.replaceSubrange(all, with: s) }
+            }
+        }
+        func say(_ d: Int?, _ m: Int?, _ y: String) -> String? {
+            guard let d, let m, (1...31).contains(d), (1...12).contains(m) else { return nil }
+            return "\(d) \(names[m - 1])" + (y.isEmpty ? "" : " " + (y.count == 2 ? "20" + y : y)) + " "
+        }
+        swap("\\b(20\\d\\d)-(\\d{1,2})-(\\d{1,2})\\b") { say(Int($0[2]), Int($0[1]), $0[0]) }
+        // Not "24/7", and not "2/3 people".
+        swap("\\b(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?\\b(?!/|\\s*(?:people|person|of|personas|pessoas|osob))") { b in
+            guard (b[0], b[1]) != ("24", "7") else { return nil }
+            let x = Int(b[0]), y = Int(b[1])
+            return monthFirst ? say(y, x, b[2]) ?? say(x, y, b[2]) : say(x, y, b[2]) ?? say(y, x, b[2])
+        }
+        swap("\\b(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})\\b") { say(Int($0[0]), Int($0[1]), $0[2]) }
+        return out
+    }
+    private static let till: Set = ["until", "till", "til", "through", "thru", "hasta", "ate"]
+    /// "from the 5th to the 9th", "del 5 al 9", with no month: the next time those days come round.
+    private static func daysAlone(_ w: [String], _ today: TripDay) -> (TripDay, TripDay?)? {
+        func day(_ i: Int) -> Int? {
+            guard w.indices.contains(i), let r = w[i].range(of: "^[0-9]{1,2}(st|nd|rd|th)?$", options: .regularExpression), !r.isEmpty, let d = Int(w[i].prefix { $0.isNumber }), (1...31).contains(d) else { return nil }
+            // A clock, a party, a price or a street.
+            let next = i + 1 < w.count ? w[i + 1] : ""
+            return ["am", "pm", "people", "of", "floor", "street", "avenue", "ave", "st", "anniversary", "birthday", "time", "personas", "pessoas", "osob", "h"].contains(next) || lengths.contains(next) ? nil : d
+        }
+        func next(_ d: Int, _ from: TripDay) -> TripDay? {
+            var y = from.y, m = from.m
+            for _ in 0..<3 {
+                let on = TripDay(y, m, d)
+                // The 31st waits for a month that has one.
+                if on >= from, on.adding(1).adding(-1) == on { return on }
+                m += 1; if m > 12 { m = 1; y += 1 }
+            }
+            return nil
+        }
+        func ordinal(_ i: Int) -> Bool { w[i].range(of: "[a-z]$", options: .regularExpression) != nil }
+        for i in w.indices {
+            guard let d = day(i) else { continue }
+            var j = i + 1
+            if j < w.count, ["to", "and", "al", "a", "ao", "do"].contains(w[j]) || till.contains(w[j]) {
+                let joint = w[j]; j += 1
+                if j < w.count, ["the", "el", "o"].contains(w[j]) { j += 1 }
+                let opens = i > 0 && (["from", "del", "de", "od"].contains(w[i - 1]) || (["the", "el", "o"].contains(w[i - 1]) && i > 1 && ["from", "de", "desde"].contains(w[i - 2])))
+                if let e = day(j), ordinal(i) || ordinal(j) || (opens && joint != "and"), let a = next(d, today), let b = next(e, a), a.days(to: b) <= 60 { return (a, b) }
+            }
+            // "5th-9th"
+            if ordinal(i), let e = day(i + 1), ordinal(i + 1), let a = next(d, today), let b = next(e, a), a.days(to: b) <= 60 { return (a, b) }
+            if ordinal(i), i > 0, ["the", "el", "o"].contains(w[i - 1]), let a = next(d, today) { return (a, nil) }
+        }
+        return nil
+    }
+
+    private static func dates(_ said: String, _ today: TripDay, _ a: inout TripAsk) {
+        let text = written(said)
         let t = " " + TripCities.fold(text) + " "
         let w = t.split(separator: " ").map(String.init)
         func has(_ all: String...) -> Bool { all.contains { t.contains(" \($0) ") } }
@@ -186,7 +275,14 @@ struct TripAsk: Equatable {
             if f.y == nil, d < today.adding(-30) { d.y += 1 }
             return d
         }
-        if let d = real.first {
+        // "Until 5 January", "until Sunday": they're there already, or go now.
+        let ends = w.indices.contains { i in till.contains(w[i]) && (i + 1 < w.count) && { let n = ["the", "el", "o"].contains(w[i + 1]) && i + 2 < w.count ? w[i + 2] : w[i + 1]; return num(n) != nil || months[n] != nil }() }
+        let onDays = w.indices.filter { weekdays[w[$0]] != nil }
+        // "Friday to Sunday": two days of the week, with only a small word between them.
+        let span: (Int, Int)? = zip(onDays, onDays.dropFirst()).first { i, j in j - i == 1 || (j - i == 2 && (["to", "a", "al", "ao", "do", "and", "y", "e", "i"].contains(w[i + 1]) || till.contains(w[i + 1]))) }.map { ($0, $1) }
+        if let d = real.first, real.count == 1, ends, a.length == nil, d >= today {
+            a.first = today; a.last = d
+        } else if let d = real.first {
             a.first = d
             if real.count > 1 { var l = real[1]; if l < d { l.y += 1 }; if d.days(to: l) <= 90 { a.last = l } }
         } else if a.first == nil {
@@ -197,6 +293,15 @@ struct TripAsk: Equatable {
             else if has("next week", "la proxima semana", "proxima semana", "semana que viene", "semana que vem", "przyszlym tygodniu", "przyszly tydzien") { a.first = monday; if a.length == nil { a.last = monday.adding(6) } }
             else if has("tomorrow", "manana", "amanha", "jutro") { a.first = today.adding(1) }
             else if has("today", "hoy", "hoje", "dzis", "dzisiaj") { a.first = today }
+            else if let (i, j) = span, let from = weekdays[w[i]], let to = weekdays[w[j]], from != to {
+                let ahead = (from - today.weekday + 7) % 7
+                a.first = today.adding(ahead); a.last = a.first!.adding((to - from + 7) % 7)
+            }
+            else if let i = onDays.first, i > 0, till.contains(w[i - 1]), let day = weekdays[w[i]], a.length == nil {
+                let ahead = (day - today.weekday + 7) % 7
+                a.first = today; a.last = today.adding(ahead == 0 ? 7 : ahead)
+            }
+            else if let (from, to) = daysAlone(w, today) { a.first = from; a.last = to }
             else if let day = w.compactMap({ weekdays[$0] }).first, !has("sun", "sat") {
                 let ahead = (day - today.weekday + 7) % 7
                 a.first = today.adding(ahead == 0 ? 7 : ahead)

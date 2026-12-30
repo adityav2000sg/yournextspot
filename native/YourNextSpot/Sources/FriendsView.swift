@@ -141,13 +141,22 @@ struct FriendsView: View {
             #endif
             }
             .pullToRefresh {
-                await ActivityStore.shared.load(force: true)
-                await store.pullFriends(); await Chats.shared.load(force: true); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
+                // All at once: one after the other kept the spinner going for as long as you have friends.
+                async let news: Void = ActivityStore.shared.load(force: true)
+                async let chats: Void = Chats.shared.load(force: true)
+                async let social: Void = Social.shared.refresh()
+                async let been: Void = past.load(force: true)
+                async let crews: Void = Crews.shared.load()
                 #if !APPCLIP
-                await tab.load()
+                async let owed: Void = tab.load()
                 #endif
-                await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
-                for f in store.friends { await profiles.load(f, force: true) }
+                async let board: Void = Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
+                await store.pullFriends()
+                await profiles.loadAll(store.friends, force: true)
+                _ = await (news, chats, social, been, crews, board)
+                #if !APPCLIP
+                await owed
+                #endif
             }
             #if !APPCLIP
             .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
@@ -228,9 +237,9 @@ struct FriendsView: View {
             Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
         }
         MuteButton(friend: f)
-        Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
         Button("Report", systemImage: "flag") { reportingFriend = f }
-        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
+        Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) { removing = f }.tint(.red)
+        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }.tint(.red)
     }
 }
 

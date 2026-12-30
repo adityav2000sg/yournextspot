@@ -104,10 +104,18 @@ struct SpotSite {
             .replacingOccurrences(of: "&eacute;", with: "é", options: .caseInsensitive).replacingOccurrences(of: "&nbsp;", with: " ")
     }
 
+    /// "bakery.burntends.com.sg" is Burnt Ends' bakery and its bottles, not the restaurant's table.
+    private static func side(_ host: String) -> String? {
+        let p = host.lowercased().split(separator: ".").map(String.init)
+        guard p.count > 2, let first = p.first, first != label(host) else { return nil }
+        return ["bakery", "shop", "store", "merch", "gift", "catering", "wine", "deli", "market"].first { first == $0 || first == $0 + "s" }
+    }
+
     enum Page { case own, about, elsewhere }
     /// `own`: the whole site is the spot's. `about`: somebody else's site, but this page is about the spot. `elsewhere`: no photo
     /// on it can be trusted.
     func judge(_ url: URL, html: String) -> Page {
+        if let side = Self.side(url.host ?? ""), !Self.words(name).contains(where: { $0.hasPrefix(side) }) { return .elsewhere }
         let names = Self.names(html)
         // "Regent Grill" on the front page of the Regent hotel: the photo there is of the lobby.
         let bigger: Set<String> = ["hotel", "hotels", "resort", "resorts", "mall", "airport", "casino", "casinos"]

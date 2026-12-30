@@ -46,7 +46,7 @@ final class FreeLimitsUITests: XCTestCase {
         XCTAssertEqual(total.value as? String, "1,234.50", "The swipe emptied the total")
         XCUIDevice.shared.press(.home); sleep(1); app.activate(); sleep(1)
         XCTAssertEqual(total.value as? String, "1,234.50", "Leaving the app lost the total")
-        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        app.navigationBars["The bill"].buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 5), "Cancel didn't ask first"); shot("receipt cancel")
         app.buttons["Discard changes"].tap()
         XCTAssertTrue(total.waitForNonExistence(timeout: 5))
@@ -118,7 +118,7 @@ final class FreeLimitsUITests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
     }
     func testFurtherBackAsksAndByHandDoesnt() {
-        go(["-tab", "passport", "-yourPast"])
+        go(["-tab", "passport", "-yourPast", "-pastOn"])
         reach(app.buttons["past.further"], "Look further back"); shot("your past"); app.buttons["past.further"].tap()
         theAsk("The last 12 months are free.", "past")
         app.buttons["Close"].firstMatch.tap(); sleep(1)

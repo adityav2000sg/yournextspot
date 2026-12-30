@@ -32013,31 +32013,31 @@
         }
       }
     },
-    "City counts, opening hours and spot details © OpenStreetMap contributors.": {
+    "City outlines, city counts, neighbourhoods, opening hours and spot details © OpenStreetMap contributors. City outlines also from Overture Maps, Esri and geoBoundaries.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuentos por ciudad, horarios y datos de los sitios © colaboradores de OpenStreetMap."
+            "value": "Contornos y recuentos por ciudad, barrios, horarios y datos de los sitios © colaboradores de OpenStreetMap. Los contornos también son de Overture Maps, Esri y geoBoundaries."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, horários e detalhes dos lugares © colaboradores do OpenStreetMap."
+            "value": "Contornos e contagens por cidade, bairros, horários e detalhes dos lugares © colaboradores do OpenStreetMap. Os contornos também são de Overture Maps, Esri e geoBoundaries."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, horários e detalhes dos sítios © contribuidores do OpenStreetMap."
+            "value": "Contornos e contagens por cidade, bairros, horários e detalhes dos sítios © contribuidores do OpenStreetMap. Os contornos também são de Overture Maps, Esri e geoBoundaries."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liczba miejsc w miastach, godziny otwarcia i szczegóły © autorzy OpenStreetMap."
+            "value": "Kontury miast, liczba miejsc w miastach, dzielnice, godziny otwarcia i szczegóły © autorzy OpenStreetMap. Kontury miast także z Overture Maps, Esri i geoBoundaries."
           }
         }
       }
@@ -64602,35 +64602,6 @@
         }
       }
     },
-    "Scoville on your card": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville en tu tarjeta"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville no seu cartão"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville no teu cartão"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville na twojej karcie"
-          }
-        }
-      }
-    },
     "Screenshot Been or Want to try as you scroll. Scores and order come too.": {
       "extractionState": "manual",
       "localizations": {
@@ -85561,6 +85532,64 @@
         }
       }
     },
+    "You're offline, and looking it up needs a signal.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión, y para buscarlo hace falta señal."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está offline, e para procurar é preciso ter sinal."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sem ligação, e para procurar é preciso ter rede."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jesteś offline, a do wyszukania potrzebny jest zasięg."
+          }
+        }
+      }
+    },
+    "I can't see where you are, so I looked in %@, the city on Home.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedo ver dónde estás, así que he buscado en %@, la ciudad que sale en Inicio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consigo ver onde você está, então procurei em %@, a cidade que aparece no Início."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consigo ver onde estás, por isso procurei em %@, a cidade que aparece no Início."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie widzę, gdzie jesteś, więc sprawdzam miasto z ekranu Start: %@."
+          }
+        }
+      }
+    },
     "You're offline": {
       "extractionState": "manual",
       "localizations": {
@@ -98009,35 +98038,6 @@
         }
       }
     },
-    "Your habits, year on year": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus hábitos, año tras año"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus hábitos, ano a ano"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus hábitos, ano a ano"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje zwyczaje rok do roku"
-          }
-        }
-      }
-    },
     "As many trips as you like": {
       "extractionState": "manual",
       "localizations": {
@@ -98846,35 +98846,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jeśli zrezygnujesz, wszystkie wpisy i podróże zostają. Karta i ikona wracają do zwykłych."
-          }
-        }
-      }
-    },
-    "Year on year": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Año tras año"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ano a ano"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ano a ano"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rok do roku"
           }
         }
       }
@@ -127483,31 +127454,31 @@
         }
       }
     },
-    "Some had no food, drink, menu or bill in them, or nowhere to eat or drink nearby.": {
+    "Some had nowhere to eat or drink nearby, or were taken where you are most days.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En algunas no había comida, bebida, carta ni cuenta, o no hay ningún sitio para comer o beber cerca."
+            "value": "En algunas no había dónde comer o beber cerca, o se hicieron donde estás casi todos los días."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na niektórych nie było jedzenia, napoju, menu ani rachunku albo w pobliżu nie ma gdzie zjeść ani się napić."
+            "value": "Przy niektórych nie było gdzie zjeść ani się napić albo zrobiono je tam, gdzie bywasz prawie codziennie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algumas não tinham comida, bebida, cardápio nem conta, ou não há onde comer ou beber por perto."
+            "value": "Algumas não tinham onde comer ou beber por perto, ou foram tiradas onde você está quase todo dia."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algumas não tinham comida, bebida, ementa nem conta, ou não há onde comer ou beber por perto."
+            "value": "Algumas não tinham onde comer ou beber por perto, ou foram tiradas onde estás quase todos os dias."
           }
         }
       }
@@ -136980,6 +136951,322 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu kończymy to, co zaczęte."
+          }
+        }
+      }
+    },
+    "Chili looks through your older plans for where you ate and drank. Adding a place by hand is free, however long ago it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili busca en tus planes de antes dónde comiste y bebiste. Añadir un sitio a mano es gratis, por mucho tiempo que haya pasado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili procura nos seus planos antigos onde você comeu e bebeu. Adicionar um lugar à mão é grátis, não importa há quanto tempo foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili procura nos teus planos mais antigos onde comeste e bebeste. Adicionar um sítio à mão é grátis, por muito tempo que tenha passado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili szuka w starszych planach miejsc, w których coś jadłeś(-aś) i piłeś(-aś). Dodanie miejsca ręcznie jest darmowe, nawet po latach."
+          }
+        }
+      }
+    },
+    "Ask Chili a question": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntale algo a Chili"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte algo ao Chili"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta algo ao Chili"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapytaj o coś Chili"
+          }
+        }
+      }
+    },
+    "This year and last year": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este año y el anterior"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ano e o anterior"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ano e o anterior"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rok i poprzedni"
+          }
+        }
+      }
+    },
+    "Your cities": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus ciudades"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas cidades"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas cidades"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje miasta"
+          }
+        }
+      }
+    },
+    "Worldwide": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo el mundo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mundo todo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo o mundo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cały świat"
+          }
+        }
+      }
+    },
+    "Building your trip": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando tu viaje"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montando sua viagem"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preparar a tua viagem"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Układam twoją podróż"
+          }
+        }
+      }
+    },
+    "Still looking. This can take a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigo buscando. Puede tardar un minuto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda procurando. Pode levar um minuto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda à procura. Pode demorar um minuto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wciąż szukam. To może potrwać minutę."
+          }
+        }
+      }
+    },
+    "Next stop.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima parada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima parada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima paragem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następny przystanek."
+          }
+        }
+      }
+    },
+    "Full screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla completa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tela cheia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ecrã inteiro"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pełny ekran"
+          }
+        }
+      }
+    },
+    "Show everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż wszystko"
+          }
+        }
+      }
+    },
+    "City outline © OpenStreetMap contributors": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno de la ciudad © colaboradores de OpenStreetMap"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno da cidade © colaboradores do OpenStreetMap"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno da cidade © contribuidores do OpenStreetMap"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontur miasta © autorzy OpenStreetMap"
           }
         }
       }

@@ -18,6 +18,21 @@ final class TripAskTests: XCTestCase {
         check("Milan 30 January to 2 February", "IT", "Milan", TripDay(2027, 1, 30), TripDay(2027, 2, 2))
         check("London tomorrow for 3 nights", "GB", "London", TripDay(2026, 12, 30), TripDay(2027, 1, 2))
     }
+    func testEveryCityNamed() {
+        func cities(_ s: String, _ c: [String], line: UInt = #line) { let r = ask(s); XCTAssertEqual(r.cities.isEmpty ? [r.city?.name ?? ""] : r.cities.map(\.name), c, s, line: line) }
+        cities("New Delhi and Mumbai, 10 to 15 January", ["Delhi", "Mumbai"])
+        cities("Milan, Florence and Rome, 10 to 16 March", ["Milan", "Florence", "Rome"])
+        cities("Florence & Siena then Rome in May", ["Florence", "Siena", "Rome"])
+        cities("a nice weekend in Paris", ["Paris"])
+        cities("Paris and Nice next week", ["Paris", "Nice"])
+        cities("Paris and a nice dinner", ["Paris"])
+        cities("Take Florence to Rome tomorrow", ["Rome"])
+        cities("from Dubai to Milan, 10 to 13 March", ["Milan"])
+        cities("Rome instead of Milan", ["Rome"])
+        cities("Lizbona i Porto w maju", ["Lisbon", "Porto"])
+        cities("Tokyo, Japan, 3 to 10 January", ["Tokyo"])
+        cities("Madrid y Barcelona en mayo", ["Madrid", "Barcelona"])
+    }
     func testOtherLanguages() {
         check("Me voy a Italia la próxima semana", "IT", nil, TripDay(2027, 1, 4), TripDay(2027, 1, 10))
         check("Vou para o Japão de 3 a 10 de janeiro", "JP", nil, TripDay(2027, 1, 3), TripDay(2027, 1, 10))

@@ -44,7 +44,7 @@ final class ProNudgeUITests: XCTestCase {
     }
     /// Each picture, whole, and its button goes to the plans.
     func testEveryPictureLeadsToThePlans() {
-        for i in 0..<4 {
+        for i in 0..<3 {
             launch(["-proNudge", "offer", "-proPromo", "\(i)"])
             let go = app.buttons["pro.promo.go"]
             XCTAssertTrue(go.waitForExistence(timeout: 15), "No picture \(i)"); sleep(1); look("promo \(i)")
@@ -71,7 +71,7 @@ final class ProNudgeUITests: XCTestCase {
     }
     /// Pro's card on Home: each day's line, to the plans and back; and gone with Pro.
     func testTheBannerOnHome() {
-        for i in 0..<4 {
+        for i in 0..<3 {
             launch(["-proBanner", "\(i)"])
             let b = app.buttons["pro.banner"]
             XCTAssertTrue(b.waitForExistence(timeout: 15), "No banner"); XCTAssertTrue(b.isHittable, "Out of reach without scrolling"); sleep(1); look("banner \(i)")

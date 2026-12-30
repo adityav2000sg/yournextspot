@@ -251,3 +251,14 @@ each("a banned account and a hidden one show nothing to strangers", async ({ joi
   await prisma.user.update({ where: { id: a.id }, data: { bannedAt: new Date() } });
   await b.call("GET", `/people/${a.id}`, undefined, 404);
 });
+
+each("somebody you only follow can be muted, a stranger can't", async ({ join }) => {
+  const a = await join("Ann", "public"), b = await join("Ben", "public");
+  await a.log("p1");
+  await b.call("PUT", `/friends/${a.id}/mute`, {}, 404);
+  await b.follow(a);
+  assert.equal((await b.call("GET", "/feed?following=1")).items.length, 1);
+  await b.call("PUT", `/friends/${a.id}/mute`, {});
+  assert.equal((await b.see(a)).muted, true);
+  assert.equal((await b.call("GET", "/feed?following=1")).items.length, 0);
+});

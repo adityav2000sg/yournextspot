@@ -160,15 +160,11 @@ peopleRouter.post("/activity/seen", requireAuth, async (req, res) => {
 
 // ---------- Mute ----------
 
-const isFriend = async (a: string, b: string) => !!(await prisma.friendship.findFirst({
-  where: { status: "accepted", OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] }, select: { id: true },
-}));
-
-/** Mute a friend: their visits leave your feed and their alerts stop. They aren't told. */
+/** Mute a friend, or somebody you follow: their visits leave your feed and their alerts stop. They aren't told. */
 peopleRouter.put("/friends/:id/mute", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const other = String(req.params.id);
-  if (other === userId || !(await isFriend(userId, other))) return res.status(404).json({ error: "Not found" });
+  if (other === userId || (await relations(userId, [other])).get(other)?.youFollow !== "following") return res.status(404).json({ error: "Not found" });
   await prisma.friendMute.upsert({ where: { userId_mutedId: { userId, mutedId: other } }, create: { userId, mutedId: other }, update: {} });
   res.json({ muted: true });
 });

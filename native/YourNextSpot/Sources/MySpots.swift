@@ -341,7 +341,7 @@ struct MySpotsView: View {
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        .refreshable { await store.refresh() }
+        .pullToRefresh { await store.refresh() }
     }
 
     // MARK: Select mode

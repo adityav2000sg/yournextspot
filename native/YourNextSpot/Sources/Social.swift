@@ -54,6 +54,18 @@ final class Social: ObservableObject {
     /// Sign-out: nothing about the last person's friends stays on screen for the next one.
     func reset() { bothWant = []; bothBeen = []; trip = nil; showTrip = false }
 
+    /// Blocked or removed: out of what you both want and love, and off the city you're in, straight away.
+    func drop(_ id: String) {
+        func others(_ p: [Person]) -> [Person] { p.filter { $0.id != id } }
+        bothWant = bothWant.map { Want(place: $0.place, friends: others($0.friends), list: $0.list) }.filter { !$0.friends.isEmpty }
+        bothBeen = bothBeen.map { Been(place: $0.place, mine: $0.mine, friends: others($0.friends)) }.filter { !$0.friends.isEmpty }
+        if let t = trip, t.places.contains(where: { $0.friends.contains { $0.id == id } }) {
+            // A note or a best rating may be theirs, so any place they were part of goes until the next look.
+            let left = t.places.filter { !$0.friends.contains { $0.id == id } }
+            trip = left.isEmpty ? nil : Trip(city: t.city, friends: max(1, t.friends - 1), places: left)
+        }
+    }
+
     func refresh() async {
         guard !AppConfig.demo, API.token != nil else { return }
         struct R: Decodable { let bothWant: [Want]; let bothBeen: [Been] }
@@ -61,6 +73,7 @@ final class Social: ObservableObject {
         if let r: R = try? await API.call("GET", "/friends/matches"), Store.shared.owner == who, API.token != nil {
             // No animation: these sections arriving shouldn't slide the Friends cards around under you.
             bothWant = r.bothWant; bothBeen = r.bothBeen
+            Store.shared.hiddenPeople.forEach(drop)
         }
     }
 

@@ -54,7 +54,7 @@ struct AllFriendsView: View {
         }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
         .searchable(text: $query, prompt: "Find a friend")
-        .refreshable { await store.pullFriends(); await profiles.loadAll(store.friends) }
+        .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .task { await profiles.loadAll(store.friends) }
     }
 }
@@ -430,7 +430,7 @@ struct RequestsView: View {
         .navigationTitle("Requests")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
-        .refreshable { await store.pullFriends() }
+        .pullToRefresh { await store.pullFriends() }
         .task { await store.pullFriends() }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
     }

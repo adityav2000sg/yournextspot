@@ -298,7 +298,7 @@ struct FriendProfileView: View {
             }
         }
         .task { await profiles.load(friend) }
-        .refreshable { await profiles.load(friend, force: true) }
+        .pullToRefresh { await profiles.load(friend, force: true) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in
             TasteSharePreview(card: c.card) { present(c.card) }.environmentObject(store).environmentObject(session)

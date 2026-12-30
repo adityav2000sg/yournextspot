@@ -105,6 +105,9 @@ final class CalendarWatch: ObservableObject {
         if !d.bool(forKey: "calendar.v2") {
             d.removeObject(forKey: Self.seenKey); d.removeObject(forKey: Self.pendingKey); d.set(true, forKey: "calendar.v2")
         }
+        // v3 reads titles like "Zuma 8pm", notes and booking links too, and wants the whole name: old events get one more look.
+        // What's waiting, hidden or logged stays as it is.
+        if !d.bool(forKey: "calendar.v3") { d.removeObject(forKey: Self.seenKey); d.removeObject(forKey: Self.cacheKey); d.set(true, forKey: "calendar.v3") }
         if let x = d.data(forKey: Self.pendingKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { unlogged = b }
         if let x = d.data(forKey: Self.hiddenKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { hidden = b }
         if let x = d.data(forKey: Self.loggedKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { logged = b }
@@ -189,31 +192,44 @@ final class CalendarWatch: ObservableObject {
         if e.calendar?.type == .birthday { return false }
         if let me = e.attendees?.first(where: \.isCurrentUser), me.participantStatus == .declined { return false }
         let loc = (e.location ?? "").lowercased()
-        if onlineHints.contains(where: { loc.contains($0) }) { return false }
+        // A booking site's link in Location is a table, not a video call.
+        if onlineHints.contains(where: { loc.contains($0) }) { return !PlainBooking.names(inNotes: e.notes, link: "\(loc) \(e.url?.absoluteString ?? "")").isEmpty }
         return true
     }
 
     /// What to look up for an event, most specific first. Each must match the Apple Maps result by `name`.
     private static func queries(for e: EKEvent) -> [(text: String, name: String, region: MKCoordinateRegion?)] {
         let region = e.structuredLocation?.geoLocation.map { MKCoordinateRegion(center: $0.coordinate, latitudinalMeters: 800, longitudinalMeters: 800) }
-        let loc = ((e.structuredLocation?.title ?? e.location ?? "").components(separatedBy: "\n").first ?? "")
+        var loc = ((e.structuredLocation?.title ?? e.location ?? "").components(separatedBy: "\n").first ?? "")
             .trimmingCharacters(in: .whitespaces)
+        let link = loc.lowercased().contains("http") ? loc : ""
+        if !link.isEmpty { loc = "" }
         var out: [(String, String, MKCoordinateRegion?)] = []
-        if let name = placeInTitle(e.title) {
+        func add(_ name: String) {
+            guard !out.contains(where: { $0.1.lowercased() == name.lowercased() }) else { return }
             // "Dinner at X" with an address in Location: the address narrows the search.
-            if !loc.isEmpty, similarity(name, loc) < 0.6, region == nil { out.append(("\(name), \(loc)", name, nil)) }
+            if !loc.isEmpty, !NameMatch.same(loc, name), region == nil { out.append(("\(name), \(loc)", name, nil)) }
             out.append((name, name, region))
         }
+        if let name = placeInTitle(e.title) { add(name) }
         if !loc.isEmpty, !out.contains(where: { $0.1 == loc }) { out.append((loc, loc, region)) }
-        return out
+        // Less tidy ones: "Zuma 8pm", then what a booking site wrote in the notes or the link.
+        if placeInTitle(e.title) == nil, let name = PlainBooking.name(inTitle: e.title), !isSomebody(name, e) { add(name) }
+        PlainBooking.names(inNotes: e.notes, link: "\(link) \(e.url?.absoluteString ?? "")").forEach(add)
+        return Array(out.prefix(4))
+    }
+
+    /// "Dinner Ben": who it's with, going by the guests on the event and everyone you've logged a visit with.
+    private static func isSomebody(_ name: String, _ e: EKEvent) -> Bool {
+        let first = Set(((e.attendees ?? []).compactMap(\.name) + Store.shared.visits.flatMap(\.with)).compactMap { NameMatch.words($0).first })
+        return NameMatch.words(name).allSatisfy(first.contains)
     }
 
     /// "Dinner at Burnt Ends", "Drinks @ Atlas" → the place. Shared with trips.
     static func placeInTitle(_ title: String?) -> String? { TripCalendar.placeInTitle(title) }
 
-    private static func similarity(_ a: String, _ b: String) -> Double {
-        max(HistoryImport.similarity(a, b), HistoryImport.similarity(b, a))
-    }
+    /// The event says this place's whole name. One word in common put the wrong place on the list.
+    private static func names(_ said: String, _ p: Place) -> Bool { NameMatch.same(said, p.name, area: [p.city, p.area]) }
 
     // MARK: The scan
 
@@ -246,7 +262,7 @@ final class CalendarWatch: ObservableObject {
         for c in all where seen.contains(c.id) {
             for q in c.queries {
                 guard let hit = cache[Self.cacheKey(q.text, q.region)] else { continue }
-                if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { handle(c, p, store: store, newPast: &recovered, quiet: true); break }
+                if let p = hit, Self.names(q.name, p) { handle(c, p, store: store, newPast: &recovered, quiet: true); break }
             }
         }
         if !recovered.isEmpty { unlogged = (recovered + unlogged).sorted { $0.date > $1.date }; save() }
@@ -265,7 +281,7 @@ final class CalendarWatch: ObservableObject {
             for q in c.queries {
                 let key = Self.cacheKey(q.text, q.region)
                 if let hit = cache[key] {
-                    if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { found = p; break }
+                    if let p = hit, Self.names(q.name, p) { found = p; break }
                     continue
                 }
                 // Pace: about 45 searches a minute.
@@ -363,7 +379,8 @@ final class CalendarWatch: ObservableObject {
             let items = try await MKLocalSearch(request: req).start().mapItems
             for item in items.prefix(5) {
                 guard let n = item.name, let cat = item.pointOfInterestCategory, Self.allowed.contains(cat) || (cat == .foodMarket && KindHints.serves(n)), !Surprise.isJunk(n) else { continue }
-                if Self.similarity(name, n) >= 0.6 { return .place(Place(item: item)) }
+                let p = Place(item: item)
+                if Self.names(name, p) { return .place(p) }
             }
             return .none
         } catch let error as MKError where error.code == .placemarkNotFound {

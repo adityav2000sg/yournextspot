@@ -199,8 +199,9 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: Settled somewhere: "How was it?"
 
-    /// iOS says you arrived somewhere. If it's a restaurant, café or bar (within 50 m), ask how it was 45 minutes
-    /// after you got there. Leaving within 20 minutes takes the question back (you walked through, or it was full).
+    /// iOS says you arrived somewhere. If it can only be one restaurant, café or bar, ask how it was 45 minutes after you
+    /// got there. With others around we'd be guessing, so nothing is named and the evening check-in asks instead.
+    /// Leaving within 20 minutes takes the question back (you walked through, or it was full).
     private func arrived(at visit: CLVisit) async {
         guard enabled, Notify.enabled(.howWasIt), visit.horizontalAccuracy < 120 else { return }
         let d = UserDefaults.standard
@@ -210,14 +211,22 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
             return
         }
+        // A vaguer spot than this can't say which door you went through.
+        guard visit.horizontalAccuracy <= 65 else { return }
         let here = CLLocation(latitude: visit.coordinate.latitude, longitude: visit.coordinate.longitude)
-        let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: 60)
+        // Crossing into a saved place's streets asked about it in 45 minutes. You've settled somewhere else: take that back.
+        for s in DwellLog.shared.stays where s.at > .now
+            && here.distance(from: CLLocation(latitude: s.place.lat, longitude: s.place.lng)) > TimelineImport.radius + visit.horizontalAccuracy {
+            NotificationArt.cancelDwell(s.place.id)
+            d.removeObject(forKey: "dwell-last-" + s.place.id)
+        }
+        let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: TimelineImport.radius)
         req.pointOfInterestFilter = PlaceSearch.nearFilter
         guard let items = try? await MKLocalSearch(request: req).start().mapItems,
-              let item = PlaceSearch.sure(items).compactMap({ i -> (MKMapItem, Double)? in
-                  guard let l = i.placemark.location else { return nil }
-                  return (i, l.distance(from: here))
-              }).filter({ $0.1 <= 50 }).min(by: { $0.1 < $1.1 })?.0 else { return }
+              // Everything around counts against being sure, the places we wouldn't name included.
+              TimelineImport.onlyOne(items.map { $0.placemark.location?.distance(from: here) ?? 0 }),
+              let item = PlaceSearch.sure(items).first(where: { $0.placemark.location.map { $0.distance(from: here) <= TimelineImport.door } ?? false })
+        else { return }
         let p = Place(item: item)
         guard Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: visit.arrivalDate)) else { return }
         // Already logged today, or asked about this spot in the last fortnight: leave it.

@@ -80,6 +80,17 @@ final class ChatUITests: XCTestCase {
         sleep(1); shot("chat-words")
     }
 
+    /// The bill and the card's day load after the words. The chat still opens at its end, and stays there.
+    func testAChatWithABillOpensAtItsEnd() {
+        demo("-chat", "f-priya", "-chatPlan")
+        let last = app.buttons["Add to calendar"], box = app.descendants(matching: .any)["chat.box"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 20)); XCTAssertTrue(box.waitForExistence(timeout: 8))
+        XCTAssertTrue(says("owes you").waitForExistence(timeout: 8), "No bill in this chat")
+        sleep(3); shot("chat-opens-at-end")
+        XCTAssertTrue(last.isHittable && last.frame.maxY <= box.frame.minY + 1, "The end of the chat is behind the box")
+        XCTAssertFalse(app.buttons["Go to the newest"].exists, "It says there's more below")
+    }
+
     /// What you send is there to read, above the box, with the keyboard up and every time.
     func testWhatYouSendStaysInSight() {
         demo("-chat", "f-priya")

@@ -171,7 +171,7 @@ struct TripsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 EmberTitle(title: String(localized: "Cities you saved"))
                 ForEach(trips.plans) { p in
-                    row(p.city.label, p.line, .trip(p.id)) { Button("Remove city", systemImage: "trash", role: .destructive) { withAnimation { trips.remove(p.id) } } }
+                    row(p.city.label, p.line, .trip(p.id)) { Button("Remove city", systemImage: "trash", role: .destructive) { withAnimation { trips.remove(p.id) } }.tint(.red) }
                 }
             }
         }
@@ -209,7 +209,7 @@ struct TripsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu { menu() }
+        .contextMenu { MenuItems { menu() } }
     }
 }
 
@@ -247,9 +247,10 @@ struct TripActions: View {
                 Store.shared.banner = String(localized: "Trip cancelled. You can bring it back from Trips.")
                 gone()
             }
+            .tint(.red)
         }
     }
-    private var delete: some View { Button("Delete trip", systemImage: "trash", role: .destructive) { gone(); withAnimation { built.remove(trip.id) } } }
+    private var delete: some View { Button("Delete trip", systemImage: "trash", role: .destructive) { gone(); withAnimation { built.remove(trip.id) } }.tint(.red) }
 }
 
 /// One sentence, on glass: where and when, or what's changing.
@@ -348,7 +349,7 @@ private struct NextTripCard: View {
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine).accessibilityIdentifier("trips.next")
-        .contextMenu { TripActions(trip: trip) }
+        .contextMenu { MenuItems { TripActions(trip: trip) } }
         .task(id: trip.id) { scene.show(trip) }
     }
 }

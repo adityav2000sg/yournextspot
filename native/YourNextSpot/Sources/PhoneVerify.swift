@@ -114,8 +114,10 @@ struct PhoneVerifyView: View {
                 if verificationID == nil {
                     HStack(spacing: 12) {
                         Menu {
-                            Picker("Country", selection: $region) {
-                                ForEach(regions, id: \.self) { r in Text("\(flag(r)) \(name(r)) +\(PhoneNumbers.codes[r] ?? "")").tag(r) }
+                            MenuItems {
+                                Picker("Country", selection: $region) {
+                                    ForEach(regions, id: \.self) { r in Text("\(flag(r)) \(name(r)) +\(PhoneNumbers.codes[r] ?? "")").tag(r) }
+                                }
                             }
                         } label: {
                             Text("\(flag(region)) +\(cc)").font(Typo.headline).foregroundStyle(Theme.ink)

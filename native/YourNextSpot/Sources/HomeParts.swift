@@ -660,7 +660,9 @@ struct TonightCard: View {
             .id(place.id)
             .transition(.opacity)
             .contextMenu {
-                Button { Task { await shuffle() } } label: { Label("Show somewhere else", systemImage: "arrow.triangle.2.circlepath") }
+                MenuItems {
+                    Button { Task { await shuffle() } } label: { Label("Show somewhere else", systemImage: "arrow.triangle.2.circlepath") }
+                }
             }
             .overlay(alignment: .bottomTrailing) {
                 if let w = weather.now, let legal = w.legal {

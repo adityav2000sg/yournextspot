@@ -161,33 +161,35 @@ struct PlacePage: View {
             }
             HeroBarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Send to a friend", systemImage: "paperplane") { sheet = .send }
-                    Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
-                        sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
-                    }
-                    // For the venue: print it, or send it to them. It points people to Chili.
-                    Button("Table card for the venue", systemImage: "qrcode") {
-                        RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
-                                          text: String(localized: "\(enriched.name) on Chili"), title: String(localized: "\(enriched.name) table card"))
-                    }
-                    if let item, !loadingInfo, info?.hours == nil {
-                        Button("Hours in Apple Maps", systemImage: "clock") { placeCard = item }
-                    }
-                    if history.contains(where: { $0.photos > 0 }) {
-                        // Your photos, and the choice of cover: yours or the venue's.
-                        Button { coverPrefs.set(venue: false, for: place.id) } label: {
-                            Label("Cover: your photo", systemImage: coverPrefs.usesVenue(place.id) ? "person.crop.square" : "checkmark")
+                    MenuItems {
+                        Button("Send to a friend", systemImage: "paperplane") { sheet = .send }
+                        Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
+                            sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
                         }
-                        Button { coverPrefs.set(venue: true, for: place.id) } label: {
-                            Label("Cover: the venue's photo", systemImage: coverPrefs.usesVenue(place.id) ? "checkmark" : "building.2")
+                        // For the venue: print it, or send it to them. It points people to Chili.
+                        Button("Table card for the venue", systemImage: "qrcode") {
+                            RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
+                                              text: String(localized: "\(enriched.name) on Chili"), title: String(localized: "\(enriched.name) table card"))
                         }
-                    }
-                    // Shut for good: say so (it's dimmed and left out of picks), or take it back.
-                    Divider()
-                    if closedPlaces.saidClosed(place) {
-                        Button("It's still open", systemImage: "arrow.uturn.backward") { Task { await closedPlaces.unflag(place) } }
-                    } else if !closedPlaces.isClosed(place) {
-                        Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
+                        if let item, !loadingInfo, info?.hours == nil {
+                            Button("Hours in Apple Maps", systemImage: "clock") { placeCard = item }
+                        }
+                        if history.contains(where: { $0.photos > 0 }) {
+                            // Your photos, and the choice of cover: yours or the venue's.
+                            Button { coverPrefs.set(venue: false, for: place.id) } label: {
+                                Label("Cover: your photo", systemImage: coverPrefs.usesVenue(place.id) ? "person.crop.square" : "checkmark")
+                            }
+                            Button { coverPrefs.set(venue: true, for: place.id) } label: {
+                                Label("Cover: the venue's photo", systemImage: coverPrefs.usesVenue(place.id) ? "checkmark" : "building.2")
+                            }
+                        }
+                        // Shut for good: say so (it's dimmed and left out of picks), or take it back.
+                        Divider()
+                        if closedPlaces.saidClosed(place) {
+                            Button("It's still open", systemImage: "arrow.uturn.backward") { Task { await closedPlaces.unflag(place) } }
+                        } else if !closedPlaces.isClosed(place) {
+                            Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
+                        }
                     }
                 } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel("Share and more")
@@ -643,7 +645,7 @@ struct PlacePage: View {
                     VisitRow(visit: v) { opened += 1; sheet = .visit(v) } actions: {
                         Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
                         Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
-                        Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }
+                        Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }.tint(.red)
                     }
                     .lineBelow(i < history.count - 1)
                 }
@@ -884,12 +886,12 @@ struct VisitRow<Actions: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel([visit.rating.word, visit.dayAndMeal, line].filter { !$0.isEmpty }.joined(separator: ", "))
             .accessibilityHint("Opens this visit")
-            Menu { actions } label: {
+            Menu { MenuItems { actions } } label: {
                 Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2).frame(width: 34, height: 34).tapTarget()
             }
             .accessibilityLabel("Visit options")
         }
-        .contextMenu { actions }
+        .contextMenu { MenuItems { actions } }
     }
 
     private var hasPicture: Bool { !visit.photoFiles.isEmpty || !visit.videoFiles.isEmpty }

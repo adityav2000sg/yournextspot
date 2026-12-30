@@ -43,6 +43,10 @@ struct PlaceMenu: Codable, Hashable {
 
 enum MenuReader {
     static let maxFetches = 8
+    /// Off since 30 December 2026: on real sites it showed a bakery's shop, another branch's dishes and a calendar as menus.
+    /// Off means the way to their menu and no dishes. Your own photo of a menu still works. Before it goes on again, count what it
+    /// gets right on real sites it has never seen.
+    static let readsSites = false
 
     /// `unreachable`: the site didn't answer, which says nothing about its menu.
     enum Answer { case menu(PlaceMenu), none, unreachable }
@@ -57,6 +61,8 @@ enum MenuReader {
         var changed: Date?
         /// The page's own words, to look for more links in.
         var html: String?
+        /// Another branch's, or it doesn't say whose: nothing on it is shown or followed.
+        var wrong = false
     }
 
     /// One look at one site: how much of it is left, and what's been asked for already.
@@ -69,6 +75,10 @@ enum MenuReader {
         var left: Int
         /// Menus too big for that, or kept somewhere we don't read: there to open.
         var openOnly = Set<URL>()
+        /// Whose site this is, once its front page is in.
+        var site: MenuSite?
+        /// The person said which branch: that isn't ours to doubt.
+        var picked = false
         init(seconds: Double, local: String, bytes: Int) { end = Date().addingTimeInterval(seconds); self.local = local; left = bytes }
         var over: Bool { fetches >= MenuReader.maxFetches || Date() >= end || Task.isCancelled }
         func allows(_ u: URL) async -> Bool {
@@ -84,8 +94,17 @@ enum MenuReader {
 
     /// The menu on a spot's website. `chosen`: the branch somebody picked, read instead of looking.
     static func find(_ start: URL, for spot: Spot, chosen: PlaceMenu.Other? = nil, within seconds: Double = 30, bytes: Int = 16_000_000) async -> Answer {
+        let a = await look(start, for: spot, chosen: chosen, within: seconds, bytes: bytes)
+        guard !readsSites, case .menu(var m) = a else { return a }
+        m.groups = []; m.others = []; m.title = nil; m.currency = nil
+        return .menu(m)
+    }
+
+    private static func look(_ start: URL, for spot: Spot, chosen: PlaceMenu.Other?, within seconds: Double, bytes: Int) async -> Answer {
         let v = Look(seconds: seconds, local: Currency.code(forCountry: spot.country) ?? "", bytes: bytes)
         if let chosen {
+            v.picked = true
+            v.site = MenuSite(name: spot.name, area: spot.area, city: spot.city, country: spot.country, home: start, html: "")
             guard let p = await read(chosen.url, v) else {
                 // On a shared drive, or somewhere that asks not to be read: theirs to open.
                 return v.openOnly.contains(chosen.url) || !SitePhotos.isTheirs(chosen.url) ? .menu(made([], title: chosen.title, others: [], fallback: chosen.url)) : .unreachable
@@ -96,9 +115,12 @@ enum MenuReader {
         }
         guard SitePhotos.isTheirs(start) else { return .none }
         guard let home = await read(start, v) else { return await v.allows(start) ? .unreachable : .none }
+        // The place was given a shop's address: there to open, not to read.
+        let own = MenuSite(name: spot.name, area: spot.area, city: spot.city, country: spot.country, home: home.url, html: home.html ?? "")
+        v.site = own
         guard let html = home.html else { return .menu(made([home], title: nil, others: [], fallback: home.url)) }
 
-        let links = MenuLinks.find(html, base: home.url).filter { opens($0.url) }
+        let links = MenuLinks.find(html, base: home.url).filter { opens($0.url) && !own.isShop($0.url, $0.words) }
         let named = links.contains { $0.score >= 8 }
         var parts: [Part] = [], others: [MenuLink] = [], title: String?, original: URL?
         if named {
@@ -109,7 +131,7 @@ enum MenuReader {
             for l in c.same {
                 // Somewhere we don't read (a shared drive, a flip book): theirs to open, not ours to copy.
                 guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
-                if let p = await read(l.url, v) { parts.append(p); original = original ?? p.url } else if v.openOnly.contains(l.url) { original = original ?? l.url } else if !(await v.allows(l.url)) { original = original ?? l.url }
+                if let p = await read(l.url, v, l.words) { if p.wrong { original = original ?? home.url; continue }; parts.append(p); original = original ?? p.url } else if v.openOnly.contains(l.url) { original = original ?? l.url } else if !(await v.allows(l.url)) { original = original ?? l.url }
             }
             // The menu page only points at the menu: "Food", "Drinks", a PDF, a photo of the card.
             if !parts.contains(where: { $0.text != nil }) {
@@ -126,12 +148,12 @@ enum MenuReader {
         }
         if !parts.contains(where: { $0.text != nil }) {
             // One page with everything on it.
-            if home.text != nil { return .menu(made([home], title: nil, others: [], fallback: nil)) }
+            if home.text != nil, readsSites, own.fits(home.url, words: "", names: MenuHTML.names(html)) { return .menu(made([home], title: nil, others: [], fallback: nil)) }
             if !named {
                 var tries = links.prefix(3).map(\.url)
                 if let guess = URL(string: "/menu", relativeTo: home.url)?.absoluteURL { tries.insert(guess, at: 0) }
                 for u in tries where !parts.contains(where: { $0.text != nil }) {
-                    guard let p = await read(u, v) else { continue }
+                    guard let p = await read(u, v), !p.wrong else { continue }
                     parts.append(p)
                     if p.text == nil {
                         let more = await deeper(p, spot, v)
@@ -151,19 +173,19 @@ enum MenuReader {
         guard let html = p.html else { return ([], [], nil, nil, false) }
         var out: [Part] = [], original: URL?
         // A page can link back to the pages we came from.
-        let links = MenuLinks.find(html, base: p.url).filter { opens($0.url) && $0.score >= 8 && !v.asked.contains(MenuLinks.plain($0.url)) }
+        let links = MenuLinks.find(html, base: p.url).filter { opens($0.url) && v.site?.isShop($0.url, $0.words) != true && $0.score >= 8 && !v.asked.contains(MenuLinks.plain($0.url)) }
         let c = links.isEmpty ? MenuLinks.Choice(same: [], others: []) : toldApart(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
         if c.asks { return ([], c.others, nil, nil, true) }
         for l in c.same {
             guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
-            if let q = await read(l.url, v) { out.append(q); if q.form != .page { original = original ?? q.url } } else if v.openOnly.contains(l.url) { original = original ?? l.url }
+            if let q = await read(l.url, v, l.words, under: true) { if q.wrong { continue }; out.append(q); if q.form != .page { original = original ?? q.url } } else if v.openOnly.contains(l.url) { original = original ?? l.url }
         }
         if !out.contains(where: { $0.text != nil }) {
             let said = SitePhotos.pictures(in: html, base: p.url).filter { u in
                 let f = (u.lastPathComponent.removingPercentEncoding ?? u.lastPathComponent).lowercased()
                 return ["menu", "carta", "speisekarte", "メニュー", "菜单", "菜單", "메뉴"].contains { f.contains($0) }
             }
-            for u in said.prefix(3) { if let q = await read(u, v), q.text != nil { out.append(q) } }
+            for u in said.prefix(3) { if let q = await read(u, v, under: true), !q.wrong, q.text != nil { out.append(q) } }
         }
         return (out, c.others, c.others.isEmpty ? nil : c.same.first.map(title), original, false)
     }
@@ -217,7 +239,11 @@ enum MenuReader {
 
     // MARK: Reading one thing
 
-    private static func read(_ url: URL, _ v: Look) async -> Part? {
+    /// `words`: what the link to it said. `under`: it was found on a page that is this spot's.
+    private static func read(_ url: URL, _ v: Look, _ words: String = "", under: Bool = false) async -> Part? {
+        if let s = v.site, !s.reads(url, words) { if !s.isShop(url, words) { v.openOnly.insert(url) }; return nil }
+        // Its address already says another branch: nothing to load.
+        func fits(_ u: URL, _ names: String = "") -> Bool { v.picked || v.site?.fits(u, words: words, names: names, under: under) != false }
         guard !v.over, v.left > 100_000, SitePhotos.isTheirs(url), v.asked.insert(MenuLinks.plain(url)).inserted else { return nil }
         guard await v.allows(url) else { v.openOnly.insert(url); return nil }
         v.fetches += 1
@@ -231,7 +257,10 @@ enum MenuReader {
         guard SitePhotos.isTheirs(r.url) else { if opens(r.url) { v.openOnly.insert(url) }; return nil }
         // Sent on to somewhere else: that page has rules of its own.
         if r.url.host() != url.host(), !(await v.allows(r.url)) { v.openOnly.insert(url); return nil }
+        if let s = v.site, !s.reads(r.url, words) { return nil }
         let sent = r.modified.flatMap(MenuHTML.httpDate), uploaded = uploadDay(r.url)
+        let form = MenuLinks.form(r.url)
+        if form != .page || !(r.type.contains("html") || r.type.isEmpty), !fits(r.url) { return Part(text: nil, form: .page, url: r.url, wrong: true) }
         if r.data.prefix(1024).range(of: Data("%PDF".utf8)) != nil {
             let (pages, date) = pdf(r.data)
             return Part(text: MenuLayout.menu(pages: pages, local: v.local), form: .pdf, url: r.url, changed: sensible(date) ?? sensible(sent) ?? sensible(uploaded))
@@ -244,6 +273,7 @@ enum MenuReader {
         let html = String(decoding: r.data.prefix(3_000_000), as: UTF8.self)
         // Many sites are put together as you ask, and say they changed this minute.
         let old = sent.flatMap { Date.now.timeIntervalSince($0) > 48 * 3600 ? $0 : nil }
+        if v.site != nil, !fits(r.url, MenuHTML.names(html)) { return Part(text: nil, form: .page, url: r.url, wrong: true) }
         return Part(text: MenuHTML.menu(html, local: v.local), form: .page, url: r.url, changed: sensible(MenuHTML.modified(html)) ?? sensible(old), html: html)
     }
 

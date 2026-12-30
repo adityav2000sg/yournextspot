@@ -1,0 +1,511 @@
+import SwiftUI
+import MapKit
+import CoreLocation
+
+// MARK: - Log it, in two taps
+//
+// Log it already knows where you are and when it is, so it opens on the one thing left to say: how it was. The verdict saves
+// it, and everything else (who came, what you had, the bill, photos) waits on the finished card, to add or to skip.
+// A place is only named when there's no real doubt (WhereYouAre). Otherwise it asks which one, or where you were.
+
+enum QuickLog {
+    /// The verdict saves it, with Undo on the finished card. False puts a Log it button under the verdicts instead.
+    static let verdictSaves = true
+}
+
+/// Opens Log it. With no place it works out where you are.
+struct QuickLogStart: Identifiable {
+    let id = UUID()
+    var place: Place? = nil
+    var date: Date? = nil
+    /// A verdict given with no signal: the name is all that's missing.
+    var unnamed: UnnamedLog? = nil
+}
+
+/// A verdict given where nothing could be looked up: how it was, when, and the spot on the map. Kept on this phone until it
+/// has a name, and asked for in Waiting on you.
+struct UnnamedLog: Codable, Hashable, Identifiable {
+    var id = UUID().uuidString.lowercased()
+    let rating: Rating
+    let date: Date
+    let lat: Double
+    let lng: Double
+}
+
+@MainActor
+final class UnnamedLogs: ObservableObject {
+    static let shared = UnnamedLogs()
+    private static let key = "log.unnamed.v1"
+    @Published private(set) var waiting: [UnnamedLog] = []
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: Self.key), let w = try? JSONDecoder().decode([UnnamedLog].self, from: d) { waiting = w }
+    }
+    func add(_ l: UnnamedLog) { waiting.removeAll { $0.id == l.id }; waiting.insert(l, at: 0); save() }
+    func remove(_ id: String) { waiting.removeAll { $0.id == id }; save() }
+    func reset() { waiting = []; save() }
+    private func save() { if let d = try? JSONEncoder().encode(waiting) { UserDefaults.standard.set(d, forKey: Self.key) } }
+}
+
+/// Places you asked the way to in the last day and a half: likely answers to "Where were you?". On this phone only.
+@MainActor
+enum Headed {
+    private struct Trip: Codable { let place: Place; let at: Date }
+    private static let key = "log.headed.v1"
+    private static var all: [Trip] {
+        get { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([Trip].self, from: $0) } ?? [] }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: key) }
+    }
+    static func note(_ p: Place) { all = Array(([Trip(place: p, at: .now)] + all.filter { $0.place.id != p.id }).prefix(6)) }
+    static func forget(_ p: Place) { if all.contains(where: { $0.place.id == p.id }) { all = all.filter { $0.place.id != p.id } } }
+    static func reset() { UserDefaults.standard.removeObject(forKey: key) }
+    /// Half an hour after setting off at the soonest: before that you're still on your way.
+    static var recent: [(place: Place, at: Date)] {
+        all.filter { (1800..<36 * 3600).contains(Date.now.timeIntervalSince($0.at)) }.map { ($0.place, $0.at) }
+    }
+}
+
+// MARK: Where you are
+
+@MainActor
+enum PlacesHere {
+    struct Found {
+        var fix: CLLocation?
+        var guess = WhereYouAre.Guess.none
+        var places: [String: Place] = [:]
+    }
+
+    static func look() async -> Found {
+        let store = Store.shared
+        #if DEBUG
+        // -here cicheti: as if you were in it. -here cicheti,odette: as if both were on one spot.
+        if let ids = Launch.value("-here")?.split(separator: ",").map(String.init) {
+            let there = ids.compactMap { id in store.place(id) ?? [DemoSpots.place(id)].first { $0.id == id } }
+            return Found(fix: there.first.map { CLLocation(latitude: $0.lat, longitude: $0.lng) },
+                         guess: WhereYouAre.guess(there.map { .init(id: $0.id, metres: 8) }, accuracy: 8),
+                         places: Dictionary(there.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
+        }
+        #endif
+        guard let fix = await Here.shared.fix() else { return Found() }
+        return await look(at: fix)
+    }
+
+    /// What's around a point. Used for where you are, and for a verdict given there with no signal.
+    static func look(at fix: CLLocation) async -> Found {
+        let store = Store.shared, now = Date.now
+        func metres(_ p: Place) -> Double { CLLocation(latitude: p.lat, longitude: p.lng).distance(from: fix) }
+        // Apple's, then yours it leaves out (or can't be asked for with no signal). One you have is always your copy of it.
+        let apple = Connectivity.shared.online ? await PlaceSearch.around(fix.coordinate, radius: 150) : []
+        let near = store.places.filter { metres($0) <= 150 }
+        var places: [Place] = []
+        for i in PlaceSearch.sure(apple) {
+            let p = near.first { SearchAddView.isSame($0, i) } ?? Place(item: i)
+            if !places.contains(p) { places.append(p) }
+        }
+        for p in near where !places.contains(p) { places.append(p) }
+        // Booked for about now, or a stay Chili noticed and hasn't asked about yet.
+        let booked = CalendarWatch.shared.unlogged.filter { (-3600..<4 * 3600).contains(now.timeIntervalSince($0.date)) }.map(\.place)
+        let stayed = DwellLog.shared.stays.filter { abs(now.timeIntervalSince($0.at)) < 2 * 3600 }.map(\.place)
+        func expected(_ p: Place) -> Bool { (booked + stayed).contains { $0.id == p.id || (PlaceSearch.sameName($0.name, p.name) && metres($0) < 200) } }
+        let guess = WhereYouAre.guess(places.map { p in
+            .init(id: p.id, metres: metres(p), known: store.visited(p) || store.wantToGo.contains(p), expected: expected(p))
+        }, accuracy: fix.horizontalAccuracy)
+        return Found(fix: fix, guess: guess, places: Dictionary(places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
+    }
+}
+
+// MARK: - The sheet
+
+struct QuickLogView: View {
+    var start = QuickLogStart()
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ObservedObject private var net = Connectivity.shared
+
+    private enum Step: Equatable { case finding, ask, which, earlier, search }
+    @State private var step = Step.finding
+    /// Where the search goes back to.
+    @State private var before: Step?
+    @State private var place: Place?
+    @State private var near: [Place] = []
+    @State private var fix: CLLocation?
+    /// You're at it now, so the day is today.
+    @State private var there = false
+    @State private var date = Date.now
+    @State private var moment = ""
+    @State private var momentTouched = false
+    @State private var pickingDate = false
+    @State private var picked: Rating?
+    /// Already logged here that day, and you want a second one.
+    @State private var separate = false
+    @State private var editing: Visit?
+    @State private var saved: Visit?
+    @State private var result: LogResult?
+    @State private var change = UUID()
+    @State private var loaded = false
+    /// Where you are came in while you were searching for it yourself: shown if you close the search.
+    @State private var late: PlacesHere.Found?
+
+    init(start: QuickLogStart = QuickLogStart()) { self.start = start }
+    init(place: Place, date: Date? = nil) { start = QuickLogStart(place: place, date: date) }
+
+    /// The kind you have it as: Apple files plenty of cafés as restaurants.
+    private var spot: Place? {
+        guard let place else { return nil }
+        return place.filed(as: store.visits(at: place).first?.place.experience ?? place.experience)
+    }
+
+    var body: some View {
+        // One view for both, so what's presented over it stays put when they swap.
+        ZStack {
+            if step == .search {
+                SearchAddView(pick: { p in
+                    there = false
+                    choose(p, on: nil)
+                }, onClose: {
+                    guard let before else { dismiss(); return }
+                    self.before = nil
+                    withAnimation(Weight.fade) { step = before }
+                    if let late { self.late = nil; land(late, searched: true) }
+                })
+            } else { page }
+        }
+        .task { await begin() }
+        .sensoryFeedback(.selection, trigger: picked)
+        .fullScreenCover(item: $saved) { v in
+            MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1),
+                       quick: .init(change: change, undo: undo)) {
+                saved = nil; dismiss()
+                PastVisits.shared.logScreenClosed()
+            }
+            .environmentObject(store)
+        }
+        .sheet(item: $editing, onDismiss: { dismiss() }) { v in LogVisitView(place: v.place, editing: v).environmentObject(store) }
+        .presentationBackground(Theme.ground)
+    }
+
+    private var page: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    switch step {
+                    case .finding: finding
+                    case .ask: if let spot { ask(spot) }
+                    case .which: which
+                    case .earlier: earlier
+                    case .search: EmptyView()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
+                .readableColumn()
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Theme.ground)
+            .navigationTitle("Log it")
+            .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .sessionErrors()
+    }
+
+    // MARK: Which place
+
+    private var finding: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Finding where you are").font(.system(.body)).foregroundStyle(Ember.ink2)
+            }
+            .frame(minHeight: 44)
+            findAnother
+        }
+    }
+
+    @ViewBuilder private var which: some View {
+        if near.isEmpty {
+            // No signal and nothing of yours around: how it was can't wait, its name can.
+            VStack(alignment: .leading, spacing: 8) {
+                Text("No signal, no problem").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text("Say how it was. Once you're back online, Chili asks which place.")
+                    .font(.system(.body)).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            VerdictButtons(picked: picked) { r in keepForLater(r) }
+        } else {
+            title(start.unnamed == nil ? String(localized: "Which one are you at?") : String(localized: "Which one was it?"))
+            rows(near)
+        }
+        findAnother
+    }
+
+    @ViewBuilder private var earlier: some View {
+        title(String(localized: "Where were you?"))
+        earlierRows(earlierSpots)
+        findAnother
+    }
+
+    private func title(_ t: String) -> some View {
+        Text(t).typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+    }
+
+    private func rows(_ places: [Place]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(places) { p in
+                Button { there = start.unnamed == nil; choose(p, on: start.unnamed?.date) } label: {
+                    row(p, line: store.wantToGo.contains(p) ? String(localized: "On your Hit list") : p.kindLine)
+                }
+                .buttonStyle(.row)
+            }
+        }
+    }
+
+    private struct Earlier: Identifiable { let place: Place; let date: Date; let line: String; var id: String { place.id + "\(date.timeIntervalSince1970)" } }
+
+    /// The stays and bookings Waiting on you has, then the places you asked the way to.
+    private var earlierSpots: [Earlier] {
+        var out = WaitingInbox.items().compactMap { i -> Earlier? in
+            guard case .rate(let p, let d, let bookings, _) = i.kind else { return nil }
+            return Earlier(place: p, date: d, line: bookings.isEmpty ? WaitingInbox.whenStart(d) : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar"))
+        }
+        for h in Headed.recent where !out.contains(where: { $0.place.id == h.place.id }) && !store.visits.contains(where: { $0.place.id == h.place.id && $0.visitDate > h.at.addingTimeInterval(-3600) }) {
+            out.append(Earlier(place: h.place, date: h.at, line: String(localized: "\(WaitingInbox.whenStart(h.at)), you asked the way")))
+        }
+        return Array(out.sorted { $0.date > $1.date }.prefix(5))
+    }
+
+    private func earlierRows(_ list: [Earlier]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(list) { e in
+                Button { there = false; choose(e.place, on: e.date) } label: { row(e.place, line: e.line) }.buttonStyle(.row)
+            }
+        }
+    }
+
+    private func row(_ p: Place, line: String) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                PlaceThumb(place: p, size: CGSize(width: 168, height: 168), corner: Corner.small)
+                    .frame(width: 56, height: 56).clipShape(Corner.shape(Corner.small))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                    Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 12)
+            Hairline()
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var findAnother: some View {
+        Button { before = step; withAnimation(Weight.fade) { step = .search } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
+                Text("Find another place").font(.system(.body)).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Ember.ink2)
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 52)
+            .quiet(Corner.shape(Corner.tile))
+            .contentShape(Corner.shape(Corner.tile))
+        }
+        .buttonStyle(.pressable)
+    }
+
+    // MARK: How was it?
+
+    @ViewBuilder private func ask(_ spot: Place) -> some View {
+        VStack(spacing: 0) {
+            PlaceHero(place: spot, title: spot.name, subtitle: spot.kindLine, height: UIScreen.main.bounds.height < 700 ? 176 : 240) { EmptyView() }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(spot.name). \(spot.kindLine)")
+            VStack(alignment: .leading, spacing: 12) {
+                day(spot)
+                if let v = sameDay(spot), !separate { again(v) } else {
+                    Text("So, how was it?").typo(.section).foregroundStyle(Ember.ink).padding(.horizontal, 8).accessibilityAddTraits(.isHeader)
+                    VerdictButtons(picked: picked) { r in say(r) }
+                    if !QuickLog.verdictSaves, let picked {
+                        PrimaryButton(title: String(localized: "Log it")) { log(picked) }.transition(.opacity)
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 16)
+        }
+        .questionPlate(behind: 0)
+        // Only when it was Chili's guess: a place you picked yourself is the right one.
+        if there, start.place == nil, near.contains(where: { $0.id != spot.id }) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Not there?").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                rows(near.filter { $0.id != spot.id })
+            }
+        }
+        if start.place == nil { findAnother }
+    }
+
+    /// The day and the part of it, always written out. Change opens both.
+    private func day(_ spot: Place) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(whenLine).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(pickingDate ? "Done" : "Change") { withAnimation(Weight.settle) { pickingDate.toggle() } }
+                    .buttonStyle(.textLink).tapTarget()
+                    .accessibilityLabel(pickingDate ? "Done" : "Change the day")
+            }
+            if pickingDate {
+                DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: [.date])
+                    .datePickerStyle(.graphical).tint(spot.experience.color)
+                    .onChange(of: date) { _, d in
+                        there = there && Calendar.current.isDateInToday(d)
+                        separate = false
+                    }
+                FlowLayout(spacing: 8) {
+                    ForEach(spot.experience.moments, id: \.self) { m in
+                        Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), selected: moment == m) }.buttonStyle(.pressable)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+
+    /// "Today, afternoon", "Last night, dinner".
+    private var whenLine: String {
+        let m = loc(moment).lowercased(), d = dayWord
+        return m.isEmpty ? d : String(localized: "log.when", defaultValue: "\(d), \(m)", comment: "Today, afternoon: a day, then a time of day")
+    }
+    private var dayWord: String {
+        let cal = Calendar.current
+        // The words are about the day here, never "tonight, dinner".
+        if cal.isDateInToday(date) { return String(localized: "Today") }
+        if cal.isDateInYesterday(date) { return String(localized: "Yesterday") }
+        return WaitingInbox.whenStart(date)
+    }
+
+    private func sameDay(_ spot: Place) -> Visit? {
+        store.visits.first { $0.place.id == spot.id && Calendar.current.isDate($0.visitDate, inSameDayAs: date) }
+    }
+
+    /// Logged here that day already: before a verdict, so nobody rates it twice by accident.
+    private func again(_ v: Visit) -> some View {
+        let on = v.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
+            : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
+            : String(localized: "You logged this on \(on). Add to that visit?")
+        return VStack(spacing: 12) {
+            Text(ask).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            PrimaryButton(title: String(localized: "Add to that visit")) { editing = v }
+            Button("Log separately") { withAnimation(Weight.settle) { separate = true } }.buttonStyle(.textLink).frame(minHeight: 44)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 8)
+    }
+
+    // MARK: What happens
+
+    private func begin() async {
+        guard !loaded else { return }
+        loaded = true
+        if let p = start.place {
+            // Came from checking a booking's page: it's that booking being logged, on its date.
+            choose(p, on: start.date ?? CalendarWatch.shared.checkingDate(for: p) ?? .now)
+            return
+        }
+        let found: PlacesHere.Found
+        if let u = start.unnamed {
+            found = await PlacesHere.look(at: CLLocation(coordinate: .init(latitude: u.lat, longitude: u.lng), altitude: 0, horizontalAccuracy: 100, verticalAccuracy: -1, timestamp: u.date))
+        } else {
+            found = await PlacesHere.look()
+        }
+        fix = found.fix
+        // You went to look for it yourself meanwhile, or closed this.
+        guard !Task.isCancelled else { return }
+        guard step == .finding else { late = found; return }
+        land(found)
+    }
+
+    /// `searched`: back from a search that was closed, so it never opens by itself again.
+    private func land(_ found: PlacesHere.Found, searched: Bool = false) {
+        withAnimation(Weight.fade) {
+            switch found.guess {
+            case .sure(let id, let others) where start.unnamed == nil:
+                near = ([id] + others).compactMap { found.places[$0] }
+                there = true
+                if let p = found.places[id] { choose(p, on: nil) }
+            case .sure, .which:
+                near = names(found)
+                step = .which
+            case .none:
+                if start.unnamed == nil, !net.online, found.fix != nil { step = .which }
+                else if start.unnamed == nil, !earlierSpots.isEmpty { step = .earlier }
+                // Nothing to offer: the search is the screen, and closing it closes Log it.
+                else if searched { dismiss() }
+                else { step = .search }
+            }
+        }
+    }
+
+    private func names(_ f: PlacesHere.Found) -> [Place] {
+        switch f.guess {
+        case .sure(let id, let others): ([id] + others).compactMap { f.places[$0] }
+        case .which(let ids): ids.compactMap { f.places[$0] }
+        case .none: []
+        }
+    }
+
+    private func choose(_ p: Place, on day: Date?) {
+        place = p
+        let kind = (spot ?? p).experience
+        date = min(.now, day ?? start.unnamed?.date ?? WhereYouAre.day(now: .now, there: there, evenings: kind != .coffee))
+        if !momentTouched || !kind.moments.contains(moment) { moment = kind.moment(at: date) }
+        separate = false; picked = nil; before = nil
+        // Said already, with no signal: a name was all it needed.
+        if let u = start.unnamed, let spot, sameDay(spot) == nil { log(u.rating); return }
+        withAnimation(Weight.fade) { step = .ask }
+    }
+
+    private func say(_ r: Rating) {
+        withAnimation(Weight.fade) { picked = r }
+        guard QuickLog.verdictSaves else { return }
+        Task {
+            // Long enough to see which one you tapped.
+            try? await Task.sleep(for: .milliseconds(240))
+            log(r)
+        }
+    }
+
+    private func log(_ r: Rating) {
+        guard let spot, saved == nil else { return }
+        let v = Visit(id: UUID().uuidString.lowercased(), place: spot, visitDate: min(date, .now), moment: moment, rating: r,
+                      vibes: [], answers: [:], note: "", with: [])
+        result = store.undoable(String(localized: "Logged \(spot.name)"), held: true) { store.log(v, rankPosition: nil) }
+        change = store.newestChange
+        if let u = start.unnamed { UnnamedLogs.shared.remove(u.id) }
+        Headed.forget(spot)
+        // Logged today in another city: you're there, so Home follows you.
+        if Calendar.current.isDateInToday(v.visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
+        saved = v
+    }
+
+    /// Back to the question, as it was before the verdict.
+    private func undo() {
+        store.undoHeld()
+        if let u = start.unnamed { UnnamedLogs.shared.add(u) }
+        saved = nil; result = nil
+        withAnimation(Weight.fade) { picked = nil; step = .ask }
+    }
+
+    private func keepForLater(_ r: Rating) {
+        guard let fix, picked == nil else { return }
+        picked = r
+        UnnamedLogs.shared.add(UnnamedLog(rating: r, date: .now, lat: fix.coordinate.latitude, lng: fix.coordinate.longitude))
+        Haptics.verdictSaved()
+        store.banner = String(localized: "\(r.word), saved. Chili asks which place once you're back online.")
+        Task { try? await Task.sleep(for: .milliseconds(420)); dismiss() }
+    }
+}

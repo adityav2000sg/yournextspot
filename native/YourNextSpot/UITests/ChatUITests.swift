@@ -1,0 +1,191 @@
+import XCTest
+
+/// The chat with a friend, about places. The first tests run on the demo; the last ones are two people on a Chili server
+/// running on this Mac, one on the phone and one through the server. Never the real server.
+final class ChatUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private static let api = ProcessInfo.processInfo.environment["CHILI_API"] ?? "http://localhost:8099"
+    private struct Someone { let id: String, name: String, token: String; var first: String { name.components(separatedBy: " ")[0] } }
+    private static let bar: [String: Any] = ["key": "test-bar", "name": "Duxton Cellar", "experience": "bar", "cuisine": "Bar", "area": "Duxton",
+                                             "city": "Singapore", "country": "SG", "lat": 1.2790, "lng": 103.8430, "applePlaceId": "test-bar"]
+
+    override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
+
+    // MARK: Demo
+
+    /// She's sent a place: wanting to go too, picking a day, then writing something.
+    func testAPlaceFromSentToADayPicked() {
+        demo("-chat", "f-priya")
+        let want = app.buttons["I want to go"]
+        ready(want); shot("chat-sent")
+        XCTAssertTrue(says("We're going. I'm not asking.").exists)
+        want.tap()
+        ready(app.buttons["Pick a day"]); XCTAssertTrue(says("You both want to go").exists); shot("chat-both")
+        app.buttons["Pick a day"].tap()
+        ready(app.buttons["chat.day.pick"]); shot("chat-day"); app.buttons["chat.day.pick"].tap()
+        ready(app.buttons["Book a table"]); XCTAssertTrue(app.buttons["Add to calendar"].isHittable); shot("chat-planned")
+        write("Bring your card")
+        XCTAssertTrue(says("You: Bring your card").waitForExistence(timeout: 6), "Not in the chat"); shot("chat-said")
+        app.buttons["Send a place"].tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 6)); sleep(1); shot("chat-choose")
+    }
+
+    /// The night after: your verdict is asked for here, and the card then says what you gave it.
+    func testHowItWas() {
+        demo("-chat", "f-priya", "-chatAfter")
+        XCTAssertTrue(says("How was").waitForExistence(timeout: 20)); sleep(1); shot("chat-after")
+        XCTAssertFalse(app.buttons["Book a table"].exists, "Still offering a table for last night")
+        ready(app.buttons["Would go back"]); app.buttons["Would go back"].tap()
+        XCTAssertTrue(says("You, Would go back").waitForExistence(timeout: 8), "The card doesn't say it"); sleep(1); shot("chat-rated")
+        XCTAssertFalse(says("We didn't go").exists, "Asked again")
+    }
+
+    /// Friends: the row says there's something new, opens the chat, and goes back to normal once it's read.
+    func testTheFriendsRowOpensTheChat() {
+        demo()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'New message' AND label CONTAINS 'Priya'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Nothing new on Priya's row")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        sleep(1); shot("friends-new"); row.tap()
+        ready(app.buttons["I want to go"])
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1); shot("friends-read")
+        XCTAssertFalse(row.exists, "Still new after reading it")
+    }
+
+    /// Somebody you've never written to: it starts with a place, and there's no empty box to type in.
+    func testANewChatStartsWithAPlace() {
+        demo("-chat", "f-mei")
+        ready(app.buttons["Choose a place"]); shot("chat-empty")
+        XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists)
+        app.buttons["Choose a place"].tap()
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send ' AND label CONTAINS ' to Mei'")).firstMatch
+        ready(first); first.tap()
+        XCTAssertTrue(says("Waiting for Mei").waitForExistence(timeout: 8)); XCTAssertTrue(app.descendants(matching: .any)["chat.box"].waitForExistence(timeout: 5))
+        sleep(1); shot("chat-started")
+    }
+
+    /// Sending a Reel's place to a friend lands in that chat.
+    func testAReelSentToAFriendOpensTheChat() {
+        demo("-shareIn", "one")
+        let priya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send it to Priya'")).firstMatch
+        XCTAssertTrue(priya.waitForExistence(timeout: 20)); ready(priya); shot("reel-faces"); priya.tap()
+        XCTAssertTrue(says("Waiting for Priya").waitForExistence(timeout: 12), "Not in the chat"); sleep(1); shot("reel-sent")
+    }
+
+    // MARK: Two people
+
+    /// Ben sends a place and a line; Ana reads both, wants to go, answers. The server has all of it, and he can take his line back.
+    func testTwoPeople() throws {
+        let (ana, ben) = try two()
+        let card = UUID().uuidString.lowercased(), line = UUID().uuidString.lowercased()
+        XCTAssertLessThan(raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": card, "placeKey": "test-bar", "place": Self.bar, "want": true]).0, 300)
+        XCTAssertLessThan(raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": line, "text": "Thursday?"]).0, 300)
+        open(ana)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'New message' AND label CONTAINS %@", ben.name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25), "Ben's row says nothing"); shot("two-row"); row.tap()
+        ready(app.buttons["I want to go"]); XCTAssertTrue(says("Thursday?").exists); shot("two-open")
+        app.buttons["I want to go"].tap(); ready(app.buttons["Pick a day"])
+        until("Ana wants to go") { (self.places(ben, ana).first?["wants"] as? [String])?.contains(ana.id) == true }
+        write("Eight o'clock")
+        until("her answer with Ben") { self.messages(ben, ana).contains { $0["text"] as? String == "Eight o'clock" } }
+        XCTAssertEqual(messages(ben, ana).filter { $0["text"] as? String == "Eight o'clock" }.count, 1, "Sent twice")
+        // He writes while she's looking, then takes the first line back: both show without her doing anything.
+        _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Booked it"])
+        XCTAssertTrue(says("Booked it").waitForExistence(timeout: 15), "Didn't turn up by itself")
+        _ = raw("DELETE", "/chats/messages/\(line)", ben)
+        until("his line gone") { !self.says("Thursday?").exists }
+        shot("two-later")
+        until("read") { ((self.raw("GET", "/chats", ana).1 as? [String: Any])?["chats"] as? [[String: Any]])?.first?["unread"] as? Int == 0 }
+    }
+
+    /// Words the filter won't take come back into the box with the reason, and Ben never sees them.
+    func testRefusedWordsComeBack() throws {
+        let (ana, ben) = try two()
+        _ = raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": UUID().uuidString.lowercased(), "placeKey": "test-bar", "place": Self.bar, "want": true])
+        open(ana, "-chat", ben.id)
+        ready(app.buttons["I want to go"])
+        write("stfu")
+        let box = app.descendants(matching: .any)["chat.box"].firstMatch
+        until("the words back in the box") { (box.value as? String)?.contains("stfu") == true }
+        shot("two-refused")
+        XCTAssertFalse(messages(ben, ana).contains { ($0["text"] as? String)?.contains("stfu") == true })
+    }
+
+    /// Blocked from the chat: gone for both.
+    func testBlockingEndsIt() throws {
+        let (ana, ben) = try two()
+        _ = raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": UUID().uuidString.lowercased(), "placeKey": "test-bar", "place": Self.bar, "want": true])
+        open(ana, "-chat", ben.id)
+        ready(app.buttons["I want to go"])
+        app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Block"].firstMatch); app.buttons["Block"].firstMatch.tap()
+        sleep(1); shot("two-block"); ready(app.buttons["Block"].firstMatch); app.buttons["Block"].firstMatch.tap()
+        until("Ben can't reach her") { self.raw("GET", "/chats/with/\(ana.id)", ben).0 >= 400 }
+        XCTAssertFalse(app.buttons["I want to go"].exists)
+    }
+
+    // MARK: Hands
+
+    private var extra: [String] { (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
+    private func demo(_ args: String...) {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-tab", "friends"] + args + extra
+        app.launch()
+    }
+    private func open(_ p: Someone, _ args: String...) {
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + args + extra
+        app.launch()
+    }
+    private func says(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
+    private func ready(_ e: XCUIElement, _ t: TimeInterval = 20, line: UInt = #line) {
+        XCTAssertTrue(e.waitForExistence(timeout: t), "\(e) never came", line: line)
+        let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: e)
+        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: 8), .completed, "\(e) can't be tapped", line: line)
+        sleep(1)
+    }
+    private func write(_ t: String) {
+        let box = app.descendants(matching: .any)["chat.box"].firstMatch
+        ready(box); box.tap(); box.typeText(t); app.buttons["Send"].tap()
+    }
+    private func until(_ what: String, _ t: TimeInterval = 20, line: UInt = #line, _ ok: () -> Bool) {
+        let end = Date.now + t
+        while Date.now < end { if ok() { return }; usleep(400_000) }
+        XCTFail("Waited \(Int(t)) seconds for \(what)", line: line)
+    }
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+    }
+
+    /// Two friends whose Chili both know chats.
+    private func two() throws -> (Someone, Someone) {
+        guard ["localhost", "127.0.0.1"].contains(URL(string: Self.api)?.host() ?? ""), raw("GET", "/config", nil).0 != 0 else { throw XCTSkip("No Chili server on this Mac") }
+        let a = signIn("Ana"), b = signIn("Ben")
+        _ = raw("POST", "/friends/\(b.id)/request", a, [:]); _ = raw("POST", "/friends/\(a.id)/accept", b, [:])
+        for p in [a, b] { XCTAssertEqual(raw("GET", "/chats", p).0, 200) }
+        return (a, b)
+    }
+    private func signIn(_ first: String) -> Someone {
+        let name = first + " " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }).capitalized
+        let d = raw("POST", "/auth/dev", nil, ["name": name]).1 as? [String: Any]
+        return Someone(id: (d?["user"] as? [String: Any])?["id"] as? String ?? "", name: name, token: d?["token"] as? String ?? "")
+    }
+    private func chat(_ p: Someone, _ with: Someone, _ key: String) -> [[String: Any]] {
+        ((raw("GET", "/chats/with/\(with.id)", p).1 as? [String: Any])?[key] as? [[String: Any]]) ?? []
+    }
+    private func messages(_ p: Someone, _ with: Someone) -> [[String: Any]] { chat(p, with, "messages") }
+    private func places(_ p: Someone, _ with: Someone) -> [[String: Any]] { chat(p, with, "places") }
+    private func raw(_ method: String, _ path: String, _ p: Someone?, _ body: [String: Any]? = nil) -> (Int, Any?) {
+        var r = URLRequest(url: URL(string: Self.api + "/api/native" + path)!, timeoutInterval: 10)
+        r.httpMethod = method
+        if let p { r.setValue("Bearer " + p.token, forHTTPHeaderField: "Authorization") }
+        if let body { r.httpBody = try? JSONSerialization.data(withJSONObject: body); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        var out: (Int, Any?) = (0, nil)
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { d, res, _ in
+            out = ((res as? HTTPURLResponse)?.statusCode ?? 0, d.flatMap { try? JSONSerialization.jsonObject(with: $0) })
+            done.signal()
+        }.resume()
+        done.wait()
+        return out
+    }
+}

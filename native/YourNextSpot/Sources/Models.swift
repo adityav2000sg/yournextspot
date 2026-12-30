@@ -685,6 +685,8 @@ final class Store: ObservableObject {
     }
     @Published private(set) var syncing = false
     /// A short message at the top of the screen. A new one replaces the last and gets its own few seconds.
+    /// Friends with something in their chat you haven't read: counted on the Friends tab.
+    @Published var chatsWaiting = 0
     @Published var banner: String? { didSet { bannerIsError = false } }
     /// The banner is something that went wrong: shown with a warning mark, not a tick.
     @Published private(set) var bannerIsError = false
@@ -828,6 +830,17 @@ final class Store: ObservableObject {
         undoRevert = h.revert
         withAnimation(Weight.settle) { undoOffer = h.offer }
     }
+
+    /// Undo on the after-log screen itself: the log goes, and nothing is offered afterwards.
+    func undoHeld() {
+        guard let h = heldUndo else { return }
+        heldUndo = nil
+        undoRevert = h.revert
+        undo()
+    }
+
+    /// The log it was for is gone already, so there's nothing to offer when the screen closes.
+    func dropHeldUndo() { heldUndo = nil }
 
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
@@ -1251,7 +1264,7 @@ final class Store: ObservableObject {
         enqueueVisit(visit.id, was: old)
         if rankPosition != nil { enqueue(.putRankings) } else if let before { verdictMoved(visit.place, from: before) }
         Trips.shared.logged(visit.place)
-        CheckIn.noteLog()
+        NudgeBook.logged(visit.place)
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
@@ -1468,6 +1481,7 @@ final class Store: ObservableObject {
     }
 
     func setHitList(_ p: Place, on: Bool) {
+        HitSince.set([p.id], on: on)
         if on { if !wantToGo.contains(p) { wantToGo.insert(p, at: 0) } } else { wantToGo.removeAll { $0 == p }; WantReasons.shared.set(p.id, friend: nil) }
         enqueue(.putList(Self.hitListKey))
     }
@@ -1514,6 +1528,7 @@ final class Store: ObservableObject {
         let more = ps.filter { have.insert($0.id).inserted }
         guard !more.isEmpty else { return 0 }
         wantToGo.insert(contentsOf: more, at: 0)
+        HitSince.set(more.map(\.id), on: true)
         enqueue(.putList(Self.hitListKey))
         return more.count
     }
@@ -1664,6 +1679,7 @@ final class Store: ObservableObject {
         friendVisits.removeAll { $0.friend.id == f.id }
         enqueue(.unfriend(f.id))
         Leaderboards.shared.drop(f.id)
+        Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
     }
 
@@ -1695,6 +1711,7 @@ final class Store: ObservableObject {
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
         Leaderboards.shared.drop(f.id)
+        Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
         Task { await Social.shared.refresh() }
         banner = String(localized: "Blocked \(f.name). They can't see your visits and you won't see theirs.")
@@ -1710,7 +1727,7 @@ final class Store: ObservableObject {
         await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
             if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
-            self.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
+            self.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
         }
     }
 

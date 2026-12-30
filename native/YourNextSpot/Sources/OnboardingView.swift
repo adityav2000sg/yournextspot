@@ -247,8 +247,6 @@ struct OnboardingView: View {
         SetupDraft.clear()
         finished = true
         SetupSteps.reached(.done)
-        Retention.schedule(spots: store.spotCount)
-        CheckIn.schedule(visits: store.visits, spots: store.spotCount)
         onFinish(through)
     }
 

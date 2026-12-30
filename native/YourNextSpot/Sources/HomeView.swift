@@ -142,7 +142,7 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)
 
-                    HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
+                    HomeActions(onLog: { router.logNearest() }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(20)
 
                     #if !APPCLIP
@@ -500,12 +500,14 @@ struct QuickStart: View {
     let sub: String
     var twoLines = false
     var action: () -> Void
+    /// On a small iPhone the button under the tiles has to clear the tab bar.
+    private var short: Bool { UIScreen.main.bounds.height < 700 }
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
                     .frame(width: 38, height: 38).quiet(Circle())
-                Spacer(minLength: 16)
+                Spacer(minLength: short ? 12 : 16)
                 Group {
                     if twoLines { Text(title.replacingOccurrences(of: " ", with: "\n")).lineLimit(2).minimumScaleFactor(0.5) } else { Text(title).lineLimit(1).fixedSize() }
                 }
@@ -513,8 +515,8 @@ struct QuickStart: View {
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.65)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .frame(minHeight: 118)
-            .padding(.vertical, 16).padding(.horizontal, 12)
+            .frame(minHeight: short ? 88 : 118)
+            .padding(.vertical, short ? 12 : 16).padding(.horizontal, short ? 8 : 12)
             .quiet(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
@@ -527,7 +529,7 @@ struct QuickStart: View {
 /// glowing pin. Apple's own standard map, the same style as the rest of the app.
 struct EmptyMapHero: View {
     /// Shorter on a small iPhone, or what to tap is hidden behind the tab bar.
-    var body: some View { GlobeHero(height: UIScreen.main.bounds.height < 700 ? 96 : 220) }
+    var body: some View { GlobeHero(height: UIScreen.main.bounds.height < 700 ? 72 : 220) }
 }
 
 struct GlobeHero: View {

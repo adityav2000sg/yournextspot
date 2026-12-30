@@ -33,6 +33,7 @@ targets:
       - target: ChiliWidgets
       - target: ChiliShare
       - target: ChiliMessages
+      - target: ChiliAlerts
       - target: ChiliClip
       # The Apple Watch app goes inside the iPhone app (Watch/), as Xcode's template does.
       - target: ChiliWatch
@@ -63,6 +64,8 @@ targets:
           - CFBundleURLName: firebase-phone
             CFBundleURLSchemes: [app-1-592380280028-ios-5c13ae45f478e60a09c819]
         ITSAppUsesNonExemptEncryption: false
+        # Friends you've sent a place to can show in the iPhone's share row (ShareRowFaces).
+        NSUserActivityTypes: [INSendMessageIntent]
         # Google Maps Timeline (JSON) and Swarm check-ins or lists (JSON, CSV): "Open in Chili" from Files, Mail or the share sheet.
         # Copied in, not opened in place: ImportHistory reads the copy and deletes it.
         LSSupportsOpeningDocumentsInPlace: false
@@ -166,6 +169,8 @@ targets:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
+            # Opens from a friend's face in the share row too, knowing whose it was.
+            IntentsSupported: [INSendMessageIntent]
             NSExtensionActivationRule:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsText: true
@@ -204,6 +209,29 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: "iMessage App Icon"
+  # A friend's photo on their alert: iOS runs this for a moment before showing a push that has one (server/src/lib/push.ts).
+  ChiliAlerts:
+    type: app-extension
+    platform: iOS
+    sources: [Alerts]
+    info:
+      path: Alerts/Info.plist
+      properties:
+        CFBundleDisplayName: Chili
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).AlertService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili.alerts
+        DEVELOPMENT_TEAM: 6KVBPSZ3WS
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.3.6"
+        CURRENT_PROJECT_VERSION: "75"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
   # Showdown without the app: a friend's link opens one game, as a guest, then offers Chili.
   ChiliClip:
     type: application.on-demand-install-capable

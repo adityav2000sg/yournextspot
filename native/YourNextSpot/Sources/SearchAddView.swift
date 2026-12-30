@@ -302,11 +302,10 @@ struct SearchAddView: View {
         }
     }
 
-    @ViewBuilder private var results: some View {
-        let known = indexMatches
-        if !known.isEmpty {
-            ResultGroup(title: String(localized: "Your spots")) {
-                ForEach(Array(known.enumerated()), id: \.element.id) { i, p in
+    @ViewBuilder private func knownGroup(_ title: String, _ places: [Place]) -> some View {
+        if !places.isEmpty {
+            ResultGroup(title: title) {
+                ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
                     ZoomLink(value: Route.place(p)) {
                         PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                     }
@@ -315,6 +314,14 @@ struct SearchAddView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var results: some View {
+        let known = indexMatches
+        let own = Set(store.places.map(\.id))
+        knownGroup(String(localized: "Your spots"), known.filter { own.contains($0.id) })
+        // Only a friend has been: not yours, so it doesn't sit under your heading.
+        knownGroup(String(localized: "From your friends"), known.filter { !own.contains($0.id) })
         // Your own history: a dish, a note, who came, the city or a vibe. A spot already above isn't repeated here.
         let history = HistorySearch.find(apple.query, in: store, kind: filter, skipping: Set(known.map(\.id)))
         if !history.isEmpty {

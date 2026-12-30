@@ -51,7 +51,7 @@ export function visitPlace(v: {
   };
 }
 
-function listPlace(placeKey: string, raw: unknown): MatchPlace | null {
+export function listPlace(placeKey: string, raw: unknown): MatchPlace | null {
   if (!raw || typeof raw !== "object") return null;
   const p = raw as Record<string, unknown>;
   if (typeof p.name !== "string" || !p.name) return null;

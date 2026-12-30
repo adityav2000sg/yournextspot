@@ -172,6 +172,7 @@ model User {
   pushTokens             PushToken[]
   recsShown              RecShown[]
   outings                OutingMember[]
+  friendNews             FriendNews[]
   takesOpened            TakeSeen[]      @relation("TakeViewer")
   takesSeen              TakeSeen[]      @relation("TakeOwner")
   ledOthers              LedTo[]         @relation("LedOwner")
@@ -308,6 +309,7 @@ model VisitEntry {
   chilis         VisitChili[]
   comments       VisitComment[]
   ledFrom        LedTo[]
+  news           FriendNews[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -315,6 +317,7 @@ model VisitEntry {
   @@index([userId])
   @@index([spotId])
   @@index([outingId])
+  @@index([createdAt])
 }
 
 model SpotPhoto {
@@ -617,6 +620,8 @@ model PushToken {
   locale    String?
   // Alert kinds switched off on this phone under Friends: requests, likes, comments, showdowns, lists.
   offKinds  String[] @default([])
+  // From then on the server sends friends' visits to this phone (lib/friendNews.ts). Null: an app that makes those alerts itself.
+  friendNewsSince DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -653,6 +658,20 @@ model TakeSeen {
 }
 
 /// "Because of you": friendId opened ownerId's take on a spot, went for the first time and loved it.
+model FriendNews {
+  viewer   User       @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerId String
+  visit    VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId  String
+  // False: covered by an alert about another visit of the same friend's.
+  sent     Boolean    @default(false)
+  at       DateTime   @default(now())
+
+  @@id([viewerId, visitId])
+  @@index([visitId])
+  @@index([at])
+}
+
 model LedTo {
   owner     User       @relation("LedOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   ownerId   String

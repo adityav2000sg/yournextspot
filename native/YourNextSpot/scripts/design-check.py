@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Holds every everyday screen to docs/ember/SYSTEM.md: one scale for titles, text, gaps and colour.
 
-    scripts/design-check.py            fails (exit 1) on anything outside the sets
-    scripts/design-check.py --count    also lists how many exceptions there are, by reason
+    scripts/design-check.py            fails (exit 1) on anything outside the sets that isn't in scripts/design-exceptions.json
+    scripts/design-check.py --count    also lists how many exceptions there are, by reason and by screen
+    scripts/design-check.py --list     every counted exception, with its file and line
+    scripts/design-check.py --lower    after fixing some: writes the lower counts. It never writes a higher one.
+
+design-exceptions.json is what was off on 30 December 2026, counted per file and rule. It can only shrink: one more anywhere
+fails, and so does a count that is higher than what's left (run --lower). That goes for "design-ok" lines too, so a new
+one can't be let off quietly. Runs on every push that touches the app (.github/workflows/design.yml) and before every archive.
 
 Checked in Sources/ (the phone app and the App Clip):
   title     a title that isn't one of the six steps (.typo(.poster/.hero/.large/.title/.section/.group))
@@ -16,10 +22,16 @@ Checked in Sources/ (the phone app and the App Clip):
   glow      a red gradient (Ember.band, Ember.hot, Ember.hotNight) outside fixed-size art
   loop      repeatForever on a screen that isn't waiting for something
   narrow    a scrolling page that doesn't say it's as wide as the phone, so it shrinks when it runs empty
+  section   room above a part of a page that isn't 12 (belongs to what's above), 24 (a card of its own) or 32 (a new heading)
+  button    a button that isn't 52 (the main one) or 44 (every other) high
+  second    the line under a name or a sentence in 13 pt: second lines are 15
+  shrink    words allowed to shrink below 13 pt (11 for tab labels and credits)
+  computed  a gap worked out from the screen's size: it lands on a different number on every iPhone
+  sum       gaps that are each on the scale but add up to one that isn't (16 from the stack and 12 of its own is 28)
 
 One line can be let off with "// design-ok: why". Whole files are let off only in EXEMPT, with the reason.
 """
-import bisect, collections, pathlib, re, sys
+import bisect, collections, json, pathlib, re, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 SOURCES = HERE.parent / "Sources"
@@ -32,14 +44,15 @@ EXEMPT = {
     # Drawn once at a fixed size, never laid out on a phone screen.
     "ShareCard.swift": "share poster", "StoryCards.swift": "share poster", "GrowthCards.swift": "share poster",
     "RichShare.swift": "share poster", "WalletCard.swift": "Wallet card", "CardFinish.swift": "Wallet card",
-    "CardSheen.swift": "Wallet card", "YearVideo.swift": "year video", "Wrapped.swift": "Hot Takes stories",
+    "CardSheen.swift": "Wallet card", "YearVideo.swift": "year video", 
     "NotificationArt.swift": "notification picture", "AppIcons.swift": "app icon art",
-    "GoingProStage.swift": "going Pro moment", "GoingPro.swift": "going Pro moment", "ProFilm.swift": "Pro film", "ProPromo.swift": "Pro picture",
+    "GoingProStage.swift": "going Pro moment",
     # Where the tokens themselves are written.
     "Ember.swift": "tokens", "Theme.swift": "tokens", "Plate.swift": "tokens", "KindLight.swift": "tokens",
 }
-# Being changed on a branch of their own that isn't in yet: counted and printed, but they don't fail. Empty now: every branch is in.
-WAITING = {}
+# Whole pages people read and tap, drawn over a picture or a film. Only their colours and light are let off: until 30 December 2026
+# everything was, and that is how "One dinner." went out with its own type sizes, gaps and button.
+ON_SCREEN = {"Wrapped.swift", "GoingPro.swift", "ProFilm.swift", "ProPromo.swift"}
 # The Chili card's parts inside everyday files: fixed art too.
 EXEMPT_PARTS = {
     "PassportEmber.swift": ["struct MetalCard: View", "struct CardPrint: View", "struct CardLogo: View"],
@@ -247,9 +260,106 @@ def narrow_pages(sw):
         if not (WIDE.search(inside) or WIDE.search(after)): yield "narrow", x.start(), "a page that shrinks when there's little on it: .frame(maxWidth: .infinity) or .readableColumn()"
 
 
+# Where a line of words gets its size: "13" from .scaledFont(13…), the text styles, the six title steps.
+STEPS = {"poster": 76, "hero": 56, "large": 40, "title": 30, "section": 24, "group": 20}
+ALIAS = {"headline": 17, "body": 17, "secondary": 15, "caption": 13}
+BUTTONS = {52, 44}
+ABOVE = {0, 12, 24, 32}
+
+
+def text_size(code):
+    """The size of the first words in `code`, or None."""
+    x = re.search(r"(?:\.typo\(|\bstep:)\s*\.(\w+)|\bTypo\.(headline|body|secondary|caption)\b|\.scaledFont\(\s*(\d+)|\.system\(size:\s*(\d+)"
+                  r"|\.system\(\s*\.(\w+)|\.font\(\s*\.(?!system\b)(\w+)", code)
+    if not x: return None
+    a, b, c, d, e, f = x.groups()
+    return STEPS.get(a) if a else ALIAS[b] if b else int(c or d) if c or d else STYLES.get(e or f)
+
+
+def children(sw, o):
+    """The views straight inside the closure that opens at `o`, as (start, end)."""
+    m, e = sw.mask, sw.match[o]
+    out, cur, i = [], None, o + 1
+    while i < e:
+        c = m[i]
+        if c in "([{":
+            i = sw.match.get(i, i) + 1; continue
+        if c == "\n":
+            r = re.match(r"\s*", m[i:e]).end()
+            if cur is not None and not re.match(r"\.\w|else\b|[?:&|]", m[i + r:i + r + 5]): out.append((cur, i)); cur = None
+            i += r; continue
+        if cur is None and not c.isspace(): cur = i
+        i += 1
+    if cur is not None: out.append((cur, e))
+    return [p for p in out if not re.match(r"(let|var)\b", m[p[0]:p[0] + 4])]
+
+
+def own_room(sw, a, b):
+    """The room a view adds above and below itself, or None when that isn't a plain number."""
+    m, top, foot, i = sw.mask, 0, 0, a
+    while i < b:
+        if re.match(r"\.(background|quiet|plate|glass|overlay|emberSurface|clipShape)\b", m[i:i + 16]): top = foot = 0   # it's inside a surface
+        x = re.match(r"\.padding\(", m[i:i + 9])
+        if x:
+            p = [q.strip() for q in split_args(sw.args(i + x.end() - 1))]
+            edge = p[0] if len(p) > 1 or p[0].startswith((".", "[")) else ""
+            up, down = [not edge or ".vertical" in edge or k in edge for k in (".top", ".bottom")]
+            if up or down:
+                if not re.fullmatch(r"-?\d+", p[-1]): return None
+                top += up * int(p[-1]); foot += down * int(p[-1])
+        i = sw.match.get(i, i) + 1 if m[i] in "([{" else i + 1
+    return top, foot
+
+
+def roles(sw):
+    """The scale says which numbers exist. This says which one goes where."""
+    m = sw.mask
+    for x in re.finditer(r"\bVStack\s*(\([^{}]*?\)\s*)?\{", m):
+        o = x.end() - 1
+        if o not in sw.match: continue
+        sp = re.search(r"spacing:\s*(\d+)", x.group(1) or "")
+        kids = children(sw, o)
+        for n, ((a, b), (c, e)) in enumerate(zip(kids, kids[1:])):
+            if re.match(r"(if|ForEach|switch|Spacer)\b", m[a:a + 8]): continue
+            if re.match(r"if\b", m[c:c + 4]):   # words that are there only sometimes count too
+                o2 = m.find("{", c, e)
+                inner = children(sw, o2) if o2 in sw.match else []
+                if not inner: continue
+                c, e = inner[0]
+            over = sw.text[a:b]
+            if not re.search(r"\b(Text|FullName|EmberTitle|Label)\(", m[a:b]): continue   # a name under a face or an icon is a label: 13
+            # Title, line, note: the third line is a note, and notes are 13.
+            if text_size(over) == 15 and any("Text(" in m[x:y] or "FullName(" in m[x:y] for x, y in kids[:n]): continue
+            if m.startswith("Text(", c) and text_size(sw.text[c:e]) == 13 and (text_size(over) or 0) >= 15:
+                yield "second", c, "13 pt straight under the line it belongs to"
+            p, q = own_room(sw, a, b), own_room(sw, c, e)
+            if sp and p and q and (p[1] or q[0]) and abs(int(sp.group(1)) + p[1] + q[0]) not in GAPS:
+                yield "sum", c, f"{sp.group(1)} + {p[1]} + {q[0]}"
+    for x in re.finditer(r"\b(Ember|Glass|Quiet|Cream)Button\w*\(|\.(ember|cream|quiet|glass)\w*\(", m):
+        h = re.search(r"\bheight:\s*([^,)]+)", sw.args(x.end() - 1))
+        for n in numbers(h.group(1)) if h else []:
+            if n not in BUTTONS: yield "button", x.start(), f"{n:g} high"
+    for x in re.finditer(r"\.gapAbove\(|\bstatic let section\w*\s*(?::\s*CGFloat)?\s*=\s*", m):
+        a = sw.args(x.end() - 1) if x.group() == ".gapAbove(" else re.match(r"[^\n/]*", m[x.end():]).group()
+        for n in numbers(a):
+            if n not in ABOVE: yield "section", x.start(), f"{n:g} above"
+    for x in re.finditer(r"\.minimumScaleFactor\(\s*([\d.]+)", m):
+        if sw.is_icon(x.start()): continue
+        _, s = sw.head(x.start())
+        size = text_size(sw.text[s:sw.text.find("\n\n", x.end())][:x.end() - s + 200])
+        least = 11 if size == 11 else 13
+        if size and size * float(x.group(1)) < min(least, size) - 0.01: yield "shrink", x.start(), f"{size} pt can go down to {size * float(x.group(1)):.1f}"
+    for x in re.finditer(r"\.padding\(|\bspacing:\s*", m):
+        a = sw.args(x.end() - 1) if x.group() == ".padding(" else re.match(r"[^,)\n]*", m[x.end():]).group()
+        if re.search(r"\d\s*\*\s*[a-z]|\w\s*\*\s*\d", a): yield "computed", x.start(), a.strip()[:40]
+
+
+EXCEPTIONS = HERE / "design-exceptions.json"
+
+
 def main():
-    bad, off, waiting = [], collections.Counter(), collections.Counter()
-    unused = set(EXEMPT) - {f.name for f in SOURCES.glob("*.swift")}
+    found, off = [], collections.Counter()     # found: (rule, file, line, what), those let off by hand under "design-ok"
+    for n in sorted(set(EXEMPT) - {f.name for f in SOURCES.glob("*.swift")}): print(f"  note: {n} is exempt but isn't there any more")
     for f in sorted(SOURCES.glob("*.swift")):
         why = EXEMPT.get(f.name)
         if why and why != "tokens":
@@ -263,25 +373,42 @@ def main():
                 print(f"  note: {f.name} has no {d!r} any more"); continue
             parts.append((i, sw.match[sw.mask.index("{", i)]))
         off["part of a file: Chili card"] += len(parts)
-        for rule, at, what in check(sw):
+        for rule, at, what in [*check(sw), *roles(sw)]:
             if why == "tokens" and rule in TOKEN_RULES_FOR.get(f.name, TOKEN_RULES): continue
+            if f.name in ON_SCREEN and rule in ("hex", "glow", "loop"): continue
             if any(a <= at <= b for a, b in parts): continue
             n = sw.line(at)
-            if "design-ok:" in rows[n - 1] or (n > 1 and rows[n - 2].strip().startswith("// design-ok:")):
-                off[f"one line, {rule}: " + (rows[n - 1] + rows[n - 2]).split("design-ok:")[1].split("//")[0].strip()] += 1; continue
-            if f.name in WAITING: waiting[f.name] += 1; continue
-            bad.append((rule, f.name, n, what))
+            ok = "design-ok:" in rows[n - 1] or (n > 1 and rows[n - 2].strip().startswith("// design-ok:"))
+            found.append(("design-ok" if ok else rule, f.name, n, f"{rule}: {what}" if ok else what))
+    now = collections.defaultdict(collections.Counter)
+    for rule, name, _, _ in found: now[name][rule] += 1
+    allowed = json.loads(EXCEPTIONS.read_text()) if EXCEPTIONS.exists() else {}
+    get = lambda t, n, r: t.get(n, {}).get(r, 0)
+    pairs = sorted({(n, r) for t in (now, allowed) for n in t for r in t[n]})
+    more = [(n, r) for n, r in pairs if get(now, n, r) > get(allowed, n, r)]
+    fewer = [(n, r) for n, r in pairs if get(now, n, r) < get(allowed, n, r)]
+    by = collections.Counter(b[0] for b in found)
+    if "--list" in sys.argv:
+        for rule, name, n, what in found: print(f"{name}:{n}: {rule}: {what}")
     if "--count" in sys.argv:
         for k, n in sorted(off.items()): print(f"  let off  {n:3}  {k}")
-    for n, k in sorted(waiting.items()): print(f"  waiting  {k:3}  {n}, until {WAITING[n]} is in")
-    for n in sorted(unused): print(f"  note: {n} is exempt but isn't there any more")
-    for rule, name, n, what in bad: print(f"{name}:{n}: {rule}: {what}")
-    if bad:
-        c = collections.Counter(b[0] for b in bad)
-        print(f"✗ {len(bad)} off the scale (" + ", ".join(f"{k} {v}" for k, v in c.most_common()) + "). See docs/ember/SYSTEM.md")
-        return 1
-    lines = sum(v for k, v in off.items() if k.startswith("one line"))
-    print(f"✓ every everyday screen is on the scale ({lines} lines and {sum(off.values()) - lines} fixed-art files let off)")
+        for n, c in sorted(now.items(), key=lambda x: -sum(x[1].values())): print(f"  {sum(c.values()):4}  {n}  " + ", ".join(f"{r} {k}" for r, k in c.most_common()))
+    if "--lower" in sys.argv:
+        low = {}
+        for n, r in pairs:
+            k = min(get(now, n, r), get(allowed, n, r)) if EXCEPTIONS.exists() else get(now, n, r)
+            if k: low.setdefault(n, {})[r] = k
+        EXCEPTIONS.write_text(json.dumps(low, indent=1, sort_keys=True) + "\n"); allowed = low; fewer = []
+        more = [(n, r) for n, r in pairs if get(now, n, r) > get(low, n, r)]
+    for n, r in more:
+        print(f"✗ {n}: {r} is {get(now, n, r)}, allowed {get(allowed, n, r)}")
+        for rule, name, line, what in found:
+            if (name, rule) == (n, r): print(f"    {name}:{line}: {what}")
+    for n, r in fewer: print(f"✗ {n}: {r} is down to {get(now, n, r)} from {get(allowed, n, r)}. Well done: run scripts/design-check.py --lower and commit it")
+    total = f"{len(found)} exceptions left (" + ", ".join(f"{k} {v}" for k, v in by.most_common()) + ")"
+    if more or fewer:
+        print(f"✗ {total}. See docs/ember/SYSTEM.md"); return 1
+    print(f"✓ nothing new outside the design system. {total}")
     return 0
 
 

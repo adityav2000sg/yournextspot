@@ -243,7 +243,7 @@ struct RequestedButton: View {
     @State private var asking = false
     var body: some View {
         Button { asking = true } label: { Label("Requested", systemImage: "clock") }
-            .buttonStyle(.glass(height: 38))
+            .buttonStyle(.glass(height: 44))
             .accessibilityHint("Cancels your request")
             .confirmationDialog("Cancel your request to \(TasteMatch.first(friend.name))?", isPresented: $asking, titleVisibility: .visible) {
                 Button("Cancel request", role: .destructive) {
@@ -366,7 +366,7 @@ struct FriendAlertsRow: View {
                         Text("Hear when someone asks or says yes.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)
-                    Button("Turn on") { turnOn() }.buttonStyle(.glass(height: 38))
+                    Button("Turn on") { turnOn() }.buttonStyle(.glass(height: 44))
                 }
                 .padding(.vertical, 12)
             } else {
@@ -433,7 +433,7 @@ struct RequestsView: View {
                                 .words()
                                 Spacer(minLength: 8)
                                 Button("Cancel") { withAnimation(Weight.fade) { store.dropRequest(f) } }
-                                    .buttonStyle(.glass(height: 38))
+                                    .buttonStyle(.glass(height: 44))
                                     .accessibilityLabel("Cancel your request to \(f.name)")
                             }
                             .padding(.vertical, 12)

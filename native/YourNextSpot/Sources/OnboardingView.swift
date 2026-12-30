@@ -342,7 +342,7 @@ private struct HookStep: View {
                 .opacity(words ? 1 : 0)
                 .offset(y: words || reduce ? 0 : 14)
                 VStack(spacing: 8) {
-                    EmberButton(title: startTitle, height: 58) {
+                    EmberButton(title: startTitle, height: 52) {
                         UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
                         start()
                     }
@@ -827,7 +827,7 @@ private struct RevealStep: View {
                     .padding(.horizontal, 4)
                     .opacity(words ? 1 : 0).offset(y: words || still ? 0 : 14)
                     Text(places.count < 3 ? "An early read. Every spot you add sharpens it." : "From \(places.count) spots. Every one you add sharpens it.")
-                        .font(.footnote).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
                         .opacity(rest ? 1 : 0)
                 }

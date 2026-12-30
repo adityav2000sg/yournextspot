@@ -840,7 +840,7 @@ struct ImportHistoryView: View {
                     .task(id: text) { parsed = HistoryImport.candidates(fromText: text) }
                 }
 
-                Text("Or").font(Typo.caption).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity)
+                Text("Or").font(Typo.secondary).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity)
 
                 sourceRows
                 if let fileNote { Text(fileNote).font(Typo.caption).foregroundStyle(Theme.primaryText) }
@@ -934,7 +934,7 @@ struct ImportHistoryView: View {
             Text(words).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true).padding(.bottom, 16)
         } label: {
-            Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(minHeight: 52)
+            Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).padding(.vertical, 12).frame(minHeight: 52)
         }
         .disclosureGroupStyle(HelpRowStyle())
     }
@@ -969,7 +969,7 @@ struct ImportHistoryView: View {
             Text("Finding \(progress) of \(total)").font(Typo.headline).foregroundStyle(Theme.ink).contentTransition(.numericText())
             Text(total > 40 ? "Matching each one on Apple Maps. A long list takes a few minutes; keep the app open."
                             : "Matching each one on Apple Maps")
-                .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center).padding(.horizontal, 48)
+                .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center).padding(.horizontal, 48)
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -1193,7 +1193,7 @@ struct ImportHistoryView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(l.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                     Text([l.place.area, l.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
-                                        .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                        .font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 .words()
                                 Spacer(minLength: 8)
@@ -1252,7 +1252,7 @@ private struct SourceTile: View {
             .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).emberFill(Circle())
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
+                Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
@@ -1288,7 +1288,7 @@ private struct SourceRow: View {
             if busy { ProgressView().frame(width: 38, height: 38) } else { IconTile(icon: icon) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading).words()
             EmberChevron()
@@ -1349,7 +1349,7 @@ private struct ImportRowView: View {
             PlaceThumb(place: p, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
             VStack(alignment: .leading, spacing: 4) {
                 Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                 if already {
                     Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink2)
                 } else if let last = row.candidate.stamps.first {
@@ -1530,7 +1530,7 @@ struct ImportSuggestion: View {
                         .frame(width: 38, height: 38).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
-                        Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
+                        Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)

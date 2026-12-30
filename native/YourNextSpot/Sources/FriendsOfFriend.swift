@@ -167,7 +167,7 @@ struct FriendOfFriendRow: View {
         case "requested":
             RequestedButton(friend: person.person) { onStatus("none") }
         case "incoming":
-            EmberButton(title: String(localized: "Accept"), height: 38, wide: false) { accept() }
+            EmberButton(title: String(localized: "Accept"), height: 44, wide: false) { accept() }
                 .disabled(working)
                 .accessibilityLabel("Accept \(person.name)")
         case "friend", "friends":
@@ -175,7 +175,7 @@ struct FriendOfFriendRow: View {
             Label("Friends", systemImage: "checkmark").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .task { if !AppConfig.demo { await store.pullFriends() } }
         default:
-            EmberButton(title: String(localized: "Add"), height: 38, wide: false) { add() }
+            EmberButton(title: String(localized: "Add"), height: 44, wide: false) { add() }
                 .disabled(working)
                 .accessibilityLabel("Add \(person.name)")
         }

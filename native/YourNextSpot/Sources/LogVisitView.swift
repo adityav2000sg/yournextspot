@@ -1572,7 +1572,7 @@ struct LogVisitView: View {
                     }
                 }
             Text(FirstName.of(name, beside: with)).font(Typo.caption)
-                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(on ? Theme.ink : Ember.ink2).multilineTextAlignment(.center).lineLimit(2)
                 // In the largest text the column is as wide as the name: the row scrolls, so there's room.
                 .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
         }
@@ -1620,7 +1620,7 @@ struct LogVisitView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "photo.badge.plus").scaledFont(28, .medium, cap: 1.35)
                         Text("Add photos or videos").font(Typo.headline)
-                        Text("The food, the table, the view").font(Typo.caption).foregroundStyle(Ember.ink2)
+                        Text("The food, the table, the view").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .foregroundStyle(Ember.ink)
                     .frame(maxWidth: .infinity, minHeight: 150)
@@ -1690,7 +1690,7 @@ struct LogVisitView: View {
                             Button { pickingPhotos = true } label: {
                                 VStack(spacing: 8) {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
-                                    Text("More").font(Typo.caption)
+                                    Text("More").font(Typo.secondary)
                                 }
                                 .foregroundStyle(Ember.ink)
                                 .frame(width: 100, height: 150)

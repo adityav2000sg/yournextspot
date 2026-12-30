@@ -205,7 +205,7 @@ struct MapTitle: View {
     let before: String
     var body: some View {
         Text(named.name ?? before)
-            .typo(.group).foregroundStyle(Ember.ink).lineLimit(3).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+            .typo(.group).foregroundStyle(Ember.ink).lineLimit(3).minimumScaleFactor(0.7).multilineTextAlignment(.center)
             .contentTransition(.opacity).animation(Weight.fade, value: named.name)
             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("map.name")
     }

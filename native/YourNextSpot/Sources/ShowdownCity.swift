@@ -89,7 +89,7 @@ struct CityPicker: View {
                     Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.kicker).frame(width: 24)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(Typo.headline).foregroundStyle(Ember.ink)
-                        if let detail { Text(detail).font(Typo.caption).foregroundStyle(Ember.ink2) }
+                        if let detail { Text(detail).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                     }
                     Spacer(minLength: 8)
                     if title == current { Image(systemName: "checkmark").scaledFont(14, .bold, cap: 1.35).foregroundStyle(Ember.kicker) }

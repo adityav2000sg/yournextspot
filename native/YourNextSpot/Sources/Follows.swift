@@ -458,7 +458,7 @@ struct FollowNumbers: View {
     private func number(_ n: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(n.formatted()).typo(.group).foregroundStyle(Ember.ink)
-            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
+            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(minHeight: 44).contentShape(Rectangle())
         .accessibilityElement(children: .combine)

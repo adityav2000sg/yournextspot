@@ -273,7 +273,7 @@ struct ClinkView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Not on Chili yet?").font(.system(.subheadline, weight: .semibold))
-                    Text("Their camera opens your invite.").font(.footnote).foregroundStyle(.white.opacity(0.65))
+                    Text("Their camera opens your invite.").font(Typo.secondary).foregroundStyle(.white.opacity(0.65))
                 }
                 Spacer()
             }

@@ -155,7 +155,7 @@ struct SharedListView: View {
                     dismiss()
                     Task { try? await Task.sleep(for: .milliseconds(400)); AppRouter.shared.openList = ListRef(id: id) }
                 }
-                .buttonStyle(.glass(height: 40))
+                .buttonStyle(.glass(height: 44))
             }
             .frame(minHeight: 52)
             .transition(.opacity)

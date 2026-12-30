@@ -13,3 +13,4 @@ uploads/
 native/YourNextSpot/build
 native/YourNextSpot/*.xcodeproj/xcuserdata
 native/YourNextSpot/*.xcodeproj
+__pycache__/

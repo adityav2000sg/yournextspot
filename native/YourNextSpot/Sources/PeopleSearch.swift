@@ -298,7 +298,7 @@ private struct UsernameConfirm: View {
                 VStack(spacing: 12) {
                     EmberButton(title: saving ? String(localized: "Saving…") : String(localized: "Confirm")) { confirm() }
                     Button { dismiss() } label: { Text("Go back").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glass(height: 50))
+                        .buttonStyle(.glass(height: 52))
                 }
                 .disabled(saving)
             }

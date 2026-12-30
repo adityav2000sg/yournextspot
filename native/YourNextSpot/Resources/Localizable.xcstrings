@@ -122139,6 +122139,35 @@
           }
         }
       }
+    },
+    "Only what you spent changes. The bill stays for everyone else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cambia lo que gastaste tú. La cuenta se queda igual para los demás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só muda o que você gastou. A conta continua igual para os outros."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só muda o que tu gastaste. A conta fica igual para os outros."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmienia się tylko twoja kwota. Rachunek zostaje bez zmian dla reszty."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -374,6 +374,49 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual(savedShares(ana).count, 2)
     }
 
+    /// "Just mine" on a visit a friend rated too: it starts from her part, the bill stays for him, and what she typed stays
+    /// hers through his next split, on her visit and in the form.
+    func testJustMineIsOnlyMine() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$50", "costTable": "S$100"])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        let his = log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        func bill(_ p: Someone, _ visit: String, _ friend: Someone, _ total: Double) {
+            api(p, "PUT", "/outings/by-visit/\(visit)", ["friendIds": [friend.id], "guests": [String](), "takenOff": [String](), "namesOff": [String](),
+                "bill": ["currency": "S$", "total": total, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]])
+        }
+        bill(ana, key, ben, 100)
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Just mine"]).tapWhenReady()
+        let cost = find(app.textFields["cost"])
+        XCTAssertEqual(Double(cost.value as? String ?? ""), 50, "The whole table's total stayed in the field")
+        XCTAssertTrue(says("The bill stays for everyone else").firstMatch.exists)
+        shot("just mine")
+        find(app.buttons["Whole table"]).tapWhenReady()
+        XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 100, "The table's total was lost")
+        find(app.buttons["Just mine"]).tapWhenReady()
+        type("33", into: app.textFields["cost"])
+        doneTyping()
+        app.buttons["Save changes"].tapWhenReady()
+        func hers() -> [String: Any] { visits(ana).first { $0["clientKey"] as? String == key }?["answers"] as? [String: Any] ?? [:] }
+        until("her own amount") { hers()["cost"] as? String == "S$33" }
+        XCTAssertNil(hers()["costTable"], "The table's total is still beside her own amount")
+        sleep(3)
+        XCTAssertEqual(savedShares(ben), [50, 50], "The bill came off for Ben")
+        bill(ben, his, ana, 160)
+        app.terminate()
+        app = XCUIApplication()
+        openVisit(as: ana, "Tanjong Beans")
+        sleep(4)
+        XCTAssertEqual(hers()["cost"] as? String, "S$33", "Ben's split went over her own amount")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        XCTAssertEqual(Double(find(app.textFields["cost"]).value as? String ?? ""), 33, "The form opened on the table's bill")
+        shot("still hers")
+        find(app.buttons["Whole table"]).tapWhenReady()
+        XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 160)
+        XCTAssertEqual(savedShares(ben), [80, 80])
+    }
+
     /// One account on two phones. This one was closed when the other saved a new rating, note and bill: opening it takes
     /// those, and puts nothing of its own back.
     func testAnOlderCopyPutsNothingBack() {

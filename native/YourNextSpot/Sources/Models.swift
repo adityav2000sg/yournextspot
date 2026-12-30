@@ -234,7 +234,9 @@ struct Visit: Identifiable, Hashable, Codable {
         if justMe == base.justMe { v.justMe = now.justMe }
         if outingId == base.outingId { v.outingId = now.outingId }
         if fromHitList == base.fromHitList { v.fromHitList = now.fromHitList }
-        for k in Set(base.answers.keys).union(now.answers.keys) where answers[k] == base.answers[k] { v.answers[k] = now.answers[k] }
+        // Your part and the table's total go together, as on the server.
+        let bill = ["cost", "costTable"], paid = bill.contains { answers[$0] != base.answers[$0] }
+        for k in Set(base.answers.keys).union(now.answers.keys) where answers[k] == base.answers[k] && !(paid && bill.contains(k)) { v.answers[k] = now.answers[k] }
         let mine = Set(with), had = Set(base.with), there = Set(now.with)
         v.with = now.with.filter { mine.contains($0) || !had.contains($0) } + with.filter { !had.contains($0) && !there.contains($0) }
         return v

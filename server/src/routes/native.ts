@@ -121,7 +121,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; cardFinish?: string | null; account?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; tripChanges?: number; cardFinish?: string | null; account?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -172,6 +172,7 @@ function serializeMe(user: {
     proBanner: env.proBanner,
     // The country of their free trip (1.3.6+). Null until it's made.
     tripCountry: user.tripCountry ?? null,
+    tripChanges: user.tripChanges ?? 0,
     cardFinish: user.cardFinish ?? null,
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],
@@ -484,13 +485,16 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   res.json({ user: serializeMe(body.data.displayName ? await ensureInviteCode(user.id, true) : user) });
 });
 
-/** The free trip was made, to this country. The first one counts for good; saying it again changes nothing. */
+/** The free trip was made, to this country. The first one counts for good; saying it again changes nothing.
+ *  `changes` is how often it has been changed without Pro. It only goes up, so a new phone or a deleted trip doesn't start again. */
 nativeRouter.post("/me/trip-country", requireAuth, async (req, res) => {
-  const parsed = z.object({ country: z.string().regex(/^[A-Za-z]{2}$/) }).safeParse(req.body);
+  const parsed = z.object({ country: z.string().regex(/^[A-Za-z]{2}$/), changes: z.number().int().min(0).max(1000).optional() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Which country?" });
   await prisma.user.updateMany({ where: { id: me(req).userId, tripCountry: null }, data: { tripCountry: parsed.data.country.toUpperCase() } });
-  const u = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { tripCountry: true } });
-  res.json({ tripCountry: u?.tripCountry ?? null });
+  const changes = parsed.data.changes ?? 0;
+  if (changes) await prisma.user.updateMany({ where: { id: me(req).userId, tripChanges: { lt: changes } }, data: { tripChanges: changes } });
+  const u = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { tripCountry: true, tripChanges: true } });
+  res.json({ tripCountry: u?.tripCountry ?? null, tripChanges: u?.tripChanges ?? 0 });
 });
 
 // ---------- Profile photo ----------

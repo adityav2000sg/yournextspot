@@ -1025,6 +1025,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     return res.type("text/csv; charset=utf-8").send(visitsCsv(visits));
   }
   const said = await prisma.chatMessage.findMany({ where: { userId: me(req).userId }, orderBy: { createdAt: "asc" }, include: { card: { select: { place: true, link: true } } } });
+  const sent = await prisma.sentReel.findMany({ where: { userId, doneAt: null }, orderBy: { createdAt: "asc" } });
   res.set("Content-Disposition", `attachment; filename="chili-${stamp}.json"`);
   res.json({
     app: "Chili",
@@ -1033,6 +1034,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     visits: visits.map(exportVisit),
     lists: lists.map((l) => ({ name: l.name, places: l.items.map((i) => i.place) })),
     // Your side of your chats. What friends wrote is theirs.
+    reels: sent.map((r) => ({ at: r.createdAt, names: r.names, city: r.city, link: r.link })),
     messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null })),
   });
 });

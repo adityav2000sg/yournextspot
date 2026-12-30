@@ -80,6 +80,19 @@ final class ChatUITests: XCTestCase {
         sleep(1); shot("chat-words")
     }
 
+    /// What you send is there to read, above the box, with the keyboard up and every time.
+    func testWhatYouSendStaysInSight() {
+        demo("-chat", "f-priya")
+        ready(app.buttons["I want to go"])
+        let box = app.descendants(matching: .any)["chat.box"].firstMatch
+        for t in ["Tap tap", "Are you there?", "Eight o'clock then"] {
+            write(t)
+            let mine = says("You: " + t)
+            until("\(t) above the box", 5) { mine.exists && mine.isHittable && mine.frame.maxY <= box.frame.minY + 1 }
+        }
+        shot("chat-in-sight")
+    }
+
     /// Everything one message can do: a mark on hers, an answer by swiping, then yours changed and taken back.
     func testWhatAMessageCanDo() {
         demo("-chat", "f-priya", "-chatTyping")

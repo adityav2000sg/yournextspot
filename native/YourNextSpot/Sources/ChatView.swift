@@ -35,7 +35,11 @@ struct ChatView: View {
     @State private var atEnd = true
     /// Things they said while you were reading further up.
     @State private var below = 0
-    @State private var position = ScrollPosition(edge: .bottom)
+    /// Counts each time the page has to go to the newest. A scroll position set to "bottom" twice is the same value, so the
+    /// second time nothing moved and what you'd just sent stayed behind the keyboard.
+    @State private var ends = 0
+    @State private var gliding = false
+    private static let bottom = "chat.bottom"
     @FocusState private var typing: Bool
 
     private var first: String { FirstName.of(friend.name) }
@@ -61,9 +65,10 @@ struct ChatView: View {
             .task(id: phase) { await watch() }
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
-                guard let m = room?.messages.last, !m.mine, old != nil, !atEnd else { return }
-                below += 1
+                guard let m = room?.messages.last else { return }
+                if old == nil || atEnd { toEnd(gliding: old != nil) } else if !m.mine { below += 1 }
             }
+            .onChange(of: typing) { _, on in if on, atEnd { toEnd() } }
             // Taken back while you were answering it: your words still go, on their own.
             .onChange(of: room?.messages.map(\.id)) { _, ids in
                 if let a = answering, ids?.contains(a.id) == false { withAnimation(Weight.fade) { answering = nil } }
@@ -90,7 +95,7 @@ struct ChatView: View {
         chats.refused = nil
     }
 
-    private func toEnd() { below = 0; withAnimation(Weight.settle) { position.scrollTo(edge: .bottom) } }
+    private func toEnd(gliding: Bool = true) { below = 0; self.gliding = gliding; ends += 1 }
 
     /// To a message that may be further back than what's here.
     private func go(to id: String) {
@@ -111,7 +116,13 @@ struct ChatView: View {
 
     private var page: some View {
         ScrollViewReader { reader in
-            scroll.onChange(of: jump) { _, id in
+            scroll
+            .onChange(of: ends) { _, _ in
+                withAnimation(gliding ? Weight.settle : nil) { reader.scrollTo(Self.bottom, anchor: .bottom) }
+                // Once more when the keyboard is up and the new words have their height.
+                Task { try? await Task.sleep(for: .milliseconds(400)); if jump == nil, lit == nil { withAnimation(gliding ? Weight.settle : nil) { reader.scrollTo(Self.bottom, anchor: .bottom) } } }
+            }
+            .onChange(of: jump) { _, id in
                 guard let id else { return }
                 jump = nil
                 withAnimation(Weight.settle) { reader.scrollTo(id, anchor: .center); lit = id }
@@ -145,10 +156,10 @@ struct ChatView: View {
             }
             .padding(.horizontal, Theme.margin).padding(.vertical, 16)
             .readableColumn()
+            .id(Self.bottom)
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
-        .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { g in
             g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom < 240

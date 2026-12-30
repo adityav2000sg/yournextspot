@@ -832,7 +832,7 @@ private struct RevealStep: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * 0.32)
+            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * (g.size.height < 760 ? 0.28 : 0.32))   // on a short phone the last line keeps its room above the button
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))

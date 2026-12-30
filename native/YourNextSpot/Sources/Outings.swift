@@ -1203,6 +1203,8 @@ struct BillSplitEditor: View {
     var onSeen: (Bool) -> Void = { _ in }
     @FocusState private var naming: String?
     @FocusState private var typing: String?
+    /// Goes up with every figure typed into a share.
+    @State private var keyed = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Room for "100.00" and more, growing with the text: at a fixed width large text read "3…".
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = 84
@@ -1242,7 +1244,7 @@ struct BillSplitEditor: View {
                         } else {
                             HStack(spacing: 4) {
                                 if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }
-                                TextField(mode == .amount && Currency.digits(currency, country: country) > 0 ? "0.00" : "0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { onEdit(p.id, $0) } }))
+                                TextField(mode == .amount && Currency.digits(currency, country: country) > 0 ? "0.00" : "0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { keyed += 1; onEdit(p.id, $0) } }))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
@@ -1275,13 +1277,22 @@ struct BillSplitEditor: View {
             .onChange(of: typing) { old, now in
                 if old != nil, old != now { onDone() }
                 guard now != nil else { return }
-                Task { @MainActor in UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+                let was = keyed
+                Task { @MainActor in
+                    // Asked too early, it's the field you came from that gets selected, or none: 40.25 typed on 60.25 was
+                    // 6040.25, and everybody else's share nothing. So it's asked again, until a number is typed.
+                    for wait in [0, 60, 150] {
+                        if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
+                        guard typing == now, keyed == was else { return }
+                        UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                    }
+                }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if mode != .even {
                 HStack(spacing: 8) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    Text(problem ?? (mode == .amount ? String(localized: "Comes to \(Money.exact(currency, total ?? 0, country: country)). The total follows your shares.") : String(localized: "Adds up to 100%")))
+                    Text(problem ?? (mode == .amount ? String(localized: "Comes to \(Money.exact(currency, total ?? 0, country: country)).") : String(localized: "Adds up to 100%")))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(.subheadline, weight: .medium))

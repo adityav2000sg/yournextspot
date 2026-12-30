@@ -1417,7 +1417,13 @@ final class SharedVisitUITests: XCTestCase {
 
     /// From the place's page to the visit, by its card.
     private func toCard(moment: String? = "Dinner") {
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@ OR label CONTAINS %@", ", " + (moment ?? ""), ", " + (moment ?? "") + ", ")).firstMatch).tapWhenReady()
+        let card = app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@ OR label CONTAINS %@", ", " + (moment ?? ""), ", " + (moment ?? "") + ", ")).firstMatch
+        // Made-up people and places, so what is there instead can be printed.
+        if !card.waitForExistence(timeout: 8) {
+            app.swipeUp(); app.swipeUp()
+            if !card.exists { XCTFail("No visit on the page. Buttons: " + app.buttons.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: " | ")) }
+        }
+        find(card).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

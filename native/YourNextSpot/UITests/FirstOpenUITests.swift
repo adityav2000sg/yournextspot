@@ -286,6 +286,16 @@ private extension XCUIElement {
     func waitForIt(_ t: TimeInterval = 12) { XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came") }
     func waitThenTap(_ t: TimeInterval = 12) {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
+        // While a page is still sliding in, asking whether its button can be tapped fails the test outright.
+        // So wait until it has a place on the screen and has stopped moving.
+        let screen = XCUIApplication().frame
+        var last = CGRect.null
+        for _ in 0..<Int(t * 4) {
+            let f = frame
+            if !f.isEmpty, f == last, screen.contains(CGPoint(x: f.midX, y: f.midY)) { break }
+            last = f
+            usleep(250_000)
+        }
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
         if XCTWaiter().wait(for: [x], timeout: t) != .completed {
             // What was in the way, and whether it was only slow.

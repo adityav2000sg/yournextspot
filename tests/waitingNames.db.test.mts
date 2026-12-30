@@ -374,6 +374,13 @@ test("coming in on a link: the visit's own link works at sign-in, an invite asks
     assert.ok(!fr.friends.some((f: Json) => f.name === "Zoe Lim"));
     assert.equal((await z.call("POST", "/friends/invite", l)).status, "friends");
     assert.deepEqual((await a.call("GET", "/friends")).incoming, []);
+    // Both in the same moment, as the next app sends them: one friendship, nothing left to answer.
+    for (let i = 0; i < 8; i++) {
+      const p = await t.join(`Pat${i} Lee`);
+      await Promise.all([p.call("POST", "/friends/invite", l), p.call("POST", "/me/source", { source: "invite", ref: l.code }, 204)]);
+      assert.equal(await t.prisma.friendship.count({ where: { OR: [{ requesterId: p.id }, { addresseeId: p.id }] } }), 1);
+    }
+    assert.deepEqual((await a.call("GET", "/friends")).incoming, []);
     // Ana was quicker: her yes is enough, and the card later changes nothing.
     const k = await t.join("Kim Ho");
     await k.call("POST", "/me/source", { source: "invite", ref: l.code }, 204);

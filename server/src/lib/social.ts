@@ -48,17 +48,33 @@ export async function befriend(a: string, b: string): Promise<boolean> {
 
 async function joinPair(a: string, b: string): Promise<boolean> {
   const pair = { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] };
-  const updated = await prisma.friendship.updateMany({ where: { ...pair, status: "pending" }, data: { status: "accepted" } });
-  if (updated.count > 0) return true;
-  if (await prisma.friendship.findFirst({ where: { ...pair, status: "accepted" }, select: { id: true } })) return false;
   try {
-    await prisma.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
-    return true;
+    return await oneAtATime(a, b, async (db) => {
+      const accepted = await db.friendship.findFirst({ where: { ...pair, status: "accepted" }, select: { id: true } });
+      const asked = await db.friendship.findFirst({ where: { ...pair, status: "pending" }, select: { id: true } });
+      if (accepted) {
+        // Asked the other way round at the same moment: they're friends, so there's nothing left to answer.
+        if (asked) await db.friendship.deleteMany({ where: { ...pair, status: "pending" } });
+        return false;
+      }
+      if (asked) await db.friendship.update({ where: { id: asked.id }, data: { status: "accepted" } });
+      else await db.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
+      await db.friendship.deleteMany({ where: { ...pair, status: "pending" } });
+      return true;
+    });
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
     await prisma.friendship.updateMany({ where: pair, data: { status: "accepted" } });
     return false;
   }
+}
+
+/** One change at a time between two people (the same lock as lib/follows.ts): a link and a request at once are one friendship. */
+export async function oneAtATime<T>(a: string, b: string, work: (db: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (db) => {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${[a, b].sort().join(":")}, 0))`;
+    return work(db);
+  });
 }
 
 export type FofStatus = "friend" | "requested" | "incoming" | "none";

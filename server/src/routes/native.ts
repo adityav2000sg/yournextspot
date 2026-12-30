@@ -19,7 +19,7 @@ import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRev
 import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
-import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend } from "../lib/social.js";
+import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
 import { markActive } from "../lib/growth.js";
 import { socialCounts } from "./visitsSocial.js";
@@ -1390,7 +1390,13 @@ export async function requestOrAccept(userId: string, other: string): Promise<"f
   const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
   if (mine) return mine.status === "accepted" ? "friends" : "requested";
   try {
-    await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+    // Their link may be making them friends this very moment: then there's nothing to ask.
+    const friends = await oneAtATime(userId, other, async (db) => {
+      if (await db.friendship.findFirst({ where: { requesterId: other, addresseeId: userId, status: "accepted" } })) return true;
+      await db.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+      return false;
+    });
+    if (friends) return "friends";
     void pushFriendEvent(other, userId, "request");
   } catch (e) {
     if (!isDuplicate(e)) throw e;   // a double tap already sent it

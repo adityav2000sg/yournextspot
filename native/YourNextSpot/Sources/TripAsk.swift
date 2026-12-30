@@ -10,6 +10,8 @@ struct TripAsk: Equatable {
     var last: TripDay?
     /// "for 5 days" with no start: kept, so only the start is asked.
     var length: Int?
+    /// "In February", with no day: never a date. It's the month the dates open on, and which trips in the calendar count.
+    var around: TripDay?
     /// "a day later", "two days earlier": days the whole trip moves by. Never a length.
     var shift: Int?
     /// "a day longer", "one more day", "home a day earlier": days added at the end, or taken off it.
@@ -63,8 +65,8 @@ struct TripAsk: Equatable {
 
     private static let months: [String: Int] = {
         var m: [String: Int] = [:]
-        for (i, all) in ["january jan enero ene janeiro styczen stycznia", "february feb febrero fevereiro fev luty lutego", "march mar marzo marco marzec marca", "april apr abril abr kwiecien kwietnia", "may mayo maio maj maja", "june jun junio junho czerwiec czerwca",
-                         "july jul julio julho lipiec lipca", "august aug agosto ago sierpien sierpnia", "september sep sept septiembre setembro set wrzesien wrzesnia", "october oct octubre outubro out pazdziernik pazdziernika", "november nov noviembre novembro listopad listopada", "december dec diciembre dic dezembro dez grudzien grudnia"].enumerated() {
+        for (i, all) in ["january jan enero ene janeiro styczen stycznia styczniu", "february feb febrero fevereiro fev luty lutego lutym", "march mar marzo marco marzec marca marcu", "april apr abril abr kwiecien kwietnia kwietniu", "may mayo maio maj maja maju", "june jun junio junho czerwiec czerwca czerwcu",
+                         "july jul julio julho lipiec lipca lipcu", "august aug agosto ago sierpien sierpnia sierpniu", "september sep sept septiembre setembro set wrzesien wrzesnia wrzesniu", "october oct octubre outubro out pazdziernik pazdziernika pazdzierniku", "november nov noviembre novembro listopad listopada listopadzie", "december dec diciembre dic dezembro dez grudzien grudnia grudniu"].enumerated() {
             for w in all.split(separator: " ") { m[String(w)] = i + 1 }
         }
         return m
@@ -117,6 +119,20 @@ struct TripAsk: Equatable {
         return spent
     }
 
+    private static let lengths: Set = ["day", "days", "dia", "dias", "dni", "dzien", "night", "nights", "noche", "noches", "noite", "noites", "noc", "noce", "nocy", "week", "weeks", "semana", "semanas", "tydzien", "tygodnie", "tygodni"]
+    /// "May", "mar" and "Marco" are words and names too: those need an "in" before them. "February" doesn't, only not "with April".
+    private static func bare(_ x: String, after prev: String) -> Bool {
+        let into: Set = ["in", "during", "this", "next", "early", "mid", "middle", "late", "end", "beginning", "start", "around", "until", "to", "for", "en", "durante", "este", "proximo", "principios", "mediados", "finales", "fines", "para", "em", "neste", "inicio", "meados", "final", "fim", "w", "we", "na", "poczatek", "poczatku", "polowie", "koniec", "koncu"]
+        return into.contains(prev) || (x.count > 3 && !["marco", "marca", "mayo", "julio"].contains(x) && !["with", "con", "com", "z", "and", "y", "e", "i"].contains(prev))
+    }
+    /// The month itself, or what's left of it: "late March" opens on the 21st. One that has gone by is next year's.
+    private static func month(_ m: Int, _ year: Int?, _ w: [String], _ i: Int, _ today: TripDay) -> TripDay {
+        let near = Set(w[max(0, i - 3)..<i])
+        let d = !near.isDisjoint(with: ["late", "end", "finales", "fines", "final", "fim", "koniec", "koncu"]) ? 21 : !near.isDisjoint(with: ["mid", "middle", "mediados", "meados", "polowie"]) ? 11 : 1
+        let on = TripDay(year ?? (m < today.m ? today.y + 1 : today.y), m, d)
+        return on > today ? on : today.adding(1)
+    }
+
     private static func dates(_ text: String, _ today: TripDay, _ a: inout TripAsk) {
         let t = " " + TripCities.fold(text) + " "
         let w = t.split(separator: " ").map(String.init)
@@ -151,8 +167,10 @@ struct TripAsk: Equatable {
                 if num(prev) != nil, Int(prev.prefix(1)) != nil {
                     for k in found.indices where found[k].m == nil { found[k].m = m }
                     if let y = year { for k in found.indices { found[k].y = y } }
-                } else if let d = num(next), Int(next.prefix(1)) != nil, d <= 31 {
+                } else if let d = num(next), Int(next.prefix(1)) != nil, d <= 31, i + 2 >= w.count || !lengths.contains(w[i + 2]) {
                     found.append((d, m, year))
+                } else if a.around == nil, bare(x, after: prev), i > 0 || !next.isEmpty {
+                    a.around = month(m, year, w, i, today)
                 }
             } else if Int(x.prefix(1)) != nil, let d = num(x), (1...31).contains(d), i + 1 >= w.count || !["day", "days", "dias", "dia", "dni", "night", "nights", "noches", "noites", "nocy", "noce", "week", "weeks", "semanas", "tygodnie", "people", "of"].contains(w[i + 1]) || (w[i + 1] == "of") {
                 // The number already taken as "Jan 3".
@@ -184,6 +202,8 @@ struct TripAsk: Equatable {
                 a.first = today.adding(ahead == 0 ? 7 : ahead)
             }
         }
+        if a.around == nil, has("next month", "proximo mes", "mes que viene", "mes que entra", "mes que vem", "mes seguinte", "przyszlym miesiacu", "przyszly miesiac", "nastepnym miesiacu") { a.around = today.m == 12 ? TripDay(today.y + 1, 1, 1) : TripDay(today.y, today.m + 1, 1) }
+        if a.first != nil { a.around = nil }
         if let f = a.first, a.last == nil, let n = a.length { a.last = f.adding(n - 1) }
     }
 }

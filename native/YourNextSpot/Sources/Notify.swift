@@ -343,14 +343,15 @@ enum FriendWatch {
         }
         guard Notify.mayPost(.friends) else { return }
         // A friend's visit is said by the server, a little after they log it, when it can reach this phone.
-        if let v = Push.live ? nil : store.friendVisits.first(where: { !s.feed.contains($0.id) && $0.sealed != true && hitList.contains($0.place.id) }) {
+        let visits = Push.live ? [] : store.friendVisits
+        if let v = visits.first(where: { !s.feed.contains($0.id) && $0.sealed != true && hitList.contains($0.place.id) }) {
             c.say(Say.friendWent(first(v.friend.name), to: v.place.name, yesterday: Calendar.current.isDateInYesterday(v.visitDate), verdict: v.rating.word,
                                  note: Said.note(v)))
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
         } else if let m = social.bothWant.first(where: { !s.matches.contains($0.id) }) {
             c.say(Say.bothWant(m.friends.first?.first, m.place.name, kind: Said.kind(m.place.experience), area: m.place.area))
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(m.place.place))?.base64EncodedString() ?? ""]
-        } else if let v = Push.live ? nil : store.friendVisits.first(where: { v in
+        } else if let v = visits.first(where: { v in
             !s.feed.contains(v.id) && v.sealed != true && v.rating.rawValue >= Rating.goBack.rawValue && store.visits(at: v.place).isEmpty
                 && Social.home(store).map { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < 50_000 } ?? true
         }) {

@@ -262,3 +262,10 @@ each("somebody you only follow can be muted, a stranger can't", async ({ join })
   assert.equal((await b.see(a)).muted, true);
   assert.equal((await b.call("GET", "/feed?following=1")).items.length, 0);
 });
+
+each("a new follower in Activity says whether you follow them back", async ({ join }) => {
+  const a = await join("Ann", "public"), b = await join("Ben", "public");
+  await b.follow(a);
+  const news = (await a.call("GET", "/activity?follows=1")).items.find((i: Json) => i.kind === "followed");
+  assert.deepEqual(news.relation, { youFollow: "none", followsYou: "following", friends: false });
+});

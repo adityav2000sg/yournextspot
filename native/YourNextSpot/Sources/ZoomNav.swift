@@ -54,10 +54,13 @@ struct BarStays: UIViewControllerRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.put() }
         }
         private func put() {
-            guard let nav = navigationController, nav.isNavigationBarHidden, nav.transitionCoordinator == nil else { return }
+            // It says it's showing, but it's clear and the page has moved up under the clock.
+            guard let nav = navigationController, nav.isNavigationBarHidden || nav.navigationBar.alpha < 1, nav.transitionCoordinator == nil else { return }
             var page: UIViewController = self
             while let p = page.parent, p !== nav { page = p }
             guard nav.topViewController === page else { return }
+            // Already "shown", so showing it does nothing: off and on again.
+            if !nav.isNavigationBarHidden { nav.setNavigationBarHidden(true, animated: false) }
             nav.setNavigationBarHidden(false, animated: false)
         }
     }

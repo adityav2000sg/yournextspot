@@ -64602,35 +64602,6 @@
         }
       }
     },
-    "Scoville on your card": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville en tu tarjeta"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville no seu cartão"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville no teu cartão"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville na twojej karcie"
-          }
-        }
-      }
-    },
     "Screenshot Been or Want to try as you scroll. Scores and order come too.": {
       "extractionState": "manual",
       "localizations": {

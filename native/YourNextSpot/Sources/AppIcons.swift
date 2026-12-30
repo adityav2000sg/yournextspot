@@ -91,7 +91,7 @@ private struct IconLook: View {
         .background(Theme.ground)
         .presentationDetents([.medium, .large])
         .fullScreenCover(isPresented: $offering, onDismiss: { if bought { dismiss() } }) {
-            ChiliProView(onBought: { bought = true; onBought() })
+            ChiliProView(onBought: { bought = true; onBought() }, from: .settings)
         }
     }
 }

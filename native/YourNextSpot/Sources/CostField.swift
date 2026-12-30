@@ -79,10 +79,13 @@ struct CostField: View {
     /// The spot's country, so the currency starts right.
     let country: String
     var tint: Color = Theme.primary
+    /// Told which currency it's in, also before there's an amount.
+    var onCurrency: (String) -> Void = { _ in }
     @State private var code = ""
     @State private var amount = ""
     @State private var choosing = false
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var composed: String {
         guard let v = Double(amount), v > 0 else { return "" }
@@ -90,11 +93,13 @@ struct CostField: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        // In the largest text the amount gets a line of its own: beside the currency it read "100.…".
+        let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        line {
             Button { choosing = true } label: {
                 HStack(spacing: 4) {
                     Text(Currency.symbol(code)).scaledFont(17, .semibold, cap: 1.35)
-                    Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
+                    Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7).lineLimit(1)
                     Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
                 .foregroundStyle(Ember.ink)
@@ -123,6 +128,7 @@ struct CostField: View {
         .onChange(of: code) { _, c in
             amount = Self.clean(amount, decimals: Currency.digits(code: c))   // yen has no cents
             push()
+            onCurrency(Currency.symbol(c))
         }
         // Something else filled it in (a receipt): show that.
         .onChange(of: text) { _, new in if new != composed { load() } }

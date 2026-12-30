@@ -28,11 +28,14 @@ enum Attribution {
         // The custom scheme puts the kind in the host; a web link puts it first in the path.
         let kind = custom ? url.host() : parts.first
         let ref = (custom ? parts.first : parts.dropFirst().first)?.removingPercentEncoding
+        // …/@name/city, a guide by its owner's name: sent as the guide's token once it's known.
+        if !custom, parts.count == 2, parts[0].hasPrefix("@") { return ("guide", String((parts[0] + "/" + parts[1]).prefix(120))) }
         let source: String
         switch kind {
         case "invite", "u": source = "invite"
         case "o", "outing": source = "guest"
         case "l", "list": source = "list"
+        case "g", "guide": source = "guide"
         case "best", "city": source = "city"
         case "h", "hottakes": source = "hottakes"
         case "loved", "spots", "venue": source = "venue"
@@ -49,7 +52,13 @@ enum Attribution {
         let saved = UserDefaults.standard.stringArray(forKey: firstKey)
         struct Body: Encodable { let source: String; let ref: String? }
         let source = saved?.first ?? "appstore"
-        let ref = saved.flatMap { $0.count > 1 && !$0[1].isEmpty ? $0[1] : nil }
+        var ref = saved.flatMap { $0.count > 1 && !$0[1].isEmpty ? $0[1] : nil }
+        if source == "guide", let name = ref, name.hasPrefix("@") {
+            struct Guide: Decodable { let token: String? }
+            do { let g: Guide = try await API.call("GET", "/guides/open/\(name)"); ref = g.token }
+            catch APIError.server(let m) where m != APIError.busy { ref = nil }   // not shared any more
+            catch { return }                                                     // offline: the next launch tries again
+        }
         guard let status = try? await API.send("POST", "/me/source", body: Body(source: source, ref: ref)) else { return }
         // Taken, ignored, or refused for good: either way it's done. Busy: the next launch tries again.
         if status < 500, status != 429 { UserDefaults.standard.set(true, forKey: sentKey(userID)) }

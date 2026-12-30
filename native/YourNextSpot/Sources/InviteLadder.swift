@@ -171,6 +171,9 @@ struct InviteLadderCard: View {
                 .padding(.top, 4)
                 .accessibilityElement(children: .combine)
             }
+            #if !APPCLIP
+            FriendsOfferRow()
+            #endif
             LadderRows(count: n, coloursGot: InviteReward.unlocked, tryColours: { trying = InviteReward.tryOn(store) })
                 .padding(.top, 8)
             // With no friends yet, the invite is already the button at the top of the page.
@@ -186,6 +189,9 @@ struct InviteLadderCard: View {
         .onChange(of: n, initial: true) { _, _ in InviteReward.note() }
         // Again when your friends change: someone new may have just come through your link.
         .task(id: store.friends.count) { if let p = await InvitedPeople.load() { invited = p } }
+        #if !APPCLIP
+        .task { await FriendsOffer.shared.load() }
+        #endif
         .fullScreenCover(item: $trying) { ShareComposer(content: $0, paint: .ember) }
     }
 }

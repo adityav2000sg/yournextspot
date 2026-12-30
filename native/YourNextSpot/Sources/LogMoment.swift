@@ -8,6 +8,8 @@ import PhotosUI
 struct MomentView: View {
     let visit: Visit
     var result: LogResult
+    /// Photos still on their way in from the library when it was logged.
+    var coming = 0
     var onDone: () -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var coverPrefs = CoverPrefs.shared
@@ -42,7 +44,8 @@ struct MomentView: View {
     private var artHeight: CGFloat {
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
         let spare = (room - head - note - tail - 40).rounded(.down)   // 40: 8 over the words, 16 over the card, 8 each side of the picture
-        return spare >= artBase ? min(340, spare) : spare >= artBase * 0.78 ? spare : artBase
+        // A short phone gives up more: the ask for alerts takes a row there (NudgeAsk).
+        return spare >= artBase ? min(340, spare) : spare >= artBase * (UIScreen.main.bounds.height < 700 ? 0.65 : 0.78) ? spare : artBase
     }
 
     private enum Stage: Int, Comparable {
@@ -52,9 +55,14 @@ struct MomentView: View {
 
     private var place: Place { visit.place }
     private var low: Bool { VibeWords.low(visit.rating) }
+    /// The visit's photos, any added from here, and those that came in after it was logged.
+    private var files: [String] {
+        let known = visit.photoFiles + added
+        return known + (store.visits.first { $0.id == visit.id }?.photoFiles ?? []).filter { !known.contains($0) }
+    }
     private var shown: Visit {
         var v = visit
-        v.photoFiles += added
+        v.photoFiles = files
         if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
         return v
     }
@@ -95,11 +103,16 @@ struct MomentView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded(.down) } action: { _, h in room = h }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
+        // Off the very top, so what scrolls stops below the clock instead of running through it.
+        .padding(.top, 1)   // design-ok: only to end the scroll view below the clock
         .safeAreaInset(edge: .bottom) { buttons }
         .foregroundStyle(Ember.paper)
         .background { light }
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
+        // Undo waits while this is up. The share page covers it without closing it.
+        .onAppear { store.holdUndo() }
+        .onDisappear { if !sharing { store.releaseUndo() } }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         // Whoever shows this screen does it from outside a NavigationStack: iOS refreshes what's in there as the picker opens.
         .sheet(isPresented: $picking) { OnePhoto { picked in
@@ -219,8 +232,9 @@ struct MomentView: View {
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
         if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(c))) }
         // The headline has already said who, when it could name them all.
-        if !visit.with.isEmpty, !(news.kind == .night && visit.with.count <= 2) {
-            out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(visit.with))))
+        let came = store.companyNames(visit)
+        if !came.isEmpty, !(news.kind == .night && came.count <= 2) {
+            out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(came))))
         }
         if !visit.vibes.isEmpty { out.append(.init(id: "was", label: String(localized: "It was"), kind: .value(visit.vibes.map { loc($0) }.joined(separator: ", ")))) }
         let known: Set<String> = ["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"]
@@ -248,6 +262,8 @@ struct MomentView: View {
         case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
         case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
         case .covers: covers.padding(.vertical, 12)
+        case .photo where coming > 0:
+            pair(e.label) { ProgressView().accessibilityLabel("Loading") }
         case .photo:
             Button { picking = true } label: {
                 pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
@@ -278,7 +294,9 @@ struct MomentView: View {
 
     private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
     /// The name at 30 over a photo, 56 on its own. A step up in a taller picture, where it fits.
-    private var ownStep: SpotHero.Steps { artHeight > artBase + 40 ? .init(photo: .large, plain: .poster) : .init(photo: .title, plain: .hero) }
+    private var ownStep: SpotHero.Steps {
+        artHeight > artBase + 40 ? .init(photo: .large, plain: .poster) : .init(photo: .title, plain: artHeight < artBase * 0.78 ? .title : .hero)
+    }
 
     /// Several photos: tap the one that leads.
     private var covers: some View {
@@ -286,7 +304,6 @@ struct MomentView: View {
             Text("Pick the cover").font(.system(.body)).foregroundStyle(Ember.ink2)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    let files = visit.photoFiles + added
                     ForEach(Array(files.enumerated()), id: \.element) { i, f in
                         let on = f == (cover ?? files[0])
                         Button { withAnimation(Weight.fade) { cover = f }; store.setCover(f, of: visit.id) } label: {
@@ -402,13 +419,20 @@ struct MomentView: View {
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
                 NudgeAsk()
-                Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
-                Button(action: onDone) {
-                    Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
+                // Side by side on a short phone, which leaves the card a whole button's height.
+                let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
+                let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
+                pair {
+                    Button { sharing = true } label: { mainLabel(low ? String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
+                    Button(action: onDone) {
+                        Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
                 }
-                .buttonStyle(.pressable)
             }
         }
+        // Its own height always: at the largest text the pill was squashed to fit.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, UIScreen.main.bounds.height < 700 ? 12 : 4)
         .readableColumn()
         .background {
@@ -443,7 +467,7 @@ struct MomentView: View {
             newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: place.experience,
             rankPos: s?.pos, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
             here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
-            moment: visit.moment, with: visit.with, vibes: visit.vibes))
+            moment: visit.moment, with: store.companyNames(visit), vibes: visit.vibes))
     }
 
     /// The line under the headline. A visit only you can see isn't told to tell everyone.

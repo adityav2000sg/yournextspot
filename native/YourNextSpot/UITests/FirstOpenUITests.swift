@@ -19,6 +19,9 @@ final class FirstOpenUITests: XCTestCase {
         app.launchArguments = ["-freshStart"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
     }
 
+    /// What a test buys goes with it, or the next one opens with Pro.
+    override func tearDown() { store?.clearTransactions() }
+
     /// Three places, a verdict each, the card, Later: Home answers the first tap on a pin, a tab and Log it, and no system
     /// question is in the way.
     func testHomeAnswersEveryTapAfterSetup() {
@@ -64,6 +67,12 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertNotEqual(app.buttons.count, shown, "The menu didn't open: \(more.frame)")
     }
 
+    /// Spots on Home's map: a pin each, and the ones a small map draws as one count because they'd overlap ("2 spots here").
+    private func onTheMap() -> Int {
+        let crowds = app.buttons.matching(identifier: "crowd").allElementsBoundByIndex
+        return app.buttons.matching(identifier: "pin").count + crowds.reduce(0) { $0 + (Int($1.label.prefix { $0.isNumber }) ?? 0) }
+    }
+
     private func homeAnswers() {
 
         let log = app.buttons["Log it"]
@@ -73,8 +82,8 @@ final class FirstOpenUITests: XCTestCase {
 
         let pins = app.buttons.matching(identifier: "pin")
         XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 10), "No pins on Home's map")
-        XCTAssertEqual(pins.count, 3, "All three spots should be on the map")
-        for i in 0..<3 { XCTAssertTrue(pins.element(boundBy: i).isHittable, "\(pins.element(boundBy: i).label) can't be tapped") }
+        XCTAssertEqual(onTheMap(), 3, "All three spots should be on the map")
+        for i in 0..<pins.count { XCTAssertTrue(pins.element(boundBy: i).isHittable, "\(pins.element(boundBy: i).label) can't be tapped") }
 
         // A pin opens that spot, not a map of the city.
         let name = pins.element(boundBy: 0).label.components(separatedBy: ", ")[0]
@@ -154,7 +163,7 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Home never came")
         XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "The offer came back")
         XCTAssertTrue(app.buttons.matching(identifier: "pin").firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons.matching(identifier: "pin").count, 3)
+        XCTAssertEqual(onTheMap(), 3)
         // Finished: the next open is Home, not setup.
         XCUIDevice.shared.press(.home)
         sleep(2)
@@ -229,8 +238,10 @@ final class FirstOpenUITests: XCTestCase {
         app.launch()
         finishSetup(["% Arabica"], offered: false)
         app.buttons["Try a week free"].waitThenTap()
-        XCTAssertTrue(app.staticTexts["You're Pro."].waitForExistence(timeout: 20))
-        look("bought after setup")
+        XCTAssertTrue(app.buttons["goingPro.go"].waitForExistence(timeout: 40), "Bought, and nothing happened")
+        look("bought after setup"); sleep(1)
+        app.buttons["goingPro.go"].tap()
+        XCTAssertTrue(app.staticTexts["Make it yours."].waitForExistence(timeout: 10))
         app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10))
     }

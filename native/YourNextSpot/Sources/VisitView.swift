@@ -137,7 +137,10 @@ struct MediaViewer: View {
             TabView(selection: $page) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                     Group {
-                        if item.kind == .video { VideoPage(item: item, active: page == i) }
+                        // Below Close and the count: a player's own buttons sit in its top corners, right where those are.
+                        if item.kind == .video {
+                            VideoPage(item: item, active: page == i).padding(.top, 60) // design-ok: the 44 button above it, with 8 on each side
+                        }
                         else { ZoomablePhoto(item: item, zoomed: $zoomed, onPull: { drop = $0 }, onDismiss: close) }
                     }
                     .tag(i)
@@ -270,20 +273,34 @@ private struct ZoomingImage: UIViewRepresentable {
     }
 }
 
-/// One full-screen video: plays when you land on it, pauses when you swipe away.
+/// One full-screen video: plays when you land on it, pauses when you swipe away. Until it moves you see its first
+/// frame: a player on its own is plain black for as long as the video takes to start.
 private struct VideoPage: View {
     let item: MediaItem
     let active: Bool
     @State private var player: AVPlayer?
+    @State private var moving = false
 
     var body: some View {
-        Group {
+        ZStack {
             if let player { VideoPlayer(player: player) }
-            else { ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if !moving {
+                ZStack {
+                    Color.black
+                    MediaPicture(item: item, fill: false)
+                    ProgressView().tint(.white).padding(16).background(.black.opacity(0.4), in: Circle())
+                }
+                .allowsHitTesting(false)
+            }
         }
         .task(id: item.id) {
             if player == nil, let url = item.url { player = AVPlayer(playerItem: AVPlayerItem(asset: MediaFetch.asset(url))) }
             if active { player?.play() }
+            // It can't be played (no signal, say): the player shows that itself.
+            while let p = player, !moving, !Task.isCancelled {
+                if p.currentTime().seconds > 0.05 || p.currentItem?.status == .failed { moving = true; return }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
         .onChange(of: active) { _, on in if on { player?.play() } else { player?.pause() } }
         .onDisappear { player?.pause() }
@@ -298,6 +315,7 @@ struct VisitDetailView: View {
     var onEdit: () -> Void
     var onShare: () -> Void
     var onDelete: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var opening: Int?
     @State private var deleting = false
@@ -360,7 +378,7 @@ struct VisitDetailView: View {
             .readableColumn()
         }
         .ignoresSafeArea(edges: .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 260 : 420) - 80 } action: { _, s in
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? heroHeight - 40 : 420) - 80 } action: { _, s in
             withAnimation(Weight.fade) { scrolled = s }
         }
         .solidTopEdge()
@@ -370,7 +388,10 @@ struct VisitDetailView: View {
             HStack {
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40, overImagery: !scrolled) { dismiss() }
                 Spacer()
-                Button { onEdit() } label: { Label("Edit", systemImage: "pencil") }
+                Button { onEdit() } label: {
+                    // In the largest text the name between the buttons needs the room the word takes.
+                    if scrolled, typeSize.isAccessibilitySize { Image(systemName: "pencil").accessibilityLabel("Edit") } else { Label("Edit", systemImage: "pencil") }
+                }
                     .buttonStyle(GlassButtonStyle(height: 40, wide: false, dark: false))
                     .accessibilityHint("Change this visit")
             }
@@ -399,10 +420,13 @@ struct VisitDetailView: View {
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }
 
+    /// Room for the name and the line under it at the largest text, clear of the buttons.
+    private var heroHeight: CGFloat { typeSize.isAccessibilitySize ? 460 : 300 }
+
     @ViewBuilder private var top: some View {
         if media.isEmpty {
-            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: 48)
-                .frame(height: 300).frame(maxWidth: .infinity).clipped()
+            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 80 : 48)
+                .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
         } else {
             MediaCarousel(items: media, height: 420) { opening = $0 }
         }
@@ -415,17 +439,13 @@ struct VisitDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(visit.place.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    RatingMark(rating: visit.rating, size: 18)
-                    Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .quiet(Capsule())
-                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            // Side by side when both fit, else the day goes underneath: squeezed, the verdict broke in the middle of a word.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { verdict; day }
+                VStack(alignment: .leading, spacing: 8) { verdict; day }
             }
             if let o = outing, let e = o.edited, e.by.id != Session.shared.user?.id {
-                let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
+                let who = FirstName.of(e.by.name)
                 Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
                     .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
@@ -434,6 +454,19 @@ struct VisitDetailView: View {
                     .accessibilityLabel("Only you can see this visit")
             }
         }
+    }
+
+    private var verdict: some View {
+        HStack(spacing: 8) {
+            RatingMark(rating: visit.rating, size: 18)
+            Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .quiet(Capsule())
+    }
+
+    private var day: some View {
+        Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
     }
 
     /// What it was and how it felt, in one run of chips.

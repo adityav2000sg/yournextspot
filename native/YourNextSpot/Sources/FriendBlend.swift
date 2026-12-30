@@ -91,8 +91,8 @@ enum Together {
 // MARK: - Picking friends: a face with a ring and a tick when chosen (Recommend and crews)
 
 extension View {
-    /// A face you can pick: full colour once it's in, faded until then, so nobody looks picked who isn't.
-    func pickedFace(_ on: Bool) -> some View { opacity(on ? 1 : 0.45).saturation(on ? 1 : 0.6) }
+    /// A face you can pick: full colour with a ring and a tick once it's in, a little quieter until then. The letter stays readable.
+    func pickedFace(_ on: Bool) -> some View { opacity(on ? 1 : 0.75).saturation(on ? 1 : 0.8) }
 }
 
 struct FriendPickFace: View {
@@ -113,7 +113,7 @@ struct FriendPickFace: View {
                             .opacity(on ? 1 : 0)
                     }
                     .padding(4)
-                Text(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)
+                Text(FirstName.of(friend.name))
                     .font(.system(.footnote, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Ember.ink : Ember.ink2)
                     .lineLimit(1)

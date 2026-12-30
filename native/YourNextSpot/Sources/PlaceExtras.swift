@@ -459,12 +459,17 @@ final class PlaceImages {
         return img
     }
     /// Your photo of it changed or went: every cut made from the old one goes too.
-    private func forget(_ p: Place) {
-        for k in UserDefaults.standard.stringArray(forKey: "img5-cuts-" + p.id) ?? [] {
+    private func forget(_ p: Place) { forget(p.id) }
+    /// Signing out: pictures made from your own photos don't stay behind for whoever signs in next.
+    func forgetOwn() {
+        for k in UserDefaults.standard.dictionaryRepresentation().keys where k.hasPrefix("img-own-") { forget(String(k.dropFirst("img-own-".count))) }
+    }
+    private func forget(_ id: String) {
+        for k in UserDefaults.standard.stringArray(forKey: "img5-cuts-" + id) ?? [] {
             memory.removeObject(forKey: k as NSString)
             try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent(k + ".jpg"))
         }
-        for k in ["img5-cuts-", "img5-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + p.id) }
+        for k in ["img5-cuts-", "img5-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + id) }
         // The photo we found before yours, if we ever did, is still good: `source` reads it from the phone.
     }
 

@@ -3,6 +3,7 @@ import PassKit
 
 // MARK: - The Chili card in Apple Wallet
 // The same card as in the app (MetalCard): the C in your type's light, your spots, your type, your name.
+// Shown here as Wallet has it: the light card, also with Pro, whose solid one lives in the app.
 // The server signs it (/me/pass). It shows up here only once the server has its Wallet certificate.
 
 @MainActor
@@ -129,7 +130,7 @@ struct WalletCardSection: View {
                 Section {
                     VStack(spacing: 14) {
                         if let a = types.current {
-                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount).frame(maxWidth: 260).frame(maxWidth: .infinity)
+                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount, solid: false).frame(maxWidth: 260).frame(maxWidth: .infinity)
                         }
                         if added || card.inWallet {
                             Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.headline).foregroundStyle(Theme.ink)
@@ -180,7 +181,7 @@ struct WalletPromo: View {
                         .accessibilityLabel("Close")
                     }
                     if let a = types.current {
-                        MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount).frame(maxWidth: 260).frame(maxWidth: .infinity)
+                        MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount, solid: false).frame(maxWidth: 260).frame(maxWidth: .infinity)
                     }
                 }
                 if added || card.inWallet {

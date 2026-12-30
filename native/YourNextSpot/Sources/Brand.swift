@@ -124,6 +124,7 @@ struct RatingSlider: View {
     @State private var drag: CGFloat? = nil
     @State private var pulse = 0
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static func thump(_ r: Rating) -> SensoryFeedback? {
         if r == .obsessed { return .impact(weight: .heavy, intensity: 1) }
@@ -155,7 +156,7 @@ struct RatingSlider: View {
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
             .sensoryFeedback(trigger: rating) { _, r in r.flatMap(Self.thump) }
         }
-        .frame(height: 250)
+        .frame(height: typeSize.isAccessibilitySize ? 400 : 250)
         // VoiceOver can't drag the card: it's one adjustable control instead (swipe up or down for the next verdict).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Verdict")
@@ -318,4 +319,14 @@ struct ChiliWarmth: View {
             .animation(.spring(duration: 0.3), value: rating)
             .accessibilityHidden(true)
     }
+}
+
+extension View {
+    /// A verdict's mark beside words that can wrap: it stays with the first line instead of floating between two.
+    func onFirstLine() -> some View { modifier(FirstLineMark()) }
+}
+private struct FirstLineMark: ViewModifier {
+    // Grows with the words beside it, so with the app's limit on text size too, not only the phone's setting.
+    @ScaledMetric(relativeTo: .footnote) private var half: CGFloat = 4.5
+    func body(content: Content) -> some View { content.alignmentGuide(.firstTextBaseline) { [half] in $0[VerticalAlignment.center] + half } }
 }

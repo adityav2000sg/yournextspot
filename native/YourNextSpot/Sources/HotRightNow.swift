@@ -23,6 +23,9 @@ final class HotRightNow: ObservableObject {
     private var loadedAt: [String: Date] = [:]
     private var loading: Set<String> = []
 
+    /// Sign-out: these rows name your friends.
+    func reset() { byCity = [:]; loadedAt = [:] }
+
     func spots(in city: City) -> [Spot] { byCity[city.id] ?? [] }
 
     /// Quiet on purpose: an error, a 404 (not live yet) or nothing hot leaves the section hidden.
@@ -34,8 +37,8 @@ final class HotRightNow: ObservableObject {
         loading.insert(city.id)
         defer { loading.remove(city.id) }
         struct R: Decodable { let places: Lossy<Spot> }
-        let q = ["city": city.name, "lat": "\(city.lat)", "lng": "\(city.lng)"]
-        if let r: R = try? await API.call("GET", "/hot", query: q) {
+        let q = ["city": city.name, "lat": "\(city.lat)", "lng": "\(city.lng)"], who = Store.shared.owner
+        if let r: R = try? await API.call("GET", "/hot", query: q), Store.shared.owner == who {
             byCity[city.id] = r.places.items.filter { $0.count > 0 }
             loadedAt[city.id] = .now
         }
@@ -75,7 +78,7 @@ struct HotRightNowShelf: View {
 
     private func line(_ s: HotRightNow.Spot) -> String {
         let who = String(localized: "\(s.count) people logged it")
-        let f = (s.friends ?? []).map { $0.split(separator: " ").first.map(String.init) ?? $0 }
+        let f = (s.friends ?? []).map { FirstName.of($0) }
         guard !f.isEmpty else { return who }
         let names = f.count == 1 ? f[0] : f.count == 2 ? String(localized: "\(f[0]) and \(f[1])") : String(localized: "\(f[0]), \(f[1]) and \(f.count - 2) more")
         return String(localized: "\(who), \(names) went")

@@ -132,7 +132,7 @@ struct YearHabitsView: View {
         .task { await fx.load() }
         .sensoryFeedback(.selection, trigger: month)
         .sensoryFeedback(.selection, trigger: year)
-        .fullScreenCover(isPresented: $offering) { ChiliProView() }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true) }
     }
 
     /// Every year with something in it. One year needs no choosing.

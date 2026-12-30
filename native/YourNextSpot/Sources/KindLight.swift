@@ -160,7 +160,8 @@ struct KindLightArt: View {
             } else {
                 let width = g.size.width - side * 2
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
-                let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small ? 48 : 0
+                let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small
+                    ? (type.isAccessibilitySize ? max(48, min(160, g.size.height * 0.3)) : 48) : 0   // the line wraps in the largest text
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
                 let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || photo != nil ? .large : .poster)
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)

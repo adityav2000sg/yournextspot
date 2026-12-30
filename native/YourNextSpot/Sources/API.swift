@@ -54,8 +54,11 @@ final class Connectivity: ObservableObject {
         monitor.pathUpdateHandler = { path in
             Task { @MainActor in
                 let was = Connectivity.shared.online
-                Connectivity.shared.online = path.status == .satisfied
-                if !was && path.status == .satisfied { await SignOutQueue.flush(); await Store.shared.flush() }
+                Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
+                if !was && path.status == .satisfied {
+                    await SignOutQueue.flush(); await Store.shared.flush()
+                    await Session.shared.refreshIfHalf()
+                }
             }
         }
         monitor.start(queue: DispatchQueue(label: "connectivity"))
@@ -80,7 +83,8 @@ enum APIError: LocalizedError {
         switch self {
         case .offline: String(localized: "You're offline. We'll sync when you're back.")
         case .unauthorized: String(localized: "You've been signed out. Sign in again to keep syncing.")
-        case .server(let m): m
+        // The server writes its refusals in English: here in the phone's language, for the ones we have.
+        case .server(let m): loc(m)
         case .decoding: String(localized: "Something went wrong on our side. Try again in a moment.")
         }
     }
@@ -123,6 +127,9 @@ struct API {
         return (status, data)
     }
 
+    /// The language Chili is showing, which isn't always the phone's: the server writes vote lines in it.
+    private static let language = Bundle.main.preferredLocalizations.first ?? "en"
+
     /// The request, sent. Anything that isn't our server answering counts as offline: no connection, a timeout,
     /// a failed secure connection, or a hotel or airport wifi sign-in page that grabbed the request. So nothing
     /// that page says is ever taken as the server saving a change.
@@ -132,6 +139,7 @@ struct API {
         var req = URLRequest(url: comps.url!, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(language, forHTTPHeaderField: "Accept-Language")
         let sent = token
         if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {
@@ -232,6 +240,10 @@ struct MeUser: Codable, Equatable {
     var ai: Bool?
     /// Set by the server when versions older than this must update to keep working.
     var minVersion: String?
+    /// The Pro card on Home: off, or in other words. nil: on, in its own.
+    var proBanner: ProBannerSetting?
+    /// The country their free trip went to. nil: not made yet, or an older server.
+    var tripCountry: String?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
     /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.
@@ -245,6 +257,10 @@ struct MeUser: Codable, Equatable {
     var founder: Bool?
     /// Set for the people with First Edition, else nil. It has no number and no limit.
     var edition: String?
+    /// First Edition and the free Pro with it are still to be opened (GoingPro.swift): once per person, on any phone.
+    var gift: Bool?
+    /// How often Chili may bring up Pro when it opens: 1 every time, 5 every fifth, 0 never. nil: every time.
+    var proAskEvery: Int?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// How many times a friend has loved a spot they first saw on yours.
@@ -300,9 +316,18 @@ final class Session: NSObject, ObservableObject {
         // What you said in onboarding goes up now; otherwise your account's copy comes down.
         Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
+        // A sign-in's answer leaves out who joined through you (your perks), so the whole profile is asked for too.
+        Task { await refresh() }
     }
 
-    func save(_ u: MeUser?) {
+    func save(_ new: MeUser?) {
+        var u = new
+        // Only GET /me counts these. The answer to a changed setting leaves them out: the ones we have stay.
+        if let was = user, was.id == u?.id {
+            if u?.invitedCount == nil { u?.invitedCount = was.invitedCount }
+            if u?.ledCount == nil { u?.ledCount = was.ledCount }
+            if u?.signIns == nil { u?.signIns = was.signIns }
+        }
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
         if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
@@ -316,7 +341,14 @@ final class Session: NSObject, ObservableObject {
         }
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)
+        #if !APPCLIP
+        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id) }
+        #endif
+        if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }
+
+    /// Signed in, and the connection went before the whole profile came (your perks are in it): asked for again.
+    func refreshIfHalf() async { if let user, user.invitedCount == nil { await refresh() } }
 
     func refresh() async {
         guard API.token != nil else { return }
@@ -506,7 +538,10 @@ final class Session: NSObject, ObservableObject {
     func deleteAccount() async -> Bool {
         do {
             let _: API.Empty = try await API.call("DELETE", "/me")
-            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id) }
+            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id); Parked.discard(id) }
+            #if !APPCLIP
+            if let id = user?.id ?? Store.shared.owner { BuiltTrips.discard(id); Kept.forget(id) }
+            #endif
             Photos.deleteAll()
             Videos.deleteAll()
             PhotoSync.shared.reset()
@@ -551,6 +586,48 @@ enum SignOutQueue {
     }
 }
 
+/// What only this phone knows about someone who signs out: their old city plans, what they chose for a guide, their taste
+/// and every "Not for me". Put aside by account, so signing in again finds it. (Spots, lists and trips have their own.)
+@MainActor
+enum Parked {
+    private static func url(_ file: URL, _ id: String) -> URL {
+        let safe = String(id.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).prefix(64)
+        return .applicationSupportDirectory.appending(path: "parked-\(safe)-\(file.lastPathComponent)")
+    }
+    static func put(_ file: URL, for id: String?) {
+        guard let id, !AppConfig.demo, let d = try? Data(contentsOf: file) else { return }
+        try? d.write(to: url(file, id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    static func take(_ file: URL, for id: String) -> Data? {
+        guard !AppConfig.demo else { return nil }
+        let u = url(file, id)
+        guard let d = try? Data(contentsOf: u) else { return nil }
+        try? FileManager.default.removeItem(at: u)
+        return d
+    }
+
+    static let tasteKeys = ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe", "taste.rejected", "money.home"]
+    private static func key(_ id: String) -> String { "parked.taste.\(id)" }
+    static func taste(for id: String) {
+        guard !AppConfig.demo else { return }
+        let d = UserDefaults.standard
+        let kept = Dictionary(uniqueKeysWithValues: tasteKeys.compactMap { k in d.object(forKey: k).map { (k, $0) } })
+        if !kept.isEmpty { d.set(kept, forKey: key(id)) }
+    }
+    static func tasteBack(for id: String) {
+        let d = UserDefaults.standard
+        guard !AppConfig.demo, let kept = d.dictionary(forKey: key(id)) else { return }
+        for (k, v) in kept where d.object(forKey: k) == nil { d.set(v, forKey: k) }
+        d.removeObject(forKey: key(id))
+    }
+
+    /// The account is gone: nothing of it is kept.
+    static func discard(_ id: String) {
+        UserDefaults.standard.removeObject(forKey: key(id))
+        for f in ["trip-plans.json", "guides.json"] { try? FileManager.default.removeItem(at: url(URL(filePath: f), id)) }
+    }
+}
+
 /// Everything this phone keeps for the person signed in, cleared together so the next account starts clean.
 @MainActor
 enum LocalData {
@@ -562,6 +639,8 @@ enum LocalData {
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
         SpotlightIndex.clear()
+        URLCache.shared.removeAllCachedResponses()   // what the server last answered: visits, friends, photos
+        PlaceImages.shared.forgetOwn()
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
@@ -569,19 +648,34 @@ enum LocalData {
         TotalSurprise.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
-        TripPlans.shared.reset()
+        TripPlans.shared.reset(parkFor: id)
+        #if !APPCLIP
+        BuiltTrips.shared.reset(parkFor: id)
+        GuideStore.shared.reset(parkFor: id)
+        #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP
         WidgetBridge.shared.wipe()
         #endif
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
+        Crews.shared.reset()
+        OutingStore.shared.reset()
+        PastVisits.shared.reset()
+        TasteTwins.shared.reset()
+        HotRightNow.shared.reset()
+        #if !APPCLIP
+        TripDesk.shared.order = nil   // a trip still being made stops
+        #endif
         ReviewAsk.reset()
         // Things learned about this person, not this phone: taste and every "Not for me", their Showdown code
         // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.
+        if let id { Parked.taste(for: id) }
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
-                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home"] {
+                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home",
+                    // How many joined through you (the server says again), who was already your friend, and when you log.
+                    "ladder.best", "friend-watch", "log-last", "log-minutes"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
@@ -634,6 +728,7 @@ enum Photos {
 
     static func load(_ name: String) -> UIImage? { UIImage(contentsOfFile: root.appendingPathComponent(name).path) }
     static func data(_ name: String) -> Data? { try? Data(contentsOf: root.appendingPathComponent(name)) }
+    static func has(_ name: String) -> Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path) }
 
     /// Stores already-encoded JPEG bytes (a photo coming back from the account) and returns its file name.
     static func write(_ data: Data) -> String? {

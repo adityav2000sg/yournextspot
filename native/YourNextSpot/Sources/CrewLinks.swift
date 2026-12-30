@@ -97,7 +97,7 @@ extension Crews {
                 return r.crewId
             }
             if status >= 500 || status == 429 { throw APIError.server(APIError.busy) }
-            let words = (try? JSONDecoder().decode(Refused.self, from: data))?.error ?? String(localized: "That link has run out. Ask for a new one.")
+            let words = (try? JSONDecoder().decode(Refused.self, from: data))?.error.map(loc) ?? String(localized: "That link has run out. Ask for a new one.")
             // The crew part is settled either way: what's left is a plain invite.
             InviteWaiting.clear(code: ask.code)
             if !mine, status == 404 || status == 409 {

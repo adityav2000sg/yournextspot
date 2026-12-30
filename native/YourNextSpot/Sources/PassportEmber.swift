@@ -10,6 +10,7 @@ import PassKit
 /// always in the same places: the logo, your spots, your type and your name. The same card as in Apple Wallet.
 /// It's laid out at 360 x 504 and scaled to whatever width it gets, so every size of it is the same drawing.
 /// First Edition is the same card in rose gold, with your eating type where the spots go.
+/// With Chili Pro the card itself is solid: polished metal in the same colour, and the logo says so.
 struct MetalCard: View {
     static let ratio: CGFloat = 5.0 / 7.0
     static let size = CGSize(width: 360, height: 504)
@@ -19,6 +20,8 @@ struct MetalCard: View {
     var spots: Int
     /// The finish picker's preview: this finish, whatever the card is really wearing.
     var wearing: String? = nil
+    /// Solid metal, as with Pro. nil: when you have it.
+    var solid: Bool? = nil
     /// How much of its glow it throws on the page: the first open brings it up from nothing.
     var glow: Double = 1
     @ObservedObject private var pro = Pro.shared
@@ -27,7 +30,8 @@ struct MetalCard: View {
 
     var body: some View {
         let worn = wearing ?? CardWear.worn(finishKey, own: a.key)
-        let f = CardWear.finish(worn, own: a.key, card: a.card)
+        let solid = solid ?? pro.active
+        let f = CardWear.finish(worn, own: a.key, card: a.card, solid: solid)
         let first = worn == CardWear.first
         let title = first ? "First Edition" : a.title
         let corner = first ? a.title : String(localized: "\(spots) spots")
@@ -36,7 +40,7 @@ struct MetalCard: View {
             .overlay {
                 GeometryReader { g in
                     // Laid out at its real size, never scaled up as a picture: scaling made the words soft.
-                    face(worn, f, title: title, corner: corner, k: g.size.width / Self.size.width)
+                    face(worn, f, title: title, corner: corner, solid: solid, k: g.size.width / Self.size.width)
                         .frame(width: g.size.width, height: g.size.height)
                 }
             }
@@ -46,33 +50,51 @@ struct MetalCard: View {
             .accessibilityLabel([title, corner, name].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
-    private func face(_ worn: String, _ f: CardFinish, title: String, corner: String, k: CGFloat) -> some View {
+    private func face(_ worn: String, _ f: CardFinish, title: String, corner: String, solid: Bool, k: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.corner * k, style: .continuous)
-        return ZStack(alignment: .topLeading) {
-            CardArt(key: worn, finish: f)
+        return ZStack {
+            CardArt(key: worn, finish: f, solid: solid)
+            CardPrint(finish: f, title: title, corner: corner, name: name, seal: InviteLadder.hasSeal && wearing == nil, k: k, pro: solid ? 1 : 0)
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.11), lineWidth: 1))
+    }
+}
+
+/// Everything printed on the card, laid out at 360 x 504 times `k`. The parts can come up one after another.
+struct CardPrint: View {
+    let finish: CardFinish
+    let title: String, corner: String, name: String
+    var seal = false
+    let k: CGFloat
+    /// How much of the logo's "Pro" shows, of the rest of the top line, and of the words at the foot.
+    var pro: Double = 0, top: Double = 1, foot: Double = 1
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
             HStack(spacing: 6 * k) {
-                CardLogo(ink: f.ink, k: k)
+                CardLogo(ink: finish.ink, k: k, pro: pro, rest: top)
                 Spacer(minLength: 8 * k)
-                Text(corner).font(.system(size: 15 * k, weight: .semibold).monospacedDigit()).foregroundStyle(f.ink).lineLimit(1).minimumScaleFactor(0.7)
+                Text(corner).font(.system(size: 15 * k, weight: .semibold).monospacedDigit()).foregroundStyle(finish.ink).lineLimit(1).minimumScaleFactor(0.7)
+                    .opacity(top)
             }
             .frame(height: 28 * k)
             .padding(20 * k)
             VStack(alignment: .leading, spacing: 6 * k) {
-                Text(title).font(Typo.fixedDisplay(30 * k)).tracking(-0.4 * k).foregroundStyle(f.ink)
+                Text(title).font(Typo.fixedDisplay(30 * k)).tracking(-0.4 * k).foregroundStyle(finish.ink)
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6 * k) {
-                    Text(name).font(.system(size: 15 * k, weight: .medium)).foregroundStyle(f.sub).lineLimit(1).minimumScaleFactor(0.7)
-                    if InviteLadder.hasSeal, wearing == nil {
-                        Image(systemName: "seal.fill").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(f.sub)
+                    Text(name).font(.system(size: 15 * k, weight: .medium)).foregroundStyle(finish.sub).lineLimit(1).minimumScaleFactor(0.7)
+                    if seal, !name.isEmpty {
+                        Image(systemName: "seal.fill").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(finish.sub)
                     }
                 }
                 .frame(minHeight: 20 * k)
             }
             .padding(20 * k)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .opacity(foot)
         }
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(0.11), lineWidth: 1))
         // A picture of a card: its words never grow with the phone's text size, or flip.
         .dynamicTypeSize(.large)
         .environment(\.layoutDirection, .leftToRight)
@@ -83,11 +105,15 @@ struct MetalCard: View {
 struct CardArt: View {
     let key: String
     let finish: CardFinish
+    /// nil: solid when you have Pro.
+    var solid: Bool? = nil
     var body: some View {
+        // First Edition is solid already, so it has the one picture. App Clips carry only the light ones.
+        let metal = "Card-\(key)-pro", name = (solid ?? Pro.shared.active) && UIImage(named: metal) != nil ? metal : "Card-\(key)"
         // The picture sits on a clear box, so it fills whatever frame it's given and never sets the size.
         Color.clear
             .overlay {
-                if UIImage(named: "Card-\(key)") != nil { CrispImage(name: "Card-\(key)") }
+                if UIImage(named: name) != nil { CrispImage(name: name) }
                 else { finish.background(endRadius: 260) }
             }
             .clipped()
@@ -151,14 +177,22 @@ struct CardThumb: View {
     }
 }
 
-/// The mark and the word, in the card's ink, as on the Wallet card.
+/// The mark and the word, in the card's ink, as on the Wallet card. With Pro it reads "Chili Pro".
 struct CardLogo: View {
+    nonisolated static let size: CGFloat = 20, tracking: CGFloat = -0.4, gap: CGFloat = 2, space: CGFloat = 5
+    nonisolated static let glyph = CGSize(width: 26 * 320.0 / 312.0, height: 26)
     let ink: Color
     var k: CGFloat = 1
+    /// How much of "Pro" shows, and of the rest.
+    var pro: Double = 0, rest: Double = 1
     var body: some View {
-        HStack(spacing: 4 * k) {
-            CrispImage(name: "CardGlyph", template: true).frame(width: 26 * k * 272 / 312, height: 26 * k)
-            Text(verbatim: "Chili").font(Typo.fixedDisplay(20 * k)).tracking(-0.4 * k)
+        HStack(spacing: Self.gap * k) {
+            CrispImage(name: "CardGlyph", template: true).frame(width: Self.glyph.width * k, height: Self.glyph.height * k).opacity(rest)
+            HStack(spacing: Self.space * k) {
+                Text(verbatim: "Chili").opacity(rest)
+                if pro > 0 { Text(verbatim: "Pro").opacity(pro) }
+            }
+            .font(Typo.fixedDisplay(Self.size * k)).tracking(Self.tracking * k).fixedSize()
         }
         .foregroundStyle(ink)
     }
@@ -262,7 +296,9 @@ struct EmberHeroNumbers: View {
     private var words: String {
         spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "spots,\nand a lot\nof opinions.")
     }
-    private var opinions: some View { Text(words).typo(.section).foregroundStyle(Ember.ink) }
+    private var opinions: some View {
+        Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
+    }
     var body: some View {
         ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
             VStack(alignment: .leading, spacing: 16) {

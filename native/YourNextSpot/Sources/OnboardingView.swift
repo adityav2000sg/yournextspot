@@ -87,6 +87,8 @@ struct OnboardingView: View {
             if step == .save { signedIn() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
+        // Where a law asks for it: after the opening, before there's an account.
+        .asksAge(step != .welcome)
         .onAppear(perform: resume)
         .onChange(of: step) { keep() }
         .onChange(of: places) {
@@ -281,6 +283,8 @@ private struct HookStep: View {
     /// The crew the link leads into, once the server has said.
     @State private var crew: CrewLinkInfo?
     @State private var mayPaste = false
+    /// A friend's guide was pasted: it opens as soon as they're in.
+    @State private var guideKept = false
     /// Pasted the link to a visit somebody shared with them.
     @State private var guest = UserDefaults.standard.string(forKey: "outing.waiting") != nil
 
@@ -344,7 +348,9 @@ private struct HookStep: View {
                         UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
                         start()
                     }
-                    if guest {
+                    if guideKept {
+                        Text("Your friend's guide opens as soon as you're in.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).frame(minHeight: 50)
+                    } else if guest {
                         Text("Your invite is in. Make your account and the visit will be waiting.")
                             .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -354,6 +360,15 @@ private struct HookStep: View {
                         HStack(spacing: 12) {
                         Text("Got an invite link?").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         PasteButton(payloadType: String.self) { strings in
+                            #if !APPCLIP
+                            if let guide = strings.lazy.compactMap({ GuideLink.find($0) }).first {
+                                Task { @MainActor in
+                                    GuideLink.wait(guide); Attribution.note(guide); buzz(.medium)
+                                    withAnimation(.easeOut(duration: 0.4)) { guideKept = true }
+                                }
+                                return
+                            }
+                            #endif
                             // A visit somebody shared with them: it opens once they're signed in.
                             if let url = strings.lazy.compactMap({ OutingStore.guestLink(in: $0) }).first {
                                 Task { @MainActor in
@@ -1039,6 +1054,8 @@ struct NudgeAsk: View {
     @AppStorage("nudge.ask.dismissed") private var dismissed = false
     @State private var undecided = false
     @Environment(\.dynamicTypeSize) private var type
+    /// One line on a short phone, so the card and its numbers stay in view above it.
+    private var slim: Bool { UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize }
 
     var body: some View {
         // A stack, not a Group: with nothing in it a Group may never run its task, and the row would never come.
@@ -1055,9 +1072,11 @@ struct NudgeAsk: View {
                         let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                         row {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Hear what your friends think").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                Text("When they rate it too, or love a spot because of you. Plus one check-in after you've been out.")
-                                    .font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                                Text("Hear what friends think").font(.system(slim ? .subheadline : .body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                if !slim && !type.isAccessibilitySize {
+                                    Text("When friends rate it, or love a spot thanks to you.")
+                                        .font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                                }
                             }
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1065,12 +1084,13 @@ struct NudgeAsk: View {
                                 .padding(.horizontal, 16).frame(minHeight: 40)
                                 .background(Ember.yes, in: Capsule())
                         }
-                        .padding(.leading, 16).padding(.vertical, 12)
+                        .padding(.leading, 16).padding(.vertical, slim ? 8 : 12)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
                     Button { buzz(); withAnimation(Weight.fade) { dismissed = true } } label: {
                         Image(systemName: "xmark").font(.system(.footnote, weight: .bold)).foregroundStyle(Ember.ink2)
+                            .accessibilityHidden(true)   // or it's a second item, "Close", inside the button
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

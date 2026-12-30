@@ -106,32 +106,39 @@ final class Crews: ObservableObject {
     }
     func isMe(_ f: Friend?) -> Bool { f?.id == me.id }
 
+    /// Sign-out: the next person on this phone never sees the last one's crews.
+    func reset() { all = []; details = [:]; loadFailed = false; detailFailed = []; shareOnOpen = nil }
+
     // MARK: Reads
 
     func load() async {
         if AppConfig.demo { seedDemo(); return }
         guard Session.shared.user != nil else { return }
+        let who = Store.shared.owner
         struct Out: Decodable { let crews: [CrewSummary] }
         do {
             let r: Out = try await API.call("GET", "/crews")
+            guard Store.shared.owner == who else { return }
             all = r.crews
             loadFailed = false
         } catch {
-            loadFailed = true
+            if Store.shared.owner == who { loadFailed = true }
         }
     }
 
     func loadDetail(_ id: String) async {
         if AppConfig.demo { seedDemo(); return }
+        let who = Store.shared.owner
         do {
             let d: CrewDetail = try await API.call("GET", "/crews/\(id)")
+            guard Store.shared.owner == who else { return }
             details[id] = d
             detailFailed.remove(id)
             if let i = all.firstIndex(where: { $0.id == id }) {
                 all[i].name = d.name; all[i].members = d.members; all[i].places = d.list.count; all[i].nextPicker = d.nextPicker
             }
         } catch {
-            detailFailed.insert(id)
+            if Store.shared.owner == who { detailFailed.insert(id) }
         }
     }
 
@@ -217,8 +224,10 @@ final class Crews: ObservableObject {
             return
         }
         struct Out: Decodable { let nextPicker: Friend? }
+        // Whose turn it says here: if somebody else at the table tapped it first, that turn is over and nobody is skipped.
+        let was: [String: String] = details[id]?.nextPicker.map { ["was": $0.id] } ?? [:]
         await Store.shared.saving(String(localized: "Couldn't pass the turn on.")) { [weak self] in
-            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: [String: String]())
+            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: was)
             self?.patch(id) { $0.nextPicker = r.nextPicker }
         }
     }

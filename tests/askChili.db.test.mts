@@ -5,7 +5,7 @@ import { prisma } from "../server/src/prisma.ts";
 import { grade } from "../server/src/askCheck/grade.ts";
 import { CASES } from "../server/src/askCheck/questions.ts";
 
-const base: AskFilters = { intent: "places", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+const base: AskFilters = { intent: "places", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none" };
 
 test("a place or a person nobody typed is dropped", () => {
   const f = cleanFilters({ ...base, place: "Ichiran", people: ["Sam", "Priya"] }, "ramen with sam in Tokyo")!;
@@ -24,9 +24,9 @@ test("bad shapes and impossible dates don't get through", () => {
   assert.equal(cleanFilters({ ...base, from: "2026-02-31" }, "x")!.from, "");
 });
 
-test("220 different questions, and each one's own answer would pass", () => {
-  assert.equal(CASES.length, 220);
-  assert.equal(new Set(CASES.map((c) => c[0] + JSON.stringify(c[3] ?? ""))).size, 220);
+test("260 different questions, and each one's own answer would pass", () => {
+  assert.equal(CASES.length, 260);
+  assert.equal(new Set(CASES.map((c) => c[0] + JSON.stringify(c[3] ?? ""))).size, CASES.length);
   for (const c of CASES) {
     const first = (v: unknown): unknown => (typeof v === "string" ? v.split("|").at(-1) : Array.isArray(v) ? v.map(first) : v);
     const right = { ...base, intent: first(c[1]), ...Object.fromEntries(Object.entries(c[2] ?? {}).map(([k, v]) => [k, first(v)])) };
@@ -64,10 +64,10 @@ test("the check on our own questions runs once per version and stays inside the 
   await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
   const before = await spentThisMonth();
   await Promise.all([runAskCheck(pretend), runAskCheck(pretend)]);
-  assert.equal(calls, 220);
-  assert.equal(askCheck().asked, 220);
-  assert.ok(askCheck().understood < 220 && askCheck().misses.length === 220 - askCheck().understood);
-  assert.equal((await spentThisMonth()) - before, 220 * 150);
+  assert.equal(calls, CASES.length);
+  assert.equal(askCheck().asked, CASES.length);
+  assert.ok(askCheck().understood < CASES.length && askCheck().misses.length === CASES.length - askCheck().understood);
+  assert.equal((await spentThisMonth()) - before, CASES.length * 150);
   await prisma.aiUsage.deleteMany({ where: { day: askCheck().version } });
 });
 

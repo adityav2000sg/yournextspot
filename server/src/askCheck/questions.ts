@@ -1,5 +1,5 @@
 /**
- * 220 questions people might ask Chili, with what each one means. Today is Tuesday 2026-12-29 in all of them.
+ * 260 questions people might ask Chili, with what each one means. Today is Tuesday 2026-12-29 in all of them.
  * Each line: question, intent, the fields that must match (anything left out isn't checked), and the question before.
  * Lists match when every item is there, and [] means it must be empty. A "|" means either is fine.
  */
@@ -249,4 +249,47 @@ export const CASES: Case[] = [
   ["¿dónde comí aquel ceviche el año pasado?", "memory", { dishes: ["ceviche"], ...LAST_YEAR }],
   ["onde comer polvo em Lisboa", "places", { dishes: ["polvo"], where: "Lisbon" }],
   ["gdzie zjeść pierogi w Krakowie", "places", { dishes: ["pierogi|pieróg"], where: "Krakow|Cracow" }],
+
+  // Booking a table
+  ["book Zuma for 4 tomorrow at 7", "book", { booking: "new", place: "Zuma", party: 4, time: "19:00", from: "2026-12-30", to: "2026-12-30" }],
+  ["hey Chili, book this restaurant for me for like 7 p.m. for 4 people tomorrow", "book", { booking: "new", place: "", party: 4, time: "19:00", from: "2026-12-30" }],
+  ["get us a table at Orfali Bros on Friday", "book", { booking: "new", place: "Orfali Bros", time: "", from: "2027-01-01" }],
+  ["table for two at Burnt Ends tonight 8:30", "book", { booking: "new", place: "Burnt Ends", party: 2, time: "20:30", from: "2026-12-29" }],
+  ["reserve Odette for my birthday on 14 February", "book", { booking: "new", place: "Odette", from: "2027-02-14" }],
+  ["book somewhere quiet for me and Sam on Saturday", "book", { booking: "new", place: "", party: 2, people: ["Sam"], vibes: ["quiet"], from: "2027-01-02" }],
+  ["can you book me a sushi place in Tokyo for next Tuesday at 6", "book", { booking: "new", dishes: ["sushi"], where: "Tokyo", time: "18:00", from: "2027-01-05" }],
+  ["book lunch at Cicheti", "book", { booking: "new", place: "Cicheti", time: "", from: "" }],
+  ["make a reservation at Atlas for 6 people at noon on 3 January", "book", { booking: "new", place: "Atlas", party: 6, time: "12:00", from: "2027-01-03" }],
+  ["brunch booking at Tom & Serg, Sunday 10am, 5 of us", "book", { booking: "new", place: "Tom & Serg", party: 5, time: "10:00", from: "2027-01-03" }],
+  ["book it for 3", "book", { booking: "new", place: "Zuma", party: 3, time: "19:00", from: "2026-12-30" }, { intent: "book", booking: "new", place: "Zuma", time: "19:00", from: "2026-12-30", to: "2026-12-30" }],
+  ["book it", "book", { booking: "new", place: "Dishoom" }, { intent: "opinion", place: "Dishoom" }],
+  ["make it 8 instead", "book", { booking: "new", place: "Zuma", time: "20:00" }, { intent: "book", booking: "new", place: "Zuma", party: 4, time: "19:00", from: "2026-12-30", to: "2026-12-30" }],
+  ["move my table at Zuma to 9", "book", { booking: "change", place: "Zuma", time: "21:00" }],
+  ["we're 6 now for Burnt Ends, change the booking", "book", { booking: "change", place: "Burnt Ends", party: 6 }],
+  ["cancel my table at Orfali Bros", "book", { booking: "cancel", place: "Orfali Bros" }],
+  ["cancel the reservation tomorrow", "book", { booking: "cancel", from: "2026-12-30" }],
+  ["when is my table at Odette?", "book", { booking: "show", place: "Odette" }],
+  ["what have I booked this week", "book", { booking: "show" }],
+  ["resérvame Ichiran para 3 mañana a las 9 de la noche", "book", { booking: "new", place: "Ichiran", party: 3, time: "21:00", from: "2026-12-30" }],
+  ["quiero reservar una mesa para dos el viernes", "book", { booking: "new", party: 2, from: "2027-01-01" }],
+  ["cancela mi reserva en Casa Lucio", "book", { booking: "cancel", place: "Casa Lucio" }],
+  ["reserva uma mesa no Ramiro para 4 hoje às 20h", "book", { booking: "new", place: "Ramiro", party: 4, time: "20:00", from: "2026-12-29" }],
+  ["marca mesa pra seis no sábado às 13h", "book", { booking: "new", party: 6, time: "13:00", from: "2027-01-02" }],
+  ["zarezerwuj stolik dla dwojga w Soul Kitchen jutro o 19", "book", { booking: "new", place: "Soul Kitchen", party: 2, time: "19:00", from: "2026-12-30" }],
+  ["odwołaj moją rezerwację w Soul Kitchen", "book", { booking: "cancel", place: "Soul Kitchen" }],
+  ["réserve une table chez Septime demain à 20h pour 2", "book", { booking: "new", place: "Septime", party: 2, time: "20:00", from: "2026-12-30" }],
+  ["احجز طاولة لأربعة أشخاص غداً الساعة 7 مساءً", "book", { booking: "new", party: 4, time: "19:00", from: "2026-12-30" }],
+  // Close to booking, and not
+  ["dinner for four tonight at 8", "places", { party: 4, time: "20:00", from: "2026-12-29" }],
+  ["do I need to book for Dishoom?", "opinion", { place: "Dishoom", booking: "none" }],
+  ["the last place I booked with Priya", "memory|book", { people: ["Priya"] }],
+  ["which bar is good for a group of ten", "places", { kind: "bar", party: 10 }],
+  ["book recommendations for my flight", "offtopic", { booking: "none" }],
+  ["book me a hotel in Rome", "offtopic|trip", { booking: "none" }],
+  ["book me a flight to Tokyo", "offtopic|trip", { booking: "none" }],
+  ["book a table at Zuma, I'm allergic to nuts, is it safe?", "safety", {}],
+  ["what did I have the night we booked Atlas", "memory", { place: "Atlas" }],
+  ["where can I get a table without a reservation", "places|vague", { booking: "none" }],
+  ["fui a la mesa del chef en Quintonil", "memory", { booking: "none" }],
+  ["how many tables did I book this year", "count|book", {}],
 ];

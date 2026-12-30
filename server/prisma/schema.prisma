@@ -148,6 +148,7 @@ model User {
   cityGuides             CityGuide[]
   tripPlans              TripPlan[]
   keptValues             KeptValue[]
+  askBookings            AskBooking[]
   crews                  CrewMember[]
   crewLinks     CrewLink[]
   listsShared            PlaceListMember[]
@@ -1035,6 +1036,17 @@ model KeptValue {
   changedAt DateTime @default(now())
 
   @@id([userId, key])
+}
+
+/// Booking by asking without Pro: one a month. Only which request has the month's one, never the place or the day.
+model AskBooking {
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  month     String
+  key       String
+  createdAt DateTime @default(now())
+
+  @@id([userId, month])
 }
 
 // "Your guide": one public page per city in someone's name (/@username/<slug>, or /g/<token>). `places` is a copy of

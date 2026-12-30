@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow } from "../lib/rateLimit.js";
-import { filtersSchema, understand } from "../lib/askChili.js";
+import { filtersSchema, understand, withoutBooking } from "../lib/askChili.js";
 import { KIND_OF, ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../lib/askPlaces.js";
 import { buildPlan, citiesNear, isStarred, type PlanInput } from "../lib/cityPlan.js";
 import { guideFor } from "../lib/guide.js";
@@ -24,6 +24,8 @@ const body = z.object({
   question: z.string().trim().min(1).max(300),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   previous: filtersSchema.nullish(),
+  /** This phone can book: it knows the "book" intent. */
+  booking: z.boolean().default(false),
 });
 
 /** What a question means, as filters the phone can search with. `filters: null` means: match the words on the phone. */
@@ -34,10 +36,49 @@ askRouter.post("/ask/understand", requireAuth, async (req, res) => {
   if (!parsed.success || !(Math.abs(Date.parse(`${parsed.data.today}T12:00:00Z`) - Date.now()) < 48 * 3_600_000)) {
     return res.status(400).json({ error: "Ask in a few words." });
   }
-  const { question, today, previous } = parsed.data;
+  const { question, today, previous, booking } = parsed.data;
   const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
   if (!asks.take(userId)) return res.json({ filters: null });
-  res.json({ filters: await understand(question, today, previous) });
+  const filters = await understand(question, today, previous);
+  res.json({ filters: filters && !booking ? withoutBooking(filters) : filters });
+});
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const bookingBody = z.object({ key: z.string().uuid(), month });
+/** The phone's own month, give or take a day around the turn of it. */
+const isNow = (m: string) => [-1, 0, 1].some((d) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 7) === m);
+
+/**
+ * Booking by asking is Pro's; everyone else has one a month. It's kept here so a new phone doesn't start it again.
+ * No place, day or company is kept: only that the month's one is in use, and by which request. The same request can be
+ * sent again (another time, another place when the first was full) and is still the same one.
+ */
+askRouter.get("/ask/bookings", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const m = month.safeParse(req.query.month);
+  if (!m.success || !isNow(m.data)) return res.status(400).json({ error: "Which month?" });
+  const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
+  const row = await prisma.askBooking.findUnique({ where: { userId_month: { userId, month: m.data } } });
+  res.json({ key: row?.key ?? null });
+});
+askRouter.post("/ask/bookings", requireAuth, async (req, res) => {
+  const b = bookingBody.safeParse(req.body);
+  if (!b.success || !isNow(b.data.month)) return res.status(400).json({ error: "Which month?" });
+  const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
+  const { key, month: m } = b.data;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { proUntil: true } });
+  // While they have Pro nothing is counted, so the month's one is still there if Pro ends.
+  if (user?.proUntil && user.proUntil > new Date()) return res.json({ ok: true, key: null });
+  // One row a month, whoever gets there first, so two phones at once can't both have it.
+  await prisma.askBooking.createMany({ data: [{ userId, month: m, key }], skipDuplicates: true });
+  const row = await prisma.askBooking.findUnique({ where: { userId_month: { userId, month: m } } });
+  res.json({ ok: row?.key === key, key: row?.key ?? null });
+});
+/** They were full: it didn't get them a table, so it doesn't count. */
+askRouter.delete("/ask/bookings/:key", requireAuth, async (req, res) => {
+  const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
+  await prisma.askBooking.deleteMany({ where: { userId, key: String(req.params.key) } });
+  res.json({ ok: true });
 });
 
 const placesBody = z.object({

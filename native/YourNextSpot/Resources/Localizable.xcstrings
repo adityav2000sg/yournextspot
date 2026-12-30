@@ -64602,35 +64602,6 @@
         }
       }
     },
-    "Scoville on your card": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville en tu tarjeta"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville no seu cartão"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville no teu cartão"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoville na twojej karcie"
-          }
-        }
-      }
-    },
     "Screenshot Been or Want to try as you scroll. Scores and order come too.": {
       "extractionState": "manual",
       "localizations": {
@@ -98009,35 +97980,6 @@
         }
       }
     },
-    "Your habits, year on year": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus hábitos, año tras año"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus hábitos, ano a ano"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus hábitos, ano a ano"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje zwyczaje rok do roku"
-          }
-        }
-      }
-    },
     "As many trips as you like": {
       "extractionState": "manual",
       "localizations": {
@@ -98846,35 +98788,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jeśli zrezygnujesz, wszystkie wpisy i podróże zostają. Karta i ikona wracają do zwykłych."
-          }
-        }
-      }
-    },
-    "Year on year": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Año tras año"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ano a ano"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ano a ano"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rok do roku"
           }
         }
       }
@@ -137009,6 +136922,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chili szuka w starszych planach miejsc, w których coś jadłeś(-aś) i piłeś(-aś). Dodanie miejsca ręcznie jest darmowe, nawet po latach."
+          }
+        }
+      }
+    },
+    "Ask Chili a question": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntale algo a Chili"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte algo ao Chili"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta algo ao Chili"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapytaj o coś Chili"
+          }
+        }
+      }
+    },
+    "This year and last year": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este año y el anterior"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ano e o anterior"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ano e o anterior"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rok i poprzedni"
+          }
+        }
+      }
+    },
+    "Your cities": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus ciudades"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas cidades"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas cidades"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje miasta"
+          }
+        }
+      }
+    },
+    "Worldwide": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo el mundo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mundo todo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo o mundo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cały świat"
           }
         }
       }

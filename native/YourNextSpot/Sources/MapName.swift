@@ -10,7 +10,8 @@ extension Locale {
 
 // MARK: - What the map is showing, by name
 //
-// The full map says where you are by how far in you are: World, Americas, United States, New York, Brooklyn.
+// Home and the full map say where you are by how far in you are: Worldwide, Americas, United States, then the country with
+// its city (United States, New York), then the city with its neighbourhood (New York, Brooklyn).
 // Plain words, nothing to tap: you get around by moving the map. The big names come from the outlines on the phone, so they
 // change under your fingers and need no signal. A city or a neighbourhood is looked up once the map comes to rest.
 
@@ -64,9 +65,11 @@ enum MapLevel: Equatable {
 
     /// Its name in the app's language. Nil for a city or an area, which have to be looked up.
     func name(_ locale: Locale = .current) -> String? {
-        let code: String? = switch self { case .world: "001"; case .continent(let c), .country(let c): c; case .city, .area: nil }
-        // Some languages write "world" small, as it is in the middle of a sentence.
-        return code.flatMap { locale.localizedString(forRegionCode: $0) }.map { $0.prefix(1).uppercased(with: locale) + $0.dropFirst() }
+        switch self {
+        case .world: String(localized: "Worldwide")
+        case .continent(let c), .country(let c): locale.localizedString(forRegionCode: c).map { $0.prefix(1).uppercased(with: locale) + $0.dropFirst() }
+        case .city, .area: nil
+        }
     }
 }
 
@@ -181,9 +184,17 @@ final class MapName: ObservableObject {
     static func words(_ p: CLPlacemark, _ l: MapLevel) -> String? {
         let cc = p.isoCountryCode ?? "", at = p.location?.coordinate
         let city = Place.cityState(country: cc, lat: at?.latitude ?? 0, lng: at?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? p.country
-        guard l == .area else { return city }
+        let country = MapLevel.country(cc).name() ?? p.country
+        guard l == .area else { return pair(country, city) }
         // As places are named everywhere else: "Dempsey", and never "Sector", which is all Apple has for most of Dubai: there the names people use stand in.
-        return at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc).map { $0 == "City of Westminster" ? "Westminster" : $0 } ?? at.flatMap { DubaiArea.name(at: $0) } ?? city
+        let area = at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc).map { $0 == "City of Westminster" ? "Westminster" : $0 } ?? at.flatMap { DubaiArea.name(at: $0) }
+        return area.map { pair(city, $0) } ?? pair(country, city)
+    }
+    /// "New York, Brooklyn". One name when both are the same: Singapore is its own country.
+    static func pair(_ around: String?, _ here: String?) -> String? {
+        guard let here, !here.isEmpty else { return around }
+        guard let around, !around.isEmpty, around.compare(here, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame else { return here }
+        return String(localized: "\(around), \(here)")
     }
 }
 
@@ -218,5 +229,22 @@ struct MapTitle: View {
             .typo(.group).foregroundStyle(Ember.ink).lineLimit(3).minimumScaleFactor(0.6).multilineTextAlignment(.center)
             .contentTransition(.opacity).animation(Weight.fade, value: named.name)
             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("map.name")
+    }
+}
+
+/// Over Home's map, top left: what the map under it is showing. Words only, nothing to tap: the map itself opens the full one.
+struct HomePlaceName: View {
+    @ObservedObject var named: MapName
+    /// Until the map has settled once.
+    let before: String
+    var body: some View {
+        Text(named.name ?? before)
+            .typo(.group).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+            // Read over streets and other names: a soft edge of the page's own colour.
+            .shadow(color: Theme.ground, radius: 3).shadow(color: Theme.ground, radius: 8)
+            .frame(maxWidth: .infinity, minHeight: HomeHero.nameHeight, alignment: .leading)
+            .contentTransition(.opacity).animation(Weight.fade, value: named.name)
+            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("home.place")
+            .allowsHitTesting(false)
     }
 }

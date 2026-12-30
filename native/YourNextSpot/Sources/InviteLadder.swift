@@ -54,10 +54,10 @@ struct LadderRows: View {
     var count: Int
     /// Ember and Saffron are also yours from three friends on Chili (the reward before the ladder): never taken back.
     var coloursGot = false
-    /// In Friends: "Try" on the colours and a switch for the finish once they're yours. Onboarding just shows them.
+    /// In Friends: "Try" on the colours and "See it" on the finish once they're yours. Onboarding just shows them.
     var actions = true
     var tryColours: () -> Void = {}
-    @AppStorage(InviteLadder.finishKey) private var finish = ""
+    @State private var picking = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -72,13 +72,17 @@ struct LadderRows: View {
             }
             Hairline()
             row(InviteLadder.scoville, icon: "flame", title: String(localized: "Scoville finish"), text: String(localized: "A deep chili card, for bringing ten.")) {
-                if actions {
-                    Toggle("Scoville on your card", isOn: Binding(get: { finish == "scoville" }, set: { Pro.shared.wear($0 ? "scoville" : "") }))
-                        .labelsHidden().tint(Ember.ember)
-                        .sensoryFeedback(.impact(weight: .light), trigger: finish)
+                #if !APPCLIP
+                // Chili's founder wears it already. Anyone who earned it puts it on where every finish is picked.
+                if actions, Session.shared.user?.founder != true {
+                    Button("See it") { picking = true }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                 }
+                #endif
             }
         }
+        #if !APPCLIP
+        .sheet(isPresented: $picking) { FinishPicker() }
+        #endif
     }
 
     private func row<T: View>(_ goal: Int, icon: String, title: String, text: String, @ViewBuilder done: () -> T) -> some View {

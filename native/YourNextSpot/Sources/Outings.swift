@@ -1008,8 +1008,10 @@ struct TogetherSection: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            if m?.mine != true, let m {
-                                Button("Report", systemImage: "flag") { reporting = m }
+                            MenuItems {
+                                if m?.mine != true, let m {
+                                    Button("Report", systemImage: "flag") { reporting = m }
+                                }
                             }
                         }
                         .accessibilityLabel(said)
@@ -1285,14 +1287,16 @@ struct GuestLinkMenu<Label: View>: View {
 
     var body: some View {
         Menu {
-            Button("Copy link", systemImage: "doc.on.doc") {
-                make { text, _ in
-                    UIPasteboard.general.string = text
-                    Store.shared.banner = String(localized: "Invite copied. Paste it in WhatsApp or a text.")
+            MenuItems {
+                Button("Copy link", systemImage: "doc.on.doc") {
+                    make { text, _ in
+                        UIPasteboard.general.string = text
+                        Store.shared.banner = String(localized: "Invite copied. Paste it in WhatsApp or a text.")
+                    }
                 }
-            }
-            Button("Send link", systemImage: "paperplane") {
-                make { text, url in RichShare.present(image: nil, url: url, text: text, title: String(localized: "Add your rating on Chili")) }
+                Button("Send link", systemImage: "paperplane") {
+                    make { text, url in RichShare.present(image: nil, url: url, text: text, title: String(localized: "Add your rating on Chili")) }
+                }
             }
         } label: { label(busy) }
     }

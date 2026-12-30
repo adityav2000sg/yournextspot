@@ -67,9 +67,11 @@ struct ProfilePhotoButton: View {
 
     var body: some View {
         Menu {
-            Button(photo == nil ? "Add a photo" : "Change photo", systemImage: "photo") { showPicker = true }
-            if session.user?.avatarVersion != nil {
-                Button("Remove photo", systemImage: "trash", role: .destructive) { Task { working = true; await session.setAvatar(nil); working = false } }
+            MenuItems {
+                Button(photo == nil ? "Add a photo" : "Change photo", systemImage: "photo") { showPicker = true }
+                if session.user?.avatarVersion != nil {
+                    Button("Remove photo", systemImage: "trash", role: .destructive) { Task { working = true; await session.setAvatar(nil); working = false } }.tint(.red)
+                }
             }
         } label: {
             ZStack(alignment: .bottomTrailing) {

@@ -260,9 +260,11 @@ struct ListDetailView: View {
             .delete(String(localized: "Remove")) { remove(p, from: name) },
         ])
         .contextMenu {
-            Button("Add to another list", systemImage: "folder.badge.plus") { saving = p }
-            Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) }
-            Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
+            MenuItems {
+                Button("Add to another list", systemImage: "folder.badge.plus") { saving = p }
+                Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) }
+                Button("Remove from \(name)", systemImage: "minus.circle", role: .destructive) { remove(p, from: name) }.tint(.red)
+            }
         }
         }
     }
@@ -373,34 +375,37 @@ struct ListDetailView: View {
             if !isHitList && !selecting {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        if list?.isEditor == true {
-                            // Someone else's list: you can add and take off spots, or step off it.
-                            Button("Leave this list", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
-                        } else {
-                        // A public page for the list: anyone with the link sees it, Chili users can save it all.
-                        if let c = guideCity {
-                            Menu("Share", systemImage: "square.and.arrow.up") {
-                                Button("This list", systemImage: "list.bullet") { menuTaps += 1; Task { await PublicList.share(listID, store: store) } }
-                                #if !APPCLIP
-                                Button("Your guide to \(c)", systemImage: "map") { menuTaps += 1; AppRouter.shared.makeGuide = GuideRef(id: c) }
-                                #endif
-                            }
-                        } else {
-                        Button("Share this list", systemImage: "square.and.arrow.up") {
-                            menuTaps += 1
-                            Task { await PublicList.share(listID, store: store) }
-                        }
-                        }
-                        if list?.isShared == true {
-                            Button("Stop sharing", systemImage: "eye.slash") {
+                        MenuItems {
+                            if list?.isEditor == true {
+                                // Someone else's list: you can add and take off spots, or step off it.
+                                Button("Leave this list", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }.tint(.red)
+                            } else {
+                            // A public page for the list: anyone with the link sees it, Chili users can save it all.
+                            if let c = guideCity {
+                                Menu("Share", systemImage: "square.and.arrow.up") {
+                                    Button("This list", systemImage: "list.bullet") { menuTaps += 1; Task { await PublicList.share(listID, store: store) } }
+                                    #if !APPCLIP
+                                    Button("Your guide to \(c)", systemImage: "map") { menuTaps += 1; AppRouter.shared.makeGuide = GuideRef(id: c) }
+                                    #endif
+                                }
+                            } else {
+                            Button("Share this list", systemImage: "square.and.arrow.up") {
                                 menuTaps += 1
-                                Task { if await store.setShared(listID, on: false) { store.banner = String(localized: "The link doesn't open it any more.") } }
+                                Task { await PublicList.share(listID, store: store) }
                             }
-                        }
-                        // Friends who can add and take off spots with you.
-                        Button("Edit with friends", systemImage: "person.2") { menuTaps += 1; editors = true }
-                        Button("Rename", systemImage: "pencil") { renaming = true }
-                        Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                            }
+                            // Friends who can add and take off spots with you.
+                            Button("Edit with friends", systemImage: "person.2") { menuTaps += 1; editors = true }
+                            Button("Rename", systemImage: "pencil") { renaming = true }
+                            if list?.isShared == true {
+                                Button("Stop sharing", systemImage: "eye.slash", role: .destructive) {
+                                    menuTaps += 1
+                                    Task { if await store.setShared(listID, on: false) { store.banner = String(localized: "The link doesn't open it any more.") } }
+                                }
+                                .tint(.red)
+                            }
+                            Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }.tint(.red)
+                            }
                         }
                     } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .sensoryFeedback(.impact(weight: .light), trigger: menuTaps)

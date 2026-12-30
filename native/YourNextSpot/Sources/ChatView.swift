@@ -42,6 +42,7 @@ struct ChatView: View {
     /// You're at the newest and haven't scrolled away. Whatever arrives or changes height, the page stays there: a bill that
     /// loads late, a card that grows, the keyboard. Only your own finger, or going to an older message, lets go of it.
     @State private var following = true
+    @State private var edges = Edges()
     @State private var opened = Date.now
     @State private var sentToEnd = Date.distantPast
     private static let bottom = "chat.bottom"
@@ -101,6 +102,21 @@ struct ChatView: View {
     }
 
     private func toEnd(gliding: Bool = true) { below = 0; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
+
+    private var settledIn: Bool { Date.now.timeIntervalSince(opened) > 2 }
+
+    private func keepUp() { if following { toEnd(gliding: settledIn) } }
+    private func endMoved(_ y: CGFloat) { edges.end = y; whereNow() }
+    private func boxMoved(_ y: CGFloat) { edges.box = y; whereNow(); keepUp() }
+    private func cameToRest(byHand: Bool) { if byHand || Date.now.timeIntervalSince(sentToEnd) > 1 { following = edges.left < 40 } }
+
+    /// The down arrow comes when the end is well under the box. Measured on the screen itself: the scroll view's own numbers
+    /// count the bars and the box differently from one iPhone size to the next, and the arrow stayed on a page that was at its end.
+    private func whereNow() {
+        let now = edges.left < 240
+        guard now != atEnd else { return }
+        withAnimation(Weight.fade) { atEnd = now; if now { below = 0 } }
+    }
 
     /// To a message that may be further back than what's here.
     private func go(to id: String) {
@@ -162,22 +178,22 @@ struct ChatView: View {
             .padding(.horizontal, Theme.margin).padding(.vertical, 16)
             .readableColumn()
             .id(Self.bottom)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY.rounded() } action: { endMoved($0) }
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: Bool.self) { g in
-            g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom < 240
-        } action: { _, now in withAnimation(Weight.fade) { atEnd = now; if now { below = 0 } } }
-        .modifier(KeepsToTheEnd(changed: { if following { toEnd(gliding: Date.now.timeIntervalSince(opened) > 2) } },
+        .modifier(KeepsToTheEnd(changed: keepUp,
                                 touched: { following = false },
-                                settled: { near, byHand in if byHand || Date.now.timeIntervalSince(sentToEnd) > 1 { following = near } }))
+                                settled: cameToRest))
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
         #if !APPCLIP
         .safeAreaInset(edge: .top, spacing: 0) { if started { ChatTabLine(friend: person) } }
         #endif
-        .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat { composer } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat {
+            composer.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { boxMoved($0) }
+        } }
         .navigationTitle(person.name)
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
@@ -921,19 +937,25 @@ private struct KeepsToTheEnd: ViewModifier {
     struct Heights: Equatable { let content, room: CGFloat }
     let changed: () -> Void
     let touched: () -> Void
-    /// The page has come to rest: whether that's at the end, and whether a finger brought it there.
-    let settled: (Bool, Bool) -> Void
+    /// The page has come to rest, and whether a finger brought it there.
+    let settled: (Bool) -> Void
 
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Heights.self) { g in
                 Heights(content: g.contentSize.height.rounded(), room: (g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom).rounded())
             } action: { _, _ in changed() }
-            .onScrollPhaseChange { old, new, context in
+            .onScrollPhaseChange { old, new in
                 if new == .interacting { touched() }
-                guard new == .idle else { return }
-                let g = context.geometry
-                settled(g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom < 40, old == .interacting || old == .decelerating)
+                if new == .idle { settled(old == .interacting || old == .decelerating) }
             }
     }
+}
+
+/// Where the end of the chat and the top of the box are on the screen. Not published: it changes with every frame of a scroll.
+private final class Edges {
+    var end: CGFloat = 0
+    var box: CGFloat = .infinity
+    /// How far the end is under the box. Nothing or less: all of it can be read.
+    var left: CGFloat { end - box }
 }

@@ -179,8 +179,8 @@ struct CardThumb: View {
 
 /// The mark and the word, in the card's ink, as on the Wallet card. With Pro it reads "Chili Pro".
 struct CardLogo: View {
-    nonisolated static let size: CGFloat = 20, tracking: CGFloat = -0.4, gap: CGFloat = 4, space: CGFloat = 5
-    nonisolated static let glyph = CGSize(width: 26 * 272.0 / 312.0, height: 26)
+    nonisolated static let size: CGFloat = 20, tracking: CGFloat = -0.4, gap: CGFloat = 2, space: CGFloat = 5
+    nonisolated static let glyph = CGSize(width: 26 * 320.0 / 312.0, height: 26)
     let ink: Color
     var k: CGFloat = 1
     /// How much of "Pro" shows, and of the rest.

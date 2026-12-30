@@ -17,7 +17,8 @@ import { hadDish, lovedDishes } from "../lib/lovedDishes.js";
 import { cityFavourites, sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { instaLines } from "../lib/insta.js";
 import {
-  areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
+  areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, surpriseOrder, tasteFit, twinOf, type Logged,
+  type Tag,
 } from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
 import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
@@ -656,8 +657,10 @@ mall food unless they go for that), and good-looking if they care about looks. G
   }
 
   // Near-equals take turns: any of the best three within a whisker of the top can lead, so two picks in a row differ.
-  // Surprise: any of the best five vouched places can win, so it really is a surprise.
-  const close = b.surprise ? scored.slice(0, 5) : scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
+  // Surprise: mostly somewhere no friend has rated, now and then a friend's favourite, and any of the best few can win.
+  if (b.surprise) scored = surpriseOrder(scored, (x) => friendVotes.has(x.c.key), Math.random());
+  const lane = b.surprise && scored.length ? friendVotes.has(scored[0].c.key) : false;
+  const close = b.surprise ? scored.filter((x) => friendVotes.has(x.c.key) === lane).slice(0, 8) : scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
   if (close.length > 1) {
     const lead = close[Math.floor(Math.random() * close.length)];
     scored = [lead, ...scored.filter((x) => x !== lead)];

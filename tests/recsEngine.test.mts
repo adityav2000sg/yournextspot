@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, qualityScore, ratingBand, tasteFit, twinOf, type Tag } from "../server/src/lib/recsEngine.ts";
+import { areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, qualityScore, ratingBand, surpriseOrder, tasteFit, twinOf, type Tag } from "../server/src/lib/recsEngine.ts";
 
 const tag = (key: string, o: Partial<Tag> = {}): Tag => ({
   key, name: key, city: "Singapore", setting: "standalone", priceTier: 2, vibes: [], cuisine: "", crowd: "mixed", chain: false,
@@ -101,4 +101,12 @@ test("the crowd is a vote only when lots of people rate it highly", () => {
   assert.equal(crowdLine(4.8, 90), null);
   assert.equal(crowdLine(4.3, 5000), null);
   assert.equal(crowdLine(undefined, undefined), null);
+});
+
+test("Surprise me: a friend's favourite leads one time in five, and only then", () => {
+  const best = ["friend 1", "friend 2", "find 1", "friend 3", "find 2"], friends = (x: string) => x.startsWith("friend");
+  assert.deepEqual(surpriseOrder(best, friends, 0.5), ["find 1", "find 2", "friend 1", "friend 2", "friend 3"]);
+  assert.equal(surpriseOrder(best, friends, 0.1)[0], "friend 1");
+  assert.equal(surpriseOrder(["friend 1"], friends, 0.9)[0], "friend 1");
+  assert.equal(surpriseOrder(["find 1"], friends, 0)[0], "find 1");
 });

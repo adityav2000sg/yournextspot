@@ -155,4 +155,75 @@ final class TripFitTests: XCTestCase {
         let d = try JSONDecoder().decode(TripDayPlan.self, from: Data(old.utf8))
         XCTAssertEqual(d.meals.first?.slot, .evening); XCTAssertNil(d.fixed); XCTAssertNil(d.meals.first?.near)
     }
+
+    // MARK: A conference, a hotel, and what the person wants
+
+    func testAConferenceFromNineGetsACafeOnTheWayIn() {
+        let d = plan(trip(5, 6, busy: [meeting(5, 9, 17, at: bkc)]), now: at(1, 9)).first
+        let c = d?.meals.first { $0.slot == .morning }
+        XCTAssertEqual(c?.spot?.id, "cafe by bkc")
+        XCTAssertEqual(clock(c), 7.75)
+        XCTAssertEqual(c?.near?.before, true)
+        XCTAssertFalse(slots(d).contains(.lunch))
+    }
+    func testAnEarlyConferenceGetsACafeOnTheWayOut() {
+        let d = plan(trip(5, 6, busy: [meeting(5, 8, 15.5, at: bkc)]), now: at(1, 9)).first
+        let c = d?.meals.first { $0.slot == .afternoon }
+        XCTAssertEqual(c?.spot?.id, "cafe by bkc")
+        XCTAssertEqual(clock(c), 16)
+        XCTAssertEqual(c?.near?.before, false)
+    }
+    func testAConferenceAtElevenDoesNotGetTwoCoffees() {
+        let d = plan(trip(5, 6, busy: [meeting(5, 11.5, 16, at: bkc)]), now: at(1, 9)).first
+        XCTAssertEqual(d?.meals.filter { $0.spot?.kind == "coffee" }.map { $0.spot!.id }, ["cafe by bkc"])
+    }
+    func testAnAllDayConferenceDrawsCoffeeAndLunchButTakesNoTime() {
+        let e = TripEvent(id: "conf", title: "Design conference", start: jan(5).at(0, dubai), end: jan(7).at(0, dubai), allDay: true, lat: bkc.lat, lng: bkc.lng, free: true)
+        let r = TripCalendar.read([e], home: dubai)
+        XCTAssertEqual(r.busy.first?.days, [jan(5), jan(6)])
+        let t = TripCalendar.attach(r, to: trip(5, 8), home: dubai), p = plan(t, now: at(1, 9))
+        XCTAssertEqual(slots(p.first), [.morning, .lunch, .evening])
+        XCTAssertEqual(p.first?.meals.prefix(2).map { $0.spot!.id }, ["cafe by bkc", "lunch by bkc"])
+        XCTAssertNotNil(p.first?.meals.first?.near)
+        XCTAssertNil(p.first?.meals.last?.near)
+        XCTAssertTrue(p.first { $0.day == jan(7) }!.meals.allSatisfy { $0.near == nil })
+    }
+    func testAnAllDayNoteWithNoPinIsNotAPlace() {
+        let e = TripEvent(id: "b", title: "Mum's birthday", start: jan(5).at(0, dubai), end: jan(6).at(0, dubai), allDay: true)
+        XCTAssertTrue(TripCalendar.read([e], home: dubai).busy.isEmpty)
+    }
+    func testTheFirstCoffeeIsNearTheHotel() {
+        var t = trip(5, 7); t.stays = [TripStay(id: "h", title: "Hotel", city: mumbai, checkIn: jan(5), checkOut: jan(7), lat: taj.lat, lng: taj.lng)]
+        let p = plan(t, now: at(1, 9))
+        func coffee(_ d: Int) -> TripMeal? { p.first { $0.day == jan(d) }?.meals.first { $0.slot == .morning } }
+        XCTAssertNil(coffee(5)?.near)
+        XCTAssertEqual(coffee(6)?.spot?.id, "cafe by taj")
+        XCTAssertEqual(coffee(6)?.near?.event, "h")
+        // Dinner isn't tied to the hotel, and none of it leaves the phone.
+        XCTAssertNil(p.first { $0.day == jan(6) }?.meals.last?.near)
+        XCTAssertTrue(p.map(\.withoutCalendar).allSatisfy { $0.fixed == nil && $0.meals.allSatisfy { $0.near == nil } })
+    }
+    func testOnlyWhatTheyWant() {
+        var w = TripDays.Wants(); w.slots = [.evening, .late]
+        let p = TripDays.plan(trip(5, 6), spots: [mumbai: pool], wants: w, now: at(1, 9), home: dubai)
+        XCTAssertEqual(slots(p.first), [.evening, .late])
+        XCTAssertEqual(p.first?.meals.last?.spot?.kind, "bar")
+        XCTAssertEqual(clock(p.first?.meals.last), 21.5)
+    }
+    func testATableStaysWhateverTheyWant() {
+        var w = TripDays.Wants(); w.slots = [.lunch]
+        let p = TripDays.plan(trip(5, 6, tables: [dinner(5, at: taj)]), spots: [mumbai: pool], wants: w, now: at(1, 9), home: dubai)
+        XCTAssertEqual(slots(p.first), [.lunch, .evening])
+    }
+    func testNoSecondDrinkWhenDinnerIsAlreadyOne() {
+        var w = TripDays.Wants(); w.slots = [.evening, .late]
+        let p = TripDays.plan(trip(5, 6), spots: [mumbai: pool], wants: w, now: at(5, 21), home: dubai)
+        XCTAssertEqual(p.first?.meals.count, 1)
+        XCTAssertEqual(p.first?.meals.first?.spot?.kind, "bar")
+    }
+    func testTheirOwnHabitsAnswerFirst() {
+        XCTAssertEqual(TripDays.usual([.evening]), Set(TripSlot.everyDay))
+        XCTAssertEqual(TripDays.usual(Array(repeating: .evening, count: 10) + Array(repeating: .late, count: 5) + [.morning]), [.evening, .late])
+        XCTAssertEqual(TripDays.usual(Array(repeating: .afternoon, count: 6) + Array(repeating: .lunch, count: 6)), [.morning, .lunch])
+    }
 }

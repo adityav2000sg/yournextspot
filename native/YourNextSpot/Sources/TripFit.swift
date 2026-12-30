@@ -18,6 +18,10 @@ struct TripFixed: Codable, Hashable, Identifiable {
     var at: TripPoint? = nil
     /// A table, so it takes a meal. Everything else only takes time.
     var table = false
+    /// The days of something with no hours: a three-day conference, or the hotel. It takes no time, and says where they'll be.
+    var days: [TripDay]? = nil
+    /// Where they sleep. Only the morning starts from there.
+    var stay = false
 }
 
 /// Why a place was picked where it was: it's close to something they're already going to.
@@ -69,7 +73,7 @@ enum TripFit {
     /// What's on that day in that city. An event somewhere else isn't: nobody walks out of an office in Dubai into lunch in Delhi.
     static func on(_ t: TripFound, _ d: TripDay, _ zone: TimeZone, city: TripPoint?) -> [TripFixed] {
         t.fixed.filter { e in
-            guard TripDay(e.start, zone) == d else { return false }
+            guard e.days?.contains(d) ?? (TripDay(e.start, zone) == d) else { return false }
             guard let a = e.at, let c = city else { return true }
             return TripCalendar.km(a.lat, a.lng, c.lat, c.lng) < elsewhere
         }.sorted { $0.start < $1.start }
@@ -80,25 +84,40 @@ enum TripFit {
         return (e.start.addingTimeInterval(-way), e.end.addingTimeInterval(way))
     }
     /// The event a meal should be close to: the one nearest to it in time, two and a quarter hours away at most.
-    static func anchor(_ start: Date, _ length: Double, _ all: [TripFixed]) -> (TripFixed, before: Bool)? {
-        all.filter { $0.at != nil }.compactMap { e -> (TripFixed, Bool, Double)? in
+    /// With none, the conference they're at that day, for coffee and lunch. With none of those, the hotel, for the first coffee.
+    static func anchor(_ start: Date, _ length: Double, _ all: [TripFixed], _ s: TripSlot) -> (TripFixed, before: Bool)? {
+        if let a = timed(start, length, all) { return a }
+        let whole = all.filter { $0.at != nil && $0.days != nil }
+        if s == .morning || s == .lunch, let e = whole.first(where: { !$0.stay }) { return (e, true) }
+        return s == .morning ? whole.first(where: \.stay).map { ($0, false) } : nil
+    }
+    private static func timed(_ start: Date, _ length: Double, _ all: [TripFixed]) -> (TripFixed, before: Bool)? {
+        all.filter { $0.at != nil && $0.days == nil }.compactMap { e -> (TripFixed, Bool, Double)? in
             let to = e.start.timeIntervalSince(start.addingTimeInterval(length * 3600)), from = start.timeIntervalSince(e.end)
             let gap = to >= 0 ? to : from
             return gap >= 0 && gap <= 2.25 * 3600 ? (e, to >= 0, gap) : nil
         }.min { $0.2 < $1.2 }.map { ($0.0, $0.1) }
     }
 
+    /// Half a day or more in one place, with a time: a conference, a workshop.
+    static func long(_ e: TripFixed) -> Bool { !e.table && e.days == nil && e.end.timeIntervalSince(e.start) >= 3 * 3600 }
+
     /// Where to stop beside a table that's already booked: coffee before it, or after it when it's lunch.
+    /// Beside a long event: coffee on the way in, or on the way out when that would be before half past seven.
     /// Nil when the day has no room for one.
     static func beside(_ e: TripFixed, _ d: TripDay, _ zone: TimeZone, after: Date, before: Date?, taken: [(Date, Date)]) -> (slot: TripSlot, at: Date)? {
-        guard e.table, e.at != nil else { return nil }
+        guard e.table || long(e), e.at != nil else { return nil }
         let need = 0.75 * 3600
         func open(_ s: TripSlot, _ t: Date) -> Bool {
             let w = TripFit.window(s)
             return t >= after && t >= d.at(w.from, zone) && t <= d.at(w.to, zone) && (before.map { t.addingTimeInterval(need) <= $0 } ?? true)
                 && !taken.contains { $0.0 < t.addingTimeInterval(need) && $0.1 > t }
         }
-        if TripDays.slot(e.start, zone) == .evening {
+        if long(e) {
+            let t = Date(timeIntervalSince1970: (e.start.addingTimeInterval(-1.25 * 3600).timeIntervalSince1970 / 900).rounded(.down) * 900)
+            if t >= max(after, d.at(7.5, zone)), t <= d.at(11, zone), before.map({ t.addingTimeInterval(need) <= $0 }) ?? true,
+               !taken.contains(where: { $0.0 < t.addingTimeInterval(need) && $0.1 > t }) { return (.morning, t) }
+        } else if TripDays.slot(e.start, zone) == .evening {
             // An hour and a quarter before, so there's time to sit and then to walk over. A late dinner: no later than six.
             let t = min(quarter(e.start.addingTimeInterval(-1.25 * 3600 - 899)), d.at(18, zone))
             return open(.afternoon, t) ? (.afternoon, t) : nil
@@ -119,7 +138,7 @@ enum TripFit {
                 let zone = m.city.zone ?? home, end = at.addingTimeInterval(window(m.slot).length * 3600)
                 let city = m.city.lat.flatMap { a in m.city.lng.map { TripPoint(lat: a, lng: $0) } }
                 let e = on(t, d.day, zone, city: city).first { e in
-                    !(d.fixed ?? []).contains { $0.id == e.id && $0.start == e.start && $0.end == e.end } && e.start < end && e.end > at
+                    !(d.fixed ?? []).contains { $0.id == e.id && $0.start == e.start && $0.end == e.end } && e.days == nil && e.start < end && e.end > at
                 }
                 return e.map { Clash(day: d.day, meal: m.id, event: $0) }
             }

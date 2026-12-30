@@ -102,7 +102,7 @@ final class Social: ObservableObject {
         guard let home = Self.home(store) else { return }
         if Date.now.timeIntervalSince(lastCheck) < 15 * 60, lastCity != nil, !notify { return }
         lastCheck = .now
-        guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first, let city = mark.locality else { return }
+        guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location, preferredLocale: .theirs).first, let city = mark.locality else { return }
         lastCity = city
         let away = location.distance(from: CLLocation(latitude: home.lat, longitude: home.lng)) > 50_000
         guard away, city.caseInsensitiveCompare(home.id) != .orderedSame else {

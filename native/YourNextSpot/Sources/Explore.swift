@@ -968,7 +968,8 @@ struct ExploreView: View {
                 if !typing { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() } }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
-                    TextField("Search an area or a spot", text: $m.query)
+                    TextField("", text: $m.query)
+                        .hint("Search an area or a spot", empty: m.query.isEmpty)
                         .focused($typing)
                         .submitLabel(.search)
                         .autocorrectionDisabled()

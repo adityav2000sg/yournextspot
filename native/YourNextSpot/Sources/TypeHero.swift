@@ -158,7 +158,7 @@ struct TypeHero<Accessory: View>: View {
                 if let also, !also.isEmpty {
                     Text(also).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.7))
                         .frame(maxWidth: 300, alignment: .leading)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
                 accessory.padding(.top, 8)

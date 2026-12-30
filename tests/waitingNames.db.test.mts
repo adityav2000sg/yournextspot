@@ -418,3 +418,44 @@ test("the pulse beats when something about your people changes, and only then", 
     await g.call("DELETE", `/friends/${a.id}`, undefined, 204); await changed("not friends any more");
   } finally { await t.done(); }
 });
+
+test("while the question waits: the day changes, the name comes off, the visit goes, a friend leaves", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera"] });
+    const o = (await a.tag("d1", { friendIds: [g.id], guests: ["Meera"] })).outing;
+    const m = await t.join("Meera Shah"), l = await link(t, a.id, code());
+    // Straight from the App Store, no link at all: found by name, asked, answered.
+    await m.call("POST", `/friends/${a.id}/request`);
+    assert.equal((await m.waiting()).invites.length, 0);
+    await a.call("POST", `/friends/${m.id}/accept`, undefined, 204);
+    assert.equal((await m.waiting()).invites.length, 1);
+    // The day changes while she hasn't answered.
+    await a.log("d1", { withNames: ["Priya", "Meera"], visitDate: "2026-12-20T19:00:00.000Z" });
+    await a.tag("d1", { friendIds: [g.id], guests: ["Meera"] });
+    const [inv] = (await m.waiting()).invites;
+    assert.equal(String(inv.visitDate).slice(0, 10), "2026-12-20");
+    // Ana takes her off (1.3.6 says who): the question goes, and nothing offers it again.
+    await a.tag("d1", { friendIds: [g.id], guests: [], takenOff: [m.id], namesOff: ["Meera"] });
+    assert.equal((await m.waiting()).invites.length, 0);
+    assert.equal((await m.waiting()).invites.length, 0);
+    // Put back, said yes, then Ana deletes hers: Priya never joined and Meera hasn't rated, so nothing's left to ask.
+    await a.tag("d1", { friendIds: [g.id, m.id], guests: [] });
+    assert.equal((await m.waiting()).invites.length, 1);
+    await m.call("POST", `/outings/${o.id}/accept`);
+    await a.call("DELETE", `/visits/${a.key("d1")}`, undefined, 204);
+    assert.equal((await m.waiting()).invites.length, 0);
+    await m.call("GET", `/outings/${o.id}`, undefined, 404);
+    // Not friends any more: the question stands, because the visit did happen. Only a block takes it away.
+    await a.log("d3", { withNames: ["Zoe"] });
+    const z = await t.join("Zoe Lim");
+    await z.call("POST", "/friends/invite", l);
+    assert.equal((await z.waiting()).invites.length, 1);
+    await z.call("DELETE", `/friends/${a.id}`, undefined, 204);
+    assert.equal((await z.waiting()).invites.length, 1);
+    await z.call("POST", `/blocks/${a.id}`, undefined, 204);
+    assert.equal((await z.waiting()).invites.length, 0);
+  } finally { await t.done(); }
+});

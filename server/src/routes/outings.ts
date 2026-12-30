@@ -36,7 +36,7 @@ const tagSchema = z.object({
   friendIds: z.array(z.string().min(1).max(40)).max(40).default([]),
   guests: z.array(z.string().trim().min(1).max(60)).max(MAX_GUESTS).optional(),
   bill: billSchema.nullable().optional(),
-  // Back to "Just mine": apps that leave nil fields out of the JSON send this instead of bill: null.
+  // The bill comes off: apps that leave nil fields out of the JSON send this instead of bill: null.
   clearBill: z.boolean().optional(),
   // From 1.3.6: there was no bill on it when this one was typed. If there is one by now, that one stays: whoever sent
   // this never saw it.
@@ -273,6 +273,9 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   const last = raw ? (await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } }, select: { sentBill: true } }))?.sentBill : null;
   const again = Boolean(raw && last && sameBill(last as unknown as Bill, raw));
   if (again && takenOff === undefined) bill = undefined;
+  // Before 1.3.6 "Just mine" took the bill off for everybody, and a friend who'd rated it lost what they'd spent. It only
+  // ever meant the sender's own amount, so with a friend in it the bill stays.
+  if (body.data.clearBill && takenOff === undefined && members.some((m) => m.userId !== userId && m.status === "joined")) bill = undefined;
   const what: SharedPart[] = [];
   if (bill !== undefined && stableJson(bill) !== stableJson(now?.bill)) what.push("bill");
   if ((guests !== undefined && stableJson(guests) !== stableJson(now?.guests ?? [])) || add.length || remove.length) what.push("who");
@@ -288,6 +291,8 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
     });
   }
 
+  // Taken off, then typed in again the same: that's a bill, not an old one sent along.
+  if (bill === null) await prisma.outingMember.updateMany({ where: { outingId, userId }, data: { sentBill: Prisma.DbNull } });
   // Only once it's in: sent again because the first try failed, it still has to count.
   if (raw && !again) await prisma.outingMember.updateMany({ where: { outingId, userId }, data: { sentBill: raw as unknown as Prisma.InputJsonValue } });
 

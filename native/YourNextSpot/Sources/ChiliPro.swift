@@ -351,8 +351,11 @@ final class Pro: ObservableObject {
         for await r in StoreKit.Transaction.currentEntitlements { consider(r) }
         // Nothing there can also be the App Store having a moment: a paid-up latest purchase still counts, unless Apple
         // says that subscription is over.
-        if best == nil {
-            for id in Self.ids {
+        // Pro for good is always asked for by name: with a subscription in the list, one just bought could be missing from it,
+        // and the page offered to sell it again.
+        let missing = best == nil ? Self.ids : plan != nil && best?.unsafePayloadValue.productID != Self.lifetimeID ? [Self.lifetimeID] : []
+        if !missing.isEmpty {
+            for id in missing {
                 let listed = await StoreKit.Transaction.latest(for: id)
                 // The same purchase in both: the list's copy is the one that knows about a refund.
                 let mine = handed[id].flatMap { $0.unsafePayloadValue.id == listed?.unsafePayloadValue.id ? nil : $0 }

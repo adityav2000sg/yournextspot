@@ -129,6 +129,7 @@ struct SearchAddView: View {
         }
         .sessionErrors()
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
+        .chosenAppearance()   // the after-log screen is dark, and closing it with the form left this one dark too
     }
 
     private func badge(_ p: Place) -> String? {

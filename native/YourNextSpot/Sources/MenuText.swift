@@ -154,7 +154,12 @@ enum MenuReading {
         let line = line.replacingOccurrences(of: #"(?:[.…·_]\s?){4,}"#, with: "... ", options: .regularExpression)
         guard line.count <= 160, line.contains(where: \.isNumber), let m = endRe.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
               let a = Range(m.range(at: 1), in: line), let gap = Range(m.range(at: 2), in: line) else { return nil }
-        let tail = String(line[gap.upperBound...]), name = String(line[a])
+        var tail = String(line[gap.upperBound...]), name = String(line[a])
+        // "Tomato salad9.50": the photo's reader left no space, and the point split the price in two.
+        if line[gap] == "." || line[gap] == ",", let last = name.last, last.isNumber {
+            let whole = String(name.reversed().prefix { $0.isNumber }.reversed())
+            name.removeLast(whole.count); tail = whole + line[gap] + tail
+        }
         guard let p = prices(in: tail, currency: currency) else { return nil }
         // Without a currency, cents or a gap, "Table for 2" and "Route 66" look the same as a dish.
         let plain = p.mark == nil && tail.range(of: #"\d[.,]\d{2}\b"#, options: .regularExpression) == nil && line[gap].trimmingCharacters(in: .whitespaces).isEmpty && line[gap].count < 2
@@ -203,6 +208,8 @@ enum MenuReading {
         // Dates, and a price that got into the name.
         if !said.isDisjoint(with: months), said.count <= 6, said.contains(where: { $0.allSatisfy(\.isNumber) }) || said.isSubset(of: months.union(days)) { return false }
         if markRe.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil { return false }
+        // "slices)": the end of a name whose start wasn't read.
+        if let shut = s.firstIndex(of: ")"), !s[..<shut].contains("(") { return false }
         return !s.hasSuffix("?")
     }
     private static let months: Set<String> = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
@@ -955,7 +962,65 @@ struct MenuSite {
 /// letter's height can be compared.
 struct MenuPiece { var text: String; var x, y, w, h: Double }
 
+/// Words where a photo has them: their four corners, in widths of the photo, down from the top. A menu in a hand is never quite straight.
+struct MenuBox {
+    var text: String
+    var topLeft, topRight, bottomRight, bottomLeft: SIMD2<Double>
+    fileprivate var along: SIMD2<Double> { (topRight - topLeft + bottomRight - bottomLeft) / 2 }
+    fileprivate var centre: SIMD2<Double> { (topLeft + topRight + bottomRight + bottomLeft) / 4 }
+}
+
 enum MenuLayout {
+    /// Turns the page upright and flattens what the angle of the photo did to it, so a price is level with its own dish and not the next one.
+    static func straight(_ boxes: [MenuBox]) -> [MenuPiece] {
+        func long(_ v: SIMD2<Double>) -> Double { (v.x * v.x + v.y * v.y).squareRoot() }
+        // Which way the words run: longer ones say it best. A logo or a stamp at its own angle doesn't count the second time.
+        var way = boxes.reduce(SIMD2<Double>.zero) { $0 + $1.along * long($1.along) }
+        for _ in 0..<2 where long(way) > 0 {
+            let unit = way / long(way)
+            way = boxes.filter { ($0.along * unit).sum() > 0.85 * long($0.along) }.reduce(.zero) { $0 + $1.along * long($1.along) }
+        }
+        let u = long(way) > 0 ? way / long(way) : SIMD2(1, 0)
+        func turned(_ p: SIMD2<Double>) -> SIMD2<Double> { SIMD2(p.x * u.x + p.y * u.y, p.y * u.x - p.x * u.y) }
+        struct Turned { var text: String, c: SIMD2<Double>, w: Double, h: Double, slope: Double }
+        let all = boxes.map { b -> Turned in
+            let a = turned(b.along), down = (b.bottomLeft - b.topLeft + b.bottomRight - b.topRight) / 2
+            return Turned(text: b.text, c: turned(b.centre), w: long(b.along), h: long(down), slope: a.x > 0 ? a.y / a.x : 9)
+        }
+        // Seen from an angle, the lines fan out: how steep they are changes across and down the page.
+        let good = all.filter { $0.w > $0.h * 3 && abs($0.slope) < 0.35 }
+        let mid = good.isEmpty ? .zero : good.reduce(SIMD2<Double>.zero) { $0 + $1.c } / Double(good.count)
+        var fit = [0.0, 0, 0]
+        if good.count >= 6 {
+            var trust = good.map { $0.w * $0.w }
+            for _ in 0..<4 {
+                var m = [[0.0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+                for (g, t) in zip(good, trust) {
+                    let v = [1, g.c.x - mid.x, g.c.y - mid.y]
+                    for i in 0..<3 { for j in 0..<3 { m[i][j] += t * v[i] * v[j] }; m[i][3] += t * v[i] * g.slope }
+                }
+                // A little weight against fanning, so a page with few words stays flat.
+                let whole = trust.reduce(0, +); m[1][1] += whole * 0.002; m[2][2] += whole * 0.002
+                for i in 0..<3 {
+                    guard abs(m[i][i]) > 1e-12 else { continue }
+                    for k in 0..<3 where k != i { let f = m[k][i] / m[i][i]; for j in 0..<4 { m[k][j] -= f * m[i][j] } }
+                }
+                fit = (0..<3).map { abs(m[$0][$0]) > 1e-12 ? m[$0][3] / m[$0][$0] : 0 }
+                trust = good.map { g in
+                    let off = abs(g.slope - fit[0] - fit[1] * (g.c.x - mid.x) - fit[2] * (g.c.y - mid.y))
+                    return g.w * g.w / (1 + (off / 0.02) * (off / 0.02))
+                }
+            }
+        }
+        return all.map { t in
+            // Follows its line back to the middle of the page, and takes the height it has there.
+            let dx = t.c.x - mid.x
+            var y = t.c.y
+            for _ in 0..<4 { y = t.c.y - dx * (fit[0] + fit[1] * dx / 2 + fit[2] * ((y + t.c.y) / 2 - mid.y)) }
+            return MenuPiece(text: t.text, x: t.c.x - t.w / 2, y: y - t.h / 2, w: t.w, h: t.h)
+        }
+    }
+
     /// Pieces into lines in the order you'd read them: each column top to bottom, a price beside its own dish.
     static func lines(_ pieces: [MenuPiece], local: String) -> [MenuLine] {
         guard !pieces.isEmpty else { return [] }
@@ -975,7 +1040,7 @@ enum MenuLayout {
                     let gap = p.x - last.x1
                     if price, !last.text.isEmpty, !last.priced || gap < usual * 4 { row[row.count - 1].text += "  " + p.text; row[row.count - 1].x1 = p.x + p.w; row[row.count - 1].priced = true; continue }
                     // One line the reader broke in two.
-                    if !last.priced, gap < usual * 1.2 { row[row.count - 1].text += " " + p.text; row[row.count - 1].x1 = p.x + p.w; row[row.count - 1].words1 = p.x + p.w; row[row.count - 1].priced = MenuReading.endPrice(p.text, currency: local).map { !$0.plain } ?? false; continue }
+                    if !last.priced, gap < usual * 1.5 { row[row.count - 1].text += " " + p.text; row[row.count - 1].x1 = p.x + p.w; row[row.count - 1].words1 = p.x + p.w; row[row.count - 1].priced = MenuReading.endPrice(p.text, currency: local).map { !$0.plain } ?? false; continue }
                 }
                 row.append(Cell(text: p.text, x0: p.x, x1: p.x + p.w, words1: p.x + p.w, y: p.y, h: p.h, priced: MenuReading.endPrice(p.text, currency: local).map { !$0.plain } ?? false))
             }
@@ -983,14 +1048,22 @@ enum MenuLayout {
         }
         // Then columns: a cell joins the column it overlaps most. A title across the whole page starts a new band.
         var out: [MenuLine] = [], columns: [(x0: Double, x1: Double, cells: [Cell])] = []
+        // "PANCAKES" over "bacon" and "salmon": capitals make a title where a priced dish comes next and isn't in capitals too.
+        func capitals(_ t: String) -> Bool { t.filter(\.isLetter).count > 3 && t == t.uppercased() && t != t.lowercased() }
+        let worded = cells.filter { $0.text.contains(where: \.isLetter) }, shouted = worded.filter { capitals($0.text) }.count * 3 < worded.count
         func close() {
-            for c in columns.sorted(by: { $0.x0 < $1.x0 }) { for cell in c.cells { out.append(MenuLine(text: cell.text, heading: cell.h > usual * 1.35 && !cell.priced)) } }
+            for c in columns.sorted(by: { $0.x0 < $1.x0 }) { for (i, cell) in c.cells.enumerated() {
+                let over = shouted && capitals(cell.text) && i + 1 < c.cells.count && c.cells[i + 1].priced
+                out.append(MenuLine(text: cell.text, heading: (cell.h > usual * 1.35 || over) && !cell.priced))
+            } }
             columns = []
         }
         for c in cells.sorted(by: { $0.y < $1.y }) {
             let over = columns.indices.map { i in (i, min(columns[i].x1, c.x1) - max(columns[i].x0, c.x0)) }.filter { $0.1 > 0 }
             if over.count > 1, c.h > usual * 1.2 { close() }
             if let hit = over.max(by: { $0.1 < $1.1 }), !columns.isEmpty {
+                // A price on its own, well below the words over it, is for something else on the page.
+                if MenuReading.onlyPrice(c.text, currency: local) != nil, let up = columns[hit.0].cells.last, c.y + c.h / 2 - up.y - up.h / 2 > usual * 2.6 { continue }
                 columns[hit.0].cells.append(c)
                 // A column is as wide as its dishes, not its widest title.
                 if over.count == 1 { columns[hit.0].x0 = min(columns[hit.0].x0, c.x0); columns[hit.0].x1 = max(columns[hit.0].x1, c.x1) }
@@ -1001,6 +1074,15 @@ enum MenuLayout {
     }
 
     static func menu(pages: [[MenuPiece]], local: String) -> MenuText? {
-        MenuReading.menu(pages.flatMap { lines($0, local: local) }, local: local)
+        guard var m = MenuReading.menu(pages.flatMap { lines($0, local: local) }, local: local) else { return nil }
+        // "$495" among prices like 4.75: the point didn't show in the photo. The dish stays, without a price.
+        let cents = m.dishes.compactMap(\.price).filter { $0 != $0.rounded() }.sorted()
+        if cents.count >= 3, cents.count * 3 >= m.dishes.count {
+            let middle = cents[cents.count / 2]
+            for g in m.groups.indices { for d in m.groups[g].dishes.indices {
+                if let v = m.groups[g].dishes[d].price, v == v.rounded(), v >= 100, v > middle * 12, v / 100 > middle / 5, v / 100 < middle * 5 { m.groups[g].dishes[d].price = nil }
+            } }
+        }
+        return m
     }
 }

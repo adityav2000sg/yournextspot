@@ -329,11 +329,11 @@ enum MenuReader {
         guard (try? VNImageRequestHandler(cgImage: img, orientation: turned).perform([req])) != nil else { return [] }
         let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(turned)
         let tall = sideways ? Double(img.width) / Double(img.height) : Double(img.height) / Double(img.width)
-        return (req.results ?? []).compactMap { o in
+        func at(_ p: CGPoint) -> SIMD2<Double> { SIMD2(Double(p.x), Double(1 - p.y) * tall) }
+        return MenuLayout.straight((req.results ?? []).compactMap { o in
             guard let t = o.topCandidates(1).first, t.confidence >= 0.3 else { return nil }
-            let b = o.boundingBox
-            return MenuPiece(text: t.string, x: Double(b.minX), y: Double(1 - b.maxY) * tall, w: Double(b.width), h: Double(b.height) * tall)
-        }
+            return MenuBox(text: t.string, topLeft: at(o.topLeft), topRight: at(o.topRight), bottomRight: at(o.bottomRight), bottomLeft: at(o.bottomLeft))
+        })
     }
 }
 

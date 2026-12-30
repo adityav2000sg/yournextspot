@@ -33,6 +33,35 @@ final class MapLookUITests: XCTestCase {
         big(app).pinch(withScale: 5, velocity: 5); sleep(4); shot("t5-in-by-hand")
     }
 
+    /// Opened so a pin's head is just under the kinds, then tapped on the head.
+    func testAHeadByTheHeader() {
+        var lat = 1.2730
+        for _ in 0..<5 {
+            let app = open(["-tab", "home", "-map", "-mapAt", "\(lat),103.8425,4"])
+            XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(5)
+            let pin = app.buttons["Bar Cicheti"].firstMatch, bars = app.buttons["Bars"].firstMatch
+            let f = pin.waitForExistence(timeout: 5) ? pin.frame : .zero, gap = f.minY - bars.frame.maxY
+            if gap < 1 || gap > 12 { lat += (gap - 6) * -3.2 / 111_000; app.terminate(); continue }
+            shot("a4-head-by-header")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.minY + 7)).tap()
+            let up = app.buttons["Close"].waitForExistence(timeout: 6); sleep(3); shot("a4-head-tapped")
+            return XCTAssertTrue(up, "Tapping the head didn't open the card")
+        }
+        XCTFail("Never got the pin next to the header")
+    }
+
+    /// Hold a pin, see its verdict bar, close it.
+    func testHoldingAPin() {
+        let app = open(["-tab", "home", "-map", "-mapAt", "1.2795,103.8425,4"])
+        XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(8)
+        let pin = app.buttons["Bar Cicheti"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "Bar Cicheti isn't on the map")
+        pin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).press(forDuration: 1.2)
+        XCTAssertTrue(app.staticTexts["How was it?"].waitForExistence(timeout: 8), "No verdict bar")
+        sleep(3); shot("t8-verdict")
+        app.buttons["Close"].firstMatch.tap(); sleep(2); shot("t8-verdict-closed")
+    }
+
     func testBackSearchAndKindsAnswer() {
         let app = open(["-tab", "home", "-map", "-mapAt", "1.283,103.845,12"])
         XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(5)

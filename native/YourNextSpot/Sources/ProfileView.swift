@@ -511,6 +511,7 @@ struct PrivacyPage: View {
             }
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("terms")) { Label("Terms", systemImage: "doc.text") }
             }
         }
     }
@@ -642,6 +643,7 @@ struct AboutPage: View {
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("terms")) { Label("Terms", systemImage: "doc.text") }
             }
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")

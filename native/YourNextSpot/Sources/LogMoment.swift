@@ -209,7 +209,7 @@ struct MomentView: View {
         .padding(.bottom, 16)
     }
     private func undoButton(_ q: Quick) -> some View {
-        Button("Undo") { closed = true; q.undo() }
+        Button("Undo") { if !closed { closed = true; q.undo() } }
             .font(.system(.body, weight: .semibold)).fixedSize().tapTarget().buttonStyle(.pressable)
     }
     private var logged: some View {

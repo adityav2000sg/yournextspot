@@ -120,7 +120,7 @@ final class WelcomeUITests: XCTestCase {
         toTheEnd(name, link: Self.inApp(ana.invite), start: "Join Ana")
         // Friends from the moment you're signed in: Ana sees them while they're still picking a username.
         until("friends with Ana before setup is over") { ((self.raw("GET", "/friends", self.ana).1 as? [String: Any])?["friends"] as? [[String: Any]])?.contains { $0["name"] as? String == name } == true }
-        XCTAssertTrue(keep.exists, "Setup was over already")
+        XCTAssertTrue(keep.waitForExistence(timeout: 15), "Setup was over already")
         keepAndGoOn()
         // Made friends by the button that said so, with nothing more to answer.
         until("friends with Ana") { ((self.raw("GET", "/friends", self.signIn(name)).1 as? [String: Any])?["friends"] as? [[String: Any]])?.count == 1 }

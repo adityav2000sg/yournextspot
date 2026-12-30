@@ -1,11 +1,12 @@
-import { Router } from "express";
+import crypto from "node:crypto";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma.js";
 import { sendOtpEmail } from "../lib/email.js";
 import { isRealEmail } from "../lib/placeholderEmail.js";
 import { env, canEmailAnyone, hasEmail } from "../env.js";
-import { clearToken, issueToken, readToken } from "../lib/auth.js";
+import { clearToken, issueToken, liveAuth, requireAuth, revokeSignIn, type AuthPayload } from "../lib/auth.js";
 import { ensureDefaultLockers } from "../lib/lockers.js";
 import { deleteAccount } from "../lib/account.js";
 
@@ -27,7 +28,7 @@ function allowed(key: string, maximum: number, windowMs: number) {
 }
 
 function genCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 const emailSchema = z.object({ email: z.string().email().refine(isRealEmail) });
@@ -118,7 +119,7 @@ authRouter.post("/verify-otp", async (req, res) => {
 });
 
 authRouter.get("/me", async (req, res) => {
-  const auth = readToken(req);
+  const auth = await liveAuth(req);
   if (!auth) return res.json({ user: null });
   const user = await prisma.user.findUnique({ where: { id: auth.userId } });
   if (!user) return res.json({ user: null });
@@ -128,14 +129,15 @@ authRouter.get("/me", async (req, res) => {
   });
 });
 
-authRouter.post("/logout", (_req, res) => {
+authRouter.post("/logout", async (req, res) => {
+  const auth = await liveAuth(req);
+  if (auth) await revokeSignIn(auth);
   clearToken(res);
   res.status(204).end();
 });
 
-authRouter.patch("/me", async (req, res) => {
-  const auth = readToken(req);
-  if (!auth) return res.status(401).json({ error: "Not signed in." });
+authRouter.patch("/me", requireAuth, async (req, res) => {
+  const auth = (req as Request & { auth: AuthPayload }).auth;
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Enter a valid profile name." });
   const user = await prisma.user.update({
@@ -145,11 +147,8 @@ authRouter.patch("/me", async (req, res) => {
   res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
 });
 
-authRouter.delete("/account", async (req, res) => {
-  const auth = readToken(req);
-  if (!auth) return res.status(401).json({ error: "Not signed in." });
-  const exists = await prisma.user.findUnique({ where: { id: auth.userId }, select: { id: true } });
-  if (exists) await deleteAccount(auth.userId);
+authRouter.delete("/account", requireAuth, async (req, res) => {
+  await deleteAccount((req as Request & { auth: AuthPayload }).auth.userId);
   clearToken(res);
   res.status(204).end();
 });

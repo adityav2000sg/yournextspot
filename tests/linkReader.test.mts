@@ -33,21 +33,20 @@ test("preview tags", () => {
 
 test("Instagram's pages are never opened, wherever the link starts from", async () => {
   const { readLink } = await import("../server/src/lib/linkFetch.ts");
-  const real = globalThis.fetch, asked: string[] = [];
-  globalThis.fetch = (async (u: string) => {
-    asked.push(String(u));
-    if (String(u).includes("short.example")) return new Response(null, { status: 302, headers: { location: "https://www.instagram.com/reel/abc/" } });
-    if (String(u).includes("inside.example")) return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest" } });
-    if (String(u).includes("oembed")) return new Response(JSON.stringify({ title: "Dinner at Kurasu Kyoto", author_name: "a" }));
-    return new Response(`<meta property="og:title" content="Atlas Bar">`);
-  }) as typeof fetch;
-  try {
-    assert.deepEqual(await readLink("https://www.instagram.com/reel/abc/"), { caption: "", author: null, thumbnail: null, kind: "instagram" });
-    assert.equal(asked.length, 0);
-    assert.equal((await readLink("https://short.example/x")).caption, "");
-    assert.equal((await readLink("https://inside.example/x")).caption, "");
-    assert.ok(!asked.some((u) => /instagram|169\.254/.test(u)));
-    assert.equal((await readLink("https://www.tiktok.com/@a/video/1")).caption, "Dinner at Kurasu Kyoto");
-    assert.equal((await readLink("https://eater.example/atlas")).caption, "Atlas Bar");
-  } finally { globalThis.fetch = real; }
+  const asked: string[] = [];
+  const to = (location: string) => ({ status: 302, location, text: "" }), page = (text: string) => ({ status: 200, location: null, text });
+  const open = async (u: string) => {
+    asked.push(u);
+    if (u.includes("short.example")) return to("https://www.instagram.com/reel/abc/");
+    if (u.includes("inside.example")) return to("http://169.254.169.254/latest");
+    if (u.includes("oembed")) return page(JSON.stringify({ title: "Dinner at Kurasu Kyoto", author_name: "a" }));
+    return page(`<meta property="og:title" content="Atlas Bar">`);
+  };
+  assert.deepEqual(await readLink("https://www.instagram.com/reel/abc/", open), { caption: "", author: null, thumbnail: null, kind: "instagram" });
+  assert.equal(asked.length, 0);
+  assert.equal((await readLink("https://short.example/x", open)).caption, "");
+  assert.equal((await readLink("https://inside.example/x", open)).caption, "");
+  assert.ok(!asked.some((u) => /instagram|169\.254/.test(u)));
+  assert.equal((await readLink("https://www.tiktok.com/@a/video/1", open)).caption, "Dinner at Kurasu Kyoto");
+  assert.equal((await readLink("https://eater.example/atlas", open)).caption, "Atlas Bar");
 });

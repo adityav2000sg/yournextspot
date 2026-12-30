@@ -35,6 +35,7 @@ export function clearToken(res: Response) {
   });
 }
 
+/** The token alone, which may be from a cancelled sign-in: routes ask requireAuth or liveAuth. */
 export function readToken(req: Request): AuthPayload | null {
   // The native iOS app sends "Authorization: Bearer <token>"; the web app uses the cookie.
   const header = req.headers.authorization;
@@ -109,16 +110,28 @@ export async function pruneRevokedTokens() {
   return (await prisma.revokedToken.deleteMany({ where: { expiresAt: { lt: new Date() } } })).count;
 }
 
-/** A valid token isn't enough: the account behind it must still exist (tokens outlive deleted accounts). */
-export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+/** A valid token isn't enough: the account behind it must still exist (tokens outlive deleted accounts), and the sign-in not be cancelled. */
+async function check(req: Request): Promise<{ auth: AuthPayload } | { error: string }> {
   const auth = readToken(req);
-  if (!auth || typeof auth.userId !== "string" || !auth.userId) return res.status(401).json({ error: "Not signed in." });
+  if (!auth || typeof auth.userId !== "string" || !auth.userId) return { error: "Not signed in." };
   const a = await account(auth.userId);
-  if (!a.exists) return res.status(401).json({ error: "Not signed in." });
+  if (!a.exists) return { error: "Not signed in." };
   // Issued before "Sign out everywhere" (iat is in whole seconds, as is the cut-off).
-  if (a.validAfter && (typeof auth.iat !== "number" || auth.iat * 1000 < a.validAfter)) return res.status(401).json({ error: "Signed out." });
-  if (auth.jti && (await isRevoked(auth.jti))) return res.status(401).json({ error: "Signed out." });
-  if (a.banned && !bannedMay(req.method, req.originalUrl)) return res.status(403).json(CUT_OFF);
-  (req as Request & { auth: AuthPayload }).auth = { ...auth, banned: a.banned };
+  if (a.validAfter && (typeof auth.iat !== "number" || auth.iat * 1000 < a.validAfter)) return { error: "Signed out." };
+  if (auth.jti && (await isRevoked(auth.jti))) return { error: "Signed out." };
+  return { auth: { ...auth, banned: a.banned } };
+}
+
+/** Who is asking, for pages that also work signed out. The same checks as requireAuth, and null instead of a refusal. */
+export async function liveAuth(req: Request): Promise<AuthPayload | null> {
+  const c = await check(req);
+  return "auth" in c ? c.auth : null;
+}
+
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const c = await check(req);
+  if ("error" in c) return res.status(401).json({ error: c.error });
+  if (c.auth.banned && !bannedMay(req.method, req.originalUrl)) return res.status(403).json(CUT_OFF);
+  (req as Request & { auth: AuthPayload }).auth = c.auth;
   next();
 }

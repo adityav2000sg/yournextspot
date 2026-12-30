@@ -4,7 +4,7 @@ import {
   secretToId, startRoom, submitSwipes, touch, vote, waitForChange,
 } from "../lib/showdown.js";
 import { slidingWindow } from "../lib/rateLimit.js";
-import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
+import { liveAuth, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
 import { prisma } from "../prisma.js";
 import { hasPush, pushToUser } from "../lib/push.js";
@@ -75,7 +75,7 @@ showdownRouter.post("/mine", requireAuth, (req, res) =>
 
 showdownRouter.post("/:code/join", async (req, res) => {
   if (tooManyMisses(req, res)) return;
-  const userId = readToken(req)?.userId;
+  const userId = (await liveAuth(req))?.userId;
   // Someone blocked either way can't walk into the other's own lobby: it looks like any wrong code.
   const owner = (() => { try { return getRoom(req.params.code).ownerId; } catch { return undefined; } })();
   const shut = owner && userId && owner !== userId && (await blockedIds(owner)).has(userId);

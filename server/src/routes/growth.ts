@@ -2,7 +2,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
-import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
+import { liveAuth, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { PERSON_SOURCES, SOURCES, cohorts, kFactor, comeBack, loggers, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
 import { findByCode, normaliseCode } from "./native.js";
@@ -48,7 +48,7 @@ const Diagnostic = z.object({
 
 /** Sent by the app when MetricKit hands it yesterday's reports. Signed in or not (a crash can come before sign-in). */
 growthRouter.post("/diagnostics", async (req, res) => {
-  const who = readToken(req)?.userId ?? null;
+  const who = (await liveAuth(req))?.userId ?? null;
   if (!diagTries.take(who ?? `ip:${req.ip}`)) return res.status(429).json(TOO_MANY);
   const body = Diagnostic.safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Couldn't read that report." });

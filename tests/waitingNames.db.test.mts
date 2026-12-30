@@ -459,3 +459,23 @@ test("while the question waits: the day changes, the name comes off, the visit g
     assert.equal((await z.waiting()).invites.length, 0);
   } finally { await t.done(); }
 });
+
+test("a tag sent four times at once is one shared visit and one question; somebody who takes theirs off keeps their name on the bill", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), b = await t.join("Priya Rao");
+    await t.befriend(a, b);
+    await a.log("d1", { withNames: ["Priya"] });
+    const bill = { currency: "SGD", mode: "even", total: 100, parts: [{ userId: a.id }, { userId: b.id }] };
+    const all = await Promise.all([1, 2, 3, 4].map(() => a.tag("d1", { friendIds: [b.id], bill, paidBy: a.id })));
+    assert.equal(new Set(all.map((x) => x.outing.id)).size, 1);
+    assert.equal((await b.waiting()).invites.length, 1);
+    assert.equal(await t.prisma.outing.count({ where: { creatorId: a.id } }), 1, "a spare one left behind");
+    await b.call("POST", `/outings/${all[0].outing.id}/accept`);
+    await b.log("mine", { outingId: all[0].outing.id });
+    await b.call("DELETE", `/visits/${b.key("mine")}`, undefined, 204);
+    const mine = (await a.call("GET", `/outings/${all[0].outing.id}`)).outing;
+    assert.equal(mine.shares.find((s: Json) => s.userId === b.id).name, "Priya");
+    assert.ok(!mine.people.some((p: Json) => p.id === b.id), "still at the table");
+  } finally { await t.done(); }
+});

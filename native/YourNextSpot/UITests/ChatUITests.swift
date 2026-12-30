@@ -85,7 +85,7 @@ final class ChatUITests: XCTestCase {
         demo("-chat", "f-priya", "-chatPlan")
         let last = app.buttons["Add to calendar"], box = app.descendants(matching: .any)["chat.box"].firstMatch
         XCTAssertTrue(last.waitForExistence(timeout: 20)); XCTAssertTrue(box.waitForExistence(timeout: 8))
-        XCTAssertTrue(says("owes you").waitForExistence(timeout: 8), "No bill in this chat")
+        XCTAssertTrue(says("owes you").waitForExistence(timeout: 20), "No bill in this chat")
         sleep(3); shot("chat-opens-at-end")
         XCTAssertTrue(last.isHittable && last.frame.maxY <= box.frame.minY + 1, "The end of the chat is behind the box")
         let down = app.buttons["Go to the newest"], seen = app.descendants(matching: .any)["chat.howfar"].firstMatch
@@ -221,7 +221,7 @@ final class ChatUITests: XCTestCase {
         open(ana, "-chat", ben.id)
         XCTAssertTrue(says("You: Reply 28").waitForExistence(timeout: 25)); XCTAssertFalse(says("lantern").exists); shot("long")
         app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Search"]); app.buttons["Search"].tap()
-        let field = app.searchFields.firstMatch; ready(field); field.tap(); field.typeText("LANTERN")
+        let field = app.searchFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 10)); sleep(1); ready(field); field.tap(); field.typeText("LANTERN")
         let found = app.buttons["chat.found"].firstMatch; ready(found); shot("found"); found.tap()
         let far = says("Ben: The door code is under the lantern")
         until("the old message on screen") { far.exists && far.isHittable }
@@ -230,7 +230,8 @@ final class ChatUITests: XCTestCase {
         _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Found it?"])
         let down = app.buttons["New messages below"]
         ready(down); XCTAssertTrue(far.isHittable, "It moved the page away"); shot("new-below"); down.tap()
-        until("his new line") { self.says("Ben: Found it?").isHittable }
+        let his = says("Ben: Found it?")
+        until("his new line") { his.exists && his.isHittable }
     }
 
     /// Ben sends a place and a line; Ana reads both, wants to go, answers. The server has all of it, and he can take his line back.

@@ -214,6 +214,8 @@ enum MenuReading {
         if !w.isDisjoint(with: ["tote", "totes", "tshirt", "shirt", "shirts", "hoodie", "hoodies", "sweatshirt", "apron", "aprons", "tumbler", "tumblers", "keychain", "keychains", "keyring", "sticker", "stickers", "cookbook", "cookbooks", "notebook",
                                 "poster", "posters", "postcard", "postcards", "candle", "candles", "giftcard", "hamper", "hampers", "voucher", "vouchers", "merch", "merchandise", "socks", "umbrella", "aeropress", "chemex", "subscription"]) { return true }
         let l = key(s)
+        // "'Dine Hard' Tee". On its own it's German for tea.
+        if s.range(of: #"['"’”]\s*(?:tee|cap)s?$"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
         return l.range(of: #"\b(?:book|books|mug|mugs|gift cards?|gift sets?|gift box(?:es)?|t shirts?|baseball cap|filter papers?|whole beans?|wholesale coffee|coffee beans?)$"#, options: .regularExpression) != nil
     }
     private static let days: Set<String> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "to", "and", "daily", "weekdays", "weekends"]
@@ -245,7 +247,8 @@ enum MenuReading {
     // MARK: Lines into a menu
 
     /// `local` is the currency of the country the spot is in. Nil: it isn't a menu, or it can't be read cleanly.
-    static func menu(_ lines: [MenuLine], local: String) -> MenuText? {
+    /// `web`: a page is full of numbers that aren't prices (years, steps, counts), so most must say their currency or their cents.
+    static func menu(_ lines: [MenuLine], local: String, web: Bool = false) -> MenuText? {
         var lines = lines.map { l -> MenuLine in
             var l = l; l.text = l.text.replacingOccurrences(of: "\u{00A0}", with: " ").trimmingCharacters(in: .whitespacesAndNewlines); return l
         }.filter { !$0.text.isEmpty }
@@ -265,6 +268,16 @@ enum MenuReading {
         let plain = kinds.filter { if case .dish(_, _, true) = $0 { true } else { false } }.count
         let marked = kinds.filter { if case .dish(_, _, false) = $0 { true } else if case .price(let p) = $0 { p.mark != nil } else { false } }.count
         if plain < 6 || marked > plain { kinds = kinds.map { if case .dish(_, _, true) = $0 { .words } else { $0 } } }
+
+        if web {
+            let all = lines.indices.compactMap { i -> Bool? in
+                switch kinds[i] {
+                case .words: nil
+                case .price(let p), .dish(_, let p, _): p.mark != nil || lines[i].text.range(of: #"\d[.,]\d{2}\b"#, options: .regularExpression) != nil
+                }
+            }
+            if all.filter({ $0 }).count * 10 < all.count * 7 { return nil }
+        }
 
         // Which look the names have. Between one price and the next come a heading, a name and a description, in any mix:
         // the look that turns up before the most prices is the name's.
@@ -289,7 +302,10 @@ enum MenuReading {
             }
         }
         let styled = Set(lines.map(\.style)).count > 1
-        let nameStyle: String? = !styled ? nil : seen.max { a, b in
+        // A look that's the page's own heading, and nearly as common as any: that's the name, and what follows it describes it.
+        let headed = Set(lines.filter(\.heading).map(\.style)), most = seen.values.map(\.said.count).max() ?? 0
+        let titled = seen.filter { headed.contains($0.key) && $0.value.said.count * 10 >= most * 7 }
+        let nameStyle: String? = !styled ? nil : (titled.isEmpty ? seen : titled).max { a, b in
             if a.value.said.count != b.value.said.count { return a.value.said.count < b.value.said.count }
             return a.value.back != b.value.back ? a.value.back < b.value.back : a.key > b.key
         }?.key
@@ -400,6 +416,9 @@ enum MenuReading {
         m.groups = m.groups.reduce(into: []) { out, g in
             if let last = out.last, last.title == g.title { out[out.count - 1].dishes += g.dishes } else { out.append(g) }
         }
+        // Signs that it was read the wrong way round: a heading for every other dish, or names that are lists of what's in them.
+        if m.dishes.count >= 8, m.groups.count * 2 > m.dishes.count { return nil }
+        if m.dishes.filter({ $0.name.contains(",") }).count * 3 > m.dishes.count { return nil }
         let all = m.dishes, prices = all.compactMap(\.price).sorted()
         guard all.count >= 5, all.count <= 600, prices.count * 2 >= all.count else { return nil }
         // Real menus have several prices, short names, and nothing absurd in the middle.
@@ -475,7 +494,7 @@ enum MenuHTML {
     static func menu(_ html: String, local: String) -> MenuText? {
         if isShop(html) { return nil }
         // What the page tells search engines is the cleanest, then what it shows, then the data it draws itself from.
-        let said = structured(html, local: local), shown = MenuReading.menu(lines(html), local: local)
+        let said = structured(html, local: local), shown = MenuReading.menu(lines(html), local: local, web: true)
         if let said, said.dishes.count >= (shown?.dishes.count ?? 0) / 2 { return said }
         return shown ?? embedded(html, local: local)
     }
@@ -920,6 +939,9 @@ struct MenuSite {
         let parts = (Self.areas[country] ?? []).filter { all.contains(" \($0) ") }
         func isMine(_ a: String) -> Bool { !Set(Self.words(a)).subtracting(Self.loose).subtracting(Self.words(city)).isDisjoint(with: mine) || own.contains(" \(a) ") }
         if !parts.isEmpty, !parts.contains(where: isMine) { return false }
+        // A row of branches to pick from, and the page opens on one of them: whose prices these are, it doesn't say to us.
+        let linked = parts.filter { link.contains(" \($0) ") }
+        if linked.isEmpty, Set(parts.map { a in parts.filter { $0.contains(a) }.max { $0.count < $1.count } ?? a }).count >= 3 { return false }
         let at = Set(Self.words(link)).intersection(Self.venues)
         if !at.isEmpty, at.isDisjoint(with: Self.words(own)) { return false }
         if !several || under { return true }

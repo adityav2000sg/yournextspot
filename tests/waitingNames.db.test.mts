@@ -260,3 +260,92 @@ test("the visit's own link still says yes, also after they were offered it by na
     assert.equal((await k.waiting()).invites.length, 0);
   } finally { await t.done(); }
 });
+
+/** The questions in the app, as "visit: is <person> your <name>". */
+const asks = async (p: Awaited<ReturnType<Awaited<ReturnType<typeof table>>["join"]>>) => ((await p.call("GET", "/outings")).who as Json[]).map((q) => `${q.person.name} = ${q.name}`);
+const say = (p: any, q: Json, yes: boolean, status = 200) => p.call("POST", "/outings/who", { clientKey: q.clientKey, name: q.name, personId: q.person.id, yes }, status);
+
+test("Is Meera the Aunty at your dinner? Yes: they're asked, with the bill share moved over", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya Rao", "Aunty"] });
+    const o = (await a.tag("d1", { friendIds: [g.id], guests: ["Aunty"], bill: { currency: "S$", total: 60, mode: "percent", parts: [{ userId: a.id, value: 50 }, { name: "Aunty", value: 50 }] } })).outing;
+    await g.log("g1", { outingId: o.id, withNames: ["Ana Wee"] });
+    assert.deepEqual(await asks(a), []);
+    const m = await t.join("Meera Shah");
+    await m.call("POST", "/friends/invite", await link(t, a.id, code()));
+    assert.deepEqual(await asks(a), ["Meera Shah = Aunty"]);
+    assert.deepEqual(await asks(g), [], "only whoever typed it is asked");
+    assert.deepEqual(await asks(m), []);
+    assert.equal((await m.waiting()).invites.length, 0);
+    const [q] = (await a.call("GET", "/outings")).who;
+    assert.equal(q.place, "Orto");
+    // Nobody else can answer it, and only the open question can be answered.
+    await say(g, q, true, 409);
+    await say(a, { ...q, name: "Priya Rao" }, true, 409);
+    await say(a, { ...q, person: { id: g.id } }, true, 409);
+    const done = await say(a, q, true);
+    assert.deepEqual(names(done.outing), ["Meera Shah", "Priya Rao"]);
+    assert.equal(done.outing.people.find((p: Json) => p.id === m.id).was, "Aunty");
+    assert.deepEqual(done.who, []);
+    const { invites } = await m.waiting();
+    assert.equal(invites.length, 1);
+    assert.equal(invites[0].you.accepted, false);
+    assert.equal(invites[0].bill ?? null, null);
+    assert.equal((await a.call("GET", `/outings/${o.id}`)).outing.bill.parts.find((p: Json) => p.userId === m.id).value, 50);
+    await say(a, q, true, 409);
+    // It wasn't them after all: the name's back, and it isn't asked about them again.
+    await m.call("POST", `/outings/${o.id}/decline`, undefined, 204);
+    assert.deepEqual(names((await a.call("GET", `/outings/${o.id}`)).outing), ["Aunty", "Priya Rao"]);
+    assert.deepEqual(await asks(a), []);
+  } finally { await t.done(); }
+});
+
+test("a no is kept, for that name everywhere; a visit nobody shared yet becomes one with a yes", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee");
+    await a.log("d1", { withNames: ["Aunty"] });
+    await a.log("d2", { withNames: ["Aunty", "Didi"] });
+    await a.log("d3", { withNames: ["Mum"], justMe: true });
+    const m = await t.join("Meera Shah"), z = await t.join("Zoe Lim");
+    const l = await link(t, a.id, code());
+    await m.call("POST", "/friends/invite", l);
+    assert.equal((await asks(a)).length, 1, "one at a time about the same person");
+    const [q] = (await a.call("GET", "/outings")).who;
+    const next = (await say(a, { ...q, name: "Aunty", clientKey: a.key("d2") }, false)).who;
+    assert.deepEqual(next.map((x: Json) => x.name), ["Didi"]);
+    await z.call("POST", "/friends/invite", l);
+    assert.deepEqual((await asks(a)).sort(), ["Meera Shah = Didi", "Zoe Lim = Aunty"]);
+    // Two noes: enough about Meera.
+    assert.deepEqual((await say(a, next[0], false)).who.map((x: Json) => x.person.name), ["Zoe Lim"]);
+    const zq = (await a.call("GET", "/outings")).who[0];
+    const { outing } = await say(a, zq, true);
+    assert.deepEqual(outing.people.map((p: Json) => p.name), ["Zoe Lim"]);
+    assert.equal(outing.you.clientKey, zq.clientKey);
+    assert.equal((await z.waiting()).invites.length, 1);
+    assert.equal((await a.visits()).find((v: Json) => v.clientKey === zq.clientKey).outingId, outing.id);
+  } finally { await t.done(); }
+});
+
+test("who isn't asked about: somebody on Chili before the visit, another full name, a name two old friends have, a block", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), early = await t.join("Early Bird");
+    for (const n of ["Tom Lee", "Tom Ong"]) await t.befriend(a, await t.join(n));
+    await a.log("d1", { withNames: ["Tom", "Kim Baker"] });
+    await t.befriend(a, early);
+    const m = await t.join("Meera Shah");
+    const l = await link(t, a.id, code());
+    await m.call("POST", "/friends/invite", l);
+    assert.deepEqual(await asks(a), []);
+    // One of three Toms now: only the new one is asked about.
+    const tom = await t.join("Tom Tan");
+    await tom.call("POST", "/friends/invite", l);
+    assert.deepEqual(await asks(a), ["Tom Tan = Tom"]);
+    await a.call("POST", `/blocks/${tom.id}`, undefined, 204);
+    assert.deepEqual(await asks(a), []);
+  } finally { await t.done(); }
+});

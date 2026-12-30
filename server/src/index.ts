@@ -63,6 +63,8 @@ import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
 import { refusalsInTheirLanguage } from "./lib/refusalText.js";
 import { primeAppVersion } from "./lib/appVersion.js";
 import { startRateStore } from "./lib/rateStore.js";
+import { startInbox } from "./lib/instagram.js";
+import { instagramApi, instagramHook } from "./routes/instagram.js";
 import { startGrowthSnapshots } from "./lib/growth.js";
 
 // A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
@@ -87,7 +89,9 @@ app.use((_req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   next();
 });
-app.use(express.json({ limit: "6mb" }));
+app.use(express.json({ limit: "6mb",
+  // Meta signs the exact bytes it sends, so those are kept for that one address (lib/instagram.ts).
+  verify: (req, _res, buf) => { if (req.url?.startsWith("/api/instagram/webhook")) (req as typeof req & { raw?: Buffer }).raw = buf; } }));
 app.use(cookieParser());
 app.use(
   cors({
@@ -157,6 +161,8 @@ api.use("/native", crewsRouter);
 api.use("/native", chatsRouter);
 api.use("/native", discoverRouter);
 api.use("/native", publicApiRouter);
+api.use("/native", instagramApi);
+api.use("/", instagramHook);
 api.use("/native", cityGuidesApi);
 api.use("/native/me", tripsRouter);
 api.use("/native/me", keptRouter);
@@ -199,6 +205,7 @@ startFriendNews();
 startBackups();
 startRestoreDrill();
 startMoments();
+startInbox();
 startDailyNumbers();
 startShowdownStore().catch((e) => console.error("Showdown store failed:", e));
 // Must-update: know the App Store version before the first /me.

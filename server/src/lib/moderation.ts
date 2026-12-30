@@ -23,7 +23,7 @@ const STILL_THEIRS = [
   /^visits\/[^/]+$/, /^visits\/[^/]+\/photos$/, /^photos\/[^/]+\/done$/, /^rankings$/, /^calendar\//,
   /^lists\/[^/]+$/, /^lists\/by-id\/[^/]+\/leave$/, /^crews\/[^/]+\/leave$/, /^outings\/[^/]+\/decline$/,
   /^friends\/[^/]+\/mute$/, /^blocks\//, /^reports$/, /^activity\/seen$/,
-  /^recs\//, /^ask\//, /^critics$/, /^receipt\/read$/, /^place-photo\//, /^links\/read$/, /^pro\/seen$/, /^shared$/,
+  /^recs\//, /^ask\//, /^critics$/, /^receipt\/read$/, /^place-photo\//, /^links\/read$/, /^pro\/seen$/, /^shared$/, /^instagram\//,
 ];
 
 /** True when a banned account may make this request. `url` is the whole path, "/api/native/visits/abc?x=1". */

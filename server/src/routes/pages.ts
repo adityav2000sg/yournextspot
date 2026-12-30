@@ -1,3 +1,4 @@
+import { inboxOn } from "../lib/instagram.js";
 import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router } from "express";
 import path from "node:path";
@@ -208,7 +209,8 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>In versions of Chili with chats, you can send a friend a place and talk about it. Only the two of you see that chat, and only while you're friends. We keep what you send (your words, the place, any link with it, who wants to go and the day you pick) on our servers so it's on both phones. Messages are encrypted on their way to us, but they aren't end-to-end encrypted: if someone reports one, an editor reads that message to deal with it, and a word filter checks messages as they're sent. We don't read your chats otherwise, and nothing in them is used for ads. Alerts about a message pass through Apple and can show its words; you can switch them off.</p>
 <p>Take back a message and it goes from both phones. If you delete your account, your chats go with it. A message someone reported stays on the report. Our nightly backups are deleted after 30 days, so a copy can last that long there.</p>
 <h2>Links you share with Chili</h2>
-<p>Share a TikTok or a web page with Chili and our server reads its title and caption to look for the place. We don't keep them, unless you send the place to a friend, when the link goes with it. For Instagram we don't open the page: you tell Chili which place it is, or share a screenshot, which your phone reads itself.</p>
+<p>Share a TikTok or a web page with Chili and our server reads its title and caption to look for the place. We don't keep them, unless you send the place to a friend, when the link goes with it. For Instagram we don't open the page: you tell Chili which place it is, or share a screenshot, which your phone reads itself.</p>${inboxOn() ? `
+<p>If you connect Instagram, you can also send a Reel or post to @chili.app as a message. Instagram passes messages sent there to our server. We keep the number Instagram gives your account, so we know it's you, and the place names in the post's title until you've picked the place, for 30 days at most. We don't keep the video, its caption or anything you write there. Disconnect at any time and it's all deleted.</p>` : ""}
 <h2>Pages you choose to share</h2>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>

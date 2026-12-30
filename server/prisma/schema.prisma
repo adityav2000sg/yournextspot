@@ -185,6 +185,9 @@ model User {
   chatSeats              ChatSeat[]
   chatMessages           ChatMessage[]
   chatWants              ChatWant[]
+  instagramRefs          InstagramRef[]
+  instagramLinks         InstagramLink[]
+  sentReels              SentReel[]
 
   @@index([emailHash])
   @@index([bannedAt])
@@ -1223,4 +1226,47 @@ model ChatMessage {
 
   @@index([roomId, createdAt])
   @@index([userId])
+}
+
+/// Reels sent to @chili.app as a message (lib/instagram.ts). A link somebody tapped in Chili: whoever writes from it is them.
+model InstagramRef {
+  token     String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// The number Instagram gives somebody who wrote to @chili.app, and whose Chili account that is.
+model InstagramLink {
+  igId      String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// A Reel or post waiting for its place. Only what helps find it: never the message, the caption or the video.
+model SentReel {
+  /// Instagram's own message id, so the same message sent to us twice is one.
+  id        String    @id
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  names     String[]
+  city      String?
+  link      String?
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([userId, doneAt])
+}
+
+/// A sign-in to another service that has to be renewed, encrypted. `fromHash` says which one from Railway it grew out of.
+model KeptToken {
+  name     String   @id
+  sealed   String
+  fromHash String
+  at       DateTime
 }

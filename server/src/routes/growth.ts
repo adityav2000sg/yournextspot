@@ -11,6 +11,7 @@ import { proNumbers } from "../lib/pro.js";
 import { proLeaving } from "../lib/proLeaving.js";
 import { PRO_DID, PRO_FROM, countPro, proFunnel } from "../lib/proSeen.js";
 import { SHARE_DID, SHARE_WHAT, countShare, shareWeeks } from "../lib/shares.js";
+import { NUDGE_DID, NUDGE_KINDS, countNudge, nudgeNumbers } from "../lib/nudges.js";
 import { backupDays, backupNow } from "../lib/backup.js";
 import { drillAndRecord, lastDrill } from "../lib/restoreDrill.js";
 
@@ -33,6 +34,7 @@ const diagTries = slidingWindow(50, 24 * 3_600_000, "growth.diagTries");
 const setupTries = slidingWindow(60, 3_600_000);
 const proTries = slidingWindow(60, 3_600_000);
 const shareTries = slidingWindow(60, 3_600_000);
+const nudgeTries = slidingWindow(60, 3_600_000);
 
 const Diagnostic = z.object({
   kind: z.enum(["crash", "hang", "launch", "disk", "cpu"]),
@@ -87,6 +89,15 @@ growthRouter.post("/shared", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
+/** A notification the app sent by itself, and what came of it (lib/nudges.ts). */
+growthRouter.post("/nudges", requireAuth, async (req, res) => {
+  if (!nudgeTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
+  const body = z.object({ kind: z.enum(NUDGE_KINDS).catch("other"), did: z.enum(NUDGE_DID) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Unknown notification." });
+  if (!isAdmin(req)) await countNudge(body.data.kind, body.data.did);
+  res.status(204).end();
+});
+
 /**
  * Where this person came from: the link that first opened the app. Set once, in the first 7 days. `ref` is the
  * invite code, guest-link token, list, guide or Hot Takes token; we keep only the person it points to.
@@ -118,7 +129,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
   await snapshotGrowth().catch(() => 0);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares, proLeaving30d] = await Promise.all([
+  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares, proLeaving30d, nudges28d] = await Promise.all([
     prisma.growthDay.findMany({ orderBy: { day: "asc" } }),
     cohorts(12),
     prisma.user.groupBy({ by: ["source"], where: { createdAt: { gte: since30 } }, _count: { _all: true } }),
@@ -139,6 +150,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     comeBack(10),
     shareWeeks(8),
     proLeaving(30),
+    nudgeNumbers(28),
   ]);
   const mau = (mauRow?.data as { mau?: number } | null)?.mau ?? 0;
   const sources30d: Record<string, number> = {};
@@ -153,6 +165,8 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     comeBack: weeksBack,
     // How many people share a card each week, of everyone who opened Chili that week.
     shares,
+    // The app's own notifications by kind: sent, opened, the place logged within two days, switched off.
+    nudges28d,
     kFactor30d: kFactor(broughtIn, mau),
     sources30d,
     // Chili Pro now: free trials, paying, and what they pay a month before Apple's share.

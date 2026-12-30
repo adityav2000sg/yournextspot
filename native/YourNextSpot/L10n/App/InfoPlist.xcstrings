@@ -42,31 +42,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snap a receipt and Chili fills in what you ordered and what it cost, or point the camera at a shopfront or menu to find the spot. It is read on this phone and not kept."
+            "value": "Snap a receipt and Chili fills in what you ordered and what it cost, or point the camera at a shopfront or menu to find the spot. It is read on this phone. Only a menu you photograph for a spot is kept, on this phone."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz una foto a un recibo y Chili apuntará qué pediste y cuánto costó, o apunta la cámara a una fachada o un menú para encontrar el sitio. Se lee en este teléfono y no se guarda."
+            "value": "Haz una foto a un recibo y Chili apuntará qué pediste y cuánto costó, o apunta la cámara a una fachada o un menú para encontrar el sitio. Se lee en este teléfono. Solo se guarda, en este teléfono, la carta que fotografíes para un sitio."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zrób zdjęcie rachunku, a Chili wpisze, co było zamówione i ile kosztowało, albo skieruj aparat na szyld lub menu, by znaleźć miejsce. Odczyt odbywa się na tym telefonie i nie jest zapisywany."
+            "value": "Zrób zdjęcie rachunku, a Chili wpisze, co było zamówione i ile kosztowało, albo skieruj aparat na szyld lub menu, by znaleźć miejsce. Odczyt odbywa się na tym telefonie. Zapisywane, tylko na nim, jest jedynie menu sfotografowane dla miejsca."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotografe um recibo e o Chili preenche o que você pediu e quanto custou, ou aponte a câmera para uma fachada ou um cardápio para achar o lugar. Tudo é lido neste telefone e não fica guardado."
+            "value": "Fotografe um recibo e o Chili preenche o que você pediu e quanto custou, ou aponte a câmera para uma fachada ou um cardápio para achar o lugar. Tudo é lido neste telefone. Só o cardápio que você fotografa para um lugar fica guardado, neste telefone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotografa um recibo e o Chili preenche o que pediste e quanto custou, ou aponta a câmara a uma fachada ou a uma ementa para encontrar o sítio. É lido neste telefone e não fica guardado."
+            "value": "Fotografa um recibo e o Chili preenche o que pediste e quanto custou, ou aponta a câmara a uma fachada ou a uma ementa para encontrar o sítio. É lido neste telefone. Só a ementa que fotografas para um sítio fica guardada, neste telefone."
           }
         }
       }

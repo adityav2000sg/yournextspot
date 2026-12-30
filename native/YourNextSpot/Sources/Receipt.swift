@@ -223,6 +223,8 @@ extension CGImagePropertyOrientation {
 
 /// The document camera, which finds the receipt's edges and flattens it.
 struct ReceiptCamera: UIViewControllerRepresentable {
+    /// Long receipts: up to four parts. A menu has more pages.
+    var most = 4
     var onScan: ([UIImage]) -> Void
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let vc = VNDocumentCameraViewController()
@@ -230,13 +232,13 @@ struct ReceiptCamera: UIViewControllerRepresentable {
         return vc
     }
     func updateUIViewController(_ vc: VNDocumentCameraViewController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(onScan: onScan) }
+    func makeCoordinator() -> Coordinator { Coordinator(most: most, onScan: onScan) }
 
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
-        let onScan: ([UIImage]) -> Void
-        init(onScan: @escaping ([UIImage]) -> Void) { self.onScan = onScan }
+        let most: Int, onScan: ([UIImage]) -> Void
+        init(most: Int, onScan: @escaping ([UIImage]) -> Void) { self.most = most; self.onScan = onScan }
         func documentCameraViewController(_ c: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            onScan((0..<min(scan.pageCount, 4)).map { scan.imageOfPage(at: $0) })   // long receipts: up to four parts
+            onScan((0..<min(scan.pageCount, most)).map { scan.imageOfPage(at: $0) })
         }
         func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { onScan([]) }
         func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { onScan([]) }

@@ -22,7 +22,11 @@ final class ReceiptUITests: XCTestCase {
         XCTAssertTrue((200..<300).contains(r.0), "\(r)")
         // Once to fetch the visit, then again straight onto logging there.
         let base = ["-api", Self.api, "-localToken", token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", "home"]
-        app.launchArguments = base; app.launch(); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40)); sleep(6); app.terminate()
+        app.launchArguments = base; app.launch(); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40))
+        // On a slow Mac the visit can take a while to come down, and there's nothing to open until it has.
+        let there = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cicheti'")).firstMatch
+        for _ in 0..<30 where !there.exists { sleep(1) }
+        XCTAssertTrue(there.exists, "The visit never came down"); sleep(3); app.terminate()
         app.launchArguments = base + ["-place", "t-cicheti", "-log", "-receiptBlank"]; app.launch()
         let snap = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch
         let opened = app.buttons["Log it"].waitForExistence(timeout: 20)
@@ -32,7 +36,7 @@ final class ReceiptUITests: XCTestCase {
         // No wait for a server: the phone's own answer, then typing it in.
         let byHand = app.buttons["Just enter the total"]
         XCTAssertTrue(byHand.waitForExistence(timeout: 10), "It didn't say it couldn't read it"); byHand.tap()
-        let add = app.buttons["Missed anything? Add it"]
+        let add = app.buttons["Add a dish or a drink"]
         XCTAssertTrue(add.waitForExistence(timeout: 6)); add.tap()
         let what = app.textFields["What was it?"]; XCTAssertTrue(what.waitForExistence(timeout: 6)); what.tap(); what.typeText("Tiramisu")
         let price = app.textFields["0.00"].firstMatch; price.tap(); price.typeText("16"); app.buttons["Save"].firstMatch.tap()

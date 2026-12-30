@@ -31,7 +31,7 @@ struct SaveToListSheet: View {
                             IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Ember.link).words()
-                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
+                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(4)
                             }
                             Spacer()
                         }
@@ -48,7 +48,7 @@ struct SaveToListSheet: View {
             }
             .background(Theme.ground)
             .navigationTitle("Save to a list")
-            .toolbar { ToolbarItem(placement: .principal) { Text("Save to a list").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
+            .toolbar { ToolbarItem(placement: .principal) { Text("Save to a list").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
@@ -570,7 +570,7 @@ struct AddSpotsSheet: View {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                            Text(p.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)

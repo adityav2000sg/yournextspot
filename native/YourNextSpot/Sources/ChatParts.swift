@@ -53,13 +53,12 @@ struct ReactionMarks: View {
             HStack(spacing: 8) {
                 // Both picked the same one: it shows once, with a 2.
                 if known.count == 2, known[0].what == known[1].what {
-                    known[0].what.mark
+                    known[0].what.mark.foregroundStyle(Ember.ember)
                     Text("2").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                 } else {
-                    ForEach(known.map { $0.what }) { $0.mark }
+                    ForEach(known.map { $0.what }) { $0.mark.foregroundStyle(Ember.ember) }
                 }
             }
-            .foregroundStyle(Ember.ember)   // design-ok: the marks people leave, chilis among them
             .padding(.horizontal, 12).frame(minHeight: 28)
             .background(Ember.solidGlass, in: Capsule())
             .overlay(Capsule().strokeBorder(Ember.line))
@@ -125,7 +124,7 @@ struct ChatLinkRow: View {
                     .foregroundStyle(Ember.ink).frame(width: 40, height: 40).background(Ember.wash, in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title ?? LinkTitles.plain(url)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text(LinkTitles.site(url)).font(.system(.footnote)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(LinkTitles.site(url)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

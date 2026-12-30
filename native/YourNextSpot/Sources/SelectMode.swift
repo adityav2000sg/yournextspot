@@ -53,7 +53,7 @@ struct SelectBar: View {
                 Button(action: onMove) {
                     Label(moveTitle, systemImage: "folder.badge.plus").labelStyle(TightLabel()).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass(height: 50, wide: true))
+                .buttonStyle(.glass(height: 52, wide: true))
                 Button(action: onDelete) {
                     Label("Delete", systemImage: "trash").labelStyle(TightLabel()).frame(maxWidth: .infinity)
                 }

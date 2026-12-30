@@ -380,7 +380,7 @@ struct YearGoalView: View {
                             Color.clear.overlay(VisitPhoto(visit: v, corner: 0, words: 0.4)).clipped()
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").typo(.group).monospacedDigit()
-                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)
+                                Text(v.place.name).scaledFont(15, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.87)
                             }
                             .foregroundStyle(.white).padding(12)
                         }

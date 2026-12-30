@@ -105,7 +105,7 @@ struct SignInMethodsPage: View {
                     ProgressView().frame(minWidth: 72, minHeight: 36)
                 } else {
                     Button("Link") { Task { await link(provider) } }
-                        .buttonStyle(.ember(height: 36, wide: false))
+                        .buttonStyle(.ember(height: 44, wide: false))
                         .disabled(busy != nil)
                         .accessibilityLabel("Link \(title)")
                 }

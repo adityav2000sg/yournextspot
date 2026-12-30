@@ -98,7 +98,7 @@ struct VisitStrip: View {
         NavigationLink(value: Route.visits) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("Every visit, day by day").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                    Text("Every visit, day by day").font(Typo.headline).foregroundStyle(Ember.ink)
                     Spacer()
                     Text("\(store.visits.count)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
                     Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
@@ -167,8 +167,8 @@ struct ListDeck: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 let n = count ?? places.count
-                Text(progress?.line ?? (n == 0 ? String(localized: "Nothing yet") : String(localized: "\(n) spots"))).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
+                Text(progress?.line ?? (n == 0 ? String(localized: "Nothing yet") : String(localized: "\(n) spots"))).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                if let byline { Text(byline).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .frame(width: 136, alignment: .leading)

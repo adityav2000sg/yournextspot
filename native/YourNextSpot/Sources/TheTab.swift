@@ -519,7 +519,7 @@ struct PaidTick: View {
         let can = sure || (key == TabKey.me && !paid)
         Button { Haptics.verdictSaved(); Task { await TabStore.shared.paid(key, sure ? !paid : !said, on: outing.id, sure: sure) } } label: {
             Image(systemName: paid ? "checkmark.circle.fill" : said ? "circle.dotted" : "circle").scaledFont(22, cap: 1.35)
-                .foregroundStyle(paid ? Ember.yes : Ember.ink3).contentTransition(.symbolEffect(.replace))   // design-ok: a tick
+                .foregroundStyle(paid ? Ember.yes : Ember.ink3).contentTransition(.symbolEffect(.replace))
                 .frame(width: 32, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!can)

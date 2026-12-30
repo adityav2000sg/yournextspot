@@ -337,7 +337,7 @@ struct MySpotsView: View {
         }
         .toolbar {
             // "Best restaurants" in large text gets a little smaller instead of losing its end.
-            ToolbarItem(placement: .principal) { Text(heading).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader) }
+            ToolbarItem(placement: .principal) { Text(heading).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.77).accessibilityAddTraits(.isHeader) }
             ToolbarItem(placement: .topBarTrailing) {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)

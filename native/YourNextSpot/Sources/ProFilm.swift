@@ -231,7 +231,7 @@ struct ProFilm: View {
             Spacer(minLength: 16)
             if case .week = ending {
                 VStack(spacing: 4) {
-                    EmberButton(title: String(localized: "Give me the year"), height: 56) { if renews { dismiss() } else { managing = true } }.accessibilityIdentifier("week.keep")
+                    EmberButton(title: monthly ? String(localized: "Keep Pro") : String(localized: "Give me the year"), height: 56) { if renews { dismiss() } else { managing = true } }.accessibilityIdentifier("week.keep")
                     Button { if renews { managing = true } else { dismiss() } } label: {
                         Text(renews ? "Not this time" : "Chili is plenty").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.62)).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
                     }
@@ -269,24 +269,28 @@ struct ProFilm: View {
         guard case .week(let w) = ending else { return false }
         return pro.current?.trial == true ? pro.current?.renews == true : w.renews
     }
+    private var monthly: Bool { pro.current?.productID == Pro.monthlyID }
     private var headline: String {
-        if case .week = ending { return String(localized: "That was one week.\nImagine a year.") }
+        if case .week = ending { return pro.freeNow.over }
         return String(localized: "And counting.")
     }
     private var line: String {
         switch ending {
-        case .week(let w): Self.goesOn(ends: w.ends, renews: renews, price: (pro.plans.first { $0.id == pro.current?.productID } ?? pro.plans.first(where: \.yearly))?.price)
+        case .week(let w): Self.goesOn(ends: w.ends, renews: renews, plan: pro.plans.first { $0.id == pro.current?.productID } ?? pro.plans.first(where: \.yearly))
         case .page: String(localized: "Since \(Self.day(done?.since ?? .now)), on this iPhone.")
         }
     }
 
     // The same words on the alerts.
     static func day(_ d: Date) -> String { d.formatted(.dateTime.day().month(.wide)).replacingOccurrences(of: " ", with: "\u{00A0}") }
-    static func goesOn(ends: Date, renews: Bool, price: String?) -> String {
+    static func goesOn(ends: Date, renews: Bool, plan: Pro.Plan?) -> String {
         guard renews else { return String(localized: "Pro ends on \(day(ends)). Your places, your map and Chili itself stay yours.") }
         // Apple counts a change on the last day as too late.
         let by = day(ends.addingTimeInterval(-86_400))
-        return price.map { String(localized: "\($0) for all of it, from \(day(ends)). Change your mind any time before \(by).") }
+        return plan.map { p in
+            p.yearly ? String(localized: "\(p.price) for all of it, from \(day(ends)). Change your mind any time before \(by).")
+                : String(localized: "\(p.price) a month for all of it, from \(day(ends)). Change your mind any time before \(by).")
+        }
             ?? String(localized: "It carries on from \(day(ends)). Change your mind any time before \(by).")
     }
 }

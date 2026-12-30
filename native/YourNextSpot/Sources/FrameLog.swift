@@ -22,7 +22,8 @@ import UIKit
         let s = String(format: "%.0f s: longest %.0f ms, over 50 ms: %d, over 100 ms: %d of %d\n", now - began, gaps.max() ?? 0,
                        gaps.count { $0 > 50 }, gaps.count { $0 > 100 }, gaps.count)
         gaps = []
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("frames.txt")
+        // `-frameLogTo <path>`: somewhere a test on this simulator can read it.
+        let url = Launch.value("-frameLogTo").map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory.appendingPathComponent("frames.txt")
         if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(s.utf8)); try? h.close() } else { try? Data(s.utf8).write(to: url) }
     }
 }

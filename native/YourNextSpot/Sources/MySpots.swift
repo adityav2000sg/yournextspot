@@ -127,6 +127,11 @@ struct MySpotsView: View {
             }
         }
         var list = Array(byKey.values)
+        // A dictionary has no order of its own: level rows go by name, or they swapped places while you looked.
+        func named(_ a: Row, _ b: Row) -> Bool {
+            let c = a.place.name.localizedCaseInsensitiveCompare(b.place.name)
+            return c == .orderedSame ? a.id < b.id : c == .orderedAscending
+        }
         switch order {
         case .ranked:
             // One kind reads exactly as its list; All goes by verdict first, then each list's own order.
@@ -136,11 +141,11 @@ struct MySpotsView: View {
             list.sort { a, b in
                 if kind == nil, a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
                 let pa = pos[a.id] ?? .max, pb = pos[b.id] ?? .max
-                return pa != pb ? pa < pb : a.place.name < b.place.name
+                return pa != pb ? pa < pb : named(a, b)
             }
-        case .recent: list.sort { $0.last > $1.last }
-        case .most: list.sort { $0.visits != $1.visits ? $0.visits > $1.visits : $0.last > $1.last }
-        case .name: list.sort { $0.place.name.localizedCaseInsensitiveCompare($1.place.name) == .orderedAscending }
+        case .recent: list.sort { $0.last != $1.last ? $0.last > $1.last : named($0, $1) }
+        case .most: list.sort { $0.visits != $1.visits ? $0.visits > $1.visits : $0.last != $1.last ? $0.last > $1.last : named($0, $1) }
+        case .name: list.sort(by: named)
         }
         return list
     }
@@ -303,6 +308,7 @@ struct MySpotsView: View {
             .animation(Weight.fade, value: country)
             .readableColumn()
         }
+        .pullToRefresh { await store.refresh() }
         // Out here, where it outlives the empty page: the first log ends that one.
         .fullScreenCover(isPresented: $adding) { SearchAddView().environmentObject(store).chosenAppearance() }
         .scrollDismissesKeyboard(.immediately)
@@ -359,7 +365,6 @@ struct MySpotsView: View {
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        .pullToRefresh { await store.refresh() }
     }
 
     // MARK: Select mode
@@ -815,6 +820,7 @@ struct SpotFilterSheet: View {
         let verdicts = Array(Rating.allCases.reversed())
         NavigationStack {
             Form {
+                Group {
                 Section {
                     if spots {
                         Picker("Sort by", selection: $order) { ForEach(MySpotsView.Order.allCases) { Text($0.title).tag($0) } }
@@ -892,7 +898,10 @@ struct SpotFilterSheet: View {
                     Toggle("Has photos", isOn: $filter.hasPhotos).tint(Ember.ember)
                     Toggle("Has a note", isOn: $filter.withNotes).tint(Ember.ember)
                 }
+                }
+                .listRowBackground(Theme.card)
             }
+            .scrollContentBackground(.hidden).background(Theme.ground)
             .navigationTitle("Filter and sort")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()

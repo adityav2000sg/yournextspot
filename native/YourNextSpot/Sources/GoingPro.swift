@@ -186,7 +186,7 @@ struct GoingProView: View {
     private func film(_ p: GoingProPlace) -> some View {
         TimelineView(.animation(minimumInterval: nil, paused: phase == .background)) { tl in
             let c = clock.at(tl.date, kind: kind, ready: GoingProRenderer.shared.ready)
-            let f = GoingProFrame(clock: c, kind: kind, place: p, thumb: list.contains(.card) ? thumbs[.card] : nil)
+            let f = GoingProFrame(clock: c, kind: kind, place: p)
             ZStack {
                 GoingProStage(look: .of(worn), unit: p.unit, picture: f.picture).opacity(f.intro)
                 card(f, p)
@@ -195,7 +195,7 @@ struct GoingProView: View {
                 asking(c, p)
                 ending(headline: Ease.out(c.t, GoingProClock.text, GoingProClock.text + 0.8), line: Ease.out(c.t, GoingProClock.text + 0.18, GoingProClock.text + 1),
                        button: Ease.out(c.t, GoingProClock.button, GoingProClock.button + 0.8), gone: Ease.part(c.out, 0, 0.22), p)
-                if c.out > 0 { menu(c.out, landing: thumbs[.card] == nil ? nil : .card, p) }
+                if c.out > 0 { menu(c.out, p) }
             }
             .contentShape(Rectangle())
             .onChange(of: c.t > 0) { _, on in if on { sound.play(); Haptics.goingPro(rise: GoingProClock.word, hit: GoingProClock.hit) } }
@@ -323,15 +323,15 @@ struct GoingProView: View {
         if still { withAnimation(Weight.fade) { listing = true } } else { clock.leaving = true }
     }
 
-    private func menu(_ t: Double, landing: NewsFeature?, _ p: GoingProPlace) -> some View {
-        NewsList(features: list, time: t, landing: landing, insets: p.insets, thumbs: $thumbs) { done($0) }.allowsHitTesting(t > 0.5)
+    private func menu(_ t: Double, _ p: GoingProPlace) -> some View {
+        NewsList(features: list, time: t, landing: nil, insets: p.insets, thumbs: $thumbs) { done($0) }.allowsHitTesting(t > 0.5)
     }
 
     // MARK: Still
 
     @ViewBuilder private func end(_ p: GoingProPlace) -> some View {
         if listing {
-            menu(9, landing: nil, p).transition(.opacity)
+            menu(9, p).transition(.opacity)
         } else {
             MetalCard(a: type, name: session.user?.displayName ?? "", spots: store.spotCount, solid: true)
                 .frame(width: p.card.width).position(x: p.card.midX, y: p.card.midY)
@@ -434,7 +434,7 @@ struct GoingProFrame {
     var pro = 0.0, top = 0.0, foot = 0.0, small = 1.0
     var word = 0.0, wordAt = CGPoint.zero, wordSize = 0.0, wordFace = 0.0, sweep = 0.0, halo = 0.0, flight = 0.0
 
-    @MainActor init(clock c: GoingProClock.Now, kind: GoingPro.Kind, place p: GoingProPlace, thumb: CGRect?) {
+    @MainActor init(clock c: GoingProClock.Now, kind: GoingPro.Kind, place p: GoingProPlace) {
         func S(_ t: Double, _ a: Double, _ b: Double) -> Double { let q = Ease.part(t, a, b); return q * q * (3 - 2 * q) }
         let gift = kind == .gift, t = c.t, u = p.unit, begun = t > 0, struck = t > GoingProClock.hit, since = t - GoingProClock.hit
         let C = GoingProClock.card, G = GoingProClock.go, H = GoingProClock.hit, W = GoingProClock.word
@@ -451,8 +451,7 @@ struct GoingProFrame {
         let tile = CGRect(x: p.size.width / 2 - 44, y: p.size.height / 2 - 44, width: 88, height: 88)
         card = grown < 1 ? Ease.rect(tile, full, grown) : full
         corner = Ease.mix(20, 22 * p.card.width / 360, grown)
-        if out > 0, let thumb { card = Ease.rect(card, thumb, out); corner = Ease.mix(corner, 8, out) }
-        let leaves = thumb == nil ? 1 - Ease.part(c.out, 0, 0.3) : 1 - Ease.part(c.out, 0.85, 1.25)
+        let leaves = 1 - Ease.part(c.out, 0, 0.3)
 
         // What's printed.
         let returns = S(t, H + 0.02, H + 0.3)

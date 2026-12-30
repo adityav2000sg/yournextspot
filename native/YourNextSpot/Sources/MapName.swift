@@ -2,6 +2,12 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
+extension Locale {
+    /// Their first language, for names asked of Apple. Left to itself, Apple answers in any language on the phone's list:
+    /// with English first and Chinese second, Kuala Lumpur came back as 吉隆坡.
+    static var theirs: Locale { preferredLanguages.first.map(Locale.init(identifier:)) ?? .current }
+}
+
 // MARK: - What the map is showing, by name
 //
 // The full map says where you are by how far in you are: World, Americas, United States, New York, Brooklyn.
@@ -141,7 +147,7 @@ final class MapName: ObservableObject {
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
             let found = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.latitude, longitude: at.longitude),
-                                                                       preferredLocale: Locale.preferredLanguages.first.map(Locale.init(identifier:))).first
+                                                                       preferredLocale: .theirs).first
             guard !Task.isCancelled else { return }
             if let found, found.isoCountryCode != nil { kept[key] = found; say(Self.words(found, level)); return }
             // No signal: the country, which the phone knows by itself. Just off a coast: the last name stays.
@@ -158,7 +164,7 @@ final class MapName: ObservableObject {
         if let p = kept[key] { say(p.ocean ?? p.inlandWater); return }
         try? await Task.sleep(for: .milliseconds(180))
         guard !Task.isCancelled else { return }
-        let p = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.latitude, longitude: at.longitude), preferredLocale: Locale.preferredLanguages.first.map(Locale.init(identifier:))).first
+        let p = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.latitude, longitude: at.longitude), preferredLocale: .theirs).first
         guard !Task.isCancelled, let p else { return }
         kept[key] = p; say(p.ocean ?? p.inlandWater)
     }

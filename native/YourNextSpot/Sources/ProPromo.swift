@@ -83,7 +83,7 @@ struct ProPromoView: View {
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.promo")
                     .padding(.horizontal, 4)
-                    EmberButton(title: trial ? String(localized: "Try a week free") : String(localized: "Pick your Pro"), height: 56, action: go).accessibilityIdentifier("pro.promo.go").padding(.top, 28 * u)
+                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "Pick your Pro"), height: 56, action: go).accessibilityIdentifier("pro.promo.go").padding(.top, 28 * u)
                     if let y = yearly {
                         Text(trial ? String(localized: "Then \(y.price) a year. Change your mind any time.") : String(localized: "\(y.price) a year. Change your mind any time."))
                             .font(.system(.footnote)).foregroundStyle(Ember.ink.opacity(0.66)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12)

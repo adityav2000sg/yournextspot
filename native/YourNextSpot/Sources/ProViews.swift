@@ -235,7 +235,7 @@ struct ChiliProView: View {
         let on = p.id == plan?.id
         let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
         let mine = friends.redeem != nil
-        let note = mine ? String(localized: "The usual price. Yours is a quarter less.") : [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? String(localized: "First week free.") : nil].compactMap { $0 }.joined(separator: " ")
+        let note = mine ? String(localized: "The usual price. Yours is a quarter less.") : [p.aMonth.map { String(localized: "\($0) a month.") }, p.trial ? p.free.note : nil].compactMap { $0 }.joined(separator: " ")
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 0) {
                 let top = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top))
@@ -276,7 +276,7 @@ struct ChiliProView: View {
             VStack(alignment: .leading, spacing: short ? 0 : 4) {
                 Text(p.lifetime ? "For good" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
                 Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                Text(p.lifetime ? "once, never again" : "every month").font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(p.lifetime ? String(localized: "once, never again") : p.trial ? p.free.note : String(localized: "every month")).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 16).padding(.vertical, short ? 8 : 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -317,13 +317,13 @@ struct ChiliProView: View {
     /// The button says what the chosen plan does.
     private func word(_ p: Pro.Plan) -> String {
         if p.yearly, friends.redeem != nil { return String(localized: "Give me the year") }
-        return p.trial ? String(localized: "Try a week free") : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Give me the year") : String(localized: "Start for \(p.price)")
+        return p.trial ? p.free.button : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Give me the year") : String(localized: "Start for \(p.price)")
     }
     private func terms(_ p: Pro.Plan) -> String {
         if p.yearly, friends.redeem != nil { return String(localized: "Apple shows your exact price before you pay. After the first year, \(p.price) a year.") }
         if p.trial {
-            let until = (Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now).formatted(.dateTime.day().month(.wide))
-            return String(localized: "Free until \(until), then \(p.price) a year.") + " " + (canRemind ? String(localized: "We'll remind you before then.") : String(localized: "Change your mind any time."))
+            let until = p.free.ends.formatted(.dateTime.day().month(.wide))
+            return (p.yearly ? String(localized: "Free until \(until), then \(p.price) a year.") : String(localized: "Free until \(until), then \(p.price) a month.")) + " " + (canRemind ? String(localized: "We'll remind you before then.") : String(localized: "Change your mind any time."))
         }
         if p.lifetime { return String(localized: "\(p.price) once. It never renews.") }
         return p.yearly ? String(localized: "\(p.price) a year. Change your mind any time.") : String(localized: "\(p.price) a month. Change your mind any time.")

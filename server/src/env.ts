@@ -112,6 +112,8 @@ export const env = {
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // How often the app shows its own ask (Pro, or a rating) as it opens: 1 every opening, 3 every third, 0 never.
   proAskEvery: proAskEvery(process.env.PRO_ASK_EVERY),
+  // The app may show photos from places' own websites, with whose they are beside them. Only SITE_PHOTOS=1 turns them on.
+  sitePhotos: (process.env.SITE_PHOTOS ?? "").trim() === "1",
   // The Pro card on Home: PRO_BANNER=0 hides it, PRO_BANNER_LINES changes its words (lib/proBanner.ts).
   proBanner: proBannerFrom(process.env.PRO_BANNER, process.env.PRO_BANNER_LINES),
   // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.

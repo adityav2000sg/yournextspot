@@ -595,6 +595,86 @@ final class SharedVisitUITests: XCTestCase {
     private func tab(_ p: Someone) -> [[String: Any]] { (raw("GET", "/tab", p).1 as? [String: Any])?["people"] as? [[String: Any]] ?? [] }
     private func owed(_ p: Someone) -> Double { ((tab(p).first?["totals"] as? [[String: Any]])?.first?["amount"] as? NSNumber)?.doubleValue ?? 0 }
 
+    // MARK: A receipt, from the photo to the tab
+
+    static let mumbai: [String: Any] = ["key": "test-mumbai", "name": "Bandra Table", "experience": "restaurant", "cuisine": "Indian", "area": "Bandra West",
+                                        "city": "Mumbai", "country": "IN", "lat": 19.0607, "lng": 72.8362, "applePlaceId": "test-mumbai"]
+    static let dubai: [String: Any] = ["key": "test-dubai", "name": "Marina Grill", "experience": "restaurant", "cuisine": "Steak", "area": "Dubai Marina",
+                                       "city": "Dubai", "country": "AE", "lat": 25.0805, "lng": 55.1403, "applePlaceId": "test-dubai"]
+
+    /// Over a thousand, money off, service and tax, and she picks her own dish: it takes its part of all three.
+    func testAPickedDishTakesItsPartOfTheDiscount() {
+        receipt(Self.cafe, "Steak|880.00;Lobster|420.50;Subtotal|1,300.50;Discount|-130.05;Service 10%|117.05;GST 9%|115.88;Total|S$1,403.38",
+                picks: "Lobster", total: 1403.38, hers: 453.76, his: 949.62, sign: "S$")
+    }
+
+    /// Rupees with no sign on the bill, and a dish with "table" in its name.
+    func testARupeeBillIsTheSameForBoth() {
+        receipt(Self.mumbai, "Vegetable Biryani|640.00;Mutton Rogan Josh|1,250.00;Sub Total|1,890.00;CGST 2.5%|47.25;SGST 2.5%|47.25;Grand Total|1,984.50",
+                picks: "Biryani", total: 1984.5, hers: 672, his: 1312.5, sign: "₹")
+    }
+
+    func testADirhamBillSplitEvenly() {
+        receipt(Self.dubai, "Wagyu|1,150.00;Water|75.01;Total AED|1,225.01", picks: nil, total: 1225.01, hers: 612.51, his: 612.5, sign: "AED")
+    }
+
+    /// An odd number of yen: whole yen each, and they still make the bill.
+    func testAYenBillSplitEvenly() {
+        receipt(Self.tokyo, "Omakase|¥14,850;Highball|¥1,201;Total|¥16,051", picks: nil, total: 16051, hers: 8026, his: 8025, sign: "¥")
+    }
+
+    /// Ana photographs the bill of a visit Ben was on too. What she's told, what's saved, what Ben has and what the tab says
+    /// he owes are the same money, and the two shares make the total exactly.
+    private func receipt(_ place: [String: Any], _ bill: String, picks: String?, total: Double, hers: Double, his: Double, sign: String) {
+        let name = place["name"] as! String
+        let key = log(ana, place, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, place, verdict: 4, with: [ana.name], tag: [], joining: id)
+        open(as: ana, "-visits", "-receiptBill", bill)
+        toVisit(name, moment: "Dinner")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Whole table"]).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch).tapWhenReady()
+        XCTAssertTrue(app.navigationBars["Your receipt"].waitForExistence(timeout: 30), "The bill wasn't read"); sleep(1)
+        XCTAssertTrue(app.staticTexts["Adds up. Nice clean receipt."].exists, "It says it doesn't add up"); shot("read, \(name)")
+        let read = find(app.textFields["receipt.total"]).value as? String ?? ""
+        XCTAssertEqual(Double(read.replacingOccurrences(of: ",", with: "")), total, "The total")
+        app.buttons["Next: your share"].tapWhenReady()
+        if let picks {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick what I had'")).firstMatch.tapWhenReady()
+            find(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", picks)).firstMatch).tapWhenReady(); sleep(1)
+        }
+        shot("share, \(name)")
+        app.buttons["Save"].firstMatch.tapWhenReady()
+        if picks != nil {
+            find(app.textFields["share.You"])
+            XCTAssertEqual(share("You").flatMap(Double.init), hers); XCTAssertEqual(share(ben.name).flatMap(Double.init), his); shot("split, \(name)")
+        }
+        app.buttons["Save changes"].tapWhenReady()
+        until("the bill") { self.outings(self.ben).first?["bill"] is [String: Any] }
+        for p in [ana!, ben!] {
+            let o = outings(p).first ?? [:], b = o["bill"] as? [String: Any] ?? [:]
+            XCTAssertEqual((b["total"] as? NSNumber)?.doubleValue ?? 0, total, accuracy: 0.001, "\(p.first)'s total")
+            XCTAssertEqual(b["currency"] as? String, sign, "\(p.first)'s money")
+            let got = Dictionary((o["shares"] as? [[String: Any]] ?? []).map { ($0["userId"] as? String ?? "?", ($0["amount"] as? NSNumber)?.doubleValue ?? -1) }, uniquingKeysWith: { a, _ in a })
+            XCTAssertEqual(got[ana.id] ?? -1, hers, accuracy: 0.001, "Ana's share on \(p.first)'s copy"); XCTAssertEqual(got[ben.id] ?? -1, his, accuracy: 0.001, "Ben's share on \(p.first)'s copy")
+            XCTAssertEqual(got.values.reduce(0, +), total, accuracy: 0.001, "The shares don't make the bill")
+        }
+        until("what Ana spent") {
+            let cost = (self.visits(self.ana).first { $0["clientKey"] as? String == key }?["answers"] as? [String: Any])?["cost"] as? String ?? ""
+            return Double(cost.filter { $0.isNumber || $0 == "." }) == hers
+        }
+        // Ana paid: he owes his share and nothing else, on both phones.
+        api(ana, "PUT", "/outings/\(id)/payer", ["who": "u:" + ana.id])
+        XCTAssertEqual(owed(ana), his, accuracy: 0.001); XCTAssertEqual(owed(ben), -his, accuracy: 0.001)
+        open(as: ben, "-tab", "friends")
+        find(app.buttons["tab.row"]).tapWhenReady()
+        let sum = app.descendants(matching: .any)["tab.sum"]
+        XCTAssertTrue(sum.waitForExistence(timeout: 8))
+        let figure = sum.label.filter { $0.isNumber || $0 == "." }
+        XCTAssertTrue(figure.hasPrefix(String(format: his == his.rounded() ? "%.0f" : "%.2f", his)), "His tab says \(sum.label)"); shot("Ben's tab, \(name)")
+    }
+
     // MARK: Messages at the top of the screen
 
     /// Over an open sheet, without getting in the way: the form still takes taps while it's up, and the buttons it covered

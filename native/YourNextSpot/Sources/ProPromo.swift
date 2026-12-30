@@ -3,9 +3,9 @@ import SwiftUI
 
 // MARK: - Pro, when Chili opens
 //
-// One still picture, there at once and gone with one tap: four take turns, so it's never the same one twice in a row. Its
+// One still picture, there at once and gone with one tap: three take turns, so it's never the same one twice in a row. Its
 // button goes to the plans. (No film here: Boss, 29 December 2026.) When it comes up is ProNudge's business.
-// See them: -demo -onboarded YES -proNudge offer, with -proPromo 0, 1, 2 or 3 for a certain one.
+// See them: -demo -onboarded YES -proNudge offer, with -proPromo 0, 1 or 2 for a certain one.
 
 struct ProPromo: Equatable {
     /// The photo behind it (docs/brand/IMAGES.md: each has one job), and how far it's lifted, on a 390 pt wide screen, so the words stay clear of the food.
@@ -16,9 +16,7 @@ struct ProPromo: Equatable {
     var lines: Int? { size < 80 ? nil : max(big.split(separator: "\n").count, big.contains(where: \.isWhitespace) ? 2 : 1) }
 
     @MainActor static var all: [ProPromo] {
-        [.init(photo: "scallops", up: 118, big: String(localized: "One\ndinner."), size: 112,
-               then: String(localized: "That's what a whole year costs."), line: String(localized: "Every trip, pick and answer is in it.")),
-         .init(photo: "nigiri", up: 30, big: String(localized: "Tokyo"), size: 140,
+        [.init(photo: "nigiri", up: 30, big: String(localized: "Tokyo"), size: 140,
                then: String(localized: "Every day, planned."), line: String(localized: "Say where and when. Chili does the rest.")),
          .init(photo: "fried-chicken", up: 50, big: String(localized: "“Rooftop, four of us, nothing fancy.”"), size: 62,
                then: nil, line: String(localized: "Ask Chili. It knows what you like.")),
@@ -51,8 +49,9 @@ struct ProOpening: View {
 /// Big words on two or three lines, as one block. (A line spacing below nought does nothing, so before iOS 26 they're a little looser.)
 private struct SetClose: ViewModifier {
     let size: CGFloat
+    var under = true
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.lineHeight(.multiple(factor: 0.96)).padding(.bottom, 0.16 * size) } else { content }
+        if #available(iOS 26, *) { content.lineHeight(.multiple(factor: 0.96)).padding(.bottom, under ? 0.16 * size : 0) } else { content }
     }
 }
 
@@ -76,17 +75,16 @@ struct ProPromoView: View {
                             .lineLimit(promo.lines).minimumScaleFactor(0.4).foregroundStyle(Ember.cream).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {
-                            Text(tight: then, -1.3 * u).font(Typo.fixedDisplay(42 * u)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 10 * u)
+                            Text(tight: then, -1.2 * u).font(Typo.fixedDisplay(40 * u)).modifier(SetClose(size: 40 * u, under: false)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 12)
                                 .frame(maxWidth: 342 * u, alignment: .leading)
                         }
                         Text(promo.line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.76)).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.promo")
-                    .padding(.horizontal, 4)
-                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "Pick your Pro"), height: 56, action: go).accessibilityIdentifier("pro.promo.go").padding(.top, 28 * u)
+                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "Pick your Pro"), action: go).accessibilityIdentifier("pro.promo.go").padding(.top, 32)
                     if let y = yearly {
                         Text(trial ? String(localized: "Then \(y.price) a year. Change your mind any time.") : String(localized: "\(y.price) a year. Change your mind any time."))
-                            .font(.system(.footnote)).foregroundStyle(Ember.ink.opacity(0.66)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12)
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.76)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

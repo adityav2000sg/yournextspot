@@ -285,7 +285,7 @@ struct GoingProView: View {
     @ViewBuilder private func asking(_ c: GoingProClock.Now, _ p: GoingProPlace) -> some View {
         let gone = 1 - Ease.part(c.t, 0, 0.3)
         if kind == .gift, gone > 0 {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 Text(first.isEmpty ? String(localized: "This is yours.") : String(localized: "\(first), this is yours."))
                     .goingProHeadline().modifier(Arrive(q: Ease.out(c.pre, 2.0, 2.8)))
                 Text("Press and hold to open it").font(Typo.body).foregroundStyle(Ember.ink2).opacity(Ease.out(c.pre, 2.4, 3.0) * (1 - 0.7 * c.held))
@@ -299,7 +299,7 @@ struct GoingProView: View {
 
     /// The type under the card, centred on it, and the one button.
     @ViewBuilder private func ending(headline h: Double, line l: Double, button b: Double, gone: Double, _ p: GoingProPlace) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Text(headline).goingProHeadline().modifier(Arrive(q: h)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("goingPro.headline")
             Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 330).modifier(Arrive(q: l))
         }

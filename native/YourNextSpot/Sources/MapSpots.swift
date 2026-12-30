@@ -474,7 +474,9 @@ struct StreetName {
         let ink = UIColor(Theme.inkOnLight), cream = UIColor(Ember.paper)
         let line = NSMutableParagraphStyle()
         line.alignment = side == .right ? .left : side == .left ? .right : .center
-        let box = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
+        // As wide as it was measured in, not as wide as it came out: otherwise a line can break somewhere else, and the count is lost.
+        let x = side == .right ? 2 : side == .left ? size.width - 2 - width : (size.width - width) / 2
+        let box = CGRect(x: x, y: 2, width: width, height: size.height - 2)
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             let base: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: line]
             // The halo is the words themselves, moved a little all the way round: a drawn outline shoots out at sharp corners.

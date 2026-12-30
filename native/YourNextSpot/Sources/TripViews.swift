@@ -426,6 +426,8 @@ struct TripDaysView: View {
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
     @State private var changing = false
+    @State private var sending = false
+    @ObservedObject private var chats = Chats.shared
     @State private var change: String?
     @Environment(\.dismiss) private var dismiss
     private let today = TripDay(.now, .current)
@@ -454,6 +456,7 @@ struct TripDaysView: View {
                     day(d, went).id(d.id)
                 }
                 .padding(.horizontal, Theme.margin)
+                if !off { TripAddedByFriends(trip: now).padding(.horizontal, Theme.margin) }
             }
             .padding(.bottom, 48)
             .readableColumn()
@@ -472,6 +475,7 @@ struct TripDaysView: View {
                 Menu {
                     MenuItems {
                         if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
+                        if !off, Chats.isOn, !chats.partners.isEmpty { Button("Send it in a chat", systemImage: "bubble.left") { sending = true } }
                         if !off { ShareLink(item: trip.words { _ in true }) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
                         TripActions(trip: now) { dismiss() }
                     }
@@ -479,6 +483,7 @@ struct TripDaysView: View {
                     .accessibilityLabel("More").accessibilityIdentifier("trip.more")
             }
         }
+        .sheet(isPresented: $sending) { SendTripSheet(trip: now) }
         .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
             TripChangeSheet { change = $0; changing = false }
         }

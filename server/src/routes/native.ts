@@ -119,6 +119,9 @@ async function ensureInviteCode(userId: string, rename = false) {
   return user;
 }
 
+/** The day the first version with those limits can be out. Whoever joined before it never meets them. */
+const LIMITS_FROM = new Date("2027-01-05T00:00:00Z");
+
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
@@ -174,6 +177,8 @@ function serializeMe(user: {
     // The country of their free trip (1.3.6+). Null until it's made.
     tripCountry: user.tripCountry ?? null,
     tripChanges: user.tripChanges ?? 0,
+    // Here before free had limits (receipts, lists, filters, your past, Hot Takes): they keep it all as it was.
+    early: user.createdAt < LIMITS_FROM,
     cardFinish: user.cardFinish ?? null,
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],

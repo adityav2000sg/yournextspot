@@ -1,0 +1,64 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "../prisma.js";
+import { claimShares, nameShares, type Bill } from "./outings.js";
+import { debtsOf, nameKey, pot, userKey, type Debt, type Key } from "./tab.js";
+
+/** The tab's rows out of the database: the same reading of a bill wherever it's shown. */
+
+type OutingRow = { id: string; bill: Prisma.JsonValue; place: Prisma.JsonValue; paidBy: string | null };
+const countryOf = (o: { place: Prisma.JsonValue }) => (o.place as { country?: string | null } | null)?.country ?? null;
+
+/** What a bill's view says about who paid and who's paid them back. */
+export async function billTab(o: OutingRow, bill: Bill) {
+  if (!o.paidBy) return {};
+  const [marks, links] = await Promise.all([
+    prisma.tabMark.findMany({ where: { outingId: o.id } }),
+    prisma.outingGuest.findMany({ where: { outingId: o.id, claimedById: { not: null } }, select: { name: true, claimedById: true } }),
+  ]);
+  const now = joined(links);
+  const debts = debtsOf(claimShares(bill, links), countryOf(o), now(o.paidBy), marks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })));
+  return { paidBy: now(o.paidBy), paid: debts.filter((d) => d.cents === 0).map((d) => d.debtor), claimed: debts.filter((d) => d.claimed && d.cents > 0).map((d) => d.debtor) };
+}
+
+/** A typed name that has since joined through its link is that person, on old bills and old ticks too. */
+const joined = (links: { name: string; claimedById: string | null }[]) => (k: Key): Key => {
+  const by = links.find((l) => l.claimedById && nameKey(l.name) === k)?.claimedById;
+  return by ? userKey(by) : k;
+};
+
+export type TabBill = {
+  outingId: string; clientKey: string | null; place: string; country: string | null; visitDate: Date; currency: string; pot: string;
+  people: { id: string; displayName: string | null; avatarAt: Date | null }[]; names: string[];
+  debts: Debt[];
+};
+
+/** Every bill they're in on that says who paid: said they were there, or logged it. Newest first. */
+export async function billsOf(userId: string, only?: string[]): Promise<TabBill[]> {
+  const rows = await prisma.outing.findMany({
+    where: {
+      paidBy: { not: null }, ...(only ? { id: { in: only } } : {}),
+      members: { some: { userId, OR: [{ status: "joined" }, { status: "invited", acceptedAt: { not: null } }] } },
+    },
+    orderBy: { visitDate: "desc" }, take: 500,
+    include: {
+      members: { select: { userId: true, status: true, visitClientKey: true, user: { select: { id: true, displayName: true, avatarAt: true } } } },
+      guestLinks: { where: { claimedById: { not: null } }, select: { name: true, claimedById: true } }, tabMarks: true,
+    },
+  });
+  return rows.flatMap((o) => {
+    if (!o.bill) return [];
+    const now = joined(o.guestLinks);
+    const people = o.members.filter((m) => m.status === "invited" || m.status === "joined").map((m) => m.user);
+    const bill = nameShares(claimShares(o.bill as unknown as Bill, o.guestLinks), people);
+    const country = countryOf(o), place = o.place as { name?: string } | null;
+    const debts = debtsOf(bill, country, now(o.paidBy!), o.tabMarks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })));
+    return [{
+      outingId: o.id, clientKey: o.members.find((m) => m.userId === userId)?.visitClientKey ?? null, place: place?.name ?? "", country, visitDate: o.visitDate,
+      currency: bill.currency, pot: pot(bill.currency, country), people, names: [...bill.parts.map((p) => p.name).filter((n): n is string => Boolean(n)), ...o.guests], debts,
+    }];
+  });
+}
+
+/** The debts on a bill that are between two people, with the money's direction: + is owed to `me`. */
+export const between = (b: TabBill, me: Key, them: Key) => b.debts.filter((d) => (d.payer === me && d.debtor === them) || (d.payer === them && d.debtor === me))
+  .map((d) => ({ ...d, signed: d.payer === me ? d.cents : -d.cents }));

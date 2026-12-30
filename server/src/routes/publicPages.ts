@@ -224,7 +224,7 @@ publicPagesRouter.get("/sitemap.xml", async (req, res) => {
 });
 
 publicPagesRouter.get("/robots.txt", (req, res) => {
-  res.type("text/plain").send(`User-agent: *\nAllow: /best\nAllow: /press\nAllow: /creators\nAllow: /cafe/\nDisallow: /invite/\nDisallow: /o/\nDisallow: /u/\nDisallow: /l/\nDisallow: /h/\nDisallow: /api/\nSitemap: ${base(req)}/sitemap.xml\n`);
+  res.type("text/plain").send(`User-agent: *\nAllow: /best\nAllow: /press\nAllow: /creators\nAllow: /cafe/\nDisallow: /invite/\nDisallow: /o/\nDisallow: /t/\nDisallow: /u/\nDisallow: /l/\nDisallow: /h/\nDisallow: /api/\nSitemap: ${base(req)}/sitemap.xml\n`);
 });
 
 // ---------- Café pages (Dubai pilot) ----------

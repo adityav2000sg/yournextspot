@@ -588,7 +588,7 @@ struct LogVisitView: View {
                             .padding(.horizontal, 16).padding(.vertical, 8)
                             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         }
-                        ReceiptButton(tint: spot.experience.textColor, people: people, shared: costIsTable) { r in
+                        ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
                             withAnimation(Weight.settle) {
                                 // Fill in what you had only if you haven't typed it yourself.
                                 if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }

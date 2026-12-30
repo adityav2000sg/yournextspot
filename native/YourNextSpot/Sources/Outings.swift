@@ -1074,7 +1074,7 @@ struct OutingBillCard: View {
                         if let by = o.paidBy, by != r.2, r.1 > 0 { PaidTick(outing: o, key: r.2, name: r.0) }
                         #endif
                     }
-                    .padding(.horizontal, 16).padding(.vertical, o.paidBy == nil ? 12 : 4).frame(minHeight: 48)
+                    .padding(.horizontal, 16).padding(.vertical, o.paidBy == nil || o.paidBy == r.2 || r.1 <= 0 ? 12 : 4).frame(minHeight: 48)
                     if i < rows.count - 1 { Hairline().padding(.leading, 16) }
                 }
             }

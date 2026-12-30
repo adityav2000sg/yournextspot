@@ -294,7 +294,7 @@ struct EmberHeroNumbers: View {
         return d.spots
     }
     private var words: String {
-        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "spots,\nand a lot\nof opinions.")
+        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))),\nand a lot\nof opinions.")
     }
     private var opinions: some View {
         Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))

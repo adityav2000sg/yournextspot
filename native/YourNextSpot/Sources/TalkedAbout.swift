@@ -91,7 +91,7 @@ struct TalkedAboutShelf: View {
         Group {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    EmberTitle(title: String(localized: "\(store.city.name)'s talking about")).padding(.bottom, 8)
+                    EmberTitle(title: String(localized: "\(locCity(store.city.name))'s talking about")).padding(.bottom, 8)
                     ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { i, f in
                         if i > 0 { Hairline() }
                         row(f)

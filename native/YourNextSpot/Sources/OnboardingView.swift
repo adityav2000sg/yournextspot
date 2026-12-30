@@ -616,7 +616,7 @@ private struct NameStep: View {
     private var field: some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ember.ink2).accessibilityHidden(true)
-            TextField("Search any spot", text: $search.query)
+            TextField("", text: $search.query).hint("Search any spot", empty: search.query.isEmpty)
                 .font(Typo.body).focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .accessibilityIdentifier("name")
             if search.loading { ProgressView().controlSize(.small) }
@@ -679,7 +679,7 @@ private struct NameStep: View {
     @ViewBuilder private var tiles: some View {
         if !starter.tiles.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text(starter.city.isEmpty ? String(localized: "Or tap ones you love") : String(localized: "Or tap ones you love in \(starter.city)"))
+                Text(starter.city.isEmpty ? String(localized: "Or tap ones you love") : String(localized: "Or tap ones you love in \(locCity(starter.city))"))
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.horizontal, 4)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: type.isAccessibilitySize ? 1 : Pad.isPad ? 3 : 2), spacing: 12) {
                     ForEach(starter.tiles.prefix(12)) { t in

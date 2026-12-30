@@ -210,6 +210,8 @@ struct Visit: Identifiable, Hashable, Codable {
             ? visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
             : visitDate.formatted(.dateTime.day().month(.abbreviated).year())
     }
+    /// "Sat 6 Dec, Dinner", or only the date when there's no time of day.
+    var dayAndMeal: String { [date, loc(moment)].filter { !$0.isEmpty }.joined(separator: ", ") }
     /// The answer to one of the experience's questions, wherever an older build may have saved it.
     func answer(_ key: String) -> String? {
         let q = place.experience.questions.first { $0.key == key }

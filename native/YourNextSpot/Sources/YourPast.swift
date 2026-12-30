@@ -53,8 +53,10 @@ struct YourPastView: View {
                         row(String(localized: "Look in your calendar"), String(localized: "It's read on this iPhone"), id: "past.calendar") { router.openCalendar = true }
                         Hairline()
                     }
-                    row(String(localized: "Start from your photos"), String(localized: "Pick a few and say where they were"), id: "past.photos") { photos = true }
-                    Hairline()
+                    if PastFinds.on {
+                        row(String(localized: "Start from your photos"), String(localized: "Pick a few and say where they were"), id: "past.photos") { photos = true }
+                        Hairline()
+                    }
                     if !queue.places.isEmpty {
                         row(String(localized: "Rate the places you brought in"), String(localized: "One tap each"), id: "past.rate") { rating = true }
                         Hairline()

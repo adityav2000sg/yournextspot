@@ -8,6 +8,7 @@ final class PolishUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language] + args
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
         return app
     }
@@ -34,6 +35,18 @@ final class PolishUITests: XCTestCase {
         let mine = app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
         for _ in 0..<8 where !mine.isSelected { mine.tap(); sleep(1) }
         shot("your vote"); XCTAssertTrue(mine.isSelected, "The vote didn't show on \(name)")
+    }
+
+    /// A name on four lines pushes what's under it down instead of printing over it.
+    func testALongEatingTypeFits() {
+        for (n, more) in [("normal", []), ("largest", largest)] as [(String, [String])] {
+            let app = go(["-tab", "passport", "-typeKey", "street", "-typeName", "The Street Food Purist", "-typeLine", "You know the bartender's name and the off-menu drink."] + more)
+            let link = app.buttons["What makes you one"].firstMatch, since = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Collecting since'")).firstMatch
+            if !link.waitForExistence(timeout: 20) { shot("eating type \(n) missing"); print(app.debugDescription) }
+            XCTAssertTrue(link.exists); XCTAssertTrue(since.waitForExistence(timeout: 5)); sleep(1); shot("eating type \(n)")
+            XCTAssertGreaterThan(since.frame.minY, app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Also'")).firstMatch.frame.maxY + 40, "Printed over each other, \(n)")
+            XCTAssertGreaterThanOrEqual(since.frame.midY, link.frame.midY + 24, "Printed over each other, \(n)"); app.terminate()
+        }
     }
 
     /// Singapore has one name in Spanish, on Passport as elsewhere.

@@ -127,6 +127,19 @@ final class Pro: ObservableObject {
 
     // MARK: Plans
 
+    /// How long Pro is free for to begin with, and what Chili says about it.
+    enum FreeTime {
+        case week, month
+        /// When something started now would first be charged.
+        var ends: Date { Calendar.current.date(byAdding: self == .week ? .day : .month, value: self == .week ? 7 : 1, to: .now) ?? .now }
+        var button: String { self == .week ? String(localized: "Try a week free") : String(localized: "Try a month free") }
+        var note: String { self == .week ? String(localized: "First week free.") : String(localized: "First month free.") }
+        /// The film's last words and the alert's title, just before it's over.
+        var over: String { self == .week ? String(localized: "What a week.") : String(localized: "What a month.") }
+    }
+    /// How long the free time they're in is, by the plan it leads to.
+    var freeNow: FreeTime { plans.first { $0.id == current?.productID }?.free ?? .month }
+
     /// One way to pay. The price is always the App Store's own words.
     struct Plan: Identifiable {
         let id: String
@@ -137,6 +150,8 @@ final class Pro: ObservableObject {
         var saves: Int? = nil
         /// Free first, for someone who hasn't had a trial.
         var trial = false
+        /// How long free is, as the App Store has it now: everything Chili says about it follows this.
+        var free: FreeTime = .month
         var product: Product? = nil
         var yearly: Bool { id == Pro.yearlyID }
         var lifetime: Bool { id == Pro.lifetimeID }
@@ -152,6 +167,8 @@ final class Pro: ObservableObject {
 
     @Published private(set) var plans: [Plan] = []
     @Published private(set) var loading = false
+    /// Which question to the App Store is the latest.
+    private var asked = 0
     @Published private(set) var current: Current?
     @Published private(set) var groupID: String?
     private var updates: Task<Void, Never>?
@@ -190,7 +207,16 @@ final class Pro: ObservableObject {
     func loadPlans() async {
         guard !loading else { return }
         loading = true
-        defer { loading = false }
+        asked += 1
+        let mine = asked
+        // The App Store can leave a question open for minutes on a bad connection: after a while the screen says so and
+        // offers another try. An answer that comes later still counts.
+        let limit = Task { try? await Task.sleep(for: .seconds(12)); if !Task.isCancelled, asked == mine { loading = false } }
+        defer { limit.cancel(); if asked == mine { loading = false } }
+        #if DEBUG
+        // -proSlow 25: the first answer takes that long.
+        if mine == 1, let s = Launch.value("-proSlow").flatMap(Double.init) { try? await Task.sleep(for: .seconds(s)) }
+        #endif
         let products = Launch.has("-proFail") ? [] : (try? await Product.products(for: Self.ids)) ?? []
         var out: [Plan] = []
         let monthly = products.first { $0.id == Self.monthlyID }
@@ -206,17 +232,18 @@ final class Pro: ObservableObject {
             if Launch.has("-noTrial") { eligible = false }
             #endif
             out.append(Plan(id: id, price: p.displayPrice, aMonth: id == Self.yearlyID ? (p.price / 12).formatted(p.priceFormatStyle) : nil,
-                            saves: id == Self.yearlyID ? monthly.flatMap { Self.saving(year: p.price, month: $0.price) } : nil, trial: eligible, product: p))
+                            saves: id == Self.yearlyID ? monthly.flatMap { Self.saving(year: p.price, month: $0.price) } : nil, trial: eligible, free: sub.introductoryOffer?.period.unit == .month ? .month : .week, product: p))
             groupID = sub.subscriptionGroupID
         }
         #if DEBUG
         if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-picks") {
-            out = [Plan(id: Self.yearlyID, price: "US$49.99", aMonth: "US$4.17", saves: 30, trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$5.99"), Plan(id: Self.lifetimeID, price: "US$149.99")]
+            out = [Plan(id: Self.yearlyID, price: "US$49.99", aMonth: "US$4.17", saves: 30, trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$5.99", trial: !Launch.has("-noTrial")), Plan(id: Self.lifetimeID, price: "US$149.99")]
         }
         // Long prices, to see they fit: -longPrice.
-        if AppConfig.demo, Launch.has("-longPrice") { out = [Plan(id: Self.yearlyID, price: "AED 4,499.99", aMonth: "AED 374.99", saves: 30, trial: true), Plan(id: Self.monthlyID, price: "₹12,999.00"), Plan(id: Self.lifetimeID, price: "Rp 1.499.000")] }
+        if AppConfig.demo, Launch.has("-longPrice") { out = [Plan(id: Self.yearlyID, price: "AED 4,499.99", aMonth: "AED 374.99", saves: 30, trial: true), Plan(id: Self.monthlyID, price: "₹12,999.00", trial: true), Plan(id: Self.lifetimeID, price: "Rp 1.499.000")] }
         #endif
-        plans = out
+        // A late, empty answer never takes away prices a second try already brought.
+        if !out.isEmpty || plans.isEmpty { plans = out }
     }
 
     /// 49.99 against 12 × 5.99 is 30. Nothing when a year saves nothing worth saying.
@@ -391,8 +418,8 @@ final class Pro: ObservableObject {
         await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }.value
         guard let c = current, c.trial, let ends = c.expires, await Self.canRemind() else { return }
         let n = UNMutableNotificationContent()
-        n.title = String(localized: "One week of Pro. Imagine a year.")
-        n.body = ProFilm.goesOn(ends: ends, renews: c.renews, price: plans.first { $0.id == c.productID }?.price)
+        n.title = freeNow.over
+        n.body = ProFilm.goesOn(ends: ends, renews: c.renews, plan: plans.first { $0.id == c.productID })
         n.sound = .default
         n.userInfo = ["kind": "trial"]
         for (id, at) in zip(ids, ProTiming.alerts(ends: ends)) where at > .now {

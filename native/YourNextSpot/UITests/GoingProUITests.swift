@@ -78,8 +78,8 @@ final class GoingProUITests: XCTestCase {
         let store = try SKTestSession(configurationFileNamed: "ChiliPro")
         store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
         defer { store.clearTransactions() }
-        app.launchArguments = ["-demo", "-onboarded", "YES", "-profile", "-paywall"]; app.launch()
-        let buy = app.buttons["Try a week free"]
+        app.launchArguments = ["-demo", "-onboarded", "YES", "-profile", "-paywall"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init); app.launch()
+        let buy = app.buttons["Try a month free"]
         XCTAssertTrue(buy.waitForExistence(timeout: 25)); sleep(1); look("offer"); buy.tap()
         XCTAssertTrue(go.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); go.tap()
         XCTAssertTrue(app.staticTexts["Make it yours."].waitForExistence(timeout: 8)); look("welcome")

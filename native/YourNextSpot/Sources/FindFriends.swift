@@ -235,7 +235,7 @@ struct FindFriendsView: View {
                                 if MFMessageComposeViewController.canSendText() { texting = c }
                                 else if let p = c.phone, let u = URL(string: "sms:\(p.filter { $0.isNumber || $0 == "+" })") { UIApplication.shared.open(u) }
                             }
-                            .buttonStyle(CreamButtonStyle(height: 34))
+                            .buttonStyle(CreamButtonStyle(height: 44))
                         }
                         .listRowBackground(Theme.card)
                     }

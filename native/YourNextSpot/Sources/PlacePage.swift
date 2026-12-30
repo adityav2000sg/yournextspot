@@ -101,28 +101,28 @@ struct PlacePage: View {
             // visit: who loved it, what to order, what it costs. After one: what you had and what to try next.
             TidyStack(spacing: 0) {
                 hero
-                status.padding(.horizontal, Theme.margin).gapAbove(16)
+                status.padding(.horizontal, Theme.margin).gapAbove(12)
                 theirPhotos.padding(.horizontal, Theme.margin)
-                roundActions.padding(.horizontal, Theme.margin).gapAbove(20)
+                roundActions.padding(.horizontal, Theme.margin).gapAbove(24)
                 #if !APPCLIP
-                tableRow.padding(.horizontal, Theme.margin).gapAbove(16)
+                tableRow.padding(.horizontal, Theme.margin).gapAbove(12)
                 #endif
-                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(16).transition(.opacity) }
+                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(12).transition(.opacity) }
                 if let take { friendLead(take).padding(.horizontal, Theme.margin).gapAbove(32) }
                 standing.padding(.horizontal, Theme.margin).gapAbove(32)
                 if history.isEmpty {
                     if take == nil, let lead { friendLead(lead).padding(.horizontal, Theme.margin).gapAbove(32) }
-                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(16)
-                    menuSection.padding(.horizontal, Theme.margin).gapAbove(48)
+                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(12)
+                    menuSection.padding(.horizontal, Theme.margin).gapAbove(32)
                 } else {
                     hadSection.padding(.horizontal, Theme.margin).gapAbove(32)
-                    menuSection.padding(.horizontal, Theme.margin).gapAbove(48)
-                    historySection.padding(.horizontal, Theme.margin).gapAbove(48)
-                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(48)
+                    menuSection.padding(.horizontal, Theme.margin).gapAbove(32)
+                    historySection.padding(.horizontal, Theme.margin).gapAbove(32)
+                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(32)
                 }
-                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(48)
+                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(32)
                 saidRows.padding(.horizontal, Theme.margin).gapAbove(24)
-                infoCard.padding(.horizontal, Theme.margin).gapAbove(48)
+                infoCard.padding(.horizontal, Theme.margin).gapAbove(32)
                 OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
             }
             .padding(.bottom, 24)

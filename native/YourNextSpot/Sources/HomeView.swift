@@ -94,7 +94,7 @@ struct HomeView: View {
     }
 
     /// Room between Ember sections.
-    static let section: CGFloat = 48
+    static let section = Theme.section
 
     /// Screenshots: `-visits` opens Your visits, `-spotsList` Your spots, `-hitlist` the Hit list, `-listOpen <id>` a list.
     private static var debugPath: [Route] {
@@ -138,12 +138,12 @@ struct HomeView: View {
                     HomeHero(top: top, showSearch: $showSearch, showProfile: $showProfile)
 
                     // A newer Chili on the App Store.
-                    AppNewsCards().padding(.horizontal, Theme.margin).gapAbove(20)
+                    AppNewsCards().padding(.horizontal, Theme.margin).gapAbove(24)
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
-                    AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)
+                    AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(24)
 
                     HomeActions(onLog: { router.logNearest() }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
-                        .padding(.horizontal, 12).staggerIn(1).gapAbove(20)
+                        .padding(.horizontal, 12).staggerIn(1).gapAbove(24)
 
                     #if !APPCLIP
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
@@ -512,7 +512,7 @@ struct QuickStart: View {
                     if twoLines { Text(title.replacingOccurrences(of: " ", with: "\n")).lineLimit(2).minimumScaleFactor(0.5) } else { Text(title).lineLimit(1).fixedSize() }
                 }
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.65)
+                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .frame(minHeight: short ? 88 : 118)
@@ -967,7 +967,7 @@ struct FullMapView: View {
                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                    Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(p.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                     if let last {
                         HStack(spacing: 4) {
                             RatingMark(rating: last.rating, size: 15)

@@ -140,7 +140,7 @@ struct ChiliStatsView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(n.formatted()).typo(.title).foregroundStyle(Theme.ink)
             Text(label).font(Typo.secondary).foregroundStyle(Theme.ink)
-            Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
+            Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)

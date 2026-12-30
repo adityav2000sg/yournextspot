@@ -90,8 +90,8 @@ struct HistoryHitRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                     Text([v.date, locCity(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: ", "))
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                    Text(hit.why).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(hit.why).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 VisitFaces(visit: v, size: 22, ring: Theme.ground)

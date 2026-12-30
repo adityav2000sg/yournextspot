@@ -326,7 +326,7 @@ struct EmberHeroNumbers: View {
         let label = counted.trimmingCharacters(in: CharacterSet.letters.inverted)
         return VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
-            Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+            Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

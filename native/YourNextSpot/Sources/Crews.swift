@@ -619,7 +619,7 @@ struct CrewView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    EmberButton(title: passing ? "…" : String(localized: "Picked"), height: 40, wide: false) {
+                    EmberButton(title: passing ? "…" : String(localized: "Picked"), height: 44, wide: false) {
                         turns += 1
                         Task { passing = true; await crews.picked(crewId); passing = false }
                     }

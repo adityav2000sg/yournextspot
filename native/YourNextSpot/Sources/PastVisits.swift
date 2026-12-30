@@ -385,7 +385,7 @@ private struct PastVisitRow: View {
                     Text(suggestion.place.isEmpty ? place?.name ?? String(localized: "A past visit") : suggestion.place)
                         .font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
                     Text([date, why].compactMap { $0 }.joined(separator: ", "))
-                        .font(Typo.caption).foregroundStyle(Ember.ink2)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     FlowLayout(spacing: 12) {
                         ForEach(suggestion.friends) { p in
                             HStack(spacing: 8) {

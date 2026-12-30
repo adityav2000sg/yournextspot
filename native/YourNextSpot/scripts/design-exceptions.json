@@ -1,0 +1,144 @@
+{
+ "AskShape.swift": {
+  "design-ok": 1
+ },
+ "AskView.swift": {
+  "design-ok": 2
+ },
+ "Brand.swift": {
+  "design-ok": 8
+ },
+ "ChatParts.swift": {
+  "design-ok": 1
+ },
+ "Clink.swift": {
+  "design-ok": 1
+ },
+ "Crews.swift": {
+  "computed": 1,
+  "design-ok": 5
+ },
+ "EatingType.swift": {
+  "design-ok": 1
+ },
+ "Ember.swift": {
+  "design-ok": 1
+ },
+ "FirstOpenFilm.swift": {
+  "design-ok": 3
+ },
+ "FriendProfile.swift": {
+  "design-ok": 2
+ },
+ "GoingPro.swift": {
+  "gap": 2
+ },
+ "GrowthAdmin.swift": {
+  "design-ok": 3
+ },
+ "GuideStore.swift": {
+  "design-ok": 2
+ },
+ "HomeEmber.swift": {
+  "design-ok": 6
+ },
+ "HomeView.swift": {
+  "design-ok": 1
+ },
+ "LogMoment.swift": {
+  "design-ok": 5
+ },
+ "LogVisitView.swift": {
+  "design-ok": 2
+ },
+ "Monogram.swift": {
+  "computed": 1
+ },
+ "NewsMetal.swift": {
+  "design-ok": 1
+ },
+ "NewsStreet.swift": {
+  "design-ok": 12
+ },
+ "OnboardingView.swift": {
+  "computed": 1,
+  "design-ok": 2
+ },
+ "Outings.swift": {
+  "computed": 1,
+  "design-ok": 1
+ },
+ "PassportEmber.swift": {
+  "design-ok": 1
+ },
+ "PhotoPalette.swift": {
+  "design-ok": 1
+ },
+ "PlaceExtras.swift": {
+  "design-ok": 1
+ },
+ "ProAsk.swift": {
+  "button": 2,
+  "computed": 1,
+  "design-ok": 1
+ },
+ "ProFilm.swift": {
+  "button": 1,
+  "computed": 7,
+  "gap": 4,
+  "sum": 1,
+  "text": 1,
+  "title": 6
+ },
+ "ProPromo.swift": {
+  "button": 1,
+  "computed": 3,
+  "title": 2
+ },
+ "ProViews.swift": {
+  "button": 1,
+  "design-ok": 3
+ },
+ "ProfileView.swift": {
+  "design-ok": 3
+ },
+ "SearchAddView.swift": {
+  "design-ok": 7
+ },
+ "ShowdownView.swift": {
+  "design-ok": 3,
+  "sum": 1
+ },
+ "Social.swift": {
+  "computed": 1
+ },
+ "SurpriseReveal.swift": {
+  "design-ok": 1
+ },
+ "TasteMatch.swift": {
+  "design-ok": 5
+ },
+ "TheTab.swift": {
+  "button": 6
+ },
+ "Trips.swift": {
+  "design-ok": 3
+ },
+ "VisitView.swift": {
+  "design-ok": 1
+ },
+ "WhatsNew.swift": {
+  "shrink": 2
+ },
+ "Wrapped.swift": {
+  "gap": 32,
+  "second": 1,
+  "sum": 4,
+  "text": 7,
+  "title": 23,
+  "tracking": 24
+ },
+ "YearGoal.swift": {
+  "design-ok": 2
+ }
+}

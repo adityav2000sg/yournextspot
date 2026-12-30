@@ -654,7 +654,7 @@ struct CalendarBookingRow: View {
                     PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 48, height: 48)
                     words
                     Spacer(minLength: 0)
-                    EmberButton(title: String(localized: "Log it"), height: 36, action: log).fixedSize()
+                    EmberButton(title: String(localized: "Log it"), height: 44, action: log).fixedSize()
                     no
                 }
             }
@@ -664,7 +664,7 @@ struct CalendarBookingRow: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-            Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }
     private var no: some View { IconCircle(icon: "xmark", label: String(localized: "Not a visit"), size: 32, action: hide) }
@@ -715,7 +715,7 @@ struct CalendarFindsView: View {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                             }
@@ -732,7 +732,7 @@ struct CalendarFindsView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                                 Button("Restore") { withAnimation(Weight.settle) { watch.restore(b) } }

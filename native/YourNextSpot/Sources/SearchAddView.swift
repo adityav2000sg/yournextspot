@@ -696,7 +696,7 @@ struct AddPlaceRow: View {
                 .frame(width: 38, height: 38).quiet(Circle())
             VStack(alignment: .leading, spacing: 4) {
                 Text("Add a spot").font(Typo.headline).foregroundStyle(.primary)
-                Text("Put it on the map yourself.").font(Typo.caption).foregroundStyle(Ember.ink2)
+                Text("Put it on the map yourself.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -725,7 +725,7 @@ struct ResultRow: View {
                 .quiet(Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
-                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
@@ -800,7 +800,7 @@ struct PlaceResultRow: View {
                     .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(place.name).font(Typo.headline).foregroundStyle(.primary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.ink2) }
                 }
                 Spacer(minLength: 0)
@@ -830,7 +830,7 @@ struct OutletGroupRow: View {
                         .frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary)
-                        Text(where_).font(Typo.caption).foregroundStyle(Ember.ink2)
+                        Text(where_).font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)

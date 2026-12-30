@@ -192,6 +192,7 @@ struct AllBestDishesView: View {
                         .buttonStyle(.row)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
             .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
@@ -223,6 +224,7 @@ struct BestDishPlacesView: View {
                         .buttonStyle(.row)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
             .padding(.bottom, 48)

@@ -250,9 +250,11 @@ struct TypePageView: View {
                     }
                     .padding(.horizontal, Theme.margin)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 48)
             }
         }
+        .frame(maxWidth: .infinity)
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 240 } action: { _, past in
             pastHero = past

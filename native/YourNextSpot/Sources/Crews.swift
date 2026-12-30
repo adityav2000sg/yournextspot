@@ -453,6 +453,7 @@ struct CrewCreateSheet: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -519,6 +520,7 @@ struct CrewView: View {
                     ProgressView().tint(Ember.ink3).frame(maxWidth: .infinity).padding(.top, 48)
                 }
             }
+            .frame(maxWidth: .infinity)
         }
         .background(Theme.ground)
         .navigationTitle(crew?.name ?? String(localized: "Crew"))
@@ -939,6 +941,7 @@ struct CrewAddPeopleSheet: View {
                         CrewPeopleGrid(friends: free, chosen: $chosen, limit: room)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
             }
             .background(Theme.ground)

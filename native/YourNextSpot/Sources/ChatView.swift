@@ -530,6 +530,7 @@ struct DayChooser: View {
                         DatePicker("Time", selection: $at, displayedComponents: .hourAndMinute).frame(minHeight: 56).transition(.opacity)
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .font(Typo.body).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .padding(.horizontal, Theme.margin).padding(.bottom, 16)
             }

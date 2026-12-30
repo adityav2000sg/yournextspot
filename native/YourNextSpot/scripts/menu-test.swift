@@ -202,6 +202,31 @@ let photo = MenuLayout.menu(pages: [under], local: "SGD")
 check(photo?.dishes.map(\.name) == ["Kaya toast", "Laksa", "Mee siam", "Lontong", "Chwee kueh"] && photo?.dishes.first?.price == 4.5, "prices under the names", show(photo))
 check(MenuLayout.menu(pages: [[piece("We are closed", 0.1, 0.1)]], local: "SGD") == nil, "a sign, not a menu")
 
+// A menu in a hand: turned, or seen from the end of the table. The price must stay with its own dish.
+let held = [("Hash browns", "$3.50"), ("Egg", "$1.50"), ("Toast", "$2.75"), ("Bacon", "$3.25"), ("Sausage", "$3.75"), ("Bologna", "$4.50"), ("Bagel", "$4.95"), ("Pancakes", "$5.25")]
+func photo(_ where_: (Double, Double) -> SIMD2<Double>) -> [MenuBox] {
+    func box(_ t: String, _ x: Double, _ y: Double, _ w: Double) -> MenuBox { MenuBox(text: t, topLeft: where_(x, y), topRight: where_(x + w, y), bottomRight: where_(x + w, y + 0.02), bottomLeft: where_(x, y + 0.02)) }
+    return held.enumerated().flatMap { i, d in [box(d.0, 0.1, 0.1 + Double(i) * 0.03, 0.02 * Double(d.0.count)), box(d.1, 0.8, 0.1 + Double(i) * 0.03, 0.07)] }
+}
+func right(_ b: [MenuBox]) -> (Bool, String) {
+    let m = MenuLayout.menu(pages: [MenuLayout.straight(b)], local: "USD")
+    return (m?.dishes.map { "\($0.name) $\(String(format: "%.2f", $0.price ?? 0))" } == held.map { "\($0.0) \($0.1)" }, show(m))
+}
+for turn in [0.0, 4, -7, 15, -20, 35, 90, -90, 180] {
+    let a = turn * .pi / 180, r = right(photo { x, y in SIMD2(x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)) })
+    check(r.0, "a menu turned \(Int(turn)) degrees", r.1)
+}
+for lean in [0.25, -0.25] {
+    let r = right(photo { x, y in let far = 1 + lean * x + 0.3 * y; return SIMD2(x / far, y / far) })
+    check(r.0, "a menu seen at an angle, \(lean)", r.1)
+}
+check(MenuLayout.straight([]).isEmpty, "a photo with no words")
+check(right(photo { x, y in SIMD2(x, y) }.map { var b = $0; if b.text == "$4.95" { b.text = "$495" }; return b }).1.contains("Bagel=?"), "a point the photo lost: no price, not 495")
+let glued = ["Tomato salad9.50€", "Hummus 8.00€", "Falafel 7.50€", "Soup 6.00€", "Mezze 12.00€"].enumerated().map { piece($0.1, 0.1, 0.1 + Double($0.0) * 0.05, 0.5) }
+check(MenuLayout.menu(pages: [glued], local: "EUR")?.dishes.first == MenuDish(name: "Tomato salad", price: 9.5), "a price with no space before it", show(MenuLayout.menu(pages: [glued], local: "EUR")))
+let cards = [piece("PANCAKES", 0.1, 0.1), piece("Bacon", 0.1, 0.14), piece("14", 0.6, 0.14, 0.03), piece("Cottage cheese", 0.1, 0.18), piece("12", 0.6, 0.18, 0.03), piece("Salmon", 0.1, 0.22), piece("13", 0.6, 0.22, 0.03), piece("TOAST", 0.1, 0.3), piece("Avocado", 0.1, 0.34), piece("9", 0.6, 0.34, 0.03), piece("Honey", 0.1, 0.38), piece("7", 0.6, 0.38, 0.03)]
+check(MenuLayout.menu(pages: [cards], local: "USD")?.groups.map(\.title) == ["Pancakes", "Toast"], "titles in capitals", show(MenuLayout.menu(pages: [cards], local: "USD")))
+
 // MARK: Your dishes on the menu
 let dishes = ["Saddle Tiramisu Bowl", "Cloudy Matcha", "Coco Matcha", "Chicken Burger", "Flat White"].map { MenuDish(name: $0, price: 1) }
 let index = MenuIndex(dishes)

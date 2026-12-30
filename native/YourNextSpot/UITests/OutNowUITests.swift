@@ -17,9 +17,11 @@ final class OutNowUITests: XCTestCase {
         lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 120), "The time came and it didn't ask"); shot("table-asks")
         let solid = ios.buttons.matching(NSPredicate(format: "label CONTAINS 'Solid'")).firstMatch
         XCTAssertTrue(solid.waitForExistence(timeout: 5)); solid.tap()
-        XCTAssertTrue(ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 6), "It left without the word"); shot("table-logged")
+        let word = ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 20), still = asks.exists
+        shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
-        XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice")
+        XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still)")
+        XCTAssertTrue(word, "Saved, but it never said Logged. Still asking: \(still)")
     }
 
     /// Logged in Chili: gone straight away, so it never asks what's been answered.

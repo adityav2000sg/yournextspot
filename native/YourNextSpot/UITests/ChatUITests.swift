@@ -339,7 +339,35 @@ final class ChatUITests: XCTestCase {
         XCTAssertFalse(app.buttons["I want to go"].exists)
     }
 
+    /// A UK App Store account: no way into a chat, nothing said about the one she had, and Ben is told to send a link.
+    /// Not heard from Apple yet is the same. With another country's account it's all there again.
+    func testNoChatsInTheUK() throws {
+        let (ana, ben) = try started()
+        _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Before you moved"])
+        open(ana, "-store", "GBR")
+        noWayIn(ben); shot("uk-friends")
+        until("Ben told she can't") { (self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["canChat"] as? Bool == false }
+        XCTAssertEqual(raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Hello?"]).0, 409)
+        app.terminate(); open(ben, "-chat", ana.id)
+        XCTAssertTrue(says("Before you moved").waitForExistence(timeout: 20)); XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists, "Ben can still write to her"); shot("uk-from-abroad")
+        app.terminate(); open(ana, "-store", "none")
+        noWayIn(ben)
+        app.terminate(); open(ana, "-chat", ben.id)
+        XCTAssertTrue(says("Before you moved").waitForExistence(timeout: 25), "Not back after she moved")
+        write("Back"); until("her answer with Ben") { self.lines(ben, ana).contains("Back") }
+    }
+    private func noWayIn(_ friend: Someone) {
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", friend.name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25)); for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        sleep(3); XCTAssertFalse(row.label.contains("New message"), "Says there's a message")
+        row.tap(); XCTAssertTrue(app.buttons["More for \(friend.name)"].waitForExistence(timeout: 10) || app.navigationBars.buttons.firstMatch.exists)
+        sleep(1); XCTAssertFalse(app.buttons["Message \(friend.name)"].exists, "A way into a chat"); XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists)
+    }
+
     // MARK: Hands
+
+    /// The App Store account's country, which a simulator doesn't have.
+    private func there(_ args: [String]) -> [String] { args.contains("-store") ? args : args + ["-store", "SGP"] }
 
     private var extra: [String] { (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
     private func demo(_ args: String...) {
@@ -347,13 +375,13 @@ final class ChatUITests: XCTestCase {
         app.launch()
     }
     private func open(_ p: Someone, _ args: String...) {
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + args + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + there(args) + extra
         app.launch()
     }
     /// Closed and opened again, still signed in, with everything it had.
     private func again(_ p: Someone, _ args: String...) {
         app.terminate()
-        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + args + extra
+        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
         app.launch()
     }
     /// Ben has sent Ana a place, so the two can talk.

@@ -133446,35 +133446,6 @@
         }
       }
     },
-    "%@ needs the newest Chili": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ necesita la última versión de Chili"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ precisa da versão mais nova do Chili"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ precisa da versão mais recente do Chili"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ potrzebuje najnowszej wersji Chili"
-          }
-        }
-      }
-    },
     "%@ only sees yours after giving theirs.": {
       "extractionState": "manual",
       "localizations": {
@@ -134718,35 +134689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dzięki. Przyjrzymy się temu w ciągu 24–48 godzin."
-          }
-        }
-      }
-    },
-    "Their app can't show chats yet. Until it's updated, open any place and send it as a link.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Su app todavía no muestra chats. Hasta que la actualice, abre cualquier sitio y envíaselo como enlace."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O app dessa pessoa ainda não mostra conversas. Até ela atualizar, abra qualquer lugar e mande como link."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A app dessa pessoa ainda não mostra conversas. Até atualizar, abre qualquer sítio e envia-o como link."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aplikacja tej osoby nie pokazuje jeszcze czatów. Do czasu aktualizacji otwórz dowolne miejsce i wyślij je jako link."
           }
         }
       }
@@ -136951,6 +136893,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dodaj rachunek"
+          }
+        }
+      }
+    },
+    "%@ can't get chats yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ aún no puede recibir chats"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ainda não pode receber conversas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ainda não pode receber conversas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ nie może jeszcze dostawać wiadomości"
+          }
+        }
+      }
+    },
+    "Their Chili may need an update, or chats aren't open in their country yet. For now, open any place and send it as a link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que su Chili necesite una actualización o que los chats aún no estén disponibles en su país. De momento, abre cualquier sitio y envíalo como enlace."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili dessa pessoa pode precisar de uma atualização, ou as conversas ainda não estão disponíveis no país dela. Por enquanto, abra qualquer lugar e mande como link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili dessa pessoa pode precisar de uma atualização, ou as conversas ainda não estão disponíveis no país dela. Por agora, abre qualquer sítio e envia-o como link."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba może mieć starszą wersję Chili albo czaty nie działają jeszcze w jej kraju. Na razie otwórz dowolne miejsce i wyślij je jako link."
           }
         }
       }

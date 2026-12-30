@@ -348,7 +348,7 @@ struct SDLobbyScreen: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("This Showdown is for").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                        Text(city.name).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(locCity(city.name)).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 8)
@@ -359,8 +359,8 @@ struct SDLobbyScreen: View {
                 if unsettled(room) {
                     Hairline()
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Not everyone's in \(city.name)").font(Typo.headline).foregroundStyle(Ember.ink)
-                        Text("\(awayLine(room)) Every spot will be in \(city.name). Play for \(city.name) anyway?")
+                        Text("Not everyone's in \(locCity(city.name))").font(Typo.headline).foregroundStyle(Ember.ink)
+                        Text("\(awayLine(room)) Every spot will be in \(locCity(city.name)). Play for \(locCity(city.name)) anyway?")
                             .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     EmberButton(title: String(localized: "Continue"), height: 44) { playAnyway(room) }
@@ -980,10 +980,12 @@ struct SDFaceOff: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(mine ? Ember.ember : .clear, lineWidth: 5))
+            // A cream line inside the red one: on a red card without a photo, red alone doesn't show.
+            .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).inset(by: 5).strokeBorder(mine ? Ember.cream : .clear, lineWidth: 2))
             .overlay(alignment: .topTrailing) {
                 if mine {
-                    Label("Your vote", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 8).emberFill(Capsule()).padding(16)
+                    Label("Your vote", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.emberLo)
+                        .padding(.horizontal, 12).padding(.vertical, 8).background(Ember.cream, in: Capsule()).padding(16)
                         .transition(.opacity)
                 }
             }
@@ -1088,12 +1090,8 @@ struct SDWinnerScreen: View {
             bigButton(String(localized: "Directions"), icon: "arrow.triangle.turn.up.right.diamond.fill", filled: false) {
                 mapItem(place).openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
             }
-            HStack {
-                Spacer()
-                Button("Done") { sd.close() }
-            }
-            .buttonStyle(.textLink)
-            .padding(.top, 8)
+            Button { sd.close() } label: { Text("Done").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(.textLink)
         }
         .padding(.horizontal, Theme.margin)
         .appStoreOverlay(isPresented: $getChili) { ShareLinks.clipOverlay(.showdown) }

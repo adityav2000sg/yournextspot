@@ -51,6 +51,30 @@ struct WeightedPress: ViewModifier {
 }
 
 extension View {
+    /// Pulling down. The work runs on its own: the first answer redraws the page, iOS then calls off what the pull started,
+    /// and the rest was never fetched ("Couldn't load your crews" with a perfectly good connection).
+    func pullToRefresh(_ work: @escaping @MainActor () async -> Void) -> some View {
+        modifier(WholePull(work: work))
+    }
+}
+
+private struct WholePull: ViewModifier {
+    let work: @MainActor () async -> Void
+    @State private var running: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content.refreshable {
+            // Pulled again while the last one's still going: wait for that one, not a second lot.
+            if let running { return await running.value }
+            let t = Task { @MainActor in await work() }
+            running = t
+            await t.value
+            running = nil
+        }
+    }
+}
+
+extension View {
     func weightedPress(_ pressed: Bool, feel: SensoryFeedback?, shrink: Bool = true, darken: Bool = true) -> some View {
         modifier(WeightedPress(pressed: pressed, feel: feel, shrink: shrink, darken: darken))
     }

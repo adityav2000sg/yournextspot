@@ -418,7 +418,7 @@ struct ListDetailView: View {
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         // Pulled down: anything waiting goes up, and the server's copy of your lists comes back.
-        .refreshable { await store.refresh() }
+        .pullToRefresh { await store.refresh() }
     }
 }
 

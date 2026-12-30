@@ -124,7 +124,7 @@ struct PassportView: View {
             .modifier(ScrolledTo(y: Launch.value("-scrollTo").flatMap(Double.init)))
             #endif
             // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.
-            .refreshable { await store.refresh(); await types.load() }
+            .pullToRefresh { await store.refresh(); await types.load() }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
                 withAnimation(Weight.fade) { pastHero = past }
             }

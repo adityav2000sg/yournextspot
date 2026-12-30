@@ -53,9 +53,8 @@ final class ActivityStore: ObservableObject {
             more = before != nil
             failed = false
             loadedAt = .now
-        } catch is CancellationError {
         } catch {
-            if Store.shared.owner == who { failed = true }
+            if Store.shared.owner == who, !Task.isCancelled { failed = true }
         }
     }
 
@@ -161,7 +160,7 @@ struct ActivityView: View {
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
-        .refreshable { await activity.load(force: true); await settle() }
+        .pullToRefresh { await activity.load(force: true); await settle() }
         .task { await activity.load(force: true); await settle() }
     }
 
@@ -308,7 +307,7 @@ struct FriendFeedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
-        .refreshable { await store.pullFriends() }
+        .pullToRefresh { await store.pullFriends() }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
             ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                 Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }

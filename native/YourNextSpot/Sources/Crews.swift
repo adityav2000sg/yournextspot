@@ -122,7 +122,8 @@ final class Crews: ObservableObject {
             all = r.crews
             loadFailed = false
         } catch {
-            if Store.shared.owner == who { loadFailed = true }
+            // Called off because the page went away isn't a bad connection.
+            if Store.shared.owner == who, !Task.isCancelled { loadFailed = true }
         }
     }
 
@@ -138,7 +139,7 @@ final class Crews: ObservableObject {
                 all[i].name = d.name; all[i].members = d.members; all[i].places = d.list.count; all[i].nextPicker = d.nextPicker
             }
         } catch {
-            if Store.shared.owner == who { detailFailed.insert(id) }
+            if Store.shared.owner == who, !Task.isCancelled { detailFailed.insert(id) }
         }
     }
 
@@ -224,8 +225,10 @@ final class Crews: ObservableObject {
             return
         }
         struct Out: Decodable { let nextPicker: Friend? }
+        // Whose turn it says here: if somebody else at the table tapped it first, that turn is over and nobody is skipped.
+        let was: [String: String] = details[id]?.nextPicker.map { ["was": $0.id] } ?? [:]
         await Store.shared.saving(String(localized: "Couldn't pass the turn on.")) { [weak self] in
-            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: [String: String]())
+            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: was)
             self?.patch(id) { $0.nextPicker = r.nextPicker }
         }
     }
@@ -536,7 +539,7 @@ struct CrewView: View {
             try? await Task.sleep(for: .milliseconds(700))
             await crews.share(crewId)
         }
-        .refreshable { await crews.loadDetail(crewId) }
+        .pullToRefresh { await crews.loadDetail(crewId) }
         .sheet(isPresented: $adding) { CrewAddPlaceSheet(crewId: crewId).environmentObject(store) }
         .sheet(isPresented: $renaming) { CrewRenameSheet(crewId: crewId, name: crew?.name ?? "") }
         .sheet(isPresented: $addingPeople) { CrewAddPeopleSheet(crewId: crewId).environmentObject(store) }

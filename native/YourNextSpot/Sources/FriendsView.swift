@@ -116,7 +116,7 @@ struct FriendsView: View {
             }
             #endif
             }
-            .refreshable {
+            .pullToRefresh {
                 await ActivityStore.shared.load(force: true)
                 await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)

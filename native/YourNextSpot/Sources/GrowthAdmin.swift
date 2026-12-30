@@ -380,7 +380,7 @@ struct GrowthAdminView: View {
         .solidTopEdge()
         .navigationTitle("Growth")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .pullToRefresh { await load() }
         .task { if report == nil { await load() } }
     }
 

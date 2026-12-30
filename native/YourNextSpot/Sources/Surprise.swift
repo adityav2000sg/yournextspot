@@ -85,7 +85,7 @@ enum Surprise {
             others.append((v.place, SmartPicks.Vouch(kind: "friend", line: ExploreVouch.says(v.friend.name, v.rating)), String(localized: "\(v.friend.name) would go back")))
         }
         for f in TalkedAbout.shared.places(in: store.city) where !store.visited(f.place) {
-            let why = f.item.why ?? String(localized: "People in \(store.city.name) are talking about it")
+            let why = f.item.why ?? String(localized: "People in \(locCity(store.city.name)) are talking about it")
             others.append((f.place, SmartPicks.Vouch(kind: "press", line: why), why))
         }
         guard let best = nearest(hitList) ?? nearest(others) else { return nil }
@@ -239,7 +239,7 @@ enum Surprise {
             let p = f.place
             guard !seen.contains(p.id), !store.visited(p), suits(p), !rejected.contains(p.id) else { continue }
             guard CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) < max(radius, 1500) * 1.2 else { continue }
-            talked.append((f.mapItem, p, 1, f.item.why ?? String(localized: "People in \(store.city.name) are talking about it")))
+            talked.append((f.mapItem, p, 1, f.item.why ?? String(localized: "People in \(locCity(store.city.name)) are talking about it")))
         }
         // Places a guide vouches for (the 50 Best lists, MICHELIN, the best coffee lists, Chili's picks), within reach:
         // up to 20, ahead of whatever Apple lists nearby.

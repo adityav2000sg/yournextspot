@@ -2838,7 +2838,7 @@ enum Money {
 
     static func format(_ symbol: String, _ v: Double) -> String {
         let n = v >= 100 ? String(Int(v.rounded())) : (v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v))
-        return join(symbol, n)
+        return join(symbol, grouped(n))
     }
 
     /// Money that has to add up (a bill and its shares): always the currency's own decimals, so 30.00 sits over 50.63

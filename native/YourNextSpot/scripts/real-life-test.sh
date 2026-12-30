@@ -17,7 +17,7 @@ r = rd('Receipt.swift')
 o = "import Foundation\n" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n"
 o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    /// Whole words only: "Vegetable'):r.index('#if canImport(FoundationModels)\n/// Apple')]
 o += "enum Money {\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
-o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
+o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + "enum Cost {\n" + block(rd('CostField.swift'), 'static func clean(_ s: String') + "\n}\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
 o += block(rd('PhoneVerify.swift'), 'enum PhoneNumbers {').split('    static func hash(')[0] + "}\n"
 h = rd('ImportHistory.swift')
 o += "enum HistoryImport {\n" + h[h.index('    private static let noise'):h.index('    /// Turns pasted text')] + block(h, 'static func clean(_ line').replace('nameFromMapsURL(s) ?? nameFromAppleMapsURL(s)', 'Optional<String>.none') + "\n}\n"
@@ -60,6 +60,17 @@ for (p, c, w) in [("", "IN", "₹"), ("Rs.", "IN", "₹"), ("Rs", "PK", "Rs"), (
     check("Printed \(p) in \(c)", Currency.printed(p, country: c), w)
 }
 bill("Not money", ["Table 12", "Covers 4", "Tel 04 388 1234", "GSTIN 27AAACT2727Q1ZV", "Latte  22.00", "Croissant  18.00"], total: nil, items: [22, 18])
+
+// Thousands the way other countries print them.
+bill("Bali", ["Nasi Goreng  Rp 45.000", "Bebek  Rp 145.000", "Subtotal Rp 190.000", "PB1 10%  Rp 19.000", "Total Rp 209.000"], total: 209000, sub: 190000, items: [45000, 145000], charges: [19000], currency: "Rp")
+bill("Hanoi", ["Pho  85.000đ", "Beer  25.000đ", "Total 110.000đ"], total: 110000, items: [85000, 25000], currency: "₫")
+bill("Kuwait stays unread", ["Karak 0.500", "Machboos 4.250", "Total KD 4.750"], total: nil, items: [])
+bill("Zurich", ["Rösti 1'240.00", "Summe 1'240.00", "MwSt 8.1% 92.92"], total: 1240, items: [1240])
+bill("Warsaw", ["Żurek 24,00", "Kaczka 1 189,00", "Rabat 13,00", "SUMA PLN 1 200,00", "PTU B 8% 8,37", "Gotówka 1 200,00", "Reszta 0,00"], total: 1200, items: [24, 1189], charges: [-13], currency: "PLN")
+bill("Warsaw, one of each", ["Pierogi 1 24,00", "Kawa 2 18,00", "Razem 42,00"], total: 42, items: [24, 18])
+bill("Barcelona", ["Mesa 5 20.15", "Pulpo 18,00", "Caña 3,50", "IVA 10% 1,95", "TOTAL 21,50", "Efectivo 50,00", "Cambio 28,50"], total: 21.5, items: [18, 3.5])
+bill("Tax on top stays", ["Burger 20.00", "Sales Tax 1.60", "Total 21.60"], total: 21.6, items: [20], charges: [1.6])
+for (t, d, w) in [("45.000", 0, "45000"), ("1,650", 0, "1650"), ("Rp 45.000", 0, "45000"), ("45.5", 0, "45"), ("45.", 0, "45"), ("12,5", 2, "12.5"), ("1225.00", 2, "1225.00")] { check("typed " + t, Cost.clean(t, decimals: d), w) }
 
 func open(_ raw: String) -> [String] { OpeningHours(raw)?.week.map { $0.map { "\($0.lowerBound / 60)-\($0.upperBound / 60)" }.joined(separator: ",") } ?? ["none"] }
 let week = Array(repeating: "9-17", count: 5)

@@ -48,12 +48,12 @@ final class GoingProUITests: XCTestCase {
         XCTAssertTrue(text("You're Pro").exists)
         XCTAssertGreaterThan(light(card), 90, "First Edition isn't on screen")
         XCTAssertTrue(go.isHittable); go.tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your First Edition card'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask Chili'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "No list after it"); sleep(2); look("gift 3 list")
         row.tap()
-        let passport = app.tabBars.buttons["Passport"]
-        XCTAssertTrue(passport.waitForExistence(timeout: 12)); XCTAssertTrue(passport.isSelected)
-        sleep(2); look("gift 4 passport")
+        let ask = app.tabBars.buttons["Ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 12)); sleep(2); XCTAssertTrue(ask.isSelected)
+        look("gift 4 ask")
     }
     /// Nobody touches it: it opens by itself.
     func testAGiftOpensByItself() {

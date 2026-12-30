@@ -186,7 +186,7 @@ final class TripUITests: XCTestCase {
     func testCancelThenAgain() {
         open("none", "Milan next week")
         // The late one first: the places are remembered, so the next one is quicker.
-        for wait in [2, 0, 0] as [UInt32] {
+        for wait in [1, 0, 0] as [UInt32] {
             XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
             XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5)); sleep(wait)
             if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }

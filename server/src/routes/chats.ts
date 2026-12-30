@@ -1,6 +1,7 @@
 import { Router, type Request } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { rememberPlace } from "../lib/linkPlaces.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -34,6 +35,17 @@ import { dayWords, isDay, pairKey, placeNameOf, removeMessage, waitingFor } from
  * DELETE /chats/messages/:id                 unsend, for both
  */
 export const chatsRouter = Router();
+
+/**
+ * No chats where the app says its App Store is one of env.chatsClosedIn. Asking for the list from there takes this person's
+ * chats away: friends then see that they can't get one, and send a link. What was said stays, for if they move back.
+ */
+chatsRouter.use("/chats", requireAuth, async (req, res, next) => {
+  if (!env.chatsClosedIn.includes(String(req.get("x-store-country") ?? "").toUpperCase())) return next();
+  await prisma.user.updateMany({ where: { id: me(req).userId, chatsAt: { not: null } }, data: { chatsAt: null } });
+  if (req.method === "GET" && req.path === "/") return res.set("Cache-Control", "private, no-store").json({ closed: true, receipts: true, chats: [], canChat: [] });
+  res.status(403).json(CLOSED);
+});
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 
 const dayTries = slidingWindow(500, 24 * 3_600_000, "chats.day");
@@ -57,7 +69,8 @@ const isTyping = (from: string, to: string) => {
 
 const NOT_FRIENDS = { error: "You two need to be friends on Chili to chat." };
 const NOT_NOW = { error: "Your account can't send messages right now. Write to Chili support if you think this is a mistake." };
-const OLD_APP = { error: "Their Chili needs an update before it can show this. Send it as a link for now.", code: "old-app" };
+const CLOSED = { error: "Chats aren't open in your country yet." };
+const OLD_APP = { error: "They can't get chats yet. Send it as a link for now.", code: "old-app" };
 const GONE = { error: "That message isn't there any more." };
 const NOT_THERE = { error: "That place isn't in your chat any more." };
 

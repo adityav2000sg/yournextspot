@@ -24,9 +24,9 @@ async function table() {
   const join = async (name: string, hasChats = true) => {
     const user = await prisma.user.create({ data: { email: `${tag}-${name}@example.com`, displayName: name, friendCode: `${name}${Math.random().toString(36).slice(2, 8)}`.toUpperCase() } });
     const token = signToken({ userId: user.id, email: user.email! });
-    const raw = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }> => {
+    const raw = async (method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: Json }> => {
       const res = await fetch(base + path, {
-        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...more },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const text = await res.text();
@@ -279,4 +279,25 @@ test("the day is said in the reader's language and never moves with the clock", 
   assert.equal(dayWords("2027-01-08", "20:00", "en"), "Friday 8 January, 20:00");
   assert.match(dayWords("2027-01-08", null, "pl"), /stycznia/);
   assert.equal(isDay("2027-02-30"), false);
+});
+
+test("a UK App Store has no chats: nothing in, nothing out, a link for friends, and all of it back after a move", { skip }, async () => {
+  const { join, befriend, done } = await table();
+  try {
+    const ana = await join("Ana"), ben = await join("Ben");
+    await befriend(ana, ben);
+    const uk = { "x-store-country": "GBR" }, sg = { "x-store-country": "SGP" };
+    assert.equal((await ben.raw("POST", `/chats/with/${ana.id}/messages`, { id: id(), text: "Before" }, sg)).status, 201);
+    const list = await ana.raw("GET", "/chats", undefined, uk);
+    assert.deepEqual([list.status, list.body.closed, list.body.chats, list.body.canChat], [200, true, [], []]);
+    assert.equal((await ana.raw("GET", `/chats/with/${ben.id}`, undefined, uk)).status, 403);
+    assert.equal((await ana.raw("POST", `/chats/with/${ben.id}/messages`, { id: id(), text: "Hi" }, uk)).status, 403);
+    assert.equal((await ben.call("GET", "/chats")).canChat.length, 0);
+    assert.equal((await ben.call("GET", `/chats/with/${ana.id}`)).canChat, false);
+    assert.equal((await ben.raw("POST", `/chats/with/${ana.id}/messages`, { id: id(), text: "Hello?" }, sg)).status, 409);
+    assert.equal((await ben.raw("POST", `/chats/with/${ana.id}/places`, { id: id(), ...nina }, sg)).status, 409);
+    const back = await ana.raw("GET", "/chats", undefined, sg);
+    assert.equal(back.body.chats[0].last.text, "Before");
+    assert.equal((await ben.raw("POST", `/chats/with/${ana.id}/messages`, { id: id(), text: "Welcome back" }, sg)).status, 201);
+  } finally { await done(); }
 });

@@ -14,7 +14,7 @@ import { blockedIds, mutedIds } from "./social.js";
  * One a day at most, never at night (it waits for the morning), and one alert for everything a friend logs in a go.
  */
 const MIN = 60_000, HOUR = 60 * MIN;
-/** Long enough for the photos to arrive, a friend to be tagged, or "Just me" to be switched on. */
+/** Long enough for a friend to be tagged, or "Just me" to be switched on. */
 export const SETTLE_MS = 15 * MIN;
 /** Still logging: wait for the last one, but not for ever. */
 const SETTLE_MOST_MS = 45 * MIN;
@@ -134,7 +134,7 @@ async function tell(viewer: Viewer, all: News[], now: number, push: typeof pushT
     who: firstOf(visit.user.displayName, l), place: visit.customName!, verdict: visit.verdict!, kind: visit.customCategory ?? "restaurant",
     area: visit.customArea, note: visit.note, yesterday: day(visit.visitDate) === day(now - 24 * HOUR),
   }, l),
-    { thread: "friends", kind: "visit", collapseId: `visit-${visit.id}`, data: { visitId: visit.id, userId: visit.userId }, from: visit.userId, photoOf: visit.id, friendNews: true });
+    { thread: "friends", kind: "visit", collapseId: `visit-${visit.id}`, data: { visitId: visit.id, userId: visit.userId }, from: visit.userId, friendNews: true });
 }
 
 export function startFriendNews() {

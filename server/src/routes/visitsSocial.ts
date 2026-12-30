@@ -169,9 +169,7 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
     if (blocked.has(t) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
     const near = await closeness(t, v.userId);
     void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${near === "self" || near === "friend" ? v.id : mask(v.id)}`.slice(0, 64),
-      data: { visitId: near === "self" || near === "friend" ? v.id : mask(v.id), ownerId: v.userId }, from: userId,
-      // Only when it's their own visit they're talking about, so the picture is always the named friend's.
-      ...(userId === v.userId ? { photoOf: v.id } : {}) });
+      data: { visitId: near === "self" || near === "friend" ? v.id : mask(v.id), ownerId: v.userId }, from: userId });
   }
   res.status(201).json({ comment: { id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt, mine: true, canDelete: true } });
 });

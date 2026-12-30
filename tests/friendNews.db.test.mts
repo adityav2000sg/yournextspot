@@ -55,13 +55,13 @@ test("a friend's visit, told once, soon, to whoever it matters to", { skip: !pro
   });
 
   try {
-    await fresh("their hit list, once, after a quarter of an hour, with the photo asked for", async () => {
+    await fresh("their hit list, once, after a quarter of an hour", async () => {
       const { sara, ben } = await pair(); await wants(ben, "Kiln");
       const v = await visit(sara, "Kiln", 10, { verdict: 2 });
       assert.deepEqual(await run(), [], "too soon");
       assert.deepEqual(await run(noon + 6 * MIN), ["Ben: Sara went to Kiln"]);
       const { opts } = sentTo.at(-1)!;
-      assert.deepEqual([opts.photoOf, opts.friendNews, opts.from, opts.kind], [v.id, true, sara, "visit"]);
+      assert.deepEqual([opts.data?.visitId, opts.friendNews, opts.from, opts.kind], [v.id, true, sara, "visit"]);
       assert.deepEqual(await run(noon + 12 * MIN), [], "once");
     });
     await fresh("loved in their city, not been", async () => {

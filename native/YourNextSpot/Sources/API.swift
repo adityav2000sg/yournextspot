@@ -694,6 +694,7 @@ enum LocalData {
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
         AlertLine.removeAll()
+        NudgeBook.reset()
     }
 }
 

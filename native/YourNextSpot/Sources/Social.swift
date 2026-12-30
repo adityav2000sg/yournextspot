@@ -123,9 +123,9 @@ final class Social: ObservableObject {
         // Landed at 5am? Say hello at 8.
         let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
         guard Notify.mayPost(.arrival, at: when ?? .now) else { return }
-        UserDefaults.standard.set(Date.now, forKey: key)
         let mine = store.visits.filter { $0.place.cityKey.caseInsensitiveCompare(city) == .orderedSame || $0.place.city.caseInsensitiveCompare(city) == .orderedSame }
-        await NotificationArt.postArrival(city: city, trip: found, mine: mine, here: location, at: when)
+        guard await NotificationArt.postArrival(city: city, trip: found, mine: mine, here: location, at: when) else { return }
+        UserDefaults.standard.set(Date.now, forKey: key)
         Notify.didPost(.arrival, at: when ?? .now)
     }
 
@@ -182,8 +182,10 @@ struct SocialHooks: ViewModifier {
                     FriendWatch.schedule()
                     MonthRecap.schedule(visits: store.visits)
                     WeekNotes.schedule(store: store)
+                    NudgeBook.settle()
                 }
                 guard p == .active else { return }
+                NudgeBook.settle()
                 Push.register()
                 Task {
                     await store.pullIfStale()

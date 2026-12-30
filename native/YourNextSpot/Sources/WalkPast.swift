@@ -11,7 +11,7 @@ import UserNotifications
 /// nearest to you and swap them as you move (significant location changes wake us for that, and also tell
 /// travel mode when you've landed somewhere new). Nothing about where you are is sent to our server.
 ///
-/// Manners: at most one nudge every 3 hours, the same place at most once a fortnight, only at sensible hours for
+/// Manners: one a week with Chili's other ideas (NudgeRules), the same place at most once a month, only at sensible hours for
 /// the kind of place, and "Not today" quiets that place for a week.
 @MainActor
 final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -178,21 +178,27 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let history = store.visits(at: p)
         if let latest = history.first {
             // An old favourite: only away from home, only if it's been 60+ days, once a month.
-            guard Notify.mayPost(.favourites), store.verdictOrNever(p).rawValue >= Rating.goBack.rawValue,
+            guard !latest.isJustMe, Notify.mayPost(.favourites), store.verdictOrNever(p).rawValue >= Rating.goBack.rawValue,
                   now.timeIntervalSince(latest.visitDate) > 60 * 86400 else { return }
             if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
             if let home = Social.home(store), let here = manager.location,
                here.distance(from: CLLocation(latitude: home.lat, longitude: home.lng)) < 50_000 { return }
             d.set(now, forKey: "walk-last-" + pid)
             d.set(now, forKey: "walk-last")
-            await NotificationArt.postFavourite(p, rating: latest.rating, lastVisit: latest.visitDate, metres: metres)
+            await NotificationArt.postFavourite(p, last: latest, metres: metres)
+            #if !APPCLIP
+            ShareNote.giveWay()
+            #endif
             Notify.didPost(.favourites)
         } else {
             guard Notify.mayPost(.walkPast) else { return }
-            if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 14 * 86400 { return }
+            if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
             d.set(now, forKey: "walk-last-" + pid)
             d.set(now, forKey: "walk-last")
-            await NotificationArt.postWalkPast(p, metres: metres, savedOn: nil)
+            await NotificationArt.postWalkPast(p, metres: metres)
+            #if !APPCLIP
+            ShareNote.giveWay()
+            #endif
             Notify.didPost(.walkPast)
         }
     }
@@ -236,8 +242,6 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         d.set(p.id, forKey: "visit-dwell-place")
         let wait = max(60, visit.arrivalDate.addingTimeInterval(45 * 60).timeIntervalSinceNow)
         NotificationArt.scheduleDwell(p, after: wait)
-        // This one names the place, so today's plain evening check-in stands down.
-        CheckIn.standDown(today: Date.now.addingTimeInterval(wait))
     }
 
     // MARK: CLLocationManagerDelegate

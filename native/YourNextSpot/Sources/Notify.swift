@@ -7,7 +7,7 @@ import CoreLocation
 
 /// Every kind of notification, each with its own switch in Profile > Notifications.
 enum NotifyKind: String, CaseIterable, Identifiable {
-    case arrival, walkPast, favourites, howWasIt, checkIn, friends, recap, comeback, fridayPlan, share, lastCall
+    case arrival, walkPast, favourites, table, howWasIt, friends, recap, share, lastCall
     var id: String { rawValue }
 
     var title: String {
@@ -15,12 +15,10 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .arrival: String(localized: "Landing somewhere new")
         case .walkPast: String(localized: "Walking past your hit list")
         case .favourites: String(localized: "Old favourites when you're away")
+        case .table: String(localized: "Before a table")
         case .howWasIt: String(localized: "How was it?")
-        case .checkIn: String(localized: "Evening check-in")
         case .friends: String(localized: "Friends")
-        case .recap: String(localized: "Your week and month, rated")
-        case .comeback: String(localized: "Gone-quiet reminders")
-        case .fridayPlan: String(localized: "Friday plan")
+        case .recap: String(localized: "Your best of the month")
         case .share: String(localized: "Worth sharing")
         case .lastCall: String(localized: "Hot Takes last call")
         }
@@ -30,12 +28,10 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .arrival: String(localized: "Your spots and your friends' picks when you land in another city.")
         case .walkPast: String(localized: "A heads-up when you're steps from a spot you saved.")
         case .favourites: String(localized: "Places you loved, when you're back in their city after a while.")
+        case .table: String(localized: "Two hours before a booking in your calendar, when you've been before or a friend left a note.")
         case .howWasIt: String(localized: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on).")
         case .friends: String(localized: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want.")
-        case .checkIn: String(localized: "Once a day around when you usually log, only on days you haven't.")
-        case .recap: String(localized: "Mondays: last week in one line. On the 1st: last month in numbers.")
-        case .comeback: String(localized: "If you haven't logged anything for a few days.")
-        case .fridayPlan: String(localized: "Fridays at 5pm: a spot from your hit list for tonight.")
+        case .recap: String(localized: "On the 1st: the place you loved most last month.")
         case .share: String(localized: "Once a week at most: a place you loved, its card ready to send. Never one you kept to yourself.")
         case .lastCall: String(localized: "30 December: your Hot Takes go away on the 31st.")
         }
@@ -71,11 +67,11 @@ enum Notify {
         return h >= 22 || h < 8
     }
 
-    /// One a day at most, never at night, and only kinds you've left on. "How was it?" is exempt from the daily
+    /// One a day at most (one a week for Chili's own ideas, NudgeRules), never at night, and only kinds you've left on. "How was it?" is exempt from the daily
     /// limit and the quiet hours (it follows something you just did). A friend request (or a yes to yours) skips the
     /// daily limit too, since someone is waiting on you, but still keeps to the quiet hours.
-    static func mayPost(_ k: NotifyKind, at date: Date = .now, request: Bool = false) -> Bool {
-        guard enabled(k) else { return false }
+    @MainActor static func mayPost(_ k: NotifyKind, at date: Date = .now, request: Bool = false) -> Bool {
+        guard NudgeBook.may(k, at: date) else { return false }
         if k == .howWasIt { return true }
         if quiet(date) { return false }
         if request { return true }
@@ -132,7 +128,7 @@ enum MonthRecap {
         // Each month's note has its own id. Opening the app on the 1st before 10am used to cancel last month's
         // note (same id) and then find nothing new to say, so that month's recap never came.
         let id = "chili-recap-\(cal.component(.year, from: month.start))-\(cal.component(.month, from: month.start))"
-        AlertLine.remove([id])
+        AlertLine.remove([id]); NudgeBook.remove(id)
         // Older builds' single-id note, if it's this month's: replaced below, so it doesn't arrive twice.
         Task {
             let old = await center.pendingNotificationRequests().filter {
@@ -147,23 +143,16 @@ enum MonthRecap {
         let yearSpots = Facts.spots(visits.filter { $0.year == year }).count
         let hotTakes = cal.component(.month, from: month.start) == 11 && yearSpots >= 3
         guard !this.isEmpty || hotTakes else { return }
-        let before = visits.filter { $0.visitDate < month.start }
-        let spots = Facts.spots(this).count
-        let (y, m) = (year, cal.component(.month, from: month.start)), newPlaces = YearGoal.firsts(visits).filter { $0.isIn(year: y, month: m) }.count
-        let newAreas = Set(Facts.areas(this).map(\.key)).subtracting(Facts.areas(before).map(\.key)).count
-        let obsessed = this.filter { $0.rating == .obsessed }.count
-        let never = this.filter { $0.rating == .never }.count
-
-        var parts = [String(localized: "\(spots) spots")]
-        if newAreas > 0 { parts.append(String(localized: "\(newAreas) new areas")) }
-        else if newPlaces > 0 { parts.append(String(localized: "\(newPlaces) new")) }
-        if never > 0 { parts.append(never == 1 ? String(localized: "one Never again") : String(localized: "\(never) Never agains")) }
-        else if obsessed > 0 { parts.append(obsessed == 1 ? String(localized: "one Obsessed") : String(localized: "\(obsessed) Obsesseds")) }
-        let name = month.start.formatted(.dateTime.month(.wide))
-
         let c = UNMutableNotificationContent()
-        c.title = String(localized: "\(name), rated.")
-        c.body = String(localized: "\(parts.joined(separator: ", ")). See your month.")
+        // December makes way for the New Year note the server sends that morning.
+        let best = Said.loved(this).first
+        let december = cal.component(.month, from: month.start) == 12
+        if let best, !december {
+            c.say(Say.month(month.start.formatted(.dateTime.month(.wide)), best: best.place.name, day: best.visitDate.formatted(.dateTime.day().month(.wide)),
+                             who: Said.with(best), spots: Facts.spots(this).count))
+        }
+        // The year's Hot Takes and top five come round once: they don't wait for a week with room.
+        var yearly = hotTakes
         if hotTakes {
             c.title = String(localized: "\(WrappedData.title(year)) are in.")
             c.body = String(localized: "\(yearSpots) spots, one year. Pull up a chair.")
@@ -172,44 +161,28 @@ enum MonthRecap {
         if cal.component(.month, from: month.start) == 10, Experience.allCases.contains(where: { !YearFinal.run($0, store: .shared).over }) {
             c.title = String(localized: "Time to pick your \(String(year)) top five.")
             c.body = String(localized: "Your best from each country, head to head.")
+            yearly = true
         }
+        guard !c.title.isEmpty else { return }
         c.sound = .default
         c.threadIdentifier = "recap"
         c.userInfo = ["kind": "recap"]
-        guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth) else { return }
+        guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth), yearly || NudgeBook.may(.recap, at: when) else { return }
+        NudgeBook.add(id, .recap, at: when)
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
         AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
     }
 }
 
-// MARK: - Friday plan and Hot Takes last call (local, rescheduled every time you leave the app)
+// MARK: - Hot Takes last call (local, rescheduled every time you leave the app)
 
-/// Both are scheduled ahead, so the one-a-day limit is kept by never landing on a day that already has one of
-/// Chili's scheduled notes (the 1st's recap), and both sit outside the quiet hours.
 enum WeekNotes {
-    private static let fridayID = "chili-friday-plan"
     private static let lastCallID = "chili-hottakes-lastcall"
 
     @MainActor static func schedule(store: Store) {
         guard !AppConfig.demo else { return }
-        AlertLine.remove([fridayID, lastCallID])
+        AlertLine.remove([lastCallID])
         let cal = Calendar.current
-
-        // Friday plan: the next Friday at 5pm, only with something on the hit list in your city that's still open.
-        let near = store.cityWants.filter { !ClosedPlaces.shared.isClosed($0) }
-        if Notify.enabled(.fridayPlan), let pick = near.first,
-           let friday = cal.nextDate(after: .now, matching: DateComponents(hour: 17, minute: 0, weekday: 6), matchingPolicy: .nextTime),
-           cal.component(.day, from: friday) != 1 {
-            let c = UNMutableNotificationContent()
-            let more = near.count - 1
-            c.title = String(localized: "Friday plan: \(pick.name)?")
-            c.body = more > 0 ? String(localized: "It's been on your hit list a while. \(more) more if it's not the night for it.") : String(localized: "It's been on your hit list a while. Tonight could be the night.")
-            c.sound = .default
-            c.threadIdentifier = "plans"
-            if let data = try? JSONEncoder().encode(pick) { c.userInfo = ["kind": "friday", "place": data.base64EncodedString()] }
-            let t = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: friday), repeats: false)
-            AlertLine.add(UNNotificationRequest(identifier: fridayID, content: c, trigger: t))
-        }
 
         // Hot Takes last call: 30 December at 6pm, only when this year's Hot Takes are ready.
         let year = Facts.thisYear
@@ -313,6 +286,8 @@ enum FriendWatch {
     static func check() async {
         guard !AppConfig.demo, API.token != nil else { return }
         let store = Store.shared, social = Social.shared
+        TableTonight.recheck()
+        NudgeBook.settle()
         await store.pullFriends()
         await social.refresh()
         let s = seen
@@ -367,27 +342,29 @@ enum FriendWatch {
             return
         }
         guard Notify.mayPost(.friends) else { return }
-        if let v = store.friendVisits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
-            c.title = String(localized: "\(first(v.friend.name)) went to \(v.place.name)")
-            c.body = String(localized: "And called it \(v.rating.word). It's on your hit list. Your move.")
+        // A friend's visit is said by the server, a little after they log it, when it can reach this phone.
+        let visits = Push.live ? [] : store.friendVisits
+        if let v = visits.first(where: { !s.feed.contains($0.id) && $0.sealed != true && hitList.contains($0.place.id) }) {
+            c.say(Say.friendWent(first(v.friend.name), to: v.place.name, yesterday: Calendar.current.isDateInYesterday(v.visitDate), verdict: v.rating.word,
+                                 note: Said.note(v)))
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
         } else if let m = social.bothWant.first(where: { !s.matches.contains($0.id) }) {
-            c.title = m.friends.first.map { String(localized: "You and \($0.first) both want to try \(m.place.name)") }
-                ?? String(localized: "You and a friend both want to try \(m.place.name)")
-            c.body = String(localized: "That's not a coincidence, that's a reservation.")
+            c.say(Say.bothWant(m.friends.first?.first, m.place.name, kind: Said.kind(m.place.experience), area: m.place.area))
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(m.place.place))?.base64EncodedString() ?? ""]
-        } else if let v = store.friendVisits.first(where: { v in
-            !s.feed.contains(v.id) && v.rating.rawValue >= Rating.goBack.rawValue && store.visits(at: v.place).isEmpty
+        } else if let v = visits.first(where: { v in
+            !s.feed.contains(v.id) && v.sealed != true && v.rating.rawValue >= Rating.goBack.rawValue && store.visits(at: v.place).isEmpty
                 && Social.home(store).map { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < 50_000 } ?? true
         }) {
             // A friend loved somewhere near you that you haven't been to.
-            c.title = v.rating == .obsessed ? String(localized: "\(first(v.friend.name)) is obsessed with \(v.place.name)") : String(localized: "\(first(v.friend.name)) would go back to \(v.place.name)")
-            c.body = String(localized: "You haven't been. That's fixable.")
+            c.say(Say.friendLoved(first(v.friend.name), v.place.name, obsessed: v.rating == .obsessed, kind: Said.kind(v.place.experience), area: v.place.area,
+                                  note: Said.note(v)))
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
         } else {
             return
         }
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friends-\(UUID().uuidString.prefix(6))", content: c, trigger: nil))
+        let id = "friends-\(UUID().uuidString.prefix(6))"
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+        NudgeBook.add(id, .friends)
         Notify.didPost(.friends)
     }
 
@@ -412,7 +389,7 @@ struct NotificationSettings: View {
                 .foregroundStyle(Theme.primaryText)
             }
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
-                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if k == .friends { Task { await Push.upload() } } })) {
+                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if !$0 { NudgeBook.count(k.rawValue, .off) }; if k == .friends { Task { await Push.upload() } } })) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(k.title)
                         Text(k.detail).font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -430,7 +407,7 @@ struct NotificationSettings: View {
                 }
             }
         } header: { Text("Notifications") } footer: {
-            Text("At most one a day, and never between 10pm and 8am (except How was it?).")
+            Text("About one a week from Chili, plus news from friends, your bookings, a new city and how it was. A kind you leave alone goes quiet by itself.")
         }
         .task(id: phase) { off = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied }
     }
@@ -441,24 +418,25 @@ struct NotificationSettings: View {
 /// A calendar booking you haven't logged by the next morning: "How was X last night?" at 9:30, opening the log on
 /// the booking's date. Logging the place takes it back.
 enum MorningAfter {
-    static func schedule(place: Place, json: Data, booked: Date, ended: Date, booking: String) {
-        guard Notify.enabled(.howWasIt) else { return }
+    @MainActor static func schedule(place: Place, json: Data, booked: Date, ended: Date, booking: String) {
+        let id = "morning-" + place.id
+        guard NudgeBook.may(.howWasIt) else { return }
         let cal = Calendar.current
         guard let nextDay = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: ended)),
               let when = cal.date(bySettingHour: 9, minute: 30, second: 0, of: nextDay), when > .now else { return }
         let c = UNMutableNotificationContent()
         let hour = cal.component(.hour, from: booked)
-        c.title = hour >= 17 ? String(localized: "How was \(place.name) last night?")
-            : hour >= 11 ? String(localized: "How was \(place.name) yesterday?") : String(localized: "How was \(place.name) yesterday morning?")
-        c.body = String(localized: "Give it a verdict before the details go fuzzy.")
+        c.say(Say.howWas(place.name, hour >= 17 ? .lastNight : hour >= 11 ? .yesterday : .yesterdayMorning, friends: Said.names(at: place)))
+        c.categoryIdentifier = TripNudge.category
         c.sound = .default
         c.threadIdentifier = "nudges"
         c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": booked.timeIntervalSince1970, "booking": booking]
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-        AlertLine.add(UNNotificationRequest(identifier: "morning-" + place.id, content: c, trigger: trigger))
+        AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+        NudgeBook.add(id, .howWasIt, place: place.id, at: when)
     }
 
-    static func cancel(placeID: String) {
-        AlertLine.remove(["morning-" + placeID])
+    @MainActor static func cancel(placeID: String) {
+        AlertLine.remove(["morning-" + placeID]); NudgeBook.remove("morning-" + placeID)
     }
 }

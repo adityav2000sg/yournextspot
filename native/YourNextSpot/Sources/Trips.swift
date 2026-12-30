@@ -33,8 +33,10 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.
-            guard Notify.enabled(.howWasIt) else { return }
-            TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
+            guard NudgeBook.may(.howWasIt) else { return }
+            NudgeBook.add("nudge-" + place.id, .howWasIt, place: place.id, at: .now.addingTimeInterval(2.5 * 3600))
+            let ask = Say.howWas(place.name, friends: Said.names(at: place))
+            TripNudge.schedule(title: ask.title, body: ask.body, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
                                attachment: NotificationArt.howWasItArt(place))
         }
         // The old "on your way" Live Activity (builds before 1.3) is gone: clear any still on the Lock Screen.
@@ -50,7 +52,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     /// Logged it: no need to ask, and the trip is over.
     func logged(_ place: Place) {
-        TripNudge.cancel(placeID: place.id)
+        TripNudge.cancel(placeID: place.id); NudgeBook.remove("nudge-" + place.id)
         NotificationArt.cancelDwell(place.id)
         MorningAfter.cancel(placeID: place.id)
     }
@@ -81,6 +83,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String
         let action = response.actionIdentifier
+        let note = response.notification.request.identifier
+        await MainActor.run { NudgeBook.opened(note) }
         #if !APPCLIP
         // The end of the free week: what it did and what happens next. Any other alert: Pro isn't brought up on this opening.
         if kind == "trial" { await MainActor.run { ProNudge.shared.tappedAlert() }; return }
@@ -133,13 +137,9 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         #endif
-        // The evening check-in: straight to search, to log today's spot. Last week's note: your Passport.
+        // An older build's evening check-in, still on the lock screen: straight to search, to log today's spot.
         if kind == "checkin" {
             await MainActor.run { AppRouter.shared.openSearch = true }
-            return
-        }
-        if kind == "week" {
-            await MainActor.run { AppRouter.shared.tab = "passport" }
             return
         }
         if kind == "recap" || kind == "friends" {
@@ -160,7 +160,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             await MainActor.run { Self.quickRate(place, r, on: date ?? .now) }
             return
         }
-        if kind == "friday" || kind == "logged" {
+        if kind == "place" || kind == "friday" || kind == "logged" {
             await MainActor.run { self.showPlace = place }
             return
         }

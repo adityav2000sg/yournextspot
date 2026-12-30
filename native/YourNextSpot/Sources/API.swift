@@ -658,6 +658,7 @@ enum LocalData {
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
         UnnamedLogs.shared.reset()
+        FormDrafts.reset()
         Headed.reset()
         TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP

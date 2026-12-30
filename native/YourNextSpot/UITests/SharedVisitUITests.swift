@@ -1066,6 +1066,37 @@ final class SharedVisitUITests: XCTestCase {
         shot("lists after deleting it")
     }
 
+    // MARK: A form that wasn't finished
+
+    /// Ana's half-filled log: Ben, signed in on the same phone, opens the same place to an empty form. Hers comes back to her
+    /// while nobody else has signed in, with Ben still on it, and saves one visit.
+    func testAnUnfinishedLogIsOnlyForWhoWroteIt() {
+        api(ben, "PUT", "/lists/coffee-run", ["name": "Coffee run", "items": [["placeKey": "test-cafe", "place": Self.cafe]]])
+        openNewLog(as: ana)
+        pickVerdict(); XCUIDevice.shared.press(.home); sleep(3); app.terminate()
+        again(as: ben)
+        XCTAssertFalse(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 4), "Ben got Ana's draft")
+
+        openNewLog(as: ana)
+        pickVerdict()
+        app.buttons[ben.name].firstMatch.tapWhenReady(); sleep(1)
+        XCUIDevice.shared.press(.home); sleep(3); app.terminate()
+        again(as: ana)
+        XCTAssertTrue(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 10), "Ana's draft is gone")
+        reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
+        until("one visit with Ben on it") { self.visits(self.ana).count == 1 && self.invites(self.ben).count == 1 }
+    }
+
+    /// The same phone, not wiped, with this person signed in: the log form for the café.
+    private func again(as p: Someone) {
+        app.launchArguments.removeAll { $0 == "-freshStart" }
+        if let i = app.launchArguments.firstIndex(of: "-localToken") { app.launchArguments[i + 1] = p.token }
+        app.launch()
+        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch).tapWhenReady()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
+        app.buttons["I've been! Log it"].tapWhenReady()
+    }
+
     // MARK: - The phone
 
     /// Opens the app as this person, on what they've got on the server and nothing left over from the last test.

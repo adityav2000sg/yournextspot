@@ -1098,7 +1098,7 @@ struct OutingBillCard: View {
 
 /// Under "Whole table": evenly, by percentage or by amount, a row per person, and whether it adds up.
 struct BillSplitEditor: View {
-    struct Person: Identifiable, Hashable {
+    struct Person: Identifiable, Hashable, Codable {
         let id: String        // "me", "u:<friend id>", "n:<name>" or "x:<n>" for someone not named
         let label: String
         /// Named, but not one of your friends (they may well be on Chili): offered a link to the visit.

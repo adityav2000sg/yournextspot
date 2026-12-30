@@ -143,7 +143,7 @@ struct PastPhotosView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let p = place {
                     QuestionLine(decline: String(localized: "Somewhere else"), hidden: verdict != nil) { withAnimation(Weight.settle) { place = nil } }
-                    VerdictButtons(picked: verdict) { r in answer(f, p, r) }
+                    VerdictButtons(picked: verdict) { r in answer(f, p, r) }.accessibilityIdentifier("pastVerdict")
                     Hairline()
                     Toggle(isOn: $keepPhotos) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -194,7 +194,7 @@ struct PastPhotosView: View {
             if let p = place {
                 TextLink(title: String(localized: "Rate it later"), chevron: false) { withAnimation(Weight.settle) { logged += 1; past.later(f, p) } }
             } else {
-                TextLink(title: String(localized: "Skip this one"), chevron: false) { withAnimation(Weight.settle) { past.drop(f) } }
+                TextLink(title: String(localized: "Skip this one"), chevron: false) { withAnimation(Weight.settle) { past.drop(f) } }.accessibilityIdentifier("pastSkip")
             }
         }
         .frame(minHeight: 44)

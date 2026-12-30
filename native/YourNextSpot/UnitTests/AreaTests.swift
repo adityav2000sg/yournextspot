@@ -1,0 +1,52 @@
+import CoreLocation
+import XCTest
+
+/// Which neighbourhood a spot is said to be in. nil leaves it to Apple Maps.
+final class AreaTests: XCTestCase {
+    private func area(_ lat: Double, _ lng: Double) -> String? {
+        Precinct.name(at: CLLocationCoordinate2D(latitude: lat, longitude: lng), street: nil)
+    }
+
+    func testTheNamePeopleUse() {
+        // The first is the one that started it (30 Dec 2026): on the Jumeirah side of Al Wasl Road, "Bur Dubai" in Chili.
+        XCTAssertEqual(area(25.203042, 55.250688), "Al Wasl", "Lune Lounge")
+        XCTAssertEqual(area(25.20146, 55.25016), "Al Wasl", "Boxpark")
+        XCTAssertEqual(area(25.19950, 55.25299), "Al Wasl", "Dar Wasl Mall")
+        XCTAssertEqual(area(25.2070, 55.2625), "City Walk", "City Walk")
+        XCTAssertEqual(area(25.2339, 55.2654), "Jumeirah", "Jumeirah Mosque")
+        XCTAssertEqual(area(25.2166, 55.2527), "Jumeirah", "Mercato")
+        XCTAssertEqual(area(25.1640, 55.2050), "Umm Suqeim", "Kite Beach")
+        XCTAssertEqual(area(25.1425, 55.2254), "Al Quoz", "Alserkal Avenue")
+        XCTAssertEqual(area(25.1972, 55.2794), "Downtown Dubai", "Dubai Mall")
+        XCTAssertEqual(area(25.1870, 55.2640), "Business Bay", "Bay Avenue")
+        XCTAssertEqual(area(25.2115, 55.2785), "DIFC", "Gate Village")
+        XCTAssertEqual(area(25.2635, 55.2972), "Bur Dubai", "Al Fahidi Fort")
+        XCTAssertEqual(area(25.2475, 55.3055), "Al Karama", "Karama Market")
+        XCTAssertEqual(area(25.2700, 55.2975), "Deira", "Gold Souk")
+        XCTAssertEqual(area(25.2215, 55.2745), "Al Satwa", "Satwa roundabout")
+        XCTAssertEqual(area(25.0764, 55.1398), "Dubai Marina", "Dubai Marina Mall")
+        XCTAssertEqual(area(25.0777, 55.1345), "JBR", "The Walk")
+        XCTAssertEqual(area(25.0700, 55.1430), "JLT", "JLT park")
+        XCTAssertEqual(area(25.1304, 55.1171), "Palm Jumeirah", "Atlantis")
+        XCTAssertEqual(area(25.1181, 55.2006), "Al Barsha", "Mall of the Emirates")
+        XCTAssertEqual(area(25.1024, 55.2487), "Dubai Hills", "Dubai Hills Mall")
+        XCTAssertEqual(area(25.2163, 55.4077), "Mirdif", "Mirdif City Centre")
+        XCTAssertNil(area(25.2500, 55.1000), "Out at sea")
+        XCTAssertEqual(area(1.3045, 103.8122), "Dempsey", "Dempsey Hill")
+        XCTAssertEqual(area(1.3008, 103.8590), "Kampong Glam", "Haji Lane")
+        XCTAssertNil(area(1.3040, 103.8318), "Orchard")
+        XCTAssertNil(area(28.6003, 77.2270), "Khan Market, Delhi")
+        XCTAssertNil(area(19.0600, 72.8300), "Bandra, Mumbai")
+        XCTAssertNil(area(40.7336, -74.0027), "Greenwich Village, New York")
+        XCTAssertNil(area(24.4539, 54.3773), "Abu Dhabi")
+    }
+
+    func testHalfADubaiIsNoName() {
+        func wide(_ a: String, _ lat: Double, _ lng: Double) -> Bool { Precinct.tooWide(a, at: CLLocationCoordinate2D(latitude: lat, longitude: lng)) }
+        XCTAssertTrue(wide("Bur Dubai", 25.203042, 55.250688))
+        XCTAssertFalse(wide("Bur Dubai", 25.2635, 55.2972))
+        XCTAssertFalse(wide("Deira", 25.2700, 55.2975))
+        XCTAssertFalse(wide("Al Barsha", 25.1080, 55.2010))
+        XCTAssertFalse(wide("Bandra West", 19.06, 72.83))
+    }
+}

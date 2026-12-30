@@ -100,7 +100,7 @@ enum AreaRepair {
         guard !AppConfig.demo, !running else { return }
         running = true
         defer { running = false }
-        // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey" straight away.
+        // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey", and Apple's "Bur Dubai" becomes "Al Wasl", straight away.
         for p in store.places {
             if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area { store.setArea(precinct, forPlace: p.id) }
         }
@@ -121,8 +121,8 @@ enum AreaRepair {
                 break     // offline or rate-limited: try again next launch
             }
             let area = found.isEmpty ? (p.areaName ?? "") : found
-            // Nothing better found: keep what it has rather than blank it.
-            if !area.isEmpty, area != p.area { store.setArea(area, forPlace: p.id) }
+            // Nothing better found: keep what it has rather than blank it, unless it's wrong ("Bur Dubai" across town).
+            if !area.isEmpty || Precinct.tooWide(p.area, at: p.coordinate), area != p.area { store.setArea(area, forPlace: p.id) }
             tried.insert(p.id)
             UserDefaults.standard.set(Array(tried), forKey: triedKey)
             try? await Task.sleep(for: .seconds(1.2))   // Apple allows about one lookup a second

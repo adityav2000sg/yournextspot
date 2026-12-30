@@ -347,7 +347,9 @@ enum AskGuess {
     static func city(_ question: String) -> String {
         let words = question.split { !($0.isLetter || $0.isNumber || $0 == "'" || $0 == "-") }.map(String.init)
         // One Chili knows, wherever it stands. "Nice" and "Bath" only after "in": "somewhere nice" isn't a city.
-        let folded = words.map(TripCities.fold), flat = folded.flatMap { $0.split(separator: " ").map(String.init) }
+        let folded = words.map(TripCities.fold)
+        // Cut the very way find(in:) cuts it, as its places in the sentence are looked up here.
+        let flat = TripCities.fold(question).split(separator: " ").map(String.init)
         let here = ["near me", "near here", "nearby", "around here", "around me", "cerca de mi", "cerca de aqui", "aqui cerca", "perto de mim", "aqui perto", "blisko mnie", "w poblizu", "niedaleko"].contains { (" " + flat.joined(separator: " ") + " ").contains(" \($0) ") }
         let hits = TripCities.find(in: question)
         if let h = hits.last(where: { h in h.range.lowerBound > 0 && into.contains(flat[h.range.lowerBound - 1]) }) ?? (here ? nil : hits.last(where: \.sure)) { return h.city.name }

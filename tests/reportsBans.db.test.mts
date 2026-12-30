@@ -188,6 +188,14 @@ test("anything called illegal is first in the editors' list", { skip }, async ()
     const list = (await editor.call("GET", "/admin/reports")).reports as Json[];
     const at = (id: string) => list.findIndex((r) => r.reportedUser?.id === id);
     assert.ok(at(b.id) >= 0 && at(b.id) < at(c.id));
+    // A child being harmed goes above it. Said again with something milder, the worse one stays.
+    await b.call("POST", "/reports", { userId: c.id, reason: "child" });
+    await b.call("POST", "/reports", { userId: c.id, reason: "under16" });
+    await a.call("POST", "/reports", { userId: c.id, reason: "shows-me" });
+    const now = (await editor.call("GET", "/admin/reports")).reports as Json[];
+    const place = (id: string) => now.findIndex((r) => r.reportedUser?.id === id);
+    assert.ok(place(c.id) < place(b.id));
+    assert.deepEqual([now[place(c.id)].reason, now[place(c.id)].reporters], ["child", 2]);
   } finally { await t.done(); }
 });
 

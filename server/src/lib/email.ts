@@ -1,3 +1,4 @@
+import { inWords } from "./reportReasons.js";
 import { Resend } from "resend";
 import { env, hasEmail } from "../env.js";
 
@@ -52,7 +53,7 @@ export async function deliverPlain(to: string, subject: string, text: string, re
 export async function sendReportAlert(r: { id: string; reason: string; details: string | null; visitId: string | null; reportedUserId: string | null }) {
   const to = env.reportsEmail || env.adminEmails[0];
   const text = [
-    `Someone reported ${r.details?.startsWith("Message: ") ? "a message" : r.visitId ? "a post" : "a person"} on Chili (${r.reason}).`,
+    `Someone reported ${r.details?.startsWith("Message: ") ? "a message" : r.visitId ? "a post" : "a person"} on Chili (${inWords(r.reason)}).`,
     r.details ? `Their words: ${r.details}` : "",
     `Report ${r.id}${r.visitId ? `, post ${r.visitId}` : ""}${r.reportedUserId ? `, person ${r.reportedUserId}` : ""}.`,
     "A reported post or comment is hidden from everyone until you decide. Look within 24 to 48 hours, sooner if you can: Apple's reviewers have asked other apps for 24.",
@@ -61,7 +62,7 @@ export async function sendReportAlert(r: { id: string; reason: string; details: 
     console.warn(`[report] ${text.replace(/\n+/g, " ")}`);
     return { delivered: false as const };
   }
-  return deliver({ to, subject: r.reason === "illegal" ? "Chili report: ILLEGAL, look at this first" : `Chili report: ${r.reason}`, text });
+  return deliver({ to, subject: r.reason === "child" ? "Chili report: A CHILD MAY BE IN DANGER, look now" : r.reason === "illegal" ? "Chili report: ILLEGAL, look at this first" : `Chili report: ${inWords(r.reason)}`, text });
 }
 
 /** A note to Chili's editors (ADMIN_EMAILS): the daily numbers, a failed restore drill. Console only without Resend. */

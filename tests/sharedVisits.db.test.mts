@@ -197,7 +197,7 @@ test("the bill: 30% leaves 70%, it stays saved for both, and it has to add up", 
     await a.tag("a1", { friendIds: [b.id], bill: { ...thirty, total: undefined } }, 400);
     await a.tag("a1", { friendIds: [b.id], bill: bill("percent", [{ userId: a.id, value: 30 }, { userId: a.id, value: 70 }]) }, 400);
     assert.equal((await a.waiting()).outings[0].yourShare, 45.5);
-    await a.tag("a1", { friendIds: [b.id], clearBill: true });
+    await a.tag("a1", { friendIds: [b.id], takenOff: [], namesOff: [], clearBill: true });
     assert.equal((await b.waiting()).outings[0].bill, null);
   } finally { await t.done(); }
 });
@@ -468,6 +468,25 @@ test("an app before 1.3.6 sending its old bill again doesn't undo a friend's new
     await a.tag("o2", { friendIds: [cleo.id], guests: [], bill: bill(50, 40), ...now });
     await cleo.tag("o1", { ...old, bill: bill(30, 60), ...now });
     assert.equal(await total(), 30);
+  } finally { await t.done(); }
+});
+
+test("just mine on an app before 1.3.6 leaves the bill for a friend who rated it", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Ong"), b = await t.join("Ben Tan");
+    await t.befriend(a, b);
+    const split = { currency: "S$", total: 90, mode: "even", parts: [{ userId: a.id }, { userId: b.id }] };
+    await a.log("a1");
+    const o = (await a.tag("a1", { friendIds: [b.id], bill: split })).outing;
+    // Nobody else in it yet: hers to take off.
+    assert.equal((await a.tag("a1", { friendIds: [b.id], clearBill: true })).outing.bill, null);
+    await a.tag("a1", { friendIds: [b.id], bill: split });
+    await b.log("b1", { outingId: o.id });
+    assert.equal((await a.tag("a1", { friendIds: [b.id], clearBill: true })).outing.bill.total, 90);
+    assert.equal((await b.waiting()).outings[0].yourShare, 45);
+    // From 1.3.6 it's only sent when it's meant for everyone (Undo of adding one).
+    assert.equal((await a.tag("a1", { friendIds: [b.id], takenOff: [], namesOff: [], clearBill: true })).outing.bill, null);
   } finally { await t.done(); }
 });
 

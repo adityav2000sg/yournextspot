@@ -167,16 +167,18 @@ struct Visit: Identifiable, Hashable, Codable {
         self.visitDate = Visit.anchored(visitDate, to: d)
     }
 
-    /// "2026-12-14" for an instant, in the time zone you're in now.
+    /// "2026-12-14" for an instant, in the time zone you're in now. Always our own years: a phone set to Thailand calls it
+    /// 2569, and that would leave the visit out of this year, and put it centuries away for a friend.
     static func dayKey(_ date: Date) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let c = Facts.calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// A day key as it was stored, or nil if it isn't one.
+    /// A day key as it was stored, or nil if it isn't one. Nor is one in another calendar's years (2569, 1448), which
+    /// versions before 1.3.6 saved: the visit's own moment says the day then.
     static func validDay(_ s: String) -> String? {
         let p = s.split(separator: "-").compactMap { Int($0) }
-        guard p.count == 3, (1...9999).contains(p[0]), (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
+        guard p.count == 3, (1900...2200).contains(p[0]), (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
         return s
     }
 
@@ -184,9 +186,9 @@ struct Visit: Identifiable, Hashable, Codable {
     static func anchored(_ date: Date, to day: String) -> Date {
         let p = day.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3, dayKey(date) != day else { return date }
-        var t = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        var t = Facts.calendar.dateComponents([.hour, .minute, .second], from: date)
         t.year = p[0]; t.month = p[1]; t.day = p[2]
-        return Calendar.current.date(from: t) ?? date
+        return Facts.calendar.date(from: t) ?? date
     }
 
     /// Puts it on this day, keeping the time of day.

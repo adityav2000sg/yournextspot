@@ -49,7 +49,7 @@ final class TripSceneModel: ObservableObject {
     /// Into a city, and back out.
     private(set) var zoomed: Date?, out: Date?, flat: Date?, ready: Date?
     /// The city whose map is up. A trip to one city stays on it: its outline alone would say less than its streets.
-    var mapped: TripCity? { at ?? (rings.isEmpty || (routed && cities.count == 1) ? cities.first : nil) }
+    var mapped: TripCity? { at ?? (!routed || rings.isEmpty || (routed && cities.count == 1) ? cities.first : nil) }
     #if DEBUG
     /// -tripFrames <file>: how evenly the frames came, for checking on a simulator.
     private var ticks: [Double] = [], lastTick: Date?
@@ -237,7 +237,10 @@ struct TripScene: View {
     var onCard = false
     var body: some View {
         GeometryReader { g in
-            drawing
+            // The country is only for the line between the cities, once they're all known. Before that it flashed up over the
+            // first city's map and again between two.
+            if model.routed { drawing.clipped().transition(.opacity) }
+            else if model.began != nil, model.mapped?.lat == nil { Corner.shape(Corner.card).fill(Ember.deckB).padding(.horizontal, Theme.margin).padding(.bottom, 20) }
             if let c = model.mapped, c.lat != nil {
                 TripCityMap(model: model, city: c)
                     .clipShape(onCard ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: Corner.hero, topTrailingRadius: Corner.hero, style: .continuous)) : AnyShape(Corner.shape(Corner.card)))

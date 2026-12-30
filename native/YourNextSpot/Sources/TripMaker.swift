@@ -181,7 +181,7 @@ final class TripMaker: ObservableObject {
         }
         if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
-            scene.begin(country: c, cities: (ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
+            scene.begin(country: c, cities: (!ask.cities.isEmpty ? ask.cities : ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
         }
         work = Task {
             if was != nil { await next(); return }
@@ -222,6 +222,9 @@ final class TripMaker: ObservableObject {
         // "Add a day in Florence": the days they had stay where they were, and the new ones are there.
         let extra = more > 0 && ask.city != nil && !t.cities.contains { $0.name == ask.city?.name } ? ask.city : nil
         if extra != nil { ask.city = nil }
+        // "Rome instead of Milan", with both or more in it: Milan's nights are Rome's.
+        let swap = t.cities.count > 1 && ask.cities.isEmpty && t.cities.contains { c in ask.instead.contains { $0.name == c.name } } ? ask.city : nil
+        if swap != nil { ask.city = nil }
         guard let c = ask.city else {
             if t.cities.count == 1, extra == nil { ask.city = t.cities[0]; return }
             // The same nights in the same cities, moved along with the dates. Longer or shorter: the new nights are asked about.
@@ -229,19 +232,20 @@ final class TripMaker: ObservableObject {
             TripCalendar.place(&f, home: home)
             for d in t.days where d.day < t.last {
                 let on = d.day.adding(along)
-                if on >= a, on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
+                if on >= a, on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], swap.flatMap { s in ask.instead.contains { $0.name == c.name } ? s : nil } ?? c) }
             }
             if let extra, let e = f.gaps.last { f = TripCalendar.answer(f, e, extra) }
             carried = f
             return
         }
         // One city before, one city now. With several, which nights it takes is asked.
-        if t.cities.count > 1 { named = c; ask.city = nil }
+        // Two or more named: those are the cities now, and the nights are shared out between them.
+        if t.cities.count > 1, ask.cities.isEmpty { named = c; ask.city = nil }
     }
     private var carried: TripFound?
 
     func place(_ c: HereCity) async {
-        ask.country = c.country.uppercased(); ask.city = TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)
+        ask.country = c.country.uppercased(); ask.cities = []; ask.city = TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)
         country = ask.country
         await next()
     }
@@ -269,7 +273,7 @@ final class TripMaker: ObservableObject {
         await next()
     }
     /// "Change it" on what was understood: the dates, then the cities again.
-    func change() { fromCalendar = false; datesSet = false; ask.city = nil; ask.first = nil; if let f = found { first = date(f.first); last = date(f.last ?? f.first) }; found = nil; step = .dates }
+    func change() { fromCalendar = false; datesSet = false; ask.city = nil; ask.cities = []; ask.first = nil; if let f = found { first = date(f.first); last = date(f.last ?? f.first) }; found = nil; step = .dates }
     func answer(_ days: [TripDay], _ c: TripCity) async {
         if let f = found { found = TripCalendar.answer(f, days, c) }
         await next()
@@ -314,6 +318,16 @@ final class TripMaker: ObservableObject {
         if found!.last == nil {
             let l = found!.nights.keys.max()?.adding(1) ?? found!.first.adding(3)
             first = date(found!.first); last = date(l); step = .dates; return
+        }
+        // They named several and the calendar has nothing else to say: the nights are shared out in that order, the first
+        // cities taking any left over.
+        if ask.cities.count > 1, found!.nights.isEmpty, Set(found!.cities).isSubset(of: ask.cities) {
+            let n = max(1, found!.first.days(to: found!.last!)), k = ask.cities.count
+            var day = 0
+            for (i, c) in ask.cities.enumerated() where day < n {
+                let long = n / k + (i < n % k ? 1 : 0)
+                found = TripCalendar.answer(found!, (day..<(day + long)).map { found!.first.adding($0) }, c); day += long
+            }
         }
         // They named one city and the calendar has nothing else to say: that's where they are.
         if let c = ask.city, found!.nights.isEmpty, found!.cities.isEmpty || found!.cities == [c] {

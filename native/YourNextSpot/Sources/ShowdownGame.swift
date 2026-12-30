@@ -32,7 +32,8 @@ struct SDCard: Codable, Identifiable, Hashable {
         area = place.area.isEmpty ? nil : place.area; city = place.city.isEmpty ? nil : place.city
         country = place.country.isEmpty ? nil : place.country
         lat = place.lat; lng = place.lng; self.from = from; self.rating = rating?.rawValue
-        if let o = Usual(Store.shared.visits(at: place)).topOrder { let dish = o.lowercased(); had = from.first.map { String(localized: "\($0) had \(dish)") } ?? String(localized: "Had \(dish)") }
+        // A Just me visit stays yours: anyone with the code sees this card.
+        if let o = Usual(Store.shared.visits(at: place).filter { !$0.isJustMe }).topOrder { let dish = o.lowercased(); had = from.first.map { String(localized: "\($0) had \(dish)") } ?? String(localized: "Had \(dish)") }
     }
 
     var place: Place {
@@ -341,11 +342,14 @@ final class Showdown: ObservableObject {
     var pickable: [Place] {
         let store = Store.shared
         var all: [Place] = wants
+        // A place you've only been to on Just me visits isn't offered: the whole game would see it as yours.
+        let open = Set(store.openVisits.map { Outlet.key($0.place) })
         all += Array(ranked(.restaurant).prefix(4))
         all += Array(ranked(.bar).prefix(2))
         all += Array(ranked(.coffee).prefix(2))
         func ranked(_ e: Experience) -> [Place] {
-            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.verdictOrNever($0) != .never })
+            room?.city == nil ? store.ranked(e).filter { open.contains(Outlet.key($0)) }
+                : (store.openVisits.map(\.place).filter { $0.experience == e && inCity($0) && store.verdictOrNever($0) != .never })
                 .sorted { store.verdictOrNever($0).rawValue > store.verdictOrNever($1).rawValue }
         }
         var seen = Set<String>()
@@ -365,7 +369,7 @@ final class Showdown: ObservableObject {
     private func myCards() -> [SDCard] {
         let store = Store.shared
         return pickable.filter { myPicks.contains($0.id) }.map { p in
-            SDCard(place: p, from: [myName], rating: store.verdict(p))
+            SDCard(place: p, from: [myName], rating: store.openVerdict(p))
         }
     }
 

@@ -425,11 +425,12 @@ struct AskView: View {
         // A box you can see, with its button always in it, so it's plain that this is where you type.
         // It grows with a long question, so all of it can be read, up to four lines.
         return HStack(alignment: .bottom, spacing: 8) {
-            TextField("", text: $text, axis: .vertical)
+            // Named here, before its hint: in very large text the hint answered to the name too.
+            TextField("", text: $text, axis: .vertical).accessibilityIdentifier("ask.field")
                 .hint("Ask Chili a question", empty: text.isEmpty, short: "Ask")
                 .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .lineLimit(1...4).focused($writing).submitLabel(.send)
-                .padding(.vertical, 12).frame(minHeight: 52).accessibilityIdentifier("ask.field")
+                .padding(.vertical, 12).frame(minHeight: 52)
                 .onChange(of: text) { was, t in
                     if t.contains(where: \.isNewline) { returned(t, was); return }
                     if t.count > 300 { text = String(t.prefix(300)) }

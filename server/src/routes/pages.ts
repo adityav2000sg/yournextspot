@@ -17,6 +17,7 @@ import { VERDICT_WORDS } from "../lib/export.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { pushToUser } from "../lib/push.js";
 import { pushText, type Lang } from "../lib/pushText.js";
+import { APPLE_LICENCE, termsBody, termsFrom } from "../lib/terms.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -231,6 +232,16 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>Contact</h2><p>${writeTo()}</p>`));
 });
 
+pagesRouter.get("/terms", (_req, res) => {
+  const from = termsFrom();
+  res.set("Cache-Control", "no-cache");
+  if (!from) return res.redirect(302, APPLE_LICENCE);
+  res.type("html").send(page("Terms", `
+<h1>Chili's terms</h1><p class="muted">Last updated ${esc(from)}</p>
+${termsBody(writeTo())}
+<p>The iPhone app also comes with <a class="inline" href="${APPLE_LICENCE}">Apple's standard licence</a>. How we handle what you store is in the <a class="inline" href="/privacy">privacy policy</a>.</p>`));
+});
+
 pagesRouter.get("/support", (_req, res) => {
   res.type("html").send(page("Support", `
 <h1>Support</h1>
@@ -240,7 +251,7 @@ pagesRouter.get("/support", (_req, res) => {
 <p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>
 <p><b>How do I report or block someone?</b> Press and hold their post in the Friends feed, then choose Report or Block. Manage blocked people in Profile.</p>
 <p><b>How do I delete my account?</b> Profile, then Delete account. It's immediate and permanent.</p>
-<p><a href="/privacy">Privacy policy</a></p>`));
+<p><a href="/privacy">Privacy policy</a>${termsFrom() ? ` · <a href="/terms">Terms</a>` : ""}</p>`));
 });
 
 // The picture WhatsApp, iMessage and others show under an invite link.

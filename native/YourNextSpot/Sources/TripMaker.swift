@@ -191,13 +191,19 @@ final class TripMaker: ObservableObject {
     /// What they didn't say stays as it was.
     private func carry(_ t: BuiltTrip) {
         old = t
-        let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil
+        let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil || ask.shift != nil || ask.grow != nil
         if !said { avoid = Set(t.days.flatMap(\.meals).compactMap { $0.spot?.id }) }
-        let a = max(ask.first ?? t.first, today)
-        let b = max(a, ask.last ?? (ask.length.map { a.adding($0 - 1) } ?? (ask.first == nil ? t.last : a.adding(long))))
+        let move = ask.first == nil ? ask.shift ?? 0 : 0, more = ask.grow ?? 0
+        let a = max(ask.first ?? t.first.adding(move), today)
+        // Moved, it's as long as it was. One already under way still ends when it did.
+        let end = ask.first != nil || (move != 0 && t.first >= today) ? a.adding(long) : t.last.adding(move)
+        let b = max(a, ask.last ?? ask.length.map { a.adding($0 - 1) } ?? end.adding(more))
         ask.country = t.country; ask.first = a; ask.last = b
+        // "Add a day in Florence": the days they had stay where they were, and the new ones are there.
+        let extra = more > 0 && ask.city != nil && !t.cities.contains { $0.name == ask.city?.name } ? ask.city : nil
+        if extra != nil { ask.city = nil }
         guard let c = ask.city else {
-            if t.cities.count == 1 { ask.city = t.cities[0]; return }
+            if t.cities.count == 1, extra == nil { ask.city = t.cities[0]; return }
             // The same nights in the same cities, moved along with the dates. Longer or shorter: the new nights are asked about.
             var f = TripFound(country: t.country, first: a, last: b)
             TripCalendar.place(&f, home: home)
@@ -205,6 +211,7 @@ final class TripMaker: ObservableObject {
                 let on = a.adding(t.first.days(to: d.day))
                 if on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
             }
+            if let extra, let e = f.gaps.last { f = TripCalendar.answer(f, e, extra) }
             carried = f
             return
         }

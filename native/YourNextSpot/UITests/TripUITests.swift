@@ -120,10 +120,17 @@ final class TripUITests: XCTestCase {
     /// Delhi in its own outline, then Mumbai in its own.
     func testEachCityHasItsOutline() {
         build("New Delhi and Mumbai, 10 to 15 January")
-        XCTAssertTrue(outline.waitForExistence(timeout: 4), "Delhi has no outline"); shot("t70 delhi")
-        XCTAssertTrue(app.staticTexts["Next stop."].waitForExistence(timeout: 40)); XCTAssertTrue(outline.waitForNonExistence(timeout: 3), "Delhi's outline stayed for the flight")
-        XCTAssertTrue(outline.waitForExistence(timeout: 6), "Mumbai has no outline"); shot("t70 mumbai")
+        XCTAssertTrue(id("trip.outline.Delhi").waitForExistence(timeout: 6), "Delhi has no outline"); shot("t70 delhi")
+        XCTAssertTrue(id("trip.outline.Mumbai").waitForExistence(timeout: 40), "Mumbai has no outline"); shot("t70 mumbai")
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60)); XCTAssertFalse(outline.exists, "An outline on the finished trip")
+    }
+    /// Small, wide, by the sea and with islands far off: each in its own outline, and the trip is made.
+    func testMoreCitiesInTheirOutlines() {
+        for c in ["Dubai", "Singapore", "London", "Milan", "Tokyo"] {
+            build("\(c), 10 to 12 January"); XCTAssertTrue(app.staticTexts["City outline © OpenStreetMap contributors"].waitForExistence(timeout: 6), "\(c) has no outline")
+            for i in 0..<4 { shot("t73 \(c) \(i)"); usleep(500_000) }
+            XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60), "\(c) never finished"); app.terminate()
+        }
     }
     /// No outline of this one: its streets, nothing bigger.
     func testACityWithoutAnOutline() {

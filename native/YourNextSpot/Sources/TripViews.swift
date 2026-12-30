@@ -344,7 +344,7 @@ struct TripBuildView: View {
             }
             // Its licence asks for this wherever an outline shows. Its line is kept while the trip has one, so the words never jump.
             if !scene.shapes.isEmpty {
-                Text("City outline © OpenStreetMap contributors").scaledFont(11, cap: 1.35).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text("City outline © OpenStreetMap contributors").scaledFont(11, cap: 1.35).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trip.outline." + (scene.at?.name ?? ""))
                     .opacity(scene.outline == nil ? 0 : 1).accessibilityHidden(scene.outline == nil).animation(Weight.fade, value: scene.outline == nil)
             }
         }

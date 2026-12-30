@@ -279,18 +279,20 @@ struct PlacePage: View {
         guard !coverPrefs.usesVenue(place.id) else { return nil }
         return history.lazy.compactMap { $0.photoFiles.first }.compactMap(PhotoCache.large).first
     }
+    /// Every photo you took here, newest visit first, that's on this phone.
+    private var ownPhotos: [String] { history.flatMap(\.photoFiles).filter(Photos.has) }
 
     /// On the light the buttons sit on a quiet dark wash; glass there comes out brighter than the name.
     private var quietBar: Bool { !heroPhoto && !pastHero }
 
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, hasPhoto: $heroPhoto) {
+        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto) {
             // A photo belongs to a visit: your last one here, or the one you're about to log.
             sheet = history.first.map { .edit($0) } ?? .log
         }
         .frame(height: Self.heroHeight)
-        .parallax(height: Self.heroHeight)
-        .clipped()
+        .environment(\.stretchingHero, Self.heroHeight)
+        .clipShape(OpenTop())
         .accessibilityAddTraits(.isHeader)
     }
 

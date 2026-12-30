@@ -166,9 +166,11 @@ struct TypeHero<Accessory: View>: View {
             .foregroundStyle(Ember.ink)
             .padding(.horizontal, Theme.margin)
             .padding(.top, textTop)
+            .padding(.bottom, 32)
             .environment(\.colorScheme, artDark.map { $0 ? ColorScheme.dark : ColorScheme.light } ?? scheme)
         }
-        .frame(height: height, alignment: .top)
+        // At least this tall, and taller when the name and its lines need it, so they never run into what's under them.
+        .frame(minHeight: height, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
     }

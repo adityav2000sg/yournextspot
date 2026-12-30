@@ -50,7 +50,7 @@ final class SurpriseDoorUITests: XCTestCase {
         another.tap()
         XCTAssertTrue(seesDoor(for: 6), "Another has no door")
         XCTAssertTrue(another.waitForExistence(timeout: 15)); sleep(3); keep("another")
-        XCTAssertTrue(another.isHittable && app.buttons["Go"].isHittable)
+        XCTAssertTrue(another.isHittable && app.buttons["surprise.go"].isHittable)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Log it"].isHittable, "Home doesn't answer after the door")
@@ -58,9 +58,9 @@ final class SurpriseDoorUITests: XCTestCase {
 
     /// Full, and nothing under anything else.
     private func page() {
-        let head = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nobody you know has been'")).firstMatch
+        let head = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nobody you know has been'")).firstMatch
         XCTAssertTrue(head.waitForExistence(timeout: 5), "It doesn't say nobody you know has been")
-        let map = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Map'")).firstMatch, go = app.buttons["Go"]
+        let map = app.buttons["surprise.map"], go = app.buttons["surprise.go"]
         XCTAssertTrue(map.waitForExistence(timeout: 5), "No map")
         print("LAYOUT screen \(app.frame.size) head \(head.frame) map \(map.frame) '\(map.label)' go \(go.frame)")
         XCTAssertGreaterThan(head.frame.minY, app.frame.height * 0.3, "The picture is squashed")
@@ -70,7 +70,7 @@ final class SurpriseDoorUITests: XCTestCase {
         XCTAssertGreaterThan(map.frame.height, 115, "The map is squashed")
         XCTAssertLessThan(go.frame.minY - map.frame.maxY, 60, "There's an empty stretch above Go")
         XCTAssertLessThanOrEqual(another.frame.maxY, app.frame.height)
-        for b in [go, another, app.buttons["Save"]] { XCTAssertTrue(b.isHittable) }
+        for b in [go, another, app.buttons["surprise.save"]] { XCTAssertTrue(b.isHittable) }
         let photo = colour(app.screenshot().image, -30, 0.02)
         XCTAssertGreaterThan(photo.r + photo.g + photo.b, 60, "The picture doesn't reach the top of the screen")
     }
@@ -90,11 +90,11 @@ final class SurpriseDoorUITests: XCTestCase {
         open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.buttons["Surprise"].tap()
         XCTAssertTrue(another.waitForExistence(timeout: 20)); sleep(3); keep("largest text")
-        for b in [app.buttons["Go"], another, app.buttons["Save"]] {
+        for b in [app.buttons["surprise.go"], another, app.buttons["surprise.save"]] {
             XCTAssertTrue(b.isHittable)
             XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1); XCTAssertLessThanOrEqual(b.frame.maxY, app.frame.height + 1)
         }
         app.swipeUp(); sleep(1); keep("largest text, scrolled")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Map'")).firstMatch.isHittable, "The map can't be reached")
+        XCTAssertTrue(app.buttons["surprise.map"].isHittable, "The map can't be reached")
     }
 }

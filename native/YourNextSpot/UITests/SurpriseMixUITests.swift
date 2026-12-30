@@ -12,8 +12,10 @@ final class SurpriseMixUITests: XCTestCase {
         app.buttons["Surprise"].tap()
         let another = app.buttons["Another"]
         XCTAssertTrue(another.waitForExistence(timeout: 15), "Surprise me found nothing")
-        let theirs = NSPredicate(format: "label CONTAINS 'Obsessed' OR label CONTAINS 'would go back' OR label CONTAINS 'hit list'")
-        XCTAssertFalse(app.staticTexts.matching(theirs).firstMatch.exists, "The first surprise is a friend's favourite, or one you'd saved")
+        // The page's own words: Home is still underneath, with friends' verdicts of its own.
+        let find = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nobody you know has been'")).firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "The first surprise is a friend's favourite, or one you'd saved")
+        print("FIND \(find.label)")
         let a = XCTAttachment(screenshot: app.screenshot()); a.lifetime = .keepAlways; add(a)
         another.tap(); sleep(3)
         XCTAssertTrue(another.waitForExistence(timeout: 15), "Another found nothing")

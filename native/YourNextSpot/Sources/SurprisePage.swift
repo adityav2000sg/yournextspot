@@ -178,6 +178,7 @@ struct SurprisePage: View {
         .accessibilityHint("Directions in Maps")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onGo() }
+        .accessibilityIdentifier("surprise.map")
     }
 
     @ViewBuilder private func facts(spread: Bool) -> some View {
@@ -233,6 +234,7 @@ struct SurprisePage: View {
             }
             .buttonStyle(HeavyPressStyle())
             .accessibilityHint("Directions in Maps")
+            .accessibilityIdentifier("surprise.go")
             HStack(spacing: 12) {
                 Button { store.setHitList(place, on: !saved) } label: {
                     Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
@@ -243,6 +245,7 @@ struct SurprisePage: View {
                 }
                 .buttonStyle(HeavyPressStyle())
                 .accessibilityValue(saved ? "On your hit list" : "")
+                .accessibilityIdentifier("surprise.save")
                 Button(action: onAnother) {
                     Label("Another", systemImage: "arrow.clockwise")
                         .font(Typo.headline).foregroundStyle(Self.cream)

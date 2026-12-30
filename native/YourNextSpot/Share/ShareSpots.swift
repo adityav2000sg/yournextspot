@@ -103,6 +103,16 @@ enum ShareServer {
         return try? JSONDecoder().decode(LinkRead.self, from: d)
     }
 
+    /// The place somebody already said this post is about. Apple Maps says what it's called; the server's words aren't shown.
+    static func known(_ url: URL, _ feed: ShareCardFeed) async -> SharedPlace? {
+        struct Ask: Encodable { let url: String }
+        struct Found: Decodable { struct Spot: Decodable { let key: String }; let place: Spot? }
+        guard let (status, d) = await post("/links/place/find", Ask(url: url.absoluteString), feed), status == 200,
+              let key = (try? JSONDecoder().decode(Found.self, from: d))?.place?.key, let id = MKMapItem.Identifier(rawValue: key),
+              let item = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem else { return nil }
+        return SharedPlace(item: item)
+    }
+
     /// The same message the app sends. No answer: the app sends it when it next opens, under the same id.
     static func send(_ p: SharedPlace, link: String?, id: String, to friend: String, want: Bool, _ feed: ShareCardFeed) async -> Sent {
         struct Spot: Encodable { let key: String, name: String, experience: String, cuisine: String, area: String, city: String, country: String, lat: Double, lng: Double, applePlaceId: String }

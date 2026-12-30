@@ -102,6 +102,8 @@ final class HandOver: ObservableObject {
                 if let at = q.first(where: { ["coordinate", "ll"].contains($0.name) })?.value?.split(separator: ",").compactMap({ Double($0) }), at.count == 2 {
                     near = .init(latitude: at[0], longitude: at[1])
                 }
+            } else if let p = await ShareServer.known(url, feed) {
+                phase = .sure(p); return
             } else if !SpotFinder.isMeta(url), let r = await ShareServer.read(url, feed) {
                 names = r.names + SpotFinder.names(in: r.caption)
                 if let c = r.city, !c.isEmpty, let at = try? await CLGeocoder().geocodeAddressString(c).first?.location { near = at.coordinate }

@@ -41,6 +41,27 @@ extension SpotFinder {
     }
 }
 
+// MARK: - Which place a post is about
+
+/// Instagram hands over the link and nothing else, so the first person types the name; the server keeps which place it was,
+/// and the next one who shares that post has it filled in. Only the id is used: Apple Maps says the rest.
+enum LinkPlaces {
+    struct Found: Decodable { struct Spot: Decodable { let key: String }; let place: Spot? }
+
+    static func find(_ url: URL) async -> MKMapItem? {
+        guard API.token != nil, !AppConfig.demo, let r: Found = try? await API.call("POST", "/links/place/find", body: ["url": url.absoluteString], timeout: 6),
+              let key = r.place?.key, let id = MKMapItem.Identifier(rawValue: key) else { return nil }
+        return try? await MKMapItemRequest(mapItemIdentifier: id).mapItem
+    }
+
+    static func say(_ url: URL?, _ p: Place) {
+        guard let url, API.token != nil, !AppConfig.demo, MKMapItem.Identifier(rawValue: p.id) != nil else { return }
+        struct Spot: Encodable { let key: String, name: String, lat: Double, lng: Double }
+        struct Body: Encodable { let url: String, place: Spot }
+        Task { _ = try? await API.send("POST", "/links/place", body: Body(url: url.absoluteString, place: Spot(key: p.id, name: p.name, lat: p.lat, lng: p.lng))) }
+    }
+}
+
 // MARK: - What the card inside other apps needs to know
 
 /// Leaves the share card your friends and what you've logged, and nothing else, each time either may have changed.
@@ -131,6 +152,7 @@ final class ShareIn: ObservableObject {
         for t in things {
             guard let s = t.place, t.owner == ShareCard.me else { continue }   // somebody else was signed in then
             let p = Place(s)
+            if t.choice != .sent { LinkPlaces.say(t.url.flatMap(URL.init(string:)), p) }   // a sent one tells the server itself
             switch t.choice {
             case .want, .sent:
                 if !store.wantToGo.contains(p), t.choice == .want || !store.visited(p) {
@@ -178,7 +200,7 @@ final class ShareIn: ObservableObject {
     }
 
     /// "I've been": the log card for it, once this sheet is out of the way.
-    func log(_ p: Place) { logNext = p }
+    func log(_ p: Place) { logNext = p; LinkPlaces.say(link, p) }
     /// Sent to them: their chat, once this sheet is out of the way.
     func talk(to f: Friend) { talkNext = f }
 
@@ -189,6 +211,10 @@ final class ShareIn: ObservableObject {
         var names: [String] = []
         var near: CLLocationCoordinate2D?
         if let url {
+            if !MapsLink.isMaps(url), let item = await LinkPlaces.find(url) {
+                guard current?.id == t.id else { return }
+                phase = .found([item]); return
+            }
             if MapsLink.isMaps(url), case let found = await MapsLink.read(url.absoluteString), let name = found.name {
                 // The same way Paste a link does it, so a shared link opens whatever a pasted one would.
                 if let item = await PlaceSearch().spot(found) {
@@ -417,6 +443,7 @@ struct ShareInSheet: View {
         // The row says where it came from, like a friend's: "From TikTok".
         WantReasons.shared.set(p.id, friend: model.source.hasPrefix("From ") ? String(model.source.dropFirst(5)) : model.source)
         store.undoable(String(localized: "Added \(p.name) to your Hit list")) { store.setHitList(p, on: true) }
+        LinkPlaces.say(model.link, p)
         dismiss()
     }
 }

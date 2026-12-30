@@ -52,7 +52,9 @@ enum Precinct {
     }
 
     /// India's districts come as a trail, smallest first: "Trade World, Kamla Mills Compound, Lower Parel" is Lower Parel.
+    /// Melbourne's council wards ("Nicholls Ward", which is Fitzroy) are nobody's neighbourhood: empty.
     static func plain(_ district: String, country: String) -> String {
+        if country.uppercased() == "AU", district.hasSuffix(" Ward") { return "" }
         guard country.uppercased() == "IN", district.contains(",") else { return district }
         let parts = district.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         return parts.last { !$0.contains(where: \.isNumber) } ?? parts.last ?? district

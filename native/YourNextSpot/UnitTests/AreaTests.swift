@@ -60,6 +60,8 @@ final class AreaTests: XCTestCase {
         XCTAssertEqual(Precinct.plain("DLF Cyber City, Sector 24", country: "IN"), "DLF Cyber City")
         XCTAssertEqual(Precinct.plain("Sector 29", country: "IN"), "Sector 29")
         XCTAssertEqual(Precinct.plain("Soho, London", country: "GB"), "Soho, London")
+        XCTAssertEqual(Precinct.plain("Nicholls Ward", country: "AU"), "", "Melbourne's council wards")
+        XCTAssertEqual(Precinct.plain("Surry Hills", country: "AU"), "Surry Hills")
     }
 
     func testNewYork() {

@@ -132344,35 +132344,6 @@
         }
       }
     },
-    "It's yours once they confirm.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es tuya cuando te la confirmen."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "É sua quando eles confirmarem."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "É tua quando eles confirmarem."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jest twój, gdy potwierdzą."
-          }
-        }
-      }
-    },
     "It's yours when they say yes.": {
       "extractionState": "manual",
       "localizations": {
@@ -135327,6 +135298,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dodaj danie lub napój"
+          }
+        }
+      }
+    },
+    "Check the details on their page. It's yours once they confirm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa los datos en su página. Es tuya cuando te la confirmen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira os dados na página deles. É sua quando eles confirmarem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma os dados na página deles. É tua quando eles confirmarem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź dane na ich stronie. Stolik jest twój, gdy potwierdzą."
+          }
+        }
+      }
+    },
+    "Pick %@ on their page. It's yours once they confirm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige las %@ en su página. Es tuya cuando te la confirmen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha %@ na página deles. É sua quando eles confirmarem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe %@ na página deles. É tua quando eles confirmarem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz %@ na ich stronie. Stolik jest twój, gdy potwierdzą."
           }
         }
       }

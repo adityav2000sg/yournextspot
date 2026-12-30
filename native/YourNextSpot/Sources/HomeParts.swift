@@ -22,8 +22,14 @@ struct HomeHero: View {
     @State private var camera: MapCameraPosition = .automatic
     /// Tonight's pick is up over the foot of the map. It can come late, or not at all.
     @State private var picked = false
+    /// What the map is showing, by name. Not observed here: a new name must never draw the map again.
+    @State private var named = MapName()
+    /// The name's line over the search bar, and what it adds to the top of the map: the map is that much taller, so the pins keep
+    /// the room they had.
+    static let nameHeight: CGFloat = 28
+    static var nameLine: CGFloat { short ? 32 : 40 }
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
-    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) }
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + nameLine }
 
     static var short: Bool { UIScreen.main.bounds.height < 700 }
 
@@ -136,7 +142,7 @@ struct HomeHero: View {
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 .safeAreaPadding(.bottom, Self.lip)   // Apple's mark stays in sight above the page
                 .allowsHitTesting(false)
-                .onMapCameraChange(frequency: .onEnd) { _ in place(bunches, proxy, g.size) }
+                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx.camera); place(bunches, proxy, g.size) }
                 // Another kind picked, or a spot logged: the camera may not move, but the pins do.
                 .onChange(of: bunches.map(\.id)) { place(bunches, proxy, g.size) }
                 // The size is part of it: the first pass can come before there is one.
@@ -189,8 +195,8 @@ struct HomeHero: View {
                 }
             }
 
-            // No city name up here: the map opens on where you are, and the full map says what it's showing as you zoom.
-            VStack(spacing: 12) {
+            VStack(spacing: Self.short ? 8 : 12) {
+                HomePlaceName(named: named, before: city.id.isEmpty ? "" : locCity(city.name))
                 HStack(spacing: 12) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {
@@ -272,7 +278,7 @@ enum PinFrame {
     /// The part of Home's map with nothing over it.
     /// Counted for the foot of a pin: its head needs room above, its name below. `card`: tonight's pick is up.
     static func home(_ size: CGSize, top: CGFloat, card: Bool) -> CGRect {
-        let start = top + (HomeHero.short ? 164 : 180)
+        let start = top + (HomeHero.short ? 164 : 180) + HomeHero.nameLine
         // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
         let end = max(start + 90, HomeHero.height - (card ? 154 : 72))   // 72: a name on two lines stays clear of Apple's mark
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)

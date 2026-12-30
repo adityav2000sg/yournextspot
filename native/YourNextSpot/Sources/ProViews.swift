@@ -177,7 +177,7 @@ struct ChiliProView: View {
                     if !short, !big { photo(under: g.safeAreaInsets.top) }
                     Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         // design-ok: beside the close button on a small iPhone, under it on the rest
-                        .frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : big ? 64 : 0)
+                        .fixedSize(horizontal: false, vertical: true).frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : big ? 64 : 0)
                     perks.padding(.top, short ? 12 : 16)
                     if short || big { nearly.padding(.top, 12) }
                     if big { tiles.padding(.top, 20); buy.padding(.top, 24) }
@@ -243,6 +243,8 @@ struct ChiliProView: View {
                 }
             }
         }
+        // It comes with the prices: before them its height isn't known yet.
+        .opacity(pro.plans.isEmpty && pro.loading ? 0 : 1).animation(Weight.fade, value: pro.plans.isEmpty)
         .accessibilityHidden(true).allowsHitTesting(false)
     }
 
@@ -277,7 +279,7 @@ struct ChiliProView: View {
     @ViewBuilder private var tiles: some View {
         if pro.plans.isEmpty {
             if pro.loading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 96)
+                ProgressView().frame(maxWidth: .infinity, minHeight: size.isAccessibilitySize ? 96 : short ? 176 : 240)   // about the prices' own height, so the page stands still when they come
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("The App Store isn't answering, so there's no price to show.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)

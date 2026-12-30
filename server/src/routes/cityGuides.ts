@@ -11,7 +11,7 @@ import { TOO_MANY, slidingWindow } from "../lib/rateLimit.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { prisma } from "../prisma.js";
 import { APP_STORE_ID, copyOnGet, esc } from "./pages.js";
-import { storeLink } from "./publicPages.js";
+import { storeLink } from "./pages.js";
 
 /**
  * "Your guide" (Chili Pro): one city, in someone's name, as a link they send when a friend asks "where should I eat?".

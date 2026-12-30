@@ -12,7 +12,7 @@ import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { fewestPayments, isKey, nameKey, shareKey, showMoney, userKey, type Key } from "../lib/tab.js";
 import { between, billsOf, type TabBill } from "../lib/tabData.js";
-import { APP_STORE_ID, APP_STORE_URL, brandPage, esc } from "./pages.js";
+import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
  * The tab: what's left over from shared bills, added up per friend. Chili keeps the sums and never touches the money:
@@ -258,7 +258,7 @@ ${owed.length ? said ? `<p role="status">You've said it's paid. ${who} will tick
 fetch(location.pathname+"/paid",{method:"POST"}).then(function(r){if(!r.ok)throw 0;location.reload()}).catch(function(){b.disabled=false;o.textContent="That didn't go through. Try again."})})})()</script>` : ""}`;
   const meta = `<meta name="robots" content="noindex"><meta property="og:title" content="Your tab with ${who}"><meta property="og:description" content="What's left over from the last few bills."><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`;
   res.send(brandPage(`Your tab with ${who}`, `${STYLE}<p class="kick">From ${who}</p>${body}${/android/i.test(req.get("user-agent") ?? "") ? "" : `
-<a class="btn glass" href="${APP_STORE_URL}">Keep these places in Chili</a>`}`, meta));
+<a class="btn glass" href="${storeLink("tab")}">Keep these places in Chili</a>`}`, meta));
 });
 
 /** "I've paid", from the page: a claim, never a tick. */

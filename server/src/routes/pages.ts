@@ -23,7 +23,14 @@ const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 
 // Chili on the App Store. Override with APP_STORE_ID if the listing ever changes.
 export const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
-export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+// Chili's provider token in App Store Connect. Not a secret: it's in every campaign link. Without it Apple counts no campaign.
+const APP_STORE_PT = process.env.APP_STORE_PT || "128683636";
+
+/** App Store link with Apple's campaign tags, so App Store Connect shows which page brought the download. 30 characters at most. */
+export function storeLink(ct: string): string {
+  return `${APP_STORE_URL}?pt=${encodeURIComponent(APP_STORE_PT)}&ct=${encodeURIComponent(ct)}&mt=8`;
+}
 // Set APP_CLIP_BUNDLE_ID (com.adityavaidya.chili.Clip) once the Showdown App Clip is live, so Safari offers it on Showdown links.
 const APP_CLIP_BUNDLE_ID = process.env.APP_CLIP_BUNDLE_ID ?? "";
 
@@ -280,7 +287,7 @@ pagesRouter.get("/invite/:code", async (req, res) => {
 <h1>${crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
 <p>${desc}</p>
 ${!crew && spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span></div><div><b>Free</b><span>on the App Store</span></div></div>` : ""}
-<a class="btn ember" id="get" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn ember" id="get" href="${storeLink(crew ? "crew" : "invite")}">Get Chili on the App Store</a>
 <a class="btn glass" href="${appLink}">I have Chili, open it</a>
 <ol class="how">
 <li><span>Get Chili from the App Store. It's free, and the button copies your invite.</span></li>
@@ -333,7 +340,7 @@ pagesRouter.get("/o/:token", async (req, res) => {
 <p class="kick">Chili</p>
 <h1>This invite's been <span class="hot">used</span></h1>
 <p>Ask whoever sent it for a new link. Chili keeps every restaurant, café and bar you love, rated your way.</p>
-<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
+<a class="btn ember" href="${storeLink("guest")}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
   }
   const { link, first } = open;
   const who = first ? esc(first) : "A friend";
@@ -360,7 +367,7 @@ pagesRouter.get("/o/:token", async (req, res) => {
   const keep = android
     ? `<p class="keep">Chili is on iPhone for now. Your verdict's saved with ${first ? who : "your friend"}.</p>${typeLink}`
     : `<p class="keep">Chili keeps every spot you love, so you never lose one. Get it and your verdict's there to start from.</p>
-<a class="btn ember" id="get" href="${APP_STORE_URL}">Keep it on Chili</a>
+<a class="btn ember" id="get" href="${storeLink("guest")}">Keep it on Chili</a>
 <a class="btn glass" href="${appLink}">I have Chili, open it</a>
 <ol class="how">
 <li><span>Get Chili from the App Store. It's free, and the button copies this link.</span></li>
@@ -438,7 +445,7 @@ pagesRouter.get("/showdown/:code", (req, res) => {
 <h1>Where are we <span class="hot">going?</span></h1>
 <p>You've been pulled into a Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
 <a class="btn ember" href="yournextspot://showdown/${code}">Join the game</a>
-<a class="btn glass" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn glass" href="${storeLink("showdown")}">Get Chili on the App Store</a>
 <ol class="how">
 <li><span>No Chili yet? Get it from the App Store. It's free.</span></li>
 <li><span>Come back and tap this link again, or type <span class="code">${code}</span> in Showdown.</span></li>
@@ -467,7 +474,7 @@ pagesRouter.get("/u/:code", async (req, res) => {
     res.status(404).set("Cache-Control", "no-store").type("html").send(page("Chili", `
 <h1>This list isn't public</h1>
 <p>Its owner may have made it private. Chili keeps every restaurant, café and bar you love, and your own best spots.</p>
-<a class="btn" href="${APP_STORE_URL}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
+<a class="btn" href="${storeLink("list")}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
   };
   if (!owner?.publicList) return unavailable();
 
@@ -518,6 +525,6 @@ pagesRouter.get("/u/:code", async (req, res) => {
 <h1>${title}</h1>
 <p class="muted">${desc}</p>
 ${best.length ? `<ol class="spots">\n${rows}\n</ol>` : `<p>${first ? `${first} hasn't` : "They haven't"} rated any spots highly yet. Check back soon.</p>`}
-<a class="btn" href="${APP_STORE_URL}">Make your own list on Chili</a>
+<a class="btn" href="${storeLink("list")}">Make your own list on Chili</a>
 <p class="muted" style="margin-top:22px">Chili keeps every restaurant, café and bar you've been to, and the ones worth going back to.</p>`, meta));
 });

@@ -165,7 +165,7 @@ struct PlacePage: View {
                     .offset(x: HeroBarLabel.inset)
             }
             HeroBarItem(placement: .topBarTrailing) {
-                Button { show(.lists) } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero) }
+                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero) }
                     .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
                     .sensoryFeedback(.selection, trigger: store.isSaved(place))
                     .contentTransition(.symbolEffect(.replace))
@@ -175,7 +175,7 @@ struct PlacePage: View {
         .tint(pastHero ? Ember.ink : Ember.paper)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { show(.log) }
+                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = .log }
                     // On the button, so the question opens by your thumb and not over the photo.
                     .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }
@@ -225,17 +225,6 @@ struct PlacePage: View {
         .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
         // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    /// Set, but nothing is open: it lost to a sheet that opened in the same moment (an invitation, by itself). Setting it
-    /// again would change nothing, and the card stayed dead. A second tap while it's opening is left alone.
-    private func show(_ s: Sheet) {
-        guard sheet != nil else { sheet = s; return }
-        let open = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-            .contains { $0.rootViewController?.presentedViewController != nil }
-        guard !open else { return }
-        sheet = nil
-        DispatchQueue.main.async { sheet = s }
     }
 
     /// Close the visit sheet, then do something that needs the page (a share or a delete).
@@ -453,7 +442,7 @@ struct PlacePage: View {
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .onTapGesture { opened += 1; show(.visit(v)) }
+                .onTapGesture { opened += 1; sheet = .visit(v) }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Opens this visit")
                 .contextMenu {

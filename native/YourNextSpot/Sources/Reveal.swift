@@ -19,7 +19,7 @@ enum Reveal {
             // minutes, for whoever stays there to share it.
             for _ in 0..<1200 {
                 try? await Task.sleep(for: .milliseconds(500))
-                if free { AppRouter.shared.reveal = OutingRef(id: o.id); return }
+                if free, await ByItself.open(if: { free }, { AppRouter.shared.reveal = OutingRef(id: o.id) }) { return }
             }
         }
     }
@@ -29,6 +29,26 @@ enum Reveal {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
         guard let page = scene?.windows.first(where: { $0.windowLevel == .normal && !$0.isHidden }) else { return false }
         return page.rootViewController?.presentedViewController == nil
+    }
+}
+
+/// Something Chili opens by itself. When a tap opened something else in the same moment, neither came up, and what was
+/// tapped stayed dead. So taps wait while it opens, and one made just before goes first: then this doesn't open now.
+@MainActor enum ByItself {
+    private static var opening = false
+    @discardableResult static func open(if free: @MainActor () -> Bool, _ go: @MainActor () -> Void) async -> Bool {
+        guard !opening, free() else { return false }
+        opening = true
+        defer { opening = false }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter(\.isUserInteractionEnabled)
+        windows.forEach { $0.isUserInteractionEnabled = false }
+        defer { windows.forEach { $0.isUserInteractionEnabled = true } }
+        // Long enough for a tap that just landed to have opened its sheet.
+        try? await Task.sleep(for: .milliseconds(350))
+        guard free() else { return false }
+        go()
+        try? await Task.sleep(for: .milliseconds(700))
+        return true
     }
 }
 

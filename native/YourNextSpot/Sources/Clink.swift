@@ -187,9 +187,9 @@ struct ClinkView: View {
     var body: some View {
         ZStack {
             Ember.night.ignoresSafeArea()
-            // On a small phone the rings are smaller and higher, clear of the words under them.
+            // On all but the largest phones the rings are smaller and higher, clear of the words under them.
             GeometryReader { g in
-                let small = g.size.height < 760
+                let small = g.size.height < 850
                 rings.scaleEffect(small ? 0.75 : 1)
                     .position(x: g.size.width / 2, y: small ? max(170, g.size.height - 476) : g.size.height / 2 - 60)
             }

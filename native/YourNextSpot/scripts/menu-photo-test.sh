@@ -1,5 +1,6 @@
 #!/bin/bash
-# Reads real photos of menus the way the app does (Apple's text recognition, then MenuText) and prints what came out. Mac only.
+# Reads real photos of menus the way the app does (Apple's text recognition, then MenuText) and prints what came out. A real Mac only:
+# on GitHub's virtual ones Apple's accurate reader fails ("nilError", 30 Dec 2026).
 # menu-photo-test.sh <currency>=<photo address or file> ...
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +10,7 @@ t=$(mktemp -d)
   sed -n '/static func words(in img: CGImage/,/^    }$/p' Sources/MenuReader.swift; echo '}'; } > "$t/words.swift"
 cat > "$t/main.swift" <<'S'
 import Foundation; import ImageIO; import Vision; import CoreML
-/// Why nothing was read: the app itself only needs to know that nothing was. GitHub's Macs are virtual, and may lack the chip it wants.
+/// Why nothing was read: the app itself only needs to know that nothing was.
 func why(_ img: CGImage) {
     func go(_ what: String, _ set: (VNRecognizeTextRequest) throws -> Void) {
         let q = VNRecognizeTextRequest()

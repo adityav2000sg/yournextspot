@@ -33,6 +33,7 @@ const MAX_CREWS = 30;
 
 const person = (u: { id: string; displayName: string | null; avatarAt?: Date | null }) =>
   ({ id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null });
+const personSelect = { id: true, displayName: true, avatarAt: true } as const;
 const firstName = (n: string | null | undefined) => (n ?? "").trim().split(/\s+/)[0] || "A friend";
 
 async function friendIds(userId: string): Promise<Set<string>> {
@@ -71,6 +72,25 @@ async function loadCrew(crewId: string, viewer: string) {
 function nextPicker<M>(members: M[], turn: number): M | null {
   return members.length ? members[((turn % members.length) + members.length) % members.length] : null;
 }
+
+/**
+ * People came or went: the turn stays with whoever has it, and goes to the next one when it's them who left. `turn` counts
+ * through the members, so with one more or one fewer it used to point at somebody else. The crew's row must be held.
+ */
+async function keepTurn(tx: Prisma.TransactionClient, crewId: string, change: () => Promise<unknown>) {
+  const order = () => tx.crewMember.findMany({ where: { crewId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { userId: true } });
+  const crew = await tx.crew.findUnique({ where: { id: crewId }, select: { turn: true } });
+  const before = await order();
+  await change();
+  const after = await order();
+  if (!crew || !before.length || !after.length) return;
+  const at = ((crew.turn % before.length) + before.length) % before.length;
+  // Whoever has it, or the first after them who's still here.
+  const has = [...before.slice(at), ...before.slice(0, at)].find((m) => after.some((a) => a.userId === m.userId));
+  const turn = Math.max(0, after.findIndex((m) => m.userId === has?.userId));
+  if (turn !== crew.turn) await tx.crew.update({ where: { id: crewId }, data: { turn } });
+}
+const hold = (tx: Prisma.TransactionClient, crewId: string) => tx.$queryRaw`SELECT id FROM "Crew" WHERE id = ${crewId} FOR UPDATE`;
 
 const crewName = z.string().trim().min(1).max(40);
 
@@ -160,12 +180,16 @@ crewsRouter.put("/crews/:id", requireAuth, async (req, res) => {
   const add = (await addable(userId, body.data.addIds, existing)).slice(0, Math.max(0, MAX_MEMBERS - existing.length));
   // Nobody removes anyone else: people leave a crew themselves (POST /crews/:id/leave). removeIds is accepted and
   // ignored, so a later app can offer it without a server change.
-  await prisma.crew.update({
-    where: { id: crew.id },
-    data: {
-      ...(body.data.name ? { name: body.data.name } : {}),
-      members: { create: add.map((id, i) => ({ userId: id, position: existing.length + i })) },
-    },
+  const last = Math.max(-1, ...crew.members.map((m) => m.position));
+  await prisma.$transaction(async (tx) => {
+    await hold(tx, crew.id);
+    await keepTurn(tx, crew.id, () => tx.crew.update({
+      where: { id: crew.id },
+      data: {
+        ...(body.data.name ? { name: body.data.name } : {}),
+        members: { create: add.map((id, i) => ({ userId: id, position: last + 1 + i })) },
+      },
+    }));
   });
   const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   for (const id of add) {
@@ -198,18 +222,42 @@ crewsRouter.delete("/crews/:id/list/:key", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
-/** Whoever's turn it was picked: the turn moves to the next person. */
+/** Who last said "Picked" in a crew, and when. Kept here only: it matters for half a minute. */
+const lastPicked = new Map<string, { by: string; at: number }>();
+const SAME_PICK_MS = 30_000;
+
+/**
+ * Whoever's turn it was picked: the turn moves to the next person. Two people at one table both tap it, and the second phone
+ * still shows the turn that's over: that's the same pick, so nobody is skipped. The app says whose turn it showed (`was`);
+ * before 1.3.6 it doesn't, and then two people within half a minute are taken for one pick.
+ */
 crewsRouter.post("/crews/:id/picked", requireAuth, async (req, res) => {
-  const crew = await loadCrew(req.params.id, me(req).userId);
+  const userId = me(req).userId;
+  const crew = await loadCrew(req.params.id, userId);
   if (!crew) return res.status(404).json({ error: "That crew isn't there any more." });
-  const updated = await prisma.crew.update({ where: { id: crew.id }, data: { turn: { increment: 1 } } });
-  const pick = nextPicker(crew.members, updated.turn);
+  const was = z.string().max(100).safeParse((req.body as { was?: unknown } | undefined)?.was).data;
+  const at = Date.now(), last = lastPicked.get(crew.id);
+  const again = !was && !!last && last.by !== userId && at - last.at < SAME_PICK_MS;
+  if (!again) lastPicked.set(crew.id, { by: userId, at });
+  if (lastPicked.size > 1000) for (const [id, p] of lastPicked) if (at - p.at >= SAME_PICK_MS) lastPicked.delete(id);
+  const pick = await prisma.$transaction(async (tx) => {
+    await hold(tx, crew.id);
+    const now = await tx.crew.findUnique({ where: { id: crew.id }, include: { members: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { user: { select: personSelect } } } } });
+    if (!now) return null;
+    const has = nextPicker(now.members, now.turn);
+    if (again || (was && has?.userId !== was)) return has;
+    await tx.crew.update({ where: { id: crew.id }, data: { turn: now.turn + 1 } });
+    return nextPicker(now.members, now.turn + 1);
+  });
   res.json({ nextPicker: pick ? person(pick.user) : null });
 });
 
 crewsRouter.post("/crews/:id/leave", requireAuth, async (req, res) => {
   const userId = me(req).userId;
-  await prisma.crewMember.deleteMany({ where: { crewId: req.params.id, userId } });
+  await prisma.$transaction(async (tx) => {
+    await hold(tx, req.params.id);
+    await keepTurn(tx, req.params.id, () => tx.crewMember.deleteMany({ where: { crewId: req.params.id, userId } }));
+  });
   await prisma.crewLink.deleteMany({ where: { crewId: req.params.id, invitedById: userId } });
   const left = await prisma.crewMember.count({ where: { crewId: req.params.id } });
   if (left === 0) await prisma.crew.deleteMany({ where: { id: req.params.id } });
@@ -301,12 +349,12 @@ crewsRouter.post("/crew-links/:token/join", requireAuth, async (req, res) => {
     if ((await prisma.crewMember.count({ where: { userId } })) >= MAX_CREWS) return res.status(400).json({ error: `You're in ${MAX_CREWS} crews already. Leave one first.` });
     // The crew's row is held while counting, so a whole group chat tapping at once can't overfill it.
     const result = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Crew" WHERE id = ${crew.id} FOR UPDATE`;
+      await hold(tx, crew.id);
       const now = await tx.crewMember.findMany({ where: { crewId: crew.id }, select: { userId: true, position: true } });
       if (now.some((m) => m.userId === userId)) return "in" as const;
       if (now.length === 0) return "gone" as const;
       if (now.length >= MAX_MEMBERS) return "full" as const;
-      await tx.crewMember.create({ data: { crewId: crew.id, userId, position: Math.max(...now.map((m) => m.position)) + 1 } });
+      await keepTurn(tx, crew.id, () => tx.crewMember.create({ data: { crewId: crew.id, userId, position: Math.max(...now.map((m) => m.position)) + 1 } }));
       await tx.crew.update({ where: { id: crew.id }, data: { updatedAt: new Date() } });
       return "joined" as const;
     });

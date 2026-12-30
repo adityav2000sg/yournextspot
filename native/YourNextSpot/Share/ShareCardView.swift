@@ -197,7 +197,7 @@ struct HandOverSheet: View {
                     }
                     .padding(.vertical, 12).frame(minHeight: 56).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).accessibilityIdentifier("share.place")
                 .overlay(alignment: .top) { if i > 0 { Rectangle().fill(SE.line).frame(height: 1) } }
             }
         }

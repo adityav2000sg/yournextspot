@@ -147,7 +147,7 @@ final class HandOver: ObservableObject {
 
     func want(_ p: SharedPlace) async {
         guard ShareInbox.put(note(p, .want)) else { problem = String(localized: "That didn't work. Try again."); return }
-        await say(.done(title: String(localized: "On your Hit list"), text: p.name), 1.6)
+        await say(.done(title: String(localized: "On your Hit list"), text: p.name), 2.4)
     }
 
     func been(_ p: SharedPlace) async {
@@ -174,7 +174,7 @@ final class HandOver: ObservableObject {
         switch sent {
         case .yes:
             ShareInbox.went(t.id)
-            await say(.done(title: String(localized: "Sent to \(f.first)"), text: p.name), 1.6)
+            await say(.done(title: String(localized: "Sent to \(f.first)"), text: p.name), 2.4)
         case .later where kept:
             await say(.done(title: String(localized: "Not sent yet"), text: String(localized: "It goes to \(f.first) the next time you open Chili.")), 3.2)
         default:

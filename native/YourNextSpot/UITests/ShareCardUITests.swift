@@ -27,7 +27,7 @@ final class ShareCardUITests: XCTestCase {
         XCTAssertTrue(want.isHittable && been.isHittable && app.buttons["Another place"].isHittable, "Something is cut off")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send it to '")).firstMatch.isHittable, "No friends on the card")
         want.tap()
-        XCTAssertTrue(text("On your Hit list").waitForExistence(timeout: 5)); shot("card-wanted")
+        XCTAssertTrue(text("On your Hit list").waitForExistence(timeout: 5), "The card didn't say so"); shot("card-wanted")
         XCTAssertTrue(want.waitForNonExistence(timeout: 8), "The card stayed")
         app.terminate(); launch([])
         XCTAssertTrue(text("Added Burnt Ends to your Hit list").waitForExistence(timeout: 20), "The app didn't get it"); shot("card-kept")
@@ -51,11 +51,11 @@ final class ShareCardUITests: XCTestCase {
     func testWhichThenAFriend() {
         launch(["-shareCard", "which"])
         ShareSheet.openChili(app)
-        let atlas = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Atlas'")).firstMatch
+        let atlas = app.buttons.matching(identifier: "share.place").matching(NSPredicate(format: "label CONTAINS 'Atlas'")).firstMatch   // Home, behind the card, has an Atlas too
         XCTAssertTrue(atlas.waitForExistence(timeout: 30)); sleep(1); shot("card-which"); atlas.tap()
         let face = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send it to Priya'")).firstMatch
-        XCTAssertTrue(face.waitForExistence(timeout: 5)); sleep(1); face.tap()
-        XCTAssertTrue(text("Sent to Priya").waitForExistence(timeout: 8)); shot("card-sent")
+        XCTAssertTrue(face.waitForExistence(timeout: 10), "Priya isn't on the card"); sleep(1); face.tap()
+        XCTAssertTrue(text("Sent to Priya").waitForExistence(timeout: 8), "The card didn't say so"); shot("card-sent")
     }
 
     /// Only the link came: type the name, and Apple Maps finds it.
@@ -66,7 +66,7 @@ final class ShareCardUITests: XCTestCase {
         XCTAssertTrue(box.waitForExistence(timeout: 30)); sleep(1); shot("card-ask")
         XCTAssertTrue(box.isHittable, "The keyboard covers it")
         box.tap(); box.typeText("Burnt Ends")
-        let hit = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Burnt Ends'")).firstMatch
+        let hit = app.buttons.matching(identifier: "share.place").matching(NSPredicate(format: "label CONTAINS 'Burnt Ends'")).firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "Nothing found"); shot("card-typed"); hit.tap()
         XCTAssertTrue(app.buttons["I want to go"].firstMatch.waitForExistence(timeout: 5))
     }

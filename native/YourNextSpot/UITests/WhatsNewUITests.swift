@@ -31,7 +31,7 @@ final class WhatsNewUITests: XCTestCase {
     /// Left alone, it plays to the list and waits there.
     func testPlaysThrough() {
         launch(["-demo", "-whatsNew"])
-        for i in 0..<12 { keep(String(format: "film-%02d", i)); usleep(700_000) }
+        for i in 0..<18 { keep(String(format: "film-%02d", i)); usleep(700_000) }
         let open = app.buttons["Open Chili"]
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         sleep(2)
@@ -40,49 +40,36 @@ final class WhatsNewUITests: XCTestCase {
         homeAnswers()
     }
 
-    func testSkipThenOpenTheCard() {
-        launch(["-demo", "-whatsNew"])
-        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8))
-        app.buttons["Skip"].tap()
-        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your card, lit up'")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 4))
-        sleep(1)
-        keep("skipped")
-        card.tap()
-        let passport = app.tabBars.buttons["Passport"]
-        XCTAssertTrue(passport.waitForExistence(timeout: 12))
-        XCTAssertTrue(passport.isSelected, "The card's row didn't open Passport")
-    }
+    private func row(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
 
-    /// The other two rows open the real thing: where a trip is planned, and a guide to edit.
-    func testTripAndGuideRowsOpen() {
-        for (row, there) in [("Say where you", "tripSentence"), ("Your favourites, in one link", "guideIntro")] {
+    /// Every row opens the real thing.
+    func testRowsOpenTheirTab() {
+        for (name, tab) in [("Ask Chili", "Ask"), ("Trips, ", "Trips"), ("The whole street", "Home")] {
             launch(["-demo", "-whatsNew", "built"])
             XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8)); app.buttons["Skip"].tap()
-            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
-            XCTAssertTrue(b.waitForExistence(timeout: 4)); sleep(1); keep("rows"); b.tap()
-            XCTAssertTrue(app.descendants(matching: .any)[there].firstMatch.waitForExistence(timeout: 12), "\(row) opened nothing"); sleep(1); keep(row)
+            XCTAssertTrue(row(name).waitForExistence(timeout: 4)); sleep(1); keep("skipped"); row(name).tap()
+            let there = app.tabBars.buttons[tab]
+            XCTAssertTrue(there.waitForExistence(timeout: 12)); sleep(1); keep(name)
+            XCTAssertTrue(there.isSelected, "\(name) didn't open \(tab)")
             app.terminate()
         }
     }
 
-    /// Nowhere loved yet: the guide's row lands on Passport and says what a guide takes. The trip's row works all the same.
+    /// Nothing logged yet: the rows work all the same.
     func testRowsWithNothingLogged() {
-        for (row, tab) in [("Your favourites, in one link", "Passport"), ("Say where you", "Home")] {
+        for (name, tab) in [("Trips, ", "Trips"), ("The whole street", "Home")] {
             launch(["-freshStart", "-onboarded", "YES", "-whatsnew.seen", "1.3.5"])
             XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 12)); app.buttons["Skip"].tap()
-            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
-            XCTAssertTrue(b.waitForExistence(timeout: 4)); sleep(1); b.tap()
-            if tab == "Passport" {
-                XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'three places in one city'")).firstMatch.waitForExistence(timeout: 8), "Nothing said why")
-                XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected)
-            } else { XCTAssertTrue(app.descendants(matching: .any)["tripSentence"].firstMatch.waitForExistence(timeout: 12), "The trips page didn't open") }
-            keep("nothing logged, " + tab); app.terminate()
+            XCTAssertTrue(row(name).waitForExistence(timeout: 4)); sleep(1); row(name).tap()
+            let there = app.tabBars.buttons[tab]
+            XCTAssertTrue(there.waitForExistence(timeout: 12)); sleep(1); keep("nothing logged, " + tab)
+            XCTAssertTrue(there.isSelected, "\(name) didn't open \(tab)")
+            app.terminate()
         }
     }
 
-    /// From Settings, where a sheet is still closing when the guide's opens.
-    func testGuideRowFromSettings() {
+    /// From Settings, which closes behind it.
+    func testRowFromSettings() {
         launch(["-demo", "-profile"])
         let about = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'About Chili'")).firstMatch
         for _ in 0..<8 where !(about.exists && about.isHittable) { app.swipeUp() }
@@ -90,9 +77,10 @@ final class WhatsNewUITests: XCTestCase {
         let again = app.buttons["See what's new again"]
         XCTAssertTrue(again.waitForExistence(timeout: 5)); again.tap()
         XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 6)); app.buttons["Skip"].tap()
-        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your favourites, in one link'")).firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 4)); sleep(1); b.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["guideIntro"].firstMatch.waitForExistence(timeout: 12), "The guide didn't open"); keep("guide from settings")
+        XCTAssertTrue(row("Trips, ").waitForExistence(timeout: 4)); sleep(1); row("Trips, ").tap()
+        let trips = app.tabBars.buttons["Trips"]
+        XCTAssertTrue(trips.waitForExistence(timeout: 12)); sleep(1); keep("trips from settings")
+        XCTAssertTrue(trips.isSelected, "Trips didn't open")
     }
 
     func testTapsMoveItOn() {

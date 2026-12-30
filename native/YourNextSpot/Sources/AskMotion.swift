@@ -346,11 +346,17 @@ struct AskMotion {
 
     /// One sphere around everything the shader will draw above the floor. Anything outside it costs nothing.
     private func bounds(_ u: [SIMD4<Float>], morphing m: Float) -> SIMD4<Float> {
+        let c = AskMotion.reach(card: u[4])
+        return AskMotion.sphere(u, far: (from == .card && m < 0.999) || to == .card ? max(c, from == to ? 0 : 1.34) : 1.34)
+    }
+    /// How far the photo card reaches from its middle.
+    static func reach(card c: SIMD4<Float>) -> Float { (c.x * c.x + c.y * c.y).squareRoot() + 0.12 }
+
+    /// `far` is how far the one big shape reaches from its middle, at size 1.
+    static func sphere(_ u: [SIMD4<Float>], far: Float) -> SIMD4<Float> {
         var balls: [SIMD4<Float>] = []
         let S = u[3]
         if S.w > 0.02 {
-            let c = (u[4].x * u[4].x + u[4].y * u[4].y).squareRoot() + 0.12
-            let far: Float = (from == .card && m < 0.999) || to == .card ? max(c, from == to ? 0 : 1.34) : 1.34
             // Room for the wobble and the ring from a touch.
             balls.append(SIMD4(S.x, S.y, S.z, S.w * (far + 0.11 * u[5].w) + u[7].w * 0.5))
         }

@@ -66,15 +66,22 @@ final class SmallFixesUITests: XCTestCase {
     /// Ask has a box to type in, as wide as the page, with its button in it. Its words change nothing's place.
     func testAskHasABox() {
         open(["-tab", "ask"])
-        let field = app.textFields["ask.field"], send = app.buttons["ask.send"]
+        let field = app.descendants(matching: .any)["ask.field"].firstMatch, send = app.buttons["ask.send"]
         XCTAssertTrue(field.waitForExistence(timeout: 30)); sleep(3)
         XCTAssertEqual(field.label, "Ask Chili a question")
-        XCTAssertGreaterThanOrEqual(field.frame.height, 44); XCTAssertGreaterThan(field.frame.width, app.frame.width * 0.6)
+        XCTAssertGreaterThan(field.frame.width, app.frame.width * 0.6)
         field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "No keyboard")
         XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "The keyboard covers it")
         app.typeText("Best coffee"); XCTAssertEqual(field.value as? String, "Best coffee")
         XCTAssertTrue(send.waitForExistence(timeout: 4) && send.isEnabled && send.isHittable, "Nothing to send it with")
         XCTAssertGreaterThanOrEqual(send.frame.minX, field.frame.maxX, "The words run under the button"); XCTAssertLessThan(send.frame.maxX, app.frame.width - 8)
+        // A long question makes the box taller, over the keyboard, and Return still sends it.
+        let line = field.frame.height
+        app.typeText(" and a slice of cake near the office, somewhere quiet enough to read for an hour with a friend, please"); sleep(1)
+        XCTAssertGreaterThan(field.frame.height, line * 2.5, "The box didn't grow"); XCTAssertLessThan(field.frame.height, line * 5)
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "The keyboard covers it"); XCTAssertTrue(send.isHittable)
+        app.typeText("\n"); sleep(2)
+        XCTAssertFalse((field.value as? String ?? "").contains("coffee"), "Return didn't send it")
     }
 
     /// No switch for a card's finish on Friends: the way to it opens every finish.

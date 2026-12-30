@@ -423,13 +423,15 @@ struct AskView: View {
     private var field: some View {
         let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         // A box you can see, with its button always in it, so it's plain that this is where you type.
-        return HStack(spacing: 8) {
-            TextField("", text: $text)
+        // It grows with a long question, so all of it can be read, up to four lines.
+        return HStack(alignment: .bottom, spacing: 8) {
+            TextField("", text: $text, axis: .vertical)
                 .hint("Ask Chili a question", empty: text.isEmpty, short: "Ask")
                 .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
-                .focused($writing).submitLabel(.send).onSubmit { send(text) }
-                .frame(minHeight: 52).accessibilityIdentifier("ask.field")
-                .onChange(of: text) { _, t in
+                .lineLimit(1...4).focused($writing).submitLabel(.send)
+                .padding(.vertical, 12).frame(minHeight: 52).accessibilityIdentifier("ask.field")
+                .onChange(of: text) { was, t in
+                    if t.contains(where: \.isNewline) { returned(t, was); return }
                     if t.count > 300 { text = String(t.prefix(300)) }
                     guard !t.isEmpty else { return }
                     typed += 1
@@ -441,7 +443,7 @@ struct AskView: View {
             }
             .buttonStyle(.pressable).disabled(empty).accessibilityHidden(empty)
             .accessibilityLabel("Send").accessibilityIdentifier("ask.send")
-            .animation(Weight.fade, value: empty)
+            .animation(Weight.fade, value: empty).padding(.bottom, 4)
         }
         .padding(.leading, 20).padding(.trailing, 4)
         .background {
@@ -459,6 +461,13 @@ struct AskView: View {
 
     /// The last one picked of a name is the one meant.
     private func pick(_ f: Friend) { named.removeAll { FriendTyping.fold($0.name) == FriendTyping.fold(f.name) }; named.append(f) }
+
+    /// A field of more than one line writes Return as a new line: here it still sends. Lines pasted in become one.
+    private func returned(_ t: String, _ was: String) {
+        let lines = t.split(whereSeparator: \.isNewline), breaks = t.filter(\.isNewline).count
+        text = lines.joined(separator: breaks == 1 && t.count == was.count + 1 ? "" : " ")
+        if breaks == 1, t.last?.isNewline == true || t.count == was.count + 1 { send(text) }
+    }
 
     private func send(_ q: String) {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

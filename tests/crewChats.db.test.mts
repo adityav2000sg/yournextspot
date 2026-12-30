@@ -219,8 +219,8 @@ test("somebody in the UK: no crew chat, no crew link, and nobody can tell them a
       if (uk["x-store-country"] !== "") await b.call("GET", "/chats");
     }
     const eve = await t.join("Eve");
-    assert.equal((await eve.raw("POST", `/crew-links/${token}/join`, {}, { "x-store-country": "GBR" })).status, 403);
-    assert.equal((await eve.raw("POST", `/crew-links/${token}/join`, {}, { "x-time-zone": "Europe/Jersey" })).status, 403);
+    assert.equal((await eve.raw("POST", `/crew-links/${token}/join`, {}, { "x-store-country": "GBR" })).status, 404);
+    assert.equal((await eve.raw("POST", `/crew-links/${token}/join`, {}, { "x-time-zone": "Europe/Jersey" })).status, 404);
     assert.equal(await t.prisma.crewMember.count({ where: { crewId, userId: eve.id } }), 0);
     // The rest of the crew works from there, and going is always possible.
     assert.equal((await b.raw("GET", `/crews/${crewId}`, undefined, { "x-store-country": "GBR" })).status, 200);

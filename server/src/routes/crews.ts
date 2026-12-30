@@ -382,8 +382,8 @@ crewsRouter.get("/crew-links/:token", async (req, res) => {
 crewsRouter.post("/crew-links/:token/join", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!joinTries.take(userId)) return res.status(429).json(TOO_MANY);
-  // The app then treats what's left of the link as a plain invite: friends with whoever sent it, and not in the crew.
-  if (await crewLinksClosed(req)) return res.status(403).json(LINKS_CLOSED);
+  // 404, as for a link that has run out: every version of the app then makes a plain invite of it, friends with whoever sent it.
+  if (await crewLinksClosed(req)) return res.status(404).json(LINKS_CLOSED);
   const link = await liveLink(req.params.token);
   if (!link) return res.status(404).json(LINK_GONE);
   const { crew, invitedBy } = link;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma.js";
 import { sendOtpEmail } from "../lib/email.js";
+import { isRealEmail } from "../lib/placeholderEmail.js";
 import { env, canEmailAnyone, hasEmail } from "../env.js";
 import { clearToken, issueToken, readToken } from "../lib/auth.js";
 import { ensureDefaultLockers } from "../lib/lockers.js";
@@ -29,7 +30,7 @@ function genCode(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
-const emailSchema = z.object({ email: z.string().email() });
+const emailSchema = z.object({ email: z.string().email().refine(isRealEmail) });
 
 authRouter.post("/request-otp", async (req, res) => {
   const parsed = emailSchema.safeParse(req.body);

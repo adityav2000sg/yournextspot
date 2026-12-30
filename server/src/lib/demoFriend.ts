@@ -1,4 +1,5 @@
 import { prisma } from "../prisma.js";
+import { placeholderEmail } from "./placeholderEmail.js";
 
 /**
  * "Chili Demo": a friend anyone can add with the code CHILIDEMO, so a brand-new account (Apple's reviewer, or
@@ -6,7 +7,7 @@ import { prisma } from "../prisma.js";
  * well-known spots. Created once at startup; safe to run on every boot.
  */
 export const DEMO_FRIEND_CODE = "CHILIDEMO";
-export const DEMO_EMAIL = "demo-friend@users.yournextspot.app";
+export const DEMO_EMAIL = placeholderEmail("demo-friend");
 
 const SPOTS: {
   name: string; experience: "restaurant" | "coffee" | "bar"; cuisine: string; area: string; city: string; country: string;

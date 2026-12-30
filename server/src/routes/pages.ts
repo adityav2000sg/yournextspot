@@ -21,7 +21,9 @@ import { pushText, type Lang } from "../lib/pushText.js";
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
 
-const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
+/** Where to write to us. With no address set, Chili's Instagram, which we do own. */
+export const writeTo = (email = env.supportEmail) =>
+  email ? `<a class="inline" href="mailto:${esc(email)}">${esc(email)}</a>` : `<a class="inline" href="https://www.instagram.com/chili.app/">@chili.app on Instagram</a>`;
 
 // Chili on the App Store. Override with APP_STORE_ID if the listing ever changes.
 export const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
@@ -225,13 +227,13 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>Deleting your data</h2>
 <p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away.</p>
 <p>One thing stays: reports, so that something harmful isn't forgotten because an account was deleted. A report you made loses your name, and what you wrote on it goes once we've dealt with it. A report about something you wrote keeps those words, without your name. Reports we've dealt with are deleted after a year.</p>
-<h2>Contact</h2><p><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`));
+<h2>Contact</h2><p>${writeTo()}</p>`));
 });
 
 pagesRouter.get("/support", (_req, res) => {
   res.type("html").send(page("Support", `
 <h1>Support</h1>
-<p>Stuck, found a bug, or want to report someone? Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we'll reply within two working days.</p>
+<p>Stuck, found a bug, or want to report someone? Write to ${writeTo()} and we'll reply within two working days.</p>
 <h2>Common questions</h2>
 <p><b>Where are my photos?</b> On your phone and backed up to your account, so they come back when you sign in on a new phone. Only you can see them, unless your account is Public: then your friends can too.</p>
 <p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>

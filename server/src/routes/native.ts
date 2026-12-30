@@ -25,6 +25,7 @@ import { markActive } from "../lib/growth.js";
 import { socialCounts } from "./visitsSocial.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
+import { isRealEmail, placeholderEmail } from "../lib/placeholderEmail.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
 import { validTimeZone } from "../lib/archetype.js";
@@ -69,7 +70,6 @@ function newInviteCode() {
 }
 
 export const emailHash = (email: string) => crypto.createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
-const isRealEmail = (email: string) => !email.endsWith("@users.yournextspot.app");
 
 /** Turns whatever someone typed ("aditya 42", "Aditya-42", a whole link) into a code to look up. */
 export function normaliseCode(raw: string) {
@@ -131,7 +131,7 @@ function serializeMe(user: {
 }) {
   return {
     id: user.id,
-    email: user.email.endsWith("@users.yournextspot.app") ? null : user.email,
+    email: isRealEmail(user.email) ? user.email : null,
     displayName: user.displayName,
     inviteCode: user.friendCode ?? user.inviteCode,
     // Signed, so whoever opens it can say yes and be friends at once (see /friends/invite). A typed code sends a request.
@@ -215,7 +215,7 @@ async function signInWith(provider: "apple" | "google", sub: string, email: stri
   if (!user) {
     user = await prisma.user.create({
       data: {
-        email: (email ?? `${provider}-${sub}@users.yournextspot.app`).toLowerCase(),
+        email: (email ?? placeholderEmail(`${provider}-${sub}`)).toLowerCase(),
         displayName: name?.trim() || email?.split("@")[0] || null,
         [subField]: sub,
       },
@@ -333,7 +333,7 @@ const emailCodeSends = slidingWindow(5, 60 * 60_000, "native.emailCodeSends");
 const emailCodeSendsByIp = slidingWindow(20, 60 * 60_000, "native.emailCodeSendsByIp");
 const emailCodeChecks = slidingWindow(8, 15 * 60_000, "native.emailCodeChecks");
 const emailCodeChecksByIp = slidingWindow(30, 15 * 60_000, "native.emailCodeChecksByIp");
-const emailField = z.string().trim().toLowerCase().email().max(200);
+const emailField = z.string().trim().toLowerCase().email().max(200).refine(isRealEmail);
 
 /** Google Play's reviewers need a way in that doesn't depend on a real inbox: one fixed address and code, set in Railway. */
 function reviewLogin(email: string, code?: string) {

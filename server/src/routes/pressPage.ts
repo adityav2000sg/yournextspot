@@ -3,7 +3,7 @@ import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 import { sgDay, addDays } from "../lib/growthDays.js";
 import { pressTiles, weekGrowth, type PressCounts } from "../lib/pressNumbers.js";
-import { APP_STORE_ID, brandPage, esc } from "./pages.js";
+import { APP_STORE_ID, brandPage, esc, writeTo } from "./pages.js";
 import { storeLink } from "./pages.js";
 
 /**
@@ -14,7 +14,6 @@ import { storeLink } from "./pages.js";
 export const pressRouter = Router();
 
 const FOUNDER = process.env.PRESS_FOUNDER ?? "Aditya Vaidya";
-const PRESS_EMAIL = process.env.PRESS_EMAIL ?? process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 
 let cache: { at: number; counts: PressCounts } | null = null;
 
@@ -76,7 +75,7 @@ ${numbers}
 <h2>Assets</h2>
 <p><a class="inline" href="/brand/icon.jpg" download>App icon</a> · <a class="inline" href="/og/invite.jpg" download>Share image</a> · <a class="inline" href="/best">City guides</a></p>
 <h2>Contact</h2>
-<p>For interviews, data or early access, email <a class="inline" href="mailto:${esc(PRESS_EMAIL)}">${esc(PRESS_EMAIL)}</a>.</p>
+<p>For interviews, data or early access, write to ${writeTo(process.env.PRESS_EMAIL || env.supportEmail)}.</p>
 <a class="btn ember" href="${storeLink("press")}">Get Chili on the App Store</a>`, css + `
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="Chili in numbers"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:url" content="${base}/press"><meta property="og:image" content="${base}/og/invite.jpg">

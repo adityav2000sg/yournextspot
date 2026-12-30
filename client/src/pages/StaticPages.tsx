@@ -65,9 +65,9 @@ export function ContactPage() {
   return (
     <Shell eyebrow="Feedback" title="Report incorrect information">
       <p>
-        If a place is wrong, closed, duplicated, missing key information, or should be removed, send the details to{" "}
-        <a className="text-aqua underline-offset-4 hover:underline" href="mailto:hello@yournextspot.app">
-          hello@yournextspot.app
+        If a place is wrong, closed, duplicated, missing key information, or should be removed, write to us. Our address is on{" "}
+        <a className="text-aqua underline-offset-4 hover:underline" href="https://server-production-86e3bd3e.up.railway.app/support">
+          Chili&apos;s support page
         </a>
         .
       </p>

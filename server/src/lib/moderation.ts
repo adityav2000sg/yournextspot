@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { env } from "../env.js";
 import { deliverPlain } from "./email.js";
+import { isRealEmail } from "./placeholderEmail.js";
 import type { Lang } from "./pushText.js";
 
 /**
@@ -73,7 +75,6 @@ export async function forgetGoneReporters() {
 
 export type Removed = { kind: "visit" | "comment" | "message"; name: string } | { kind: "ban" };
 
-const SUPPORT = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 const clip = (s: string) => (s.length > 200 ? `${s.slice(0, 197)}...` : s);
 
 /** Plain words, in their language: what went, why, and how to ask for another look. Never who reported it. */
@@ -114,9 +115,13 @@ export async function tellThem(userId: string | null | undefined, r: Removed): P
       where: { id: userId },
       select: { email: true, pushTokens: { where: { locale: { not: null } }, orderBy: { updatedAt: "desc" }, take: 1, select: { locale: true } } },
     });
-    if (!u) return false;
+    if (!u || !isRealEmail(u.email)) return false;
+    if (!env.supportEmail) {
+      console.error("removal email not sent: SUPPORT_EMAIL is empty, so nobody would read the answer.");
+      return false;
+    }
     const { subject, text } = removalEmail(r, (u.pushTokens[0]?.locale as Lang) ?? "en");
-    return (await deliverPlain(u.email, subject, text, SUPPORT)).delivered;
+    return (await deliverPlain(u.email, subject, text, env.supportEmail)).delivered;
   } catch (e) {
     console.error("removal email", (e as Error).message);
     return false;

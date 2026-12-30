@@ -190,8 +190,8 @@ final class MapName: ObservableObject {
         let city = Place.cityState(country: cc, lat: at?.latitude ?? 0, lng: at?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? p.country
         let country = MapLevel.country(cc).name() ?? p.country
         guard l == .area else { return pair(country, city) }
-        // As places are named everywhere else: "Dempsey", and never "Sector", which is all Apple has for most of Dubai: there the names people use stand in.
-        let area = at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc).map { $0 == "City of Westminster" ? "Westminster" : $0 } ?? at.flatMap { DubaiArea.name(at: $0) }
+        // As places are named everywhere else: "Dempsey", and never "Sector" or half of Dubai.
+        let area = at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc, at: at).map { $0 == "City of Westminster" ? "Westminster" : $0 }
         return area.map { pair(city, $0) } ?? pair(country, city)
     }
     /// "New York, Brooklyn". One name when both are the same: Singapore is its own country.
@@ -199,27 +199,6 @@ final class MapName: ObservableObject {
         guard let here, !here.isEmpty else { return around }
         guard let around, !around.isEmpty, around.compare(here, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame else { return here }
         return String(localized: "\(around), \(here)")
-    }
-}
-
-/// Where Apple only has "Sector": the parts of Dubai everyone calls by name, well inside their edges. Between them it's just Dubai.
-private enum DubaiArea {
-    private static let all: [(name: String, lat: Double, lng: Double, radius: Double)] = [
-        ("Downtown Dubai", 25.1950, 55.2755, 1000), ("Business Bay", 25.1845, 55.2650, 900), ("DIFC", 25.2115, 55.2800, 600),
-        ("City Walk", 25.2075, 55.2625, 500), ("Al Satwa", 25.2215, 55.2745, 800), ("Jumeirah", 25.2090, 55.2440, 1300), ("Jumeirah", 25.1870, 55.2290, 1300),
-        ("Umm Suqeim", 25.1560, 55.2060, 1300), ("Umm Suqeim", 25.1390, 55.1900, 900), ("Al Quoz", 25.1400, 55.2300, 1900),
-        ("Al Barsha", 25.1080, 55.2010, 1500), ("Barsha Heights", 25.0975, 55.1765, 600), ("Al Sufouh", 25.1120, 55.1650, 800),
-        ("Palm Jumeirah", 25.1180, 55.1350, 2200), ("Dubai Marina", 25.0800, 55.1410, 900), ("JBR", 25.0780, 55.1320, 500), ("JLT", 25.0700, 55.1430, 800),
-        ("Jumeirah Village Circle", 25.0590, 55.2090, 1500), ("Dubai Hills", 25.1080, 55.2450, 1400),
-        ("Deira", 25.2700, 55.3150, 1400), ("Bur Dubai", 25.2580, 55.2970, 900), ("Al Karama", 25.2460, 55.3030, 700), ("Oud Metha", 25.2370, 55.3110, 700),
-        ("Al Jaddaf", 25.2200, 55.3300, 1000), ("Dubai Creek Harbour", 25.2020, 55.3480, 1100), ("Mirdif", 25.2190, 55.4190, 1600),
-        ("Dubai Silicon Oasis", 25.1210, 55.3790, 1500), ("International City", 25.1650, 55.4090, 1200), ("Dubai Sports City", 25.0400, 55.2190, 1100), ("Motor City", 25.0460, 55.2400, 800),
-    ]
-    static func name(at c: CLLocationCoordinate2D) -> String? {
-        guard (24.95...25.35).contains(c.latitude), (55.0...55.6).contains(c.longitude) else { return nil }
-        let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-        // The one you're deepest inside of, by its own size.
-        return all.map { ($0.name, here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) / $0.radius) }.filter { $0.1 <= 1 }.min { $0.1 < $1.1 }?.0
     }
 }
 

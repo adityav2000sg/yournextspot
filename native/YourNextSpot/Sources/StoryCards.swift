@@ -466,9 +466,9 @@ struct StoryShareSheet: View {
                     // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
                     if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {
                         RichShare.present(image: images[page] ?? data.render(page), url: u,
-                                          text: String(localized: "Steal my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"))
+                                          text: String(localized: "Steal my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"), counts: .other)
                     } else {
-                        RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title)
+                        RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title, counts: goalYear == nil ? .type : .goal)
                     }
                 } label: {
                     Label("Share to your story", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)

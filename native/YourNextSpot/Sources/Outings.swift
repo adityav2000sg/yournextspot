@@ -299,7 +299,7 @@ enum Pulse {
         guard !AppConfig.demo, API.token != nil, Connectivity.shared.online else { return (false, 6) }
         struct R: Decodable { let stamp: String; let every: Double? }
         let who = Store.shared.owner
-        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { return (false, 20) }
+        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { return (false, 8) }
         guard Store.shared.owner == who else { return (false, 6) }
         let changed = stamp != nil && whose == who && stamp != r.stamp
         stamp = r.stamp; whose = who

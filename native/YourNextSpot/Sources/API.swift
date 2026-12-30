@@ -137,7 +137,10 @@ struct API {
     #if DEBUG
     private static let started = Date.now
     /// Testing: `-noSignal 20` is a phone that reaches nobody for its first 20 seconds.
-    private static var noSignal: Bool { Date.now.timeIntervalSince(started) < UserDefaults.standard.double(forKey: "noSignal") }
+    private static var noSignal: Bool {
+        let s = UserDefaults.standard.double(forKey: "noSignal")
+        return s > 0 && Date.now.timeIntervalSince(started) < s
+    }
     #else
     private static let noSignal = false
     #endif

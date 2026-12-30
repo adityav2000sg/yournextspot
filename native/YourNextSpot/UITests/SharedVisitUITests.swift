@@ -208,6 +208,12 @@ final class SharedVisitUITests: XCTestCase {
         shot("signal again")
     }
 
+    /// Opened in a lift: friends are there soon after the signal is, not on the next launch.
+    func testFriendsComeOnceTheresSignal() {
+        open(as: ana, "-tab", "friends", "-noSignal", "8")
+        XCTAssertTrue(shows(ben.name, 30))
+    }
+
     private func joinByLink(_ p: Someone, of inviter: Someone) {
         let me = (raw("GET", "/me", inviter).1 as? [String: Any])?["user"] as? [String: Any]
         let u = URLComponents(string: me?["inviteUrl"] as? String ?? "")

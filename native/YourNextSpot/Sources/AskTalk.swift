@@ -413,6 +413,8 @@ final class AskTalk: ObservableObject {
         let alone = solo
         if alone { f.vibes.removeAll(where: AskSolo.isSolo); f.party = 0 }
         var body: PlacesBody
+        /// Home's city, looked in because the phone wouldn't say where it is.
+        var homes: String?
         if f.where.isEmpty {
             // Nowhere named: where they are, once, when they've allowed it. Otherwise the city Home is showing.
             f.nearMe = true
@@ -420,6 +422,9 @@ final class AskTalk: ObservableObject {
                 body = PlacesBody(filters: f, city: c.name, country: c.country.isEmpty ? nil : c.country, lat: at.latitude, lng: at.longitude)
             } else if solo, let mine = theirs() {
                 return mine
+            } else if !s.city.id.isEmpty, s.city.id != Facts.nowhere {
+                f.nearMe = false; f.where = s.city.name; homes = locCity(s.city.name)
+                body = PlacesBody(filters: f, city: s.city.name, lat: s.city.lat, lng: s.city.lng)
             } else {
                 return AskReply(pose: .declining(.question), title: String(localized: "Where are you?"), lines: [String(localized: "Name a city, or let Chili see where you are in Settings.")])
             }
@@ -452,6 +457,7 @@ final class AskTalk: ObservableObject {
         }
         var lines = [best.spot.vote.line]
         // Read without Claude, a town it doesn't know could have been in the words: say where these are.
+        if let homes { lines.append(String(localized: "I can't see where you are, so I looked in \(homes), the city on Home.")) }
         if guessed, f.nearMe, !there.isEmpty { lines.append(String(localized: "These are around you, in \(there).")) }
         if mine != nil, picks.count == 1 { lines.append(String(localized: "Nobody else I'd trust has vouched for one near here yet.")) }
         else if picks.count < 3 { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }

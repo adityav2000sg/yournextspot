@@ -559,7 +559,7 @@ private struct HTCities: View {
             ForEach(Array(cities.enumerated()), id: \.offset) { i, c in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.fixedDisplay(26)).tracking(-0.7).lineLimit(1)
+                        Text([c.flag, locCity(c.name)].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.fixedDisplay(26)).tracking(-0.7).lineLimit(1)
                             .minimumScaleFactor(0.7)
                         Spacer(minLength: 10)
                         Text("\(c.spots)").font(Typo.fixedDisplay(26)).foregroundStyle(Ember.hotNight)
@@ -746,7 +746,7 @@ struct WrappedFactsCard: View {
                 if let c = d.topCuisine { fact(d.cuisineWords, loc(c.name)) }
                 if let p = d.peak { fact(String(localized: "Peak hunger"), p.label.prefix(1).uppercased() + p.label.dropFirst()) }
                 fact(String(localized: "Critic type"), loc(d.critic))
-                if !d.cities.isEmpty { fact(d.cities.count == 1 ? String(localized: "City") : String(localized: "Cities"), d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
+                if !d.cities.isEmpty { fact(d.cities.count == 1 ? String(localized: "City") : String(localized: "Cities"), d.cities.prefix(3).map { locCity($0.name) }.joined(separator: ", ")) }
             }
             Spacer(minLength: 16)
             hotTakesFooter(link, d.current ? String(localized: "What's your year look like? Get Chili.") : String(localized: "Get Chili."))

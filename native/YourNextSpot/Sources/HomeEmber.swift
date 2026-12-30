@@ -14,7 +14,7 @@ extension Rating {
         switch self {
         case .never, .meh: Ember.ink2
         case .solid: Theme.coffeeText
-        case .goBack, .obsessed: Ember.link
+        case .goBack, .obsessed: Ember.mark
         }
     }
 }

@@ -111,7 +111,7 @@ struct SignInMethodsPage: View {
                 }
             }
             if let f = failure, f.provider == provider {
-                Text(f.text).font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
+                Text(f.text).font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.mark)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }

@@ -379,8 +379,8 @@ struct FriendProfileView: View {
         if open {
             NavigationLink(value: Route.friendsOf(friend)) {
                 HStack(spacing: 4) {
-                    count.foregroundStyle(Theme.primaryText)
-                    Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                    count.foregroundStyle(Ember.link)
+                    Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Ember.link)
                 }
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
@@ -525,7 +525,7 @@ struct FriendProfileView: View {
                     NavigationLink {
                         BothBeenList(friend: friend, rows: s.bothBeen)
                     } label: {
-                        Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                        Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                     }
                 }
             }
@@ -557,7 +557,7 @@ struct FriendProfileView: View {
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 if visits.count > 8 && !showAll {
                     Button("Show all \(visits.count)") { withAnimation(Weight.settle) { showAll = true } }
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                 }
             }
         }

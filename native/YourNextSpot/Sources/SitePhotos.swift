@@ -85,13 +85,15 @@ enum SitePhotos {
         return c.url ?? u
     }
 
-    fileprivate static func get(_ url: URL, accept: String, referer: URL? = nil, limit: Int) async -> (data: Data, url: URL)? {
+    /// Also how MenuReader fetches, so both keep the same manners. `modified` is the server's Last-Modified, as it wrote it.
+    static func get(_ url: URL, accept: String, referer: URL? = nil, limit: Int) async -> (data: Data, url: URL, type: String, modified: String?)? {
         var r = URLRequest(url: secure(url))
         r.setValue(accept, forHTTPHeaderField: "Accept")
         r.setValue(agent, forHTTPHeaderField: "User-Agent")
         if let referer { r.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }
         guard let (data, resp) = try? await session.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200, data.count <= limit else { return nil }
-        return (data, resp.url ?? url)
+        let http = resp as? HTTPURLResponse
+        return (data, resp.url ?? url, http?.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? "", http?.value(forHTTPHeaderField: "Last-Modified"))
     }
 
     private static func html(_ url: URL) async -> (text: String, url: URL)? {

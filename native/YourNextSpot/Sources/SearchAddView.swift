@@ -50,6 +50,9 @@ struct SearchAddView: View {
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
+                        // With nothing logged yet, Surprise me is the way in: under everything nearby, nobody new would find it.
+                        let surpriseFirst = store.visits.isEmpty && !askedNear && nearTitle == String(localized: "Near you")
+                        if surpriseFirst { emptyState }
                         // What the pin finds comes first: under everything else it was behind the keyboard, and the pin seemed dead.
                         if readingLink || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
@@ -69,7 +72,7 @@ struct SearchAddView: View {
                                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
                             TextLink(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                         }
-                        emptyState
+                        if !surpriseFirst { emptyState }
                         if !store.cityWants.isEmpty && near.isEmpty {
                             ResultGroup(title: String(localized: "On your hit list")) {
                                 ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in

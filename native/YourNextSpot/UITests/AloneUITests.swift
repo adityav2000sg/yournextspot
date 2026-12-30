@@ -76,6 +76,37 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 6) && done.isHittable, "Closing it closed the finished card too")
     }
 
+    /// What to tap or read clears the bar or the button at the bottom, small iPhone and large.
+    func testNothingHidesBehindTheBottom() {
+        launch(["-dayOne"])
+        let search = app.buttons["Search any spot"], bar = app.tabBars.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(3); shot("home-button")
+        XCTAssertTrue(bar.exists); XCTAssertLessThanOrEqual(search.frame.maxY, bar.frame.minY + 1, "Home's button is behind the tab bar")
+        reach(text("Nothing yet"), "The empty Hit list doesn't say so"); XCTAssertFalse(text("0 spots").exists); shot("home-hitlist-none")
+        launch(["-dayTwo", "-place", "odette", "-log"])
+        let save = app.buttons["Log it"], verdict = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20)); XCTAssertTrue(verdict.waitForExistence(timeout: 5)); sleep(1); shot("log-asking")
+        XCTAssertLessThanOrEqual(verdict.frame.maxY - 20, save.frame.minY - 8, "The ends of the slider are behind Log it")
+        verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.76)).tap(); sleep(1); shot("log-said")
+        save.tap()
+        let done = app.buttons["Done"], share = app.buttons["Share it"]
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(4); shot("log-numbers")
+        let count = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'spots so far'")).firstMatch
+        XCTAssertTrue(count.exists); XCTAssertLessThanOrEqual(count.frame.maxY, share.frame.minY - 8, "The numbers are cut off from their words")
+    }
+
+    /// Surprise me is there for somebody new before anything nearby.
+    func testSurpriseComesFirstForSomeoneNew() {
+        launch(["-dayOne"])
+        let search = app.buttons["Search any spot"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(1)
+        search.tap()
+        let surprise = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Surprise me'")).firstMatch
+        XCTAssertTrue(surprise.waitForExistence(timeout: 10)); sleep(4); shot("search-new")
+        if text("Near you").exists { XCTAssertLessThan(surprise.frame.minY, text("Near you").frame.minY, "Surprise me is under everything nearby") }
+    }
+
     /// Just started, two visits in: the picks and the critics are on Home too.
     func testDayTwo() {
         launch(["-dayTwo"])

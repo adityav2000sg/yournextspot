@@ -19,7 +19,7 @@ import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRev
 import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
-import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend } from "../lib/social.js";
+import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
 import { markActive } from "../lib/growth.js";
 import { socialCounts } from "./visitsSocial.js";
@@ -942,6 +942,28 @@ export function person(u: { id: string; displayName: string | null; avatarAt?: D
  * Friends, and requests both ways. Friends who share their visits also come with `spots` (distinct places, all
  * time) and `thisMonthSpots` (distinct places this calendar month, in the zone given by ?tz=<IANA>, default UTC).
  */
+/**
+ * Has anything about your people changed? The app asks this every few seconds while it's open, and fetches friends and
+ * shared visits only when `stamp` is a new one, so they turn up by themselves with or without notifications. Covers
+ * friendships and requests, shared visits you're in, and friends' own visits. `every`: seconds until the next ask.
+ */
+nativeRouter.get("/pulse", requireAuth, async (req, res) => {
+  const id = me(req).userId;
+  const [row] = await prisma.$queryRaw<{ stamp: string }[]>`
+    WITH f AS (
+      SELECT "requesterId" || "addresseeId" || status::text AS k, status::text AS status,
+             CASE WHEN "requesterId" = ${id} THEN "addresseeId" ELSE "requesterId" END AS other
+      FROM "Friendship" WHERE "requesterId" = ${id} OR "addresseeId" = ${id}
+    ), o AS (SELECT "outingId" FROM "OutingMember" WHERE "userId" = ${id} AND status IN ('invited', 'joined'))
+    SELECT md5(concat_ws('|',
+      (SELECT string_agg(k, ',' ORDER BY k) FROM f),
+      (SELECT count(*)::text || max(m."updatedAt")::text FROM "OutingMember" m JOIN o USING ("outingId")),
+      (SELECT count(*)::text || max(x."updatedAt")::text FROM "Outing" x JOIN o ON o."outingId" = x.id),
+      (SELECT count(*)::text || max(v."updatedAt")::text FROM "VisitEntry" v JOIN f ON f.other = v."userId" AND f.status = 'accepted' WHERE v.verdict IS NOT NULL AND NOT v."justMe")
+    )) AS stamp`;
+  res.set("Cache-Control", "private, no-store").json({ stamp: row.stamp, every: 6 });
+});
+
 nativeRouter.get("/friends", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const tz = safeTimeZone(req.query.tz);
@@ -1368,7 +1390,13 @@ export async function requestOrAccept(userId: string, other: string): Promise<"f
   const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
   if (mine) return mine.status === "accepted" ? "friends" : "requested";
   try {
-    await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+    // Their link may be making them friends this very moment: then there's nothing to ask.
+    const friends = await oneAtATime(userId, other, async (db) => {
+      if (await db.friendship.findFirst({ where: { requesterId: other, addresseeId: userId, status: "accepted" } })) return true;
+      await db.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+      return false;
+    });
+    if (friends) return "friends";
     void pushFriendEvent(other, userId, "request");
   } catch (e) {
     if (!isDuplicate(e)) throw e;   // a double tap already sent it

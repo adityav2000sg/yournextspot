@@ -280,8 +280,8 @@ struct PlacePage: View {
     /// Rows with fine lines, not boxes: hours, what you had, what you spend, when you last went, how far, friends.
     private var rows: some View {
         let order = usualOrder
-        // The take shown above isn't listed again here.
-        let fv = store.friendVisits.filter { $0.place.id == place.id && $0.id != take?.id }
+        // Each friend once, with what they think now. The take shown above isn't listed again here.
+        let fv = FriendVisit.latest(store.friendVisits.filter { $0.place.id == place.id }).filter { $0.id != take?.id }
         return VStack(spacing: 0) {
             if history.isEmpty { Hairline() }
             hoursRow

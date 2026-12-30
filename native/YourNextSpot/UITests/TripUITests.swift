@@ -111,6 +111,43 @@ final class TripUITests: XCTestCase {
         }
     }
 
+    /// Under way, on the last night in Milan with Rome still to come: planned again, every city keeps its own days.
+    func testTwoCitiesUnderWayKeepTheirDays() {
+        open("full", "Italy food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 120), "The trip never finished")
+        XCTAssertTrue(kept { $0.first?["trip"] is [String: Any] }, "It never reached the account"); app.terminate()
+        guard let one = account().first, let tid = one["id"] as? String, let trip = one["trip"] as? [String: Any] else { return XCTFail("Nothing there") }
+        // The same trip a week sooner: its third night, still Milan, is tonight.
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
+        func text(_ d: [String: Int]) -> String { String(format: "%04d-%02d-%02d", d["y"]!, d["m"]!, d["d"]!) }
+        func sooner(_ v: Any) -> Any {
+            if let a = v as? [Any] { return a.map(sooner) }
+            guard let o = v as? [String: Any] else { return v }
+            guard Set(o.keys) == ["y", "m", "d"], let d = o as? [String: Int] else { return o.mapValues(sooner) }
+            let p = cal.dateComponents([.year, .month, .day], from: cal.date(byAdding: .day, value: -7, to: cal.date(from: DateComponents(year: d["y"], month: d["m"], day: d["d"], hour: 12))!)!)
+            return ["y": p.year!, "m": p.month!, "d": p.day!]
+        }
+        func nights(_ t: [String: Any]) -> [String: String] {
+            (t["days"] as? [[String: Any]] ?? []).reduce(into: [:]) { r, d in
+                if let on = d["day"] as? [String: Int], let c = (d["cities"] as? [[String: Any]])?.last?["name"] as? String { r[text(on)] = c }
+            }
+        }
+        guard let now = sooner(trip) as? [String: Any] else { return XCTFail("No trip") }
+        let before = nights(now), n = cal.dateComponents([.year, .month, .day], from: .now), today = text(["y": n.year!, "m": n.month!, "d": n.day!])
+        XCTAssertEqual(before[today], "Milan", "Not the day this is about: \(before)"); XCTAssertTrue(before.contains { $0.key > today && $0.value == "Rome" })
+        XCTAssertTrue((200..<300).contains(raw("PUT", "/me/trips/" + tid, me, ["changedAt": Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)), "trip": now]).0))
+        app.launchArguments = arguments("none", pro: true); app.launch()
+        XCTAssertTrue(app.staticTexts["You're there now"].waitForExistence(timeout: 30) || id("trips.next").label.contains("You're there now"), "It isn't under way"); sleep(3); shot("t27 under way")
+        say("Redo the trip"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 120), "Planning it again never finished"); shot("t28 planned again")
+        XCTAssertTrue(kept { ($0.first { $0["id"] as? String == tid }?["trip"] as? [String: Any])?["again"] is [String: Any] }, "The new plan never reached the account")
+        guard let new = account().first(where: { $0["id"] as? String == tid })?["trip"] as? [String: Any] else { return XCTFail("The trip is gone") }
+        let after = nights(new)
+        XCTAssertEqual(after.keys.sorted(), before.keys.sorted(), "Days came or went")
+        for (d, c) in before.sorted(by: { $0.key < $1.key }) { XCTAssertEqual(after[d], c, "\(d) moved to another city") }
+    }
+
     /// A week in Italy with nobody on Chili: trattorias, pizza and cafés, not a week of tasting menus.
     func testNobodyOnChili() {
         me = signIn("Solo " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }))

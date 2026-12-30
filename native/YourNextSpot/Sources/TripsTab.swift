@@ -333,7 +333,7 @@ private struct NextTripCard: View {
     var body: some View {
         NavigationLink(value: Route.built(trip.id)) {
             VStack(alignment: .leading, spacing: 0) {
-                TripScene(model: scene).frame(height: UIScreen.main.bounds.height < 700 ? 140 : 200)
+                TripScene(model: scene, onCard: true).frame(height: UIScreen.main.bounds.height < 700 ? 140 : 200)
                 HStack(alignment: .bottom, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(when).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)

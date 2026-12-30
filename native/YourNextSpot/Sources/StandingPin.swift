@@ -49,16 +49,17 @@ struct PlacePin: View {
     /// The one whose card is up.
     var picked = false
     private static let cut = CGSize(width: 180, height: 180)
-    @State private var picture: UIImage?
+    /// With whose it is: the map hands a pin that's leaving to the next place, state and all.
+    @State private var picture: (of: String, image: UIImage)?
     var body: some View {
-        let shown = photo || picked ? picture : nil
+        let shown = (photo || picked) && picture?.of == place.id ? picture?.image : nil
         StandingPin(face: want ? .want(place.experience) : .been(place.experience), size: size,
                     grown: picked ? 58 : shown == nil ? size : max(40, size), photo: shown, photoKey: place.id)
             .animation(Weight.settle, value: picked)
-            .task(id: photo || picked) {
-                guard photo || picked, picture == nil else { return }
+            .task(id: photo || picked ? place.id : "") {
+                guard photo || picked, picture?.of != place.id else { return }
                 let img = await PlaceImages.shared.image(for: place, size: Self.cut)
-                if let img { withAnimation(Weight.fade) { picture = img } }
+                if let img, !Task.isCancelled { withAnimation(Weight.fade) { picture = (place.id, img) } }
             }
     }
 }

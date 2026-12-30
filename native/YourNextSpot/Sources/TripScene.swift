@@ -242,6 +242,7 @@ struct TripScene: View {
                 TripCityMap(model: model, city: c)
                     .clipShape(onCard ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: Corner.hero, topTrailingRadius: Corner.hero, style: .continuous)) : AnyShape(Corner.shape(Corner.card)))
                     .padding(.horizontal, onCard ? 0 : Theme.margin)
+                    .padding(.bottom, onCard || model.flat != nil ? 0 : 20)   // the city's name comes right under it
                     .frame(height: model.flat == nil ? g.size.height : ends ?? g.size.height)
                     .animation(model.still ? nil : .easeInOut(duration: 0.8), value: model.flat)
                     .id(c.key)

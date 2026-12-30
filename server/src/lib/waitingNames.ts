@@ -202,30 +202,116 @@ export async function nowFriends(a: string, b: string): Promise<void> {
   }
 }
 
+/** "Is Meera the Aunty at your dinner?": one name on one of your visits, and the friend it may be. */
+type Unsure = { visitId: string; clientKey: string; place: string; visitDate: Date; name: string; person: { id: string; displayName: string | null; avatarAt: Date | null } };
+
+const firstWord = (s: string) => lower(s).split(/\s+/)[0];
+const words = (s: string) => new Set(lower(s).split(/\s+/));
+
 /**
- * Someone new became `maker`'s friend, and `maker`'s latest visit with a name nobody answers to might be theirs
- * ("Aunty"). Null when it's settled already, when there's no such visit, or when they had Chili before the visit was
- * logged (the app offered them by name then). Never tags: only `maker` can say.
+ * The names on `maker`'s recent visits that nobody answers to, each with a friend who joined Chili after that visit was
+ * logged and could be them. Newest visit first, the newest friend first. A friend who had Chili already was offered as
+ * they typed, so isn't asked about, nor is one whose answer is in: on the visit, or a no. "Tom Baker" is never asked
+ * about somebody who shares neither name; a single word ("Aunty") can be anyone.
  */
-export async function unsurePlace(maker: string, who: string): Promise<string | null> {
-  const [person, already] = await Promise.all([
-    prisma.user.findUnique({ where: { id: who }, select: { createdAt: true } }),
-    prisma.outingMember.count({ where: { userId: who, outing: { members: { some: { userId: maker } } } } }),
-  ]);
-  if (!person || already) return null;
-  const friends = (await friendsOf([maker])).get(maker)!;
+async function unsure(maker: string): Promise<Unsure[]> {
   const visits = await prisma.visitEntry.findMany({
-    where: { userId: maker, justMe: false, verdict: { not: null }, withNames: { isEmpty: false }, createdAt: { gte: new Date(Date.now() - GUEST_LINK_MS), lt: person.createdAt } },
-    orderBy: { visitDate: "desc" },
-    take: 10,
-    select: { customName: true, withNames: true, outing: { select: { members: { select: { user: { select: { id: true, displayName: true } } } } } } },
+    where: { userId: maker, justMe: false, verdict: { not: null }, clientKey: { not: null }, withNames: { isEmpty: false }, createdAt: { gte: new Date(Date.now() - GUEST_LINK_MS) } },
+    orderBy: [{ visitDate: "desc" }, { id: "asc" }],
+    take: 40,
+    select: {
+      id: true, clientKey: true, customName: true, visitDate: true, createdAt: true, withNames: true, notThem: true,
+      outing: { select: { members: { select: { userId: true, status: true, user: { select: { id: true, displayName: true } } } }, guestLinks: { select: { name: true, claimedById: true } } } },
+    },
   });
-  // Somebody at the table by account answers to their name; anything else that isn't exactly one friend is open.
-  const v = visits.find((x) => {
-    const table = x.outing?.members.map((m) => m.user) ?? [];
-    return x.withNames.some((n) => !friendForName(n, table) && !friendForName(n, friends));
+  if (!visits.length) return [];
+  const oldest = visits.reduce((a, v) => (v.createdAt < a ? v.createdAt : a), visits[0].createdAt);
+  const friends = (await friendsOf([maker])).get(maker)!;
+  const people = await prisma.user.findMany({
+    where: { id: { in: friends.map((f) => f.id) }, createdAt: { gt: oldest }, bannedAt: null },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { id: true, displayName: true, avatarAt: true, createdAt: true },
   });
-  return v?.customName?.trim() || null;
+  if (!people.length) return [];
+  const mine = await blockedIds(maker);
+  const blocks = new Map<string, Set<string>>();
+  // A no is for the name, not only for that visit; and after two, they aren't one of the names you use.
+  const noes = visits.flatMap((v) => v.notThem);
+  const out: Unsure[] = [];
+  for (const v of visits) {
+    const members = v.outing?.members ?? [];
+    const table = members.filter((m) => m.status === "invited" || m.status === "joined").map((m) => m.user);
+    if (members.length > MAX_TAGGED || (members.length && !members.some((m) => m.userId === maker && m.status === "joined"))) continue;
+    const taken = new Set((v.outing?.guestLinks ?? []).filter((l) => l.claimedById).map((l) => lower(l.name)));
+    for (const name of v.withNames) {
+      if (taken.has(lower(name)) || friendForName(name, table)) continue;
+      const known = friendForName(name, friends);
+      // One friend from before has exactly this name: it's them, and the app offers to tag them.
+      if (known && !people.some((p) => p.id === known && p.createdAt > v.createdAt)) continue;
+      const typed = words(name);
+      for (const p of people) {
+        if (p.createdAt <= v.createdAt || !p.displayName?.trim() || mine.has(p.id) || members.some((m) => m.userId === p.id)) continue;
+        const no = noes.filter((n) => n.personId === p.id);
+        if (no.some((n) => lower(n.name) === lower(name))) continue;
+        const theirs = words(p.displayName);
+        const shares = [...typed].some((w) => theirs.has(w));
+        if (!shares && no.length >= 2) continue;
+        if (typed.size > 1 && !shares) continue;
+        // Friends share the typed name ("Meera", with two Meeras): then it's one of them, and nobody else.
+        if (!shares && friends.some((f) => f.displayName && firstWord(f.displayName) === firstWord(name))) continue;
+        if (members.length) {
+          if (!blocks.has(p.id)) blocks.set(p.id, await blockedIds(p.id));
+          if (members.some((m) => blocks.get(p.id)!.has(m.userId))) continue;
+        }
+        out.push({ visitId: v.id, clientKey: v.clientKey!, place: v.customName?.trim() ?? "", visitDate: v.visitDate, name, person: { id: p.id, displayName: p.displayName, avatarAt: p.avatarAt } });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * What to ask `maker` in the app: one question per name, and one per person, so a new friend is asked about at most
+ * once at a time. Three at most; the rest come once these are answered.
+ */
+export async function whoQuestions(maker: string): Promise<Omit<Unsure, "visitId">[]> {
+  const names = new Set<string>(), people = new Set<string>();
+  const out: Omit<Unsure, "visitId">[] = [];
+  for (const { visitId, ...q } of await unsure(maker)) {
+    const key = `${visitId}|${lower(q.name)}`;
+    if (names.has(key) || people.has(q.person.id)) continue;
+    names.add(key); people.add(q.person.id);
+    out.push(q);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+/**
+ * `maker` answered. Yes: the person takes the name's place and is asked "Were you there?" like anyone tagged; the visit
+ * becomes a shared one if it wasn't. No: never asked about them for that name again. Null: it isn't an open question
+ * (answered on another phone, or never was one), so nothing changes.
+ */
+export async function answerWho(maker: string, clientKey: string, name: string, personId: string, yes: boolean): Promise<{ outingId: string | null } | null> {
+  const q = (await unsure(maker)).find((u) => u.clientKey === clientKey && lower(u.name) === lower(name) && u.person.id === personId);
+  if (!q) return null;
+  if (!yes) {
+    await prisma.notThem.createMany({ data: [{ visitId: q.visitId, personId, name: q.name }], skipDuplicates: true });
+    return { outingId: null };
+  }
+  const visit = await prisma.visitEntry.findUniqueOrThrow({ where: { id: q.visitId } });
+  const outingId = visit.outingId ?? await createOuting(maker, visit, visit.withNames, null);
+  if (!(await takeName(outingId, q.name, personId, maker))) return { outingId };
+  const from = await prisma.user.findUnique({ where: { id: maker }, select: { displayName: true } });
+  void pushToUser(personId, (l: Lang) => isPastVisit(visit.visitDate) ? pushText.outingPast(firstOf(from?.displayName, l), l) : pushText.outing(firstOf(from?.displayName, l), q.place, l),
+    { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId }, from: maker }).catch(() => undefined);
+  return { outingId };
+}
+
+/** For the alert that `who` is a friend now: the latest visit whose typed name may be theirs. Never tags: only `maker` can say. */
+export async function unsurePlace(maker: string, who: string): Promise<string | null> {
+  return (await unsure(maker)).find((u) => u.person.id === who)?.place || null;
 }
 
 /** They said no to a visit they were offered by name: the name was somebody else's, so it goes back, with its share. */

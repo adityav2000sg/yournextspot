@@ -14,7 +14,7 @@ import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { billTab } from "../lib/tabData.js";
-import { createOuting, giveNameBack, offerShared, seatGuest } from "../lib/waitingNames.js";
+import { answerWho, whoQuestions, createOuting, giveNameBack, offerShared, seatGuest } from "../lib/waitingNames.js";
 import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, keepGuests, nameShares, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
@@ -389,7 +389,23 @@ outingsRouter.get("/outings", requireAuth, async (req, res) => {
   res.json({
     invites: views.filter((v) => v.you.status === "invited" && v.invitedBy),
     outings: views.filter((v) => v.you.status === "joined"),
+    who: await asked(userId),
   });
+});
+
+/** "Is Meera the Aunty at your dinner?", for the app from 1.3.7 on. */
+const asked = async (userId: string) => (await whoQuestions(userId).catch((e) => { console.warn("Asking who a name is failed:", e); return []; }))
+  .map((q) => ({ clientKey: q.clientKey, place: q.place, visitDate: q.visitDate, name: q.name, person: person(q.person) }));
+
+// Yes: they take the name's place on your visit and are asked if they were there. No: not asked about them again.
+// 409 when it isn't a question any more (answered on another phone).
+outingsRouter.post("/outings/who", requireAuth, async (req, res) => {
+  const body = z.object({ clientKey: z.string().min(1).max(80), name: z.string().trim().min(1).max(60), personId: z.string().min(1).max(64), yes: z.boolean() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "That didn't work. Try again." });
+  const userId = me(req).userId;
+  const done = await answerWho(userId, body.data.clientKey, body.data.name, body.data.personId, body.data.yes);
+  if (!done) return res.status(409).json({ error: "That one's settled already.", who: await asked(userId) });
+  res.json({ outing: done.outingId ? await outingView(done.outingId, userId) : null, who: await asked(userId) });
 });
 
 outingsRouter.get("/outings/:id", requireAuth, async (req, res) => {

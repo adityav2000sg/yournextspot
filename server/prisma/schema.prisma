@@ -180,6 +180,7 @@ model User {
   pushTokens             PushToken[]
   recsShown              RecShown[]
   outings                OutingMember[]
+  notThem                NotThem[]
   friendNews             FriendNews[]
   takesOpened            TakeSeen[]      @relation("TakeViewer")
   takesSeen              TakeSeen[]      @relation("TakeOwner")
@@ -335,6 +336,8 @@ model VisitEntry {
   @@index([spotId])
   @@index([outingId])
   @@index([createdAt])
+  // Friends who aren't a name typed on it.
+  notThem NotThem[]
 }
 
 model SpotPhoto {
@@ -770,6 +773,20 @@ model OutingGuest {
   @@unique([outingId, name])
   @@unique([invitedById, clientKey, name])
   @@index([invitedById])
+}
+
+// "Is Meera the Aunty at your dinner?" No. Kept so it's asked once, whichever phone it was answered on. A yes needs no
+// row: Meera is on the visit then.
+model NotThem {
+  visit     VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId   String
+  person    User       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId  String
+  name      String
+  createdAt DateTime   @default(now())
+
+  @@id([visitId, personId, name])
+  @@index([personId])
 }
 
 model OutingMember {

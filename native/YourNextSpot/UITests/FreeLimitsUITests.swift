@@ -8,7 +8,7 @@ final class FreeLimitsUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
 
     private func go(_ args: [String], rules: String = "new") {
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-freeRules", rules] + args
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-freeRules", rules, "-calendar-months-back", "12"] + args
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); sleep(3)   // the prices are asked for at launch
     }
@@ -36,7 +36,7 @@ final class FreeLimitsUITests: XCTestCase {
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap()
         theAsk("Five receipts a month are free.", "receipt")
         app.buttons["pro.ask.other"].tap()
-        XCTAssertTrue(app.buttons["Missed anything? Add it"].waitForExistence(timeout: 8), "Typing it in went nowhere"); shot("receipt by hand")
+        XCTAssertTrue(app.buttons["Add a dish or a drink"].waitForExistence(timeout: 8), "Typing it in went nowhere"); shot("receipt by hand")
     }
 
     // MARK: The tab
@@ -76,7 +76,7 @@ final class FreeLimitsUITests: XCTestCase {
     /// A whole trip at once is Pro's: it asks somebody new, and with Pro it's one page with who pays whom.
     func testATripSettlesAtOnce() {
         for pro in [false, true] {
-            go(["-tab", "ask", "-tripsMade", "one", "-tripTab"] + (pro ? ["-pro"] : []))
+            go(["-tab", "trips", "-tripsMade", "one", "-tripTab"] + (pro ? ["-pro"] : []))
             let trip = app.descendants(matching: .any)["trips.next"]; reach(trip, "The trip").tap()
             reach(app.buttons["trip.settle"], "Settle the trip").tap()
             if !pro { theAsk("A tab with one friend is free.", "trip ask"); app.terminate(); continue }
@@ -125,7 +125,7 @@ final class FreeLimitsUITests: XCTestCase {
         go(["-place", "cicheti", "-log", "-scans", "9", "-notSold"])
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap(); sleep(2)
         XCTAssertFalse(asked.exists, "A receipt asked for Pro"); app.terminate()
-        go(["-tab", "ask", "-tripsMade", "one", "-tripTab", "-notSold"])
+        go(["-tab", "trips", "-tripsMade", "one", "-tripTab", "-notSold"])
         XCTAssertFalse(app.staticTexts["trips.rule"].exists, "It talks about a free trip")
         reach(app.descendants(matching: .any)["trips.next"], "The trip").tap(); sleep(2); shot("not sold trip")
         XCTAssertFalse(app.buttons["See every day"].exists, "Days are locked")

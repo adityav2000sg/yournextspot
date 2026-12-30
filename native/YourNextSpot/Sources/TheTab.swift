@@ -26,7 +26,8 @@ struct TabPerson: Decodable, Identifiable, Hashable {
         let amount: Double; let left: Double
         let youPaid: Bool; let claimed: Bool; let settled: Bool
         var id: String { outingId }
-        var words: String { (amount < 0 ? "−" : "") + Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
+        var words: String { (amount < 0 ? "−" : "") + plain }
+        var plain: String { Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
     }
     let key: String; let userId: String?; let name: String?; let avatarVersion: Int64?
     let totals: [Total]; let claimed: Bool; let settledAt: Date?; let bills: [Bill]
@@ -45,7 +46,7 @@ struct TabPerson: Decodable, Identifiable, Hashable {
 final class TabStore: ObservableObject {
     static let shared = TabStore()
     @Published private(set) var people: [TabPerson] = []
-    /// Whose tab is free for good: the first one opened.
+    /// Whose tab is free for good: the first one sent or settled. Looking uses nothing up.
     @Published private(set) var free: String?
     @Published private(set) var loaded = false
     @Published var problem: String?
@@ -78,9 +79,9 @@ final class TabStore: ObservableObject {
         people = r.people.items; free = r.free; loaded = true
     }
 
-    /// This one opens without Pro: theirs is the free one, or there isn't one yet.
-    func opens(_ key: String) -> Bool { FreeRules.tabIsFree(key, free: free) }
-    func opened(_ key: String) {
+    /// This one opens without Pro: theirs is the free one, there isn't one yet, or you're the one who owes.
+    func opens(_ key: String) -> Bool { person(key)?.youOwe == true || FreeRules.tabIsFree(key, free: free) }
+    func used(_ key: String) {
         guard free == nil, !Pro.shared.active, Pro.shared.canBuy || AppConfig.demo else { return }
         free = key
         if AppConfig.demo { return }
@@ -274,7 +275,9 @@ private struct TabPersonRow: View {
         if p.claimed { return p.youOwe ? String(localized: "You've said you've paid") : String(localized: "Says they've paid") }
         if let d = p.settledAt { return String(localized: "Since \(d.formatted(.dateTime.day().month(.wide)))") }
         var seen = Set<String>()
-        return p.bills.filter { !$0.settled }.map(\.place).filter { seen.insert($0).inserted }.prefix(3).joined(separator: ", ")
+        let places = p.bills.filter { !$0.settled }.map(\.place).filter { seen.insert($0).inserted }
+        guard let first = places.first else { return "" }
+        return places.count == 1 ? first : String(localized: "\(first) and \(places.count - 1) more")
     }
 }
 
@@ -315,7 +318,6 @@ struct TabPersonView: View {
         .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
         .task {
             if !tab.loaded { await tab.load() }
-            tab.opened(key)
             if let p = tab.person(key), p.totals.contains(where: { $0.amount > 0 }) { link = await tab.link(key) }
         }
         .modifier(TabProblem())
@@ -339,7 +341,9 @@ struct TabPersonView: View {
     }
 
     private func rows(_ bills: [TabPerson.Bill]) -> some View {
-        VStack(spacing: 0) {
+        // A minus only where some go the other way: when it's all yours to pay, the page has said so.
+        let mixed = bills.contains { $0.amount > 0 } && bills.contains { $0.amount < 0 }
+        return VStack(spacing: 0) {
             ForEach(bills) { b in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -349,7 +353,7 @@ struct TabPersonView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Text(b.words).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(b.settled ? Ember.ink2 : Ember.ink).lineLimit(1)
+                    Text(mixed ? b.words : b.plain).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(b.settled ? Ember.ink2 : Ember.ink).lineLimit(1)
                 }
                 .padding(16).accessibilityElement(children: .combine)
                 if b.id != bills.last?.id { Hairline().padding(.leading, 16) }
@@ -369,6 +373,7 @@ struct TabPersonView: View {
                 if let link {
                     ShareLink(item: link, message: Text("What's left from our last few bills")) { Text("Send \(p.first) the tab") }
                         .buttonStyle(EmberButtonStyle(height: 56)).accessibilityIdentifier("tab.send")
+                        .simultaneousGesture(TapGesture().onEnded { tab.used(key) })
                 }
                 Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "We're square")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("tab.settle")
             }
@@ -379,6 +384,7 @@ struct TabPersonView: View {
     private func settle(_ p: TabPerson) {
         busy = true
         Task {
+            if !p.youOwe { tab.used(p.key) }
             let b = await tab.settle(p.key)
             busy = false
             if b != nil { Haptics.verdictSaved(); undo = b }

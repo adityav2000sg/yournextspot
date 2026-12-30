@@ -123,7 +123,7 @@ struct ProAskView: View {
     private var trial: Bool { yearly?.trial == true }
     private var terms: String {
         guard let y = yearly else { return ask.free }
-        return ask.free + " " + (trial ? String(localized: "Pro is \(y.price) a year after the free time.") : String(localized: "Pro is \(y.price) a year."))
+        return ask.free + " " + (trial ? (y.free == .month ? String(localized: "Pro is \(y.price) a year after the free month.") : String(localized: "Pro is \(y.price) a year after the free time.")) : String(localized: "Pro is \(y.price) a year."))
     }
 }
 

@@ -48615,7 +48615,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Link"
+            "value": "Połącz"
           }
         }
       }
@@ -122165,6 +122165,499 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zmienia się tylko twoja kwota. Rachunek zostaje bez zmian dla reszty."
+          }
+        }
+      }
+    },
+    "These are around you, in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Están cerca de ti, en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de você, em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de ti, em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Są w twojej okolicy: %@."
+          }
+        }
+      }
+    },
+    "A few spots in. The good part starts now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unos pocos sitios ya. Ahora empieza lo bueno."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já são alguns lugares. A parte boa começa agora."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tens alguns sítios. A parte boa começa agora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilka miejsc już jest. Teraz zaczyna się najlepsze."
+          }
+        }
+      }
+    },
+    "Your best meals start when the kitchen's nearly closed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus mejores comidas empiezan cuando la cocina está a punto de cerrar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas melhores refeições começam quando a cozinha está quase fechando."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas melhores refeições começam quando a cozinha está quase a fechar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje najlepsze posiłki zaczynają się tuż przed zamknięciem kuchni."
+          }
+        }
+      }
+    },
+    "Eggs, good light and nowhere to be.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huevos, buena luz y ninguna prisa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovos, luz boa e nenhuma pressa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovos, boa luz e pressa nenhuma."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jajka, dobre światło i zero pośpiechu."
+          }
+        }
+      }
+    },
+    "Same cup, right time, every single day.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La misma taza, a la misma hora, todos los días."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mesma xícara, na mesma hora, todo santo dia."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mesma chávena, à mesma hora, todos os dias."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta sama filiżanka, ta sama pora, dzień w dzień."
+          }
+        }
+      }
+    },
+    "Never the same flat white twice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca el mismo flat white dos veces."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca o mesmo flat white duas vezes."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca o mesmo flat white duas vezes."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nigdy dwa razy to samo flat white."
+          }
+        }
+      }
+    },
+    "You know the bartender's name and the off-menu drink.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabes cómo se llama quien está en la barra y qué se bebe fuera de carta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você sabe o nome de quem está no bar e o drink fora do cardápio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabes o nome de quem está ao balcão e a bebida que não vem na carta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znasz imię osoby za barem i drinka spoza karty."
+          }
+        }
+      }
+    },
+    "If the room isn't beautiful, you're not staying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si el sitio no es bonito, no te quedas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o lugar não é bonito, você não fica."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o espaço não é bonito, não ficas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeśli wnętrze nie jest piękne, nie zostajesz."
+          }
+        }
+      }
+    },
+    "Tasting menus, a proper wine list, no regrets.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menús degustación, una buena carta de vinos y ningún remordimiento."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu degustação, uma boa carta de vinhos e nenhum arrependimento."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menus de degustação, uma boa carta de vinhos e nenhum arrependimento."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu degustacyjne, porządna karta win i zero żalu."
+          }
+        }
+      }
+    },
+    "Plastic stools, perfect food.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taburetes de plástico, comida perfecta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banquinho de plástico, comida perfeita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bancos de plástico, comida perfeita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plastikowe stołki, idealne jedzenie."
+          }
+        }
+      }
+    },
+    "You found it before it had a queue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo descubriste antes de que hubiera cola."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você descobriu antes de ter fila."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descobriste-o antes de haver fila."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znasz to miejsce z czasów, gdy nie było kolejki."
+          }
+        }
+      }
+    },
+    "A new neighbourhood every time you're hungry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un barrio nuevo cada vez que tienes hambre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um bairro novo a cada fome."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um bairro novo sempre que tens fome."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowa dzielnica za każdym razem, gdy dopada cię głód."
+          }
+        }
+      }
+    },
+    "More cities on your map than most people's holidays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más ciudades en tu mapa que en las vacaciones de cualquiera."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais cidades no seu mapa do que nas férias da maioria."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais cidades no teu mapa do que nas férias da maioria."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Więcej miast na mapie niż inni mają na wakacjach."
+          }
+        }
+      }
+    },
+    "When you find the one, you go back. Again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando encuentras tu sitio, vuelves. Y vuelves."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando acha o lugar certo, você volta. De novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando encontras o tal, voltas. Outra vez."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy trafisz na to jedno miejsce, wracasz. I znowu."
+          }
+        }
+      }
+    },
+    "Top marks are earned, not given.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nota más alta se gana, no se regala."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota máxima se conquista, não se ganha de graça."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A nota máxima conquista-se, não se oferece."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na najwyższą ocenę trzeba zasłużyć."
+          }
+        }
+      }
+    },
+    "Every meal's a good one when you're this keen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con tantas ganas, toda comida es buena."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com tanta vontade, toda refeição é boa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com tanta vontade, todas as refeições são boas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przy takim apetycie każdy posiłek jest dobry."
+          }
+        }
+      }
+    },
+    "Rarely the same place twice, always somewhere new.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Casi nunca el mismo sitio, siempre algo nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quase nunca o mesmo lugar, sempre um novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quase nunca o mesmo sítio, sempre um novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rzadko dwa razy to samo, zawsze coś nowego."
           }
         }
       }

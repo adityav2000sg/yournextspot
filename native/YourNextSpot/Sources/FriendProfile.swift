@@ -18,7 +18,7 @@ struct FriendProfile: Decodable {
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             key = try c.decode(String.self, forKey: .key)
-            name = try c.decode(String.self, forKey: .name)
+            name = loc(try c.decode(String.self, forKey: .name))
             card = try c.decodeIfPresent(ArchetypeStore.Archetype.Card.self, forKey: .card)
             creds = (try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil
         }
@@ -482,7 +482,7 @@ struct FriendProfileView: View {
                             HStack(spacing: 4) {
                                 let flag = City.flag(c.country ?? "")
                                 if !flag.isEmpty { Text(flag) }
-                                Text(c.name).font(.system(.subheadline, weight: .semibold))
+                                Text(locCity(c.name)).font(.system(.subheadline, weight: .semibold))
                                 Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Ember.selectedText.opacity(0.8) : .secondary)
                             }
                             .foregroundStyle(on ? Ember.selectedText : Theme.ink)
@@ -491,7 +491,7 @@ struct FriendProfileView: View {
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityHint(on ? "Shows every city again" : "Shows only spots in \(c.name)")
+                        .accessibilityHint(on ? "Shows every city again" : "Shows only spots in \(locCity(c.name))")
                     }
                 }
             }
@@ -526,9 +526,9 @@ struct FriendProfileView: View {
     private func recent(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             let visits = s.visits.filter { inCity($0.place) }
-            SectionHeader(title: city.map { String(localized: "Recent in \($0)") } ?? String(localized: "Recent spots"))
+            SectionHeader(title: city.map { String(localized: "Recent in \(locCity($0))") } ?? String(localized: "Recent spots"))
             if visits.isEmpty {
-                Text(city == nil ? "Nothing logged yet." : "Nothing in \(city ?? "") yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                Text(city == nil ? "Nothing logged yet." : "Nothing in \(locCity(city ?? "")) yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             } else {
                 VStack(spacing: 0) {
                     let shown = showAll ? visits : Array(visits.prefix(8))

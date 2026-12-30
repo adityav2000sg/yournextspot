@@ -9,6 +9,8 @@ createdb -U postgres -h localhost chili
 export DATABASE_URL=postgresql://postgres@localhost:5432/chili PORT=8099 UPLOAD_DIR="$RUNNER_TEMP/uploads" PUBLIC_MEDIA_BASE=http://localhost:8099 PUBLIC_WEB_BASE=http://localhost:8099 FORCE_STORE_UPDATE=off
 # No price screen comes up by itself in the middle of a test about something else. Ask's own tests turn it on (ask-stub.mjs).
 export PRO_ASK_EVERY=0
+# The made-up editor that UsernameUITests signs in as.
+export ADMIN_EMAILS=apple-dev-chilieditor@users.yournextspot.app
 mkdir -p "$UPLOAD_DIR"
 here="${0:A:h}"
 cd "$1"

@@ -57,6 +57,31 @@ extension View {
     func padSheet(page: Bool = false) -> some View { modifier(PadSheet(page: page)) }
 }
 
+/// What an empty search field says. In a longer language, on a small phone or in large text the whole hint doesn't always
+/// fit, and a field cuts it short with dots: then it says "Search" instead. Use it on a TextField with no title.
+private struct FieldHint: ViewModifier {
+    let hint: LocalizedStringKey
+    let empty: Bool
+    func body(content: Content) -> some View {
+        content
+            .accessibilityLabel(Text(hint))
+            .background(alignment: .leading) {
+                if empty {
+                    ViewThatFits(in: .horizontal) {
+                        Text(hint)
+                        Text("Search")
+                    }
+                    .lineLimit(1).foregroundStyle(Ember.ink2)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+    }
+}
+
+extension View {
+    func hint(_ hint: LocalizedStringKey, empty: Bool) -> some View { modifier(FieldHint(hint: hint, empty: empty)) }
+}
+
 extension UIViewController {
     /// A share sheet (or anything shown as a popover on iPad) needs somewhere to point, or iPad stops the app. With no
     /// button to point at, it sits in the middle of the screen with no arrow. Does nothing on iPhone.

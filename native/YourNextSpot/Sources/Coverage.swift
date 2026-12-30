@@ -100,7 +100,7 @@ struct AwayCard: View {
                     .frame(width: 38, height: 38).glass(Circle(), shadow: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)
-                    Text("Showing \(store.city.name), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(Ember.ink2)
+                    Text("Showing \(locCity(store.city.name)), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
                 Button(action: onSearch) {
@@ -242,7 +242,7 @@ struct CoverageView: View {
 
     private func townRow(_ r: Coverage.CityRow) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(loc(r.city.name)).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink)
+            Text(locCity(r.city.name)).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink)
             Spacer(minLength: 8)
             Text(String(localized: "\(r.spots) spots")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
         }
@@ -254,11 +254,11 @@ struct CoverageView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(loc(r.city.name)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                    Text(locCity(r.city.name)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     if let i = r.index, i.total > 0 {
                         Text("\(r.spots) of \(i.total.formatted()) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     } else {
-                        Text(store.indexUnavailable.contains(r.city.id) ? "\(r.spots) spots." : "\(r.spots) spots. Counting the rest of \(loc(r.city.name))…")
+                        Text(store.indexUnavailable.contains(r.city.id) ? "\(r.spots) spots." : "\(r.spots) spots. Counting the rest of \(locCity(r.city.name))…")
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                 }

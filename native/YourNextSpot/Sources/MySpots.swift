@@ -162,8 +162,8 @@ struct MySpotsView: View {
         return d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
     }
 
-    /// A city as it's shown: its name, or "Elsewhere" in your language.
-    static func cityShown(_ key: String) -> String { key == "Elsewhere" ? loc(key) : key }
+    /// A city as it's shown: its name in your language ("Singapur"), or "Elsewhere".
+    static func cityShown(_ key: String) -> String { locCity(key) }
 
     static func dayTitle(_ d: Date) -> String {
         let cal = Calendar.current
@@ -400,7 +400,8 @@ struct MySpotsView: View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 .accessibilityHidden(true)
-            TextField("", text: $query, prompt: Text(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}").foregroundStyle(Ember.ink2))
+            TextField("", text: $query)
+                .hint(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}", empty: query.isEmpty)
                 .font(.system(.body)).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .focused($searching).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
@@ -422,13 +423,19 @@ struct MySpotsView: View {
 
     /// Spots or visits, then how many: the segment on the left, the count on the right.
     private func header(_ count: String) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode)
-            Spacer(minLength: 8)
-            Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.numericText())
+        // Large text: the count goes under the switch rather than into a sliver beside it.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) { modes; Spacer(minLength: 8); howMany(count, .trailing).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 8) { modes; howMany(count, .leading) }
         }
         .padding(.top, 4)
+    }
+
+    private var modes: some View { Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode) }
+
+    private func howMany(_ count: String, _ side: TextAlignment) -> some View {
+        Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(side).fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.numericText())
     }
 
     struct Section_: Identifiable { var id: String { title }; let title: String; let rows: [Row] }

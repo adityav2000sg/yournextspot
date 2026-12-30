@@ -122,7 +122,7 @@ struct GuideEditor: View {
 
     static func title(_ name: String?, _ city: String) -> String {
         let first = name?.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? String(localized: "Your guide to \(city)") : String(localized: "\(first)'s \(city)")
+        return first.isEmpty ? String(localized: "Your guide to \(locCity(city))") : String(localized: "\(first)'s \(locCity(city))")
     }
     private var out: GuideStore.Out? { guides.out(city) }
     /// The same margin as every other screen; the rows bring their own height.
@@ -154,7 +154,7 @@ struct GuideEditor: View {
                 .tint(Ember.yes)
                 .listRowInsets(Self.inset).listRowBackground(Color.clear).listRowSeparatorTint(Ember.line)
                 if ready && all.isEmpty {
-                    Text("Log a place in \(city) you'd send a friend to, and it starts here.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                    Text("Log a place in \(locCity(city)) you'd send a friend to, and it starts here.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
                         .listRowInsets(Self.inset).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
@@ -351,7 +351,7 @@ private struct GuidePreview: View {
         Task {
             defer { sending = false }
             switch await guides.send(city, places) {
-            case .ok(let url): RichShare.present(image: nil, url: url, text: String(localized: "My guide to \(city), on Chili"), title: GuideEditor.title(session.user?.displayName, city))
+            case .ok(let url): RichShare.present(image: nil, url: url, text: String(localized: "My guide to \(locCity(city)), on Chili"), title: GuideEditor.title(session.user?.displayName, city))
             case .needsPro: offering = true
             case .failed(let m): problem = m
             }

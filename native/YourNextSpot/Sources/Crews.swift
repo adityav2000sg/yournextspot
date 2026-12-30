@@ -224,8 +224,10 @@ final class Crews: ObservableObject {
             return
         }
         struct Out: Decodable { let nextPicker: Friend? }
+        // Whose turn it says here: if somebody else at the table tapped it first, that turn is over and nobody is skipped.
+        let was: [String: String] = details[id]?.nextPicker.map { ["was": $0.id] } ?? [:]
         await Store.shared.saving(String(localized: "Couldn't pass the turn on.")) { [weak self] in
-            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: [String: String]())
+            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: was)
             self?.patch(id) { $0.nextPicker = r.nextPicker }
         }
     }

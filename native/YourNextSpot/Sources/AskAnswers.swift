@@ -308,6 +308,8 @@ struct AskDiary {
         ["Tokyo", "東京", "東京都"], ["Osaka", "大阪", "大阪市"], ["Kyoto", "京都", "京都市"], ["Seoul", "서울", "서울특별시"], ["Bangkok", "กรุงเทพมหานคร", "Krung Thep Maha Nakhon"], ["Ho Chi Minh City", "Saigon"], ["Taipei", "台北", "臺北市"], ["Dubai", "دبي"],
         ["New York", "New York City", "NYC", "Manhattan", "Brooklyn"], ["United Kingdom", "UK", "England"], ["United States", "USA", "America"], ["United Arab Emirates", "UAE"],
     ]
+    /// 東京都 is "Tokyo", for a phone that doesn't read Japanese. Nil when the list hasn't got it.
+    static func english(_ city: String) -> String? { cityNames.first { $0.contains(city) }?.first }
     private static func otherNames(of place: String) -> [String] { cityNames.first { $0.contains { fold($0) == fold(place) } } ?? [] }
 }
 

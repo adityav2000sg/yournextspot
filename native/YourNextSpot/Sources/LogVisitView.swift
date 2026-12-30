@@ -601,10 +601,18 @@ struct LogVisitView: View {
                             withAnimation(Weight.settle) {
                                 // Fill in what you had only if you haven't typed it yourself.
                                 if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
-                                if answers.count > 1 { answers[1] = Money.precise(r.currency, r.yourCost) }
+                                // In the currency's own decimals: a third of ¥1,000 is ¥333.
+                                let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
+                                let yours = (r.yourCost * unit).rounded() / unit
+                                if answers.count > 1 { answers[1] = Money.precise(r.currency, yours) }
                                 receiptTable = r.tableTotal.map { Money.precise(r.currency, $0) }
                                 receiptPeople = people
                                 receiptEven = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
+                                // What you picked goes on the shared bill too, or everyone else (and the tab) saw an even split.
+                                if let t = r.tableTotal, costIsTable, splitPeople.contains(where: { $0.id == "me" }) {
+                                    if receiptEven { if splitMode != .even { setSplitMode(.even) } }
+                                    else { setSplitMode(.amount); splitWhole = t; editShare("me", String(format: unit == 1 ? "%.0f" : "%.2f", yours)) }
+                                }
                             }
                         }
                         // What it cost sits with the bill and the receipt, not further down the page.

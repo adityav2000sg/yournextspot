@@ -15,7 +15,7 @@ def block(t, start):
         k += 1
 r = rd('Receipt.swift')
 o = "import Foundation\n" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n"
-o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    private static let skip ='):r.index('#if canImport(FoundationModels)\n/// Apple')]
+o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    /// Whole words only: "Vegetable'):r.index('#if canImport(FoundationModels)\n/// Apple')]
 o += "enum Money {\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
 o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
 o += block(rd('PhoneVerify.swift'), 'enum PhoneNumbers {').split('    static func hash(')[0] + "}\n"
@@ -43,6 +43,22 @@ bill("New York, over a thousand", ["Omakase  1,250.00", "Total  $1,360.94"], tot
 bill("Singapore", ["Chilli Crab  98.00", "Subtotal  98.00", "10% Service Charge  9.80", "9% GST  9.70", "TOTAL  S$117.50"], total: 117.5, sub: 98, items: [98], charges: [9.8, 9.7], currency: "S$")
 bill("Tokyo", ["Ramen  ¥1,200", "Gyoza  ¥450", "Total  ¥1,650"], total: 1650, items: [1200, 450], currency: "¥")
 bill("Lisbon", ["Bacalhau  18,50", "Vinho  1.234,50", "Total  1.253,00"], total: 1253, items: [18.5, 1234.5])
+bill("Tokyo, no yen sign", ["ラーメン  950", "餃子  450", "Beer  1,200", "合計 Total  2,600"], total: 2600, items: [950, 450, 1200])
+bill("Osaka, yen after", ["Ramen  950円", "Total  950円"], total: 950, items: [950], currency: "¥")
+bill("Pune, no sign, no paise", ["Hotel Shree, Pune 411004", "Bill No 2231", "Misal Pav  120", "Vegetable Biryani  1,240", "CGST  34", "SGST  34", "Total  1,428"], total: 1428, items: [120, 1240], charges: [34, 34])
+bill("Words inside dishes", ["Vegetable Biryani  320.00", "Cashew Chicken  410.00", "Cardamom Tea  60.00", "Fondue  90.00", "Grande Latte  45.00", "Private Reserve  80.00", "Total  1,005.00"], total: 1005, items: [320, 410, 60, 90, 45, 80])
+bill("Paying isn't food", ["Latte  5.00", "Total  5.00", "Credit Card  5.00", "Cash  10.00", "Change  5.00", "Time 20.15"], total: 5, items: [5])
+bill("Madrid", ["Gambas  12,50 €", "Vino  1.234,50 €", "Total  1.247,00 €"], total: 1247, items: [12.5, 1234.5], currency: "€")
+bill("Kraków", ["Żurek  24,00 zł", "Total  24,00 zł"], total: 24, items: [24], currency: "zł")
+bill("Dubai, code after", ["Karak  5.00 AED", "Total  5.00 AED"], total: 5, items: [5], currency: "AED")
+bill("Tax letters", ["Burger  12.50 A", "Water  2.00 *", "Total  14.50"], total: 14.5, items: [12.5, 2])
+bill("Money off", ["Steak  1,200.00", "Discount  -200.00", "Voucher  (50.00)", "Loyalty  20.00-", "Service - 93.00", "Total  1,023.00"], total: 1023, items: [1200], charges: [-200, -50, -20, 93])
+bill("Total with tax in it", ["Laksa  18.00", "Total incl. GST  18.00", "Total GST  1.49"], total: 18, items: [18])
+bill("Total, then its tax", ["Laksa  18.00", "Total  18.00", "Total includes GST  1.49"], total: 18, items: [18])
+bill("Clock", ["Opened 7.45 PM", "Latte  22.00", "Total  22.00"], total: 22, items: [22])
+for (p, c, w) in [("", "IN", "₹"), ("Rs.", "IN", "₹"), ("Rs", "PK", "Rs"), ("$", "SG", "S$"), ("SGD", "SG", "S$"), ("$", "US", "$"), ("Dhs", "AE", "AED"), ("", "AE", "AED"), ("¥", "JP", "¥"), ("TAX", "SG", "S$"), ("€", "ES", "€"), ("£", "SG", "£")] {
+    check("Printed \(p) in \(c)", Currency.printed(p, country: c), w)
+}
 bill("Not money", ["Table 12", "Covers 4", "Tel 04 388 1234", "GSTIN 27AAACT2727Q1ZV", "Latte  22.00", "Croissant  18.00"], total: nil, items: [22, 18])
 
 func open(_ raw: String) -> [String] { OpeningHours(raw)?.week.map { $0.map { "\($0.lowerBound / 60)-\($0.upperBound / 60)" }.joined(separator: ",") } ?? ["none"] }

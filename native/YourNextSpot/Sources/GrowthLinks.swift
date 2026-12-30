@@ -9,6 +9,7 @@ import SwiftUI
 enum HotTakesLink {
     private static func key(_ year: Int) -> String { "hottakes.url.\(year)" }
 
+    static func cached(_ d: WrappedData) -> URL? { d.current ? cached(d.year) : nil }
     static func cached(_ year: Int) -> URL? {
         #if DEBUG
         if AppConfig.demo, Launch.has("-hotTakesLink") { return AppConfig.apiBase.appendingPathComponent("h/demo") }
@@ -23,6 +24,8 @@ enum HotTakesLink {
 
     @discardableResult
     static func publish(_ d: WrappedData, store: Store) async -> URL? {
+        // There's one page, and it's this year's. A city's or an older year's Hot Takes are shared as a picture.
+        guard d.current else { return nil }
         guard !AppConfig.demo, API.token != nil, d.spots > 0 else { return cached(d.year) }
         struct Stats: Encodable { let spots, cities, countries: Int }
         struct Top: Encodable { let name: String; let city: String? }

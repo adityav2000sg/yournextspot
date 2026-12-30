@@ -1,0 +1,162 @@
+import XCTest
+
+/// What's free and what's Pro (FreeRules.swift): somebody new meets each limit once and always has a way on without paying;
+/// somebody who was here before never meets one. Everyone and everywhere here is made up.
+/// With TEST_RUNNER_LOOK_OUT set to a folder, each screen is photographed there too (never on GitHub: its logs are public).
+final class FreeLimitsUITests: XCTestCase {
+    private var app: XCUIApplication!
+    override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
+
+    private func go(_ args: [String], rules: String = "new") {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-freeRules", rules] + args
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); sleep(3)   // the prices are asked for at launch
+    }
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOOK_OUT"], !out.isEmpty else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out + "/free " + name + ".png"))
+    }
+    @discardableResult private func reach(_ e: XCUIElement, _ what: String) -> XCUIElement {
+        _ = e.waitForExistence(timeout: 8)
+        for _ in 0..<14 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.exists && e.isHittable, "\(what) can't be reached"); return e
+    }
+    private var asked: XCUIElement { app.buttons["pro.ask.go"] }
+    private func theAsk(_ words: String, _ name: String) {
+        XCTAssertTrue(asked.waitForExistence(timeout: 8), "\(name): Pro never came up"); sleep(1); shot(name)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists, "\(name) doesn't say \(words)")
+        XCTAssertTrue(app.buttons["Close"].firstMatch.isHittable, "\(name): no way out")
+        XCTAssertTrue(asked.isHittable, "\(name): the button is off the screen")
+    }
+
+    // MARK: Receipts
+
+    func testTheSixthReceiptCanBeTypedIn() {
+        go(["-place", "cicheti", "-log", "-scans", "5"])
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap()
+        theAsk("Five receipts a month are free.", "receipt")
+        app.buttons["pro.ask.other"].tap()
+        XCTAssertTrue(app.buttons["Missed anything? Add it"].waitForExistence(timeout: 8), "Typing it in went nowhere"); shot("receipt by hand")
+    }
+
+    // MARK: The tab
+
+    /// Who paid, a tick, and the tab with the one who still owes: all of it free.
+    func testABillKnowsWhoPaid() {
+        go(["-place", "cicheti", "-visit"])
+        reach(app.buttons["bill.payer"], "Who paid?"); shot("bill before"); app.buttons["bill.payer"].tap()
+        app.buttons["You"].firstMatch.tap()
+        let priya = app.buttons["paid.u:f-priya"]
+        XCTAssertTrue(priya.waitForExistence(timeout: 6), "No tick by Priya"); XCTAssertFalse(app.buttons["paid.u:me"].exists, "You owe yourself")
+        reach(priya, "Priya's tick").tap(); sleep(1); shot("bill ticked")
+        XCTAssertTrue(app.staticTexts["Paid back"].exists)
+        reach(app.buttons["bill.tab"], "Your tab with Arjun").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8)); sleep(1); shot("tab from the bill")
+        XCTAssertFalse(asked.exists, "The first friend's tab is free")
+        app.buttons["Close"].firstMatch.tap()
+    }
+    /// The first friend opens and stays open; the second asks. Settling one comes with Undo.
+    func testOneFriendsTabIsFree() {
+        go(["-tab", "friends"])
+        reach(app.buttons["tab.row"], "The tab").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tab.sum"].waitForExistence(timeout: 8)); sleep(1); shot("tab everyone")
+        func row(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }
+        reach(row("Priya"), "Priya").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8)); XCTAssertFalse(asked.exists); sleep(1); shot("tab Priya")
+        reach(app.buttons["tab.settle"], "Priya has paid").tap()
+        XCTAssertTrue(app.staticTexts["You and Priya are all square."].waitForExistence(timeout: 6) || app.descendants(matching: .any)["tab.person"].label.contains("all square")); sleep(1); shot("tab square")
+        app.buttons["Undo"].firstMatch.tap(); XCTAssertTrue(app.buttons["tab.settle"].waitForExistence(timeout: 6), "Undo did nothing")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        reach(row("Arjun"), "Arjun").tap()
+        theAsk("A tab with one friend is free.", "tab second friend")
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
+        reach(row("Priya"), "Priya").tap(); XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8), "The free one closed")
+    }
+
+    /// A whole trip at once is Pro's: it asks somebody new, and with Pro it's one page with who pays whom.
+    func testATripSettlesAtOnce() {
+        for pro in [false, true] {
+            go(["-tab", "ask", "-tripsMade", "one", "-tripTab"] + (pro ? ["-pro"] : []))
+            let trip = app.descendants(matching: .any)["trips.next"]; reach(trip, "The trip").tap()
+            reach(app.buttons["trip.settle"], "Settle the trip").tap()
+            if !pro { theAsk("A tab with one friend is free.", "trip ask"); app.terminate(); continue }
+            XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 8)); sleep(1); shot("trip settled")
+            reach(app.buttons["trip.settled"], "Everyone has paid").tap()
+            XCTAssertTrue(app.staticTexts["Everyone's square."].waitForExistence(timeout: 6))
+        }
+    }
+
+    // MARK: Filters, lists, Hot Takes, your past
+
+    func testHotTakesAnyTime() {
+        go(["-tab", "passport", "-hotTakesShelf"])
+        sleep(2); shot("hot takes shelf")
+        let pro = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pro'")).firstMatch
+        reach(pro, "Another year or city").tap()
+        theAsk("Your year in December is free.", "hot takes")
+        app.buttons["Close"].firstMatch.tap()
+    }
+    func testFurtherBackAsksAndByHandDoesnt() {
+        go(["-tab", "passport", "-yourPast"])
+        reach(app.buttons["past.further"], "Look further back"); shot("your past"); app.buttons["past.further"].tap()
+        theAsk("The last 12 months are free.", "past")
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
+        reach(app.buttons["past.photos"], "Start from your photos").tap()
+        XCTAssertTrue(app.buttons["pastPick"].waitForExistence(timeout: 8)); app.buttons["Close"].firstMatch.tap(); sleep(1)
+        reach(app.buttons["past.hand"], "Add a place by hand").tap(); sleep(2)
+        XCTAssertFalse(asked.exists, "Adding by hand asked for Pro"); shot("past by hand")
+    }
+    /// Here before these rules: nothing asks.
+    func testWhoWasHereBeforeNeverMeetsALimit() {
+        go(["-place", "cicheti", "-log", "-scans", "9"], rules: "early")
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap(); sleep(2)
+        XCTAssertFalse(asked.exists, "A receipt asked for Pro")
+        app.terminate()
+        go(["-tab", "passport", "-yourPast"], rules: "early")
+        reach(app.buttons["past.further"], "Look further back").tap(); sleep(2)
+        XCTAssertFalse(asked.exists, "Their past asked for Pro")
+    }
+
+    // MARK: Where Pro isn't on sale
+
+    /// The App Store has nothing to sell in this country (`-notSold`): no limit, no Pro label and no plan screen with
+    /// nothing on it, for somebody new. Chili Pro in Profile says how it is, and closes.
+    func testNothingIsLockedWhereProIsNotOnSale() {
+        go(["-place", "cicheti", "-log", "-scans", "9", "-notSold"])
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap(); sleep(2)
+        XCTAssertFalse(asked.exists, "A receipt asked for Pro"); app.terminate()
+        go(["-tab", "ask", "-tripsMade", "one", "-tripTab", "-notSold"])
+        XCTAssertFalse(app.staticTexts["trips.rule"].exists, "It talks about a free trip")
+        reach(app.descendants(matching: .any)["trips.next"], "The trip").tap(); sleep(2); shot("not sold trip")
+        XCTAssertFalse(app.buttons["See every day"].exists, "Days are locked")
+        reach(app.buttons["trip.settle"], "Settle the trip").tap()
+        XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 8)); app.terminate()
+        go(["-tab", "friends", "-notSold"])
+        reach(app.buttons["tab.row"], "The tab").tap(); sleep(2); shot("not sold tab")
+        XCTAssertFalse(app.staticTexts["Pro"].exists, "A Pro label with no Pro to buy"); app.terminate()
+        go(["-profile", "-paywall", "-notSold"])
+        XCTAssertTrue(app.staticTexts["pro.elsewhere"].waitForExistence(timeout: 20)); sleep(1); shot("not sold pro")
+        XCTAssertFalse(app.buttons["pro.buy"].exists); XCTAssertFalse(app.buttons["Try again"].exists)
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["pro.elsewhere"].waitForNonExistence(timeout: 6)); app.terminate()
+        go(["-profile", "-finishPicker", "-notSold"]); sleep(5); shot("not sold finishes")
+        XCTAssertFalse(app.staticTexts["Pro"].exists, "A finish that can't be had")
+    }
+    /// The App Store not answering is something else: it says so, and offers another try.
+    func testNoAnswerIsNotNotOnSale() {
+        go(["-profile", "-paywall", "-proFail"])
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 25)); XCTAssertFalse(app.staticTexts["pro.elsewhere"].exists)
+    }
+
+    // MARK: Largest text, and Polish
+
+    func testNothingIsCutOffWhenBig() {
+        let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        go(["-tab", "passport", "-yourPast"] + big)
+        reach(app.buttons["past.further"], "Look further back").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pro.ask"].waitForExistence(timeout: 8)); sleep(1); shot("past largest")
+        reach(asked, "The button, in the largest text"); XCTAssertTrue(app.buttons["Close"].firstMatch.isHittable)
+        app.terminate()
+        go(["-tab", "friends", "-AppleLanguages", "(pl)", "-AppleLocale", "pl_PL"])
+        reach(app.buttons["tab.row"], "The tab in Polish").tap(); sleep(2); shot("tab Polish")
+    }
+}

@@ -11,6 +11,8 @@ struct MySpotsView: View {
     @State private var order: Order
     @State private var visitOrder: VisitOrder = .recent
     @State private var filter = SpotFilter()
+    /// What it was opened with, from Passport: a city or a cuisine. It doesn't use up the free one.
+    private let openedWith: Set<SpotFilter.Kind>
     @State private var filtering = false
     @State private var query = ""
     /// Logging a first one, from an empty page.
@@ -57,6 +59,7 @@ struct MySpotsView: View {
         f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity
         if let cuisine { f.cuisines = [cuisine] }
         _filter = State(initialValue: f)
+        openedWith = f.kinds
     }
 
     enum Order: String, CaseIterable, Identifiable {
@@ -356,7 +359,7 @@ struct MySpotsView: View {
             }
         }
         .sheet(isPresented: $filtering) {
-            SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind }, spots: mode == .spots,
+            SpotFilterSheet(filter: $filter, openedWith: openedWith, visits: store.visits.filter { kind == nil || $0.place.experience == kind }, spots: mode == .spots,
                             order: $order, group: $group, visitOrder: $visitOrder, occasion: $occasion, occasions: occasionsHere.map(\.word),
                             countries: store.rankedCountries(kind), country: Binding(get: { country ?? "" }, set: { countryPick = $0 }))
                 .sensoryFeedback(.selection, trigger: order).sensoryFeedback(.selection, trigger: group).sensoryFeedback(.selection, trigger: visitOrder)
@@ -730,6 +733,44 @@ struct SpotFilter: Equatable {
     var withNotes = false
 
     var isEmpty: Bool { self == SpotFilter() }
+
+    /// The kinds of filter: two cuisines are still one. Free is one kind at a time.
+    enum Kind: CaseIterable { case verdict, place, when, vibes, with, beenBack, photos, cuisine, price, notes }
+    var kinds: Set<Kind> { Set(Kind.allCases.filter { self[has: $0] }) }
+    private subscript(has k: Kind) -> Bool {
+        switch k {
+        case .verdict: !ratings.isEmpty
+        case .place: city != nil || area != nil || !areas.isEmpty
+        case .when: when != .all
+        case .vibes: !vibes.isEmpty
+        case .with: !with.isEmpty
+        case .beenBack: beenBack
+        case .photos: hasPhotos
+        case .cuisine: !cuisines.isEmpty
+        case .price: !prices.isEmpty
+        case .notes: withNotes
+        }
+    }
+    private mutating func clear(_ k: Kind) {
+        switch k {
+        case .verdict: ratings = []
+        case .place: city = nil; area = nil; areaCity = nil; areas = []
+        case .when: when = .all
+        case .vibes: vibes = []
+        case .with: with = []
+        case .beenBack: beenBack = false
+        case .photos: hasPhotos = false
+        case .cuisine: cuisines = []
+        case .price: prices = []
+        case .notes: withNotes = false
+        }
+    }
+    /// The one just turned on, by itself. `keep` is what the page was opened with (a city from Passport): never theirs to lose.
+    func only(_ k: Kind?, keep: Set<Kind>) -> SpotFilter {
+        var f = self
+        for other in kinds where other != k && !keep.contains(other) { f.clear(other) }
+        return f
+    }
     var count: Int { chips.count }
 
     @MainActor func admits(_ v: Visit, verdict: Rating, visitsHere: Int) -> Bool {
@@ -790,6 +831,7 @@ struct SpotFilter: Equatable {
 
 struct SpotFilterSheet: View {
     @Binding var filter: SpotFilter
+    let openedWith: Set<SpotFilter.Kind>
     let visits: [Visit]
     /// Spots or visits: they sort differently, and only spots are grouped and ranked.
     let spots: Bool
@@ -803,6 +845,24 @@ struct SpotFilterSheet: View {
     let countries: [String]
     @Binding var country: String
     @Environment(\.dismiss) private var dismiss
+    /// Both of these, once they have Pro: what a second filter took the place of.
+    @State private var both: (filter: SpotFilter, occasion: String?)?
+    @State private var ask = false
+
+    /// Free is one filter at a time: a second one takes the first one's place, and a row says both together come with Pro.
+    private func oneAtATime(_ old: SpotFilter, _ new: SpotFilter) {
+        guard !FreeRules.open else { return }
+        let count = new.kinds.subtracting(openedWith).count + (occasion == nil ? 0 : 1)
+        guard count > 1, let on = new.kinds.subtracting(old.kinds).first else { if count == 0 { both = nil }; return }
+        both = (new, occasion)
+        occasion = nil
+        filter = new.only(on, keep: openedWith)
+    }
+    private func oneAtATime(occasion new: String?) {
+        guard !FreeRules.open, new != nil, !filter.kinds.subtracting(openedWith).isEmpty else { return }
+        both = (filter, new)
+        filter = filter.only(nil, keep: openedWith)
+    }
 
     /// Most-used first, so the long tail doesn't crowd out what you actually use.
     private static func top(_ values: [String], _ n: Int) -> [String] {
@@ -912,6 +972,18 @@ struct SpotFilterSheet: View {
                 ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
             }
         }
+        .onChange(of: filter) { oneAtATime($0, $1) }
+        .onChange(of: occasion) { _, o in oneAtATime(occasion: o) }
+        #if !APPCLIP
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if both != nil { MoreFiltersRow { ask = true }.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(Weight.settle, value: both != nil)
+        .fullScreenCover(isPresented: $ask, onDismiss: {
+            guard Pro.shared.active, let b = both else { return }
+            both = nil; occasion = b.occasion; filter = b.filter
+        }) { ChiliProView(carriesOn: true, from: .filter) }
+        #endif
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
     }
 
@@ -926,6 +998,32 @@ struct SpotFilterSheet: View {
         .padding(.vertical, 4)
     }
 }
+
+#if !APPCLIP
+/// Under the filters, when a second one has just taken the first one's place.
+private struct MoreFiltersRow: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Use them together").font(Typo.headline).foregroundStyle(Ember.ink)
+                    Text("One filter at a time is free. Pro combines as many as you like.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                ProPill()
+                EmberChevron()
+            }
+            .padding(16).contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .clipShape(Corner.shape(Corner.card)).plate(Corner.shape(Corner.card))
+        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+        .accessibilityIdentifier("moreFilters")
+    }
+}
+#endif
 
 /// Where Passport sends you into your spots: a kind, a city or an area.
 struct SpotsScope: Hashable {

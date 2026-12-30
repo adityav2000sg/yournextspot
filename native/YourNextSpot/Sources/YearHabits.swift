@@ -75,7 +75,7 @@ struct YearHabitsRow: View {
     @ObservedObject private var pro = Pro.shared
     var body: some View {
         ZoomLink(value: Route.yearHabits) {
-            PlainRowLabel(title: String(localized: "Year on year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.active)
+            PlainRowLabel(title: String(localized: "Year on year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.works)
         }
         .buttonStyle(.row)
     }
@@ -111,7 +111,7 @@ struct YearHabitsView: View {
                 }
                 if let d {
                     facts(d)
-                    if pro.active { rest(d) } else { locked }
+                    if pro.works { rest(d) } else { locked }
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
@@ -138,7 +138,7 @@ struct YearHabitsView: View {
     /// Every year with something in it. One year needs no choosing.
     @ViewBuilder private var years: some View {
         let ys = HabitCompare.years(store.visits)
-        if pro.active, ys.count > 1 {
+        if pro.works, ys.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(ys, id: \.self) { y in
@@ -167,7 +167,7 @@ struct YearHabitsView: View {
         return box {
             fact(String(localized: "Visits"), "\(d.now.visits)", d.alone ? nil : "\(d.before.visits)", step)
             fact(String(localized: "New spots"), "\(d.now.newSpots)", d.alone ? nil : "\(d.before.newSpots)", step)
-            if pro.active, let sym = d.symbol {
+            if pro.works, let sym = d.symbol {
                 fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), d.alone ? nil : Money.format(sym, d.before.spend), step)
             }
         }

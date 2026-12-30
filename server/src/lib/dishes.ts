@@ -33,3 +33,13 @@ export function visitDishes(answers: Record<string, unknown>): { dishes: Dish[];
   }
   return { dishes: [] };
 }
+
+/** The dish they starred, if there is one and it's short enough for a lock screen. */
+export function parseStarred(raw: unknown): string | null {
+  let list: unknown = raw;
+  if (typeof raw === "string") { try { list = JSON.parse(raw); } catch { return null; } }
+  if (!Array.isArray(list)) return null;
+  const d = list.find((x) => x && typeof x === "object" && (x as { star?: unknown }).star === true) as { name?: unknown } | undefined;
+  const name = typeof d?.name === "string" ? d.name.trim() : "";
+  return name && name.length <= 40 ? name : null;
+}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { momentDue, momentAlert, localParts } from "../server/src/lib/seasonal.ts";
+import { momentDue, momentAlert, localParts, favourite, newYearAlert } from "../server/src/lib/seasonal.ts";
+import { parseStarred } from "../server/src/lib/dishes.ts";
 import { weakest, latestRates, composeDaily } from "../server/src/lib/dailyNumbers.ts";
 
 test("Hot Takes ready lands at 7pm on 20 Dec where you are, and only that evening", () => {
@@ -21,11 +22,29 @@ test("New Year lands at 10am on 1 Jan local time, with the new year's number", (
   assert.equal(localParts("Nowhere/Special", new Date("2027-01-01T02:10:00Z")).day, 1, "unknown zones use Singapore");
 });
 
-test("moment copy: no streaks, crews get asked where to go first", () => {
-  assert.match(momentAlert("newyear", 2027, "Thursday lot").body, /Where should Thursday lot go first\?/);
-  assert.match(momentAlert("newyear", 2027).title, /Your 2027 starts now/);
+test("moment copy: no streaks", () => {
   assert.match(momentAlert("hottakes-ready", 2026).body, /restaurants, cafés and bars/);
-  for (const id of ["hottakes-ready", "hottakes-last", "newyear"] as const) assert.doesNotMatch(JSON.stringify(momentAlert(id, 2026)), /streak|in a row/i);
+  for (const id of ["hottakes-ready", "hottakes-last"] as const) assert.doesNotMatch(JSON.stringify(momentAlert(id, 2026)), /streak|in a row/i);
+});
+
+test("New Year names last year's favourite place, and says nothing to people without one", () => {
+  const v = (place: string, verdict: number, day: string, more = {}) => ({ place, key: place, verdict, rank: null, at: new Date(`${day}T12:00:00Z`), who: [], dish: null, ...more });
+  const four = [v("A", 5, "2026-02-01"), v("B", 4, "2026-03-01"), v("C", 3, "2026-04-01"), v("D", 1, "2026-05-01")];
+  assert.equal(favourite([]), null);
+  assert.equal(favourite(four), null, "four places isn't enough");
+  assert.equal(favourite([...four, v("A", 5, "2026-06-01")]), null, "and going back to one doesn't make it five");
+  assert.equal(favourite(["A", "B", "C", "D", "E", "F"].map((p) => v(p, 3, "2026-02-01"))), null, "none they loved");
+  const kinoya = v("Kinoya", 5, "2026-03-14", { rank: 1, who: ["Sara Khan"], dish: "spicy miso" });
+  assert.equal(favourite([...four, kinoya])?.place, "Kinoya", "their own ranking settles it between two they're obsessed with");
+  assert.equal(favourite([...four, kinoya, v("Kinoya", 2, "2026-08-01")])?.place, "A", "gone off it since");
+  assert.deepEqual(newYearAlert("en", 2027, kinoya, "Asia/Dubai"), {
+    title: "Your favourite of 2026 was Kinoya", body: "You went in March with Sara and starred the spicy miso. Happy New Year.",
+  });
+  assert.equal(newYearAlert("en", 2027, v("A", 5, "2026-02-01", { who: ["Sara", "Omar"] })).body, "You went in February. Happy New Year.");
+  assert.equal(newYearAlert("es", 2027, kinoya).body, "Fuiste en marzo con Sara. Lo que destacaste: spicy miso. Feliz año nuevo.");
+  for (const l of ["en", "es", "pt-BR", "pt-PT", "pl"] as const) assert.match(newYearAlert(l, 2027, kinoya).title, /2026.*Kinoya/);
+  assert.equal(parseStarred([{ name: "Rice" }, { name: " Spicy miso ", star: true }]), "Spicy miso");
+  assert.equal(parseStarred("nonsense"), null);
 });
 
 test("the daily email names the number furthest under its bar", () => {

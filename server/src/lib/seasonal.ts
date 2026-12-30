@@ -1,11 +1,14 @@
 import { prisma } from "../prisma.js";
+import { parseStarred } from "./dishes.js";
 import { hasPush, pushToUser, type Alert } from "./push.js";
+import { asLang, firstOf, type Lang } from "./pushText.js";
 
 /**
  * Chili's once-a-year moments, sent hourly to whoever's local clock has reached them:
  * - N4 "hottakes-ready", 20 Dec at 7pm: Hot Takes are ready (people with at least 3 visits this year).
  * - N4 "hottakes-last", 28 Dec at 7pm: a last call for anyone who hasn't shared theirs (the card goes on 31 Dec).
- * - N16 "newyear", 1 Jan at 10am: the year starts fresh, with the crew's "Where should we go first?".
+ * - N16 "newyear", 1 Jan at 10am: last year's favourite place, for people who rated at least five and loved one. Nobody
+ *   else gets anything: there's nothing true to tell them (docs/brand/VOICE.md).
  * Each person gets each moment once (an AiUsage marker, like the Sunday digest). Pure helpers are exported for tests.
  */
 export type MomentId = "hottakes-ready" | "hottakes-last" | "newyear";
@@ -15,6 +18,7 @@ export const MOMENTS: { id: MomentId; month: number; day: number; hour: number }
   { id: "newyear", month: 1, day: 1, hour: 10 },
 ];
 export const MIN_VISITS_FOR_HOT_TAKES = 3;
+export const MIN_PLACES_FOR_NEW_YEAR = 5;
 
 /** Local year, month, day and hour in that zone (Singapore when unknown). */
 export function localParts(timeZone: string | null | undefined, at = new Date()): { year: number; month: number; day: number; hour: number } {
@@ -32,21 +36,39 @@ export function momentDue(timeZone: string | null | undefined, at = new Date()) 
   return m ? { ...m, year: p.year } : null;
 }
 
-const first = (crew: string) => crew.trim();
+type Loved = { place: string; key: string; verdict: number | null; rank: number | null; at: Date; who: string[]; dish: string | null };
 
-export function momentAlert(id: MomentId, year: number, crewName?: string | null): Alert {
+/** The year's favourite: the best verdict, then its place in their own ranking, then the newest. By the last visit to each. */
+export function favourite(visits: Loved[]): Loved | null {
+  const last = new Map<string, Loved>();
+  for (const v of visits) if (v.verdict != null && (last.get(v.key)?.at ?? 0) < v.at) last.set(v.key, v);
+  if (last.size < MIN_PLACES_FOR_NEW_YEAR) return null;
+  return [...last.values()].filter((v) => (v.verdict ?? 0) >= 4)
+    .sort((a, b) => (b.verdict ?? 0) - (a.verdict ?? 0) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || b.at.getTime() - a.at.getTime())[0] ?? null;
+}
+
+export function newYearAlert(l: Lang, year: number, best: Loved, timeZone?: string | null): Alert {
+  const tag = { en: "en-GB", es: "es", "pt-BR": "pt-BR", "pt-PT": "pt-PT", pl: "pl" }[l];
+  let when: string;
+  try { when = new Intl.DateTimeFormat(tag, { month: "long", timeZone: timeZone || "Asia/Singapore" }).format(best.at); } catch { when = new Intl.DateTimeFormat(tag, { month: "long", timeZone: "UTC" }).format(best.at); }
+  // One person is named. More than one, or nobody: no name.
+  const who = best.who.length === 1 ? firstOf(best.who[0], l) : null, dish = best.dish, y = year - 1, p = best.place;
+  const t: Record<Lang, Alert> = {
+    en: { title: `Your favourite of ${y} was ${p}`, body: `You went in ${when}${who ? ` with ${who}` : ""}${dish ? ` and starred the ${dish}` : ""}. Happy New Year.` },
+    es: { title: `Tu favorito de ${y}: ${p}`, body: `Fuiste en ${when}${who ? ` con ${who}` : ""}.${dish ? ` Lo que destacaste: ${dish}.` : ""} Feliz año nuevo.` },
+    "pt-BR": { title: `Seu favorito de ${y}: ${p}`, body: `Você foi em ${when}${who ? ` com ${who}` : ""}.${dish ? ` Seu destaque: ${dish}.` : ""} Feliz ano novo.` },
+    "pt-PT": { title: `O teu favorito de ${y}: ${p}`, body: `Foste em ${when}${who ? ` com ${who}` : ""}.${dish ? ` O teu destaque: ${dish}.` : ""} Feliz ano novo.` },
+    pl: { title: `Twoje ulubione miejsce ${y}: ${p}`, body: `Ostatnia wizyta: ${when}${who ? `, razem z: ${who}` : ""}.${dish ? ` Twój hit: ${dish}.` : ""} Szczęśliwego Nowego Roku.` },
+  };
+  return t[l];
+}
+
+export function momentAlert(id: Exclude<MomentId, "newyear">, year: number): Alert {
   switch (id) {
     case "hottakes-ready":
       return { title: `Your ${year} Hot Takes are ready`, body: "Your year in restaurants, cafés and bars, served hot. Open it before it's gone on 31 December." };
     case "hottakes-last":
       return { title: "Three days left on your Hot Takes", body: `Your ${year} goes cold on 31 December. Share it while it's still hot.` };
-    case "newyear":
-      return {
-        title: `Your ${year} starts now`,
-        body: crewName
-          ? `Fresh leaderboard, blank map. Where should ${first(crewName)} go first?`
-          : "Fresh leaderboard, blank map. Where's your first spot of the year?",
-      };
   }
 }
 
@@ -54,7 +76,7 @@ export async function runMoments(now = new Date()): Promise<number> {
   if (!hasPush) return 0;
   const people = await prisma.user.findMany({
     where: { pushTokens: { some: {} } },
-    select: { id: true, timeZone: true },
+    select: { id: true, timeZone: true, pushTokens: { select: { locale: true }, orderBy: { updatedAt: "desc" }, take: 1 } },
   });
   let sent = 0;
   for (const p of people) {
@@ -67,11 +89,16 @@ export async function runMoments(now = new Date()): Promise<number> {
     let alert: Alert;
     let data: Record<string, string> | undefined;
     if (m.id === "newyear") {
-      const crew = await prisma.crewMember.findFirst({
-        where: { userId: p.id }, orderBy: { crew: { updatedAt: "desc" } }, select: { crew: { select: { id: true, name: true } } },
+      const rows = await prisma.visitEntry.findMany({
+        where: { userId: p.id, verdict: { not: null }, justMe: false, visitDate: { gte: new Date(Date.UTC(m.year - 1, 0, 1)), lt: new Date(Date.UTC(m.year, 0, 1)) } },
+        select: { applePlaceId: true, googlePlaceId: true, customName: true, city: true, verdict: true, rank: true, visitDate: true, withNames: true, answers: true },
       });
-      alert = momentAlert(m.id, m.year, crew?.crew.name);
-      if (crew) data = { crewId: crew.crew.id };
+      const best = favourite(rows.filter((v) => v.customName).map((v) => ({
+        place: v.customName!, key: v.applePlaceId ?? v.googlePlaceId ?? `${v.customName}|${v.city ?? ""}`.toLowerCase(), verdict: v.verdict, rank: v.rank,
+        at: v.visitDate, who: v.withNames, dish: parseStarred((v.answers as Record<string, unknown> | null)?.dishes),
+      })));
+      if (!best) continue;
+      alert = newYearAlert(asLang(p.pushTokens[0]?.locale), m.year, best, p.timeZone);
     } else {
       const since = new Date(Date.UTC(m.year, 0, 1) - 14 * 3_600_000);
       const visits = await prisma.visitEntry.count({ where: { userId: p.id, visitDate: { gte: since } } });

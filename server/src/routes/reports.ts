@@ -9,7 +9,7 @@ export const reportsRouter = Router();
 const reportSchema = z.object({
   targetType: z.enum(["review", "photo", "spot"]),
   targetId: z.string().min(1).max(100),
-  reason: z.enum(["inappropriate", "spam", "misleading", "copyright", "other"]),
+  reason: z.enum(["illegal", "inappropriate", "spam", "misleading", "copyright", "other"]),
   details: z.string().trim().max(500).optional().nullable(),
 });
 

@@ -278,7 +278,7 @@ fun FriendProfileScreen(nav: Nav, id: String, name: String) {
         reporting = false
         scope.launch {
             runCatching { store.report(id, null, reason, null) }
-            Toast.makeText(context, "Thanks. We'll look at it within 24 hours.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Thanks. We'll look at it within 24 to 48 hours.", Toast.LENGTH_SHORT).show()
         }
     }
     if (blocking) AlertDialog(

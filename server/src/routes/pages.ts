@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router } from "express";
 import path from "node:path";
 import fs from "node:fs";
@@ -220,6 +221,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>We don't sell your data, show ads, or track you across other apps or websites.</p>
 <h2>Deleting your data</h2>
 <p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away.</p>
+<p>One thing stays: reports, so that something harmful isn't forgotten because an account was deleted. A report you made loses your name, and what you wrote on it goes once we've dealt with it. A report about something you wrote keeps those words, without your name. Reports we've dealt with are deleted after a year.</p>
 <h2>Contact</h2><p><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`));
 });
 
@@ -310,14 +312,14 @@ async function openGuestLink(raw: string, ip: string) {
     ? await prisma.outingGuest.findUnique({ where: { token: raw }, include: { outing: { select: { place: true } } } }).catch(() => null)
     : null;
   if (!link) inviteMisses.hit(ip);
-  const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true } }).catch(() => null) : null;
-  return !link || !inviter || link.claimedById || guestLinkExpired(link) ? null : { link, first: firstNameOf(inviter.displayName) };
+  const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true, bannedAt: true } }).catch(() => null) : null;
+  return !link || !inviter || inviter.bannedAt || link.claimedById || guestLinkExpired(link) ? null : { link, first: firstNameOf(inviter.displayName) };
 }
 
 /** What whoever sent the link thought of it, once they've saved it. */
 async function sendersVerdict(link: { invitedById: string; outingId: string | null }) {
   if (!link.outingId) return null;
-  return (await prisma.visitEntry.findFirst({ where: { userId: link.invitedById, outingId: link.outingId, justMe: false, verdict: { not: null } }, select: { verdict: true } }))?.verdict ?? null;
+  return (await prisma.visitEntry.findFirst({ where: { userId: link.invitedById, outingId: link.outingId, justMe: false, ...NOT_REPORTED, verdict: { not: null } }, select: { verdict: true } }))?.verdict ?? null;
 }
 
 const both = (yours: number, theirs: number) =>
@@ -466,7 +468,7 @@ pagesRouter.get("/u/:code", async (req, res) => {
   const owner = inviteMisses.allowed(ip)
     ? await prisma.user.findFirst({
         where: { OR: [{ friendCode: code }, { inviteCode: code }] },
-        select: { id: true, displayName: true, publicList: true },
+        select: { id: true, displayName: true, publicList: true, bannedAt: true },
       }).catch(() => null)
     : null;
   const unavailable = () => {
@@ -476,10 +478,10 @@ pagesRouter.get("/u/:code", async (req, res) => {
 <p>Its owner may have made it private. Chili keeps every restaurant, café and bar you love, and your own best spots.</p>
 <a class="btn" href="${storeLink("list")}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
   };
-  if (!owner?.publicList) return unavailable();
+  if (!owner?.publicList || owner.bannedAt) return unavailable();
 
   const visits = await prisma.visitEntry.findMany({
-    where: { userId: owner.id, verdict: { not: null }, justMe: false },
+    where: { userId: owner.id, verdict: { not: null }, justMe: false, ...NOT_REPORTED },
     select: {
       ...saidSelect, applePlaceId: true, customName: true, customCuisine: true, customArea: true,
       city: true, lat: true, lng: true, verdict: true,

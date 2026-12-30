@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import crypto from "node:crypto";
 import { Router, type Request } from "express";
 import { z } from "zod";
@@ -104,7 +105,7 @@ async function outingView(outingId: string, viewerId: string) {
   // Each joined person's own visit: their rating, and (for people in it) their photos.
   const visits = joined
     ? await prisma.visitEntry.findMany({
-        where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false },
+        where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false, AND: [{ OR: [{ userId: viewerId }, NOT_REPORTED] }] },
         select: { id: true, userId: true, clientKey: true, verdict: true },
       })
     : [];

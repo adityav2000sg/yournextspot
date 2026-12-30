@@ -4,7 +4,7 @@ import { env, hasEmail } from "../env.js";
 const resend = hasEmail ? new Resend(env.resendApiKey) : null;
 
 /** Resend answers with an error rather than throwing one: log it, and say whether the email went. */
-async function deliver(mail: { to: string | string[]; subject: string; text: string; html?: string }): Promise<{ delivered: boolean }> {
+async function deliver(mail: { to: string | string[]; subject: string; text: string; html?: string; replyTo?: string }): Promise<{ delivered: boolean }> {
   const { error } = await resend!.emails.send({ from: env.otpFromEmail, ...mail });
   if (error) console.error(`[email] "${mail.subject.replace(/\d{6}/, "******")}" wasn't sent: ${error.message}`);
   return { delivered: !error };
@@ -36,6 +36,15 @@ export function otpHtml(code: string) {
   </div>`;
 }
 
+/** A plain note to one person, that they can answer. */
+export async function deliverPlain(to: string, subject: string, text: string, replyTo: string): Promise<{ delivered: boolean }> {
+  if (!resend) {
+    console.warn(`[email] "${subject}" not sent: no email provider.`);
+    return { delivered: false };
+  }
+  return deliver({ to, subject, text, replyTo });
+}
+
 /** Tells whoever looks after Chili that someone reported a post or a person. Ids only, plus the reporter's words. */
 export async function sendReportAlert(r: { id: string; reason: string; details: string | null; visitId: string | null; reportedUserId: string | null }) {
   const to = env.reportsEmail || env.adminEmails[0];
@@ -43,13 +52,13 @@ export async function sendReportAlert(r: { id: string; reason: string; details: 
     `Someone reported ${r.details?.startsWith("Message: ") ? "a message" : r.visitId ? "a post" : "a person"} on Chili (${r.reason}).`,
     r.details ? `Their words: ${r.details}` : "",
     `Report ${r.id}${r.visitId ? `, post ${r.visitId}` : ""}${r.reportedUserId ? `, person ${r.reportedUserId}` : ""}.`,
-    "App Review expects action within 24 hours: remove the post, or block or delete the account.",
+    "A reported post or comment is hidden from everyone until you decide. Look within 24 to 48 hours, sooner if you can: Apple's reviewers have asked other apps for 24.",
   ].filter(Boolean).join("\n\n");
   if (!resend || !to) {
     console.warn(`[report] ${text.replace(/\n+/g, " ")}`);
     return { delivered: false as const };
   }
-  return deliver({ to, subject: `Chili report: ${r.reason}`, text });
+  return deliver({ to, subject: r.reason === "illegal" ? "Chili report: ILLEGAL, look at this first" : `Chili report: ${r.reason}`, text });
 }
 
 /** A note to Chili's editors (ADMIN_EMAILS): the daily numbers, a failed restore drill. Console only without Resend. */

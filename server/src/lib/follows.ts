@@ -74,14 +74,15 @@ export async function relation(viewer: string, other: string): Promise<Relation>
 /** What `viewer` may see of `owner`. "none" also when either has blocked the other, or the owner is gone or banned. */
 export async function closeness(viewer: string, owner: string): Promise<Closeness> {
   if (viewer === owner) return "self";
-  const [blocked, who, r] = await Promise.all([
+  const [blocked, both, r] = await Promise.all([
     blockedIds(viewer),
-    prisma.user.findUnique({ where: { id: owner }, select: { account: true, bannedAt: true } }),
+    prisma.user.findMany({ where: { id: { in: [owner, viewer] } }, select: { id: true, account: true, bannedAt: true } }),
     relation(viewer, owner),
   ]);
-  if (!who || blocked.has(owner)) return "none";
-  if (r.friends) return "friend";   // a banned friend stays as they were
-  if (who.bannedAt) return "none";
+  const who = both.find((u) => u.id === owner);
+  // A ban works both ways: nobody sees them, and they see nobody.
+  if (!who || blocked.has(owner) || both.some((u) => u.bannedAt)) return "none";
+  if (r.friends) return "friend";
   // Going back to not having chosen isn't possible, so an accepted follower always follows a public or private account.
   if (r.youFollow === "following") return "follower";
   return who.account === "public" ? "anyone" : "none";

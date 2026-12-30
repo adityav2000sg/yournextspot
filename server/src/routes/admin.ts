@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { removeMessage } from "../lib/chats.js";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
-import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { forgetStanding, requireAuth, type AuthPayload } from "../lib/auth.js";
+import { forgetGoneReporters, tellThem } from "../lib/moderation.js";
 import { safeTimeZone } from "../lib/friendStats.js";
 
 /**
@@ -114,14 +115,16 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
     const kind = r.messageId ? "message" : r.commentId ? "comment" : r.visitId ? "visit" : "user";
     const key = r.messageId ? `m:${r.messageId}` : r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
     const cur = rows.get(key);
-    if (cur) { cur.reporters++; continue; }
+    if (cur) { cur.reporters++; if (r.reason === "illegal") cur.reason = r.reason; continue; }
     rows.set(key, {
       id: r.id, kind, reason: r.reason, details: r.details, commentText: r.commentText, visitId: r.visitId,
       reportedUser: r.reportedUser ? { id: r.reportedUser.id, name: r.reportedUser.displayName ?? "Someone", banned: !!r.reportedUser.bannedAt } : null,
       reporters: 1, createdAt: r.createdAt,
     });
   }
-  res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()] });
+  // Anything somebody called illegal comes first.
+  const urgent = (r: { reason: string }) => (r.reason === "illegal" ? 0 : 1);
+  res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()].sort((a, b) => urgent(a) - urgent(b)) });
 });
 
 /** Every open report about the same thing as this one. */
@@ -132,18 +135,28 @@ async function sameTarget(id: string) {
   return { r, where: { ...where, status: "open" } };
 }
 
-/** Hide: a comment or chat message is deleted (its words stay on the report); a reported visit is deleted. */
+/**
+ * Hide: a comment or chat message is deleted (its words stay on the report); a reported visit is deleted. Whoever wrote
+ * it gets an email saying what went, why, and how to ask for another look. {tell: false} leaves that out, for when
+ * telling them could get in the way of the police or put somebody at risk.
+ */
 adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
   const t = await sameTarget(req.params.id);
   if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  const visit = !t.r.messageId && !t.r.commentId && t.r.visitId
+    ? await prisma.visitEntry.findUnique({ where: { id: t.r.visitId }, select: { userId: true, customName: true } }) : null;
   if (t.r.messageId) await removeMessage(t.r.messageId);
   else if (t.r.commentId) await prisma.visitComment.deleteMany({ where: { id: t.r.commentId } });
   else if (t.r.visitId) await prisma.visitEntry.deleteMany({ where: { id: t.r.visitId } });
   const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "actioned" } });
   // Deleting the visit sets visitId to null on its reports, so mark this one directly too.
   await prisma.contentReport.update({ where: { id: t.r.id }, data: { status: "actioned" } }).catch(() => null);
-  res.json({ ok: true, reports: done.count });
+  await forgetGoneReporters();
+  const kind = t.r.messageId ? "message" as const : t.r.commentId ? "comment" as const : t.r.visitId ? "visit" as const : null;
+  const told = !!kind && req.body?.tell !== false
+    && await tellThem(visit?.userId ?? t.r.reportedUserId, { kind, name: kind === "visit" ? visit?.customName?.trim() || "a spot" : t.r.commentText ?? "" });
+  res.json({ ok: true, reports: done.count, told });
 });
 
 adminRouter.post("/admin/reports/:id/dismiss", requireAuth, async (req, res) => {
@@ -151,10 +164,15 @@ adminRouter.post("/admin/reports/:id/dismiss", requireAuth, async (req, res) => 
   const t = await sameTarget(req.params.id);
   if (!t) return res.status(404).json({ error: "That report isn't there any more." });
   const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "dismissed" } });
+  await forgetGoneReporters();
   res.json({ ok: true, reports: done.count });
 });
 
-/** Ban: no comments or chilis, and their comments are hidden. Unban with DELETE. Their open reports are closed. */
+/**
+ * Ban: out of sight of everyone, seeing nobody, and unable to write to or share with anyone (lib/moderation.ts). Their
+ * own diary, their export and Delete account go on working. Unban with DELETE and everything is as it was. Their open
+ * reports are closed. They're emailed why and how to object, unless {tell: false}.
+ */
 adminRouter.post("/admin/users/:id/ban", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
   const u = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, email: true } });
@@ -162,11 +180,15 @@ adminRouter.post("/admin/users/:id/ban", requireAuth, async (req, res) => {
   if (env.adminEmails.includes(u.email.toLowerCase())) return res.status(400).json({ error: "Editors can't be banned." });
   await prisma.user.update({ where: { id: u.id }, data: { bannedAt: new Date() } });
   await prisma.contentReport.updateMany({ where: { reportedUserId: u.id, status: "open" }, data: { status: "actioned" } });
-  res.json({ ok: true, banned: true });
+  await forgetGoneReporters();
+  forgetStanding(u.id);
+  const told = req.body?.tell !== false && await tellThem(u.id, { kind: "ban" });
+  res.json({ ok: true, banned: true, told });
 });
 
 adminRouter.delete("/admin/users/:id/ban", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
   await prisma.user.updateMany({ where: { id: req.params.id }, data: { bannedAt: null } });
+  forgetStanding(req.params.id);
   res.json({ ok: true, banned: false });
 });

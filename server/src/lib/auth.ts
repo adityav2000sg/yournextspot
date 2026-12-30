@@ -3,10 +3,11 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
+import { bannedMay, CUT_OFF } from "./moderation.js";
 
 const COOKIE_NAME = "yns_token";
 
-export type AuthPayload = { userId: string; email: string; jti?: string; iat?: number; exp?: number };
+export type AuthPayload = { userId: string; email: string; jti?: string; iat?: number; exp?: number; /** Set by requireAuth, never read from the token: what they share is out of sight (lib/social.ts). */ banned?: boolean };
 
 /** Every token gets its own id (jti), so signing out on one phone can cancel just that sign-in. */
 export function signToken(payload: AuthPayload, expiresIn: `${number}d` = "30d") {
@@ -50,14 +51,14 @@ export function readToken(req: Request): AuthPayload | null {
 // Whether each signed-in account still exists, and from when its sign-ins count ("Sign out everywhere"),
 // remembered for a minute so most requests skip the lookup.
 const ACCOUNT_TTL_MS = 60_000;
-const accounts = new Map<string, { exists: boolean; validAfter: number; at: number }>();
+const accounts = new Map<string, { exists: boolean; banned: boolean; validAfter: number; at: number }>();
 
 async function account(userId: string) {
   const now = Date.now();
   const hit = accounts.get(userId);
   if (hit && now - hit.at < ACCOUNT_TTL_MS) return hit;
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, tokensValidAfter: true } });
-  const row = { exists: Boolean(u), validAfter: u?.tokensValidAfter ? u.tokensValidAfter.getTime() : 0, at: now };
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, tokensValidAfter: true, bannedAt: true } });
+  const row = { exists: Boolean(u), banned: Boolean(u?.bannedAt), validAfter: u?.tokensValidAfter ? u.tokensValidAfter.getTime() : 0, at: now };
   if (accounts.size > 50_000) accounts.clear();
   accounts.set(userId, row);
   return row;
@@ -65,7 +66,12 @@ async function account(userId: string) {
 
 /** Call when an account is deleted, so its tokens stop working straight away on this server. */
 export function forgetAccount(userId: string) {
-  accounts.set(userId, { exists: false, validAfter: 0, at: Date.now() });
+  accounts.set(userId, { exists: false, banned: false, validAfter: 0, at: Date.now() });
+}
+
+/** Call when somebody is banned or let back, so it counts from their next tap. */
+export function forgetStanding(userId: string) {
+  accounts.delete(userId);
 }
 
 // Cancelled single sign-ins, by token id. Checked against the table, remembered a minute either way.
@@ -94,7 +100,7 @@ export async function revokeAllTokens(userId: string) {
   // Whole seconds, a second back: a token's iat is in seconds, and the new one for this phone must count.
   const at = new Date(Math.floor(Date.now() / 1000) * 1000);
   await prisma.user.update({ where: { id: userId }, data: { tokensValidAfter: at } });
-  accounts.set(userId, { exists: true, validAfter: at.getTime(), at: Date.now() });
+  accounts.delete(userId);   // read again on the next request
   return at;
 }
 
@@ -112,6 +118,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   // Issued before "Sign out everywhere" (iat is in whole seconds, as is the cut-off).
   if (a.validAfter && (typeof auth.iat !== "number" || auth.iat * 1000 < a.validAfter)) return res.status(401).json({ error: "Signed out." });
   if (auth.jti && (await isRevoked(auth.jti))) return res.status(401).json({ error: "Signed out." });
-  (req as Request & { auth: AuthPayload }).auth = auth;
+  if (a.banned && !bannedMay(req.method, req.originalUrl)) return res.status(403).json(CUT_OFF);
+  (req as Request & { auth: AuthPayload }).auth = { ...auth, banned: a.banned };
   next();
 }

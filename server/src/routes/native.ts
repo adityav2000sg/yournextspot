@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import crypto from "node:crypto";
@@ -821,7 +822,8 @@ nativeRouter.put("/lists/:clientKey", requireAuth, async (req, res) => {
   if (sharing && isObjectionable(body.data.name)) return res.status(400).json(BLOCKED);
   // Collaborators: your friends only, nobody blocked.
   let collaborators: string[] | undefined;
-  if (body.data.collaboratorIds) {
+  // Banned: who's on it stays as it was, out of sight, so nobody is dropped if the ban is lifted.
+  if (body.data.collaboratorIds && !me(req).banned) {
     const blocked = await blockedIds(userId);
     const links = await prisma.friendship.findMany({
       where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: { in: body.data.collaboratorIds } }, { addresseeId: userId, requesterId: { in: body.data.collaboratorIds } }] },
@@ -898,9 +900,9 @@ nativeRouter.get("/lists/shared/:token", async (req, res) => {
   const token = req.params.token.replace(/%2D/gi, "-").replace(/%5F/gi, "_").slice(0, 40);
   const l = await prisma.placeList.findUnique({
     where: { shareToken: token },
-    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] }, user: { select: { id: true, displayName: true, avatarAt: true } } },
+    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] }, user: { select: { id: true, displayName: true, avatarAt: true, bannedAt: true } } },
   });
-  if (!l || !l.shared) return res.status(404).json({ error: "That list isn't shared any more." });
+  if (!l || !l.shared || l.user.bannedAt) return res.status(404).json({ error: "That list isn't shared any more." });
   res.set("Cache-Control", "public, max-age=60").json({
     name: l.name, owner: person(l.user), items: l.items.map((i) => ({ placeKey: i.placeKey, place: i.place })),
   });
@@ -1048,7 +1050,7 @@ nativeRouter.get("/me/taste-twin", requireAuth, async (req, res) => {
   if (!friends.length) return res.json({ twin: null, friends: [] });
   const select = { userId: true, applePlaceId: true, customName: true, customCategory: true, city: true, lat: true, lng: true, verdict: true, visitDate: true };
   const visits = await prisma.visitEntry.findMany({
-    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: friends.map((f) => f.id) }, justMe: false, NOT: sealedFor(userId) }] },
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: friends.map((f) => f.id) }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) }] },
     select,
     orderBy: { visitDate: "desc" },
     take: 50_000,
@@ -1123,7 +1125,7 @@ export async function passportFor(userId: string, owner: { id: string; timeZone:
 
   // `all` for how many places and when; what they thought only from the ones that aren't sealed (lib/sealed.ts).
   const [all, sealedRows, mine] = await Promise.all([
-    prisma.visitEntry.findMany({ where: { userId: other, verdict: { not: null }, justMe: false }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }] }),
+    prisma.visitEntry.findMany({ where: { userId: other, verdict: { not: null }, justMe: false, ...NOT_REPORTED }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }] }),
     prisma.visitEntry.findMany({ where: { userId: other, ...sealedFor(userId) }, select: { id: true } }),
     prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }], take: 3000 }),
   ]);
@@ -1212,7 +1214,7 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
       select: { id: true },
     }),
     prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, sharePhotos: true, shareCompany: true, shareSpend: true } }),
-    prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: other, verdict: { not: null }, justMe: false } }),
+    prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: other, verdict: { not: null }, justMe: false, ...NOT_REPORTED } }),
   ]);
   if (!friend || !link || blocked.has(other) || !friend.shareVisits || !v) return notFound();
   res.json({ friend: person(friend), visit: await takeFor(userId, friend, v, "friend") });
@@ -1438,7 +1440,7 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
       userId: { in: friendIds },
       user: { shareVisits: true },
       verdict: { not: null },
-      justMe: false,
+      justMe: false, ...NOT_REPORTED,
       ...(before && Number.isFinite(before.getTime()) ? { createdAt: { lt: before } } : {}),
     },
     include: { user: { select: { id: true, displayName: true, avatarAt: true, username: true } } },
@@ -1475,7 +1477,7 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     userId: z.string().max(100).optional(),
     commentId: z.string().max(100).optional(),
     messageId: z.string().max(100).optional(),
-    reason: z.enum(["inappropriate", "spam", "harassment", "misleading", "other"]),
+    reason: z.enum(["illegal", "inappropriate", "spam", "harassment", "misleading", "other"]),
     details: z.string().trim().max(500).optional(),
   }).refine((b) => b.visitId || b.userId || b.commentId || b.messageId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
@@ -1509,14 +1511,24 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     if (!u) return res.status(404).json({ error: "That person isn't on Chili any more." });
   }
   if (reportedUserId === reporterId) return res.status(400).json({ error: "You can delete your own posts instead." });
-  const report = await prisma.contentReport.create({
+  // The same thing reported twice by one person is one report, so the editors' count of who said so is true.
+  const same = await prisma.contentReport.findFirst({
+    where: {
+      reporterId, status: "open", messageId: body.data.messageId ?? null, commentId: body.data.commentId ?? null,
+      visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null,
+    },
+    select: { id: true, reason: true },
+  });
+  // Said again with a stronger reason: that counts, and somebody hears about it.
+  if (same && (same.reason === "illegal" || body.data.reason !== "illegal")) return res.status(201).json({ received: true });
+  const report = same ? await prisma.contentReport.update({ where: { id: same.id }, data: { reason: "illegal", ...(body.data.details ? { details: body.data.details } : {}) } }) : await prisma.contentReport.create({
     data: {
       reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null,
       commentId: body.data.commentId ?? null, commentText, messageId: body.data.messageId ?? null,
     },
   });
   res.status(201).json({ received: true });
-  // App Review expects reports to be acted on within a day, so someone has to hear about them.
+  // It's hidden from everyone already (lib/moderation.ts); somebody still has to look, within 48 hours.
   const details = report.commentText ? `${report.messageId ? "Message" : "Comment"}: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
   sendReportAlert({ id: report.id, reason: report.reason, details, visitId: report.visitId, reportedUserId: report.reportedUserId })
     .catch((e) => console.error("report alert", e));

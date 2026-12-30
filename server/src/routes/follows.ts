@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -129,7 +130,7 @@ followsRouter.get("/people/:id", requireAuth, async (req, res) => {
   };
   if (near === "none" || !owner.shareVisits) {
     const places = owner.shareVisits ? await prisma.visitEntry.findMany({
-      where: { userId: id, verdict: { not: null }, justMe: false }, select: { applePlaceId: true, customName: true, city: true, customArea: true },
+      where: { userId: id, verdict: { not: null }, justMe: false, ...NOT_REPORTED }, select: { applePlaceId: true, customName: true, city: true, customArea: true },
     }) : null;
     const spots = places && distinctPlaces(places);
     return res.json({ ...head, ...numbers, sharing: false, spots });
@@ -145,7 +146,7 @@ followsRouter.get("/people/:id/visits/:visitId", requireAuth, async (req, res) =
   const owner = await someone(viewer, id);
   const near = owner ? await closeness(viewer, id) : "none";
   const visit = owner?.shareVisits && near !== "none"
-    ? await prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: id, verdict: { not: null }, justMe: false } }) : null;
+    ? await prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: id, verdict: { not: null }, justMe: false, ...NOT_REPORTED } }) : null;
   if (!owner || !visit) return res.status(404).json({ error: "That visit isn't there any more." });
   res.set("Cache-Control", "private, no-store").json({ person: person(owner), sees: near, visit: await takeFor(viewer, owner, visit, near) });
 });

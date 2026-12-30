@@ -1,12 +1,30 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 
-/** Everyone this person has blocked or been blocked by. Neither side sees the other anywhere. */
+/**
+ * Everyone this person has blocked or been blocked by, and everyone who's banned. Neither side sees the other anywhere.
+ * Someone banned sees nobody they know either: a ban is often for what somebody did with what they could see.
+ */
 export async function blockedIds(userId: string) {
-  const rows = await prisma.blockedUser.findMany({
-    where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
-  });
-  return new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)));
+  const [rows, banned] = await Promise.all([
+    prisma.blockedUser.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } }),
+    prisma.user.findMany({ where: { bannedAt: { not: null } }, select: { id: true } }),
+  ]);
+  const out = new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)));
+  for (const b of banned) if (b.id !== userId) out.add(b.id);
+  if (banned.some((b) => b.id === userId)) for (const id of await everyoneTheyKnow(userId)) out.add(id);
+  return out;
+}
+
+async function everyoneTheyKnow(id: string): Promise<string[]> {
+  const [friends, follows, tables, crews] = await Promise.all([
+    prisma.friendship.findMany({ where: { OR: [{ requesterId: id }, { addresseeId: id }] }, select: { requesterId: true, addresseeId: true } }),
+    prisma.follow.findMany({ where: { OR: [{ followerId: id }, { followeeId: id }] }, select: { followerId: true, followeeId: true } }),
+    prisma.outingMember.findMany({ where: { outing: { members: { some: { userId: id } } } }, select: { userId: true } }),
+    prisma.crewMember.findMany({ where: { crew: { members: { some: { userId: id } } } }, select: { userId: true } }),
+  ]);
+  const all = [...friends.flatMap((f) => [f.requesterId, f.addresseeId]), ...follows.flatMap((f) => [f.followerId, f.followeeId]), ...tables.map((m) => m.userId), ...crews.map((m) => m.userId)];
+  return all.filter((x): x is string => !!x && x !== id);
 }
 
 /** Friends this person has muted: out of their feed, and their alerts stop. The muted person isn't told. */

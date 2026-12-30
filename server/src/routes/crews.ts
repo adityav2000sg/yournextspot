@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import crypto from "node:crypto";
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
@@ -33,7 +34,7 @@ const MAX_CREWS = 30;
 
 const person = (u: { id: string; displayName: string | null; avatarAt?: Date | null }) =>
   ({ id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null });
-const personSelect = { id: true, displayName: true, avatarAt: true } as const;
+const personSelect = { id: true, displayName: true, avatarAt: true, bannedAt: true } as const;
 const firstName = (n: string | null | undefined) => (n ?? "").trim().split(/\s+/)[0] || "A friend";
 
 async function friendIds(userId: string): Promise<Set<string>> {
@@ -48,7 +49,9 @@ async function friendIds(userId: string): Promise<Set<string>> {
 async function addable(adder: string, ids: string[], existing: string[]): Promise<string[]> {
   const friends = await friendIds(adder);
   const out: string[] = [];
-  const blockSets = await Promise.all([adder, ...existing].map((id) => blockedIds(id)));
+  // Someone banned is out of sight in here (lib/social.ts): who they know doesn't keep anybody out.
+  const banned = new Set((await prisma.user.findMany({ where: { id: { in: existing }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
+  const blockSets = await Promise.all([adder, ...existing.filter((id) => !banned.has(id))].map((id) => blockedIds(id)));
   for (const id of new Set(ids)) {
     if (id === adder || !friends.has(id) || existing.includes(id)) continue;
     if (blockSets.some((b) => b.has(id))) continue;
@@ -61,7 +64,7 @@ async function loadCrew(crewId: string, viewer: string) {
   const crew = await prisma.crew.findUnique({
     where: { id: crewId },
     include: {
-      members: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { user: { select: { id: true, displayName: true, avatarAt: true, shareVisits: true } } } },
+      members: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { user: { select: { ...personSelect, shareVisits: true } } } },
       places: { orderBy: { createdAt: "desc" } },
     },
   });
@@ -69,8 +72,17 @@ async function loadCrew(crewId: string, viewer: string) {
   return crew;
 }
 
-function nextPicker<M>(members: M[], turn: number): M | null {
-  return members.length ? members[((turn % members.length) + members.length) % members.length] : null;
+type Seat = { user: { bannedAt: Date | null } };
+const seatAt = <M>(members: M[], turn: number) => members[((turn % members.length) + members.length) % members.length];
+
+/** The turn, moved past anyone who's banned: nobody waits for someone they can't see. */
+function turnNow(members: Seat[], turn: number): number {
+  for (let i = 0; i < members.length; i++) if (!seatAt(members, turn + i).user.bannedAt) return turn + i;
+  return turn;
+}
+
+function nextPicker<M extends Seat>(members: M[], turn: number): M | null {
+  return members.length ? seatAt(members, turnNow(members, turn)) : null;
 }
 
 /**
@@ -100,7 +112,7 @@ crewsRouter.get("/crews", requireAuth, async (req, res) => {
     where: { members: { some: { userId } } },
     orderBy: { updatedAt: "desc" },
     include: {
-      members: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { user: { select: { id: true, displayName: true, avatarAt: true } } } },
+      members: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { user: { select: personSelect } } },
       _count: { select: { places: true } },
     },
   });
@@ -145,7 +157,7 @@ crewsRouter.get("/crews/:id", requireAuth, async (req, res) => {
   const visible = members.filter((m) => m.userId === userId || (friends.has(m.userId) && m.user.shareVisits)).map((m) => m.userId);
   const visits = await prisma.visitEntry.findMany({
     // Others never see "just me" visits; your own count for you.
-    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false, NOT: sealedFor(userId) }] },
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) }] },
     orderBy: { visitDate: "desc" },
     take: 1500,
   });
@@ -244,10 +256,11 @@ crewsRouter.post("/crews/:id/picked", requireAuth, async (req, res) => {
     await hold(tx, crew.id);
     const now = await tx.crew.findUnique({ where: { id: crew.id }, include: { members: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { user: { select: personSelect } } } } });
     if (!now) return null;
-    const has = nextPicker(now.members, now.turn);
+    const turn = turnNow(now.members, now.turn);
+    const has = nextPicker(now.members, turn);
     if (again || (was && has?.userId !== was)) return has;
-    await tx.crew.update({ where: { id: crew.id }, data: { turn: now.turn + 1 } });
-    return nextPicker(now.members, now.turn + 1);
+    await tx.crew.update({ where: { id: crew.id }, data: { turn: turn + 1 } });
+    return nextPicker(now.members, turn + 1);
   });
   res.json({ nextPicker: pick ? person(pick.user) : null });
 });
@@ -308,9 +321,9 @@ async function liveLink(raw: unknown) {
   const token = crewToken(raw);
   const link = token ? await prisma.crewLink.findUnique({
     where: { token },
-    include: { invitedBy: { select: { id: true, displayName: true, avatarAt: true } }, crew: { include: { members: { select: { userId: true } } } } },
+    include: { invitedBy: { select: { id: true, displayName: true, avatarAt: true, bannedAt: true } }, crew: { include: { members: { select: { userId: true, user: { select: { bannedAt: true } } } } } } },
   }) : null;
-  return link && !crewLinkExpired(link) && link.crew.members.some((m) => m.userId === link.invitedById) ? link : null;
+  return link && !link.invitedBy.bannedAt && !crewLinkExpired(link) && link.crew.members.some((m) => m.userId === link.invitedById) ? link : null;
 }
 
 /** What the invite page and the app's first screen show before sign-in: the crew's name, its size and who sent it. */
@@ -342,7 +355,7 @@ crewsRouter.post("/crew-links/:token/join", requireAuth, async (req, res) => {
   const done = (joined: boolean) => res.json({ crewId: crew.id, name: crew.name, friend: person(invitedBy), joined });
   if (invitedBy.id === userId) return done(false);
   const blocked = await blockedIds(userId);
-  if (blocked.has(invitedBy.id) || (!already && crew.members.some((m) => blocked.has(m.userId)))) return res.status(404).json(LINK_GONE);
+  if (blocked.has(invitedBy.id) || (!already && crew.members.some((m) => blocked.has(m.userId) && !m.user.bannedAt))) return res.status(404).json(LINK_GONE);
 
   let joined = false;
   if (!already) {

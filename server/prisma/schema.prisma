@@ -187,6 +187,7 @@ model User {
   chatWants              ChatWant[]
 
   @@index([emailHash])
+  @@index([bannedAt])
 }
 
 // "Ask for a change" on a set username, answered by Chili's editors. One open per person (partial unique index in the
@@ -347,8 +348,9 @@ model SpotPhoto {
 
 model ContentReport {
   id             String      @id @default(cuid())
-  reporter       User        @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  reporterId     String
+  // SetNull: a report outlives its reporter's account, without saying who that was.
+  reporter       User?       @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterId     String?
   review         Review?     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   reviewId       String?
   photo          SpotPhoto?  @relation(fields: [photoId], references: [id], onDelete: Cascade)

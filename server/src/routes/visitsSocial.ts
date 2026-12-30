@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { closeness } from "../lib/follows.js";
@@ -13,7 +14,7 @@ import { firstOf, pushText, yourSpot } from "../lib/pushText.js";
  * G10 chilis and comments on visits, and Q8 "closed for good". Mounted under /native.
  *
  * Who can see a visit's chilis and comments: its owner, and the owner's friends who can see the visit (sharing on,
- * nobody blocked either way). A comment reported by two different people is hidden until someone reviews it.
+ * nobody blocked either way). A reported comment is hidden until an editor has looked at it.
  */
 export const visitsSocialRouter = Router();
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
@@ -23,7 +24,6 @@ const chiliTries = slidingWindow(300, 24 * 3_600_000, "social.chiliTries");
 const closedTries = slidingWindow(20, 24 * 3_600_000, "social.closedTries");
 // One push per person per visit per kind an hour, so a burst of chilis is one alert.
 const pushOnce = slidingWindow(1, 3_600_000, "social.pushOnce");
-export const HIDE_AFTER_REPORTS = 2;
 export const CLOSED_AFTER = 2;
 
 type Visit = { id: string; userId: string; customName: string | null };
@@ -37,6 +37,7 @@ export async function visibleVisit(viewer: string, visitId: string): Promise<Vis
   if (!v) return null;
   if (v.userId === viewer) return v;
   if (v.verdict === null || v.justMe || !v.user.shareVisits) return null;
+  if (!(await prisma.visitEntry.count({ where: { id: v.id, ...NOT_REPORTED } }))) return null;
   // Friends, and for people who chose an account: followers, and anyone when it is public.
   return (await closeness(viewer, v.userId)) === "none" ? null : v;
 }
@@ -68,14 +69,13 @@ async function isBanned(userId: string) {
   return !!(await prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true } }))?.bannedAt;
 }
 
-/** Comments reported by at least two different people. */
+/** Comments somebody reported that no editor has looked at yet. Like a post (NOT_REPORTED), one that was cleared stays up. */
 async function hiddenComments(visitIds: string[]) {
-  const reported = await prisma.contentReport.groupBy({
-    by: ["commentId"],
-    where: { commentId: { not: null }, visitId: { in: visitIds }, status: "open" },
-    _count: { reporterId: true },
+  const reported = await prisma.contentReport.findMany({
+    where: { commentId: { not: null }, visitId: { in: visitIds }, status: { in: ["open", "dismissed"] } }, select: { commentId: true, status: true },
   });
-  const ids = reported.filter((r) => r._count.reporterId >= HIDE_AFTER_REPORTS).map((r) => r.commentId!);
+  const cleared = new Set(reported.filter((r) => r.status === "dismissed").map((r) => r.commentId));
+  const ids = reported.filter((r) => !cleared.has(r.commentId)).map((r) => r.commentId!);
   if (ids.length === 0) return [];
   return prisma.visitComment.findMany({ where: { id: { in: ids } }, select: { id: true, visitId: true } });
 }

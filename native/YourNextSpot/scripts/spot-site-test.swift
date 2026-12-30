@@ -27,6 +27,11 @@ t("Shang Palace", "https://www.shangri-la.com/singapore/shangrila/dining/restaur
 t("Summer Palace", "https://www.regenthotels.com/regent-singapore/dining/summer-palace", "", .about)
 t("Odette", "https://www.nationalgallery.sg/visit/dining/odette", "Odette | National Gallery", .about)
 t("Colony", "https://www.ritzcarlton.com/en/hotels/sinrz/dining/", "Dining", .about, h1: "Colony")
+// Its shop, not its table
+t("Burnt Ends", "https://bakery.burntends.com.sg/", "Burnt Ends Bakery", .elsewhere)
+t("Dishoom", "https://store.dishoom.com/", "Dishoom Store", .elsewhere)
+t("Burnt Ends Bakery", "https://bakery.burntends.com.sg/", "Burnt Ends Bakery", .own)
+t("The Wine Shop", "https://shop.com.sg/", "The Wine Shop", .own)
 // Its own
 t("Burnt Ends", "https://www.burntends.com.sg/", "Home", .own)
 t("Odette", "https://www.odetterestaurant.com/", "", .own)

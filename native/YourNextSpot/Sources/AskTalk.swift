@@ -117,7 +117,9 @@ final class AskTalk: ObservableObject {
             else if f.intent == .memory, !f.vibes.contains(where: AskSolo.isSolo) { f.vibes.append(AskSolo.tag) }
         }
         // "Zuma", after "Where shall I book?", and "make it 8" while a table is on screen.
-        if understood == nil, Tables.isOn { f = heard(q, f) }
+        // Only a name, right after Chili asked where, is where: whatever the server made of the name on its own.
+        let named = halfTable != nil && f.intent != .book && AskDiary.sameName(f.place, q) && q.split(separator: " ").count <= f.place.split(separator: " ").count + 1
+        if Tables.isOn, understood == nil || named { f = heard(q, f) }
         let rest = halfTrip
         halfTrip = nil
         var said = q
@@ -134,7 +136,7 @@ final class AskTalk: ObservableObject {
         let left = 0.9 * Double(steps.count) - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
-        last = understood ?? (f.intent == .book ? f : nil); asked = f
+        last = named ? f : understood ?? (f.intent == .book ? f : nil); asked = f
         stage = .answered(reply)
         turn += 1
     }

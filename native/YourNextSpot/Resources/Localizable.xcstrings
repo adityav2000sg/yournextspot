@@ -118128,34 +118128,6 @@
         }
       }
     },
-    "Accounts are for people aged 13 and over. What you log stays on this phone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las cuentas son para personas de 13 años o más. Lo que registres se queda en este teléfono."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As contas são para quem tem 13 anos ou mais. O que você registrar fica neste telefone."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As contas são para quem tem 13 anos ou mais. O que registares fica neste telefone."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konta są dla osób, które mają co najmniej 13 lat. To, co zapiszesz, zostaje na tym telefonie."
-          }
-        }
-      }
-    },
     "What you've added here goes on your earlier visit. Its verdict stays.": {
       "extractionState": "manual",
       "localizations": {
@@ -136806,6 +136778,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dodaj rachunek"
+          }
+        }
+      }
+    },
+    "Accounts are for people aged 16 and over. What you log stays on this phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las cuentas son para personas de 16 años o más. Lo que registres se queda en este teléfono."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As contas são para quem tem 16 anos ou mais. O que você registrar fica neste telefone."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As contas são para quem tem 16 anos ou mais. O que registares fica neste telefone."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konta są dla osób, które mają co najmniej 16 lat. To, co zapiszesz, zostaje na tym telefonie."
+          }
+        }
+      }
+    },
+    "By continuing, you say you're 16 or older and agree to the [Terms](%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al continuar, confirmas que tienes 16 años o más y aceptas los [Términos](%@)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao continuar, você confirma que tem 16 anos ou mais e aceita os [Termos](%@)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao continuares, confirmas que tens 16 anos ou mais e aceitas os [Termos](%@)."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontynuując, potwierdzasz, że masz co najmniej 16 lat, i akceptujesz [Warunki](%@)."
           }
         }
       }

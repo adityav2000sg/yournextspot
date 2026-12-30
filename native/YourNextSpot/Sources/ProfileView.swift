@@ -693,15 +693,20 @@ struct SignInButtons: View {
     #endif
     var body: some View {
         #if !APPCLIP
-        // An account is for 13 and over. Only known where a law has Apple say so.
-        if AgeBand.known == .under13 {
-            Text("Accounts are for people aged 13 and over. What you log stays on this phone.")
+        // An account is for 16 and over. Only known where a law has Apple say so; everyone else says it by carrying on.
+        if let b = AgeBand.known, b == .under13 || b == .from13 {
+            Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).id(band)
         } else { buttons }
         #else
         buttons
         #endif
+    }
+    /// The terms only count for people who were told about them before they signed in.
+    private static var agreeing: AttributedString {
+        let s = String(localized: "By continuing, you say you're 16 or older and agree to the [Terms](\(AppConfig.apiBase.appendingPathComponent("terms").absoluteString)).")
+        return (try? AttributedString(markdown: s)) ?? AttributedString(s)
     }
     private var buttons: some View {
         VStack(spacing: 12) {
@@ -729,6 +734,10 @@ struct SignInButtons: View {
                 .buttonStyle(.plain)
             }
             if session.busy { ProgressView().padding(.top, 4) }
+            Text(Self.agreeing)
+                .font(Typo.caption).foregroundStyle(Ember.ink2).tint(Ember.ink)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("signin.terms")
         }
         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
     }

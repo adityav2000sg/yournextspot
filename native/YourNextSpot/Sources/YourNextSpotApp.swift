@@ -386,7 +386,13 @@ struct RootView: View {
                 .environment(\.zoomSpace, zoomSpace).environment(\.zoomSources, zoomSources)
         }
         .task { await showdown.listenForSharePlay() }
-        .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
+        .sheet(item: $trips.logPlace, onDismiss: {
+            trips.logDate = nil
+            #if !APPCLIP
+            // More was shared to Chili than the one just logged.
+            shareIn.check()
+            #endif
+        }) { p in
             LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
         #if !APPCLIP

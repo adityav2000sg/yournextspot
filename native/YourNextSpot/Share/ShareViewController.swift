@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Share a TikTok, an Instagram post, any link or a screenshot to Chili. The extension only hands it over: it drops
 /// what was shared in the app group and says so. The app finds the place the next time it opens (link reader,
-/// then Apple Maps) and asks you to confirm before anything goes on your Hit list.
+/// then Apple Maps) and asks what to do with it: keep it, log it, or send it to a friend.
 /// Apple doesn't let a share extension open its app, so "Open Chili" is up to you; it'll be waiting.
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
@@ -105,7 +105,7 @@ struct HandOverSheet: View {
                     case .saved:
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Sent to Chili.").font(SE.display).foregroundStyle(SE.ink)
-                            Text("Open Chili and we'll find the spot so you can add it to your Hit list.")
+                            Text("Open Chili to keep it, log it or send it to a friend.")
                                 .font(.body).foregroundStyle(SE.ink2).fixedSize(horizontal: false, vertical: true)
                         }
                     case .nothing:

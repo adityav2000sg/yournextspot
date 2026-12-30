@@ -1963,6 +1963,35 @@
           }
         }
       }
+    },
+    "Open Chili to keep it, log it or send it to a friend.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Chili para guardarlo, registrarlo o enviárselo a un amigo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o Chili para guardar, registrar ou mandar para um amigo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o Chili para guardar, registar ou enviar a um amigo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz Chili, żeby to zapisać, dodać wizytę albo wysłać znajomej osobie."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

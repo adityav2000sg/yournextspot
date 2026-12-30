@@ -346,8 +346,10 @@ pagesRouter.get("/o/:token", async (req, res) => {
 <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
   // No Android app yet: a button to the App Store would go nowhere.
   const android = /android/i.test(req.get("user-agent") ?? "");
+  // Something to do next for the people a store button can't help, once the eating type page is on (routes/typePage.ts).
+  const typeLink = process.env.TYPE_PAGE === "1" ? `\n<a class="btn glass" href="/type">Name three places you love, see your eating type</a>` : "";
   const keep = android
-    ? `<p class="keep">Chili is on iPhone for now. Your verdict's saved with ${first ? who : "your friend"}.</p>`
+    ? `<p class="keep">Chili is on iPhone for now. Your verdict's saved with ${first ? who : "your friend"}.</p>${typeLink}`
     : `<p class="keep">Chili keeps every spot you love, so you never lose one. Get it and your verdict's there to start from.</p>
 <a class="btn ember" id="get" href="${APP_STORE_URL}">Keep it on Chili</a>
 <a class="btn glass" href="${appLink}">I have Chili, open it</a>

@@ -30,7 +30,7 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 </ul>
 <h2>How we protect people</h2>
 <ul>
-<li><b>Only friends can write to you.</b> A chat can only happen between two people who have both said yes to being friends, and there are no pictures in chats. You can change a message for 15 minutes, or take it back at any time. Your friend sees when you've read something, unless you turn that off.</li>
+<li><b>Only friends can write to you.</b> A chat can only happen between two people who have both said yes to being friends, and there are no pictures in chats. Chats aren't open in every country. You can change a message for 15 minutes, or take it back at any time. Your friend sees when you've read something, unless you turn that off.</li>
 <li><b>You choose who sees what.</b> You can keep a visit to yourself, hide all your visits, or mute or block anybody. If you block someone, neither of you sees the other.</li>
 <li><b>A word filter</b> checks comments, messages and the names of crews and shared lists as you send them. It compares them with a list of slurs and abusive phrases, and refuses the ones that match. It can't understand meaning, so it misses some things and sometimes stops harmless ones. If it stops something it shouldn't, write to us.</li>
 <li><b>Reports go to a person.</b> We act on illegal content once we know about it, and look first at anything that could put a child or somebody's life at risk.</li>
@@ -60,19 +60,24 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 <p>When Chili opens a booking page, a map, a video or any other site, you're dealing with that company, under its own terms, not with us. We don't own or control the places or those sites.</p>
 <p>A bill split is only a sum, worked out from what people typed in. Check it before you pay. Chili doesn't move or hold any money, and what friends owe each other is between them. So are the plans you make: be as careful about meeting people as you would be anywhere else.</p>
 <h2>What we're responsible for, and what we aren't</h2>
-<p>Chili is run by one person, and most of it is free. We give it to you as it is and when it's available. As far as the law allows:</p>
-<ul>
-<li>we don't promise that Chili will always work, be free of mistakes, or suit what you need it for</li>
-<li>we aren't responsible for what other people write, share or do, for what happens at a place or when you meet somebody, or for other companies' apps, sites, bookings and payments</li>
-<li>we aren't responsible for loss we couldn't reasonably have expected, for lost profit or business, or for loss you could have avoided, for example by downloading your places from time to time</li>
-<li>if we are responsible for something, the most we pay you for everything together is what you paid for Chili Pro in the 12 months before it happened, or US$50, whichever is more</li>
-</ul>
-<p><b>What this doesn't change.</b> We never limit our responsibility for death or injury caused by our negligence, for fraud, or for anything else the law says we can't limit. If you're a consumer, you keep the rights the law gives you where you live, including any about faulty digital content.</p>
-<p>These limits protect everybody who helps run Chili in the same way.</p>
+<p>Chili is run by one person, and most of it is free. We give it to you as it is and when it's available. We don't promise that it will always work, be free of mistakes, or suit what you need it for. You use it at your own risk.</p>
+<p>Each numbered point below stands by itself. If the law where you live doesn't allow one of them, the others still count.</p>
+<p><b>1. We owe you nothing.</b> As far as the law allows, we aren't responsible for any loss or harm that comes from using Chili or not being able to use it, and nobody can claim money from us for it.</p>
+<p><b>2. Things that aren't ours.</b> We aren't responsible for what other people write, share or do, for what happens at a place or when you meet somebody, for food, drink or allergies, for wrong opening times, prices, menus or maps, for bills between friends, or for other companies' apps, sites, bookings and payments.</p>
+<p><b>3. Loss nobody could expect.</b> We aren't responsible for loss that neither of us could reasonably have expected, for lost profit, business or reputation, or for loss you could have avoided, for example by downloading your places from time to time.</p>
+<p><b>4. If you use Chili for free,</b> you haven't paid us anything, and we don't owe you any money.</p>
+<p><b>5. If you pay for Chili Pro,</b> the most you can claim from us, for everything together, is what you paid for Chili Pro in the 12 months before it happened. If the law sets a lower amount, it's that. Refunds come from Apple, under its rules.</p>
+<p><b>6. If you live in the UK or the European Union,</b> point 1 doesn't apply to you. Instead, we're only responsible for loss you could reasonably expect to follow from us breaking these terms or not taking reasonable care, and points 2 to 5 apply as far as your law allows.</p>
+<p><b>7. What no terms can take away.</b> We don't limit responsibility for death or injury caused by our negligence, for fraud or serious wrongdoing on purpose, or for anything else the law says can't be limited. You keep the consumer rights the law gives you where you live.</p>
+<p>These points also protect everybody who helps run Chili.</p>
 <h2>If you break these terms</h2>
 <p>If somebody makes a claim against us, or we lose money, because you broke these terms or the law, you're responsible for that loss as far as the law allows, except for the part that was our fault.</p>
-<h2>Which law applies</h2>
-<p>If something goes wrong between us, please write to us first and give us 30 days to put it right. Singapore law applies to these terms, and Singapore's courts deal with anything we can't settle. If you're a consumer, you also keep the protection of the law where you live, and you can use the courts there.</p>
+<h2>If something goes wrong between us</h2>
+<p><b>Write to us first,</b> and give us 30 days to put it right.</p>
+<p><b>Singapore law applies to these terms,</b> and claims are dealt with only in Singapore, in the Small Claims Tribunals whenever they can take the case and otherwise in the courts.</p>
+<p><b>Claims have a time limit.</b> Where the law allows it, a claim has to be made within one year of the day you knew, or should have known, about the problem. After that it's too late.</p>
+<p><b>Claims are personal.</b> Where the law allows it, you can only claim for yourself, not as part of a group or for somebody else.</p>
+<p>If you're a consumer and the law where you live lets you use its own courts and protection, you still can.</p>
 <h2>Changes</h2>
 <p>We can change, pause or stop Chili or any part of it. If we ever close it, we'll try to tell you early enough to download your places.</p>
 <p>We can change these terms too. If a change matters, we tell you in the app before it starts, unless the law or somebody's safety means it can't wait. If you go on using Chili after that, you accept it. If you don't agree, you can download your places and delete your account.</p>

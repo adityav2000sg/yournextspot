@@ -46,7 +46,7 @@ final class NewsMetal: NSObject, MTKViewDelegate {
     nonisolated func draw(in view: MTKView) { MainActor.assumeIsolated { frame(view) } }
 
     private func frame(_ view: MTKView) {
-        guard let shape, let finish, let commands else { return }
+        guard let shape, let finish, let photo, let commands else { return }
         let screen = view.window?.screen.scale ?? view.traitCollection.displayScale
         if sharp == 0 { sharp = screen * 0.7 }
         settle(screen)

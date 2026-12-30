@@ -318,7 +318,7 @@ struct NewsOpening: View {
     }
 
     @ViewBuilder private func title(_ t: Double, _ s: NewsStage) -> some View {
-        let gone = Ease.part(t, 1.1, 1.3)
+        let gone = Ease.part(t, NewsFilm.lead, 1.34)
         if gone < 1 {
             Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).multilineTextAlignment(.center)
                 .textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)

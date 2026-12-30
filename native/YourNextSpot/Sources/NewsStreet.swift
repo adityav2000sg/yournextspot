@@ -13,10 +13,16 @@ final class NewsCity: Sendable {
 
     /// Kept only while something shows it.
     @MainActor private static weak var kept: NewsCity?
+    @MainActor private static var making: (dark: Bool, task: Task<NewsCity?, Never>)?
     @MainActor static func load(dark: Bool) async -> NewsCity? {
         if let kept, kept.dark == dark { return kept }
-        let made = await Task.detached(priority: .userInitiated) { NewsCity(dark: dark) }.value
+        // The film and the list's pictures ask at the same moment: it's made once.
+        if let making, making.dark == dark { return await making.task.value }
+        let task = Task.detached(priority: .userInitiated) { NewsCity(dark: dark) }
+        making = (dark, task)
+        let made = await task.value
         kept = made
+        if making?.dark == dark { making = nil }
         return made
     }
 
@@ -238,10 +244,10 @@ enum NewsPins {
     private static let room = 8.0
 
     static func draw(_ c: GraphicsContext, _ face: Face, _ dark: Bool, at p: CGPoint, scale: Double) {
-        let key = Key(face: face, dark: dark), side = side(face), art = kept[key] ?? make(face, dark)
+        let key = Key(face: face, dark: dark), head = side(face), art = kept[key] ?? make(face, dark)
         kept[key] = art
         let w = art.size.width * scale, h = art.size.height * scale
-        c.draw(Image(uiImage: art), in: CGRect(x: p.x - (room + side / 2) * scale, y: p.y - (room + side / 2) * scale, width: w, height: h))
+        c.draw(Image(uiImage: art), in: CGRect(x: p.x - (room + head / 2) * scale, y: p.y - (room + head / 2) * scale, width: w, height: h))
     }
     private static func side(_ f: Face) -> Double { f == .many ? 44 : 30 }
 

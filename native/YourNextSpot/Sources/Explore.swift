@@ -1183,9 +1183,10 @@ struct ExploreView: View {
         return Map(position: $camera, selection: $tapped) {
             UserAnnotation()
             ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
-                Annotation(mark.name, coordinate: mark.at, anchor: .center) {
+                Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
                     StreetMark(mark: mark).pinVoice(mark.voice, mark.more) { act(mark.pick, list) }
                 }
+                .annotationTitles(.hidden)
                 .tag(MapSelection(mark.pick))
             }
             ForEach(groups) { g in

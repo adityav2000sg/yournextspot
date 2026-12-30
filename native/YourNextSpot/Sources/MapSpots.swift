@@ -86,9 +86,22 @@ final class StreetPins: ObservableObject {
     struct Mark: Identifiable {
         let places: [Place]
         let at: CLLocationCoordinate2D
+        /// Its name beside it, where there's room for one.
+        var label: StreetName? = nil
         var id: String { places[0].id }
         var only: Place? { places.count == 1 ? places[0] : nil }
-        var name: String { only?.name ?? "" }
+        var name: String { places[0].name }
+        /// Where the pin itself is, in the pin and its name together.
+        var anchor: UnitPoint {
+            guard let label else { return .center }
+            let w = label.size.width, h = label.size.height, half = StreetName.pin / 2
+            switch label.side {
+            case .below: return .init(x: 0.5, y: half / (2 * half + h))
+            case .above: return .init(x: 0.5, y: 1 - half / (2 * half + h))
+            case .right: return .init(x: half / (2 * half + w), y: 0.5)
+            case .left: return .init(x: 1 - half / (2 * half + w), y: 0.5)
+            }
+        }
         var voice: String { only?.name ?? String(localized: "\(places.count) places") }
         /// The first few names, for VoiceOver.
         var more: String { only == nil ? places.prefix(4).map(\.name).joined(separator: ", ") : "" }
@@ -102,9 +115,11 @@ final class StreetPins: ObservableObject {
     private var shown = (cell: 0.0, across: 0.0, close: false)
     private static func steps(_ r: MKCoordinateRegion) -> (cell: Double, across: Double, close: Bool) {
         let point = point(r), close = point < 0.0000038
-        let cell = pow(2, (log2(point) * 2).rounded() / 2) * (close ? 32 : 50)
+        let cell = pow(2, (log2(point) * 2).rounded() / 2) * steps(close)
         return (cell, cell / max(0.2, cos((r.center.latitude * 10).rounded() / 10 * .pi / 180)), close)
     }
+    /// Points on screen. Right up close, wide enough apart for most pins to have a name.
+    private static func steps(_ close: Bool) -> Double { close ? 40 : 50 }
     /// The last answer, kept: the maps ask on every redraw.
     private var kept: (key: Int, marks: [Mark])?
 
@@ -132,7 +147,7 @@ final class StreetPins: ObservableObject {
     private static var grocers: Set<String> = []
     /// Which came first, the doubtful ones after the rest: pins keep their places while more arrive and while you pan.
     private static var turns: [String: Int] = [:]
-    /// Names without accents and branches, worked out once.
+    /// Names without accents, worked out once.
     private static var plain: [String: String] = [:]
 
     /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
@@ -150,7 +165,7 @@ final class StreetPins: ObservableObject {
         for p in mine { h.combine(p.id) }
         for p in pins { h.combine(p.latitude); h.combine(p.longitude) }
         let key = h.finalize()
-        if let kept, kept.key == key { return kept.marks }
+        if let kept, kept.key == key { return inTurn(kept.marks) }
 
         struct Square: Hashable { let x: Int, y: Int }
         func square(_ c: CGPoint) -> Square { Square(x: Int((c.x / 1.3).rounded(.down)), y: Int((c.y / 1.3).rounded(.down))) }
@@ -197,8 +212,25 @@ final class StreetPins: ObservableObject {
             drawn[square(to), default: []].append(groups.count)
             groups.append((c, to, [p]))
         }
-        let out = groups.map { g in
-            Mark(places: g.places, at: g.drawn == g.real ? g.places[0].coordinate : .init(latitude: g.drawn.y * cell, longitude: g.drawn.x * across))
+        // Our pins push the names Apple had there off its map, so they give names back: below, or on whichever side is free.
+        // In points as they are at the tightest this step gets, so nothing touches at any zoom in it.
+        let point = Self.steps(close) * 0.84
+        func screen(_ c: CGPoint) -> CGPoint { CGPoint(x: c.x * point, y: -c.y * point) }
+        var boxes = Boxes()
+        for c in pins.map(at).map(screen) { boxes.add(CGRect(x: c.x - 17, y: c.y - 17, width: 34, height: 34)) }
+        for g in groups { let c = screen(g.drawn); boxes.add(CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)) }
+        var labels: [StreetName?] = Array(repeating: nil, count: groups.count)
+        // The biggest numbers first, then in the order they came.
+        for i in groups.indices.sorted(by: { (groups[$0].places.count, $1) > (groups[$1].places.count, $0) }) {
+            let g = groups[i]
+            let c = screen(g.drawn), size = StreetName.size(g.places[0].name, g.places.count - 1)
+            for side in [StreetName.Side.below, .right, .left, .above] {
+                let box = StreetName.box(side, size, c)
+                if boxes.free(box) { boxes.add(box); labels[i] = StreetName(text: g.places[0].name, more: g.places.count - 1, side: side, size: size); break }
+            }
+        }
+        let out = zip(groups, labels).map { g, label in
+            Mark(places: g.places, at: g.drawn == g.real ? g.places[0].coordinate : .init(latitude: g.drawn.y * cell, longitude: g.drawn.x * across), label: label)
         }
         kept = (key, out)
         #if DEBUG
@@ -209,7 +241,28 @@ final class StreetPins: ObservableObject {
             try? words.joined(separator: "\n").write(toFile: to, atomically: true, encoding: .utf8)
         }
         #endif
-        return out
+        return inTurn(out)
+    }
+
+    /// New pins come a few at a time: thirty in one go made the map miss a beat.
+    private var drawn: Set<String> = []
+    private var adding: Task<Void, Never>?
+    private func inTurn(_ all: [Mark]) -> [Mark] {
+        let there = all.filter { drawn.contains($0.id) }
+        if there.count < all.count, adding == nil {
+            adding = Task {
+                while !places.isEmpty {
+                    let next = (kept?.marks ?? []).map(\.id).filter { !drawn.contains($0) }.prefix(10)
+                    if next.isEmpty { break }
+                    objectWillChange.send()
+                    drawn.formUnion(next)
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                if let kept { drawn.formIntersection(kept.marks.map(\.id)) }
+                adding = nil
+            }
+        }
+        return there
     }
 
     /// Degrees of latitude to a point of screen, by the map's width.
@@ -232,7 +285,7 @@ final class StreetPins: ObservableObject {
         // Everywhere else Apple writes most places on its map, but not all: 14 in one spot in Istanbul, three with a
         // name. So the last of the zoom has Chili's pins in every city.
         guard Self.point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) else {
-            if !places.isEmpty { places = [] }
+            if !places.isEmpty { places = []; drawn = [] }
             return
         }
         // Kept while you're around here. Far more than a screenful, the rest can go.
@@ -258,9 +311,10 @@ final class StreetPins: ObservableObject {
         var whole = await fill(r, deep: false)
         // Up close, the word searches too: they know places the list leaves out.
         guard Self.point(r) < 0.000011, !Task.isCancelled else { return whole }
-        let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
+        let view = max(120, r.span.latitudeDelta * 111_000 / 2), radius = (view * 1.35 / 50).rounded(.up) * 50
         let centre = CLLocation(latitude: r.center.latitude, longitude: r.center.longitude)
-        if !Self.asked.contains(where: { $0.at.distance(from: centre) < radius / 3 && abs($0.radius - radius) < 60 }) {
+        // Again only when the last one didn't reach all of what's in view (or was asked from much further out, where answers are cut short).
+        if !Self.asked.contains(where: { $0.at.distance(from: centre) + view <= $0.radius && $0.radius < view * 2.2 }) {
             let more = await PlaceSearch.everything(around: r.center, radius: radius, forMap: true)
             if more.whole { Self.asked.append((centre, radius)) } else { whole = false }
             // Kept by piece, so they stay when you zoom back out.
@@ -321,7 +375,7 @@ final class StreetPins: ObservableObject {
         // Two answers can each have their own entry for one place.
         var names: [String: [Place]] = [:]
         func again(_ p: Place) -> Bool {
-            let n = Self.plain[p.id] ?? PlaceSearch.core(p.name)
+            let n = Self.plain[p.id] ?? PlaceSearch.fold(p.name)
             Self.plain[p.id] = n
             if n.isEmpty { return false }
             if names[n, default: []].contains(where: { abs($0.lat - p.lat) < 0.0003 && abs($0.lng - p.lng) < 0.0003 }) { return true }
@@ -350,6 +404,80 @@ final class StreetPins: ObservableObject {
             now = now.filter { $0.size < Piece.smallest && Self.pieces[$0]?.full == true }.flatMap(\.quarters).filter { $0.touches(r) }
         }
         return out
+    }
+}
+
+/// What's taken on the map, looked up by square.
+private struct Boxes {
+    private struct Square: Hashable { let x: Int, y: Int }
+    private var at: [Square: [CGRect]] = [:]
+    private func squares(_ r: CGRect) -> [Square] {
+        let x = Int((r.minX / 64).rounded(.down))...Int((r.maxX / 64).rounded(.down)), y = Int((r.minY / 64).rounded(.down))...Int((r.maxY / 64).rounded(.down))
+        return x.flatMap { x in y.map { Square(x: x, y: $0) } }
+    }
+    func free(_ r: CGRect) -> Bool { !squares(r).contains { (at[$0] ?? []).contains { $0.intersects(r) } } }
+    mutating func add(_ r: CGRect) { for s in squares(r) { at[s, default: []].append(r) } }
+}
+
+/// A name written on the map beside its pin, with a halo as Apple's are: "Yoshinoya +2". Drawn once and kept as a picture.
+@MainActor
+struct StreetName {
+    enum Side { case below, right, left, above }
+    let text: String, more: Int, side: Side, size: CGSize
+    static let pin: CGFloat = 32
+    private static let widest: CGFloat = 88
+
+    static func box(_ side: Side, _ s: CGSize, _ c: CGPoint) -> CGRect {
+        switch side {
+        case .below: return CGRect(x: c.x - s.width / 2, y: c.y + pin / 2, width: s.width, height: s.height)
+        case .above: return CGRect(x: c.x - s.width / 2, y: c.y - pin / 2 - s.height, width: s.width, height: s.height)
+        case .right: return CGRect(x: c.x + pin / 2, y: c.y - s.height / 2, width: s.width, height: s.height)
+        case .left: return CGRect(x: c.x - pin / 2 - s.width, y: c.y - s.height / 2, width: s.width, height: s.height)
+        }
+    }
+
+    private static var font: UIFont { UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 15) }
+    private static var sizes: [String: (words: String, size: CGSize)] = [:]
+    /// Two lines at most, the count always in full.
+    private static func fitted(_ name: String, _ more: Int) -> (words: String, size: CGSize) {
+        let font = Self.font, key = "\(name)|\(more)|\(font.pointSize)"
+        if let k = sizes[key] { return k }
+        let end = more > 0 ? " +\(more)" : ""
+        func measure(_ s: String) -> CGSize {
+            (s as NSString).boundingRect(with: CGSize(width: widest, height: 200), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).size
+        }
+        var left = String(name.prefix(40)), words = left + (left.count < name.count ? "\u{2026}" : "") + end, s = measure(words)
+        while s.height > font.lineHeight * 2.4, left.count > 4 {
+            left.removeLast(2); words = left.trimmingCharacters(in: .whitespaces) + "\u{2026}" + end; s = measure(words)
+        }
+        let made = (words, CGSize(width: min(widest, s.width.rounded(.up)) + 4, height: s.height.rounded(.up) + 4))
+        if sizes.count > 2000 { sizes = [:] }
+        sizes[key] = made
+        return made
+    }
+    static func size(_ name: String, _ more: Int) -> CGSize { fitted(name, more).size }
+
+    private static let pictures: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 400; return c }()
+    func picture(dark: Bool) -> UIImage {
+        let words = Self.fitted(text, more).words, font = Self.font
+        let key = "\(words)|\(side)|\(dark)|\(font.pointSize)" as NSString
+        if let k = Self.pictures.object(forKey: key) { return k }
+        let ink = UIColor(Theme.inkOnLight), cream = UIColor(Ember.paper)
+        let line = NSMutableParagraphStyle()
+        line.alignment = side == .right ? .left : side == .left ? .right : .center
+        let box = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            let base: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: line]
+            // The halo is the words themselves, moved a little all the way round: a drawn outline shoots out at sharp corners.
+            let halo = base.merging([.foregroundColor: dark ? ink : cream]) { $1 }
+            for turn in 0..<12 {
+                let a = Double(turn) * .pi / 6
+                (words as NSString).draw(with: box.offsetBy(dx: cos(a) * 1.4, dy: sin(a) * 1.4), options: .usesLineFragmentOrigin, attributes: halo, context: nil)
+            }
+            (words as NSString).draw(with: box, options: .usesLineFragmentOrigin, attributes: base.merging([.foregroundColor: dark ? cream : ink]) { $1 }, context: nil)
+        }
+        Self.pictures.setObject(image, forKey: key)
+        return image
     }
 }
 
@@ -405,17 +533,34 @@ struct StreetListSheet: View {
     }
 }
 
-/// One place, or how many share the spot.
+/// One place, or how many share the spot, and the name beside it.
 struct StreetMark: View {
     let mark: StreetPins.Mark
+    var picked = false
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        if let p = mark.only { StreetPin(place: p) } else {
-            Text("\(mark.places.count)").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.inkOnLight)   // design-ok: fits its pin, like the marks
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Ember.paper))
-                .overlay(Circle().strokeBorder(Theme.inkOnLight.opacity(0.75), lineWidth: 1.5))
-                .tapTarget(32)
+        switch mark.label?.side {
+        case nil: pin
+        case .below: VStack(spacing: 0) { pin; name }
+        case .above: VStack(spacing: 0) { name; pin }
+        case .right: HStack(spacing: 0) { pin; name }
+        case .left: HStack(spacing: 0) { name; pin }
         }
+    }
+    @ViewBuilder private var name: some View {
+        if let l = mark.label { Image(uiImage: l.picture(dark: scheme == .dark)).frame(width: l.size.width, height: l.size.height) }
+    }
+    private var pin: some View {
+        Group {
+            if let p = mark.only { StreetPin(place: p) } else {
+                Text("\(mark.places.count)").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.inkOnLight)   // design-ok: fits its pin, like the marks
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Ember.paper))
+                    .overlay(Circle().strokeBorder(Theme.inkOnLight.opacity(0.75), lineWidth: 1.5))
+            }
+        }
+        .scaleEffect(picked ? 1.4 : 1)
+        .frame(width: StreetName.pin, height: StreetName.pin).contentShape(Rectangle())   // close together in a busy street, so no wider than the pin needs
     }
 }
 
@@ -428,6 +573,5 @@ struct StreetPin: View {
             .frame(width: 24, height: 24)
             .background(Circle().fill(Ember.paper))
             .overlay(Circle().strokeBorder(Theme.inkOnLight.opacity(0.2), lineWidth: 1))
-            .tapTarget(32)   // close together in a busy street, so no wider than the pin needs
     }
 }

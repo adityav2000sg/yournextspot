@@ -113,16 +113,21 @@ struct NewsOpening: View {
 
     private var still: Bool { reduceMotion || UIAccessibility.isVoiceOverRunning || show.features != NewsFilm.features }
     private static let beat = 0.35
+    /// The dark part of the film is on. The clock's own room is kept while it's hidden, or a phone with a home button would jump.
+    @State private var night = false
+    @State private var bar: CGFloat = 0
 
     var body: some View {
         GeometryReader { g in
-            let stage = NewsStage(size: g.size, insets: g.safeAreaInsets, words: wordsHeight)
+            let stage = NewsStage(size: g.size, insets: g.safeAreaInsets, bar: bar, words: wordsHeight)
             ZStack {
-                Ember.char
+                Ember.char.onChange(of: g.safeAreaInsets.top, initial: true) { _, top in bar = max(bar, top) }
                 if let note = show.note { small(note, stage) } else { film(stage) }
             }
             .ignoresSafeArea()
         }
+        // In light mode the clock is black, and so is the room the metal stands in.
+        .statusBarHidden(night && scheme == .light)
         .task { await start() }
         .task(id: phase == .background) { await neverStuck() }
         // Opened by the system in the background: it waits until somebody is looking. Then a beat on the logo, because the
@@ -220,6 +225,7 @@ struct NewsOpening: View {
             }
             // A stall is waited out, up to a second in all: the film carries on from the frame it stopped on.
             .onChange(of: tl.date) { a, b in drew(t, after: a, at: b) }
+            .onChange(of: skipped == nil && t > 1.45 && t < NewsFilm.hit + 0.15) { _, on in withAnimation(Weight.fade) { night = on } }
             .onChange(of: list > 1.3) { _, over in if over { done = true; seen() } }
             .sensoryFeedback(trigger: landed(t)) { old, new in
                 new <= old || skipped != nil || still ? nil : new == NewsFilm.hard ? .impact(weight: .heavy, intensity: 0.9) : .impact(flexibility: .soft, intensity: 0.7)
@@ -274,7 +280,7 @@ struct NewsOpening: View {
         }
         if t < 2.2 { mark(t, s, middle) }
         if t > NewsFilm.hit - 0.02, let city {
-            NewsMap(map: NewsStreet(city: city), t: t, middle: middle, k: s.k, fade: s.wordsTop, thumb: thumbs[.street], size: s.size)
+            NewsMap(map: NewsStreet(city: city), t: t, middle: middle, k: s.k, fade: s.wordsTop, thumb: thumbs[.street], size: s.size, clear: CGRect(x: s.size.width - 84, y: 0, width: 84, height: s.top + 52))
             plate(t, s, middle)
         }
         title(t, s)
@@ -469,8 +475,9 @@ struct NewsStage {
     let k: CGFloat
     private let x0: CGFloat, y0: CGFloat
 
-    init(size inner: CGSize, insets: EdgeInsets, words: CGFloat) {
-        size = CGSize(width: inner.width + insets.leading + insets.trailing, height: inner.height + insets.top + insets.bottom)
+    init(size inner: CGSize, insets now: EdgeInsets, bar: CGFloat, words: CGFloat) {
+        let insets = EdgeInsets(top: max(now.top, bar), leading: now.leading, bottom: now.bottom, trailing: now.trailing)
+        size = CGSize(width: inner.width + insets.leading + insets.trailing, height: inner.height + now.top + insets.bottom)
         self.insets = insets
         top = insets.top
         wordsHeight = min(words, size.height * 0.42)

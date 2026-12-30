@@ -158,6 +158,8 @@ struct NewsMap: View {
     let fade: Double
     let thumb: CGRect?
     let size: CGSize
+    /// Where Skip is: no pin comes up behind it.
+    let clear: CGRect
 
     /// How far the circle has opened, from the middle.
     static func opening(_ t: Double, _ size: CGSize) -> Double { Ease.out(t, NewsFilm.hit, NewsFilm.hit + 0.7) * hypot(size.width, size.height) * 0.68 }
@@ -196,7 +198,7 @@ struct NewsMap: View {
         let small = NewsStreet.small, scale = Ease.mix(1, small.pin, shrink)
         if t > down + 0.4 {
             map.pins(c, at: at, across: Ease.mix(wide, small.spread, shrink), down: Ease.mix(tall, small.spread, shrink), scale: scale) { i, s in
-                Ease.pop(t, down + 0.42 + min(s.far, 260) * 0.0026 + Double(i % 3) * 0.03, 0.5)
+                clear.contains(CGPoint(x: middle.x + s.x * wide, y: middle.y + s.y * tall)) ? 0 : Ease.pop(t, down + 0.42 + min(s.far, 260) * 0.0026 + Double(i % 3) * 0.03, 0.5)
             }
             let q = Ease.pop(t, down + 0.62, 0.6) * (1 - Ease.part(t, down + 1.7, down + 1.78) + Ease.part(t, NewsFilm.list, NewsFilm.list + 0.15))
             if q > 0 { NewsPins.draw(c, .many, map.city.dark, at: at, scale: q * scale) }

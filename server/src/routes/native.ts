@@ -174,7 +174,7 @@ function serializeMe(user: {
     pro: isPro(user),
     // How often to ask as the app opens (PRO_ASK_EVERY in Railway): 1 every opening, N every Nth, 0 never.
     proAskEvery: env.proAskEvery,
-    // Photos from places' own websites. SITE_PHOTOS=0 turns them off in the app at once.
+    // Photos from places' own websites. Off unless SITE_PHOTOS=1 in Railway.
     sitePhotos: env.sitePhotos,
     // The Pro card on Home, for people without Pro: whether it's there, and its words when they're not the app's own.
     proBanner: env.proBanner,

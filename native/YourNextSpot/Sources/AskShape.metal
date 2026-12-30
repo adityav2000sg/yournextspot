@@ -73,7 +73,7 @@ static float askSlab(float3 p, float d, float h, float e) {
     return min(max(w.x, w.y), 0.0f) + length(max(w, float2(0.0f))) - e;
 }
 
-/// The shapes. Numbers match AskForm.
+/// The shapes. Numbers match AskForm, except 14.
 static float askForm(int k, float3 p, float t) {
     switch (k) {
     case 0: { // a drop of metal, breathing
@@ -161,6 +161,15 @@ static float askForm(int k, float3 p, float t) {
             d = askSmin(d, askCap(p, float3(x, 0.24f, 0.0f), float3(x, 0.86f, 0.0f), 0.036f), 0.04f);
         }
         return d;
+    }
+    case 14: { // Chili's own c, in the opening after an update (NewsFilm)
+        float r = length(ASK_XY(p)), th = atan2(p.y, p.x) - 0.82f;
+        if (th < -0.12f) th += 6.2832f;
+        float s = clamp(th / 5.65f, 0.0f, 1.0f);
+        float mid = mix(mix(0.6f, 0.605f, smoothstep(0.0f, 0.5f, s)), 0.842f, smoothstep(0.5f, 1.0f, s));
+        float w = s < 0.55f ? 0.243f : mix(0.243f, 0.012f, pow((s - 0.55f) / 0.45f, 0.85f));
+        float d = th > 5.65f ? length(p - float3(0.833f, -0.15f, 0.0f)) - 0.012f : length(float2(r - mid, p.z * 1.15f)) - w;
+        return askSmin(d, length(p - float3(0.413f, 0.443f, 0.0f)) - 0.243f, 0.03f) * 0.8f;
     }
     default: { // ice cream
         float d = length(p - float3(0.0f, 0.34f, 0.0f)) - 0.44f - 0.02f * sin(p.x * 11.0f) * sin(p.y * 10.0f);

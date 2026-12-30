@@ -470,10 +470,12 @@ struct WrappedView: View {
                 HTGlow(at: .top, color: Ember.ember, radius: 460, strength: 0.4)
             }
         }) {
+            // A small phone gets a smaller preview, or the page is taller than the screen and pushes the story bars off the top.
+            let tall = min(480, max(360, UIScreen.main.bounds.height - 230))
             VStack(spacing: 22) {
                 Spacer()
                 // The preview is the share card itself, at its own 9:16 shape, scaled down: nothing cut off.
-                poster.frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
+                poster.frame(width: 360, height: 640).scaleEffect(tall / 640).frame(width: tall * 9 / 16, height: tall)
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
                     .allowsHitTesting(false)   // taps on the poster still go back or on
                 Button {

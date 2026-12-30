@@ -64,7 +64,7 @@ enum HistorySearch {
         if has(v.note) { return "\u{201C}\(snippet(v.note, around: q))\u{201D}" }
         for (k, a) in v.answers where k != "dishes" && k != "order" && has(a) { return snippet(a, around: q) }
         let city = v.place.cityKey
-        if has(city) || has(v.place.city) || has(v.place.country) { return String(localized: "In \(loc(city))") }
+        if has(city) || has(v.place.city) || has(v.place.country) { return String(localized: "In \(locCity(city))") }
         if has(v.place.area) { return String(localized: "In \(v.place.area)") }
         return nil
     }
@@ -89,7 +89,7 @@ struct HistoryHitRow: View {
                 VisitPhoto(visit: v, corner: 12).frame(width: 56, height: 56).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                    Text([v.date, loc(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: ", "))
+                    Text([v.date, locCity(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: ", "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     Text(hit.why).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }

@@ -475,7 +475,12 @@ struct EmberCrave: View {
                 let x = g.dishes[0]
                 Button { open = g.kind } label: {
                     HStack(alignment: .center, spacing: 16) {
-                        Text(label(g.kind)).scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).frame(width: 46, alignment: .leading)
+                        // As wide as the widest of them in your language ("Kawiarnia"), so the dishes line up and no label is cut.
+                        ZStack(alignment: .leading) {
+                            ForEach(groups, id: \.kind) { Text(label($0.kind)).hidden() }
+                            Text(label(g.kind))
+                        }
+                        .scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
                         VStack(alignment: .leading, spacing: 4) {
                             FullName(x.name, step: .section).foregroundStyle(Ember.ink)
                             if !x.topPlace.isEmpty {

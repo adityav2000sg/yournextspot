@@ -374,9 +374,9 @@ struct TripBuildView: View {
     @ViewBuilder private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let p = maker.problem {
-                Text("That didn't finish.").typo(.title).foregroundStyle(Ember.ink)
+                Text(maker.sparse ? scene.cities.map(\.shown).formatted(.list(type: .and)) : String(localized: "That didn't finish.")).typo(.title).foregroundStyle(Ember.ink)
                 Text(p).font(Typo.body).foregroundStyle(Ember.ink2)
-                EmberButton(title: String(localized: "Try again")) { maker.build() }.padding(.top, 12)
+                EmberButton(title: maker.sparse ? String(localized: "Change it") : String(localized: "Try again")) { if maker.sparse { maker.cancel(); maker.change() } else { maker.build() } }.padding(.top, 12)
             } else {
               Text("Building your trip").font(Typo.secondary).foregroundStyle(Ember.ink2)
               if scene.routed {

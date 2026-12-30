@@ -145,6 +145,25 @@ final class TripUITests: XCTestCase {
             shot("t47 \(n)"); app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         }
     }
+    /// Out of the app in the middle and back: it goes on, and it finishes.
+    func testLeavingHalfway() {
+        open("india", "India food trip"); XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5)); sleep(3); XCUIDevice.shared.press(.home); sleep(12); app.activate(); sleep(1); shot("t48 back again")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60), "It never finished"); sleep(1); shot("t49 finished")
+    }
+    /// A slow line, three cities, and a town with little in it: each still ends in a whole trip.
+    func testSlowThreeCitiesAndASmallTown() {
+        let tries: [(String, [String])] = [("Milan, Florence and Rome, 10 to 16 March", []), ("Milan and Rome, 10 to 14 March", ["-tripSlow"])]
+        for (n, (sentence, more)) in tries.enumerated() {
+            open("none", sentence, pro: true, also: more); if app.buttons["Build my trip"].waitForExistence(timeout: 5) { app.buttons["Build my trip"].tap() }; let from = Date.now
+            sleep(4); shot("t50 \(n) under way"); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), sentence); print("TRIPTIME \(sentence) \(Date.now.timeIntervalSince(from))")
+            sleep(1); shot("t50 \(n) x made"); app.swipeUp(); app.swipeUp(); shot("t50 \(n) y days"); app.terminate()
+        }
+        // Too little there: it says so and lets them change it. Trying again would find the same.
+        open("none", "Matera, 10 to 13 March", pro: true); if app.buttons["Build my trip"].waitForExistence(timeout: 5) { app.buttons["Build my trip"].tap() }
+        let change = app.buttons["Change it"]; XCTAssertTrue(change.waitForExistence(timeout: 60)); sleep(1); shot("t51 too little"); change.tap()
+        XCTAssertTrue(app.staticTexts["When are you there?"].waitForExistence(timeout: 8)); XCTAssertFalse(app.staticTexts["Building your trip"].exists)
+    }
     /// The signal goes in the middle: it says so, nothing half made is kept, and trying again finishes it.
     func testSignalLostHalfway() {
         open("india", "India food trip", also: ["-tripCut"])
@@ -483,7 +502,7 @@ final class TripUITests: XCTestCase {
     func testAFinishedTripCountsWhereTheyWent() {
         log(me, "Roscioli", "restaurant", "Italian", "Rome", "IT", 41.8941, 12.4740); log(me, "Faro", "coffee", "Coffee", "Rome", "IT", 41.9092, 12.4977)
         open("none", nil, also: ["-tripsMade", "done"])
-        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rome'")).firstMatch; scrollTo(r); shot("s10 finished")
+        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rome' AND label CONTAINS 'You went'")).firstMatch; scrollTo(r); shot("s10 finished")
         XCTAssertTrue(r.label.contains("You went to 2 of 4"), r.label)
         r.tap(); XCTAssertTrue(id("trip.went").waitForExistence(timeout: 10)); sleep(1); shot("s11 ticked")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Roscioli' AND label CONTAINS 'You went. Obsessed'")).firstMatch.exists)

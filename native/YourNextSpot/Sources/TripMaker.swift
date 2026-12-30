@@ -196,6 +196,8 @@ final class TripMaker: ObservableObject {
     }
     func stop() { work?.cancel() }
     /// Changed their mind while it's being made: back to what they asked for. Nothing is kept, and no change is used up.
+    /// The problem is the place, not the line: trying again finds the same.
+    private(set) var sparse = false
     func cancel() {
         guard step == .building, trip == nil else { return }
         work?.cancel(); scene.pause()
@@ -462,6 +464,7 @@ final class TripMaker: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard days.contains(where: { !$0.meals.isEmpty }) else {
+            sparse = true
             return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
@@ -635,6 +638,8 @@ final class TripMaker: ObservableObject {
         r.resultTypes = .pointOfInterest
         r.region = MKCoordinateRegion(center: hint ?? centre, latitudinalMeters: hint == nil ? 30_000 : 1_500, longitudinalMeters: hint == nil ? 30_000 : 1_500)
         #if DEBUG
+        // -tripSlow: every answer takes three seconds.
+        if Launch.has("-tripSlow") { try? await Task.sleep(for: .seconds(3)) }
         // -tripCut: the signal goes after four searches, and is back a while later.
         if Launch.has("-tripCut") { let n = await MainActor.run { asked += 1; return asked }; if n > 4, n <= 40 { return .noAnswer } }
         #endif

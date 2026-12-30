@@ -272,7 +272,7 @@ struct FriendsRanking<Actions: View>: View {
             if r.me { MyFace(size: 48) } else { Avatar(friend: r.friend, size: 48) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         if r.me {
             Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.row).accessibilityHint("Opens your Passport")
         } else {
@@ -291,7 +291,7 @@ struct FriendRankRow<Face: View>: View {
     let name: String, line: String
     var top = false
     @ViewBuilder var face: Face
-    @ScaledMetric(relativeTo: .body) private var rankWidth: CGFloat = 24
+    @ScaledMetric(relativeTo: .body) private var rankWidth: CGFloat = 27
 
     var body: some View {
         HStack(spacing: 12) {

@@ -61,9 +61,9 @@ publicPagesRouter.get("/l/:token", async (req, res) => {
   const token = req.params.token.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   const l = await prisma.placeList.findUnique({
     where: { shareToken: token },
-    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 200 }, user: { select: { displayName: true } } },
+    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 200 }, user: { select: { displayName: true, bannedAt: true } } },
   }).catch(() => null);
-  if (!l || !l.shared) {
+  if (!l || !l.shared || l.user.bannedAt) {
     return res.status(404).set("Cache-Control", "no-store").type("html").send(brandPage("Chili", `
 <p class="kick">Chili</p><h1>This list is <span class="hot">private</span> now</h1>
 <p>Its owner stopped sharing it. Chili keeps every restaurant, café and bar you love, and lists worth stealing.</p>
@@ -321,8 +321,8 @@ publicApiRouter.post("/hottakes/share", requireAuth, async (req, res) => {
 
 publicPagesRouter.get("/h/:token", async (req, res) => {
   const token = req.params.token.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
-  const h = await prisma.hotTakesShare.findUnique({ where: { token }, include: { user: { select: { displayName: true } } } }).catch(() => null);
-  if (!h) return res.status(404).type("html").send(brandPage("Chili", `<h1>These Hot Takes have <span class="hot">cooled</span></h1><p>Get Chili and make your own.</p><a class="btn ember" href="${storeLink("hottakes")}">Get Chili</a>`, `<meta name="robots" content="noindex">`));
+  const h = await prisma.hotTakesShare.findUnique({ where: { token }, include: { user: { select: { displayName: true, bannedAt: true } } } }).catch(() => null);
+  if (!h || h.user.bannedAt) return res.status(404).type("html").send(brandPage("Chili", `<h1>These Hot Takes have <span class="hot">cooled</span></h1><p>Get Chili and make your own.</p><a class="btn ember" href="${storeLink("hottakes")}">Get Chili</a>`, `<meta name="robots" content="noindex">`));
   const d = h.data as z.infer<typeof hotTakes>;
   const first = esc((h.user.displayName ?? "").trim().split(/\s+/)[0] || "Someone");
   const title = `${first}'s Hot Takes ${h.year}`;

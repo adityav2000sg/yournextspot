@@ -302,7 +302,7 @@ peopleRouter.get("/people/search", requireAuth, async (req, res) => {
   if (!searchTries.take(userId)) return res.status(429).json(TOO_MANY);
   const raw = String(req.query.q ?? "").trim().slice(0, 40);
   const q = cleanUsername(raw);
-  if (q.length < 2) return res.json({ people: [] });
+  if (q.length < 2 || me(req).banned) return res.json({ people: [] });
   const blocked = await blockedIds(userId);
   const found = await prisma.user.findMany({
     where: {

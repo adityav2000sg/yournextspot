@@ -1,3 +1,4 @@
+import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -123,7 +124,7 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
     const [visits, everyone] = await Promise.all([
       prisma.visitEntry.findMany({ where: { userId, ...here }, select: { ...saidSelect, customName: true, verdict: true }, orderBy: latestFirst, take: 3000 }),
       prisma.visitEntry.findMany({
-        where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
+        where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
         select: { ...visitSelect, ...saidSelect, favoriteItem: true }, orderBy: latestFirst, take: 8000,
       }),
     ]);

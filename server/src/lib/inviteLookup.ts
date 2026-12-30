@@ -19,7 +19,7 @@ export function firstNameOf(displayName: string | null | undefined): string | nu
 /** The code's owner, or null for an unknown code or an IP that has guessed wrong too often. */
 export async function findInviter(code: string, ip: string): Promise<{ id: string; displayName: string | null } | null> {
   const inviter = code && inviteMisses.allowed(ip)
-    ? await prisma.user.findFirst({ where: { OR: [{ friendCode: code }, { inviteCode: code }] }, select: { id: true, displayName: true } }).catch(() => null)
+    ? await prisma.user.findFirst({ where: { bannedAt: null, OR: [{ friendCode: code }, { inviteCode: code }] }, select: { id: true, displayName: true } }).catch(() => null)
     : null;
   if (!inviter) inviteMisses.hit(ip);
   return inviter;

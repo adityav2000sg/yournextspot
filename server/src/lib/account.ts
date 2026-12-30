@@ -3,6 +3,7 @@ import path from "node:path";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { forgetAccount } from "./auth.js";
+import { forgetReporter } from "./moderation.js";
 import { removePrefix } from "./r2.js";
 import { deleteCloudPhotos } from "../routes/cloudPhotos.js";
 import { dropIfEmpty } from "../routes/outings.js";
@@ -11,7 +12,7 @@ import { dropIfEmpty } from "../routes/outings.js";
  * Permanently deletes an account and what's attached to it: visit photos in R2 (the rows, then everything under
  * the account's folder, so unconfirmed uploads go too), web-app spot photos on disk, reviews, and the user row,
  * which cascades visits, lists, friendships and blocks. Reports other people made about this account are kept
- * (their link to it is cleared). Used by the app's and the web's Delete account.
+ * (their link to it is cleared), and so are the ones they made, without their name or what they wrote. Used by the app's and the web's Delete account.
  */
 export async function deleteAccount(userId: string) {
   if (!userId) throw new Error("deleteAccount needs a user id");
@@ -22,6 +23,7 @@ export async function deleteAccount(userId: string) {
   // Their chats go whole: with one person gone, nobody can open the room, so what the other wrote would sit there unseen.
   // Words that were reported stay on the report.
   const rooms = await prisma.chatSeat.findMany({ where: { userId }, select: { roomId: true } });
+  await forgetReporter(userId);
   await prisma.$transaction([
     prisma.chatRoom.deleteMany({ where: { id: { in: rooms.map((r) => r.roomId) }, pairKey: { not: null } } }),
     prisma.review.deleteMany({ where: { userId } }),

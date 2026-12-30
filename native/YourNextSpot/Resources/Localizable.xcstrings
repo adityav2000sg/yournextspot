@@ -32013,31 +32013,31 @@
         }
       }
     },
-    "City counts, opening hours and spot details © OpenStreetMap contributors.": {
+    "City counts, neighbourhoods, opening hours and spot details © OpenStreetMap contributors.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuentos por ciudad, horarios y datos de los sitios © colaboradores de OpenStreetMap."
+            "value": "Recuentos por ciudad, barrios, horarios y datos de los sitios © colaboradores de OpenStreetMap."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, horários e detalhes dos lugares © colaboradores do OpenStreetMap."
+            "value": "Contagens por cidade, bairros, horários e detalhes dos lugares © colaboradores do OpenStreetMap."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, horários e detalhes dos sítios © contribuidores do OpenStreetMap."
+            "value": "Contagens por cidade, bairros, horários e detalhes dos sítios © contribuidores do OpenStreetMap."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liczba miejsc w miastach, godziny otwarcia i szczegóły © autorzy OpenStreetMap."
+            "value": "Liczba miejsc w miastach, dzielnice, godziny otwarcia i szczegóły © autorzy OpenStreetMap."
           }
         }
       }

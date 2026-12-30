@@ -113,6 +113,8 @@ if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     open(os.path.join(here, "../Sources/DubaiEdges.swift"), "w").write(
         "// Made by scripts/dubai-areas.py: change that, not this. Edges © OpenStreetMap contributors (credited in Profile).\n"
+        "// This table is a simplified copy of their data, so the table itself is under the same licence: Open Database License 1.0,\n"
+        "// https://opendatacommons.org/licenses/odbl/1-0/. That covers this table only, not the rest of the app.\n"
         "// Each corner is latitude and longitude in ten-thousandths of a degree north of 24.9 and east of 55.\n"
         "enum DubaiEdges {\n    static let all: [(name: String, edge: String)] = [\n" + "\n".join(rows) + "\n    ]\n}\n")
     print(len(rows), "shapes")

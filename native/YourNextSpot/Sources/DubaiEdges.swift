@@ -1,4 +1,6 @@
 // Made by scripts/dubai-areas.py: change that, not this. Edges © OpenStreetMap contributors (credited in Profile).
+// This table is a simplified copy of their data, so the table itself is under the same licence: Open Database License 1.0,
+// https://opendatacommons.org/licenses/odbl/1-0/. That covers this table only, not the rest of the app.
 // Each corner is latitude and longitude in ten-thousandths of a degree north of 24.9 and east of 55.
 enum DubaiEdges {
     static let all: [(name: String, edge: String)] = [

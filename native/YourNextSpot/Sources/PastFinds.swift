@@ -30,8 +30,12 @@ struct PastFind: Codable, Identifiable, Hashable {
 @MainActor
 final class PastFinds: ObservableObject {
     static let shared = PastFinds()
-    /// The one switch for photos from the past. Off, no screen offers them.
-    nonisolated static let on = true
+    /// The one switch for photos from the past. Off, no screen offers them: 1.3.6 goes out without them, 1.3.7 is the plan.
+    #if DEBUG
+    nonisolated static let on = Launch.has("-pastOn")
+    #else
+    nonisolated static let on = false
+    #endif
 
     /// Waiting for an answer: ones with a name to offer first, then the newest.
     @Published private(set) var finds: [PastFind] = []

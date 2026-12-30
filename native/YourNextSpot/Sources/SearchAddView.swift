@@ -610,8 +610,11 @@ extension Place {
     /// A neighbourhood name people would actually say, or nil. Apple's map data sometimes calls a district
     /// "Sector", "Zone 3" or just "15", and Dubai splits one area into "Al Barsha 1", "Al Barsha 2".
     /// India is the exception: "Sector 29" is a real place there (Gurugram, Noida, Chandigarh).
-    static func cleanArea(_ raw: String?, country: String = "") -> String? {
-        guard let s = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
+    static func cleanArea(_ raw: String?, country: String = "", at spot: CLLocationCoordinate2D? = nil) -> String? {
+        guard let s = raw.map({ Precinct.plain($0, country: country).trimmingCharacters(in: .whitespacesAndNewlines) }), !s.isEmpty else { return nil }
+        if let spot, Precinct.tooWide(s, at: spot) { return nil }
+        // Melbourne's council wards ("Nicholls Ward", which is Fitzroy) are nobody's neighbourhood.
+        if country.uppercased() == "AU", s.hasSuffix(" Ward") { return nil }
         let words = s.split(whereSeparator: \.isWhitespace).map(String.init)
         func isName(_ w: String) -> Bool {
             let l = w.lowercased().trimmingCharacters(in: .punctuationCharacters)
@@ -634,15 +637,20 @@ extension Place {
         if let c = pm.location?.coordinate, let p = Precinct.name(at: c, street: pm.thoroughfare) { return p }
         let country = pm.isoCountryCode ?? ""
         let skip = Set([pm.locality, name].compactMap { $0?.lowercased() })
+        // Hong Kong's towns are what Apple has as the city ("Wan Chai"), and the city is Hong Kong itself.
+        let c = pm.location?.coordinate
+        let state = cityState(country: country, lat: c?.latitude ?? 0, lng: c?.longitude ?? 0)
+        if state != nil, (pm.subLocality ?? "").isEmpty, let town = cleanArea(pm.locality, country: country, at: c),
+           !town.lowercased().hasPrefix(state!.lowercased()), !unreadable(town) { return town }
         let options: [String?] = [pm.subLocality] + (pm.areasOfInterest ?? []).map { Optional($0) } + [pm.thoroughfare, pm.subAdministrativeArea]
         for o in options {
-            if let a = cleanArea(o, country: country), !skip.contains(a.lowercased()) { return a }
+            if let a = cleanArea(o, country: country, at: pm.location?.coordinate), !skip.contains(a.lowercased()) { return a }
         }
         return ""
     }
 
     /// This spot's neighbourhood, tidied (also fixes names saved before the rules above).
-    var areaName: String? { Precinct.name(at: coordinate, street: nil) ?? Place.cleanArea(area, country: country) }
+    var areaName: String? { Precinct.name(at: coordinate, street: nil) ?? Place.cleanArea(area, country: country, at: coordinate) }
 
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {

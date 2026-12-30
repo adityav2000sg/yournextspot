@@ -2547,6 +2547,13 @@ final class Store: ObservableObject {
     }
 
     #if DEBUG
+    /// `-wrongArea`: demo visits as they were saved before 30 Dec 2026, with the area Apple Maps led us to.
+    func seedWrongArea() {
+        guard demo, visits.count > 1 else { return }
+        visits[0].place = Place(id: "wrong-1", name: "Lune Lounge", experience: .coffee, cuisine: "Coffee", area: "Bur Dubai", lat: 25.2028826, lng: 55.2505697, city: "Dubai", country: "AE")
+        visits[1].place = Place(id: "wrong-2", name: "The Bombay Canteen", experience: .restaurant, cuisine: "Indian", area: "Trade World, Kamla Mills Compound, Lower Parel", lat: 19.003119, lng: 72.828047, city: "Mumbai", country: "IN")
+    }
+
     /// -seedVisits 5000: synthetic visits for scale testing, on this phone only. Never queued for sync, and only when
     /// signed out or in demo mode, so nothing reaches an account.
     func seedSynthetic(_ n: Int) {

@@ -19,6 +19,8 @@ o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('
 o += "enum Money {\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
 o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
 o += block(rd('PhoneVerify.swift'), 'enum PhoneNumbers {').split('    static func hash(')[0] + "}\n"
+h = rd('ImportHistory.swift')
+o += "enum HistoryImport {\n" + h[h.index('    private static let noise'):h.index('    /// Turns pasted text')] + block(h, 'static func clean(_ line').replace('nameFromMapsURL(s) ?? nameFromAppleMapsURL(s)', 'Optional<String>.none') + "\n}\n"
 o = o.replace('String(localized: ', 'said(') + "\nfunc said(_ s: String) -> String { s }\n"
 open(to, 'w', encoding="utf-8").write(o)
 PY
@@ -61,6 +63,10 @@ reads("050 123 4567", "971", "+971501234567"); reads("971 50 123 4567", "971", "
 reads("98201 23456", "91", "+919820123456"); reads("919820123456", "91", "+919820123456"); reads("09820123456", "91", "+919820123456"); reads("91234 56789", "91", "+919123456789")
 reads("(212) 555-0123", "1", "+12125550123"); reads("1 212 555 0123", "1", "+12125550123"); reads("011 91 98201 23456", "1", "+919820123456")
 reads("9123 4567", "65", "+6591234567"); reads("6591234567", "65", "+6591234567"); reads("0044 7700 900123", "971", "+447700900123")
+// A list pasted from Notes. Nothing means it's left out.
+for (line, want) in [("- 3 Fils", "3 Fils"), ("11 Madison Park", "11 Madison Park"), ("2. 99 Sushi Bar", "99 Sushi Bar"), ("3. Burnt Ends", "Burnt Ends"), ("• Trèsind Studio 🔥", "Trèsind Studio"), ("21 Club - drinks", "21 Club drinks"),
+                     ("1) Bademiya", "Bademiya"), ("50/50 Bar", "50/50 Bar")] { check("list " + line, HistoryImport.clean(line), want) }
+for line in ["4.5", "4.5 (1,234)", "1,234 reviews", "12 places", "10 min", "2.3 km", "9:41", "85%", "7 Dempsey Road", "88 Market St", "24 hours", "20", "2026-12-30", "50 saved", "Open now", "15 mins walk"] { check("not a place: " + line, HistoryImport.clean(line), nil) }
 print(failed == 0 ? "all \(n) passed" : "\(failed) of \(n) failed"); exit(failed == 0 ? 0 : 1)
 SW
 "${SWIFTC:-swiftc}" -swift-version 5 -o "$out/t" "$out/rules.swift" "$out/main.swift" && "$out/t"

@@ -496,7 +496,7 @@ struct ReceiptSheet: View {
                             Spacer()
                             Text(cur).foregroundStyle(Ember.ink2)
                             TextField("0.00", text: $totalText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                                .font(Typo.headline.monospacedDigit()).frame(maxWidth: 110)
+                                .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                         }
                     } footer: {
                         if read.total == nil, !read.typed {
@@ -552,7 +552,7 @@ struct ReceiptSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .keyboardDone()
-            .navigationTitle(step == 0 ? "Your receipt" : "Your share")
+            .navigationTitle(step == 1 ? "Your share" : read.typed ? "The bill" : "Your receipt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

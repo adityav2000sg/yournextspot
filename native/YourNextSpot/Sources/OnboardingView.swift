@@ -932,7 +932,6 @@ private struct RevealStep: View {
 /// Your spots on the map, with Apple, Google or Later under them. Either way the words clear and the camera settles into
 /// Home's own framing before the cover fades.
 private struct SaveStep: View {
-    @EnvironmentObject var store: Store
     let count: Int
     let places: [Place]
     let leaving: Bool
@@ -996,7 +995,7 @@ private struct SaveStep: View {
             }
             .onChange(of: leaving) { _, l in
                 guard l, !main.isEmpty else { return }
-                withAnimation(.easeInOut(duration: 0.9)) { camera = .rect(PinFrame.rect(main, in: size, clear: PinFrame.home(size, top: top, card: !store.justStarted))) }
+                withAnimation(.easeInOut(duration: 0.9)) { camera = .rect(PinFrame.rect(main, in: size, clear: PinFrame.home(size, top: top, card: false))) }
             }
         }
     }

@@ -20,6 +20,8 @@ struct HomeHero: View {
     /// Where each pin landed on the map, so a tap on one opens that spot (anywhere else opens the full map).
     @State private var spots: [String: CGPoint] = [:]
     @State private var camera: MapCameraPosition = .automatic
+    /// Tonight's pick is up over the foot of the map. It can come late, or not at all.
+    @State private var picked = false
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
     static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) }
 
@@ -110,7 +112,7 @@ struct HomeHero: View {
         let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
                                         span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span))
         GeometryReader { g in
-        let clear = PinFrame.home(g.size, top: top, card: !store.justStarted)
+        let clear = PinFrame.home(g.size, top: top, card: picked)
         // The map runs on under the page's edge, and frames what's in sight above it.
         let open = CGSize(width: g.size.width, height: g.size.height - 12)
         let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
@@ -118,7 +120,7 @@ struct HomeHero: View {
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
-            if starIDs.contains(p.id) { return Self.star + 12 }   // tall, so it covers more of what stands behind it
+            if starIDs.contains(p.id) { return Self.star }
             return Self.width(fitted)
         }
         let alone: Set<String> = Set(bunches.compactMap { $0.only?.id })
@@ -142,6 +144,8 @@ struct HomeHero: View {
                     guard g.size.width > 0 else { return }
                     camera = .rect(rect)
                 }
+                // The pick arrived: the pins make room for it.
+                .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
                 // Night only: a little darkness under the status bar. By day the map runs clean to the top.
                 .overlay(alignment: .top) {
                     LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
@@ -226,6 +230,7 @@ struct HomeHero: View {
             // Not yet when it could only hand back one of the few you've just named.
             if !store.justStarted {
                 TonightCard(glass: true)
+                    .onGeometryChange(for: Bool.self) { $0.size.height > 40 } action: { picked = $0 }
                     .padding(.horizontal, Theme.margin)
                     .frame(height: Self.height - 36, alignment: .bottom)
             }
@@ -267,7 +272,9 @@ enum PinFrame {
     /// The part of Home's map with nothing over it.
     /// Counted for the foot of a pin: its head needs room above, its name below. `card`: tonight's pick is up.
     static func home(_ size: CGSize, top: CGFloat, card: Bool) -> CGRect {
-        let end = HomeHero.height - (card ? 154 : 40), start = min(top + (HomeHero.short ? 170 : 180), end - 40)
+        let start = top + (HomeHero.short ? 164 : 180)
+        // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
+        let end = max(start + 90, HomeHero.height - (card ? 154 : 40))
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
     }
 

@@ -116,6 +116,9 @@ struct ChatOutgoing: Codable, Identifiable, Equatable {
 
 @MainActor
 final class Chats: ObservableObject {
+    /// The one switch for chats: false, and nobody finds a way into one, the server is never asked, and friends' phones
+    /// send them a link instead, as in 1.3.5.
+    nonisolated static let isOn = !Launch.has("-noChats")
     static let shared = Chats()
 
     struct Row: Decodable {
@@ -208,6 +211,7 @@ final class Chats: ObservableObject {
 
     /// Friends is on screen, or Chili has just come forward.
     func load(force: Bool = false) async {
+        guard Self.isOn else { canChat = []; return }
         if AppConfig.demo { seedDemo(); return }
         guard API.token != nil, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 10 }) ?? true else { return }
         struct R: Decodable { let chats: Lossy<Row>; let canChat: [String]?; let receipts: Bool? }
@@ -237,6 +241,7 @@ final class Chats: ObservableObject {
     /// Returns true when something changed.
     @discardableResult
     func refresh(_ friendId: String) async -> Bool {
+        guard Self.isOn else { return false }
         if AppConfig.demo { seedDemo(); return false }
         guard API.token != nil else { return false }
         let who = Store.shared.owner
@@ -391,6 +396,7 @@ final class Chats: ObservableObject {
 
     /// Back online, or Chili has just opened: anything that didn't get through goes again.
     func flush() async {
+        guard Self.isOn else { return }
         for id in Set(outbox.filter { $0.owner == me }.map(\.friendId)) {
             keep(outbox.map { var o = $0; if o.friendId == id { o.failed = false }; return o })
             await pump(id)

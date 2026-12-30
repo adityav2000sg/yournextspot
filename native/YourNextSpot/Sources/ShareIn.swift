@@ -319,6 +319,7 @@ struct ShareInSheet: View {
                 }
                 content.transition(.opacity)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)

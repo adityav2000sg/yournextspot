@@ -565,7 +565,7 @@ struct PlacePage: View {
                     #if APPCLIP
                     booking = true
                     #else
-                    openTable()
+                    if Tables.isOn { openTable() } else { booking = true }
                     #endif
                 }
                     .frame(maxWidth: .infinity)

@@ -848,6 +848,7 @@ struct ImportHistoryView: View {
                 Label("Everything is read and matched on your phone. Nothing is uploaded.", systemImage: "lock.fill")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.margin)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -1195,6 +1196,7 @@ struct ImportHistoryView: View {
                     .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

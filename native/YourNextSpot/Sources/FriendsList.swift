@@ -200,6 +200,7 @@ struct AddFriendsSheet: View {
                         PhoneFindCard()
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .background(Theme.ground)

@@ -267,9 +267,10 @@ struct ReceiptButton: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var reading = false
     @State private var read: ReceiptRead?
+    @State private var draft = ReceiptDraft(.empty)
+    @State private var ask: ProAsk?
     @State private var result: String?
     @State private var failed = false
-    @State private var ask: ProAsk?
 
     var body: some View {
         Button {
@@ -321,13 +322,13 @@ struct ReceiptButton: View {
         }
         .confirmationDialog("We couldn't read that one", isPresented: $failed, titleVisibility: .visible) {
             Button("Try again") { if VNDocumentCameraViewController.isSupported { choosing = true } else { showPhotos = true } }
-            Button("Just enter the total") { read = .typed(in: country) }
+            Button("Just enter the total") { open(.typed(in: country)) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame.")
         }
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
-            ReceiptSheet(read: box.read, people: people, shared: shared, tint: tint) { res in
+            ReceiptSheet(read: box.read, draft: draft, people: people, shared: shared, tint: tint) { res in
                 read = nil
                 result = String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
                 onDone(res)
@@ -335,13 +336,13 @@ struct ReceiptButton: View {
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .sensoryFeedback(.success, trigger: result)
-        .proAsk($ask, other: { read = .typed(in: country) }, then: snap)
+        .proAsk($ask, other: { open(.typed(in: country)) }, then: snap)
     }
 
     private func snap() {
         if AppConfig.demo {
             FreeRules.scanned()
-            read = DemoSpots.singapore
+            open(DemoSpots.singapore
                 ? ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
                                       ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
                               total: 124.70, currency: "S$", subtotal: 104,
@@ -349,7 +350,7 @@ struct ReceiptButton: View {
                 : ReceiptRead(items: [ReceiptItem(name: "Cacio e pepe", price: 28), ReceiptItem(name: "Burrata", price: 22),
                                       ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
                               total: 89.28, currency: "$", subtotal: 82,
-                              charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)])
+                              charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)]))
         } else if Self.blankForTests {
             readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
         } else if VNDocumentCameraViewController.isSupported {
@@ -359,6 +360,7 @@ struct ReceiptButton: View {
         }
     }
 
+
     /// UI tests: `-receiptBlank` hands over a picture with nothing on it, in place of the camera.
     #if DEBUG
     private static let blankForTests = Launch.has("-receiptBlank")
@@ -366,50 +368,63 @@ struct ReceiptButton: View {
     private static let blankForTests = false
     #endif
 
+    private func open(_ r: ReceiptRead) { draft = ReceiptDraft(r); read = r }
+
     private func readImages(_ imgs: [UIImage]) {
         guard !imgs.isEmpty else { reading = false; return }
         reading = true
         Task {
             let r = await ReceiptReader.read(imgs)
             reading = false
-            if r.unreadable { failed = true } else { FreeRules.scanned(); read = r }
+            if r.unreadable { failed = true } else { FreeRules.scanned(); open(r) }
         }
     }
 
     private struct ReadBox: Identifiable { let read: ReceiptRead; var id: Int { read.hashValue } }
 }
 
+/// What's typed on the bill. iOS rebuilds a sheet opened from inside the log form when Chili leaves the screen, and what
+/// the sheet itself held was gone on the way back. The button it opens from stays, so it's kept there.
+@MainActor final class ReceiptDraft: ObservableObject {
+    @Published var items: [ReceiptItem]
+    @Published var charges: [ReceiptItem]
+    @Published var totalText: String
+    @Published var adding = false
+    @Published var addingCharge = false
+    @Published var step = 0            // 0: the list, 1: your share
+    @Published var pickMine = false
+    @Published var mine: Set<UUID> = []
+    /// The row being added, while it's typed.
+    @Published var newName = ""
+    @Published var newPrice = ""
+    @Published var newDiscount = false
+    private let start: ReceiptRead
+    init(_ r: ReceiptRead) { start = r; items = r.items; charges = r.charges; totalText = r.total.map(ReceiptSheet.plain) ?? "" }
+    var changed: Bool { items != start.items || charges != start.charges || totalText != (start.total.map(ReceiptSheet.plain) ?? "") || !newName.isEmpty }
+    func newRow(price: Double? = nil) { newName = ""; newPrice = price.map(ReceiptSheet.plain) ?? ""; newDiscount = false }
+}
+
 /// The receipt, checked: every item and price, a way to add what it missed, the total, then (for a shared bill)
 /// split evenly or pick what you had.
 struct ReceiptSheet: View {
     let read: ReceiptRead
+    @ObservedObject var draft: ReceiptDraft
     let people: Int
     let shared: Bool
     let tint: Color
     var onSave: (ReceiptResult) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var items: [ReceiptItem] = []
-    @State private var charges: [ReceiptItem] = []
-    @State private var adding = false
-    @State private var addingCharge = false
-    @State private var step = 0            // 0: the list, 1: your share
-    @State private var pickMine = false
-    @State private var mine: Set<UUID> = []
-    @State private var loaded = false
-    @State private var totalText = ""
-
     @State private var leaving = false
-    /// Typed or fixed since it opened. A receipt just read, and nothing touched, can be read again.
-    private var changed: Bool {
-        guard loaded else { return false }
-        let lines = { (l: [ReceiptItem]) in l.map { "\($0.name)|\($0.price)" } }
-        return lines(items) != lines(read.items) || lines(charges) != lines(read.charges) || total != read.total.flatMap { Self.number(Self.plain($0)) }
-    }
 
+    private var items: [ReceiptItem] { draft.items }
+    private var charges: [ReceiptItem] { draft.charges }
+    private var step: Int { draft.step }
+    private var pickMine: Bool { draft.pickMine }
+    private var mine: Set<UUID> { draft.mine }
     private var cur: String { read.currency }
     private var itemsTotal: Double { items.map(\.price).reduce(0, +) }
     private var chargesTotal: Double { charges.map(\.price).reduce(0, +) }
-    private var total: Double? { Self.number(totalText) }
+    private var total: Double? { Self.number(draft.totalText) }
     /// What's still unexplained between the lines and the total (charges the receipt didn't print, or we missed).
     private var leftover: Double { max(0, (total ?? 0) - itemsTotal - chargesTotal) }
     /// Tax and service, spread over items in proportion, so picked items carry their fair share of the extras.
@@ -455,7 +470,7 @@ struct ReceiptSheet: View {
                 if step == 0 {
                     checkSection
                     Section {
-                        ForEach($items) { $it in
+                        ForEach($draft.items) { $it in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     TextField("Item", text: $it.name).font(Typo.body)
@@ -471,14 +486,14 @@ struct ReceiptSheet: View {
                             .onChange(of: it.name) { _, _ in it.unsure = false }
                             .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
-                        .onDelete { items.remove(atOffsets: $0) }
-                        Button { adding = true } label: {
+                        .onDelete { draft.items.remove(atOffsets: $0) }
+                        Button { add() } label: {
                             Label(read.typed ? "Add a dish or a drink" : "Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
                         }
                     } header: { Text(read.typed ? "What you had" : "What's on the receipt").kicker().textCase(nil) } footer: { if !items.isEmpty { Text("Swipe left to remove a line. Tap a name or price to fix it.") } }
                     if !charges.isEmpty || leftover > 0.01 {
                         Section {
-                            ForEach($charges) { $c in
+                            ForEach($draft.charges) { $c in
                                 HStack {
                                     TextField("Charge", text: $c.name).font(Typo.body)
                                     Spacer()
@@ -487,8 +502,8 @@ struct ReceiptSheet: View {
                                 .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : Theme.card)
                                 .onChange(of: c.price) { _, _ in c.unsure = false }
                             }
-                            .onDelete { charges.remove(atOffsets: $0) }
-                            Button { addingCharge = true } label: {
+                            .onDelete { draft.charges.remove(atOffsets: $0) }
+                            Button { draft.newRow(price: leftover > 0.01 ? leftover : nil); draft.addingCharge = true } label: {
                                 Label("Add service, tax or a discount", systemImage: "plus.circle").font(Typo.secondary).foregroundStyle(tint)
                             }
                         } header: { Text("Service, tax and the rest").kicker().textCase(nil) } footer: {
@@ -503,7 +518,7 @@ struct ReceiptSheet: View {
                             Text("Total").font(Typo.headline)
                             Spacer()
                             Text(cur).foregroundStyle(Ember.ink2)
-                            TextField("0.00", text: $totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            TextField("0.00", text: $draft.totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                                 .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                         }
                     } footer: {
@@ -513,11 +528,11 @@ struct ReceiptSheet: View {
                     }
                 } else {
                     Section {
-                        Button { withAnimation(Weight.settle) { pickMine = false } } label: {
+                        Button { withAnimation(Weight.settle) { draft.pickMine = false } } label: {
                             choice(String(localized: "Split it evenly"), String(localized: "\(Money.exact(cur, billTotal)) between \(people): \(Money.exact(cur, billTotal / Double(max(1, people)))) each"), on: !pickMine)
                         }
                         .accessibilityAddTraits(!pickMine ? .isSelected : [])
-                        Button { withAnimation(Weight.settle) { pickMine = true } } label: {
+                        Button { withAnimation(Weight.settle) { draft.pickMine = true } } label: {
                             choice(String(localized: "Pick what I had"), String(localized: "Service, tax and the rest shared out in proportion"), on: pickMine)
                         }
                         .accessibilityAddTraits(pickMine ? .isSelected : [])
@@ -525,7 +540,7 @@ struct ReceiptSheet: View {
                     if pickMine {
                         Section {
                             ForEach(items) { it in
-                                Button { if mine.contains(it.id) { mine.remove(it.id) } else { mine.insert(it.id) } } label: {
+                                Button { if mine.contains(it.id) { draft.mine.remove(it.id) } else { draft.mine.insert(it.id) } } label: {
                                     HStack {
                                         Image(systemName: mine.contains(it.id) ? "checkmark.circle.fill" : "circle")
                                             .foregroundStyle(mine.contains(it.id) ? tint : Ember.ink3).scaledFont(20)
@@ -564,35 +579,34 @@ struct ReceiptSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { step = 0 } } else if changed { leaving = true } else { dismiss() } }
+                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { draft.step = 0 } } else if draft.changed { leaving = true } else { dismiss() } }
                         .confirmationDialog("Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
                             Button("Discard changes", role: .destructive) { dismiss() }
                             Button("Keep editing", role: .cancel) {}
                         }
                 }
             }
-            // A swipe down doesn't throw away what was typed, or a receipt that was read.
-            .interactiveDismissDisabled(changed || !read.typed)
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: shared && step == 0 ? String(localized: "Next: your share") : String(localized: "Save")) {
-                    if shared && step == 0 { withAnimation { step = 1 } } else { save() }
+                    if shared && step == 0 { withAnimation { draft.step = 1 } } else { save() }
                 }
                 .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
             }
-            .sheet(isPresented: $adding) {
-                AddReceiptItem(currency: cur, tint: tint) { items.append($0) }
+            .sheet(isPresented: $draft.adding) {
+                AddReceiptItem(draft: draft, currency: cur, tint: tint) { draft.items.append($0) }
                     .presentationDetents([.height(320)]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
-            .sheet(isPresented: $addingCharge) {
-                AddReceiptItem(currency: cur, tint: tint, charge: true, suggested: leftover > 0.01 ? leftover : nil) { charges.append($0) }
+            .sheet(isPresented: $draft.addingCharge) {
+                AddReceiptItem(draft: draft, currency: cur, tint: tint, charge: true) { draft.charges.append($0) }
                     .presentationDetents([.height(440)]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
-            .onAppear {
-                if !loaded { loaded = true; items = read.items; charges = read.charges; totalText = read.total.map(Self.plain) ?? "" }
-            }
         }
+        // Typed something: a swipe down doesn't throw it away. Cancel still closes it.
+        .interactiveDismissDisabled(draft.changed || !read.typed)
     }
+
+    private func add() { draft.newRow(); draft.adding = true }
 
     /// What the self-check found, in plain words, with a way to fix it right there.
     @ViewBuilder private var checkSection: some View {
@@ -605,7 +619,7 @@ struct ReceiptSheet: View {
                     Label("Something's missing", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
                     Text("The lines add up to \(Money.exact(cur, have)), the receipt says \(Money.exact(cur, want)). A line may be bent out of view or faded.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    Button("Add what's missing") { adding = true }.font(Typo.headline).foregroundStyle(tint)
+                    Button("Add what's missing") { add() }.font(Typo.headline).foregroundStyle(tint)
                 }
                 .padding(.vertical, 4)
             }
@@ -676,20 +690,17 @@ private struct PriceField: View {
 
 /// "What did we miss?": one item (or one charge: service, tax, tip, discount), its price, save.
 struct AddReceiptItem: View {
+    @ObservedObject var draft: ReceiptDraft
     let currency: String
     let tint: Color
     var charge = false
-    /// For a charge: what's still unexplained between the lines and the total, to save typing.
-    var suggested: Double? = nil
     var onSave: (ReceiptItem) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var price = ""
-    @State private var discount = false
     @FocusState private var focus: Bool
 
+    private var name: String { draft.newName }
     private static let presets = ["Service charge", "GST", "VAT", "Tax", "Tip", "Discount"]
-    private var amount: Double? { Double(price.replacingOccurrences(of: ",", with: ".")) }
+    private var amount: Double? { ReceiptSheet.number(draft.newPrice) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -699,8 +710,8 @@ struct AddReceiptItem: View {
                     HStack(spacing: 8) {
                         ForEach(Self.presets, id: \.self) { p in
                             Button {
-                                name = loc(p)
-                                discount = p == "Discount"
+                                draft.newName = loc(p)
+                                draft.newDiscount = p == "Discount"
                             } label: {
                                 Text(loc(p)).font(Typo.secondary).foregroundStyle(name == loc(p) ? Ember.selectedText : Theme.ink)
                                     .padding(.horizontal, 12).padding(.vertical, 8)
@@ -711,19 +722,20 @@ struct AddReceiptItem: View {
                     }
                 }
             }
-            TextField(charge ? "Service charge 10%" : "What was it?", text: $name).focused($focus)
+            TextField(charge ? "Service charge 10%" : "What was it?", text: $draft.newName).focused($focus)
                 .font(Typo.body).padding(16).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             HStack {
                 Text(currency.isEmpty ? String(localized: "Price") : currency).foregroundStyle(Ember.ink2)
-                TextField("0.00", text: $price).keyboardType(.decimalPad)
+                TextField("0.00", text: $draft.newPrice).keyboardType(.decimalPad)
             }
             .font(Typo.body).padding(16).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if charge {
-                Toggle("Takes money off (a discount)", isOn: $discount).tint(tint).font(Typo.secondary)
+                Toggle("Takes money off (a discount)", isOn: $draft.newDiscount).tint(tint).font(Typo.secondary)
             }
             PrimaryButton(title: String(localized: "Save")) {
                 let v = abs(amount ?? 0)
-                onSave(ReceiptItem(name: name.trimmingCharacters(in: .whitespaces), price: charge && discount ? -v : v))
+                onSave(ReceiptItem(name: name.trimmingCharacters(in: .whitespaces), price: charge && draft.newDiscount ? -v : v))
+                draft.newRow()
                 dismiss()
             }
             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || amount == nil)
@@ -731,9 +743,6 @@ struct AddReceiptItem: View {
         .padding(Theme.margin)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.ground)
-        .onAppear {
-            focus = true
-            if let suggested { price = ReceiptSheet.plain(suggested) }
-        }
+        .onAppear { focus = true }
     }
 }

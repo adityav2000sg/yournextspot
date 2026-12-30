@@ -270,6 +270,7 @@ struct PastVisitsSheet: View {
                     }
                     list(rows)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 4).padding(.bottom, 24)
             }
             .background(Theme.ground)

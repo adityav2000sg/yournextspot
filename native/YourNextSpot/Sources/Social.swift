@@ -303,6 +303,7 @@ struct TripListView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
             }
             .background(Theme.ground)

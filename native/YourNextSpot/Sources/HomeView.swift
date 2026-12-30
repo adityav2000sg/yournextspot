@@ -287,6 +287,12 @@ struct PinBunch: Identifiable {
     let id: String
     let centre: CLLocationCoordinate2D
     var only: Place? { places.count == 1 ? places[0] : nil }
+    /// Tapped: closer in, or the list of them when they share one spot and no zoom pulls them apart.
+    var pick: MapPick {
+        let la = places.map(\.lat), lo = places.map(\.lng)
+        return max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0)) < 0.0004 ? .several(places) : .zoom(region)
+    }
+    var voice: String { if case .several = pick { String(localized: "\(places.count) places") } else { String(localized: "\(places.count) spots here. Zooms in.") } }
     /// Close enough in to pull them apart.
     var region: MKCoordinateRegion {
         let la = places.map(\.coordinate.latitude), lo = places.map(\.coordinate.longitude)
@@ -632,6 +638,8 @@ struct FullMapView: View {
     @State private var rating: Place?
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
+    /// Yours whatever the filter: a spot of yours is never offered as one you haven't been to.
+    @State private var everyOne: [Place] = []
     @State private var framed = false
     /// Opened on the streets around you, not the whole city.
     @State private var aroundYou = false
@@ -665,6 +673,8 @@ struct FullMapView: View {
 
     private func recompute() {
         var seen = Set<String>()
+        var all = Set<String>()
+        everyOne = (store.visits.map(\.place) + store.wantToGo).filter { all.insert($0.id).inserted }
         placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
     }
 
@@ -684,7 +694,7 @@ struct FullMapView: View {
                     .padding(.top, 8)
             }
         }
-        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
+        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(store.wantToGo.count)-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
@@ -799,7 +809,7 @@ struct FullMapView: View {
         return MapReader { proxy in
           Map(position: $position, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
+            ForEach(street.marks(beside: close(everyOne), pins: drawn, filter)) { mark in
                 Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
                     StreetMark(mark: mark, picked: selected.map { s in mark.places.contains { $0.id == s.id } } == true)
                         .pinVoice(mark.voice, mark.more) { act(mark.pick) }
@@ -810,10 +820,10 @@ struct FullMapView: View {
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
                     CountPin(count: b.places.count).tapTarget()
-                        .pinVoice(String(localized: "\(b.places.count) spots here. Zooms in.")) { act(.zoom(b.region)) }
+                        .pinVoice(b.voice) { act(b.pick) }
                 }
                 .annotationTitles(.hidden)
-                .tag(MapSelection(MapPick.zoom(b.region)))
+                .tag(MapSelection(b.pick))
             }
             ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {

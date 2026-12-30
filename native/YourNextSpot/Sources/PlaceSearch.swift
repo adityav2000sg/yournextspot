@@ -420,9 +420,14 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         SpotNames.plain(s ?? "").filter { $0.isLetter || $0.isNumber }
     }
 
+    /// Its ID is Apple's own ("I63802885C8189B2B"), not made up from a name or from Google.
+    nonisolated static func fromApple(_ id: String) -> Bool { id.count > 10 && id.first == "I" && id.dropFirst().allSatisfy(\.isHexDigit) }
+
     static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool { same(look(a), look(b)) }
     private static func same(_ a: Look, _ b: Look, _ near: Double = 200) -> Bool {
         if let x = a.id, x == b.id { return true }
+        // On the map, two that Apple tells apart are two, whatever their name or phone.
+        if near < 200, a.id != nil, b.id != nil { return false }
         // The names first: measuring every pair takes far longer.
         // One phone number, one venue, even when Apple names the two entries differently.
         // (Not a hotel's three restaurants, which share the front desk's number.)
@@ -587,7 +592,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             // in Orchard), from a few steps around it: Apple picks a different 50 each time. Until a round brings nothing new.
             let spot = Dictionary(grouping: found) { String(format: "%.5f,%.5f", $0.placemark.coordinate.latitude, $0.placemark.coordinate.longitude) }
                 .max { $0.value.count < $1.value.count }?.value.first?.placemark.coordinate ?? c
-            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery] {
+            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery, .distillery] {
                 guard let more = await ask(kind, spot) else { return nil }
                 found += more
                 guard more.count >= 36 else { continue }

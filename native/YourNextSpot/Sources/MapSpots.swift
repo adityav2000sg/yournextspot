@@ -151,6 +151,14 @@ final class StreetPins: ObservableObject {
     private static var turns: [String: Int] = [:]
     /// Names without accents, worked out once.
     private static var plain: [String: String] = [:]
+    private static func whole(_ p: Place) -> String {
+        let key = p.id + p.name
+        if let n = plain[key] { return n }
+        if plain.count > 8000 { plain = [:] }
+        let n = PlaceSearch.fold(p.name)
+        plain[key] = n
+        return n
+    }
 
     /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
     /// screen. Right up close, all of them: each stands where it really is, and those too close to tap apart share one
@@ -184,13 +192,15 @@ final class StreetPins: ObservableObject {
         func taken(_ c: CGPoint) -> Int? { round(c).lazy.flatMap { drawn[$0] ?? [] }.first { hypot(groups[$0].drawn.x - c.x, groups[$0].drawn.y - c.y) < 0.9 } }
         func clear(_ c: CGPoint) -> Bool { !round(c).contains { (yours[$0] ?? []).contains { hypot($0.x - c.x, $0.y - c.y) < room } } }
 
+        // Yours by name. Close by only: the same café's next branch is another place. A spot that didn't come from Apple can
+        // sit a little off, so it's given more room.
+        let ids = Set(mine.map(\.id))
+        var yoursByName: [String: [(lat: Double, lng: Double, near: Double)]] = [:]
+        for m in mine { yoursByName[Self.whole(m), default: []].append((m.lat, m.lng, PlaceSearch.fromApple(m.id) ? 0.0005 : 0.0018)) }
+        yoursByName[""] = nil
+
         for p in places where (kind == nil || p.experience == kind) && (close || !Self.grocers.contains(p.id)) {
-            let same = mine.contains { m in
-                // Close by only: the same café's next branch is another place. A spot that didn't come from Apple can sit a
-                // little off, so it's given more room.
-                let near = m.id.count > 10 && m.id.first == "I" && m.id.dropFirst().allSatisfy(\.isHexDigit) ? 0.0005 : 0.0018
-                return m.id == p.id || (abs(m.lat - p.lat) < near && abs(m.lng - p.lng) < near * 1.2 && PlaceSearch.sameName(m.name, p.name))
-            }
+            let same = ids.contains(p.id) || (yoursByName[Self.whole(p)] ?? []).contains { abs($0.lat - p.lat) < $0.near && abs($0.lng - p.lng) < $0.near * 1.2 }
             if same { continue }
             let c = at(p.coordinate)
             func off(_ i: Int) -> Double { hypot(groups[i].real.x - c.x, groups[i].real.y - c.y) }
@@ -262,7 +272,11 @@ final class StreetPins: ObservableObject {
             adding = Task {
                 while !places.isEmpty {
                     await still()
-                    let next = inView(kept?.marks ?? []).map(\.id).filter { !drawn.contains($0) }.prefix(10)
+                    // From the middle out.
+                    let c = region.center
+                    let next = inView(kept?.marks ?? []).filter { !drawn.contains($0.id) }
+                        .sorted { hypot($0.at.latitude - c.latitude, $0.at.longitude - c.longitude) < hypot($1.at.latitude - c.latitude, $1.at.longitude - c.longitude) }
+                        .prefix(10).map(\.id)
                     if next.isEmpty { break }
                     objectWillChange.send()
                     drawn.formUnion(next)
@@ -390,7 +404,8 @@ final class StreetPins: ObservableObject {
             for q in next where Self.pieces[q] == nil { refused.insert(q) }
             if refused.count >= 4 { return false }   // no use going on now
         }
-        return refused.isEmpty
+        // Wider than one go takes: the rest a little later.
+        return refused.isEmpty && !inSight(r, deep: deep).contains { Self.pieces[$0] == nil }
     }
 
     /// A few at a time, with a breath between: the map may be moving under a finger.
@@ -424,8 +439,9 @@ final class StreetPins: ObservableObject {
         // Two answers can each have their own entry for one place.
         var names: [String: [Place]] = [:]
         func again(_ p: Place) -> Bool {
-            let n = Self.plain[p.id] ?? PlaceSearch.fold(p.name)
-            Self.plain[p.id] = n
+            // Two that Apple tells apart are two, also on two floors under one name.
+            if PlaceSearch.fromApple(p.id) { return false }
+            let n = Self.whole(p)
             if n.isEmpty { return false }
             if names[n, default: []].contains(where: { abs($0.lat - p.lat) < 0.0003 && abs($0.lng - p.lng) < 0.0003 }) { return true }
             names[n, default: []].append(p)
@@ -485,7 +501,14 @@ struct StreetName {
         }
     }
 
-    private static var font: UIFont { UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 15) }
+    private static var kept: (size: UIContentSizeCategory, font: UIFont)?
+    private static var font: UIFont {
+        let size = UIApplication.shared.preferredContentSizeCategory
+        if let kept, kept.size == size { return kept.font }
+        let f = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 15)
+        kept = (size, f)
+        return f
+    }
     /// Each letter's width, measured once: names are fitted by adding up. Measuring every name whole, at every new pin, held the map up.
     private static var letters: [Character: CGFloat] = [:]
     private static var lettersFor: CGFloat = 0

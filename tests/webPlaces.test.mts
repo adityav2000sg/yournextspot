@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromApple, fromGoogle, kindFromApple, kindFromGoogle, nearFrom } from "../server/src/lib/webPlaces.ts";
+import { cityAndCountry, fromApple, fromGoogle, kindFromApple, kindFromGoogle, nearFrom } from "../server/src/lib/webPlaces.ts";
 import { typeFromThree, validPicks, askPreview } from "../server/src/lib/webType.ts";
 
 test("Apple's suggestions keep places and leave out its 'Search Nearby' rows", () => {
@@ -28,7 +28,20 @@ test("Google's suggestions put places to eat and drink first and drop nothing", 
   assert.equal(got[0].kind, "bar");
   assert.equal(got[1].kind, "coffee");
   assert.equal(got[0].country, "Singapore");
-  assert.equal(got[0].city, "North Bridge Road");
+  assert.equal(got[0].city, "Singapore");
+});
+
+test("the city is read from Google's address line, however it is punctuated", () => {
+  const city = (w: string) => cityAndCountry(w);
+  assert.deepEqual(city("Al Wasl Road - Dubai - United Arab Emirates"), { city: "Dubai", country: "United Arab Emirates" });
+  assert.deepEqual(city("Sharjah - United Arab Emirates"), { city: "Sharjah", country: "United Arab Emirates" });
+  assert.deepEqual(city("North Bridge Road, Singapore"), { city: "Singapore", country: "Singapore" });
+  assert.deepEqual(city("East Houston Street, New York, NY, USA"), { city: "New York", country: "USA" });
+  assert.deepEqual(city("Neustiftgasse, Vienna, Austria"), { city: "Vienna", country: "Austria" });
+  assert.deepEqual(city("Crown Street, Surry Hills NSW, Australia"), { city: "Surry Hills", country: "Australia" });
+  assert.deepEqual(city("Via Cesare Sersale, Naples, Metropolitan City of Naples, Italy").country, "Italy");
+  assert.deepEqual(city("Japan"), { city: "Japan", country: "Japan" });
+  assert.deepEqual(city(""), { city: "", country: "" });
 });
 
 test("the kind comes from the map's own category", () => {

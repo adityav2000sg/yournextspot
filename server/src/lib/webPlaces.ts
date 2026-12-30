@@ -84,6 +84,22 @@ export function fromApple(body: unknown): WebPlace[] {
     .slice(0, 6);
 }
 
+const STREET = /\d|\b(road|rd|street|st|avenue|ave|lane|ln|drive|dr|boulevard|blvd|way|square|plaza|quay|jalan|jl|via|rue|calle|rua|gasse|stra(ss|\u00df)e|soi|mall|floor|level|tower|building)\b|(stra(ss|\u00df)e|gasse|weg|platz)$/i;
+
+/**
+ * City and country from Google's address line, which has no fields of its own. The line ends on the country;
+ * parts are split by commas, or by " - " in the Gulf ("Al Wasl Road - Dubai - United Arab Emirates"). The city is
+ * the last part before the country that isn't a state code or a street; a city state ("North Bridge Road,
+ * Singapore") is its own city.
+ */
+export function cityAndCountry(where: string): { city: string; country: string } {
+  const parts = where.split(/\s*,\s*|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+  const country = parts.pop() ?? "";
+  while (parts.length && /^[A-Z]{2,3}$/.test(parts[parts.length - 1])) parts.pop();
+  const last = (parts.pop() ?? "").replace(/\s+[A-Z]{2,3}(\s+\d+)?$/, "");
+  return { city: last && !STREET.test(last) ? last : country, country };
+}
+
 type GoogleRow = { placePrediction?: { types?: string[]; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } };
 
 /** Google's suggestions: places to eat and drink first, anything else after them, never dropped. */
@@ -94,9 +110,8 @@ export function fromGoogle(body: unknown): WebPlace[] {
     const p = r?.placePrediction, name = p?.structuredFormat?.mainText?.text?.trim();
     if (!p || !name) return [];
     const where = p.structuredFormat?.secondaryText?.text?.trim() ?? "";
-    const parts = where.split(",").map((s) => s.trim()).filter(Boolean);
     const food = (p.types ?? []).some((t) => FOOD.test(t));
-    return [{ food, place: { name, where, city: parts.length > 1 ? parts[parts.length - 2] : "", country: parts[parts.length - 1] ?? "", kind: kindFromGoogle(p.types) } as WebPlace }];
+    return [{ food, place: { name, where, ...cityAndCountry(where), kind: kindFromGoogle(p.types) } as WebPlace }];
   });
   return [...out.filter((x) => x.food), ...out.filter((x) => !x.food)].map((x) => x.place).slice(0, 6);
 }

@@ -1,5 +1,6 @@
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
+import { removeMessage } from "../lib/chats.js";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -110,8 +111,8 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
   });
   const rows = new Map<string, { id: string; kind: string; reason: string; details: string | null; commentText: string | null; visitId: string | null; reportedUser: { id: string; name: string; banned: boolean } | null; reporters: number; createdAt: Date }>();
   for (const r of open) {
-    const kind = r.commentId ? "comment" : r.visitId ? "visit" : "user";
-    const key = r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
+    const kind = r.messageId ? "message" : r.commentId ? "comment" : r.visitId ? "visit" : "user";
+    const key = r.messageId ? `m:${r.messageId}` : r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
     const cur = rows.get(key);
     if (cur) { cur.reporters++; continue; }
     rows.set(key, {
@@ -127,16 +128,17 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
 async function sameTarget(id: string) {
   const r = await prisma.contentReport.findUnique({ where: { id } });
   if (!r) return null;
-  const where = r.commentId ? { commentId: r.commentId } : r.visitId ? { visitId: r.visitId, commentId: null } : { reportedUserId: r.reportedUserId, visitId: null, commentId: null };
+  const where = r.messageId ? { messageId: r.messageId } : r.commentId ? { commentId: r.commentId } : r.visitId ? { visitId: r.visitId, commentId: null } : { reportedUserId: r.reportedUserId, visitId: null, commentId: null, messageId: null };
   return { r, where: { ...where, status: "open" } };
 }
 
-/** Hide: a comment is deleted (its words stay on the report); a reported visit is deleted. */
+/** Hide: a comment or chat message is deleted (its words stay on the report); a reported visit is deleted. */
 adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
   const t = await sameTarget(req.params.id);
   if (!t) return res.status(404).json({ error: "That report isn't there any more." });
-  if (t.r.commentId) await prisma.visitComment.deleteMany({ where: { id: t.r.commentId } });
+  if (t.r.messageId) await removeMessage(t.r.messageId);
+  else if (t.r.commentId) await prisma.visitComment.deleteMany({ where: { id: t.r.commentId } });
   else if (t.r.visitId) await prisma.visitEntry.deleteMany({ where: { id: t.r.visitId } });
   const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "actioned" } });
   // Deleting the visit sets visitId to null on its reports, so mark this one directly too.

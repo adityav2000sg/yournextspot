@@ -1,6 +1,6 @@
 /**
- * G1: someone shares a TikTok or Instagram post to Chili. We read the post's caption (TikTok's public oEmbed, or the
- * page's own preview tags) and pull out the names of places it mentions, so the phone can find them on Apple Maps
+ * G1: someone shares a TikTok or a page to Chili. We read the post's caption (TikTok's public oEmbed, or the page's own
+ * preview tags; never Instagram's pages, see lib/linkFetch.ts) and pull out the names of places it mentions, so the phone can find them on Apple Maps
  * and add the right one to I want to go. Nothing is stored. The pure parts are separate so tests can load them.
  */
 export type LinkKind = "tiktok" | "instagram" | "web";
@@ -13,6 +13,16 @@ export function linkKind(raw: string): LinkKind | null {
   if (h === "tiktok.com" || h.endsWith(".tiktok.com")) return "tiktok";
   if (h === "instagram.com" || h === "instagr.am") return "instagram";
   return "web";
+}
+
+/** Meta's own sites, which only its API may be asked about. */
+export function isMeta(host: string): boolean {
+  return /(^|\.)(instagram\.com|instagr\.am|ig\.me|facebook\.com|fb\.com|fb\.me|fb\.watch|threads\.(net|com)|cdninstagram\.com|fbcdn\.net)$/i.test(host);
+}
+
+/** A bare address or a name inside our own network: never a page someone shared. */
+export function isPrivateHost(host: string): boolean {
+  return /^\[|^[\d.]+$|^localhost$|\.(internal|local|localhost)$/i.test(host) || !host.includes(".");
 }
 
 const STOP = new Set(["the", "a", "best", "top", "my", "new", "this", "food", "foodie", "eats", "date night", "must try", "hidden gem", "brunch",

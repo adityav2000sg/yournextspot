@@ -184,7 +184,7 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
 }
 
 /** Which Friends sub-switch (PUT /me/push `kinds`) a push kind sits under. Null: only the Friends switch itself. */
-export const ALERT_GROUPS = ["requests", "likes", "comments", "showdowns", "lists"] as const;
+export const ALERT_GROUPS = ["requests", "likes", "comments", "showdowns", "lists", "messages"] as const;
 export type AlertGroup = (typeof ALERT_GROUPS)[number];
 export function alertGroup(kind: string): AlertGroup | null {
   switch (kind) {
@@ -193,6 +193,7 @@ export function alertGroup(kind: string): AlertGroup | null {
     case "comment": return "comments";
     case "showdown": return "showdowns";
     case "list": return "lists";
+    case "chat": return "messages";
     default: return null;
   }
 }

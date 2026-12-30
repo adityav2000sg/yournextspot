@@ -158,7 +158,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 29 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 30 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
@@ -194,6 +194,11 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>If a friend sends you a link to a visit you shared, you can rate it in your browser without an account. We keep the verdict you tap with the name your friend typed for you, and your friend and the others who were there can see it. It's deleted with the visit, or when your friend takes your name off it.</p>
 <h2>Likes, comments, crews and shared lists</h2>
 <p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
+<h2>Messages between friends</h2>
+<p>In versions of Chili with chats, you can send a friend a place and talk about it. Only the two of you see that chat, and only while you're friends. We keep what you send (your words, the place, any link with it, who wants to go and the day you pick) on our servers so it's on both phones. Messages are encrypted on their way to us, but they aren't end-to-end encrypted: if someone reports one, an editor reads that message to deal with it, and a word filter checks messages as they're sent. We don't read your chats otherwise, and nothing in them is used for ads. Alerts about a message pass through Apple and can show its words; you can switch them off.</p>
+<p>Take back a message and it goes from both phones. If you delete your account, your chats go with it. A message someone reported stays on the report. Our nightly backups are deleted after 30 days, so a copy can last that long there.</p>
+<h2>Links you share with Chili</h2>
+<p>Share a TikTok or a web page with Chili and our server reads its title and caption to look for the place. We don't keep them, unless you send the place to a friend, when the link goes with it. For Instagram we don't open the page: you tell Chili which place it is, or share a screenshot, which your phone reads itself.</p>
 <h2>Pages you choose to share</h2>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>

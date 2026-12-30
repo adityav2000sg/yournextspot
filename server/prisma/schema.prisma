@@ -132,6 +132,8 @@ model User {
   inviteOfferSeenAt      DateTime?
   // Activity: items newer than this are "unseen".
   activitySeenAt         DateTime?
+  // First time their app asked for chats: an older app can't show one, so nothing is sent to it.
+  chatsAt                DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
   // clip, appstore, other. sourceRef is the person or page that brought them (a user id, list token or city slug).
   // Q6 dietary profile: vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free. Picks respect it.
@@ -175,6 +177,9 @@ model User {
   takesSeen              TakeSeen[]      @relation("TakeOwner")
   ledOthers              LedTo[]         @relation("LedOwner")
   ledByOthers            LedTo[]         @relation("LedFriend")
+  chatSeats              ChatSeat[]
+  chatMessages           ChatMessage[]
+  chatWants              ChatWant[]
 
   @@index([emailHash])
 }
@@ -351,6 +356,8 @@ model ContentReport {
   // A comment on a visit (G10). Kept as text: the comment itself may be deleted by then.
   commentId      String?
   commentText    String?
+  // A chat message (lib/chats.ts). Its words are copied to commentText, so unsending it doesn't undo the report.
+  messageId      String?
   reason         String
   details        String?
   status         String      @default("open")
@@ -1067,4 +1074,78 @@ model CityGuideDay {
   saves   Int       @default(0)
 
   @@id([guideId, day])
+}
+
+// Chats about places (routes/chats.ts): two friends, always starting from a place. A room has seats rather than two
+// user columns, so a crew can have one later without moving anything.
+model ChatRoom {
+  id        String        @id @default(cuid())
+  /// The two user ids, sorted and joined: one room per pair.
+  pairKey   String?       @unique
+  /// Goes up with everything that changes what the room shows, so an open chat can ask "anything new since 41?".
+  rev       Int           @default(0)
+  createdAt DateTime      @default(now())
+  lastAt    DateTime      @default(now())
+  seats     ChatSeat[]
+  places    ChatPlace[]
+  messages  ChatMessage[]
+}
+
+model ChatSeat {
+  room   ChatRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId String
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  readAt DateTime?
+
+  @@id([roomId, userId])
+  @@index([userId])
+}
+
+/// A place in a chat and where the two of them are with it: who wants to go, and the day they picked.
+model ChatPlace {
+  id        String        @id @default(cuid())
+  room      ChatRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  placeKey  String
+  place     Json
+  /// The Reel, TikTok or page it came from.
+  link      String?
+  /// YYYY-MM-DD and HH:MM where the place is. Null: no day yet.
+  day       String?
+  time      String?
+  createdAt DateTime      @default(now())
+  wants     ChatWant[]
+  messages  ChatMessage[]
+
+  @@index([roomId, createdAt])
+}
+
+model ChatWant {
+  card   ChatPlace @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  cardId String
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  at     DateTime  @default(now())
+
+  @@id([cardId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  /// Made by the phone, so a message sent twice on bad signal is still one message.
+  id        String     @id
+  room      ChatRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  /// "text", "place" (sent a place), "want" (wants to go too) or "day" (picked or changed the day).
+  kind      String
+  text      String?
+  card      ChatPlace? @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  cardId    String?
+  createdAt DateTime   @default(now())
+
+  @@index([roomId, createdAt])
+  @@index([userId])
 }

@@ -19,7 +19,11 @@ export async function deleteAccount(userId: string) {
   // Shared visits they were in: their record and photos go, the others keep theirs, and any left empty go too.
   const outings = await prisma.outingMember.findMany({ where: { userId }, select: { outingId: true } });
   await deleteCloudPhotos({ userId });
+  // Their chats go whole: with one person gone, nobody can open the room, so what the other wrote would sit there unseen.
+  // Words that were reported stay on the report.
+  const rooms = await prisma.chatSeat.findMany({ where: { userId }, select: { roomId: true } });
   await prisma.$transaction([
+    prisma.chatRoom.deleteMany({ where: { id: { in: rooms.map((r) => r.roomId) }, pairKey: { not: null } } }),
     prisma.review.deleteMany({ where: { userId } }),
     prisma.spotPhoto.deleteMany({ where: { userId } }),
     prisma.user.deleteMany({ where: { id: userId } }),   // deleteMany: a second tap finds nothing and doesn't throw

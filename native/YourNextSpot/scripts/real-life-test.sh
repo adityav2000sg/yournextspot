@@ -95,6 +95,7 @@ reads("9123 4567", "65", "+6591234567"); reads("6591234567", "65", "+6591234567"
 for (line, want) in [("- 3 Fils", "3 Fils"), ("11 Madison Park", "11 Madison Park"), ("2. 99 Sushi Bar", "99 Sushi Bar"), ("3. Burnt Ends", "Burnt Ends"), ("• Trèsind Studio 🔥", "Trèsind Studio"), ("21 Club - drinks", "21 Club drinks"),
                      ("1) Bademiya", "Bademiya"), ("50/50 Bar", "50/50 Bar")] { check("list " + line, HistoryImport.clean(line), want) }
 reads("\u{202A}+44 7700 900123\u{202C}", "971", "+447700900123"); reads("٠٥٠ ١٢٣ ٤٥٦٧", "971", "+971501234567"); reads("\u{200E}+971 50 123 4567", "65", "+971501234567")
+for (t, d, w) in [("1234567.89", 2, "1234567.89"), ("1500000000", 0, "1500000000"), ("100000.505", 2, "100000.50")] { check("typed big " + t, Cost.clean(t, decimals: d), w) }
 for (t, d, w) in [("٤٥٫٥", 2, "45.5"), ("४५", 2, "45"), ("١٢٢٥", 0, "1225")] { check("typed " + t, Cost.clean(t, decimals: d), w) }
 check("Arabic figures", Money.number("١٬٢٢٥٫٥٠"), 1225.5); check("Kept as it is", "Café 45".figures, "Café 45")
 for line in ["4.5", "4.5 (1,234)", "1,234 reviews", "12 places", "10 min", "2.3 km", "9:41", "85%", "7 Dempsey Road", "88 Market St", "24 hours", "20", "2026-12-30", "50 saved", "Open now", "15 mins walk"] { check("not a place: " + line, HistoryImport.clean(line), nil) }

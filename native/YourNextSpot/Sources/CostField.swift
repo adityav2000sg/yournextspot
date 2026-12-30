@@ -188,12 +188,13 @@ struct CostField: View {
 
     /// Digits and one decimal point, two places at most (none in yen). A comma counts as the point.
     static func clean(_ s: String, decimals places: Int = 2) -> String {
-        var s = s.figures, out = "", dot = false, decimals = 0
+        var s = s.figures, out = "", dot = false, decimals = 0, figures = 0
         // "45.000" and "1,650" where there are no cents: those separate thousands.
         if places == 0, s.range(of: #"^\D*\d{1,3}(?:[.,]\d{3})+\D*$"#, options: .regularExpression) != nil { s.removeAll { $0 == "." || $0 == "," } }
         for ch in s.replacingOccurrences(of: ",", with: ".") {
             if ch.isNumber, ch.isASCII {
-                if dot { guard decimals < places else { continue }; decimals += 1 }
+                // Room for billions (rupiah): cut at nine characters, 1,234,567.89 lost its last cent and 1,500,000,000 a zero.
+                if dot { guard decimals < places else { continue }; decimals += 1 } else { guard figures < 10 else { continue }; figures += 1 }
                 out.append(ch)
             } else if ch == ".", !dot {
                 dot = true
@@ -201,7 +202,7 @@ struct CostField: View {
                 out.append(out.isEmpty ? "0." : ".")
             }
         }
-        return String(out.prefix(9))
+        return out
     }
 }
 

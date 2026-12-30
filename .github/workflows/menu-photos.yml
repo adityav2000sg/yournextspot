@@ -1,0 +1,20 @@
+# Reads free stock photos of real menus with the app's own photo reader, which needs Apple's text recognition, so a Mac.
+# Runs when the newest commit in a push has [menu-photos] in its message. Free: public repo, standard runner.
+name: Menu photos
+on:
+  push:
+    branches: ["**"]
+permissions:
+  contents: read
+jobs:
+  read:
+    if: contains(github.event.head_commit.message, '[menu-photos')
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: |
+          p() { echo "$1=https://images.pexels.com/photos/$2/pexels-photo-$2.jpeg?auto=compress&cs=tinysrgb&w=3000"; }
+          native/YourNextSpot/scripts/menu-photo-test.sh "$(p JPY 12183143)" "$(p TRY 19933489)" "$(p USD 9268652)" "$(p USD 8425210)" \
+            "$(p EUR 6327144)" "$(p EUR 30818163)" "$(p MXN 39315035)" "$(p USD 5864543)" "$(p CRC 35293587)" "$(p USD 1833399)" "$(p MXN 15876299)"

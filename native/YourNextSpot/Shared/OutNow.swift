@@ -5,7 +5,7 @@ import Foundation
 /// "Out at": while you're at a spot, the Dynamic Island holds a glowing Chili mark, and the Lock Screen offers the
 /// five verdicts. One tap logs it and the activity bows out with your word on it. Started by the app when you open a
 /// place you're standing in (Live Activities can only start in the foreground); ends on a verdict, on logging it any
-/// other way, or after four hours.
+/// other way, or the next time Chili is opened once four hours are up (iOS itself takes it down after eight).
 struct OutNowAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         /// 1-5 once rated (Rating's raw value); nil while you're still there.
@@ -38,9 +38,21 @@ struct OutNowVerdictIntent: LiveActivityIntent {
 
 /// Set by the app; nil in the widget extension, which never runs the intent.
 enum OutNowBridge {
-    @MainActor static var onRate: ((String, Int) async -> Void)?
+    /// Says whether the verdict was saved.
+    @MainActor static var onRate: ((String, Int) async -> Bool)?
+    /// The place being rated from here right now: saving it mustn't take the activity down before it shows the word.
+    @MainActor private(set) static var rating: String?
     @MainActor static func rate(_ id: String, _ v: Int) async {
-        if let onRate { await onRate(id, v) }
+        if let onRate {
+            rating = id
+            let saved = await onRate(id, v)
+            rating = nil
+            // Never says "Logged" over a verdict that wasn't.
+            guard saved else {
+                for a in Activity<OutNowAttributes>.activities where a.attributes.placeID == id { await a.end(nil, dismissalPolicy: .immediate) }
+                return
+            }
+        }
         // Show the word for a moment, then go.
         for a in Activity<OutNowAttributes>.activities where a.attributes.placeID == id {
             await a.update(ActivityContent(state: .init(verdict: v), staleDate: nil))

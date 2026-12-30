@@ -27,12 +27,16 @@ struct OutNowLiveActivity: Widget {
                     OutVerdicts(ctx: ctx).padding(.top, 6)
                 }
             } compactLeading: {
-                OutMark(kind: ctx.attributes.kind, size: 22)
+                OutMark(kind: ctx.attributes.kind, size: 22, glows: false)
             } compactTrailing: {
                 if let v = ctx.state.verdict { Image(systemName: OutStyle.symbol(v)).foregroundStyle(OutStyle.colour(v)) }
-                else { Text(ctx.attributes.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).frame(maxWidth: 64).foregroundStyle(OutStyle.ember) }
+                else {
+                    // A mark, never the name: there's room for about six letters beside the camera, and anything wider stretches the Island.
+                    Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(OutStyle.ember)
+                        .accessibilityLabel(Text(ctx.attributes.name))
+                }
             } minimal: {
-                OutMark(kind: ctx.attributes.kind, size: 20)
+                OutMark(kind: ctx.attributes.kind, size: 20, glows: false)
             }
             .keylineTint(OutStyle.ember)
             .widgetURL(URL(string: "yournextspot://place/\(ctx.attributes.placeID)"))
@@ -96,12 +100,14 @@ private struct OutVerdicts: View {
 private struct OutMark: View {
     let kind: String
     let size: CGFloat
+    /// Off beside the camera, where iOS cuts the glow into a square.
+    var glows = true
     var body: some View {
         Circle()
             .fill(RadialGradient(colors: OutStyle.finish(kind), center: UnitPoint(x: 0.3, y: 0.15), startRadius: 0, endRadius: size))
             .overlay(Image(uiImage: UIImage(named: "OutGlyph") ?? UIImage()).resizable().scaledToFit().padding(size * 0.24))
             .frame(width: size, height: size)
-            .shadow(color: OutStyle.finish(kind)[1].opacity(0.7), radius: size * 0.25)
+            .shadow(color: OutStyle.finish(kind)[1].opacity(glows ? 0.7 : 0), radius: glows ? size * 0.25 : 0)
     }
 }
 

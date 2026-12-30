@@ -286,6 +286,27 @@ struct WhoQuestion: Decodable, Identifiable, Equatable {
     }
 }
 
+/// Asks the server every few seconds, while Chili is open, whether anything about your people changed: a new friend, a
+/// request, a tag, a friend's visit. One short answer, and only a change fetches the rest, so two people at the same
+/// table see each other within seconds, notifications on or off.
+@MainActor
+enum Pulse {
+    private static var stamp: String?
+    private static var whose: String?
+    /// Whether something changed since the last ask, and how long to wait before the next. The first answer is only
+    /// remembered: opening Chili fetches everything anyway.
+    static func beat() async -> (changed: Bool, wait: Double) {
+        guard !AppConfig.demo, API.token != nil, Connectivity.shared.online else { return (false, 6) }
+        struct R: Decodable { let stamp: String; let every: Double? }
+        let who = Store.shared.owner
+        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { return (false, 20) }
+        guard Store.shared.owner == who else { return (false, 6) }
+        let changed = stamp != nil && whose == who && stamp != r.stamp
+        stamp = r.stamp; whose = who
+        return (changed, min(max(r.every ?? 6, 3), 120))
+    }
+}
+
 /// The shared visits you're in and the ones waiting on you.
 @MainActor
 final class OutingStore: ObservableObject {
@@ -506,26 +527,28 @@ final class OutingStore: ObservableObject {
 
     /// A guest link opened in Chili, signed in: you're friends with whoever sent it and tagged on the visit.
     /// Returns the shared visit to open, or the server's sentence for why not.
-    func claim(_ token: String) async -> (outingId: String?, error: String?) {
-        if AppConfig.demo { loadDemo(); return ("demo-invite", nil) }
+    /// `unsent`: no signal, so the link is still good and goes up again later.
+    func claim(_ token: String) async -> (outingId: String?, error: String?, unsent: Bool) {
+        if AppConfig.demo { loadDemo(); return ("demo-invite", nil, false) }
         struct R: Decodable { struct O: Decodable { let id: String }; let outing: O }
         struct Early: Decodable { let pending: Bool; let friend: Friend }
         guard let (status, data) = try? await API.sendReading("POST", "/outings/claim/\(token)") else {
-            return (nil, String(localized: "Couldn't open the invite. Check your connection and try again."))
+            return (nil, String(localized: "Couldn't open the invite. Check your connection and try again."), true)
         }
+        if status >= 500 || status == 429 { return (nil, String(localized: "Couldn't open the invite. Check your connection and try again."), true) }
         // Opened before they'd saved the visit: friends already, and it turns up here by itself.
         if let e = try? JSONDecoder.api.decode(Early.self, from: data), e.pending {
             await Store.shared.pullFriends()
             let first = FirstName.of(e.friend.name)
             Store.shared.banner = String(localized: "You and \(first) are friends now. Their visit shows up here once they've saved it.")
-            return (nil, nil)
+            return (nil, nil, false)
         }
         guard (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data) else {
-            return (nil, Self.message(data, or: String(localized: "Couldn't open that invite.")))
+            return (nil, Self.message(data, or: String(localized: "Couldn't open that invite.")), false)
         }
         byId[r.outing.id] = nil
         await load()
-        return (r.outing.id, nil)
+        return (r.outing.id, nil, false)
     }
 
     private func loadDemo() {

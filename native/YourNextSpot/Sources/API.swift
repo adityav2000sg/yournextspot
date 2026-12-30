@@ -543,6 +543,8 @@ final class Session: NSObject, ObservableObject {
         let id = user?.id ?? Store.shared.owner
         if cancel, let t = API.token { SignOutQueue.add(t) }
         Push.stopped()
+        // A visit's link this person opened with no signal is theirs, not the next account's.
+        UserDefaults.standard.removeObject(forKey: "outing.waiting")
         Keychain.set(nil, for: "token")
         save(nil)
         Dietary.shared.forget()

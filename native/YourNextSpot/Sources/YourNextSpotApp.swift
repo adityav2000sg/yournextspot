@@ -149,6 +149,7 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
     @State private var pendingInvite: InviteAsk?
+    @State private var claiming = false
     @State private var askPhotos = false
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
@@ -341,6 +342,21 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
                 if API.token != nil { await store.pullFriends(); await Chats.shared.load(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
+            }
+        }
+        // And within seconds when something about your people changed: a new friend, a tag, their visit.
+        .task(id: phase) {
+            guard phase == .active, !AppConfig.demo else { return }
+            while !Task.isCancelled {
+                let b = await Pulse.beat()
+                if b.changed, !Task.isCancelled {
+                    await store.pullFriends()
+                    FriendProfiles.shared.changed()
+                    await openNewOutingInvite()
+                }
+                // A visit's link opened with no signal: it goes up as soon as there is one.
+                if Connectivity.shared.online, !onboarding, !firstRun, let token = UserDefaults.standard.string(forKey: "outing.waiting") { claimGuest(token, again: true) }
+                try? await Task.sleep(for: .seconds(b.wait))
             }
         }
         // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).
@@ -763,9 +779,21 @@ struct RootView: View {
     private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }
 
     /// Claims a guest link, then opens its shared visit to add your rating. The server's words when it can't.
-    private func claimGuest(_ token: String) {
+    /// Kept until the server has answered: with no signal it goes up by itself later (`again`), and says so only the first time.
+    private func claimGuest(_ token: String, again: Bool = false) {
+        guard API.token != nil || AppConfig.demo, !claiming else { return }
+        claiming = true
+        if !AppConfig.demo { UserDefaults.standard.set(token, forKey: "outing.waiting") }
         Task {
             let r = await OutingStore.shared.claim(token)
+            claiming = false
+            if r.unsent {
+                if !again, let e = r.error { store.fail(e) }
+                return
+            }
+            if UserDefaults.standard.string(forKey: "outing.waiting") == token { UserDefaults.standard.removeObject(forKey: "outing.waiting") }
+            // Come up by itself while you're in the middle of something: it's in Waiting on you.
+            if again, Self.somethingOpen { await store.pullFriends(); return }
             if let id = r.outingId {
                 await store.pullFriends()
                 router.openOuting = OutingRef(id: id)
@@ -781,7 +809,6 @@ struct RootView: View {
         if !onboarding, let token = GuideLink.takeWaiting() { router.openGuide = GuideRef(id: token) }
         #endif
         if API.token != nil, !onboarding, let guest = UserDefaults.standard.string(forKey: "outing.waiting") {
-            UserDefaults.standard.removeObject(forKey: "outing.waiting")
             claimGuest(guest)
         }
         guard API.token != nil, !onboarding, pendingInvite == nil,

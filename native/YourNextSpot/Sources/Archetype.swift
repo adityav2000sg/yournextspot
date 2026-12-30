@@ -132,7 +132,8 @@ final class ArchetypeStore: ObservableObject {
         }
         #endif
         guard Session.shared.user != nil, !AppConfig.demo else { return nil }
-        if let a: Archetype = try? await API.call("GET", "/me/archetype") { current = a.spoken }
+        let who = Store.shared.owner
+        if let a: Archetype = try? await API.call("GET", "/me/archetype"), Store.shared.owner == who { current = a.spoken }
         return current
     }
 }

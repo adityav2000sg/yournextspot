@@ -75,7 +75,7 @@ struct ModerationAdminView: View {
         .background(Theme.ground)
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .pullToRefresh { await load() }
         .task { if reports == nil { await load() } }
         .confirmationDialog(title, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { a in
             switch a {

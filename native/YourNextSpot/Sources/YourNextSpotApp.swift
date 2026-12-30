@@ -107,6 +107,8 @@ enum Route: Hashable {
     case whereNow
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
+    /// Your verdicts beside the published best lists.
+    case critics
     /// Trip mode: your trips, and one of them.
     case trip(String)
     /// One that built itself, day by day.
@@ -360,6 +362,10 @@ struct RootView: View {
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
             if p == .background && onboarded {
+                // Before the others: they leave its day alone.
+                #if !APPCLIP
+                ShareNote.schedule(visits: store.visits)
+                #endif
                 Retention.schedule(spots: store.spotCount)
                 CheckIn.schedule(visits: store.visits, spots: store.spotCount)
             }
@@ -395,6 +401,12 @@ struct RootView: View {
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
         .modifier(RevealHost(router: router))
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
+        .fullScreenCover(item: $router.shareVisit) { r in
+            if let v = store.visits.first(where: { $0.id == r.id }) {
+                ShareComposer(content: ShareCardContent.make(place: v.place, visit: v, store: store), alert: true)
+                    .environmentObject(store).environmentObject(session)
+            }
+        }
         .sheet(item: $router.fullCard) { c in
             Group {
                 switch c {
@@ -405,6 +417,14 @@ struct RootView: View {
             .environmentObject(store).environmentObject(session)
         }
         #if DEBUG
+        // -worthSharing: as if the weekly note was tapped, on the newest place loved.
+        .task {
+            if Launch.once("-worthSharing") {
+                try? await Task.sleep(for: .seconds(1))
+                router.shareVisit = store.visits.filter { !$0.isJustMe && $0.rating.rawValue >= Rating.goBack.rawValue }
+                    .max { $0.visitDate < $1.visitDate }.map { ShareRef(id: $0.id) }
+            }
+        }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
         // -sharedList: someone's shared list as a link opens it (add -sharedListChoose for the Save all choice).
         .task { if Launch.once("-sharedList") { try? await Task.sleep(for: .seconds(1)); router.openSharedList = SharedListRef(id: "demo") } }
@@ -880,6 +900,12 @@ extension View {
                 case .friendsOf(let f): FriendsOfFriendView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
+                case .critics:
+                    #if APPCLIP
+                    EmptyView()
+                    #else
+                    CriticsView()
+                    #endif
                 }
             }
             // Again here, for a page pushed inside a screen that opened over the app.

@@ -628,7 +628,8 @@ struct ProPage: View {
             Section {
                 LabeledContent("Chili Pro", value: status)
                 Button("Card finish") { picking = true }
-                if pro.current?.lifetime != true || pro.current?.stillPaying == true { Button("Manage subscription") { managing = true } }
+                // Pro that came with the account has no subscription to manage.
+                if let c = pro.current, !c.lifetime || c.stillPaying { Button("Manage subscription") { managing = true } }
                 if let c = pro.current, !c.lifetime, let l = pro.plans.first(where: \.lifetime), let p = l.product {
                     Button { Task { await keep(p) } } label: { LabeledContent("Keep Pro for good", value: l.price) }.disabled(keeping)
                 }

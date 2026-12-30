@@ -59,6 +59,9 @@ if what == 'app':
         bg = os.path.join(os.path.dirname(os.path.abspath(__file__)), f'ground-{k}.png')
         if not os.path.exists(bg): background(os.path.join(ROOT, p)).save(bg, optimize=True)
         save(on(Image.open(bg), stem=CREAM if k in ('Volt', 'Emerald') else GREEN), p)
+    # The same icons, small, for the picker in Settings: icon sets can't be loaded as pictures.
+    for p in glob.glob(os.path.join(ROOT, A, 'AppIcon*.appiconset/*.png')):
+        k = os.path.basename(p)[:-4]; Image.open(p).convert('RGB').resize((408, 408), Image.LANCZOS).save(os.path.join(ROOT, A, f'Look-{k}.imageset/look.jpg'), quality=92, subsampling=0)
     for p in sorted(glob.glob(os.path.join(ROOT, R, 'Messages/Assets.xcassets/*/*.png'))):
         w, h = Image.open(p).size; save(on(flat(w, h), 680), os.path.relpath(p, ROOT))
     for s in (1, 2, 3):

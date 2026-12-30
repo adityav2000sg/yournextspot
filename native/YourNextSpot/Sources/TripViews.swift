@@ -372,7 +372,8 @@ struct TripBuildView: View {
         let meals = t.days.flatMap(\.meals).filter { spots[$0.id].map { $0.minY < size.height } ?? false }
         return ForEach(Array(meals.enumerated()), id: \.element.id) { i, m in
             if let s = m.spot, let to = spots[m.id], let c = t.cities.first(where: { $0 == m.city }) {
-                let from = scene.point(c, head)
+                // Off the city's map, or off the city's dot in its country.
+                let from = scene.mapped != nil ? CGPoint(x: head.width / 2, y: head.height / 2) : scene.point(c, head)
                 TripFace(spot: s, size: 52)
                     .scaleEffect(flying ? 1 : 0.4)
                     .position(x: flying ? to.midX : from.x, y: flying ? to.midY : from.y)
@@ -553,10 +554,5 @@ struct TripDaysView: View {
         let e = Experience(rawValue: s.kind) ?? .restaurant
         return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
     }
-}
-
-extension TripSceneModel {
-    /// A trip opened again: the map as it was left, already flat.
-    func show(_ t: BuiltTrip) { begin(country: t.country, cities: t.cities); stand(t); settleFlat() }
 }
 #endif

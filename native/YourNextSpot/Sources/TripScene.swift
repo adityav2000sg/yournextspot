@@ -1,7 +1,8 @@
+import MapKit
 import SwiftUI
 
 #if !APPCLIP
-// MARK: - The build, drawn from the real thing: the country's outline, each place where it is, and the route
+// MARK: - The build, drawn from the real thing: the country's outline, each city on its real map, and the route
 
 /// Country outlines from Natural Earth (public domain), simplified: rings of longitude and latitude in thousandths.
 enum TripOutline {
@@ -31,7 +32,7 @@ enum TripOutline {
 /// when a city is slow, the last thing that happened simply stays on screen.
 @MainActor
 final class TripSceneModel: ObservableObject {
-    struct Dot { let spot: TripSpot; let city: TripCity; let east: Double; let north: Double; let born: Date; var sunk: Date?; var stood: Date?; var lift: CGFloat = 0 }
+    struct Dot { let spot: TripSpot; let city: TripCity; let born: Date; var sunk: Date?; var stood: Date? }
     let still = UIAccessibility.isReduceMotionEnabled
     @Published private(set) var running = false
     /// The city being looked at, how many places so far, and how many made it.
@@ -47,9 +48,8 @@ final class TripSceneModel: ObservableObject {
     private(set) var began: Date?
     /// Into a city, and back out.
     private(set) var zoomed: Date?, out: Date?, flat: Date?, ready: Date?
-    /// The plate: how far it reaches, and what it's centred on, both in km from the city's middle. They ease as places arrive.
-    struct View { var reach = 4.0, east = 0.0, north = 0.0 }
-    private(set) var view: (from: View, to: View, at: Date) = (View(), View(), .distantPast)
+    /// The city whose map is up. A trip to one city stays on it: its outline alone would say less than its streets.
+    var mapped: TripCity? { at ?? (rings.isEmpty || (routed && cities.count == 1) ? cities.first : nil) }
     #if DEBUG
     /// -tripFrames <file>: how evenly the frames came, for checking on a simulator.
     private var ticks: [Double] = [], lastTick: Date?
@@ -79,29 +79,14 @@ final class TripSceneModel: ObservableObject {
 
     func go(to c: TripCity) {
         withAnimation(Weight.fade) { at = c; count = 0; kept = 0 }
-        view = (View(), View(), .distantPast)
         zoomed = .now; out = nil
     }
     func drop(_ s: TripSpot, city c: TripCity) {
-        guard at == c, let la = c.lat, let lo = c.lng else { return }
-        let north = (s.lat - la) * 111.2, east = (s.lng - lo) * 111.2 * cos(la * .pi / 180)
-        dots.append(Dot(spot: s, city: c, east: east, north: north, born: max(.now, (zoomed ?? .now).addingTimeInterval(still ? 0 : 0.7))))
-        // The plate is centred on the places and reaches the furthest one, so each is on it at its real distance from the others.
-        frame(dots.filter { $0.city == c })
+        guard at == c, !dots.contains(where: { $0.city == c && $0.spot.id == s.id }) else { return }
+        dots.append(Dot(spot: s, city: c, born: max(.now, (zoomed ?? .now).addingTimeInterval(still ? 0 : 0.7))))
         if let n = s.photo { load(s.id, n) }
         withAnimation(Weight.fade) { count += 1 }
         if count % 3 == 1 { feel(0.75, 0.3) }   // one in three: a patter, not a buzz
-    }
-    private func frame(_ all: [Dot]) {
-        guard !all.isEmpty else { return }
-        let e = all.map(\.east), n = all.map(\.north)
-        var v = View(); v.east = (e.min()! + e.max()!) / 2; v.north = (n.min()! + n.max()!) / 2
-        v.reach = max(1.5, all.map { hypot($0.east - v.east, $0.north - v.north) }.max()! * 1.15)
-        if abs(v.reach - view.to.reach) + abs(v.east - view.to.east) + abs(v.north - view.to.north) > 0.05 { view = (viewNow(.now), v, .now) }
-    }
-    func viewNow(_ t: Date) -> View {
-        let p = ease(t, view.at, 0.7), a = view.from, b = view.to
-        return View(reach: a.reach + (b.reach - a.reach) * p, east: a.east + (b.east - a.east) * p, north: a.north + (b.north - a.north) * p)
     }
 
     /// The ones without the votes go down, the chosen ones stand up.
@@ -112,34 +97,47 @@ final class TripSceneModel: ObservableObject {
         for i in dots.indices where dots[i].city == c {
             if ids.contains(dots[i].spot.id) {
                 dots[i].stood = now.addingTimeInterval(still ? 0 : 0.45 + Double(n) * 0.06)
-                dots[i].lift = [38, 62, 48, 74][n % 4]; n += 1
+                n += 1
             } else { dots[i].sunk = now.addingTimeInterval(still ? 0 : Double(i % 7) * 0.05) }
         }
         withAnimation(Weight.settle) { kept = n }
         if n > 0 { feel(0.45, 0.8) }
-        await rest(0.5)
-        // Closer in on the ones that made it.
-        frame(dots.filter { $0.city == c && $0.stood != nil })
-        await rest(1.4 + Double(min(n, 12)) * 0.06)
+        await rest(1.9 + Double(min(n, 12)) * 0.06)
         dots.removeAll { $0.city == c && $0.sunk != nil }
+        objectWillChange.send()
     }
-    /// Back out to the country, and the line from city to city.
+    /// Back out to the country, and the line from city to city. With one city there's no line, so its map stays up.
     func route(_ t: BuiltTrip) async {
+        if cities.count == 1 {
+            // The plan can still have changed since they stood up: a place shut that day makes way for another.
+            let ids = Set(t.days.flatMap(\.meals).compactMap { $0.spot?.id })
+            dots.removeAll { !ids.contains($0.spot.id) }
+            stand(t)
+            withAnimation(Weight.fade) { routed = true }
+            await rest(0.7)
+            return
+        }
         out = .now
         withAnimation(Weight.fade) { at = nil; routed = true }
         await rest(0.8 + 0.7 * Double(max(0, cities.count - 1)) + 0.7)
     }
-    /// The chosen places where they are, for a country shown as its city.
-    func stand(_ t: BuiltTrip) {
-        guard rings.isEmpty, let c = t.cities.first else { return }
-        at = c
-        for s in t.days.flatMap(\.meals).compactMap(\.spot) { drop(s, city: c) }
-        for i in dots.indices { dots[i].stood = .distantPast; dots[i].lift = [38, 62, 48, 74][i % 4] }
-        view = (view.to, view.to, .distantPast); at = nil
+    /// The chosen places where they are, for a trip shown on its city's map.
+    private func stand(_ t: BuiltTrip) {
+        guard let c = cities.first else { return }
+        for s in t.days.flatMap(\.meals).filter({ $0.city == c }).compactMap(\.spot) where !dots.contains(where: { $0.spot.id == s.id }) {
+            dots.append(Dot(spot: s, city: c, born: .distantPast, stood: .distantPast))
+        }
     }
-    func settleFlat() { let past = Date.now.addingTimeInterval(-30); began = past; out = past; flat = past; routed = true; running = false; objectWillChange.send() }
+    /// A trip opened again: the map as it was left, already flat.
+    func show(_ t: BuiltTrip) {
+        begin(country: t.country, cities: t.cities)
+        let past = Date.now.addingTimeInterval(-30)
+        if rings.isEmpty || cities.count == 1 { stand(t); zoomed = past } else { out = past }
+        began = past; flat = past; routed = true; running = false
+        objectWillChange.send()
+    }
     func flatten() {
-        flat = .now
+        flat = .now; objectWillChange.send()
         #if DEBUG
         report()
         #endif
@@ -160,11 +158,6 @@ final class TripSceneModel: ObservableObject {
         let x = max(0, min(1, t.timeIntervalSince(from) / d))
         if still { return t >= from ? 1 : 0 }
         return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
-    }
-    /// Falls, and settles with one small give. No bounce.
-    func land(_ t: Date, _ from: Date, _ d: Double) -> Double {
-        let x = max(0, min(1, t.timeIntervalSince(from) / d))
-        return still ? (t >= from ? 1 : 0) : 1 - exp(-6.5 * x) * cos(5 * x) * (1 - x)
     }
 
     /// Where a point of the country sits on screen.
@@ -240,7 +233,24 @@ struct TripScene: View {
     @ObservedObject var model: TripSceneModel
     /// While building, the drawing is this much taller than it ends up, and shrinks to here as it flattens.
     var ends: CGFloat?
+    /// On a card, the city's map runs to its edges; on a page it's a card of its own.
+    var onCard = false
     var body: some View {
+        GeometryReader { g in
+            drawing
+            if let c = model.mapped, c.lat != nil {
+                TripCityMap(model: model, city: c)
+                    .clipShape(onCard ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: Corner.hero, topTrailingRadius: Corner.hero, style: .continuous)) : AnyShape(Corner.shape(Corner.card)))
+                    .padding(.horizontal, onCard ? 0 : Theme.margin)
+                    .frame(height: model.flat == nil ? g.size.height : ends ?? g.size.height)
+                    .animation(model.still ? nil : .easeInOut(duration: 0.8), value: model.flat)
+                    .id(c.key)
+                    .transition(.opacity.animation(.easeInOut(duration: model.still ? 0.2 : 0.8)))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+    private var drawing: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !model.running)) { t in
             Canvas(opaque: false, rendersAsynchronously: false) { g, size in
                 #if DEBUG
@@ -251,8 +261,6 @@ struct TripScene: View {
                 ForEach(["restaurant", "coffee", "bar"], id: \.self) { TripKind(kind: $0).frame(width: 40, height: 40).tag($0) }
             }
         }
-        .animation(model.still ? Weight.fade : nil, value: model.count)
-        .accessibilityHidden(true)
     }
 
     private func draw(_ g: inout GraphicsContext, _ size: CGSize, _ clock: Date) {
@@ -263,7 +271,6 @@ struct TripScene: View {
         let zoom = model.rings.isEmpty ? model.ease(t, began, 1.1) : model.ease(t, model.zoomed, 0.9) * (1 - model.ease(t, model.out, 0.9))
         let tilt = 1 - 0.42 * up
         if zoom < 1 { country(g, size, t, began, up: up, tilt: tilt, zoom: zoom) }
-        if zoom > 0, let c = model.cities.first(where: { $0 == model.at }) ?? model.cities.last { plate(g, size, t, c, tilt: 0.62, zoom: zoom) }
     }
 
     private func country(_ g: GraphicsContext, _ size: CGSize, _ t: Date, _ began: Date, up: Double, tilt: Double, zoom: Double) {
@@ -320,52 +327,6 @@ struct TripScene: View {
         }
     }
 
-    /// A city as a round plate, with each place at its real distance and direction from the middle.
-    private func plate(_ g: GraphicsContext, _ size: CGSize, _ t: Date, _ c: TripCity, tilt: Double, zoom: Double) {
-        var g = g
-        g.opacity = min(1, zoom * 1.6)
-        let r = min(size.width * 0.44, size.height * 0.5) * (0.35 + 0.65 * zoom), mid = CGPoint(x: size.width / 2, y: size.height * 0.56)
-        let disc = Path(ellipseIn: CGRect(x: mid.x - r, y: mid.y - r * tilt, width: r * 2, height: r * 2 * tilt))
-        for d in stride(from: 15.0, through: 1, by: -1.5) { g.fill(disc.applying(.init(translationX: 0, y: d)), with: .color(Ember.wine)) }
-        g.fill(disc, with: .color(Ember.deckB))
-        // Two quiet rings, so the plate reads as a surface with distance on it.
-        for k in [0.36, 0.7] { g.stroke(Path(ellipseIn: CGRect(x: mid.x - r * k, y: mid.y - r * k * tilt, width: r * 2 * k, height: r * 2 * k * tilt)), with: .color(Ember.ink.opacity(0.06)), lineWidth: 1) }
-        g.stroke(disc, with: .color(Ember.ember), lineWidth: 1.6)
-        let v = model.viewNow(t), z = r / v.reach
-        func on(_ d: TripSceneModel.Dot) -> CGPoint { CGPoint(x: mid.x + (d.east - v.east) * z, y: mid.y - (d.north - v.north) * z * tilt) }
-        let here = model.dots.filter { $0.city == c }
-        /// Nothing is drawn off the plate: while it widens, a far one waits until its spot is on it.
-        func shown(_ d: TripSceneModel.Dot) -> Double { max(0, min(1, (1 - hypot(d.east - v.east, d.north - v.north) / v.reach) / 0.08)) }
-        for d in here where t >= d.born && d.stood.map({ t < $0 }) ?? true {
-            let fall = model.land(t, d.born, 0.7), p = on(d), gone = model.ease(t, d.sunk, 0.5)
-            guard gone < 1 else { continue }
-            var h = g; h.opacity *= min(1, fall * 2) * (1 - gone) * shown(d)
-            let s = 9 * (1 - 0.5 * gone)
-            if !model.still, gone == 0 {
-                // Its shadow draws in as it nears the plate, and a ring runs out from where it lands.
-                let far = 1 - fall, w = 9 + far * 16
-                h.fill(Path(ellipseIn: CGRect(x: p.x - w / 2, y: p.y - w * tilt / 2 + 2, width: w, height: w * tilt)), with: .color(Color.black.opacity(0.4 * (1 - far * 0.7))))
-                let ring = max(0, min(1, (t.timeIntervalSince(d.born) - 0.3) / 0.7))
-                if ring > 0, ring < 1 {
-                    let q = 9 + ring * 24
-                    h.stroke(Path(ellipseIn: CGRect(x: p.x - q / 2, y: p.y - q * tilt / 2, width: q, height: q * tilt)), with: .color(Ember.ember.opacity(0.55 * (1 - ring))), lineWidth: 1.2)
-                }
-            }
-            h.fill(Path(ellipseIn: CGRect(x: p.x - s / 2, y: p.y - s / 2 - (1 - fall) * 130 + gone * 14, width: s, height: s)), with: .color(Ember.ember))
-        }
-        // Back to front, so nearer heads sit over further ones.
-        // Where two would sit on each other, one keeps its pin and leaves the picture to its neighbour.
-        var taken: [CGPoint] = []
-        for d in here.filter({ $0.stood != nil }).sorted(by: { $0.north > $1.north }) where t >= d.stood! {
-            let p = on(d), rise = model.land(t, d.stood!, 0.75), h = min(1, r / 150)
-            var f = g; f.opacity *= shown(d)
-            let up = [d.lift, 38, 62, 86].first { l in !taken.contains { hypot($0.x - p.x, $0.y - (p.y - l * h)) < 35 } }
-            guard let up else { f.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Ember.ink)); continue }
-            taken.append(CGPoint(x: p.x, y: p.y - up * h))
-            let head = CGPoint(x: p.x, y: p.y - up * rise * h)
-            stem(f, p, head); face(f, d.spot, head, 34 * min(1, 0.3 + rise * 0.7))
-        }
-    }
     private func stem(_ g: GraphicsContext, _ a: CGPoint, _ b: CGPoint) {
         var p = Path(); p.move(to: a); p.addLine(to: b)
         g.stroke(p, with: .color(Ember.ink), lineWidth: 1.5)
@@ -377,4 +338,116 @@ struct TripScene: View {
         if let i = model.faces[s.id] { g.draw(i, in: box) } else if let k = g.resolveSymbol(id: s.kind) ?? g.resolveSymbol(id: "restaurant") { g.draw(k, in: box) }
     }
 }
+
+/// A city on its real map, the same one Home has: every place found is a dot where it is, and the chosen ones stand up as pins.
+private struct TripCityMap: View {
+    @ObservedObject var model: TripSceneModel
+    let city: TripCity
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var held: MKMapRect?
+
+    private struct Look: Equatable { var size: CGSize; var found: Int; var chosen: Int }
+    private var here: [TripSceneModel.Dot] { model.dots.filter { $0.city == city } }
+
+    var body: some View {
+        GeometryReader { g in
+            let all = here, chosen = all.filter { $0.stood != nil }
+            let pin: CGFloat = g.size.height < 180 ? 32 : 40, rect = frame(chosen.isEmpty ? all : chosen, g.size, pin)
+            let heads = pictured(chosen, rect, g.size, pin)
+            Map(position: $camera, interactionModes: []) {
+                ForEach(all, id: \.spot.id) { d in
+                    Annotation("", coordinate: d.spot.at, anchor: .center) {
+                        // One the pins have no room for stays a dot.
+                        let gone = d.sunk != nil || heads.contains(d.spot.id)
+                        TripLanding(when: d.born, still: model.still) {
+                            Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12)
+                        }
+                        .opacity(gone ? 0 : 1).animation(Weight.fade, value: gone)
+                    }
+                }
+                // Back to front, so a nearer head sits over a further one.
+                ForEach(chosen.filter { heads.contains($0.spot.id) }.sorted { $0.spot.lat > $1.spot.lat }, id: \.spot.id) { d in
+                    Annotation("", coordinate: d.spot.at, anchor: .bottom) {
+                        TripLanding(when: d.stood ?? .distantPast, still: model.still) { TripPin(spot: d.spot, size: pin) }
+                    }
+                }
+            }
+            .annotationTitles(.hidden)
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapControlVisibility(.hidden)
+            .allowsHitTesting(false)
+            .onChange(of: Look(size: g.size, found: all.count, chosen: chosen.count), initial: true) { was, now in
+                guard now.size.width > 0, now.size.height > 0 else { return }
+                let moves = model.running && !model.still
+                if held == nil, moves {
+                    // Coming in from the country: from further out, down to the city.
+                    camera = .rect(rect.insetBy(dx: -rect.width * 1.5, dy: -rect.height * 1.5))
+                    withAnimation(.smooth(duration: 1.1)) { camera = .rect(rect) }
+                } else if moves, was.size == now.size, now.chosen == 0, let h = held, all.allSatisfy({ h.contains(MKMapPoint($0.spot.at)) }) {
+                    return   // While places arrive, the map only moves for one that's off it.
+                } else if moves, was.size == now.size {
+                    withAnimation(.smooth(duration: 0.9)) { camera = .rect(rect) }
+                } else { camera = .rect(rect) }
+                held = rect
+            }
+        }
+    }
+
+    private func frame(_ dots: [TripSceneModel.Dot], _ size: CGSize, _ pin: CGFloat) -> MKMapRect {
+        guard !dots.isEmpty else {
+            let r = PinFrame.rect(.init(center: .init(latitude: city.lat ?? 0, longitude: city.lng ?? 0), latitudinalMeters: 9_000, longitudinalMeters: 9_000))
+            let k = max(r.width / max(1, size.width), r.height / max(1, size.height))
+            return MKMapRect(x: r.midX - size.width * k / 2, y: r.midY - size.height * k / 2, width: size.width * k, height: size.height * k)
+        }
+        // A pin's head needs room above it, and Apple's mark stays in sight below.
+        let top = StandingPin.height(pin) + 8, side = pin / 2 + 12
+        return PinFrame.rect(dots.map(\.spot.at), in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side * 2), height: max(30, size.height - top - 24)))
+    }
+    /// The ones with room for their picture, in the order of the trip.
+    private func pictured(_ dots: [TripSceneModel.Dot], _ rect: MKMapRect, _ size: CGSize, _ pin: CGFloat) -> Set<String> {
+        guard size.width > 0 else { return [] }
+        let k = rect.width / size.width
+        var taken: [MKMapPoint] = [], ids: Set<String> = []
+        for d in dots {
+            let p = MKMapPoint(d.spot.at)
+            if taken.contains(where: { hypot($0.x - p.x, $0.y - p.y) < pin * 0.8 * k }) { continue }
+            taken.append(p); ids.insert(d.spot.id)
+        }
+        return ids
+    }
+}
+
+/// Comes down onto its spot once, when its time comes. One that landed before this map opened is simply there.
+private struct TripLanding<Content: View>: View {
+    let when: Date
+    let still: Bool
+    @ViewBuilder var content: Content
+    @State private var shown = false
+    var body: some View {
+        let up = shown || still || when < .now.addingTimeInterval(-1)
+        content
+            .scaleEffect(up ? 1 : 0.2, anchor: .bottom).offset(y: up ? 0 : -18).opacity(up ? 1 : 0)
+            .onAppear { if !up { withAnimation(Weight.settle.delay(max(0, when.timeIntervalSinceNow))) { shown = true } } }
+    }
+}
+
+/// A chosen place standing on its spot, with the picture the rest of the trip shows for it once there is one.
+private struct TripPin: View {
+    let spot: TripSpot
+    let size: CGFloat
+    @State private var image: UIImage?
+    var body: some View {
+        let kind = Experience(rawValue: spot.kind) ?? .restaurant
+        StandingPin(face: .want(kind), size: size, photo: image ?? TripFaces.shared.ready(spot.id), photoKey: spot.id)
+            .task(id: spot.id) {
+                guard TripFaces.shared.ready(spot.id) == nil else { return }
+                if let f = spot.photo { image = await TripFaces.shared.image(spot.id, f) }
+                if image == nil {
+                    let p = Place(id: spot.id, name: spot.name, experience: kind, cuisine: "", area: "", lat: spot.lat, lng: spot.lng)
+                    image = await PlaceImages.shared.image(for: p, size: CGSize(width: 168, height: 168))
+                }
+            }
+    }
+}
+private extension TripSpot { var at: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) } }
 #endif

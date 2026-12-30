@@ -51,6 +51,17 @@ check(!R.resting([n("howWasIt", 0.5), n("howWasIt", 9)], "howWasIt", at: now), "
 check(!R.resting([n("howWasIt", 3, opened: true), n("howWasIt", 9)], "howWasIt", at: now), "the last one was opened")
 check(!R.resting([n("howWasIt", 61), n("howWasIt", 70)], "howWasIt", at: now), "after two months it may ask again")
 check(!R.resting([n("walkPast", 3), n("walkPast", 9)], "walkPast", at: now) && R.resting([n("walkPast", 3), n("walkPast", 9), n("walkPast", 20)], "walkPast", at: now), "three for the rest")
+let ahead = [n("share", -3, place: "k"), n("recap", -6, place: "k"), n("recap", -5), n("share", -8, place: "k"), n("table", -1, place: "k"), n("walkPast", 2, place: "k")]
+check(R.crowded(ahead, "walkPast", at: now, by: "new", now: now).map(\.id) == ["share-3.0", "recap-6.0"], "a note now takes the week's planned ones back, not the yearly one, a table or next week's")
+check(R.crowded(ahead, "table", at: now, by: "new", now: now).isEmpty, "a table takes nothing back")
+check(R.crowded(ahead, "share", at: now.addingTimeInterval(3 * day), by: "share-3.0", now: now).map(\.id) == ["recap-6.0", "share-8.0"], "nor itself")
+func again(_ ago: Double, _ new: Double) -> Int {
+    let one = { (d: Double) in NudgeNote(id: "a", kind: "walkPast", at: now.addingTimeInterval(-d * day)) }
+    return R.adding(one(new), to: [one(ago)], now: now).count
+}
+check(again(20, 0) == 2, "the same place three weeks on: the first still counts as left alone")
+check(again(-1, -2) == 1 && again(-1, 0) == 1, "a planned one is replaced")
+check(again(3, -2) == 2, "one that has come stays when the next is planned")
 let r = R.log([n("walkPast", 1, place: "k"), n("table", 3, place: "k"), n("howWasIt", 20, place: "x"), n("share", -1, place: "k")], place: "k", at: now)
 check(r.worked == ["walkPast"], "only a note from the last two days worked: \(r.worked)")
 check(r.notes.map(\.logged) == [true, false, true, false], "any log ends the silence on How was it: \(r.notes.map(\.logged))")

@@ -530,7 +530,7 @@ private struct TrackRow: View {
     }
 }
 
-/// Your world: a poster, a dark globe with glowing cities, then city rows with a heat track.
+/// Your world: a poster, a map with a pin on each city, then city rows with a heat track.
 struct EmberCities: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
@@ -544,9 +544,8 @@ struct EmberCities: View {
         let most = max(1, rows.map(\.row.spots).max() ?? 1)
         VStack(alignment: .leading, spacing: 16) {
             Poster(line: [String(localized: "\(d.cityCount) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
-            WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty && $0.city.id != Facts.nowhere }.map { ($0.city, $0.row.spots) })
+            WorldMap(cities: rows.filter { !$0.city.id.isEmpty && $0.city.id != Facts.nowhere }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: r.row.id))) {
@@ -566,33 +565,53 @@ struct EmberCities: View {
     }
 }
 
-/// The globe: still, muted, with your cities glowing and labelled on glass.
-struct WorldGlobe: View {
+/// The cities you've been to on Apple's map, each the app's own pin with how many spots you have there. The same on Passport,
+/// on Trips before one is planned and in Hot Takes. No cities yet: the map alone.
+struct WorldMap: View {
+    /// Busiest first.
     let cities: [(City, Int)]
+    /// A pin's head stands above its city, its name below.
+    private static let above: CGFloat = 52, below: CGFloat = 36, side: CGFloat = 48
+
+    /// Everywhere you've logged, with your spots there.
+    @MainActor static func been(_ store: Store) -> [(City, Int)] {
+        let spots = Dictionary(grouping: store.visits, by: \.place.cityKey).mapValues { Facts.spots($0).count }
+        return store.cities.compactMap { c in spots[c.id].flatMap { $0 > 0 && !c.id.isEmpty && c.id != Facts.nowhere ? (c, $0) : nil } }
+    }
+
     var body: some View {
-        let pts = cities.map { $0.0.center }
-        let lat = pts.isEmpty ? 15 : pts.map(\.latitude).reduce(0, +) / Double(pts.count)
-        let lng = pts.isEmpty ? 100 : pts.map(\.longitude).reduce(0, +) / Double(pts.count)
-        Map(initialPosition: .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng), distance: 24_000_000)),
-            interactionModes: []) {
-            ForEach(cities, id: \.0.id) { c, n in
-                Annotation(c.name, coordinate: c.center, anchor: .center) {
-                    ZStack {
-                        Circle().fill(Ember.yes).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
-                        Text("\(c.name)  \(n)").scaledFont(13, .semibold, cap: 1.4).foregroundStyle(Ember.ink)
-                            .padding(.horizontal, 12).frame(height: 26)
-                            .glass(Capsule(), dark: true, shadow: false)
-                            .fixedSize()
-                            .offset(y: -24)
-                    }
+        GeometryReader { g in
+            Map(initialPosition: .rect(frame(g.size)), interactionModes: []) {
+                ForEach(cities.prefix(30), id: \.0.id) { c, n in
+                    Annotation(locCity(c.name), coordinate: c.center, anchor: .bottom) { StandingPin(face: .count(n)) }
                 }
-                .annotationTitles(.hidden)
             }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapControlVisibility(.hidden)
+            // Framed once it knows its size, and again when a city is added.
+            .id("\(Int(g.size.width)) \(Int(g.size.height)) \(cities.map(\.0.id).joined(separator: ","))")
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
+        .clipShape(Corner.shape(Corner.card))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func frame(_ size: CGSize) -> MKMapRect {
+        let clear = CGRect(x: Self.side, y: Self.above, width: max(60, size.width - Self.side * 2), height: max(40, size.height - Self.above - Self.below))
+        // One city still shows the part of the world it's in.
+        guard cities.count > 1 else {
+            let at = MKMapPoint(cities.first?.0.center ?? CLLocationCoordinate2D(latitude: 25, longitude: 40)), wide = MKMapSize.world.width * (cities.isEmpty ? 0.6 : 0.12)
+            return MKMapRect(x: at.x - wide / 2, y: at.y - wide * size.height / max(1, size.width) / 2, width: wide, height: wide * size.height / max(1, size.width))
+        }
+        return PinFrame.rect(cities.prefix(30).map(\.0.center), in: size, clear: clear)
+    }
+}
+
+/// Every map on a page: one height, one corner, the streets and nothing else on them. Its pins are 30.
+extension View {
+    func mapOnPage() -> some View {
+        mapStyle(.standard(pointsOfInterest: .excludingAll)).safeAreaPadding(.top, 16)   // a pin's head stands above its place
+            .frame(height: 200).clipShape(Corner.shape(Corner.card))
     }
 }
 

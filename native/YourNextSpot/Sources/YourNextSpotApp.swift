@@ -294,7 +294,7 @@ struct RootView: View {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
             #if !APPCLIP
             Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask") }
-            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
+            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab() }
             #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
                 .badge(store.incoming.count + store.chatsWaiting)

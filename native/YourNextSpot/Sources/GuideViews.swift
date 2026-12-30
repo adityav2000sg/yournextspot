@@ -31,13 +31,11 @@ struct GuideMap: View {
         if !pins.isEmpty {
             Map(initialPosition: .region(Self.region(pins.compactMap(\.coordinate))), interactionModes: [.pan, .zoom]) {
                 ForEach(pins) { p in
-                    Annotation(p.name, coordinate: p.coordinate!, anchor: .bottom) { StandingPin(face: .been(p.experience), size: 28) }
+                    Annotation(p.name, coordinate: p.coordinate!, anchor: .bottom) { StandingPin(face: .been(p.experience)) }
                         .annotationTitles(pins.count > 12 ? .hidden : .automatic)
                 }
             }
-            .mapStyle(.standard(pointsOfInterest: .excludingAll))
-            .frame(height: 240)
-            .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+            .mapOnPage()
             .accessibilityLabel("Map of \(pins.count) places")
         }
     }

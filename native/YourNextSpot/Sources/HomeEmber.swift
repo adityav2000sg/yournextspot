@@ -248,7 +248,8 @@ struct MakeItYoursPills: View {
     @EnvironmentObject var session: Session
     @ObservedObject private var card = WalletCard.shared
     @State private var calendar = EKEventStore.authorizationStatus(for: .event)
-    @State private var notifications: UNAuthorizationStatus? = nil
+    /// What it was last time, so the row under it doesn't come and go a moment after Home opens.
+    @State private var notifications = (UserDefaults.standard.object(forKey: "alertsAllowed") as? Int).flatMap(UNAuthorizationStatus.init(rawValue:))
     @State private var walletAdded = false
     /// Bringing three friends unlocks two card colours; they stay here, ready to use, after the Friends card is put away.
     @AppStorage("reward.colours") private var colours = false
@@ -260,6 +261,7 @@ struct MakeItYoursPills: View {
 
     private func checkNotifications() async {
         notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        UserDefaults.standard.set(notifications?.rawValue, forKey: "alertsAllowed")
     }
 
     var body: some View {

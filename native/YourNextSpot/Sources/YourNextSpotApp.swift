@@ -45,7 +45,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
-                .tint(Theme.primaryText)
+                .tint(Ember.link)
                 .modifier(Appearance(chosen: appearance))
         }
     }
@@ -282,7 +282,7 @@ struct RootView: View {
         .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
         .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView(from: .setup) }
         #endif
-        .tint(Theme.primary)
+        .tint(Ember.link)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
@@ -292,19 +292,19 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "map", value: "home") { HomeView() }
+            Tab("Home", systemImage: "map", value: "home") { HomeView().tint(Ember.link) }
             #if !APPCLIP
-            Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask") }
-            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
+            Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask").tint(Ember.link) }
+            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips").tint(Ember.link) }
             #endif
-            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
+            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView().tint(Ember.link) }
                 .badge(store.incoming.count + store.chatsWaiting)
-            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
+            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView().tint(Ember.link) }
         }
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
         .padSidebar()
-        // Ember: the system tab bar (Liquid Glass on iOS 26), selected tab in the link colour.
-        .tint(Ember.link)
+        // Ember: the system tab bar (Liquid Glass on iOS 26), the selected tab in chili red. The pages in it have a tint of their own.
+        .tint(Ember.mark)
         .environment(\.zoomSpace, zoomSpace)
         .environment(\.zoomSources, zoomSources)
         // Banners sit in a window of their own, above any sheet.
@@ -312,7 +312,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $onboarding) {
             OnboardingView { _ in onboarded = true; onboarding = false }
                 .environmentObject(store).environmentObject(session)
-                .tint(Theme.primary)
+                .tint(Ember.link)
         }
         .fullScreenCover(isPresented: Binding(get: {
             guard let min = session.user?.minVersion else { return false }
@@ -408,7 +408,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()
                 .environmentObject(store).environmentObject(session).environmentObject(showdown)
-                .tint(Theme.primaryText)
+                .tint(Ember.link)
                 .zoomFrom("showdown")
                 .environment(\.zoomSpace, zoomSpace).environment(\.zoomSources, zoomSources)
         }
@@ -883,7 +883,7 @@ struct Toast: View {
     let text: String
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Theme.primaryText)
+            Image(systemName: icon).foregroundStyle(Ember.link)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

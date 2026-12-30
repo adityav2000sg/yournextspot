@@ -83,7 +83,7 @@ struct SetupSection: View {
             }
             if !skippedRaw.isEmpty {
                 Button("Show these on Home again") { withAnimation { skippedRaw = "" } }
-                    .foregroundStyle(Theme.primaryText)
+                    .foregroundStyle(Ember.link)
             }
         }
         .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }

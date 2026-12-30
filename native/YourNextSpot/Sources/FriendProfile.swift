@@ -383,8 +383,8 @@ struct FriendProfileView: View {
         if open {
             NavigationLink(value: Route.friendsOf(friend)) {
                 HStack(spacing: 4) {
-                    count.foregroundStyle(Theme.primaryText)
-                    Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                    count.foregroundStyle(Ember.link)
+                    Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Ember.link)
                 }
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
@@ -432,7 +432,7 @@ struct FriendProfileView: View {
     private func stat(_ n: Int, _ label: String) -> some View {
         VStack(spacing: 4) {
             Text(n.formatted()).typo(.section).foregroundStyle(Theme.ink)
-            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
+            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -529,7 +529,7 @@ struct FriendProfileView: View {
                     NavigationLink {
                         BothBeenList(friend: friend, rows: s.bothBeen)
                     } label: {
-                        Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                        Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                     }
                 }
             }
@@ -561,7 +561,7 @@ struct FriendProfileView: View {
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 if visits.count > 8 && !showAll {
                     Button("Show all \(visits.count)") { withAnimation(Weight.settle) { showAll = true } }
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                 }
             }
         }
@@ -659,7 +659,7 @@ struct BothBeenRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 // Both verdicts in full, on two lines when they need it: the friend's was the one cut off.
-                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)

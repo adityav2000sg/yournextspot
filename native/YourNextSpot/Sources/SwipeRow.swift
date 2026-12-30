@@ -11,7 +11,7 @@ struct SwipeAction: Identifiable {
     var id: String { title }
     let title: String
     let icon: String
-    var tint: Color = Ember.wine
+    var tint: Color = Ember.husk
     let run: () -> Void
 
     /// Delete (or take off a list): Apple's own red, always last, nearest the thumb.
@@ -19,10 +19,10 @@ struct SwipeAction: Identifiable {
         SwipeAction(title: title, icon: "trash", tint: .red, run: run)
     }
     static func addToList(_ run: @escaping () -> Void) -> SwipeAction {
-        SwipeAction(title: String(localized: "Add to list"), icon: "folder.badge.plus", tint: Ember.emberLo, run: run)
+        SwipeAction(title: String(localized: "Add to list"), icon: "folder.badge.plus", tint: Ember.stem, run: run)
     }
     static func share(_ run: @escaping () -> Void) -> SwipeAction {
-        SwipeAction(title: String(localized: "Share"), icon: "square.and.arrow.up", tint: Ember.wine, run: run)
+        SwipeAction(title: String(localized: "Share"), icon: "square.and.arrow.up", tint: Ember.husk, run: run)
     }
 }
 

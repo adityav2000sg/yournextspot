@@ -131,7 +131,6 @@ struct EmberBestDishes: View {
                     LinkLabel(title: String(localized: "See all \(dishes.count)"))
                 }
                 .buttonStyle(.textLink)
-                .padding(.top, 4)
             }
         }
     }

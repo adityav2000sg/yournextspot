@@ -8,21 +8,21 @@ import SwiftUI
 // See them: -demo -onboarded YES -proNudge offer, with -proPromo 0, 1, 2 or 3 for a certain one.
 
 struct ProPromo: Equatable {
-    /// Whose card metal it's in, and which part of that card fills the screen: how wide it's drawn, and its top left corner.
-    let card: String, wide: CGFloat, corner: UnitPoint
+    /// The photo behind it (docs/brand/IMAGES.md: each has one job), and how far it's lifted, on a 390 pt wide screen, so the words stay clear of the food.
+    let photo: String, up: CGFloat
     let big: String, size: CGFloat, then: String?, line: String
     /// How many lines the big words may take, so a long word shrinks to fit instead of breaking in two ("Toky" and "o").
     /// The long sentence takes what it needs.
     var lines: Int? { size < 80 ? nil : max(big.split(separator: "\n").count, big.contains(where: \.isWhitespace) ? 2 : 1) }
 
     @MainActor static var all: [ProPromo] {
-        [.init(card: "street", wide: 2.31, corner: .init(x: 0.233, y: 0.095), big: String(localized: "One\ndinner."), size: 112,
+        [.init(photo: "scallops", up: 118, big: String(localized: "One\ndinner."), size: 112,
                then: String(localized: "That's what a whole year costs."), line: String(localized: "Every trip, pick and answer is in it.")),
-         .init(card: "globetrotter", wide: 2.56, corner: .init(x: 0.12, y: 0.343), big: String(localized: "Tokyo"), size: 140,
+         .init(photo: "nigiri", up: 30, big: String(localized: "Tokyo"), size: 140,
                then: String(localized: "Every day, planned."), line: String(localized: "Say where and when. Chili does the rest.")),
-         .init(card: "cocktail", wide: 2.56, corner: .init(x: 0.09, y: 0.4), big: String(localized: "“Rooftop, four of us, nothing fancy.”"), size: 62,
+         .init(photo: "fried-chicken", up: 50, big: String(localized: "“Rooftop, four of us, nothing fancy.”"), size: 62,
                then: nil, line: String(localized: "Ask Chili. It knows what you like.")),
-         .init(card: "gem", wide: 2.69, corner: .init(x: 0.143, y: 0.116), big: String(localized: "Where\ntonight?"), size: 98,
+         .init(photo: "yakitori", up: 40, big: String(localized: "Where\ntonight?"), size: 98,
                then: nil, line: String(localized: "Answered, as often as you ask."))]
     }
     /// The next one in turn.
@@ -73,7 +73,7 @@ struct ProPromoView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(tight: promo.big, -0.045 * promo.size * u).font(Typo.fixedDisplay(promo.size * u))
                             .modifier(SetClose(size: promo.size * u))
-                            .lineLimit(promo.lines).minimumScaleFactor(0.4).foregroundStyle(metal).fixedSize(horizontal: false, vertical: promo.size < 80)
+                            .lineLimit(promo.lines).minimumScaleFactor(0.4).foregroundStyle(Ember.cream).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {
                             Text(tight: then, -1.3 * u).font(Typo.fixedDisplay(42 * u)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 10 * u)
@@ -113,16 +113,12 @@ struct ProPromoView: View {
 
     private var yearly: Pro.Plan? { pro.plans.first(where: \.yearly) }
     private var trial: Bool { yearly?.trial == true }
-    private var metal: LinearGradient {
-        let f = GoingProLook.of(promo.card).front
-        return LinearGradient(stops: [.init(color: Ember.c(f[2]).mix(with: .white, by: 0.7), location: 0), .init(color: Ember.c(f[2]).mix(with: .white, by: 0.15), location: 0.24),
-                                      .init(color: Ember.c(f[1]), location: 0.66), .init(color: Ember.c(f[0]), location: 1)], startPoint: UnitPoint(x: 0.4, y: 0), endPoint: UnitPoint(x: 0.55, y: 1))
-    }
+    /// Drawn for a tall iPhone (390 by 847). A shorter screen lifts it by part of what's missing; a wide one (iPad) fills its width.
     private func art(_ size: CGSize) -> some View {
-        let w = max(size.width * promo.wide, size.height * MetalCard.ratio), h = w / MetalCard.ratio
-        let x = max(size.width - w, -promo.corner.x * w), y = max(size.height - h, -promo.corner.y * h)
-        return Image("Card-\(promo.card)-pro").resizable().interpolation(.high).frame(width: w, height: h).offset(x: x, y: y)
-            .frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
+        let w = size.width, h = w * 2868 / 1320, u = min(w / 390, size.height / 844)
+        let y = min(promo.up * u + max(0, h - size.height) * (w > 600 ? 0.18 : 0.42), max(0, h - size.height * 0.6))
+        return Image("Photo-\(promo.photo)").resizable().interpolation(.high).frame(width: w, height: h).offset(y: -y)
+            .frame(width: size.width, height: size.height, alignment: .top).clipped()
             .overlay {
                 LinearGradient(stops: [.init(color: Self.dark.opacity(0.28), location: 0), .init(color: .clear, location: 0.16), .init(color: .clear, location: 0.26),
                                        .init(color: Self.dark.opacity(0.8), location: 0.54), .init(color: Self.dark, location: 0.8)], startPoint: .top, endPoint: .bottom)

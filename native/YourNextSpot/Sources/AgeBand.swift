@@ -17,6 +17,18 @@ enum AgeBand: String {
         #endif
         return UserDefaults.standard.string(forKey: key).flatMap(AgeBand.init)
     }
+    /// Chili is for 16 and over (Boss, 30 Dec 2026; it was 13). Known to be younger: no new account. Somebody who already has
+    /// one on this phone keeps it and can sign back in, 13 to 15; it stays private (isMinor).
+    /// `returning`: they've said they have an account, on whichever phone they made it.
+    static func stopsNewAccount(returning: Bool) -> Bool {
+        switch known {
+        case .under13?: true
+        case .from13?: !returning && !UserDefaults.standard.bool(forKey: hadAccount)
+        default: false
+        }
+    }
+    /// Somebody has been signed in on this phone.
+    static let hadAccount = "age.hadAccount"
     static var isMinor: Bool { known.map { $0 != .adult } ?? false }
 
     /// Once, then again after a year: people get older.

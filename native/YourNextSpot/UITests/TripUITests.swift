@@ -302,16 +302,24 @@ final class TripUITests: XCTestCase {
         let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Milan'")).firstMatch; XCTAssertTrue(r.waitForExistence(timeout: 8)); r.press(forDuration: 1.2); app.buttons["Delete trip"].tap()
         XCTAssertTrue(kept { !$0.contains { $0["trip"] is [String: Any] } }, "Deleted here, still with the account")
     }
-    /// Where Apple has said someone is under 13, there's no way into an account, and a plain reason. 13 and over sign in as ever.
-    func testUnder13HasNoAccount() {
+    /// Where Apple has said someone is under 16, there's no new account, and a plain reason. 16 and over sign in as ever, and
+    /// so does a 13 to 15 year old who already had an account here.
+    func testUnder16HasNoNewAccount() {
         open("none", nil); signOut(); app.terminate()
         app.launchArguments = arguments("none", as: nil) + ["-ageBand", "under13"]; app.launch()
         say("Milan next week"); app.buttons["Plan my trip"].tap()
-        XCTAssertTrue(head("Accounts are for people aged 13 and over.").waitForExistence(timeout: 20)); shot("a1 under 13")
+        XCTAssertTrue(head("Accounts are for people aged 16 and over.").waitForExistence(timeout: 20)); shot("a1 under 13")
         XCTAssertFalse(app.buttons["Continue with Google"].exists); app.terminate()
-        app.launchArguments = arguments("none", as: nil) + ["-ageBand", "from13"]; app.launch()
+        app.launchArguments = arguments("none", as: nil) + ["-ageBand", "from13", "-age.hadAccount", "NO"]; app.launch()
         say("Milan next week"); app.buttons["Plan my trip"].tap()
-        XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 20)); XCTAssertFalse(head("Accounts are for people aged 13").exists)
+        XCTAssertTrue(head("Accounts are for people aged 16 and over.").waitForExistence(timeout: 20)); shot("a2 13 to 15, new")
+        XCTAssertFalse(app.buttons["Continue with Google"].exists); app.terminate()
+        for (band, had) in [("from13", "YES"), ("from16", "NO")] {
+            app.launchArguments = arguments("none", as: nil) + ["-ageBand", band, "-age.hadAccount", had]; app.launch()
+            say("Milan next week"); app.buttons["Plan my trip"].tap()
+            XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 20), band); XCTAssertFalse(head("Accounts are for people aged 16").exists, band)
+            XCTAssertTrue(head("You need to be 16 or over to use Chili.").exists); shot("a3 " + band); app.terminate()
+        }
     }
 
     /// Made by the version before, it's there after the update and goes up. Changed on two phones, the later change stands on both.

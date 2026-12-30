@@ -118128,30 +118128,30 @@
         }
       }
     },
-    "Accounts are for people aged 13 and over. What you log stays on this phone.": {
+    "Accounts are for people aged 16 and over. What you log stays on this phone.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las cuentas son para personas de 13 años o más. Lo que registres se queda en este teléfono."
+            "value": "Las cuentas son para personas de 16 años o más. Lo que registres se queda en este teléfono."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "As contas são para quem tem 13 anos ou mais. O que você registrar fica neste telefone."
+            "value": "As contas são para quem tem 16 anos ou mais. O que você registrar fica neste telefone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "As contas são para quem tem 13 anos ou mais. O que registares fica neste telefone."
+            "value": "As contas são para quem tem 16 anos ou mais. O que registares fica neste telefone."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konta są dla osób, które mają co najmniej 13 lat. To, co zapiszesz, zostaje na tym telefonie."
+            "value": "Konta są dla osób, które mają co najmniej 16 lat. To, co zapiszesz, zostaje na tym telefonie."
           }
         }
       }
@@ -135476,6 +135476,122 @@
         }
       }
     },
+    "Added %@ for you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiste %@ para ti."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ para você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ para ti."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodano %@ dla ciebie."
+          }
+        }
+      }
+    },
+    "Photo: %@, %@, cropped": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@, %@, recortada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@, %@, recortada"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@, %@, recortada"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie: %@, %@, przycięte"
+          }
+        }
+      }
+    },
+    "Photo from %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto de %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie: %@"
+          }
+        }
+      }
+    },
+    "See photos on their site": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver fotos en su web"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver fotos no site deles"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver fotos no site deles"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz zdjęcia na ich stronie"
+          }
+        }
+      }
+    },
     "Send a Reel to @chili.app as a message and it turns up here. Disconnecting deletes the Reels still waiting.": {
       "extractionState": "manual",
       "localizations": {
@@ -136806,6 +136922,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dodaj rachunek"
+          }
+        }
+      }
+    },
+    "You need to be 16 or over to use Chili. By continuing you agree to the [Terms](%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes que tener 16 años o más para usar Chili. Al continuar aceptas los [Términos](%@)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você precisa ter 16 anos ou mais para usar o Chili. Ao continuar, você aceita os [Termos](%@)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tens de ter 16 anos ou mais para usar o Chili. Ao continuares, aceitas os [Termos](%@)."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musisz mieć co najmniej 16 lat, aby korzystać z Chili. Kontynuując, akceptujesz [Warunki](%@)."
           }
         }
       }

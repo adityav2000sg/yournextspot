@@ -5,8 +5,9 @@ import Vision
 
 // MARK: - A photo from a spot's own website
 //
-// Free, so everyone sees the same thing. We read the home page, then up to seven more pages of the same site: the ones that
-// sound like photos first (gallery, menu, food, about), then the rest. The first good photo wins and we stop there.
+// Only the picture a page publishes for link previews, the one a message or a post shows when somebody shares its address,
+// and always with a line that says whose site it's from. We read the home page, then up to three more pages of the same
+// site. The first good one wins and we stop there; a site without one has no photo for us.
 //
 // Manners: only the spot's own site (never a social profile, a booking platform or a magazine), its robots.txt is
 // respected, pages are fetched one at a time and never two sites' worth at once, and a site with nothing isn't asked
@@ -14,13 +15,14 @@ import Vision
 // same file on the Mac.
 
 enum SitePhotos {
-    static let maxPages = 8
+    static let maxPages = 4
     /// How many pictures one page may cost us before we move on.
     static let picturesPerPage = 6
 
     /// `unreachable`: the site didn't answer, which says nothing about its photos.
     enum Answer { case found(Found), nothing, unreachable }
-    struct Found { let image: CGImage; let url: URL; let page: PageKind; let pageNumber: Int }
+    /// `site`: the page it was on.
+    struct Found { let image: CGImage; let url: URL; let page: PageKind; let pageNumber: Int; let site: URL }
     enum PageKind: String, CaseIterable { case home, gallery, menu, food, about, other }
 
     /// Pages that show a brand's own picture, not the venue's: social profiles, ordering and booking platforms, link lists.
@@ -58,7 +60,7 @@ enum SitePhotos {
             let whose = ours != nil && ours == page.url.host() ? .own : spot.judge(page.url, html: page.text)
             if whose == .own { ours = page.url.host() }
             trace("read \(page.url), \(whose), \(pictures(in: page.text, base: page.url).count) pictures")
-            var found = whose == .elsewhere ? [] : pictures(in: page.text, base: page.url)
+            var found = whose == .elsewhere ? [] : pictures(in: page.text, base: page.url, previews: true)
             if whose == .about, !found.isEmpty {
                 if shared == nil, let front = URL(string: "/", relativeTo: page.url)?.absoluteURL {
                     let f = robots.allows(front) ? await html(front) : nil
@@ -72,7 +74,7 @@ enum SitePhotos {
                 if u.host() == page.url.host(), !robots.allows(u) { continue }
                 let got = await picture(u, from: page.url)
                 if got == nil { trace("  no picture, or the wrong shape: \(u)") }
-                if let img = got, await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read)) }
+                if let img = got, await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read, site: page.url)) }
             }
             if read < limit {
                 // From a hotel's page, only to the pages whose address or link names the spot.
@@ -216,7 +218,8 @@ enum SitePhotos {
 
     /// Pictures worth trying, best first: what the page declares for a preview, then its big photos, then backgrounds.
     /// They may live on the site's own image host (Squarespace, Wix, Shopify and the like); that's still theirs.
-    static func pictures(in html: String, base: URL) -> [URL] {
+    /// `previews`: only the ones it declares for a preview.
+    static func pictures(in html: String, base: URL, previews: Bool = false) -> [URL] {
         let junk = ["logo", "icon", "favicon", "sprite", "avatar", "badge", "placeholder", "loader", "spinner", "flag", "payment", "visa", "mastercard", "appstore",
                     "app-store", "google-play", "tripadvisor", "michelin", "pixel", "blank", "1x1", ".svg", ".gif", "data:", "facebook.com/tr", "doubleclick", "gravatar"]
         func ok(_ raw: String) -> URL? {
@@ -241,6 +244,9 @@ enum SitePhotos {
             let k = (attr("property", in: g[0]) ?? attr("name", in: g[0]) ?? "").lowercased()
             if ["og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src"].contains(k), let c = attr("content", in: g[0]), let u = ok(c) { out.append(u) }
         }
+        var seen = Set<String>()
+        func once(_ l: [URL]) -> [URL] { l.filter { seen.insert($0.absoluteString.components(separatedBy: "?")[0]).inserted } }
+        if previews { return once(out) }
         for g in matches("<(?:img|source)\\b([^>]*)>", in: html) {
             let t = g[0]
             let said = ((attr("alt", in: t) ?? "") + " " + (attr("class", in: t) ?? "")).lowercased()
@@ -253,8 +259,7 @@ enum SitePhotos {
         for g in matches("background(?:-image)?\\s*:[^;\"'}]{0,80}url\\((?:&quot;|[\"'])?([^)\"'&]+)", in: html) { if let u = ok(g[0]) { out.append(u) } }
         // Sites drawn by script keep their pictures in the page's data.
         for g in matches("(https?:(?:\\\\?/){2}[^\"'\\s<>()]+?\\.(?:jpe?g|webp|png))", in: html) { if let u = ok(g[0]) { out.append(u) } }
-        var seen = Set<String>()
-        return out.filter { seen.insert($0.absoluteString.components(separatedBy: "?")[0]).inserted }
+        return once(out)
     }
 
     private static func matches(_ pattern: String, in s: String) -> [[String]] {

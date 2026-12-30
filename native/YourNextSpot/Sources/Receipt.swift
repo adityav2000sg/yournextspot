@@ -330,7 +330,9 @@ struct ReceiptButton: View {
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, draft: draft, people: people, shared: shared, tint: tint) { res in
                 read = nil
-                result = String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
+                result = res.items.isEmpty
+                    ? String(localized: "Added \(Money.exact(res.currency, res.yourCost)) for you.")
+                    : String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
                 onDone(res)
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)

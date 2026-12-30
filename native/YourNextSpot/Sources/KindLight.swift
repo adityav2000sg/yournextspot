@@ -142,6 +142,8 @@ struct KindLightArt: View {
     /// A real photo: it goes behind the same words, which step down to 40 over it.
     var photo: UIImage? = nil
     var credit: String? = nil
+    /// Where a tap on the credit goes: the photo's own page.
+    var creditPage: URL? = nil
     /// The biggest the name may be. Nil: worked out from the size of the picture.
     var step: TypoStep? = nil
     /// Room kept at the right of the line under the name, for something that overlaps there.
@@ -175,7 +177,11 @@ struct KindLightArt: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: clearing)
-                                if let credit { Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8)) }
+                                if let credit {
+                                    let words = Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8))
+                                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                                    if let creditPage { Link(destination: creditPage) { words.frame(minHeight: 44).contentShape(Rectangle()) }.padding(.vertical, -12) } else { words }
+                                }
                                 if let onAddPhoto {
                                     Button(action: onAddPhoto) {
                                         Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))

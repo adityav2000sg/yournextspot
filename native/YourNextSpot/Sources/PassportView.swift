@@ -648,7 +648,7 @@ struct AllDishesView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(d.name).font(Typo.headline)
-                            Text(d.places > 1 && d.tied ? "\(d.places) places" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
+                            Text(d.places > 1 && d.tied ? "\(d.places) spots" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(d.count)×").typo(.group).foregroundStyle(Theme.primaryText)

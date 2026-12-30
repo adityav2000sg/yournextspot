@@ -369,6 +369,7 @@ struct UsernameCard: View {
                 UsernamePage()
                     .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { picking = false } } }
             }
+            .presentationBackground(Theme.ground)
         }
     }
 }

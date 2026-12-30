@@ -677,7 +677,9 @@ enum LocalData {
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
                     "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home",
                     // How many joined through you (the server says again), who was already your friend, and when you log.
-                    "ladder.best", "friend-watch", "log-last", "log-minutes"] {
+                    "ladder.best", "friend-watch", "log-last", "log-minutes",
+                    // The weekly share note, and when a card was last shared.
+                    "share.last", "share.note.at", "share.note.place", "share.note.told", "share.note.ignored"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.

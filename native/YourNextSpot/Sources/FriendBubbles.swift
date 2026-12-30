@@ -22,7 +22,8 @@ struct FriendBubbles: View {
     private static func names(_ store: Store, beenOutWith: Bool) -> [FriendTyping.Name] {
         // Tagged as friends, or by a name typed before they were one.
         var n: [String: Int] = [:]
-        let byName = Dictionary(store.friends.map { (FriendTyping.fold($0.name), $0.id) }, uniquingKeysWith: { a, _ in a })
+        // Nobody's in particular when two share it.
+        let byName = Dictionary(grouping: store.friends) { FriendTyping.fold($0.name) }.filter { $0.value.count == 1 }.mapValues { $0[0].id }
         for v in store.visits { for id in Set(v.withIds + v.with.compactMap { byName[FriendTyping.fold($0)] }) { n[id, default: 0] += 1 } }
         return store.friends.filter { !beenOutWith || n[$0.id] != nil }
             .map { .init(id: $0.id, name: $0.name, username: $0.username, together: n[$0.id] ?? 0) }

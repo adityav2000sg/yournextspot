@@ -16,11 +16,12 @@ final class Critics: ObservableObject {
     @Published private(set) var known: [String: Answer] = [:]
     /// The last ask didn't come through, so an empty page can say so.
     @Published private(set) var failed = false
-    private var asking = Set<String>()
+    /// Asks go one after another, and outlive the page that started one.
+    private var going: Task<Void, Never>?
     private var since = Date.now
 
     /// Sign-out: these were the last person's places.
-    func reset() { known = [:]; asking = []; failed = false }
+    func reset() { known = [:]; going = nil; failed = false }
 
     private static func key(_ p: Place) -> String { Outlet.key(p) + "|" + p.experience.rawValue }
     func answer(_ p: Place) -> Answer? { known[Self.key(p)] }
@@ -30,9 +31,15 @@ final class Critics: ObservableObject {
 
     /// Asks about the places it doesn't know yet. The lists change once a year, so a day is fresh enough.
     func learn(_ places: [Place]) async {
+        let before = going
+        let mine = Task { await before?.value; await ask(places) }
+        going = mine
+        await mine.value
+    }
+    private func ask(_ places: [Place]) async {
         if Date.now.timeIntervalSince(since) > 86_400 { known = [:]; since = .now }
         var new: [String: Place] = [:]
-        for p in places where known[Self.key(p)] == nil && !asking.contains(Self.key(p)) { new[Self.key(p)] = p }
+        for p in places where known[Self.key(p)] == nil { new[Self.key(p)] = p }
         guard !new.isEmpty else { if places.allSatisfy({ known[Self.key($0)] != nil }) { failed = false }; return }
         #if DEBUG
         if AppConfig.demo { for (k, p) in new { known[k] = Self.demo(p) }; return }
@@ -41,14 +48,12 @@ final class Critics: ObservableObject {
         let who = Store.shared.owner
         // The server takes 500 at a time.
         let all = Array(new.keys)
-        asking.formUnion(all)
-        defer { asking.subtract(all) }
         for start in stride(from: 0, to: all.count, by: 500) {
             let keys = Array(all[start..<min(start + 500, all.count)])
             let body = Ask(places: keys.map { k in let p = new[k]!; return .init(name: String(p.name.prefix(160)), kind: p.experience.rawValue, city: String(p.cityKey.prefix(100))) })
             let out: Out? = try? await API.call("POST", "/critics", body: body, timeout: 12)
-            // Somebody else is signed in now, or the page that asked has closed.
-            guard Store.shared.owner == who, !Task.isCancelled else { return }
+            // Somebody else is signed in now.
+            guard Store.shared.owner == who else { return }
             guard let out, out.places.count == keys.count else { failed = true; return }
             for (k, a) in zip(keys, out.places) { known[k] = a }
         }

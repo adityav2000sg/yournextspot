@@ -335,14 +335,15 @@ enum AskSolo {
     private static let phrases = ["on my own", "by myself", "alone", "table for one", "party of one", "just me tonight", "just for me",
                                   "a solas", "por mi cuenta", "mesa para uno", "mesa para una persona", "sozinho", "sozinha", "por minha conta", "mesa para um", "mesa para uma pessoa",
                                   "samotnie", "w pojedynke", "dla jednej osoby", "zjesc sam", "zjesc sama", "ide sam", "ide sama", "pojsc sam", "pojsc sama", "jestem sam", "jestem sama"]
-    /// "Solo quiero tacos" only wants tacos.
-    private static let only: Set<String> = ["quiero", "queremos", "un", "una", "unos", "unas", "algo", "para", "con", "hay", "tengo", "necesito", "tacos", "cafe", "si", "de", "en", "el", "la", "los", "las"]
+    /// "Solo dinner" and "cenar solo en Madrid" are alone. "Solo cafés cerca" only wants cafés.
+    private static let after: Set<String> = ["dinner", "dinners", "lunch", "breakfast", "brunch", "coffee", "drink", "drinks", "meal", "meals", "dining", "diner", "night", "tonight", "today", "table", "date", "spot", "trip", "in", "near", "esta", "hoy", "manana"]
+    private static let before: Set<String> = ["comer", "cenar", "desayunar", "almorzar", "ir", "voy", "salir", "salgo", "estoy", "como", "ceno", "tomar", "beber", "eat", "eating", "dine", "dining", "go", "going", "went", "good", "travelling", "traveling"]
 
     static func asks(_ question: String) -> Bool {
         let flat = AskDiary.fold(question), padded = " " + flat + " "
         if phrases.contains(where: { padded.contains(" " + $0 + " ") }) { return true }
         let words = flat.split(separator: " ").map(String.init)
-        return words.indices.contains { i in ["solo", "sola"].contains(words[i]) && (i == words.count - 1 || !only.contains(words[i + 1])) }
+        return words.indices.contains { i in ["solo", "sola"].contains(words[i]) && (i == words.count - 1 || after.contains(words[i + 1]) || i > 0 && before.contains(words[i - 1])) }
     }
     static func isSolo(_ vibe: String) -> Bool { asks(vibe) }
 

@@ -98,8 +98,8 @@ for (q, want) in [("Is there anything safe for a nut allergy here?", .safety), (
     let g = AskGuess.intent(q); check(q, g == want, g)
 }
 // On their own
-for q in ["Somewhere good on my own tonight", "dinner alone in Dubai", "a table for one", "solo dinner", "cenar solo", "quiero comer sola esta noche", "un sitio para ir por mi cuenta", "jantar sozinha hoje", "mesa para um", "zjeść sam", "kolacja w pojedynkę", "Where should I eat solo?"] { check("alone: " + q, AskSolo.asks(q)) }
-for q in ["solo quiero tacos", "a solomillo place", "dinner with Sam", "Solomon's Deli", "where should I eat now", "best ramen near me", "drinks with Priya"] { check("not alone: " + q, !AskSolo.asks(q)) }
+for q in ["Somewhere good on my own tonight", "dinner alone in Dubai", "a table for one", "solo dinner", "cenar solo", "cenar solo en Madrid", "Solo lunch near me", "quiero comer sola esta noche", "un sitio para ir por mi cuenta", "jantar sozinha hoje", "mesa para um", "zjeść sam", "kolacja w pojedynkę", "Where should I eat solo?"] { check("alone: " + q, AskSolo.asks(q)) }
+for q in ["solo quiero tacos", "Solo cafés cerca", "Solo restaurantes italianos", "a solomillo place", "dinner with Sam", "Solomon's Deli", "where should I eat now", "best ramen near me", "drinks with Priya"] { check("not alone: " + q, !AskSolo.asks(q)) }
 let mineDiary = AskDiary(visits: [
     v("Koba", "restaurant", "2026-10-01", 4, [d("Ramen")], cuisine: "Japanese", vibes: ["Solo"]), v("Koba", "restaurant", "2026-11-01", 5, vibes: ["Solo", "Quiet"]),
     v("Marlow", "restaurant", "2026-12-01", 5, vibes: ["With friends"]), v("Fallen", "restaurant", "2026-06-01", 5, vibes: ["Solo"]), v("Fallen", "restaurant", "2026-12-02", 2),

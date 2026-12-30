@@ -451,7 +451,7 @@ final class AskTalk: ObservableObject {
         let near = s.visits.filter { v in
             guard let at else { return true }
             return at.distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < (f.where.isEmpty ? 15_000 : 40_000)
-        }.filter { !ClosedPlaces.shared.isClosed($0.place) }
+        }.filter { !ClosedPlaces.shared.isClosed($0.place) && (s.verdict($0.place)?.rawValue ?? 0) >= Rating.goBack.rawValue }
         guard let m = AskSolo.mine(AskDiary(visits: near.map { AskVisit($0, friends: s.friends) }), g, question: q), let v = near.first(where: { $0.id == m.visit.id }) else { return nil }
         let line = switch (m.times, m.allLoved) {
         case (0, _): String(localized: "One you already love.")

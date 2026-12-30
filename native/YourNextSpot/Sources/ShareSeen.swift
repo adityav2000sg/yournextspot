@@ -56,7 +56,9 @@ enum ShareNote {
         let center = UNUserNotificationCenter.current(), cal = Calendar.current
         center.removePendingNotificationRequests(withIdentifiers: [id])
         guard Notify.enabled(.share), let day = ShareTiming.next(after: now, calendar: cal) else { return }
-        let open = visits.filter { !$0.isJustMe && !ClosedPlaces.shared.isClosed($0.place) }
+        // Loved then, and still loved: what they said last is what counts, a visit kept to themselves included.
+        let loved = Set(Facts.spots(visits).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.key))
+        let open = visits.filter { !$0.isJustMe && loved.contains(Outlet.key($0.place)) && !ClosedPlaces.shared.isClosed($0.place) }
         let spots = open.map { ShareTiming.Spot(id: $0.id, place: Outlet.key($0.place), verdict: $0.rating.rawValue, day: $0.visitDate, photo: !$0.photoFiles.isEmpty) }
         guard let best = ShareTiming.pick(spots, on: day, shared: ShareSeen.last, lastPlace: d.string(forKey: "share.note.told"), ignored: ignored, calendar: cal),
               let v = open.first(where: { $0.id == best.id }) else { return }

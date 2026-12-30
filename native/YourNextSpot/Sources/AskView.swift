@@ -114,14 +114,14 @@ struct AskView: View {
                                 ScrollView { words }.scrollBounceBehavior(.basedOnSize)
                             }
                         }
-                        if naming && !resting { FriendBubbles(text: $text) { named.append($0) }.padding(.vertical, 8) } else { followUps }
+                        if naming && !resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } else { followUps }
                     }
                     .animation(Weight.fade, value: naming)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
                     field
                         // At rest the names float over the foot of the shape, which stays exactly as it was.
                         .overlay(alignment: .top) {
-                            VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text) { named.append($0) }.padding(.vertical, 8) } }
+                            VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } }
                                 .fixedSize(horizontal: false, vertical: true)
                                 .animation(Weight.fade, value: naming)
                                 .alignmentGuide(.top) { $0[.bottom] }
@@ -422,6 +422,9 @@ struct AskView: View {
     }
 
     // MARK: Doing things
+
+    /// The last one picked of a name is the one meant.
+    private func pick(_ f: Friend) { named.removeAll { FriendTyping.fold($0.name) == FriendTyping.fold(f.name) }; named.append(f) }
 
     private func send(_ q: String) {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

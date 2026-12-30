@@ -275,7 +275,7 @@ private struct HowSearch: View {
         let world = max(0, size.height - list)
         ZStack(alignment: .bottom) {
             // Its foot goes under the search bar.
-            CityGlobe(t: FilmBeat.rest, landed: .zero, corner: .zero, top: 20, wordsTop: world + 72, day: false)
+            CityGlobe(t: FilmBeat.rest, landed: .zero, corner: .zero, top: 8, wordsTop: world + 90, day: false)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
@@ -363,6 +363,8 @@ private struct HowRate: View {
 
 private struct HowLogged: View {
     let size: CGSize
+    /// A short phone: the verdict goes on the photo, or there'd be no photo to see.
+    private var short: Bool { size.height < 430 }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
@@ -387,6 +389,7 @@ private struct HowLogged: View {
                     Label("Your photo", systemImage: "camera.fill").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 12).frame(height: 32).background(.black.opacity(0.5), in: Capsule()).padding(12)
                 }
+                .overlay(alignment: .topTrailing) { if short { RatingMark(rating: .obsessed, size: 32).padding(12) } }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: HowSample.jigger.name).typo(.section)
@@ -395,13 +398,15 @@ private struct HowLogged: View {
                     .lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white).padding(12)
                 }
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    RatingMark(rating: .obsessed, size: 28)
-                    Text(Rating.obsessed.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Spacer(minLength: 0)
+                if !short {
+                    HStack(spacing: 12) {
+                        RatingMark(rating: .obsessed, size: 28)
+                        Text(Rating.obsessed.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 52)
+                    Hairline()
                 }
-                .frame(height: 52)
-                Hairline()
                 line(String(localized: "With")) {
                     HowFaces(friends: [HowSample.priya, HowSample.mei], ground: Ember.paper)
                     Text(ListFormatter.localizedString(byJoining: ["Priya", "Mei"])).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
@@ -480,7 +485,7 @@ private struct HowBoard: View {
     private struct Row: Identifiable { let friend: Friend, me: Bool, count: Int, place: Place, days: Int; var id: String { friend.id } }
 
     private var rows: [Row] {
-        let counts: [BoardPeriod: [Int]] = [.month: [4, 3, 2, 1], .year: [12, 31, 9, 18], .all: [12, 64, 22, 40]]
+        let counts: [BoardPeriod: [Int]] = [.month: [4, 3, 2, 1], .year: [12, 31, 9, 18], .all: [30, 64, 22, 40]]
         let c = counts[period] ?? [4, 3, 2, 1]
         return [Row(friend: Friend(id: "how-you", name: String(localized: "You")), me: true, count: c[0], place: HowSample.jigger, days: 0),
                 Row(friend: HowSample.priya, me: false, count: c[1], place: HowSample.belles, days: 1),
@@ -489,7 +494,7 @@ private struct HowBoard: View {
     }
 
     var body: some View {
-        let tabs = size.height > 520, titled = size.height > 440
+        let tabs = size.height > 500, titled = size.height > 440
         VStack(alignment: .leading, spacing: 0) {
             if titled {
                 Text("Friends").typo(.title).foregroundStyle(Ember.ink).frame(height: 60, alignment: .bottom).accessibilityHidden(true)
@@ -498,7 +503,8 @@ private struct HowBoard: View {
                 Text(BoardMetric.newSpots.label).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
             }
             .padding(.top, titled ? 0 : 8)
-            ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+            // A short phone has room for three: you're always one of them.
+            ForEach(Array(rows.prefix(max(3, Int((size.height - (titled ? 108 : 56) - (tabs ? HowTabs.height : 0)) / 76))).enumerated()), id: \.element.id) { i, r in
                 FriendRankRow(rank: i + 1, count: r.count, name: r.friend.name,
                               line: "\(r.place.name), \(FriendListRow.ago(Calendar.current.date(byAdding: .day, value: -r.days, to: .now) ?? .now))", top: r.me || i == 0) {
                     Avatar(friend: r.friend, size: 48)

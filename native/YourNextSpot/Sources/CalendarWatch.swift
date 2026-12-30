@@ -332,18 +332,10 @@ final class CalendarWatch: ObservableObject {
             else if let k = b.sync, accountHidden.contains(k) { hidden.insert(b, at: 0); save() }   // hidden on another phone
             else { newPast.append(b) }
         } else {
-            TableTonight.plan(place, booking: c.id, event: e.eventIdentifier ?? "", start: e.startDate)
+            TableTonight.plan(place, booking: c.id, event: e.eventIdentifier ?? "", start: e.startDate, end: e.endDate)
             guard !quiet else { return }
             if !store.visited(place) { store.setHitList(place, on: true) }
-            if let json = try? JSONEncoder().encode(place) {
-                // Asked once: an hour after it ends, or the next morning when that's late.
-                let ask = e.endDate.addingTimeInterval(3600)
-                if !Notify.quiet(ask), NudgeBook.may(.howWasIt) {
-                    let line = Say.howWas(place.name, friends: Said.names(at: place))
-                    NudgeBook.add("nudge-" + place.id, .howWasIt, place: place.id, at: ask)
-                    TripNudge.schedule(title: line.title, body: line.body, placeID: place.id, placeJSON: json, after: ask.timeIntervalSinceNow)
-                } else { MorningAfter.schedule(place: place, json: json, booked: e.startDate, ended: e.endDate, booking: c.id) }
-            }
+            TableTonight.ask(place, booking: c.id, start: e.startDate, end: e.endDate)
         }
     }
 

@@ -125361,31 +125361,31 @@
         }
       }
     },
-    "Also new: menus, city guides to send, and a freshly redrawn logo.": {
+    "Also new: city guides to send, and a freshly redrawn logo.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "También nuevo: cartas, guías de ciudades para enviar y un logo recién redibujado."
+            "value": "También nuevo: guías de ciudades para enviar y un logo recién redibujado."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Também novo: cardápios, guias de cidades para enviar e um logo redesenhado."
+            "value": "Também novo: guias de cidades para enviar e um logo redesenhado."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Também novo: ementas, guias de cidades para enviar e um logótipo redesenhado."
+            "value": "Também novo: guias de cidades para enviar e um logótipo redesenhado."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Także nowe: karty dań, przewodniki po miastach do wysłania i odświeżone logo."
+            "value": "Także nowe: przewodniki po miastach do wysłania i odświeżone logo."
           }
         }
       }

@@ -111,21 +111,19 @@ final class Follows: ObservableObject {
     @discardableResult
     func follow(_ p: Friend) async -> Relation? {
         struct R: Decodable { let status: String }
-        var after: Relation?
-        await Store.shared.saving(String(localized: "That didn't go through.")) {
+        let ok = await Store.shared.saving(String(localized: "That didn't go through.")) {
             let r: R = try await API.call("POST", "/follow/\(p.id)", body: [String: String]())
             var now = self.known[p.id] ?? Relation()
             now.youFollow = r.status == "requested" ? .requested : .following
             now.friends = r.status == "friends"
             if now.friends { now.followsYou = .following }
             self.known[p.id] = now
-            after = now
             if r.status == "requested" { Push.askForFriends() }
             // A yes makes you friends, and someone who hasn't chosen an account gets a friend request: both are in the friends list.
             if r.status != "following" { await Store.shared.pullFriends() }
             await Session.shared.refresh()
         }
-        return after
+        return ok ? relation(p.id) : nil
     }
 
     /// Stop following, or take the request back. They aren't told.

@@ -184,7 +184,7 @@ targets:
   ChiliMessages:
     type: app-extension.messages
     platform: iOS
-    sources: [Messages, L10n/Extensions]
+    sources: [Messages, Shared/BrandFace.swift, Resources/Fonts/BricolageChili24-SemiBold.ttf, Resources/Fonts/BricolageChili76-SemiBold.ttf, L10n/Extensions]
     info:
       path: Messages/Info.plist
       properties:

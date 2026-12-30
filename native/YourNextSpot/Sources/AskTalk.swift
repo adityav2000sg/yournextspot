@@ -263,7 +263,7 @@ final class AskTalk: ObservableObject {
 
     private func one(_ v: Visit, mayDiffer: Bool) -> AskReply {
         let came = Store.shared.companyNames(v), who = came.isEmpty ? "" : came.formatted(.list(type: .and))
-        let when = who.isEmpty ? String(localized: "\(v.date), in \(loc(v.place.cityKey)).") : String(localized: "\(v.date), in \(loc(v.place.cityKey)) with \(who).")
+        let when = who.isEmpty ? String(localized: "\(v.date), in \(locCity(v.place.cityKey)).") : String(localized: "\(v.date), in \(locCity(v.place.cityKey)) with \(who).")
         var lines = [when + " " + v.rating.word + "."]
         if !v.note.isEmpty { lines.append("\u{201C}\(v.note)\u{201D}") }
         if mayDiffer { lines.append(String(localized: "The photo is from that visit, so it may show another dish.")) }

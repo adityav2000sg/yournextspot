@@ -385,7 +385,7 @@ struct PeopleSearch: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
-                TextField("Search name or username", text: $query)
+                TextField("", text: $query).hint("Search name or username", empty: query.isEmpty)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
                     .font(.system(.body))
                 if !query.isEmpty {

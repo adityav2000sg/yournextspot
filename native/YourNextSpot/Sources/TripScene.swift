@@ -237,7 +237,7 @@ struct TripScene: View {
         GeometryReader { g in
             Group {
                 if model.cities.count == 1, let c = model.cities.first, c.lat != nil { TripCityMap(model: model, city: c).id(c.key) }
-                else if model.cities.contains(where: { $0.lat != nil }) { TripRouteMap(cities: model.cities).id(model.cities.map(\.key)) }
+                else if model.cities.contains(where: { $0.lat != nil }) { TripRouteMap(cities: model.cities, onCard: onCard).id(model.cities.map(\.key)) }
             }
             .clipShape(onCard ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: Corner.hero, topTrailingRadius: Corner.hero, style: .continuous)) : AnyShape(Corner.shape(Corner.card)))
             .padding(.horizontal, onCard ? 0 : Theme.margin)
@@ -251,6 +251,8 @@ struct TripScene: View {
 /// A trip to several cities, on the real map: the same dotted line that was flown while it was made.
 private struct TripRouteMap: View {
     let cities: [TripCity]
+    /// On a small card Apple's map blows the dots up to blobs as big as the cities, so there it's one line.
+    var onCard = false
     var body: some View {
         GeometryReader { g in
             let stops = cities.compactMap { c in c.point.map { (c, $0) } }
@@ -259,7 +261,7 @@ private struct TripRouteMap: View {
             // The names hang under the cities, clear of Apple's mark.
             let rect = PinFrame.rect(all, in: g.size, clear: CGRect(x: 60, y: 28, width: max(80, g.size.width - 120), height: max(40, g.size.height - 28 - 64)))
             Map(initialPosition: .rect(rect), interactionModes: []) {
-                ForEach(Array(ways.enumerated()), id: \.offset) { _, w in MapPolyline(points: w).stroke(Ember.ink, style: TripBuildMap.dotted) }
+                ForEach(Array(ways.enumerated()), id: \.offset) { _, w in MapPolyline(points: w).stroke(Ember.ink, style: onCard ? StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round) : TripBuildMap.dotted) }
                 ForEach(stops, id: \.0.key) { c, p in Annotation("", coordinate: p.coordinate, anchor: .center) { TripStop(name: c.shown) } }
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))

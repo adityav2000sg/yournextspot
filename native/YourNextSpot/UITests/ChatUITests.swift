@@ -271,13 +271,13 @@ final class ChatUITests: XCTestCase {
         let (ana, ben) = try started()
         open(ana, "-chat", ben.id)
         let box = app.descendants(matching: .any)["chat.box"].firstMatch
-        ready(box); box.tap(); box.typeText("Shall we go on")
+        ready(box); focus(box); box.typeText("Shall we go on")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
         XCTAssertTrue(box.waitForNonExistence(timeout: 6), "The swipe didn't go back"); sleep(1)
         again(ana, "-chat", ben.id)
         ready(box); XCTAssertEqual(box.value as? String, "Shall we go on", "The words are gone"); shot("draft-back")
         XCTAssertFalse(messages(ben, ana).contains { $0["kind"] as? String == "text" }, "Sent by itself")
-        box.typeText(" Friday"); app.buttons["Send"].tap()
+        focus(box); box.typeText(" Friday"); app.buttons["Send"].tap()
         until("the whole line with Ben") { self.lines(ben, ana) == ["Shall we go on Friday"] }
         again(ana, "-chat", ben.id); ready(box)
         XCTAssertNotEqual(box.value as? String, "Shall we go on Friday", "Sent, and still in the box")
@@ -417,7 +417,12 @@ final class ChatUITests: XCTestCase {
     }
     private func write(_ t: String) {
         let box = app.descendants(matching: .any)["chat.box"].firstMatch
-        ready(box); box.tap(); box.typeText(t); app.buttons["Send"].tap()
+        ready(box); focus(box); box.typeText(t); app.buttons["Send"].tap()
+    }
+    /// A tap that came while the page was still moving opens no keyboard, so it's tapped again until there is one.
+    private func focus(_ box: XCUIElement) {
+        for _ in 0..<4 { box.tap(); if app.keyboards.firstMatch.waitForExistence(timeout: 3) { return } }
+        XCTFail("No keyboard")
     }
     private func until(_ what: String, _ t: TimeInterval = 20, line: UInt = #line, _ ok: () -> Bool) {
         let end = Date.now + t

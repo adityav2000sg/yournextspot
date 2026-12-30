@@ -972,9 +972,11 @@ private struct TextCap: UIViewRepresentable {
 struct BannerStack: View {
     @ObservedObject private var store = Store.shared
     @ObservedObject private var net = Connectivity.shared
+    /// Said once each time the signal goes. Left up, it sat over the title and the X of every sheet.
+    @State private var saidOffline = false
     var body: some View {
         VStack(spacing: 8) {
-            if !net.online {
+            if !net.online, !saidOffline {
                 Toast(icon: "wifi.slash", text: String(localized: "You're offline. Keep logging, we'll sync when you're back."))
             }
             if let u = store.undoOffer {
@@ -994,6 +996,12 @@ struct BannerStack: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ToastWindow.shared.banners = $0 }
         .padding(.horizontal, 16)
+        .task(id: net.online) {
+            saidOffline = false
+            guard !net.online else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation(Weight.settle) { saidOffline = true } }
+        }
         .animation(Weight.settle, value: net.online)
         .animation(Weight.settle, value: store.banner)
         .animation(Weight.settle, value: store.undoOffer)

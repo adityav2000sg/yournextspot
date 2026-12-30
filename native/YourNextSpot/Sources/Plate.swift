@@ -225,7 +225,7 @@ struct PlaceHero<Lead: View>: View {
             // Taller when a long name in large text needs it: at a fixed height the top of the name was cut off.
             .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
             .fixedSize(horizontal: false, vertical: true)
-            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize.isAccessibilitySize ? 0.9 : 0.45)) }
+            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3)) }
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()

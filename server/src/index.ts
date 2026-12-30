@@ -5,9 +5,10 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
-import { DEFAULT_JWT_SECRET, env, hasClaude, hasEmail } from "./env.js";
+import { tooFast, tooManyPieces } from "./lib/pace.js";
+import { env, hasClaude, hasEmail, secretLooks } from "./env.js";
 import { prisma } from "./prisma.js";
-import { readToken, requireAuth, type AuthPayload } from "./lib/auth.js";
+import { liveAuth, requireAuth, type AuthPayload } from "./lib/auth.js";
 import { spend } from "./lib/gemini.js";
 import { spotsRouter } from "./routes/spots.js";
 import { authRouter } from "./routes/auth.js";
@@ -91,9 +92,11 @@ app.use((_req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   next();
 });
+app.use("/api", tooFast);
 app.use(express.json({ limit: "6mb",
   // Meta signs the exact bytes it sends, so those are kept for that one address (lib/instagram.ts).
   verify: (req, _res, buf) => { if (req.url?.startsWith("/api/instagram/webhook")) (req as typeof req & { raw?: Buffer }).raw = buf; } }));
+app.use(tooManyPieces);
 app.use(cookieParser());
 app.use(
   cors({
@@ -113,7 +116,7 @@ app.get("/media/:fileName", async (req, res) => {
   });
   if (!photo) return res.status(404).end();
 
-  const auth = readToken(req);
+  const auth = await liveAuth(req);
   const isPublic = photo.visibility === "public" && photo.status === "approved";
   if (!isPublic && photo.userId !== auth?.userId) return res.status(404).end();
 
@@ -215,8 +218,10 @@ startShowdownStore().catch((e) => console.error("Showdown store failed:", e));
 // Must-update: know the App Store version before the first /me.
 primeAppVersion().catch(() => {});
 
-if (env.isProd && env.jwtSecret === DEFAULT_JWT_SECRET) {
-  console.error("\n  !! JWT_SECRET is not set. Anyone could sign tokens as any account. Set a long random JWT_SECRET in Railway.\n");
+if (env.isProd) {
+  const looks = secretLooks(env.jwtSecret);
+  if (looks === "fine") console.log("  Sign-in secret: fine");
+  else console.error(`\n  !! Sign-in secret: ${looks}. Set a long random JWT_SECRET in Railway.\n`);
 }
 
 app.listen(env.port, () => {

@@ -16,6 +16,8 @@ import { dropIfEmpty } from "../routes/outings.js";
  */
 export async function deleteAccount(userId: string) {
   if (!userId) throw new Error("deleteAccount needs a user id");
+  const who = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  const crews = await prisma.crewMember.findMany({ where: { userId }, select: { crewId: true } });
   const spotPhotos = await prisma.spotPhoto.findMany({ where: { userId }, select: { imageUrl: true } });
   // Shared visits they were in: their record and photos go, the others keep theirs, and any left empty go too.
   const outings = await prisma.outingMember.findMany({ where: { userId }, select: { outingId: true } });
@@ -34,6 +36,15 @@ export async function deleteAccount(userId: string) {
   await dropIfEmpty(outings.map((o) => o.outingId));
   await prisma.outing.updateMany({ where: { creatorId: userId }, data: { creatorId: null } });
   await prisma.outing.updateMany({ where: { editedById: userId }, data: { editedById: null, editedAt: null } });
+  await prisma.outingMember.updateMany({ where: { invitedById: userId }, data: { invitedById: null } });
+  await prisma.tabMark.updateMany({ where: { byId: userId }, data: { byId: null } });
+  // A crew keeps its places without who added them, and goes once nobody's left in it.
+  await prisma.crewPlace.updateMany({ where: { addedById: userId }, data: { addedById: null } });
+  await prisma.crew.deleteMany({ where: { id: { in: crews.map((c) => c.crewId) }, members: { none: {} } } });
+  // Sign-in codes, and today's counts kept under their id.
+  if (who) await prisma.otpCode.deleteMany({ where: { email: who.email } });
+  await prisma.aiUsage.deleteMany({ where: { kind: { contains: userId } } });
+  await prisma.rateHit.deleteMany({ where: { key: { contains: userId } } });
   // Guest links they sent stop working; links they opened forget who opened them.
   await prisma.outingGuest.deleteMany({ where: { invitedById: userId } });
   await prisma.outingGuest.updateMany({ where: { claimedById: userId }, data: { claimedById: null } });

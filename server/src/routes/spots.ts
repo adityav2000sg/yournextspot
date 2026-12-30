@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
-import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
+import { liveAuth, requireAuth, type AuthPayload } from "../lib/auth.js";
 import {
   serializeReview,
   serializeSpotDetail,
@@ -54,7 +54,7 @@ function buildWhere(q: Record<string, unknown>): Prisma.SpotWhereInput {
 
 // GET /api/spots
 spotsRouter.get("/spots", async (req, res) => {
-  const auth = readToken(req);
+  const auth = await liveAuth(req);
   const where = buildWhere(req.query as Record<string, unknown>);
   const spots = await prisma.spot.findMany({
     where,
@@ -87,7 +87,7 @@ spotsRouter.get("/areas", async (_req, res) => {
 
 // GET /api/random
 spotsRouter.get("/random", async (req, res) => {
-  const auth = readToken(req);
+  const auth = await liveAuth(req);
   const where = buildWhere(req.query as Record<string, unknown>);
   const matches = await prisma.spot.findMany({
     where,
@@ -113,7 +113,7 @@ spotsRouter.get("/random", async (req, res) => {
 
 // GET /api/spots/:slug
 spotsRouter.get("/spots/:slug", async (req, res) => {
-  const auth = readToken(req);
+  const auth = await liveAuth(req);
   const blockedUserIds = auth
     ? (await prisma.blockedUser.findMany({
         where: { blockerId: auth.userId },

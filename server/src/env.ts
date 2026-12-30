@@ -9,6 +9,9 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 dotenv.config();
 
 export const DEFAULT_JWT_SECRET = "dev-insecure-secret-change-me";
+/** How the sign-in secret looks, for the log at the start: never the secret. */
+export const secretLooks = (s: string): "unset" | "short" | "fine" =>
+  [DEFAULT_JWT_SECRET, "change-me-to-a-long-random-string"].includes(s.trim()) ? "unset" : s.trim().length < 32 ? "short" : "fine";
 
 /** A whole number from 0. Anything else is a slip while typing, so it's as if it wasn't set. */
 export const proAskEvery = (v: string | undefined) => (v && /^\d{1,4}$/.test(v.trim()) ? Number(v) : 1);

@@ -246,7 +246,9 @@ nativeRouter.post("/auth/apple", async (req, res) => {
       audience: env.appleBundleIds,
     });
     if (!payload.sub) throw new Error("no sub");
-    const email = typeof payload.email === "string" ? payload.email : undefined;
+    // Apple writes it as true or "true". An address it hasn't confirmed never opens an account that's already here.
+    const sure = String(payload.email_verified ?? true) === "true";
+    const email = sure && typeof payload.email === "string" ? payload.email : undefined;
     const result = await signInWith("apple", payload.sub, email, body.data.fullName);
     // Keep Apple's refresh token (encrypted) so Delete account can revoke it.
     const clientId = typeof payload.aud === "string" ? payload.aud : env.appleBundleIds[0];

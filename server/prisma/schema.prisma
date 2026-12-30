@@ -124,6 +124,9 @@ model User {
   tripCountry            String?
   /// Changes made to the free trip without Pro: two, then more are Pro's.
   tripChanges            Int       @default(0)
+  // Whose tab is theirs for good without Pro: the first friend's they opened (lib/tab.ts key).
+  tabFree                String?
+  tabLinks               TabLink[]
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]
@@ -701,6 +704,10 @@ model Outing {
   members    OutingMember[]
   visits     VisitEntry[]
   guestLinks OutingGuest[]
+  // Who paid the whole bill at the table (lib/tab.ts key: "u:<id>" or "n:<name>"). Null: nobody's said, so it isn't on anyone's tab.
+  // Not in `bill`: older apps send that whole again with every edit, and would take it off.
+  paidBy     String?
+  tabMarks   TabMark[]
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 }
@@ -746,6 +753,39 @@ model OutingMember {
 
   @@id([outingId, userId])
   @@index([userId, status])
+}
+
+/// Someone's share of one bill, paid back (or, `claimed`, they say so and whoever paid hasn't agreed yet). Chili moves no
+/// money: people pay each other however they like and tick it off here. `cents` is what was settled, so a bill changed
+/// afterwards leaves only the difference. Counts only while `payer` is still who paid the bill.
+model TabMark {
+  outing    Outing   @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  outingId  String
+  debtor    String
+  payer     String
+  cents     Int
+  claimed   Boolean  @default(false)
+  // Everything ticked off in one go, so one undo takes it all back.
+  batch     String
+  byId      String?
+  createdAt DateTime @default(now())
+
+  @@id([outingId, debtor, payer])
+  @@index([batch])
+}
+
+/// "Send Arjun the tab": a web page with what's between the two of them, for someone who may not have Chili.
+model TabLink {
+  token      String    @id
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId    String
+  // lib/tab.ts key of who it was sent to.
+  person     String
+  name       String
+  saidPaidAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([ownerId, person])
 }
 
 /// A hit on a named rate limit (lib/rateLimit.ts), so caps survive restarts. Kept about a day.

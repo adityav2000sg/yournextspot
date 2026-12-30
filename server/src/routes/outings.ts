@@ -12,6 +12,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
+import { billTab } from "../lib/tabData.js";
 import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, keepGuests, nameShares, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
@@ -168,6 +169,7 @@ async function outingView(outingId: string, viewerId: string) {
       bill,
       shares: split,
       yourShare: split?.find((s) => s.userId === viewerId)?.amount ?? null,
+      ...(bill && split ? await billTab(o, bill) : {}),
     } : {}),
     // Not what changed before you were tagged: you never saw it any other way.
     edited: o.editedAt && o.editedAt > mine.createdAt && editor && !blocked.has(editor.id) ? { by: person(editor), at: o.editedAt, what: editedParts(o.editedWhat) } : null,

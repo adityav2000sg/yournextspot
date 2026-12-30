@@ -134,6 +134,14 @@ export const pushText = {
     "pt-PT": { title: `${who} ligou visitas passadas contigo`, body: "Avalia-as e entram também no teu Passaporte." },
     pl: { title: `${who} połączył(a) z tobą dawne wizyty`, body: "Oceń je, a trafią też do twojego Paszportu." },
   }, l),
+  /** They say they've paid you back. Only you can say it arrived. */
+  tabPaid: (who: string, amount: string, l: Lang) => pick({
+    en: { title: `${who} says they've paid you ${amount}`, body: "Open the tab to say it arrived." },
+    es: { title: `${who} dice que te ha pagado ${amount}`, body: "Abre la cuenta y di si te ha llegado." },
+    "pt-BR": { title: `${who} disse que pagou ${amount} para você`, body: "Abra a conta e diga se chegou." },
+    "pt-PT": { title: `${who} diz que te pagou ${amount}`, body: "Abre a conta e diz se chegou." },
+    pl: { title: `${who}: „oddane, ${amount}”`, body: "Otwórz rachunek i potwierdź, że doszło." },
+  }, l),
   outingAlready: (who: string, place: string | null | undefined, l: Lang) => {
     const p = place?.trim() || yourSpot[l];
     return pick({

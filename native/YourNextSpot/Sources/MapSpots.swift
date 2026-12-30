@@ -88,7 +88,8 @@ final class StreetPins: ObservableObject {
         let at: CLLocationCoordinate2D
         var id: String { places[0].id }
         var only: Place? { places.count == 1 ? places[0] : nil }
-        var name: String { only?.name ?? "" }
+        /// Written under it: our pin takes the room of the name Apple had there, so it gives one back. "Yoshinoya +2".
+        var name: String { only?.name ?? "\(places[0].name) +\(places.count - 1)" }
         var voice: String { only?.name ?? String(localized: "\(places.count) places") }
         /// The first few names, for VoiceOver.
         var more: String { only == nil ? places.prefix(4).map(\.name).joined(separator: ", ") : "" }

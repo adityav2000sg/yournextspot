@@ -1128,6 +1128,8 @@ model CityGuide {
   live      Boolean        @default(true)
   intro     String?
   places    Json
+  /// Made where Pro isn't on sale: every place and photo shows, with or without Pro.
+  whole     Boolean        @default(false)
   days      CityGuideDay[]
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt

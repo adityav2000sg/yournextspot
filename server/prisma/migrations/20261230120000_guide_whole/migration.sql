@@ -1,0 +1,1 @@
+ALTER TABLE "CityGuide" ADD COLUMN "whole" BOOLEAN NOT NULL DEFAULT false;

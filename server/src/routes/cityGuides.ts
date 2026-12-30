@@ -50,6 +50,8 @@ const body = z.object({
   country: z.string().trim().regex(/^[A-Za-z]{2}$/).nullish(),
   intro: z.string().trim().max(240).nullish(),
   live: z.boolean().optional(),
+  /** Pro isn't on sale in this person's country: no limits, and this guide stays whole once it is. */
+  noShop: z.boolean().optional(),
   places: z.array(place).min(1).max(100),
 });
 
@@ -82,10 +84,10 @@ cityGuidesApi.get("/my-guides", requireAuth, async (req, res) => {
     pro,
     guides: rows.map((g) => ({
       city: g.city, country: g.country, slug: g.slug, live: g.live, intro: g.intro, url: urlOf(g, user.username), updatedAt: g.updatedAt,
-      places: g.places, shown: visible(g.places as GuidePlace[], pro).length,
+      places: g.places, shown: visible(g.places as GuidePlace[], pro || g.whole).length, whole: g.whole,
       // Everyone sees that it's being opened. Saves and the days are guide analytics.
       opens: sums.get(g.id)?.opens ?? 0,
-      ...(pro ? { gets: sums.get(g.id)?.gets ?? 0, saves: sums.get(g.id)?.saves ?? 0, days: g.days.map(({ guideId: _g, ...d }) => d) } : {}),
+      ...(pro || g.whole ? { gets: sums.get(g.id)?.gets ?? 0, saves: sums.get(g.id)?.saves ?? 0, days: g.days.map(({ guideId: _g, ...d }) => d) } : {}),
     })),
   });
 });
@@ -99,7 +101,8 @@ cityGuidesApi.put("/my-guides", requireAuth, async (req, res) => {
   if ([d.intro, ...d.places.flatMap((p) => [p.order, p.vibe, p.note])].some((t) => t && isObjectionable(t))) return res.status(400).json(BLOCKED);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { username: true, proUntil: true } });
   const slug = slugOf(d.city);
-  if (!isPro(user) && (await prisma.cityGuide.count({ where: { userId, slug: { not: slug } } })) > 0) {
+  const pro = isPro(user), whole = d.noShop === true || (await prisma.cityGuide.findUnique({ where: { userId_slug: { userId, slug } }, select: { whole: true } }))?.whole === true;
+  if (!pro && !whole && (await prisma.cityGuide.count({ where: { userId, slug: { not: slug } } })) > 0) {
     return res.status(402).json({ error: "One city is free. Chili Pro gives you a guide for every city.", pro: true });
   }
   // Only their own finished photos: anyone else's id is dropped.
@@ -107,12 +110,12 @@ cityGuidesApi.put("/my-guides", requireAuth, async (req, res) => {
   const own = new Set(asked.length ? (await prisma.cloudPhoto.findMany({ where: { id: { in: asked }, userId, uploaded: true, contentType: { startsWith: "image/" } }, select: { id: true } })).map((p) => p.id) : []);
   const seen = new Set<string>();
   const places = d.places.filter((p) => !seen.has(p.key) && seen.add(p.key)).map((p) => ({ ...p, photoId: p.photoId && own.has(p.photoId) ? p.photoId : null }));
-  const data = { city: d.city, country: d.country?.toUpperCase() ?? null, intro: d.intro || null, places, ...(d.live !== undefined ? { live: d.live } : {}) };
+  const data = { city: d.city, country: d.country?.toUpperCase() ?? null, intro: d.intro || null, places, whole, ...(d.live !== undefined ? { live: d.live } : {}) };
   const g = await prisma.cityGuide.upsert({
     where: { userId_slug: { userId, slug } },
     create: { userId, slug, token: crypto.randomBytes(9).toString("hex"), ...data }, update: data,
   });
-  res.json({ slug: g.slug, live: g.live, url: urlOf(g, user.username), shown: visible(places, isPro(user)).length, total: places.length });
+  res.json({ slug: g.slug, live: g.live, url: urlOf(g, user.username), whole, shown: visible(places, pro || whole).length, total: places.length });
 });
 
 cityGuidesApi.delete("/my-guides/:slug", requireAuth, async (req, res) => {
@@ -140,7 +143,7 @@ const BOT = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slac
 const openGuide = async (ref: Parameters<typeof findGuide>[0], res: Response) => {
   const g = await findGuide(ref);
   if (!g) return res.status(404).json({ error: "That guide isn't shared any more." });
-  const places = visible(g.places as GuidePlace[], isPro(g.user));
+  const places = visible(g.places as GuidePlace[], isPro(g.user) || g.whole);
   const photos = await photoUrls(g.user.id, places);
   res.set("Cache-Control", "private, no-store").json({
     token: g.token, city: g.city, country: g.country, intro: g.intro, owner: { id: g.user.id, name: g.user.displayName ?? "Friend", username: g.user.username },
@@ -195,7 +198,7 @@ const shell = (title: string, inner: string, meta = "") => `<!doctype html><html
 <footer>Chili is a free iPhone app for the restaurants, cafés and bars you love. <a href="/privacy">Privacy</a> · <a href="/support">Support</a></footer></main></body></html>`;
 
 async function page(req: Request, res: import("express").Response, g: NonNullable<Awaited<ReturnType<typeof findGuide>>>) {
-  const all = visible(g.places as GuidePlace[], isPro(g.user));
+  const all = visible(g.places as GuidePlace[], isPro(g.user) || g.whole);
   const web = all.slice(0, ON_WEB), more = all.length - web.length, n = all.length;
   const photos = await photoUrls(g.user.id, web);
   const who = esc(firstName(g.user.displayName)), city = esc(g.city), title = `${who}'s ${city}`;

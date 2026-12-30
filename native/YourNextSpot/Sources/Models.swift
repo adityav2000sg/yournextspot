@@ -167,16 +167,18 @@ struct Visit: Identifiable, Hashable, Codable {
         self.visitDate = Visit.anchored(visitDate, to: d)
     }
 
-    /// "2026-12-14" for an instant, in the time zone you're in now.
+    /// "2026-12-14" for an instant, in the time zone you're in now. Always our own years: a phone set to Thailand calls it
+    /// 2569, and that would leave the visit out of this year, and put it centuries away for a friend.
     static func dayKey(_ date: Date) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let c = Facts.calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// A day key as it was stored, or nil if it isn't one.
+    /// A day key as it was stored, or nil if it isn't one. Nor is one in another calendar's years (2569, 1448), which
+    /// versions before 1.3.6 saved: the visit's own moment says the day then.
     static func validDay(_ s: String) -> String? {
         let p = s.split(separator: "-").compactMap { Int($0) }
-        guard p.count == 3, (1...9999).contains(p[0]), (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
+        guard p.count == 3, (1900...2200).contains(p[0]), (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
         return s
     }
 
@@ -184,9 +186,9 @@ struct Visit: Identifiable, Hashable, Codable {
     static func anchored(_ date: Date, to day: String) -> Date {
         let p = day.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3, dayKey(date) != day else { return date }
-        var t = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        var t = Facts.calendar.dateComponents([.hour, .minute, .second], from: date)
         t.year = p[0]; t.month = p[1]; t.day = p[2]
-        return Calendar.current.date(from: t) ?? date
+        return Facts.calendar.date(from: t) ?? date
     }
 
     /// Puts it on this day, keeping the time of day.
@@ -2813,6 +2815,7 @@ struct FeedItem: Decodable {
 enum Money {
     /// "S$45", "£12.50", "45 sgd", "about 30", "12,50 €", "1.234,50" → the symbol (or code) and the number.
     static func parse(_ s: String) -> (symbol: String, value: Double)? {
+        let s = s.figures
         guard let r = s.range(of: #"\d[\d.,]*"#, options: .regularExpression), let v = number(String(s[r])) else { return nil }
         let before = s[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
         let after = s[r.upperBound...].trimmingCharacters(in: .whitespaces)
@@ -2823,7 +2826,7 @@ enum Money {
     /// One number as people write it. A last comma with one or two digits after it is a decimal comma
     /// ("12,50", "1.234,5"); otherwise commas group thousands ("1,234.50"), as do repeated dots ("1.234.567").
     static func number(_ raw: String) -> Double? {
-        var t = raw
+        var t = raw.figures
         while let l = t.last, l == "." || l == "," { t.removeLast() }
         guard !t.isEmpty else { return nil }
         if let comma = t.lastIndex(of: ","), !t[comma...].contains("."),
@@ -2838,7 +2841,7 @@ enum Money {
 
     static func format(_ symbol: String, _ v: Double) -> String {
         let n = v >= 100 ? String(Int(v.rounded())) : (v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v))
-        return join(symbol, n)
+        return join(symbol, grouped(n))
     }
 
     /// Money that has to add up (a bill and its shares): always the currency's own decimals, so 30.00 sits over 50.63

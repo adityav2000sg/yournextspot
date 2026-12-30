@@ -5,6 +5,19 @@ import SwiftUI
 // London), but you can switch it, say for a Revolut payment in pounds, and your recent picks stay at the top.
 // It still saves the same text as before ("S$23.68", "45 AED"), so stats, the share card and old visits all read it.
 
+extension String {
+    /// 0 to 9, whatever the keyboard writes: a number pad in Arabic, Persian or Hindi types ٤٥٫٥ and ४५.
+    var figures: String {
+        guard !allSatisfy(\.isASCII) else { return self }
+        return String(map { c in
+            if c == "٫" { return "." }
+            if c == "٬" { return "," }
+            guard !c.isASCII, c.unicodeScalars.count == 1, c.unicodeScalars.first?.properties.generalCategory == .decimalNumber, let n = c.wholeNumberValue else { return c }
+            return Character(String(n))
+        })
+    }
+}
+
 enum Currency {
     /// The symbols people actually write. Anything else shows its ISO code ("45 AED").
     static let symbols: [String: String] = [
@@ -134,8 +147,9 @@ struct CostField: View {
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 .onChange(of: amount) { old, new in
                     // Pasted: "1,412.00" is over a thousand, not 1.41.
-                    let pasted = new.count > old.count + 1 ? Money.parse(new).map { String(format: "%.2f", $0.value) } : nil
-                    let clean = Self.clean(pasted ?? new, decimals: Currency.digits(code: code))
+                    let places = Currency.digits(code: code), whole = Self.clean(new, decimals: 0)
+                    let pasted = new.count > old.count + 1 ? places == 0 && whole.count > 3 ? whole : Money.parse(new).map { String(format: "%.2f", $0.value) } : nil
+                    let clean = Self.clean(pasted ?? new, decimals: places)
                     if clean != new { amount = clean }
                 }
         }
@@ -174,7 +188,9 @@ struct CostField: View {
 
     /// Digits and one decimal point, two places at most (none in yen). A comma counts as the point.
     static func clean(_ s: String, decimals places: Int = 2) -> String {
-        var out = "", dot = false, decimals = 0
+        var s = s.figures, out = "", dot = false, decimals = 0
+        // "45.000" and "1,650" where there are no cents: those separate thousands.
+        if places == 0, s.range(of: #"^\D*\d{1,3}(?:[.,]\d{3})+\D*$"#, options: .regularExpression) != nil { s.removeAll { $0 == "." || $0 == "," } }
         for ch in s.replacingOccurrences(of: ",", with: ".") {
             if ch.isNumber, ch.isASCII {
                 if dot { guard decimals < places else { continue }; decimals += 1 }

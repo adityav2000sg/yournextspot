@@ -325,7 +325,7 @@ struct MomentView: View {
         case .covers: covers.padding(.vertical, 12)
         case .critics(let v):
             Button { toCritics = true } label: {
-                pair(e.label) { Text(v).fontWeight(.semibold).foregroundStyle(Ember.link).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }.contentShape(Rectangle())
+                pair(e.label) { Text(v).fontWeight(.semibold).foregroundStyle(guides == 0 ? Ember.ink : Ember.link).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }.contentShape(Rectangle())
             }
             .buttonStyle(.row).accessibilityIdentifier("moment.critics")
         case .photo where coming > 0:

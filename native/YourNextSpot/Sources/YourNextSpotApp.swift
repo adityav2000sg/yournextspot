@@ -413,13 +413,13 @@ struct RootView: View {
         #endif
         .sheet(item: $router.openList) { l in
             NavigationStack { ListDetailView(listID: l.id).appDestinations()
-                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session)
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session).chosenAppearance()
         }
         // "Show my best Japanese": the ranking, cut to that kind or cuisine.
         .sheet(item: $router.openBest) { b in
             NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations()
                 .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openBest = nil } } } }
-                .environmentObject(store).environmentObject(session)
+                .environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .sheet(item: $router.openFriendVisit) { v in
             NavigationStack {
@@ -434,7 +434,7 @@ struct RootView: View {
         #endif
         .sheet(item: $router.openWeb) { w in SafariView(url: w.url).ignoresSafeArea() }
         .sheet(item: $trips.showPlace) { p in
-            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
+            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .task {
             #if DEBUG

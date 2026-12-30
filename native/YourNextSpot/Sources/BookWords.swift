@@ -69,8 +69,9 @@ enum BookingPage {
         return c.url ?? url
     }
 
-    /// SevenRooms has two pages for a place. Tried by hand on 30 Dec 2026: the plain one took the details at two places in eight
-    /// and the search page at the one tried, which is also the one other developers link to. A page for a group of places stays.
+    /// SevenRooms has two pages for a place. Tried by hand on 30 Dec 2026: the plain one ignored the details at Cipriani, La Petite
+    /// Maison and FOC, and the search page took them at all three. A place still on their old calendar (Sushisamba) drops them
+    /// either way. A page for a group of places has no search page we know of, so it stays.
     static func search(_ url: URL) -> URL {
         guard let host = url.host()?.lowercased(), host == "sevenrooms.com" || host.hasSuffix(".sevenrooms.com") else { return url }
         let parts = url.path().split(separator: "/").map(String.init)

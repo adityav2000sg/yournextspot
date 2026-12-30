@@ -358,7 +358,7 @@ final class TableTalk: ObservableObject, Identifiable {
         switch first {
         case .page:
             if let l = ways.link, BookingPage.fills(l.url), !BookingPage.takesTime(l.url), !clock.isEmpty { return String(localized: "Pick \(clock) on their page. It's yours once they confirm.") }
-            return ways.link.map { BookingPage.fills($0.url) } == true ? String(localized: "It's yours once they confirm.") : String(localized: "Their page may ask for this again. It's yours once they confirm.")
+            return ways.link.map { BookingPage.fills($0.url) } == true ? String(localized: "Check the details on their page. It's yours once they confirm.") : String(localized: "Their page may ask for this again. It's yours once they confirm.")
         case .whatsapp: return String(localized: "You press send. It's yours when they say yes.")
         case .call: return String(localized: "It's yours when they say yes.")
         case .site, .google: return String(localized: "They don't list an online booking page we can find.")

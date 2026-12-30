@@ -57,7 +57,8 @@ struct MomentView: View {
     /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
         // The rows under it grow as you fill them in, and the picture stays put.
-        if quick != nil { return artBase }
+        // Lower on a short phone, so the rows you can fill in are all on the first screen.
+        if quick != nil { return UIScreen.main.bounds.height < 700 ? 128 : artBase }
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
         let short = UIScreen.main.bounds.height < 700
         let all = (room - head - note - tail - 40).rounded(.down)

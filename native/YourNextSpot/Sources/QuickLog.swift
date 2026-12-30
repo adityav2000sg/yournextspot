@@ -341,7 +341,7 @@ struct QuickLogView: View {
 
     @ViewBuilder private func ask(_ spot: Place) -> some View {
         VStack(spacing: 0) {
-            PlaceHero(place: spot, title: spot.name, subtitle: spot.kindLine, height: UIScreen.main.bounds.height < 700 ? 176 : 240) { EmptyView() }
+            PlaceHero(place: spot, title: spot.name, subtitle: spot.kindLine, height: (UIScreen.main.bounds.height < 700 ? 176 : 240) + (typeSize > .xLarge ? 40 : 0)) { EmptyView() }
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(spot.name). \(spot.kindLine)")
             VStack(alignment: .leading, spacing: 12) {
                 day(spot)
@@ -416,15 +416,15 @@ struct QuickLogView: View {
         let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
             : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
             : String(localized: "You logged this on \(on). Add to that visit?")
-        return VStack(spacing: 12) {
-            Text(ask).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(ask).typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             PrimaryButton(title: String(localized: "Add to that visit")) {
                 if let u = start.unnamed { UnnamedLogs.shared.remove(u.id) }
                 editing = v
             }
             Button("Log separately") { withAnimation(Weight.settle) { separate = true } }.buttonStyle(.textLink).frame(minHeight: 44)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
     }
 

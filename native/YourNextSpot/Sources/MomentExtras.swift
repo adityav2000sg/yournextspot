@@ -51,7 +51,7 @@ struct MomentExtras: View {
                 line(String(localized: "You had"), Outing.list(v.orderItems.map(\.label)).ifEmpty(v.answer("order") ?? "")) { had = true }
                     .accessibilityIdentifier("moment.had")
                 Hairline()
-                line(String(localized: "You paid"), v.answer("cost") ?? "") { if split(v) { openFull(true) } else { had = true } }
+                line(String(localized: "You paid"), Money.shown(v.answer("cost") ?? "", country: v.place.country)) { if split(v) { openFull(true) } else { had = true } }
                     .accessibilityIdentifier("moment.paid")
                 Hairline()
                 PhotoStrip(visitID: visitID, change: change)

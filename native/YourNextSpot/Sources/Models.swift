@@ -2867,6 +2867,12 @@ enum Money {
         return sign + out + n.dropFirst(whole.count)
     }
 
+    /// A saved cost as it's read: "Rp1500000" is Rp1,500,000. What somebody wrote in words stays as it is.
+    static func shown(_ cost: String, country: String) -> String {
+        guard let m = parse(cost), precise(m.symbol, m.value) == cost else { return cost }
+        return m.value == m.value.rounded() ? join(m.symbol, grouped(String(format: "%.0f", m.value))) : exact(m.symbol, m.value, country: country)
+    }
+
     /// What a cost is saved as: to the cent, and no decimals on a round number.
     static func precise(_ symbol: String, _ v: Double) -> String {
         join(symbol, abs(v - v.rounded()) < 0.005 ? String(format: "%.0f", v) : String(format: "%.2f", v))

@@ -38,9 +38,9 @@ struct MomentView: View {
     /// The last photo you picked couldn't be opened or saved.
     @State private var failed = false
     /// The full card, from a visit that only has its verdict so far.
-    @State private var editing: Visit?
-    /// Opened to split the bill.
-    @State private var splitting = false
+    @State private var editing: Full?
+    /// The sheet's own item says whether it's for splitting the bill: beside it, the first sheet was built with the old answer.
+    private struct Full: Identifiable { let visit: Visit; let splitting: Bool; var id: String { visit.id } }
     @State private var seen: (ids: Set<String>, names: Set<String>) = ([], [])
     /// Undone or finished: nothing more is sent.
     @State private var closed = false
@@ -145,7 +145,7 @@ struct MomentView: View {
         .onDisappear { if !sharing { store.releaseUndo() } }
         // Put away without Done: whoever's on it is told now, not whenever Chili is opened next.
         .onChange(of: phase) { _, p in if p == .background { tell() } }
-        .sheet(item: $editing, onDismiss: edited) { v in LogVisitView(place: v.place, editing: v, splitting: splitting).environmentObject(store).chosenAppearance() }
+        .sheet(item: $editing, onDismiss: edited) { f in LogVisitView(place: f.visit.place, editing: f.visit, splitting: f.splitting).environmentObject(store).chosenAppearance() }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         // Whoever shows this screen does it from outside a NavigationStack: iOS refreshes what's in there as the picker opens.
         .sheet(isPresented: $picking) { OnePhoto { picked in
@@ -248,7 +248,7 @@ struct MomentView: View {
                     .opacity(rows > i || quick != nil && stage == .done ? 1 : 0)
                 }
                 if let quick {
-                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { splitting = $0; editing = live }
+                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { splits in editing = Full(visit: live, splitting: splits) }
                         .opacity(stage >= .words ? 1 : 0)
                 }
             }
@@ -290,7 +290,7 @@ struct MomentView: View {
         // On a quick log these four have rows of their own, to fill in.
         if quick {} else if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
-        if !quick, let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(c))) }
+        if !quick, let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(Money.shown(c, country: visit.place.country)))) }
         // The headline has already said who, when it could name them all.
         let came = store.companyNames(visit)
         if !quick, !came.isEmpty, !(news.kind == .night && came.count <= 2) {

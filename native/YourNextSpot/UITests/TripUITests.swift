@@ -131,7 +131,7 @@ final class TripUITests: XCTestCase {
     func testOutlineMilan() { inOutline("Milan") }
     func testOutlineTokyo() { inOutline("Tokyo") }
     private func inOutline(_ c: String) {
-        build("\(c), 10 to 12 January"); XCTAssertTrue(outline.waitForExistence(timeout: 6), "\(c) has no outline")
+        build("\(c), 10 to 12 January", also: ["-tripSlow"]); XCTAssertTrue(outline.waitForExistence(timeout: 6), "\(c) has no outline")
         for i in 0..<4 { shot("t73 \(c) \(i)"); usleep(500_000) }
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60), "\(c) never finished")
     }
@@ -270,7 +270,7 @@ final class TripUITests: XCTestCase {
     }
     /// Cancel, early and late, goes back to what they asked for: nothing is kept, no change is used up, and it can be made again.
     func testCancelThenAgain() {
-        open("none", "Milan next week")
+        open("none", "Milan next week", also: ["-tripSlow"])   // remembered places make a trip in three seconds, over before the test looks
         // The late one first: the places are remembered, so the next one is quicker.
         for wait in [1, 0, 0] as [UInt32] {
             XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
@@ -666,7 +666,7 @@ final class TripUITests: XCTestCase {
     private func head(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
     private func say(_ s: String) { let f = id("tripSentence"); XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); f.tap(); f.typeText(s) }
-    private func ask(_ q: String) { let f = id("ask.field"); XCTAssertTrue(f.waitForExistence(timeout: 12)); f.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5); f.typeText(q + "\n") }
+    private func ask(_ q: String) { let f = id("ask.field"); XCTAssertTrue(f.waitForExistence(timeout: 12)); f.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5)); app.typeText(q + "\n") }   // into what has the keyboard: the name is also on the hint inside the box
     private func tokyo(_ name: String) {
         say("Tokyo, 3 to 8 April"); (app.buttons["Change my trip"].exists ? app.buttons["Change my trip"] : app.buttons["Plan my trip"]).tap()
         XCTAssertTrue(app.buttons["See Chili Pro"].waitForExistence(timeout: 15), "A second country was free"); shot(name)

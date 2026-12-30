@@ -239,7 +239,7 @@ pagesRouter.get("/terms", (_req, res) => {
   res.type("html").send(page("Terms", `
 <h1>Chili's terms</h1><p class="muted">Last updated ${esc(from)}</p>
 ${termsBody(writeTo())}
-<p>The iPhone app also comes with <a class="inline" href="${APPLE_LICENCE}">Apple's standard licence</a>. How we handle what you store is in the <a class="inline" href="/privacy">privacy policy</a>.</p>`));
+<p><a class="inline" href="${APPLE_LICENCE}">Apple's standard licence</a>. How we handle what you store is in the <a class="inline" href="/privacy">privacy policy</a>.</p>`));
 });
 
 pagesRouter.get("/support", (_req, res) => {

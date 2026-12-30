@@ -7,12 +7,13 @@ export const APPLE_LICENCE = "https://www.apple.com/legal/internet-services/itun
 export const termsFrom = (): string | null => process.env.TERMS_FROM?.trim() || null;
 
 /** `to` is where to write to us, already a link. */
-export const termsBody = (to: string) => `<p>Chili is where you keep the restaurants, cafés and bars you've been to, and share them with friends if you want to. By using it, you agree to what's on this page. Chili is run by Aditya Vaidya. You can write to us at ${to}.</p>
+export const termsBody = (to: string) => `<p>Chili is where you keep the restaurants, cafés and bars you've been to, and share them with friends if you want to. By using it, you agree to what's on this page. It's an agreement between you and Aditya Vaidya, who runs Chili ("we" and "us" below), and not with Apple. If you don't agree, please don't use Chili. You can write to us at ${to}.</p>
 <h2>Who can use Chili</h2>
 <p>You need to be at least 13. If the law where you live says you need a parent's or guardian's permission to use an app like this, ask them first. Your account is yours alone, so don't use somebody else's name or photo to pretend to be them.</p>
 <h2>What's yours</h2>
-<p>Everything you log, write and photograph stays yours. You let us store it and show it to the people you choose, only so that Chili can work. You can download it or delete your account at any time, in Profile.</p>
-<p>Only add photos and words you have the right to share.</p>
+<p>Everything you log, write and photograph stays yours. You let us store, copy, resize, translate and show it, anywhere in the world and for free, only so that Chili can work and only to the people you choose. That ends when you delete it or your account, apart from backups for up to 30 days, what friends already have on a visit or in a chat you shared, and the reports described below. You can download it or delete your account at any time, in Profile.</p>
+<p>You're responsible for what you add and write. Only add photos and words you have the right to share.</p>
+<p>Chili's name, logo, design and code stay ours.</p>
 <h2>What isn't allowed</h2>
 <p>Don't use Chili to:</p>
 <ul>
@@ -32,29 +33,48 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 <li><b>Only friends can write to you.</b> A chat can only happen between two people who have both said yes to being friends, and there are no pictures in chats. You can change a message for 15 minutes, or take it back at any time. Your friend sees when you've read something, unless you turn that off.</li>
 <li><b>You choose who sees what.</b> You can keep a visit to yourself, hide all your visits, or mute or block anybody. If you block someone, neither of you sees the other.</li>
 <li><b>A word filter</b> checks comments, messages and the names of crews and shared lists as you send them. It compares them with a list of slurs and abusive phrases, and refuses the ones that match. It can't understand meaning, so it misses some things and sometimes stops harmless ones. If it stops something it shouldn't, write to us.</li>
-<li><b>Reports go to a person.</b> We remove illegal content quickly once we know about it, and look first at anything that could put a child or somebody's life at risk.</li>
-<li><b>Children.</b> We remove anything that sexually exploits a child and ban the account. Where the law asks us to, or somebody may be in danger, we tell the authorities.</li>
-<li><b>Terrorism.</b> We remove accounts run by or for a terrorist organisation banned in the UK, and content that supports one.</li>
-<li><b>Harmful but legal things</b>, such as posts about self-harm or bullying, are removed when we find them, because people under 18 may use Chili.</li>
+<li><b>Reports go to a person.</b> We act on illegal content once we know about it, and look first at anything that could put a child or somebody's life at risk.</li>
+<li><b>Children.</b> We remove anything we find that sexually exploits a child and ban the account. Where the law asks us to, or somebody may be in danger, we tell the authorities.</li>
+<li><b>Terrorism.</b> We remove accounts we find that are run by or for a terrorist organisation banned in the UK, and content that supports one.</li>
+<li><b>Harmful but legal things</b>, such as posts that encourage self-harm or bully somebody, can be removed too, because people under 18 may use Chili.</li>
 </ul>
+<p>We don't check everything people share before others see it, and we can't promise to find or stop everything. What people write and post is theirs, not ours, and it doesn't mean we agree with it.</p>
 <h2>How to report something</h2>
 <p>Press and hold a visit, comment or message and choose Report. For a person, open their profile, tap the three dots and choose Report. If you think it breaks the law, choose "This is illegal". You can also email us, with or without an account.</p>
-<p>We never tell anybody who reported them. The person at Chili who deals with reports can see who sent each one. A post or comment you report is hidden from everyone but the person who wrote it straight away, and a person looks at every report within 24 to 48 hours. If they decide it's fine, it comes back.</p>
-<p>If somebody is in danger right now, call the emergency services first.</p>
+<p>We never tell anybody who reported them. The person at Chili who deals with reports can see who sent each one. A post or comment you report is hidden from everyone but the person who wrote it straight away. We aim to look at every report within 24 to 48 hours. If we decide it's fine, it comes back.</p>
+<p>If somebody is in danger right now, call the emergency services first. Chili isn't one, and nobody watches it around the clock.</p>
 <h2>What happens next</h2>
-<p>If something breaks these rules, we can delete it, ban the account, or both. We do what fits: one rude comment is usually removed, while a threat or anything that harms a child means a ban straight away.</p>
+<p>We can remove something, limit what an account can do, or ban it, when we reasonably believe that it breaks these terms or the law, could hurt somebody, or could put Chili at legal risk. We try to do what fits: one rude comment is usually removed, while a threat or anything that harms a child means a ban straight away.</p>
 <p>A banned account can't be seen by anybody, can't see its friends, and can't write to or share with anyone. The person keeps their own places. They can still log, download everything, and delete their account.</p>
-<p>We tell you in the app what we removed and why. We leave that out only when telling you could put somebody at risk or get in the way of the police.</p>
+<p>We normally tell you in the app what we removed and why. We leave that out when telling you could put somebody at risk, get in the way of the police, or break the law.</p>
 <h2>If you think we got it wrong</h2>
-<p>Write to us and say why. A person looks at it again and writes back within 7 days. If we were wrong about a ban, we lift it and everything is as it was. If we were wrong about something we deleted, we say so. We can't bring a deleted comment, message or visit back yet, so you'd need to add it again.</p>
-<p>You can also write to us if you think we don't follow these terms, or that we didn't act on your report. In the UK, you can go to court if we take down something of yours, or ban you, in a way that breaks these terms.</p>
+<p>Write to us and say why. A person looks at it again, and we aim to write back within 7 days. If we were wrong about a ban, we lift it. If we were wrong about something we deleted, we say so. We can't bring a deleted comment, message or visit back yet, so you'd need to add it again.</p>
+<p>You can also write to us if you think we don't follow these terms, or that we didn't act on your report. If you're in the UK, you have the right to bring a claim for breach of contract if we take down or restrict something of yours, or suspend or ban you, in a way that breaks these terms.</p>
 <h2>Reports we keep</h2>
 <p>A report stays after an account is deleted, so that something harmful isn't forgotten. It doesn't keep the name of the person who made it. What they wrote on it is deleted once we've dealt with it. One year after we've dealt with it, the whole report is deleted.</p>
 <h2>Chili Pro</h2>
-<p>Chili Pro is optional. The app shows the price and any free time before you buy. Apple takes the payment, and a subscription renews until you cancel it in your Apple account, at least 24 hours before it ends. Apple handles refunds. If you stop, everything you've logged stays.</p>
+<p>Chili Pro is optional. The app shows the price and any free time before you buy. Apple takes the payment, and a subscription renews until you cancel it in your Apple account, at least 24 hours before it ends. Apple handles refunds, under its own rules. If you stop, everything you've logged stays. What Pro includes can change over time.</p>
 <h2>Places, bookings and bills</h2>
-<p>Picks, opening times and menus can be out of date, so check with the place, above all about allergies. When Chili opens a booking page, you're booking with the place or its booking company, not with us. A bill split is only a sum. Chili doesn't move any money.</p>
-<h2>When things go wrong</h2>
-<p>We work to keep Chili running and your places safe, but we can't promise it will never stop or make a mistake. Nothing on this page takes away rights the law gives you.</p>
+<p>Chili helps you remember and choose. It isn't advice. Picks, ratings, opening times, prices, menus and maps can be wrong or out of date, so check with the place before you go.</p>
+<p><b>Never rely on Chili for allergies, diets or anything about your health.</b> Ask the place every time. If you drink, follow the law where you are, and never drink and drive.</p>
+<p>When Chili opens a booking page, a map, a video or any other site, you're dealing with that company, under its own terms, not with us. We don't own or control the places or those sites.</p>
+<p>A bill split is only a sum, worked out from what people typed in. Check it before you pay. Chili doesn't move or hold any money, and what friends owe each other is between them. So are the plans you make: be as careful about meeting people as you would be anywhere else.</p>
+<h2>What we're responsible for, and what we aren't</h2>
+<p>Chili is run by one person, and most of it is free. We give it to you as it is and when it's available. As far as the law allows:</p>
+<ul>
+<li>we don't promise that Chili will always work, be free of mistakes, or suit what you need it for</li>
+<li>we aren't responsible for what other people write, share or do, for what happens at a place or when you meet somebody, or for other companies' apps, sites, bookings and payments</li>
+<li>we aren't responsible for loss we couldn't reasonably have expected, for lost profit or business, or for loss you could have avoided, for example by downloading your places from time to time</li>
+<li>if we are responsible for something, the most we pay you for everything together is what you paid for Chili Pro in the 12 months before it happened, or US$50, whichever is more</li>
+</ul>
+<p><b>What this doesn't change.</b> We never limit our responsibility for death or injury caused by our negligence, for fraud, or for anything else the law says we can't limit. If you're a consumer, you keep the rights the law gives you where you live, including any about faulty digital content.</p>
+<p>These limits protect everybody who helps run Chili in the same way.</p>
+<h2>If you break these terms</h2>
+<p>If somebody makes a claim against us, or we lose money, because you broke these terms or the law, you're responsible for that loss as far as the law allows, except for the part that was our fault.</p>
+<h2>Which law applies</h2>
+<p>If something goes wrong between us, please write to us first and give us 30 days to put it right. Singapore law applies to these terms, and Singapore's courts deal with anything we can't settle. If you're a consumer, you also keep the protection of the law where you live, and you can use the courts there.</p>
 <h2>Changes</h2>
-<p>If we change something that matters, we tell you in the app before it starts. If you don't agree, you can download your places and delete your account.</p>`;
+<p>We can change, pause or stop Chili or any part of it. If we ever close it, we'll try to tell you early enough to download your places.</p>
+<p>We can change these terms too. If a change matters, we tell you in the app before it starts, unless the law or somebody's safety means it can't wait. If you go on using Chili after that, you accept it. If you don't agree, you can download your places and delete your account.</p>
+<h2>The small print</h2>
+<p>We can pass this agreement to a company that takes over running Chili, and your rights stay the same. You can't pass your side to somebody else. If one part of these terms turns out not to count, the rest still does. If we don't act on something straight away, we can still act on it later. Apple's standard licence for apps applies as well: if the two say different things, this page comes first, and the limits in Apple's licence still protect us as far as the law allows.</p>`;

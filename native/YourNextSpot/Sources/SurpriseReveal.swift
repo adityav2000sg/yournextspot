@@ -557,7 +557,7 @@ struct SurpriseReveal: View {
             }
         }
         #if !APPCLIP
-        .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true) }
+        .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true, from: .picks) }
         #endif
         .onDisappear { haptics.stop() }
     }
@@ -790,7 +790,7 @@ private struct ResultCard: View {
                 .padding(.horizontal, 8)
                 .padding(.top, 16)
                 if Pro.shared.wasLastFree(place) {
-                    Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
+                    Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 12)
                 }
                 }

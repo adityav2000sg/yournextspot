@@ -29,7 +29,9 @@ struct PlacePage: View {
     @State private var clock: TimeZone?
     @State private var scene: MKLookAroundScene?
     @State private var placeCard: MKMapItem?
-    @State private var chooseMaps = false
+    /// What was tapped for directions: the choice of maps opens beside it.
+    private enum MapsFrom { case button, map, address }
+    @State private var chooseMaps: MapsFrom?
     @State private var saved = false
     @State private var deleting: Visit?
     /// A visit's photos open full screen, swiping across all of them.
@@ -38,10 +40,13 @@ struct PlacePage: View {
     @State private var sharing: ShareCardContent?
     @State private var opened = 0
     @State private var info: PlaceInfo?
+    /// City and area in letters this phone reads, for a spot Apple only named in its own (the names AreaRepair would give it).
+    @State private var named: (city: String, area: String)?
     @State private var showWeek = false
     @ObservedObject private var coverPrefs = CoverPrefs.shared
     @ObservedObject private var closedPlaces = ClosedPlaces.shared
     @ObservedObject private var diet = Dietary.shared
+    @ObservedObject private var outings = OutingStore.shared
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
@@ -52,6 +57,7 @@ struct PlacePage: View {
     private var enriched: Place {
         var p = place
         if p.realCuisine == nil, let c = info?.cuisineName { p.cuisine = c }
+        if let named { p.city = named.city; p.area = named.area }
         return p
     }
     private var hours: OpeningHours? { info?.hours.flatMap(OpeningHours.init) }
@@ -104,19 +110,24 @@ struct PlacePage: View {
             withAnimation(Weight.fade) { pastHero = past }
         }
         .background(Theme.ground)
+        // The cream tint below is for the bar over the picture: on the page it made Apple Maps and Google Maps unreadable by day.
+        .tint(Theme.primaryText)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
         .toolbarColorScheme(pastHero ? nil : .dark, for: .navigationBar)
         // Under a sheet the picture still shows at the top, so the clock stays light.
-        .lightClock(!pastHero)
+        .lightClock(!pastHero, shade: heroPhoto)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden()
         .background(SwipeBack())
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
+                // The bar gives its title one line and shrinks it to fit; a set width makes a long name wrap onto two instead.
+                Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(width: min(UIScreen.main.bounds.width - 215, 320))
+                    .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
             HeroBarItem(placement: .topBarLeading) {
                 Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero) }
@@ -213,8 +224,11 @@ struct PlacePage: View {
             }
             await load()
         }
+        .task { await readableNames() }
         .sensoryFeedback(.selection, trigger: opened)
         .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
+        // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     /// Close the visit sheet, then do something that needs the page (a share or a delete).
@@ -266,14 +280,14 @@ struct PlacePage: View {
     /// Rows with fine lines, not boxes: hours, what you had, what you spend, when you last went, how far, friends.
     private var rows: some View {
         let order = usualOrder
-        // The take shown above isn't listed again here.
-        let fv = store.friendVisits.filter { $0.place.id == place.id && $0.id != take?.id }
+        // Each friend once, with what they think now. The take shown above isn't listed again here.
+        let fv = FriendVisit.latest(store.friendVisits.filter { $0.place.id == place.id }).filter { $0.id != take?.id }
         return VStack(spacing: 0) {
             if history.isEmpty { Hairline() }
             hoursRow
             if let order { dishes(order.label, order.items); Hairline() }
             if let sp = Usual(history).spend { line(history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp); Hairline() }
-            if let w = history.first?.with, !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
+            if let w = history.first.map({ store.shownCompany($0) }), !w.isEmpty { line(String(localized: "With"), Outing.list(w)); Hairline() }
             if let v = history.first { line(String(localized: "Last went"), v.date); Hairline() }
             if let c = Here.shared.last {
                 let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
@@ -289,7 +303,7 @@ struct PlacePage: View {
                         Text(i == 0 ? "Friends" : "").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
                         Avatar(friend: f.friend, size: 28)
-                        Text(f.friend.name.split(separator: " ").first.map(String.init) ?? f.friend.name)
+                        Text(FirstName.of(f.friend.name))
                             .font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(1)
                         RatingMark(rating: f.rating, size: 20)
                     }
@@ -313,7 +327,7 @@ struct PlacePage: View {
 
     /// One friend's visit, up top: who and when (tap for the whole visit), their verdict, then what they said.
     private func friendTake(_ v: FriendVisit) -> some View {
-        let name = v.friend.name.split(separator: " ").first.map(String.init) ?? v.friend.name
+        let name = FirstName.of(v.friend.name)
         let sameYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
         let date = sameYear ? v.visitDate.formatted(.dateTime.day().month(.wide)) : v.visitDate.formatted(.dateTime.day().month(.wide).year())
         return VStack(alignment: .leading, spacing: 16) {
@@ -372,14 +386,17 @@ struct PlacePage: View {
         }
     }
 
+    private func mapsChoice(_ from: MapsFrom) -> MapsChoice {
+        MapsChoice(on: Binding(get: { chooseMaps == from }, set: { if !$0, chooseMaps == from { chooseMaps = nil } }),
+                   apple: { Trips.shared.start(enriched); mapsItem.openInMaps() },
+                   google: { Trips.shared.start(enriched); openGoogleMaps() })
+    }
+
     private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = true }
+            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = .button }
                 .frame(maxWidth: .infinity)
-                .confirmationDialog("Open in", isPresented: $chooseMaps) {
-                    Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
-                    Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
-                }
+                .modifier(mapsChoice(.button))
             if place.experience != .coffee {
                 RoundAction(icon: "calendar", label: String(localized: "Book")) { booking = true }
                     .frame(maxWidth: .infinity)
@@ -473,11 +490,18 @@ struct PlacePage: View {
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: String(localized: "Details"))
-            Button { chooseMaps = true } label: { smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) }.buttonStyle(.pressable)
+            Button { chooseMaps = .map } label: {
+                // The map itself takes no touches, so the button needs a shape of its own.
+                smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Directions").accessibilityAddTraits(.isButton)
+            .modifier(mapsChoice(.map))
             VStack(spacing: 0) {
                 InfoRow(icon: "mappin.and.ellipse", label: String(localized: "Address"), value: address, chevron: true) {
-                    if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }
+                    if lookupFailed { Task { await lookUp() } } else { chooseMaps = .address }
                 }
+                .modifier(mapsChoice(.address))
                 // The street, to help you find the door. Never the picture of the place.
                 if let scene {
                     LookAroundPreview(initialScene: scene, allowsNavigation: true, showsRoadLabels: true, badgePosition: .bottomTrailing)
@@ -584,6 +608,14 @@ struct PlacePage: View {
         return m
     }
 
+    private func readableNames() async {
+        guard place.area.isEmpty, !place.country.isEmpty, Locale.current.language.script == .latin,
+              Locale.Language(identifier: "und-\(place.country)").script != .latin,
+              let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: place.lat, longitude: place.lng)).first else { return }
+        let city = Place.cityState(country: place.country, lat: place.lat, lng: place.lng) ?? mark.locality ?? "", area = Place.area(from: mark, name: place.name)
+        withAnimation(Weight.fade) { named = (city.isEmpty || Place.unreadable(city) ? place.city : city, Place.unreadable(area) ? "" : area) }
+    }
+
     private func load() async {
         async let details: PlaceInfo? = PlaceInfoStore.shared.info(for: place)
         await lookUp()
@@ -622,6 +654,18 @@ struct PlacePage: View {
     private func openGoogleMaps() {
         let q = "\(place.name) \(item?.placemark.locality ?? place.area)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let url = URL(string: "https://www.google.com/maps/search/?api=1&query=\(q)") { UIApplication.shared.open(url) }
+    }
+}
+
+/// Apple Maps or Google Maps, asked beside what was tapped.
+private struct MapsChoice: ViewModifier {
+    @Binding var on: Bool
+    let apple: () -> Void, google: () -> Void
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Open in", isPresented: $on) {
+            Button("Apple Maps", action: apple)
+            Button("Google Maps", action: google)
+        }
     }
 }
 
@@ -712,6 +756,7 @@ struct VisitPoster<Actions: View>: View {
     var onPhoto: (Int) -> Void = { _ in }
     @ViewBuilder var actions: Actions
     @State private var page = 0
+    @ObservedObject private var outings = OutingStore.shared
 
     private var dishes: [String] { visit.orderItems.map(\.label) }
     private var cost: String? { visit.answer("cost") }
@@ -724,7 +769,7 @@ struct VisitPoster<Actions: View>: View {
     }
 
     private var hasDetails: Bool {
-        !dishes.isEmpty || cost != nil || !Store.shared.companyNames(visit).isEmpty || !others.isEmpty || !visit.note.isEmpty || !visit.vibes.isEmpty
+        !dishes.isEmpty || cost != nil || !Store.shared.shownCompany(visit).isEmpty || !others.isEmpty || !visit.note.isEmpty || !visit.vibes.isEmpty
     }
 
     var body: some View {
@@ -744,7 +789,7 @@ struct VisitPoster<Actions: View>: View {
                         }
                     }
                 }
-                let company = Store.shared.companyNames(visit)
+                let company = Store.shared.shownCompany(visit)
                 if cost != nil || !company.isEmpty {
                     HStack(spacing: 16) {
                         if let cost { Label(cost, systemImage: "creditcard.fill") }

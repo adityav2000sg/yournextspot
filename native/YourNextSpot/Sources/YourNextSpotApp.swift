@@ -39,12 +39,13 @@ struct YourNextSpotApp: App {
             RootView()
                 // Text grows with the phone's setting, up to a size every screen still lays out well at.
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .background(TextCap())
                 .environmentObject(Store.shared)
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
                 .tint(Theme.primaryText)
-                .modifier(AppLook(chosen: appearance == 1 ? .light : appearance == 2 ? .dark : nil))
+                .modifier(Appearance(chosen: appearance))
         }
     }
 }
@@ -63,6 +64,18 @@ enum Launch {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+}
+
+/// The look chosen in Profile. Ask Chili is dark in both.
+private struct Appearance: ViewModifier {
+    let chosen: Int
+    #if !APPCLIP
+    @ObservedObject private var ask = AskPage.shared
+    private var dark: Bool { ask.isOpen }
+    #else
+    private let dark = false
+    #endif
+    func body(content: Content) -> some View { content.modifier(AppLook(chosen: dark || chosen == 2 ? .dark : chosen == 1 ? .light : nil)) }
 }
 
 /// Where a navigation push can go.
@@ -95,8 +108,9 @@ enum Route: Hashable {
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
     /// Trip mode: your trips, and one of them.
-    case trips
     case trip(String)
+    /// One that built itself, day by day.
+    case built(String)
     /// "27 in 2027": the year's goal and the places so far.
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
@@ -113,6 +127,7 @@ struct RootView: View {
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var news = AppNews.shared
     #if !APPCLIP
+    @ObservedObject private var going = GoingPro.shared
     @ObservedObject private var shareIn = ShareIn.shared
     #endif
     @Environment(\.scenePhase) private var phase
@@ -134,6 +149,10 @@ struct RootView: View {
     var body: some View {
         if Launch.has("-logos") {
             LogoBoardView()
+        } else if Launch.has("-askShape") {
+            #if DEBUG && !APPCLIP
+            AskShapeLab()
+            #endif
         } else {
             // Home comes in whole underneath and only the setup fades, off the top. Fading Home in as well left a moment
             // where it showed but took no taps.
@@ -147,7 +166,15 @@ struct RootView: View {
                 }
                 if firstRun { setup.transition(.opacity).zIndex(1) }
                 #if !APPCLIP
-                if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
+                if !firstRun, going.asking {
+                    // The launch screen, a moment longer.
+                    LaunchLook().transition(.identity).zIndex(2).task { await going.ask() }
+                } else if !firstRun, let kind = going.opening {
+                    goingPro(kind).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1)
+                } else if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
+                #if DEBUG
+                if Launch.has("-proAlerts") { ProAlertsLine().zIndex(3) }
+                #endif
                 #endif
             }
         }
@@ -167,16 +194,31 @@ struct RootView: View {
         #if APPCLIP
         false
         #else
-        news.opening != nil
+        news.opening != nil || going.asking || (going.opening != nil && !going.overHome)
         #endif
     }
 
     #if !APPCLIP
+    /// They've gone Pro since they last looked. A gift stands in for the What's new film and ends on its list.
+    private func goingPro(_ kind: GoingPro.Kind) -> some View {
+        let list = kind == .gift ? news.opening?.features ?? (Launch.has("-goingPro") ? NewsFeature.allCases : []) : []
+        return leavesForLinks(GoingProView(kind: kind, button: list.isEmpty ? String(localized: "Open Chili") : String(localized: "See what's new"), list: list,
+                                           seen: { going.saw(kind); if !list.isEmpty { news.sawWhatsNew() } }) { picked in
+            picked?.open()
+            leaveNews(played: true)
+        })
+    }
+
     private func whatsNew(_ show: NewsShow) -> some View {
-        NewsOpening(show: show, seen: { news.sawWhatsNew() }) { picked in
+        leavesForLinks(NewsOpening(show: show, seen: { news.sawWhatsNew() }) { picked in
             picked?.open()
             leaveNews()
-        }
+        })
+    }
+
+    private func leavesForLinks(_ opening: some View) -> some View {
+        opening
+        .onAppear { ProNudge.shared.take() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         // Opened for something else (a link, a notification, a widget, a search result): straight to that. Not marked as
@@ -190,9 +232,13 @@ struct RootView: View {
     }
 
     /// Home comes in underneath, on whichever tab was asked for.
-    private func leaveNews() {
-        guard news.opening != nil else { return }
-        withAnimation(.easeInOut(duration: 0.45)) { news.closeWhatsNew() }
+    private func leaveNews(played: Bool = false) {
+        guard news.opening != nil || going.opening != nil else { return }
+        withAnimation(.easeInOut(duration: 0.45)) {
+            // After a purchase, what's new still has its turn.
+            if !(played && going.opening == .bought) { news.closeWhatsNew() }
+            going.close()
+        }
         // The router says so just before it changes, so the tab is read a moment later.
         Task { if let t = router.tab { tab = t; router.tab = nil } }
     }
@@ -208,9 +254,11 @@ struct RootView: View {
 
     private var setup: some View {
         OnboardingView { through in
+            // (Pro isn't brought up again on this opening.)
             // Setup's done, whatever happens next: closed on the offer, Chili opens on Home and never shows it again.
             onboarded = true
             #if !APPCLIP
+            ProNudge.shared.take()
             if through, offerIsDue { UserDefaults.standard.set(true, forKey: "pro.offered"); offering = true; return }
             #endif
             enter()
@@ -218,7 +266,7 @@ struct RootView: View {
         #if !APPCLIP
         // Prices ready before it's needed, or there's no offer.
         .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
-        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView() }
+        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView(from: .setup) }
         #endif
         .tint(Theme.primary)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -231,6 +279,10 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
+            #if !APPCLIP
+            Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask") }
+            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
+            #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
                 .badge(store.incoming.count)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
@@ -260,6 +312,14 @@ struct RootView: View {
         }
         .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
         .modifier(SocialHooks())
+        #if !APPCLIP
+        .modifier(GoingProHooks())
+        .modifier(TripSyncHook())
+        .modifier(KeptHook())
+        // People who set Chili up before this was asked.
+        .asksAge(phase == .active && !onboarding && !firstRun)
+        .modifier(ProNudgeHooks(tab: tab))
+        #endif
         .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
         // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
         .task(id: phase) {
@@ -267,7 +327,7 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends(); await openNewOutingInvite() }
+                if API.token != nil { await store.pullFriends(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
             }
         }
         // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).
@@ -281,11 +341,11 @@ struct RootView: View {
                 // Cancelled, refunded or renewed while it was away.
                 Task { await Pro.shared.refresh() }
                 #if !APPCLIP
-                if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") { Task { await Pro.shared.loadPlans() } }
+                if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await Pro.shared.loadPlans() } }
                 OutNow.tidy()
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
-                if Date.now.timeIntervalSince(lastMeRefresh) > 300 {
+                if Date.now.timeIntervalSince(lastMeRefresh) > 300 || (session.user != nil && session.user?.invitedCount == nil) {
                     lastMeRefresh = .now
                     Task { await session.refresh() }
                 }
@@ -298,7 +358,7 @@ struct RootView: View {
                 if onboarded && !onboarding { shareIn.check() }
                 #endif
             }
-            if p == .background { store.saveNow() }
+            if p == .background { store.sendHeldDeletes(); store.saveNow() }
             if p == .background && onboarded {
                 Retention.schedule(spots: store.spotCount)
                 CheckIn.schedule(visits: store.visits, spots: store.spotCount)
@@ -353,26 +413,28 @@ struct RootView: View {
         #endif
         .sheet(item: $router.openList) { l in
             NavigationStack { ListDetailView(listID: l.id).appDestinations()
-                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session)
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session).chosenAppearance()
         }
         // "Show my best Japanese": the ranking, cut to that kind or cuisine.
         .sheet(item: $router.openBest) { b in
             NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations()
                 .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openBest = nil } } } }
-                .environmentObject(store).environmentObject(session)
+                .environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .sheet(item: $router.openFriendVisit) { v in
             NavigationStack {
-                FriendVisitView(visit: v).appDestinations()
-                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openFriendVisit = nil } } }
+                FriendVisitView(visit: v, inSheet: true).appDestinations()
             }
             .environmentObject(store).environmentObject(session)
         }
         .sheet(item: $router.openJoined) { j in JoinedSheet(ref: j).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openSharedList) { r in SharedListView(token: r.id).environmentObject(store).environmentObject(session) }
+        #if !APPCLIP
+        .modifier(GuideSheets())
+        #endif
         .sheet(item: $router.openWeb) { w in SafariView(url: w.url).ignoresSafeArea() }
         .sheet(item: $trips.showPlace) { p in
-            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
+            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .task {
             #if DEBUG
@@ -467,6 +529,9 @@ struct RootView: View {
     private func waitForLater(_ url: URL) {
         Attribution.note(url)
         PublicList.wait(url)
+        #if !APPCLIP
+        GuideLink.wait(url)
+        #endif
         if let ask = InviteAsk(url: url) { InviteWaiting.save(ask) }
         // A visit somebody shared with you: kept as well, for once you're signed in.
         let parts = url.pathComponents.filter { $0 != "/" }
@@ -480,6 +545,9 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        #if !APPCLIP
+        ProNudge.shared.take()
+        #endif
         Attribution.note(url)
         // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
         // A .chili backup goes to Restore instead.
@@ -520,6 +588,12 @@ struct RootView: View {
             if onboarding { PublicList.wait(url) } else { router.openSharedList = SharedListRef(id: token) }
             return
         }
+        #if !APPCLIP
+        if let token = GuideLink.token(url) {
+            if onboarding { GuideLink.wait(url) } else { router.openGuide = GuideRef(id: token) }
+            return
+        }
+        #endif
         // Hot Takes: yours from the app's own link; someone else's page (…/h/<token>) in Safari, inside Chili, since
         // the app has no screen for another person's year.
         if url.scheme == "yournextspot", url.host() == "hottakes" { tab = "passport"; router.openRecap = true; return }
@@ -548,24 +622,47 @@ struct RootView: View {
     }
 
     /// A link opened before you were signed in: show its friend request now.
+    /// Somewhere they type: nothing comes up over it by itself.
+    private static func writes(_ tab: String) -> Bool { tab == "ask" || tab == "trips" }
+
     /// The one-time photo question, a few seconds in, never over onboarding or an invite.
+    /// Nobody known to be under 18 is offered to go public.
+    private static var isMinor: Bool {
+        #if APPCLIP
+        false
+        #else
+        AgeBand.isMinor
+        #endif
+    }
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
         // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
-        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, !Self.somethingOpen,
-              !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
-        askPhotos = true
+        func free() -> Bool {
+            (store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo) && !Self.writes(tab) && !Self.somethingOpen && !openingUsed
+                && !onboarding && !firstRun && pendingInvite == nil && router.openOuting == nil && !past.presented && !Self.isMinor
+                && PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user)
+        }
+        await ByItself.open(if: free) {
+            useOpening()
+            askPhotos = true
+        }
     }
 
     /// Once, the first time this version opens signed in, and only when there's something to link. Never over
-    /// onboarding or another sheet; if one's up, it waits for the next launch.
+    /// onboarding, another sheet or a question being typed in Ask; if one's up, it waits for the next launch.
+    /// Try it: -demo -pastOffer.
     private func offerPastVisits() async {
-        guard !AppConfig.demo, session.user != nil, API.token != nil, !past.offered else { return }
+        guard past.mayOffer else { return }
         try? await Task.sleep(for: .seconds(1.5))
         await past.load(force: true)
-        guard !Task.isCancelled, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
-              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.open.isEmpty else { return }
-        past.offer()
+        func free() -> Bool {
+            !Task.isCancelled && !Self.writes(tab) && !Self.somethingOpen && !openingUsed && !onboarding && !firstRun && !askPhotos && pendingInvite == nil
+                && router.openOuting == nil && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !past.open.isEmpty
+        }
+        await ByItself.open(if: free) {
+            useOpening()
+            past.offer()
+        }
     }
 
     /// A friend tagged you on a visit in the last week and you haven't seen it: open it, once. Never over onboarding
@@ -573,11 +670,33 @@ struct RootView: View {
     private func openNewOutingInvite() async {
         guard !AppConfig.demo, phase == .active, session.user != nil, API.token != nil else { return }
         await OutingStore.shared.load()
-        guard !Task.isCancelled, let o = OutingInviteNudge.next(OutingStore.shared.invites),
-              !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
-              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !Self.somethingOpen else { return }
-        OutingInviteNudge.opened(o.id)
-        router.openOuting = OutingRef(id: o.id)
+        guard let o = OutingInviteNudge.next(OutingStore.shared.invites.filter { !heldInvites.contains($0.id) }) else { return }
+        func free() -> Bool {
+            !Task.isCancelled && !Self.writes(tab) && !onboarding && !firstRun && !askPhotos && pendingInvite == nil && router.openOuting == nil
+                && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !Self.somethingOpen
+        }
+        await ByItself.open(if: free) {
+            OutingInviteNudge.opened(o.id)
+            // One at a time: the others wait in Waiting on you, not one after another over whatever you're doing.
+            heldInvites.formUnion(OutingStore.shared.invites.map(\.id))
+            router.openOuting = OutingRef(id: o.id)
+        }
+    }
+    /// Invitations that were already waiting when one opened. A new one still opens by itself.
+    @State private var heldInvites: Set<String> = []
+
+    /// Chili asks for one thing by itself each time it opens: this, a picture of Pro, or a rating. Whichever comes first has it.
+    private var openingUsed: Bool {
+        #if APPCLIP
+        false
+        #else
+        ProNudge.shared.used
+        #endif
+    }
+    private func useOpening() {
+        #if !APPCLIP
+        ProNudge.shared.use()
+        #endif
     }
 
     /// A page or sheet is up (a visit half typed, your profile): opening another here would close it. It's asked again in half a minute.
@@ -602,6 +721,9 @@ struct RootView: View {
 
     private func showWaitingInvite() {
         if !onboarding, let token = PublicList.takeWaiting() { router.openSharedList = SharedListRef(id: token) }
+        #if !APPCLIP
+        if !onboarding, let token = GuideLink.takeWaiting() { router.openGuide = GuideRef(id: token) }
+        #endif
         if API.token != nil, !onboarding, let guest = UserDefaults.standard.string(forKey: "outing.waiting") {
             UserDefaults.standard.removeObject(forKey: "outing.waiting")
             claimGuest(guest)
@@ -695,7 +817,8 @@ struct TopBar: View {
     @EnvironmentObject var session: Session
     let title: String
     var subtitle: String? = nil
-    var cityMenu = false
+    /// Home with nothing logged yet: finds out where you are, for what it shows below.
+    var locates = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
     @Environment(\.scenePhase) private var phase
@@ -708,26 +831,14 @@ struct TopBar: View {
                 HStack(spacing: 8) {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
-                if cityMenu {
-                    // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
-                    HStack(spacing: 8) {
-                        // Only beside a real city, in the mark Home wears once you have spots.
-                        if title != String(localized: "Your spots") {
-                            Image(systemName: "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
-                                .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
-                        }
-                        Text(title).typo(.large).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .task { await locate() }
-                    .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
-                } else {
-                    Text(title).typo(.large)
-                }
+                Text(title).typo(.large).foregroundStyle(.primary)
             }
             Spacer()
             IconCircle(icon: "magnifyingglass", label: String(localized: "Search and add"), size: 44) { showSearch = true }
             ProfileCircle(showProfile: $showProfile)
         }
+        .task { if locates { await locate() } }
+        .onChange(of: phase) { _, p in if locates, p == .active { Task { await locate() } } }
     }
 }
 
@@ -749,7 +860,11 @@ extension View {
                 case .verdicts(let e): VerdictsView(kind: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
-                case .trips: TripsView()
+                #if APPCLIP
+                case .built: EmptyView()
+                #else
+                case .built(let id): if let t = BuiltTrips.shared.all.first(where: { $0.id == id }) { TripDaysView(trip: t).navigationBarTitleDisplayMode(.inline) }
+                #endif
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
@@ -766,6 +881,37 @@ extension View {
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
                 }
+            }
+            // Again here, for a page pushed inside a screen that opened over the app.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+}
+
+/// The same cap for everything on screen, set on the scene, where every window and presentation takes its text size from: sheets, choosers and full screens open beside the app's own views, not
+/// inside them, so they never heard of it.
+private struct TextCap: UIViewRepresentable {
+    func makeUIView(context: Context) -> Cap { Cap() }
+    func updateUIView(_ v: Cap, context: Context) {}
+    final class Cap: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            NotificationCenter.default.addObserver(self, selector: #selector(cap), name: UIContentSizeCategory.didChangeNotification, object: nil)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            cap()
+        }
+        /// The phone's own setting, up to the cap: smaller choices are left alone.
+        @objc private func cap() {
+            guard let scene = window?.windowScene else { return }
+            let set = UIApplication.shared.preferredContentSizeCategory, most = UIContentSizeCategory.extraExtraLarge
+            if set > most {
+                scene.traitOverrides.preferredContentSizeCategory = most
+            } else if scene.traitOverrides.contains(UITraitPreferredContentSizeCategory.self) {
+                scene.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
             }
         }
     }

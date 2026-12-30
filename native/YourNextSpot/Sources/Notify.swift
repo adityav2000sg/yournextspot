@@ -194,12 +194,13 @@ enum WeekNotes {
         center.removePendingNotificationRequests(withIdentifiers: [fridayID, lastCallID])
         let cal = Calendar.current
 
-        // Friday plan: the next Friday at 5pm, only with something on the hit list.
-        if Notify.enabled(.fridayPlan), let pick = store.cityWants.first ?? store.wantToGo.first,
+        // Friday plan: the next Friday at 5pm, only with something on the hit list in your city that's still open.
+        let near = store.cityWants.filter { !ClosedPlaces.shared.isClosed($0) }
+        if Notify.enabled(.fridayPlan), let pick = near.first,
            let friday = cal.nextDate(after: .now, matching: DateComponents(hour: 17, minute: 0, weekday: 6), matchingPolicy: .nextTime),
            cal.component(.day, from: friday) != 1 {
             let c = UNMutableNotificationContent()
-            let more = store.wantToGo.count - 1
+            let more = near.count - 1
             c.title = String(localized: "Friday plan: \(pick.name)?")
             c.body = more > 0 ? String(localized: "It's been on your hit list a while. \(more) more if it's not the night for it.") : String(localized: "It's been on your hit list a while. Tonight could be the night.")
             c.sound = .default
@@ -389,7 +390,7 @@ enum FriendWatch {
         Notify.didPost(.friends)
     }
 
-    private static func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    private static func first(_ name: String) -> String { FirstName.of(name) }
 }
 
 // MARK: - Profile > Notifications
@@ -397,8 +398,18 @@ enum FriendWatch {
 struct NotificationSettings: View {
     @State private var on: [NotifyKind: Bool] = Dictionary(uniqueKeysWithValues: NotifyKind.allCases.map { ($0, Notify.enabled($0)) })
     @State private var alerts: [FriendAlert: Bool] = Dictionary(uniqueKeysWithValues: FriendAlert.allCases.map { ($0, $0.on) })
+    /// Off for all of Chili in the iPhone's settings: the switches below can't do anything until that's changed.
+    @State private var off = false
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
     var body: some View {
         Section {
+            if off {
+                Button("Turned off. Tap to allow it in Settings") {
+                    if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
+                }
+                .foregroundStyle(Theme.primaryText)
+            }
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
                 Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if k == .friends { Task { await Push.upload() } } })) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -420,6 +431,7 @@ struct NotificationSettings: View {
         } header: { Text("Notifications") } footer: {
             Text("At most one a day, and never between 10pm and 8am (except How was it?).")
         }
+        .task(id: phase) { off = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied }
     }
 }
 

@@ -32,8 +32,16 @@ final class TripPlans: ObservableObject {
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
-    /// Sign-out: these were the last person's trips and friends.
-    func reset() { plans = []; loading = []; failed = []; try? FileManager.default.removeItem(at: Self.file) }
+    /// Sign-out: these were the last person's trips and friends. Put aside for them, and back when they sign in again.
+    func reset(parkFor id: String? = nil) {
+        if !plans.isEmpty { Parked.put(Self.file, for: id) }
+        plans = []; loading = []; failed = []; try? FileManager.default.removeItem(at: Self.file)
+    }
+    func back(for id: String) {
+        guard let d = Parked.take(Self.file, for: id), let p = try? JSONDecoder().decode([TripPlan].self, from: d) else { return }
+        plans += p.filter { p in !plans.contains { $0.id == p.id } }
+        save()
+    }
 
     func plan(_ id: String) -> TripPlan? { plans.first { $0.id == id } }
     func add(_ c: HereCity) -> String {
@@ -85,71 +93,11 @@ final class TripPlans: ObservableObject {
     }
 }
 
-/// Your trips, and a way to start one.
-struct TripsView: View {
-    @ObservedObject private var trips = TripPlans.shared
-    @State private var picking = false
-    @State private var opened: String?
-    @ObservedObject private var pro = Pro.shared
-    @State private var offering = false
-    /// One trip is free. Every trip you already have stays and opens; only adding another asks for Pro.
-    private var full: Bool { !pro.active && !trips.plans.isEmpty }
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
-                    Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
-                        .font(Typo.body).foregroundStyle(Ember.ink2)
-                }
-                EmberButton(title: String(localized: "Pick a city"), icon: "airplane") {
-                    #if APPCLIP
-                    picking = true
-                    #else
-                    if full { offering = true } else { picking = true }
-                    #endif
-                }
-                if !trips.plans.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        EmberTitle(title: String(localized: "Your trips"))
-                        ForEach(trips.plans) { p in
-                            NavigationLink(value: Route.trip(p.id)) {
-                                VStack(spacing: 0) {
-                                    HStack(spacing: 14) {
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(p.city.label).font(Typo.headline).foregroundStyle(Ember.ink)
-                                            Text(Self.line(p)).font(Typo.secondary).foregroundStyle(Ember.ink2)
-                                        }
-                                        Spacer(minLength: 8)
-                                        EmberChevron()
-                                    }
-                                    .frame(minHeight: 64)
-                                    Hairline()
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu { Button("Remove trip", systemImage: "trash", role: .destructive) { withAnimation { trips.remove(p.id) } } }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
-            .readableColumn()
-        }
-        .background(Theme.ground)
-        .navigationTitle("Trips")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $opened) { TripPlanView(id: $0) }
-        #if !APPCLIP
-        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { picking = true } }) { ChiliProView() }
-        #endif
-        .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in opened = trips.add(c) } }
-    }
-    static func line(_ p: TripPlan) -> String {
-        let n = p.friends.count
-        if n > 0 { return String(localized: "\(n) spots friends love") }
-        return p.guides.isEmpty ? String(localized: "Your hit list there") : String(localized: "\(p.guides.count) from the big lists")
+extension TripPlan {
+    /// Under its city in the list.
+    var line: String {
+        if !friends.isEmpty { return String(localized: "\(friends.count) spots friends love") }
+        return guides.isEmpty ? String(localized: "Your hit list there") : String(localized: "\(guides.count) from the big lists")
     }
 }
 
@@ -168,7 +116,7 @@ struct TripPlanView: View {
         ScrollView {
             if let p = trips.plan(id) {
                 let hits = store.wantToGo.filter { matches($0, p.city) }
-                VStack(alignment: .leading, spacing: 36) {
+                VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(p.city.label).typo(.large).foregroundStyle(Ember.ink)
                         Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
@@ -184,7 +132,7 @@ struct TripPlanView: View {
                             EmberTitle(title: String(localized: "Friends love"), count: "\(p.friends.count)")
                             EmberRowGroup { ForEach(p.friends.prefix(allFriends ? p.friends.count : 6)) { c in friendRow(c) } }
                             if p.friends.count > 6, !allFriends { more(String(localized: "See all \(p.friends.count)")) { allFriends = true } }
-                            GlassButton(title: String(localized: "Save them as a list"), icon: "bookmark") {
+                            GlassButton(title: String(localized: "Save them as a list"), icon: "bookmark", height: 52, wide: true) {
                                 Social.shared.saveTrip(.init(city: p.city.name, friends: p.friendCount, places: p.friends), into: store)
                             }
                             .padding(.top, 12)
@@ -208,7 +156,7 @@ struct TripPlanView: View {
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                     }
                 }
-                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
                 .readableColumn()
             }
         }
@@ -234,10 +182,10 @@ struct TripPlanView: View {
 
     private func friendRow(_ c: Social.CityPlace) -> some View {
         row(c.place.place, c.place.place.subtitle) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 FaceStack(people: c.friends.map(\.friend), size: 22)
                 Text(c.friends.count == 1 ? "\(c.friends[0].first): \((c.friends[0].rating ?? .goBack).word)" : "\(c.friends.count) friends love it")
-                    .font(Typo.caption).foregroundStyle(Ember.kicker).lineLimit(1)
+                    .font(Typo.caption).foregroundStyle(Ember.kicker).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -263,22 +211,23 @@ struct TripPlanView: View {
 
     /// The lists give a name and who vouched for it: tapping finds the place itself on Apple Maps.
     private func guideRow(_ g: TripPlan.Guide, _ c: HereCity) -> some View {
-        HStack(spacing: 10) {
-                Button { Task { await find(g, c) } } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                        Text([g.source, g.line].compactMap { $0 }.joined(separator: " · ")).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        HStack(spacing: 12) {
+            Button { Task { await find(g, c) } } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(g.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                    Text([g.source, g.line].compactMap { $0 }.joined(separator: ", ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
-                .buttonStyle(.plain)
-                if finding == g.name { ProgressView() }
-                else if let u = g.url.flatMap(URL.init(string:)), u.scheme?.hasPrefix("http") == true {
-                    Button { article = WebPage(url: u) } label: { IconCircleLabel(icon: "doc.text", size: 40) }
-                        .buttonStyle(.circle)
-                        .accessibilityLabel("Read about \(g.name)")
-                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            if finding == g.name { ProgressView() }
+            else if let u = g.url.flatMap(URL.init(string:)), u.scheme?.hasPrefix("http") == true {
+                Button { article = WebPage(url: u) } label: { IconCircleLabel(icon: "doc.text", size: 44) }
+                    .buttonStyle(.circle)
+                    .accessibilityLabel("Read about \(g.name)")
+            }
+        }
         .frame(minHeight: 60).padding(.vertical, 4)
     }
     private func find(_ g: TripPlan.Guide, _ c: HereCity) async {

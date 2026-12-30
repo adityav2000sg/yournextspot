@@ -1,4 +1,5 @@
 import SwiftUI
+import EventKit
 
 /// The bookings to log, a card each, grouped by month, newest first.
 struct CalendarInboxView: View {
@@ -7,6 +8,9 @@ struct CalendarInboxView: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @State private var logging: CalendarWatch.Booking?
     @State private var showAll = false
+    @State private var access = EKEventStore.authorizationStatus(for: .event)
+    /// Asked and said no: "All caught up" would be wrong, there's nothing Chili can read.
+    private var refused: Bool { !AppConfig.demo && access != .fullAccess && access != .notDetermined }
 
     private struct Month: Identifiable { let id: Date; let title: String; let bookings: [CalendarWatch.Booking] }
 
@@ -26,7 +30,13 @@ struct CalendarInboxView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12, pinnedViews: .sectionHeaders) {
-                    if watch.unlogged.isEmpty {
+                    if watch.unlogged.isEmpty, refused {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Your calendar could fill this in. Allow it in Settings.").font(Typo.body).foregroundStyle(Ember.ink2)
+                            EmberButton(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                        }
+                        .padding(.top, 24)
+                    } else if watch.unlogged.isEmpty, AppConfig.demo || access == .fullAccess {
                         VStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill").scaledFont(34, cap: 1.35).foregroundStyle(Theme.primaryText)
                             Text(watch.scanning ? "Looking through your calendar…" : "All caught up").font(Typo.headline)
@@ -66,7 +76,11 @@ struct CalendarInboxView: View {
                 }
             }
             .appDestinations()
-            .task { await watch.scan(store: store) }
+            .task {
+                // Opened from Home before Chili was ever allowed to look: this is where it asks.
+                if access == .notDetermined, !AppConfig.demo { await watch.connect(store: store); access = EKEventStore.authorizationStatus(for: .event) }
+                await watch.scan(store: store)
+            }
             // Back from checking a place: whatever you open next isn't that booking any more.
             .onAppear { watch.checking = nil }
             // Logged from the place page instead of Log it: move those bookings along too.

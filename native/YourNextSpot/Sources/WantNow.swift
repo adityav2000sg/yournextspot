@@ -29,7 +29,7 @@ final class WantReasons: ObservableObject {
         UserDefaults.standard.set(from, forKey: Self.key)
     }
 
-    static func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    static func first(_ name: String) -> String { FirstName.of(name) }
 }
 
 extension Store {

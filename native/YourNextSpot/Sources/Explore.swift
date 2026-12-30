@@ -375,7 +375,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     /// Who it's for, as whole sentences: "Thai for you and Priya", "Thai suits you, Priya and Arjun", "Picking for all 4 of you".
     enum GroupLine { case title(String), suits(String), picking }
     func groupLine(_ line: GroupLine) -> String {
-        let n = withFriends.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let n = withFriends.map { FirstName.of($0.name) }
         switch (line, n.count) {
         case (.title(let what), 0): return String(localized: "\(what) for you")
         case (.title(let what), 1): return String(localized: "\(what) for you and \(n[0])")
@@ -459,31 +459,51 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     private var guideCity: City { City(id: cityKey, name: cityName, flag: "", lat: center.latitude, lng: center.longitude, span: 0.1) }
 
+    private var asked: [String: (at: Date, items: [MKMapItem])] = [:]
+    /// What Apple found, whether it answered at all ("nothing here" is an answer), and whether it turned us away for asking too often.
+    private nonisolated static func ask(_ search: MKLocalSearch) async -> (items: [MKMapItem], failed: Bool, away: Bool) {
+        do { return (try await search.start().mapItems, false, false) } catch {
+            let code = (error as? MKError)?.code
+            return ([], code != .placemarkNotFound, code == .loadingThrottled)
+        }
+    }
+
     /// Apple Maps: points of interest of the kind in the area, and a few searches that find the places people seek out.
     private func apple(kind k: Experience, text t: String?, center c: CLLocationCoordinate2D, radius r: Double) async -> [MKMapItem] {
         let region = MKCoordinateRegion(center: c, latitudinalMeters: r * 2, longitudinalMeters: r * 2)
         let cats = categories(k), style = t == nil ? cuisine : nil
         let qs = t.map { [$0] } ?? style.map { ["\($0) restaurant", "best \($0) restaurant"] } ?? queries(k)
-        var items: [MKMapItem] = []
-        await withTaskGroup(of: [MKMapItem].self) { g in
-            if t == nil, style == nil {
-                g.addTask {
-                    let req = MKLocalPointsOfInterestRequest(center: c, radius: min(r, 8000))
-                    req.pointOfInterestFilter = MKPointOfInterestFilter(including: k == .bar ? cats : cats + [.foodMarket])
-                    return (try? await MKLocalSearch(request: req).start().mapItems) ?? []
+        // Apple counts every ask: back to a kind just seen gets the same answer.
+        let key = String(format: "%.4f,%.4f,%.0f|", c.latitude, c.longitude, r) + "\(k)|\(t ?? "")|\(style ?? "")"
+        var items: [MKMapItem] = [], busy = false, whole = true
+        if let a = asked[key], a.at.timeIntervalSinceNow > -600 { items = a.items }
+        // Apple turns a phone away when it asks too often, as when somebody goes back and forth between kinds. That isn't
+        // "nothing here": with nothing at all to show, wait a little and ask again.
+        for wait in [0.0, 3, 8] where items.isEmpty && (wait == 0 || busy) {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled else { return [] }
+            busy = false; whole = true
+            await withTaskGroup(of: (items: [MKMapItem], failed: Bool, away: Bool).self) { g in
+                if t == nil, style == nil {
+                    g.addTask {
+                        let req = MKLocalPointsOfInterestRequest(center: c, radius: min(r, 8000))
+                        req.pointOfInterestFilter = MKPointOfInterestFilter(including: k == .bar ? cats : cats + [.foodMarket])
+                        return await Self.ask(MKLocalSearch(request: req))
+                    }
                 }
-            }
-            for q in qs {
-                g.addTask {
-                    let req = MKLocalSearch.Request()
-                    req.naturalLanguageQuery = q
-                    req.resultTypes = .pointOfInterest
-                    req.region = region
-                    return (try? await MKLocalSearch(request: req).start().mapItems) ?? []
+                for q in qs {
+                    g.addTask {
+                        let req = MKLocalSearch.Request()
+                        req.naturalLanguageQuery = q
+                        req.resultTypes = .pointOfInterest
+                        req.region = region
+                        return await Self.ask(MKLocalSearch(request: req))
+                    }
                 }
+                for await a in g { items += a.items; busy = busy || a.away; whole = whole && !a.failed }
             }
-            for await batch in g { items += batch }
         }
+        if whole, !Task.isCancelled, !items.isEmpty, (asked[key].map { $0.at.timeIntervalSinceNow <= -600 } ?? true) { asked[key] = (.now, items) }
         let origin = CLLocation(latitude: c.latitude, longitude: c.longitude)
         var seen = Set<String>()
         return items.filter { i in
@@ -626,7 +646,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
 
     static func friendLine(_ fs: [Friend], _ r: Rating) -> String {
-        guard let first = fs.first?.name.split(separator: " ").first.map(String.init) else { return ExploreVouch.says(String(localized: "A friend"), r) }
+        guard let first = fs.first.map({ FirstName.of($0.name) }) else { return ExploreVouch.says(String(localized: "A friend"), r) }
         return ExploreVouch.says(fs.count == 1 ? first : String(localized: "\(first) and \(fs.count - 1) more"), r)
     }
 
@@ -775,6 +795,7 @@ struct ExploreView: View {
     @State private var programmatic = false
     @State private var mapRegion: MKCoordinateRegion?
     @State private var selected: String?
+    @State private var offering = false
     @State private var opened: Place?
     @State private var article: WebPage?
     @State private var taps = 0
@@ -786,7 +807,7 @@ struct ExploreView: View {
     /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
     @State private var level = MapSpots.Level.far
     @StateObject private var street = StreetPins()
-    @State private var tapped: MapFeature?
+    @State private var tapped: MapSelection<MapPick>?
     @State private var adding: PlaceToAdd?
 
     enum Detent { case low, mid, high }
@@ -822,7 +843,7 @@ struct ExploreView: View {
         GeometryReader { geo in
             let h = geo.size.height
             ZStack(alignment: .bottom) {
-                map(list)
+                map(list, height: h)
                     // Fixed, so dragging the sheet never moves or redraws the map under it.
                     .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle)
                     .ignoresSafeArea(edges: .bottom)
@@ -865,21 +886,31 @@ struct ExploreView: View {
         // The spots are in: close enough to tell them apart, not all of them under one dot.
         .onChange(of: m.loading) { _, on in if !on, !moved { frame() } }
         .onChange(of: m.query) { _, _ in if !finder.query.isEmpty { finder.query = "" } }
-        .onChange(of: tapped) { _, f in
-            guard let f else { return }
+        .onChange(of: tapped) { _, t in
+            guard let t else { return }
+            if let pick = t.value {
+                tapped = nil   // so the same pin can be tapped again
+                act(pick, list)
+                return
+            }
+            guard let f = t.feature else { return }
             Task {
                 let p = await MapSpots.place(f, store: store)
-                guard tapped == f else { return }
+                guard tapped == t else { return }
                 tapped = nil
                 if let p { open(p) }
             }
         }
+        #if !APPCLIP
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
+        #endif
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in
                 NavigationStack {
                     PlacePage(place: p).appDestinations()
                         .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton(label: String(localized: "Back to Explore"), action: done) } }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .sheet(isPresented: $filtering) {
@@ -893,6 +924,7 @@ struct ExploreView: View {
             .environmentObject(store)
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
     }
 
     /// Fades out, then goes.
@@ -1140,41 +1172,36 @@ struct ExploreView: View {
 
     // MARK: Map
 
-    private func map(_ list: [ExploreSpot]) -> some View {
-        Map(position: $camera, selection: $tapped) {
+    private func map(_ list: [ExploreSpot], height: CGFloat) -> some View {
+        let groups = PinCluster.make(list, in: mapRegion, keep: selected)
+        return Map(position: $camera, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.beside(list.map(\.place))) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                    Button { open(p) } label: { StreetPin(place: p) }.buttonStyle(.plain).accessibilityLabel(p.name)
+            ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
+                let p = mark.place
+                Annotation(p.name, coordinate: mark.at, anchor: .center) {
+                    StreetPin(place: p).pinVoice(p.name) { act(.street(p), list) }
                 }
+                .tag(MapSelection(MapPick.street(p)))
             }
-            ForEach(PinCluster.make(list, in: mapRegion, keep: selected)) { g in
+            ForEach(groups) { g in
                 if let s = g.only {
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
-                    Button {
-                        taps += 1
-                        selected = s.id
-                        if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
-                    } label: {
-                        pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(s.place.name)
+                    pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
+                        .pinVoice(s.place.name) { act(.place(s.place), list) }
                 }
                 .annotationTitles(.hidden)
+                .tag(MapSelection(MapPick.place(s.place)))
                 } else {
                 Annotation("", coordinate: g.center, anchor: .center) {
-                    Button { taps += 1; withAnimation(Weight.settle) { camera = .region(g.region) } } label: {
-                        Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(Ember.selectedFill))
-                            .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
-                            .tapTarget()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(g.spots.count) spots here. Zooms in.")
+                    Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Ember.selectedFill))
+                        .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
+                        .tapTarget()
+                        .pinVoice(String(localized: "\(g.spots.count) spots here. Zooms in.")) { act(.zoom(g.region), list) }
                 }
                 .annotationTitles(.hidden)
+                .tag(MapSelection(MapPick.zoom(g.region)))
                 }
             }
         }
@@ -1182,13 +1209,27 @@ struct ExploreView: View {
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
-            street.look(at: ctx.region)
+            street.look(at: ctx.region, height: detent == .low ? height : nil)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)
             let now = CLLocation(latitude: ctx.region.center.latitude, longitude: ctx.region.center.longitude)
             let spanNow = ctx.region.span.latitudeDelta * 111_000 / 2
             moved = now.distance(from: c) > max(300, m.radius * 0.4) || spanNow > m.radius * 2.5 || spanNow < m.radius * 0.35
+        }
+        // The sheet went down: there are streets under it to fill in.
+        .onChange(of: detent) { _, d in if let r = mapRegion { street.look(at: r, height: d == .low ? height : nil) } }
+    }
+
+    /// A pin was tapped, by a finger or by VoiceOver.
+    private func act(_ pick: MapPick, _ list: [ExploreSpot]) {
+        switch pick {
+        case .place(let p):
+            taps += 1
+            selected = list.first { $0.place == p }?.id
+            if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
+        case .street(let p): open(p)
+        case .zoom: if let r = pick.region { taps += 1; withAnimation(Weight.settle) { camera = .region(r) } }
         }
     }
 
@@ -1251,7 +1292,7 @@ struct ExploreView: View {
                                 .id("top." + top.id)
                         } else if locked {
                             #if !APPCLIP
-                            MorePicksRow().padding(.top, 16)
+                            MorePicksRow(offering: $offering).padding(.top, 16)
                             #endif
                         } else if m.loading || (m.ranking && list.contains(where: \.vouched)) {
                             ExplorePlaceholder.card.padding(.top, 16)
@@ -1388,7 +1429,7 @@ struct ExploreTopPick: View {
                 .accessibilityLabel(working ? "Picking" : "Another pick")
             }
             if lastFree {
-                Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -1637,6 +1678,22 @@ struct PinCluster: Identifiable {
                 return hypot((o.longitude - c.longitude) * perDegree, (o.latitude - c.latitude) * perDegree / max(squash, 0.1)) < 30
             }) { groups[i].append(s) } else { groups.append([s]) }
         }
-        return groups.map { PinCluster(spots: $0) } + alone
+        // A circle sits in the middle of its spots, which can be on top of the next one: those become one, until none touch.
+        var out = groups.map { PinCluster(spots: $0) }
+        var at = out.map(\.center)
+        var i = 0
+        while i < out.count {
+            if let j = out.indices.first(where: { j in
+                j != i && hypot((at[i].longitude - at[j].longitude) * perDegree, (at[i].latitude - at[j].latitude) * perDegree / max(squash, 0.1))
+                    < (out[i].only == nil || out[j].only == nil ? 34 : 30)
+            }) {
+                let (first, second) = (min(i, j), max(i, j))
+                out[first] = PinCluster(spots: out[first].spots + out[second].spots)
+                at[first] = out[first].center
+                out.remove(at: second); at.remove(at: second)
+                i = 0
+            } else { i += 1 }
+        }
+        return out + alone
     }
 }

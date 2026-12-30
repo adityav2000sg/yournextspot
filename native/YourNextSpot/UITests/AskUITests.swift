@@ -1,0 +1,313 @@
+import XCTest
+
+/// Ask Chili, on a Chili server running on this Mac that understands these questions. Never the real server.
+final class AskUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private static let api = ProcessInfo.processInfo.environment["CHILI_ASK_API"] ?? "http://localhost:8098"
+    private struct Someone { let id: String, token: String }
+    private var me: Someone!, priya: Someone!, sam: Someone!
+    private var tag = ""
+    private var size: [String] = []
+    /// Only the tests about the yes to Claude start without one.
+    private var unasked = false
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        guard ["localhost", "127.0.0.1"].contains(URL(string: Self.api)?.host() ?? ""), raw("GET", "/config", nil).0 != 0 else { throw XCTSkip("No Chili server on this Mac") }
+        tag = String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
+        me = signIn("Tess " + tag)
+        app = XCUIApplication()
+    }
+
+    // MARK: Your own visits
+
+    /// Nothing found is never dressed up, one is one, and the visit opens and comes back.
+    func testAnOwnVisitIsFoundAndOpened() {
+        diary(); open()
+        XCTAssertTrue(id("ask.title").exists); shot("a1 resting")
+        id("ask.field").tap(); app.typeText("That tiramisu"); sleep(2); shot("a2 typing")
+        XCTAssertTrue(id("ask.field").isHittable); XCTAssertLessThan(id("ask.field").frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "The keyboard covers the field")
+        app.typeText(" I had\n"); XCTAssertTrue(id("ask.looking").waitForExistence(timeout: 6)); shot("a3 looking")
+        found(); sleep(2); shot("a4 found")
+        XCTAssertTrue(has("Cicheti")); XCTAssertTrue(has("My note about Cicheti.")); XCTAssertFalse(has("results"))
+        id("ask.action").tap(); XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 12) || has("My note about Cicheti.")); sleep(1); shot("a5 the visit")
+    }
+    func testAPhotoComesUp() { diary(); open(["-askPhoto"]); ask("That tiramisu I had"); found(); sleep(3); shot("a6 with a photo") }
+    func testTwoFitThenOneIsChosen() {
+        diary(); open(); ask("The bar with Sam"); found(); sleep(2); shot("a7 which one")
+        XCTAssertTrue(id("ask.choice.1").exists); XCTAssertFalse(id("ask.neither").exists, "Both fit, so neither isn't an answer")
+        id("ask.choice.1").tap(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); sleep(2); shot("a8 chosen")
+    }
+    func testADishNeverWrittenDown() {
+        diary(); open(); ask("That falafel I had last year"); found(); sleep(2); shot("a9 one of these")
+        id("ask.neither").tap(); XCTAssertTrue(has("Then I don't have it.")); shot("a10 neither")
+        XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5)); id("ask.action").tap(); XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)); sleep(1); shot("a11 logging it")
+    }
+    func testNothingFound() { diary(); open(); ask("That paella I had"); found(); XCTAssertTrue(has("No paella in your")); sleep(1); shot("a12 not there") }
+    func testNothingLogged() {
+        open(); shot("a13 resting, nothing logged"); ask("That tiramisu I had"); found(); XCTAssertTrue(has("Nothing to remember yet.")); sleep(1); shot("a14 nothing logged")
+    }
+    func testCountingOrderingAndCities() {
+        diary(); open(); ask("How many coffees this year?"); found(); sleep(2); shot("a15 counted")
+        ask("Which city do I eat in most?"); found(); sleep(2); shot("a16 cities")
+        ask("What should I order at Cicheti?"); found(); XCTAssertTrue(has("Tiramisu")); sleep(1); shot("a17 to order")
+    }
+
+    // MARK: Friends and picks
+
+    func testFriendsAnswer() {
+        // More than three questions, so with Pro.
+        diary(); company(); open(["-pro"]); sleep(4)
+        ask("Dinner in Singapore"); found(for: 40); XCTAssertTrue(id("ask.pick.0").waitForExistence(timeout: 5)); sleep(2); shot("a18 picks")
+        // A follow-up keeps the question before it.
+        app.buttons["Cheaper"].tap(); found(for: 40); sleep(2); shot("a19 cheaper")
+        ask("Is Burnt Ends worth it?"); found(); XCTAssertTrue(has("They don't agree.")); sleep(2); shot("a20 they disagree")
+        ask("Who knows ramen in Tokyo?"); found(); sleep(2); shot("a21 who knows"); XCTAssertTrue(has("Priya"))
+        ask("Dinner in Singapore"); found(for: 40)
+        // One Apple Maps doesn't have keeps its name and city, and a tap says so instead of opening a page with a pin in the sea.
+        let rows = (0..<3).map { id("ask.pick.\($0)") }.filter(\.exists), lost = rows.first { $0.label.contains("Not found on Apple Maps") }
+        if let lost { lost.tap(); XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 4)); shot("a41 not on the map"); app.alerts.buttons["OK"].tap(); sleep(1) }
+        guard let real = rows.first(where: { !$0.label.contains("Not found on Apple Maps") }) else { return }
+        real.tap(); sleep(4); shot("a22 the place")
+        XCTAssertFalse(id("ask.field").exists && id("ask.field").isHittable)
+    }
+    /// Somewhere they've never logged: friends have, no friend has, and no friends at all.
+    func testACountryNewToThem() {
+        diary(); open(); ask("Dinner in Tokyo"); found(for: 50); XCTAssertTrue(id("ask.pick.0").exists); XCTAssertTrue(has("These come from")); XCTAssertFalse(has("No friend has")); shot("a37 new, no friends")
+        company(tokyo: false); app.terminate(); open(); sleep(4); ask("Dinner in Tokyo"); found(for: 50); XCTAssertTrue(has("No friend has a favourite in Tokyo yet.")); shot("a38 new, friends haven't")
+        ramen(); ask("Dinner in Tokyo"); found(for: 50); XCTAssertTrue(has("You haven't logged Tokyo yet, but your friends have.")); XCTAssertTrue(has("Priya")); shot("a39 new, friends have")
+    }
+    func testNoFriends() { diary(); open(); ask("Who knows ramen in Tokyo?"); found(); XCTAssertTrue(has("No friends on Chili yet.")); sleep(1); shot("a23 no friends") }
+    func testNoVotesAndAWholeCountry() {
+        diary(); open(); ask("Where to eat in Hallstatt"); found(for: 40); XCTAssertTrue(has("No votes in Hallstatt.")); sleep(1); shot("a24 no votes")
+        // The nearest city that has an answer, one tap away, and the question says so.
+        let go = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try '")).firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 5)); let city = String(go.label.dropFirst(4)); go.tap(); found(for: 40)
+        XCTAssertTrue(id("ask.pick.0").exists); XCTAssertEqual(id("ask.question").label, "Where to eat in " + city); sleep(1); shot("a40 the city next to it")
+        ask("Where to eat in Spain"); found(for: 30); XCTAssertTrue(has("Where in Spain?")); sleep(1); shot("a25 which city")
+    }
+    func testATripOpensTheTripMaker() {
+        diary(); open(); ask("I'm going to Tokyo in March")
+        // Ask is on its way out by then, so nothing on it is read.
+        XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 30), "It never went over to Trips"); sleep(3); shot("a27 the trip maker")
+    }
+
+    // MARK: The yes to Claude
+
+    /// How many of this person's questions were sent to be understood.
+    private func read(_ p: Someone) -> Int {
+        let r = raw("GET", "/test/read", p); XCTAssertEqual(r.0, 200, "These need scripts/ask-stub.mjs in front of the server")
+        return (r.1 as? [String: Any])?["count"] as? Int ?? -1
+    }
+    /// Nothing goes before the yes, then the question already typed carries on, and it's never asked again.
+    func testAYesCarriesOnWithTheQuestion() {
+        unasked = true; diary(); open(); ask("That tiramisu I had")
+        XCTAssertTrue(id("ask.consent").waitForExistence(timeout: 6)); sleep(1); shot("c1 before the first question")
+        XCTAssertTrue(has("Claude, an AI made by Anthropic")); XCTAssertTrue(id("ask.consent.policy").exists); XCTAssertEqual(id("ask.question").label, "That tiramisu I had")
+        XCTAssertGreaterThanOrEqual(id("ask.consent.no").frame.height, 43.5); XCTAssertGreaterThanOrEqual(id("ask.consent.yes").frame.height, 51.5)
+        XCTAssertEqual(read(me), 0, "Something was sent before the yes")
+        id("ask.consent.yes").tap(); found(); XCTAssertTrue(has("Cicheti")); XCTAssertEqual(read(me), 1)
+        ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.consent").exists); XCTAssertEqual(read(me), 2)
+        app.terminate(); open(); ask("Odette"); found(); XCTAssertFalse(id("ask.consent").exists, "Asked again after opening the app again")
+    }
+    func testANoSendsNothingAndStillAnswers() {
+        unasked = true; diary(); open(); ask("Where did I have hummus")
+        XCTAssertTrue(id("ask.consent.no").waitForExistence(timeout: 6)); id("ask.consent.no").tap(); found(); XCTAssertTrue(has("Al Safadi")); shot("c2 after a no")
+        ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.consent").exists, "A no was asked about again"); XCTAssertTrue(has("Claude has to read your question for that.")); shot("c3 a count after a no")
+        // The chips under the first screen obey it too.
+        id("ask.new").tap(); XCTAssertTrue(id("ask.title").waitForExistence(timeout: 4)); let chip = id("ask.more.0"); XCTAssertTrue(chip.waitForExistence(timeout: 5)); chip.tap(); found(for: 40)
+        XCTAssertFalse(id("ask.consent").exists)
+        app.terminate(); open(); ask("Where did I have hummus"); found(); XCTAssertFalse(id("ask.consent").exists); XCTAssertEqual(read(me), 0, "Sent after a no")
+    }
+    func testTheSwitchTurnsItOffAgain() {
+        unasked = true; diary(); open(); ask("That tiramisu I had"); XCTAssertTrue(id("ask.consent.yes").waitForExistence(timeout: 6)); id("ask.consent.yes").tap(); found(); XCTAssertEqual(read(me), 1)
+        flip(from: "1", to: "0"); open(); ask("Where did I have hummus"); found(); XCTAssertTrue(has("Al Safadi")); XCTAssertEqual(read(me), 1, "Sent after it was switched off")
+        flip(from: "0", to: "1"); open(); ask("That tiramisu I had"); found(); XCTAssertEqual(read(me), 2)
+    }
+    func testSomeoneElseIsAskedForThemselves() {
+        unasked = true; diary(); open(); ask("That tiramisu I had"); XCTAssertTrue(id("ask.consent.yes").waitForExistence(timeout: 6)); id("ask.consent.yes").tap(); found()
+        app.terminate(); let first = me!; me = signIn("Uma " + tag); open(); ask("That tiramisu I had")
+        XCTAssertTrue(id("ask.consent").waitForExistence(timeout: 6), "One person's yes counted for another"); XCTAssertEqual(read(me), 0)
+        app.terminate(); me = first; open(); ask("Odette"); found(); XCTAssertFalse(id("ask.consent").exists, "The first person's yes was lost")
+    }
+    /// Profile, Privacy, the one switch, and the app closed again.
+    private func flip(from a: String, to b: String) {
+        app.terminate(); launch(["-profile"], tab: "home"); let page = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Privacy'")).firstMatch
+        for _ in 0..<6 where !(page.waitForExistence(timeout: 6) && page.isHittable) { app.swipeUp(velocity: .slow) }
+        page.tap(); let s = app.switches["askClaude"].firstMatch
+        for _ in 0..<8 where !(s.waitForExistence(timeout: 2) && s.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(s.value as? String, a); shot("c4 the switch at \(a)")
+        s.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); sleep(1); XCTAssertEqual(s.value as? String, b); app.terminate()
+    }
+
+    // MARK: What it won't do
+
+    func testWhatItWontAnswer() {
+        diary(); open()
+        ask("What's safe for a nut allergy?"); found(); XCTAssertTrue(has("Please ask them, not me.")); XCTAssertFalse(id("ask.pick.0").exists); sleep(1); shot("a28 allergy")
+        ask("Will it rain tomorrow?"); found(); XCTAssertTrue(has("Not my table.")); sleep(1); shot("a29 not food")
+        ask("Something nice"); found(); XCTAssertTrue(has("Say a little more?")); sleep(1); shot("a30 vague")
+        ask("🍜🍜🍜"); found(); sleep(1); shot("a31 only emoji")
+        ask(String(repeating: "that place with the red door ", count: 14)); found(); sleep(1); shot("a32 very long")
+        id("ask.new").tap(); XCTAssertTrue(id("ask.title").waitForExistence(timeout: 4))
+    }
+    func testOffline() {
+        diary(); open(); sleep(4); app.terminate(); launch(["-offline"]); sleep(3)
+        ask("Tiramisu"); found(); XCTAssertTrue(has("Cicheti")); sleep(1); shot("a33 offline, still found")
+        ask("Where should I eat now?"); found(); XCTAssertTrue(has("You're offline.")); sleep(1); shot("a34 offline, no picks")
+    }
+
+    // MARK: Free, and Pro
+
+    /// The third is the last free one. After that the answer waits, but a place's name always finds it, and asking the
+    /// same thing twice is one.
+    func testOutOfFreeAsks() {
+        diary(); open(["-picks", "2"]); sleep(3)
+        ask("That tiramisu I had"); found(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5))
+        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); sleep(3); shot("a35 held")
+        XCTAssertFalse(has("Atlas"), "A held answer says the name")
+        id("ask.pro").tap(); sleep(3); shot("a36 the offer"); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8)); app.buttons["Close"].firstMatch.tap(); sleep(1)
+        ask("Odette"); found(); XCTAssertTrue(has("Odette")); XCTAssertFalse(id("ask.held").exists)
+        ask("That tiramisu I had"); found(); XCTAssertFalse(id("ask.held").exists, "The same question the same day counted twice")
+        ask("That paella I had"); found(); XCTAssertFalse(id("ask.held").exists, "Finding nothing was held back")
+    }
+    /// Three used, and the month after they're back. A clock moved to the month before gives nothing.
+    func testNextMonthAskingWorksAgain() {
+        diary(); open(["-picks", "2"]); sleep(3)
+        ask("That tiramisu I had"); found(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5))
+        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); XCTAssertTrue(has("You've had your three free ones this month."))
+        app.terminate(); open(["-monthsOn", "-1"]); sleep(3); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "An earlier month gave more")
+        app.terminate(); open(["-monthsOn", "1"]); sleep(3); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists, "A new month gave nothing"); XCTAssertTrue(id("ask.choice.0").exists)
+        ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.held").exists)
+        ask("What should I order at Cicheti?"); found(); XCTAssertFalse(id("ask.held").exists)
+        ask("That tiramisu I had"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "The new month never ran out")
+    }
+    /// Pro comes up by itself once a place has been opened from an answer and they're back: once, never over an answer they're
+    /// reading, and once a day whatever else is let through.
+    func testAnOfferAfterAUsefulAnswer() {
+        diary(); open(["-ask.offered", "0"]); sleep(3)
+        ask("That tiramisu I had"); found(); sleep(6); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "It came up over the answer")
+        visitAndBack(); XCTAssertTrue(id("pro.buy").waitForExistence(timeout: 3), "Nothing came up"); shot("a42 after a useful answer")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); XCTAssertTrue(id("ask.action").isHittable, "The answer is gone")
+        app.terminate(); open(["-keepOffered"]); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "Another one the same day")
+    }
+    /// Not in the visit where they were told the free ones are gone.
+    func testNoOfferAfterTheLimit() {
+        diary(); open(["-picks", "2", "-ask.offered", "0"]); sleep(3)
+        ask("That tiramisu I had"); found(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12))
+        ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "The limit and an offer in one visit")
+    }
+    /// The visit from the answer, closed, and back to the answer. Long enough there for the prices to come in.
+    private func visitAndBack() {
+        XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); id("ask.action").tap(); sleep(6)
+        for _ in 0..<3 where !(id("ask.field").exists && id("ask.field").isHittable) && !id("pro.buy").exists {
+            let close = app.buttons["Close"].firstMatch, back = app.navigationBars.buttons.firstMatch
+            if close.exists && close.isHittable { close.tap() } else if back.exists { back.tap() }
+            sleep(2)
+        }
+    }
+    func testWithProNothingIsHeld() { diary(); open(["-picks", "3", "-pro"]); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists) }
+
+    // MARK: Text size, motion, the other tabs
+
+    func testVeryLargeText() {
+        size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        diary(); open(); shot("b1 large, resting"); id("ask.field").tap(); sleep(1); shot("b2 large, keyboard up")
+        XCTAssertLessThan(id("ask.field").frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        app.typeText("That tiramisu I had\n"); found(); sleep(2); shot("b3 large, found")
+        let go = id("ask.action"); for _ in 0..<5 where !go.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(go.isHittable); shot("b4 large, further down")
+        ask("That falafel I had last year"); found(); sleep(1); shot("b5 large, one of these")
+    }
+    /// Switched on for the simulator before the run: `xcrun simctl spawn <id> defaults write com.apple.Accessibility ReduceMotionEnabled 1`.
+    func testReduceMotion() throws {
+        guard UIAccessibility.isReduceMotionEnabled else { throw XCTSkip("Reduce Motion is off") }
+        diary(); open(); ask("That tiramisu I had"); found(); sleep(2); shot("b6 less motion"); XCTAssertTrue(has("Cicheti")) }
+    /// The answer is still there after a look at Home, and Home is as light as it was.
+    func testLeavingAndComingBack() {
+        diary(); open(["-appearance", "1"]); ask("That tiramisu I had"); found(); sleep(2); shot("b7 dark in a light app")
+        app.tabBars.buttons["Home"].tap(); sleep(2); shot("b8 home is light"); app.tabBars.buttons["Ask"].tap(); sleep(2); shot("b9 back")
+        XCTAssertTrue(id("ask.action").exists)
+        XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(2); XCTAssertTrue(id("ask.action").exists)
+    }
+
+    // MARK: Steps
+
+    private func launch(_ more: [String], tab: String = "ask") {
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
+            // The free three are counted on the phone, so the tests before this one would have used them up.
+            + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"])
+            // An offer that comes by itself only in the tests about it.
+            + (more.contains("-ask.offered") || more.contains("-keepOffered") ? [] : ["-ask.offered", "\(Date.now.timeIntervalSinceReferenceDate)"]) + more
+        app.launch()
+    }
+    private func open(_ more: [String] = []) { launch(more); XCTAssertTrue(id("ask.field").waitForExistence(timeout: 40), "Ask never opened"); sleep(3) }
+    private func ask(_ q: String) { let f = id("ask.field"); f.tap(); if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { shot("no keyboard for \(q)") }; f.typeText(q + "\n") }
+    /// An answer landed: the looking line has gone.
+    private func found(for s: TimeInterval = 14) {
+        _ = id("ask.looking").waitForExistence(timeout: 3)
+        XCTAssertTrue(id("ask.looking").waitForNonExistence(timeout: s), "Still looking"); sleep(1)
+        XCTAssertFalse(app.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("\u{2026}") }, "Something is cut short")
+    }
+    private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
+    private func has(_ s: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch.waitForExistence(timeout: 3) }
+    private func shot(_ name: String) {
+        let s = app.screenshot(), a = XCTAttachment(screenshot: s); a.name = name; a.lifetime = .keepAlways; add(a)
+        if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? s.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(name.replacingOccurrences(of: " ", with: "-")).png")) }
+    }
+
+    // MARK: People and their diaries
+
+    private func diary() {
+        log(me, "Cicheti", "restaurant", "Italian", "Kampong Glam", 1.3010, 103.8590, 5, ["Tiramisu"], days: 60)
+        log(me, "Atlas", "bar", "", "Bugis", 1.3005, 103.8600, 5, ["Martini"], days: 80, with: ["Sam"])
+        log(me, "Native", "bar", "", "Telok Ayer", 1.2805, 103.8465, 4, ["Antz"], days: 200, with: ["Sam"])
+        log(me, "Al Safadi", "restaurant", "Lebanese", "Sheikh Zayed Road", 25.2170, 55.2800, 4, ["Hummus"], days: 170, city: "Dubai", country: "AE")
+        log(me, "Bait Maryam", "restaurant", "Lebanese", "JLT", 25.0740, 55.1440, 5, ["Fatteh"], days: 290, city: "Dubai", country: "AE")
+        log(me, "Nylon Coffee", "coffee", "", "Everton Park", 1.2765, 103.8390, 5, ["Coffee"], days: 20)
+        log(me, "Apartment Coffee", "coffee", "", "Selegie", 1.3030, 103.8500, 4, ["Coffee"], days: 25)
+        log(me, "Odette", "restaurant", "French", "City Hall", 1.2900, 103.8515, 5, ["Beetroot"], days: 100)
+        log(me, "Burnt Ends", "restaurant", "Barbecue", "Dempsey", 1.3040, 103.8100, 5, ["Sanger"], days: 40)
+        log(me, "Keng Eng Kee", "restaurant", "Chinese", "Bukit Merah", 1.2850, 103.8080, 4, ["Crab"], days: 50)
+        log(me, "Fortuna", "restaurant", "Italian", "Craig Road", 1.2780, 103.8420, 4, ["Pizza"], days: 55)
+    }
+    private func company(tokyo: Bool = true) {
+        priya = signIn("Priya " + tag); sam = signIn("Sam " + tag)
+        for p in [priya!, sam!] { api(p, "PATCH", "/me", ["shareVisits": true]); api(me, "POST", "/friends/\(p.id)/request", [:]); api(p, "POST", "/friends/\(me.id)/accept", [:]) }
+        log(priya, "Burnt Ends", "restaurant", "Barbecue", "Dempsey", 1.3040, 103.8100, 5, ["Sanger"], days: 12)
+        log(sam, "Burnt Ends", "restaurant", "Barbecue", "Dempsey", 1.3040, 103.8100, 2, ["Ribs"], days: 14)
+        log(priya, "Labyrinth", "restaurant", "Singaporean", "Esplanade", 1.2898, 103.8558, 5, ["Chilli crab"], days: 15)
+        log(sam, "Zén", "restaurant", "Nordic", "Bukit Pasoh", 1.2790, 103.8400, 5, ["Onion"], days: 18)
+        if tokyo { ramen() }
+    }
+    private func ramen() {
+        log(priya, "Nakiryu", "restaurant", "Japanese ramen", "Otsuka", 35.7270, 139.7300, 5, ["Ramen"], days: 90, city: "Tokyo", country: "JP")
+        log(priya, "Ramen Fuunji", "restaurant", "Japanese ramen", "Yoyogi", 35.6860, 139.6970, 5, ["Ramen"], days: 91, city: "Tokyo", country: "JP")
+        log(sam, "Ramen Nagi", "restaurant", "Japanese ramen", "Shinjuku", 35.6940, 139.7040, 4, ["Ramen"], days: 92, city: "Tokyo", country: "JP")
+    }
+    private func signIn(_ name: String) -> Someone {
+        let d = raw("POST", "/auth/dev", nil, ["name": name]).1 as? [String: Any], u = d?["user"] as? [String: Any]
+        return Someone(id: u?["id"] as? String ?? "", token: d?["token"] as? String ?? "")
+    }
+    private func log(_ p: Someone, _ name: String, _ kind: String, _ cuisine: String, _ area: String, _ lat: Double, _ lng: Double, _ verdict: Int, _ dishes: [String], days: Int,
+                     city: String = "Singapore", country: String = "SG", with: [String] = []) {
+        let when = Date.now.addingTimeInterval(-86_400 * Double(days)), id = "t-" + name.lowercased().replacingOccurrences(of: " ", with: "-")
+        let had = "[" + dishes.map { "{\"name\":\"\($0)\",\"qty\":1,\"star\":true}" }.joined(separator: ",") + "]"
+        api(p, "PUT", "/visits/\(UUID().uuidString.lowercased())", ["place": ["key": id, "name": name, "experience": kind, "cuisine": cuisine, "area": area, "city": city, "country": country, "lat": lat, "lng": lng, "applePlaceId": id],
+            "visitDate": when.ISO8601Format(), "verdict": verdict, "moment": "Dinner", "vibes": [String](), "answers": ["_day": when.formatted(.iso8601.year().month().day()), "dishes": had], "withNames": with, "note": "My note about \(name)."])
+    }
+    private func api(_ p: Someone, _ method: String, _ path: String, _ body: [String: Any]) {
+        let r = raw(method, path, p, body); XCTAssertTrue((200..<300).contains(r.0), "\(method) \(path): \(r)")
+    }
+    private func raw(_ method: String, _ path: String, _ p: Someone?, _ body: [String: Any]? = nil) -> (Int, Any?) {
+        var r = URLRequest(url: URL(string: Self.api + "/api/native" + path)!, timeoutInterval: 10)
+        r.httpMethod = method
+        if let p { r.setValue("Bearer " + p.token, forHTTPHeaderField: "Authorization") }
+        if let body { r.httpBody = try? JSONSerialization.data(withJSONObject: body); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        var out: (Int, Any?) = (0, nil)
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { d, res, _ in out = ((res as? HTTPURLResponse)?.statusCode ?? 0, d.flatMap { try? JSONSerialization.jsonObject(with: $0) }); done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 12)
+        return out
+    }
+}

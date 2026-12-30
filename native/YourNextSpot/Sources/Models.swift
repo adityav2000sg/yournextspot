@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import os
 
 // MARK: - Three experiences
 
@@ -132,10 +133,16 @@ struct Visit: Identifiable, Hashable, Codable {
     var outingId: String? = nil
     /// Chili friends tagged on this visit by id (they get a notification). Older visits only have names in `with`.
     var withIds: [String] = []
+    /// Who you took off a shared visit, by id and by typed name, until the server has heard. Only they go: anyone else
+    /// this phone leaves out is somebody it hasn't heard of, tagged from another phone or before you signed in here.
+    var takenOff: [String]? = nil
+    var namesOff: [String]? = nil
     /// The table's bill and how it's split, when it was a shared bill.
     var bill: OutingBill? = nil
     /// Set when you took the bill off a shared visit, until the server has heard.
     var clearBill: Bool? = nil
+    /// The bill was typed when this phone knew of none on the shared visit: it never replaces one that's there.
+    var newBill: Bool? = nil
     /// The calendar day it was where you were ("2026-12-14"). `visitDate` is an instant, so in another time zone a
     /// visit logged for midnight on the 14th would read as the 13th; this keeps the day, and `visitDate` is moved
     /// onto it (same time of day) wherever you are now. Older visits get theirs from the zone they're first read in.
@@ -213,6 +220,28 @@ struct Visit: Identifiable, Hashable, Codable {
     }
     var order: String? { answer("order") }
     var photos: Int { photoFiles.count }
+    /// This edit put onto the visit as it is now: what it left as it was in `base` stays as `now` has it. Photos, tags and
+    /// the bill are this copy's; each has its own way of staying in step.
+    func edited(since base: Visit, onto now: Visit) -> Visit {
+        var v = self
+        if PlaceDTO(place).same(as: PlaceDTO(base.place)) { v.place = now.place }
+        if visitDate == base.visitDate, day == base.day { v.visitDate = now.visitDate; v.day = now.day }
+        if rating == base.rating { v.rating = now.rating }
+        if rank == base.rank { v.rank = now.rank }
+        if moment == base.moment { v.moment = now.moment }
+        if vibes == base.vibes { v.vibes = now.vibes }
+        if note == base.note { v.note = now.note }
+        if justMe == base.justMe { v.justMe = now.justMe }
+        if outingId == base.outingId { v.outingId = now.outingId }
+        if fromHitList == base.fromHitList { v.fromHitList = now.fromHitList }
+        // Your part and the table's total go together, as on the server.
+        let bill = ["cost", "costTable"], paid = bill.contains { answers[$0] != base.answers[$0] }
+        for k in Set(base.answers.keys).union(now.answers.keys) where answers[k] == base.answers[k] && !(paid && bill.contains(k)) { v.answers[k] = now.answers[k] }
+        let mine = Set(with), had = Set(base.with), there = Set(now.with)
+        v.with = now.with.filter { mine.contains($0) || !had.contains($0) } + with.filter { !had.contains($0) && !there.contains($0) }
+        return v
+    }
+
     /// Every field counts: a list only redraws a row when its visit compares unequal, so an edited date, order
     /// or area has to count as a change too.
     static func == (a: Visit, b: Visit) -> Bool {
@@ -258,6 +287,11 @@ extension Store {
     /// Who came, as names: friends by full name, then the others. Empty when it was just you.
     func companyNames(_ v: Visit) -> [String] { company(v).map(\.name) }
 
+    /// The same, to show: on a shared visit it's whoever is on it now, so a guest a friend added is beside their face.
+    func shownCompany(_ v: Visit) -> [String] {
+        companyFaces(v, on: v.outingId.flatMap { OutingStore.shared.byId[$0] }).map(\.name)
+    }
+
     /// The names on a visit that aren't a friend: the people to send a link to. A name that is one of the
     /// friends tagged (or any friend at all) is never listed again as "not in your friends yet".
     func guestNames(_ names: [String], tagged ids: [String] = []) -> [String] {
@@ -271,6 +305,51 @@ extension Store {
             out.append(t)
         }
         return out
+    }
+}
+
+/// What a friend is called: "Ana". Two people you know with that first name are "Ana W" and "Ana L", or by their whole
+/// names when that's the same too: with no photos, two faces both called Ana were impossible to tell apart.
+/// To show only. A visit keeps whole names, and matching goes by those.
+enum FirstName {
+    private struct Known { var friends: [String: String] = [:], met: [String: String] = [:] }   // id to name
+    private static let known = OSAllocatedUnfairLock(initialState: Known())
+
+    static func know(_ friends: [Friend]) {
+        known.withLock { k in
+            k.friends = Dictionary(friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            if friends.isEmpty { k.met = [:] }   // signed out: nobody from the last account
+        }
+    }
+    /// People on a visit with you who aren't your friends.
+    static func meet(_ people: [Friend]) {
+        known.withLock { k in for p in people { k.met[p.id] = p.name } }
+    }
+
+    static func of(_ name: String) -> String {
+        let all = known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }
+        return of(name, among: all)
+    }
+    /// Beside these names too, as on a visit being logged: your friend Ana next to Ana Lim, who isn't one.
+    static func of(_ name: String, beside: [String]) -> String {
+        of(name, among: known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }.union(beside))
+    }
+    /// The friends who share this first name.
+    static func alike(_ name: String) -> [String] {
+        let first = name.split(separator: " ").first?.lowercased()
+        return known.withLock { k in k.friends.filter { $0.value.split(separator: " ").first?.lowercased() == first }.map(\.key) }
+    }
+    static func of(_ name: String, among all: Set<String>) -> String {
+        let words = name.split(separator: " ")
+        guard let first = words.first.map(String.init) else { return name }
+        guard words.count > 1, let initial = words.last?.first, initial.isLetter else { return first }
+        func same(_ a: String, _ b: String) -> Bool { a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        let others = all.map { $0.split(separator: " ").map(String.init) }
+            .filter { $0.first.map { same($0, first) } == true && !same($0.joined(separator: " "), words.joined(separator: " ")) }
+        if others.isEmpty { return first }
+        // The other one goes by a first name alone: this one still says which.
+        let taken = others.contains { $0.count > 1 && $0.last?.first.map { same(String($0), String(initial)) } == true }
+        return taken ? name : "\(first) \(initial.uppercased())"
     }
 }
 
@@ -354,6 +433,8 @@ struct SpotList: Identifiable, Codable, Hashable {
     /// started from; if someone changed the list since, both sets of changes are merged against these spots.
     var version: Int64? = nil
     var baseIDs: [String]? = nil
+    /// Its name then, so a rename on your other phone isn't taken back by a spot added here.
+    var baseName: String? = nil
 
     var isShared: Bool { shared == true && shareUrl != nil }
     var isEditor: Bool { role == "editor" }
@@ -364,7 +445,7 @@ struct SpotList: Identifiable, Codable, Hashable {
     }
     /// "With Priya", "With Priya and Sam", "With Priya and 2 others". Nil for a list only you edit.
     func withLine(except me: String?) -> String? {
-        let names = people(except: me).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let names = people(except: me).map { FirstName.of($0.name) }
         switch names.count {
         case 0: return nil
         case 1: return String(localized: "With \(names[0])")
@@ -520,6 +601,9 @@ extension Visit {
         withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
+        newBill = (try? c.decodeIfPresent(Bool.self, forKey: .newBill)) ?? nil
+        takenOff = (try? c.decodeIfPresent([String].self, forKey: .takenOff)) ?? nil
+        namesOff = (try? c.decodeIfPresent([String].self, forKey: .namesOff)) ?? nil
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
         fromHitList = (try? c.decodeIfPresent(Bool.self, forKey: .fromHitList)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
@@ -552,7 +636,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)) } }
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends); FirstName.know(friends) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -652,20 +736,98 @@ final class Store: ObservableObject {
     struct UndoOffer: Equatable { let id = UUID(); let text: String }
     @Published private(set) var undoOffer: UndoOffer?
     private var undoRevert: (() -> Void)?
-    private struct Snap { let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
+    /// The Undo for a log while the after-log screen is up: that screen already says it's logged, and the message would
+    /// sit over its headline. It's offered when the screen closes, however it closes.
+    private var heldUndo: (offer: UndoOffer, revert: () -> Void, onScreen: Bool)?
+    /// Visits and lists deleted while Undo is on offer: their deletes stay queued until it goes. Sent straight away, the
+    /// server would call off a visit's shared part and drop its photos, or a list's link and the people on it, and Undo
+    /// couldn't bring those back.
+    private var heldDeletes: Set<String> = []
+
+    /// Holds these back until Undo goes, and lets go of any held for the offer before it. Never for long: if the message
+    /// isn't there to take itself down, they go up anyway.
+    private func holdDeletes(_ targets: Set<String>) {
+        let had = !heldDeletes.isEmpty
+        heldDeletes = targets
+        if had { Task { await flush() } }
+        guard !targets.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if let self, self.heldDeletes == targets { self.holdDeletes([]) }
+        }
+    }
+
+    /// Leaving Chili with a delete held back: it goes up now, with the time iOS gives for finishing off, and its Undo
+    /// goes with it. Closed before it's sent, it's still in the queue and goes at the next opening.
+    func sendHeldDeletes() {
+        guard !heldDeletes.isEmpty else { return }
+        undoOffer = nil; undoRevert = nil
+        heldDeletes = []
+        // On a very slow connection iOS's time can run out first: ending it then is what keeps iOS from closing Chili.
+        // The delete is still queued and goes at the next opening.
+        var bg = UIBackgroundTaskIdentifier.invalid
+        let end = { @MainActor in
+            guard bg != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(bg)
+            bg = .invalid
+        }
+        bg = UIApplication.shared.beginBackgroundTask(withName: "deletes") { MainActor.assumeIsolated { end() } }
+        Task {
+            while syncing { try? await Task.sleep(for: .milliseconds(100)) }   // one already going takes it along
+            await flush()
+            end()
+        }
+    }
+
+    private struct Snap { var id = UUID(); let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]]
+        /// The bill on each shared visit as everyone saw it then; nil inside: it had none.
+        var bills: [String: OutingBill?] = [:]
+        /// Who was on it then, as everyone saw it: this phone's own copy may not know them all.
+        var people: [String: [(id: String, name: String, was: String?)]] = [:]
+        var guests: [String: [String]] = [:] }
 
     /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
+    /// `held`: the after-log screen comes up next, so the offer waits until it closes (`releaseUndo`).
     @discardableResult
-    func undoable<T>(_ text: String, _ change: () -> T) -> T {
-        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+    func undoable<T>(_ text: String, held: Bool = false, _ change: () -> T) -> T {
+        // A change of yours still on its way up is newer than what the others see: this phone's copy is the one to go back to.
+        let me = Session.shared.user?.id, waiting = Set(visits.filter { sharedPartWaiting($0.id) }.compactMap(\.outingId))
+        let seen = OutingStore.shared.byId.filter { !waiting.contains($0.key) }
+        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings, bills: seen.mapValues(\.bill),
+                        people: seen.mapValues { o in o.people.filter { $0.id != me }.map { (id: $0.id, name: $0.name, was: $0.was) } }, guests: seen.mapValues { $0.guestNames })
+        newestChange = snap.id
+        let deleting = queuedDeletes
         let out = change()
-        undoRevert = { [weak self] in self?.restore(snap) }
-        undoOffer = UndoOffer(text: text)
+        holdDeletes(queuedDeletes.subtracting(deleting))
+        let after = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+        let revert: () -> Void = { [weak self] in self?.restore(snap, changedTo: after) }
+        guard held else { undoRevert = revert; undoOffer = UndoOffer(text: text); return out }
+        // Whatever was on offer before this log goes: Undo takes back the newest change.
+        undoRevert = nil; undoOffer = nil
+        let offer = UndoOffer(text: text)
+        heldUndo = (offer, revert, false)
+        // The form was closed while its photos were still being saved: no screen came up to wait for.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            if let h = self?.heldUndo, h.offer == offer, !h.onScreen { self?.releaseUndo() }
+        }
         return out
+    }
+
+    /// The after-log screen is up: a held Undo waits for it to close.
+    func holdUndo() { heldUndo?.onScreen = true }
+
+    /// The after-log screen closed: the Undo that waited is offered now, for its own five seconds.
+    func releaseUndo() {
+        guard let h = heldUndo else { return }
+        heldUndo = nil
+        undoRevert = h.revert
+        withAnimation(Weight.settle) { undoOffer = h.offer }
     }
 
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
+        holdDeletes([])
         undoRevert = revert
         undoOffer = UndoOffer(text: text)
     }
@@ -674,31 +836,113 @@ final class Store: ObservableObject {
         guard let r = undoRevert else { return }
         undoRevert = nil
         undoOffer = nil
-        r()
+        r()   // takes the held deletes off the queue
+        holdDeletes([])
     }
 
     func dropUndo(_ offer: UndoOffer) {
         guard undoOffer == offer else { return }
         undoOffer = nil
         undoRevert = nil
+        holdDeletes([])
     }
 
-    /// Puts things back as they were, and syncs only what differs.
-    private func restore(_ snap: Snap) {
+    /// The newest change that can be undone, and the ones that were: photos still loading for an undone change stay off.
+    private(set) var newestChange = UUID()
+    private var undone: Set<UUID> = []
+    /// What came in late for the newest change, for Undo to take off again.
+    private var lateFiles: (change: UUID, visit: String, files: Set<String>)?
+
+    /// Puts back what the change touched, and syncs only what differs. Anything that arrived since (a visit or a list
+    /// from another phone) stays: the offer can wait minutes behind the after-log screen.
+    private func restore(_ snap: Snap, changedTo after: Snap) {
+        undone.insert(snap.id)
+        let late = lateFiles?.change == snap.id ? lateFiles!.files : []
+        if let id = lateFiles?.visit, !late.isEmpty, let i = visits.firstIndex(where: { $0.id == id }) {
+            visits[i].photoFiles.removeAll(where: late.contains)
+            visits[i].videoFiles.removeAll(where: late.contains)
+            save()
+        }
         let now = Dictionary(visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let then = Dictionary(snap.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        visits = snap.visits
-        for id in now.keys where then[id] == nil { enqueue(.deleteVisit(id)) }
-        for (id, v) in then where now[id] != v { enqueue(.putVisit(id)) }
-        if wantToGo != snap.wantToGo { wantToGo = snap.wantToGo; enqueue(.putList(Self.hitListKey)) }
+        let made = Dictionary(after.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let touched = Set(then.keys).union(made.keys).filter { then[$0] != made[$0] }
+        var retag: Set<String> = []
+        let back = snap.visits.filter { touched.contains($0.id) }.map { v -> Visit in
+            // Photos that reached it since, from the library or another phone, aren't part of what's undone.
+            guard let n = now[v.id], let m = made[v.id] else { return v }
+            // Only what the change did goes back: a rating your other phone saved meanwhile isn't part of it.
+            var v = v.edited(since: m, onto: n)
+            v.photoFiles += n.photoFiles.filter { !m.photoFiles.contains($0) && !v.photoFiles.contains($0) }
+            v.videoFiles += n.videoFiles.filter { !m.videoFiles.contains($0) && !v.videoFiles.contains($0) }
+            // Right after signing in, this phone's copy knows only some of who came. Whoever the form found on it and kept,
+            // or took off, was on it: without them Undo took them off for everyone.
+            if !v.isJustMe, let id = v.outingId, let there = snap.people[id] {
+                let kept = Set(m.withIds).union(Set(m.takenOff ?? []).subtracting(then[v.id]?.takenOff ?? []))
+                let named = Set(m.with).union(Set(m.namesOff ?? []).subtracting(then[v.id]?.namesOff ?? []))
+                // Taken off by somebody before that: Undo doesn't invite them again.
+                for w in v.withIds where !m.withIds.contains(w) && !there.contains(where: { $0.id == w }) {
+                    v.withIds.removeAll { $0 == w }
+                    if let f = friends.first(where: { $0.id == w }) { v.with.removeAll { $0 == f.name } }
+                }
+                for p in there where kept.contains(p.id) && !v.withIds.contains(p.id) {
+                    v.withIds.append(p.id)
+                    if !v.with.contains(where: { PastVisits.sameName($0, p.name) || $0 == p.was }) { v.with.append(friends.first { $0.id == p.id }?.name ?? p.name) }
+                }
+                for g in snap.guests[id] ?? [] where named.contains(g) && !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
+            }
+            // Shared by the change: the server has it by now, so what's undone goes to everyone there too.
+            guard !v.isJustMe, Set(v.withIds) != Set(n.withIds) || Set(v.with) != Set(n.with) || v.bill != n.bill else { return v }
+            if v.outingId == nil { v.outingId = n.outingId }
+            guard v.outingId != nil || sharedPartWaiting(v.id) else { return v }
+            // Off goes who the change put on, and nobody else.
+            v.takenOff = Array(Set(n.takenOff ?? []).union(Set(m.withIds).subtracting(then[v.id]?.withIds ?? [])).subtracting(v.withIds))
+            v.namesOff = Array(Set(n.namesOff ?? []).union(Set(m.with).subtracting(then[v.id]?.with ?? [])).subtracting(v.with))
+            // The bill it had, as everyone saw it. It only comes off when it's sure there was none.
+            var none = then[v.id]?.outingId == nil
+            if let id = v.outingId, let was = snap.bills[id] { v.bill = was; none = was == nil }
+            v.clearBill = v.bill == nil && (none && n.bill != nil || then[v.id]?.clearBill == true) ? true : nil
+            v.newBill = nil
+            retag.insert(v.id)
+            return v
+        }
+        visits = (visits.filter { !touched.contains($0.id) } + back).sorted(by: Facts.newer)
+        // What the undone change had added goes, on the phone and in the account.
+        PhotoSync.shared.leave(late + touched.flatMap { id -> [String] in
+            guard let m = made[id] else { return [] }
+            let had = Set((then[id]?.photoFiles ?? []) + (then[id]?.videoFiles ?? []))
+            return (m.photoFiles + m.videoFiles).filter { !had.contains($0) }
+        })
+        for id in touched where then[id] == nil && now[id] != nil { enqueue(.deleteVisit(id)) }
+        for id in touched { if then[id] != nil, let v = visits.first(where: { $0.id == id }), now[id] != v {
+            // Its delete never went up: the account has it as it was.
+            enqueueVisit(id, was: now[id] ?? (pending.contains(.deleteVisit(id)) ? v : nil))
+        } }
+        for id in retag { enqueue(.tagOuting(id)) }
+        if snap.wantToGo != after.wantToGo {
+            let had = Set(snap.wantToGo.map(\.id)), got = Set(after.wantToGo.map(\.id)), have = Set(wantToGo.map(\.id))
+            // In both before and after, but gone now: taken off since, so it stays off.
+            let back = wantToGo.filter { !had.contains($0.id) && !got.contains($0.id) }
+                + snap.wantToGo.filter { !got.contains($0.id) || have.contains($0.id) }
+            if back != wantToGo { wantToGo = back; enqueue(.putList(Self.hitListKey)) }
+        }
         let nowL = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // The spots and name go back; what the server knows (version, people, link) stays current, or the undo
         // would go up against an old version and be merged away.
-        let snapLists = snap.lists.map { l -> SpotList in
+        let listsThen = Dictionary(snap.lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let listsMade = Dictionary(after.lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let moved = Set(listsThen.keys).union(listsMade.keys).filter { listsThen[$0] != listsMade[$0] }
+        let snapLists = lists.filter { listsThen[$0.id] == nil && !moved.contains($0.id) } + snap.lists.compactMap { l -> SpotList? in
+            guard moved.contains(l.id) else { return nowL[l.id] }   // not this change's: as it is now
             guard let n = nowL[l.id] else { return l }
             var l = l
             l.serverId = n.serverId; l.shared = n.shared; l.shareUrl = n.shareUrl; l.role = n.role; l.owner = n.owner
-            l.collaborators = n.collaborators; l.version = n.version; l.baseIDs = n.baseIDs
+            l.collaborators = n.collaborators; l.version = n.version; l.baseIDs = n.baseIDs; l.baseName = n.baseName
+            // Changed on another phone or by a friend meanwhile: that stays.
+            if let m = listsMade[l.id] {
+                if n.name != m.name { l.name = n.name }
+                if n.placeIDs != m.placeIDs { l.places = Self.merge(base: m.placeIDs, mine: l.places, theirs: n.places) }
+            }
             return l
         }
         let thenL = Dictionary(snapLists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -722,7 +966,7 @@ final class Store: ObservableObject {
     private(set) var owner: String?
     /// The data file exists but can't be read yet (the phone hasn't been unlocked since it restarted). Nothing is
     /// saved until it can be, or an empty store would be written over everything.
-    private var loadBlocked = false
+    private(set) var loadBlocked = false
     private let demo = AppConfig.demo
 
     static let hitListKey = "hit-list"
@@ -898,8 +1142,9 @@ final class Store: ObservableObject {
     /// Takes a spot out of the Hit list's Ticked off section. The visits stay.
     func forgetTicked(_ p: Place) {
         for i in visits.indices where visits[i].fromHitList == true && Outlet.same(visits[i].place, p) {
+            let was = visits[i]
             visits[i].fromHitList = nil
-            enqueue(.putVisit(visits[i].id))
+            enqueueVisit(was.id, was: was)
         }
     }
 
@@ -960,8 +1205,9 @@ final class Store: ObservableObject {
 
     /// Saves a visit. Returns facts for the celebration screen. `rankPosition` is its place, from 0, among your other
     /// spots of its kind in its country.
+    /// `base`: the visit as the form that edited it opened with. What wasn't changed there stays as it is here now.
     @discardableResult
-    func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
+    func log(_ visit: Visit, rankPosition: Int?, from base: Visit? = nil) -> LogResult {
         let area = visit.place.areaName
         let newArea = area != nil && !visits.contains { $0.place.cityKey == visit.place.cityKey && $0.place.areaName == area && $0.id != visit.id }
         // Another outlet of a place you've been is "back again", at a new location, not a new spot.
@@ -974,6 +1220,7 @@ final class Store: ObservableObject {
         let wanted = old == nil ? wantToGo.filter(isIt) : []
         let onLists = old == nil && firstTime ? lists.filter { $0.places.contains(where: isIt) } : []
         var visit = visit
+        if let old, let base { visit = visit.edited(since: base, onto: old) }
         // Been here before: it stays the kind you have it as. Search only knows what Apple calls it, which is
         // "restaurant" for plenty of cafés.
         if old == nil, let known = visits.first(where: { $0.place.id == visit.place.id }) { visit.place = visit.place.filed(as: known.place.experience) }
@@ -997,7 +1244,7 @@ final class Store: ObservableObject {
         }
         for p in wanted { setHitList(p, on: false) }
         if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.cityKey }
-        enqueue(.putVisit(visit.id))
+        enqueueVisit(visit.id, was: old)
         if rankPosition != nil { enqueue(.putRankings) } else if let before { verdictMoved(visit.place, from: before) }
         Trips.shared.logged(visit.place)
         CheckIn.noteLog()
@@ -1040,8 +1287,9 @@ final class Store: ObservableObject {
     /// Links a visit you logged yourself to the shared visit a friend tagged you on.
     func link(_ visitID: String, toOuting outingId: String) {
         guard let i = visits.firstIndex(where: { $0.id == visitID }) else { return }
+        let was = visits[i]
         visits[i].outingId = outingId
-        enqueue(.putVisit(visitID))
+        enqueueVisit(visitID, was: was)
     }
 
     /// The same, taking the shared day and time of day with it (the server does too): otherwise the next thing saved
@@ -1072,9 +1320,34 @@ final class Store: ObservableObject {
         }
         guard with != visits[i].with || ids != visits[i].withIds else { return }
         visits[i].with = with; visits[i].withIds = ids; visits[i].bill = bill
-        enqueue(.putVisit(visits[i].id))
+        // Kept here only: the server put their name on your visit when they opened the link. Sent from here, this phone's
+        // copy, which can be older than what your other phone saved, went over the newer one.
+        save()
         // Opening the link made you friends: their name and photo come with that.
         if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
+    }
+
+    /// What you spent is your part of the bill, whoever last changed it. Without this, a friend's new split showed on the
+    /// bill and nowhere else: "You spent" and every total kept the old amount until you saved the visit yourself.
+    /// An amount you typed that never came from a bill is yours, and stays. `asked`: when the server was asked for `o`.
+    func takeShare(from o: Outing, asked: (count: [String: Int], waiting: Set<String>)) {
+        guard let bill = o.bill, let mine = o.yourShare, !o.invited, !loadBlocked,
+              let i = visits.firstIndex(where: { $0.outingId == o.id }) else { return }
+        let v = visits[i], cost = v.answer("cost") ?? "", table = v.answer("costTable") ?? ""
+        guard cost.isEmpty || !table.isEmpty else { return }
+        // Yours on its way up, or changed since we asked: newer than this answer.
+        let newer = changed(since: asked)
+        guard !onItsWay(v.id), !sharedPartWaiting(v.id), !newer.contains("v:" + v.id), !newer.contains("o:" + v.id) else { return }
+        func same(_ saved: String, _ amount: Double) -> Bool {
+            Money.parse(saved).map { $0.symbol == bill.currency && abs($0.value - amount) < 0.005 } ?? false
+        }
+        guard !same(cost, mine) || !same(table, bill.total) else { return }
+        let spent = Money.precise(bill.currency, mine), whole = Money.precise(bill.currency, bill.total)
+        guard cost != spent || table != whole else { return }
+        visits[i].answers["cost"] = spent
+        visits[i].answers["costTable"] = whole
+        // Never sent: this phone's copy may be older than what your other phone saved, and every phone works it out itself.
+        save()
     }
 
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
@@ -1092,9 +1365,17 @@ final class Store: ObservableObject {
             for g in o.guestNames where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
         }
         for f in friends where !v.withIds.contains(f.id) { v.withIds.append(f.id) }
-        v.with.removeAll { typed in friends.contains { PastVisits.sameName(typed, $0.name) } }
+        let named = v.with
+        for f in friends {
+            func first(_ n: String) -> String { n.split(separator: " ").first.map { $0.lowercased() } ?? "" }
+            // You've just said it's them, so a different surname, as your contacts have it, is them too when it's the only one.
+            let alike = v.with.filter { first($0) == first(f.name) }
+            v.with.removeAll { PastVisits.sameName($0, f.name) || alike == [$0] }
+        }
+        v.namesOff = Array(Set(v.namesOff ?? []).union(named).subtracting(v.with))
+        let was = visits[i]
         visits[i] = v
-        enqueue(.putVisit(visitID))
+        enqueueVisit(visitID, was: was)
         enqueue(.tagOuting(visitID))
         return true
     }
@@ -1103,7 +1384,7 @@ final class Store: ObservableObject {
         // It ticked a spot off your Hit list: a later visit keeps the tick, otherwise the spot is still to do.
         if let gone = visits.first(where: { $0.id == v.id }), gone.fromHitList == true {
             if let i = visits.firstIndex(where: { $0.id != gone.id && $0.visitDate >= gone.visitDate && Outlet.same($0.place, gone.place) }) {
-                if visits[i].fromHitList != true { visits[i].fromHitList = true; enqueue(.putVisit(visits[i].id)) }
+                if visits[i].fromHitList != true { let was = visits[i]; visits[i].fromHitList = true; enqueueVisit(was.id, was: was) }
             } else if !wantToGo.contains(where: { Outlet.same($0, gone.place) }) {
                 setHitList(gone.place, on: true)
             }
@@ -1126,7 +1407,7 @@ final class Store: ObservableObject {
     func setArea(_ area: String, forPlace id: String) {
         for i in visits.indices where visits[i].place.id == id && visits[i].place.area != area {
             visits[i].place.area = area
-            enqueue(.putVisit(visits[i].id))
+            enqueue(.putPlace(visits[i].id))
         }
         if let i = wantToGo.firstIndex(where: { $0.id == id }), wantToGo[i].area != area {
             wantToGo[i].area = area
@@ -1148,7 +1429,7 @@ final class Store: ObservableObject {
             return changed
         }
         for i in visits.indices where visits[i].place.id == id {
-            if fix(&visits[i].place) { enqueue(.putVisit(visits[i].id)) }
+            if fix(&visits[i].place) { enqueue(.putPlace(visits[i].id)) }
         }
         if let i = wantToGo.firstIndex(where: { $0.id == id }), fix(&wantToGo[i]) { enqueue(.putList(Self.hitListKey)) }
         for i in lists.indices {
@@ -1164,7 +1445,7 @@ final class Store: ObservableObject {
             old = visits[i].place.experience
             if visits[i].place.cuisine == visits[i].place.experience.single { visits[i].place.cuisine = e.single }
             visits[i].place.experience = e
-            enqueue(.putVisit(visits[i].id))
+            enqueue(.putPlace(visits[i].id))
         }
         if let i = wantToGo.firstIndex(where: { $0.id == id }), wantToGo[i].experience != e {
             wantToGo[i].experience = e
@@ -1256,6 +1537,7 @@ final class Store: ObservableObject {
     /// What the server said about a list (its id, link, people and version), kept without touching the spots: an
     /// edit made while this was on its way stays, and goes up next against this version.
     private func adoptServer(_ out: ListDTO.Out, for id: String) {
+        if id == Self.hitListKey { hitVersion = out.version; hitBase = out.items.map { $0.place.place.id }; save(); return }
         guard let i = lists.firstIndex(where: { $0.id == id }) else { return }
         lists[i].serverId = out.listId ?? lists[i].serverId
         lists[i].shared = out.shared
@@ -1263,7 +1545,7 @@ final class Store: ObservableObject {
         lists[i].role = out.role ?? lists[i].role
         lists[i].owner = out.owner ?? lists[i].owner
         lists[i].collaborators = out.collaborators ?? lists[i].collaborators
-        if let v = out.version { lists[i].version = v; lists[i].baseIDs = out.items.map { $0.place.place.id } }
+        if let v = out.version { lists[i].version = v; lists[i].baseIDs = out.items.map { $0.place.place.id }; lists[i].baseName = out.name }
         save()
     }
 
@@ -1316,7 +1598,7 @@ final class Store: ObservableObject {
             }
             InviteWaiting.clear(code: code)
             await self.pullFriends()
-            let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
+            let name = FirstName.of(r.friend.name)
             if r.status == "requested" { Push.askForFriends() }
             self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
                                                   : String(localized: "You and \(name) are now friends.")
@@ -1450,9 +1732,11 @@ final class Store: ObservableObject {
         case tagOuting(String)
         /// Your ranking's order, whole.
         case putRankings
+        /// A visit's place tidied (its area, city or kind): only that goes, never the rest of this phone's copy.
+        case putPlace(String)
         var target: String {
             switch self {
-            case .putVisit(let id), .deleteVisit(let id): "v:" + id
+            case .putVisit(let id), .deleteVisit(let id), .putPlace(let id): "v:" + id
             case .tagOuting(let id): "o:" + id
             case .putRankings: "r:order"
             case .putList(let id), .deleteList(let id): "l:" + id
@@ -1471,7 +1755,27 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Visits changed here and not on the server yet, as they were before: only what's different goes up. The rest of this
+    /// phone's copy may be older than what your other phone saved, and used to go over it.
+    private var bases: [String: Visit] = [:]
+    /// The Hit list as the server last had it, for the same reason: see `SpotList.version`.
+    private var hitVersion: Int64?
+    private var hitBase: [String]?
+
+    /// A changed visit on its way up. `was`: how it was before; nil for a new one, which goes whole.
+    private func enqueueVisit(_ id: String, was: Visit?) {
+        if var was, bases[id] == nil, !rejected.contains("v:" + id), !pending.contains(.putVisit(id)) {
+            // Its place was tidied and that hasn't gone yet: it goes with this.
+            if pending.contains(.putPlace(id)) { was.place.area += " " }
+            bases[id] = was
+        }
+        enqueue(.putVisit(id))
+    }
+
     private func enqueue(_ op: PendingOp) {
+        // The whole visit is going up already, or was refused and is offered again whole: the place goes with it.
+        var op = op
+        if case .putPlace(let id) = op, rejected.contains(op.target) || pending.contains(.putVisit(id)) { op = .putVisit(id) }
         pending.removeAll { $0.target == op.target }
         pending.append(op)
         // The tags on a visit go after the visit itself, or the server hasn't got it to tag.
@@ -1481,6 +1785,18 @@ final class Store: ObservableObject {
         save()
         Task { await flush() }
     }
+
+    /// Visits and lists whose delete is still queued.
+    private var queuedDeletes: Set<String> {
+        Set(pending.filter { switch $0 { case .deleteVisit, .deleteList: true; default: false } }.map(\.target))
+    }
+
+    /// What was changed on this phone since `before` was noted, even if it has gone up in the meantime. An answer the
+    /// server was asked for back then may be older than these, so this phone's copy stands.
+    func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
+        before.waiting.union(generation.filter { before.count[$0.key, default: 0] != $0.value }.keys)
+    }
+    var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
 
     /// A visit that isn't on the server yet (still queued, or refused): photo backup waits for it.
     func onItsWay(_ visitID: String) -> Bool {
@@ -1494,14 +1810,27 @@ final class Store: ObservableObject {
         syncing = true
         let who = owner
         defer { syncing = false; save() }
-        while let op = pending.first {
+        while let op = pending.first(where: { !($0.isDelete && heldDeletes.contains($0.target)) }) {
             guard owner == who, API.token != nil else { return }
             let sentAt = generation[op.target, default: 0]
             let status: Int
-            do { status = try await send(op) } catch { return }   // offline or signed out: the next change, reconnect or launch tries again
+            do { status = try await send(op) } catch APIError.offline {
+                // No answer. iOS only says so when the network itself goes and comes back, which weak signal, a hotel's
+                // wifi or a server restarting never does: so it's tried again, every half minute at most.
+                retryLater(atMost: 30)
+                return
+            } catch { return }   // signed out: signing in tries again
             guard owner == who else { return }                    // signed out while it was sending
             if (200..<300).contains(status) || (op.isDelete && (status == 404 || status == 410)) {
                 finished(op, sentAt: sentAt)
+                switch op {
+                case .putVisit(let id) where !pending.contains(op):
+                    bases[id] = nil
+                    // Your part of the bill, worked out here, on the copy that came back.
+                    if let o = visits.first(where: { $0.id == id })?.outingId.flatMap({ OutingStore.shared.byId[$0] }) { nameGuests(from: o); takeShare(from: o, asked: changeMark) }
+                case .deleteVisit(let id) where !pending.contains(op): bases[id] = nil
+                default: break
+                }
             } else if [400, 403, 404, 409, 410, 413, 422].contains(status) {
                 // The server won't take it as it is. Keep it here rather than lose it, and offer it again next launch.
                 if op.isPut { rejected.insert(op.target) }
@@ -1522,9 +1851,9 @@ final class Store: ObservableObject {
         pending.removeAll { $0.target == op.target }
     }
 
-    private func retryLater() {
+    private func retryLater(atMost longest: Double = 300) {
         guard retryTask == nil else { return }
-        let wait = retryDelay
+        let wait = min(retryDelay, longest)
         retryDelay = min(retryDelay * 2, 300)
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
@@ -1542,17 +1871,49 @@ final class Store: ObservableObject {
         switch op {
         case .putVisit(let id):
             guard let v = visits.first(where: { $0.id == id }) else { return 200 }   // gone since; nothing to send
-            return try await API.send("PUT", "/visits/\(id)", body: VisitDTO(v))
+            let base = bases[id]
+            let (status, data) = try await API.sendReading("PUT", "/visits/\(id)", body: VisitDTO(v, since: base))
+            // What your other phone saved comes back with the answer. Not over anything changed here while it was sending.
+            struct R: Decodable { let visit: VisitDTO.Out }
+            if (200..<300).contains(status), base != nil, let r = try? JSONDecoder.api.decode(R.self, from: data),
+               let i = visits.firstIndex(where: { $0.id == id }), visits[i] == v {
+                let l = visits[i]
+                var new = Self.fresh(r.visit, over: l, photos: l.photoFiles)
+                new.videoFiles = l.videoFiles
+                visits[i] = new
+                visits.sort(by: Facts.newer)
+            }
+            return status
+        case .putPlace(let id):
+            guard let v = visits.first(where: { $0.id == id }) else { return 200 }
+            var body = VisitDTO(v)
+            body.placeOnly = true
+            return try await API.send("PUT", "/visits/\(id)", body: body)
         case .tagOuting(let id):
             // Made Just me since: there's nobody to tag.
             guard let v = visits.first(where: { $0.id == id }), !v.isJustMe else { return 200 }
             // Friends go by id; only the names that aren't a friend go as guests, so nobody shows up twice.
             let body = OutingTagBody(friendIds: v.withIds, guests: guestNames(v.with, tagged: v.withIds), bill: v.bill,
-                                     clearBill: v.bill == nil && v.clearBill == true ? true : nil)
+                                     clearBill: v.bill == nil && v.clearBill == true ? true : nil, newBill: v.bill != nil && v.newBill == true ? true : nil,
+                                     takenOff: (v.takenOff ?? []).filter { !v.withIds.contains($0) }, namesOff: v.namesOff ?? [])
             let (status, data) = try await API.sendReading("PUT", "/outings/by-visit/\(id)", body: body)
             // The visit now belongs to a shared visit: remember which, so the Together section can show it.
-            struct R: Decodable { struct O: Decodable { let id: String }; let outing: O? }
+            struct R: Decodable { struct O: Decodable { let id: String }; let outing: O?; let billKept: Bool? }
+            if (200..<300).contains(status), v.newBill == true, let i = visits.firstIndex(where: { $0.id == id }), visits[i].bill == v.bill {
+                visits[i].newBill = nil
+                // Somebody had split it already, and this phone hadn't heard: theirs stays, and what you spent follows it.
+                if (try? JSONDecoder.api.decode(R.self, from: data))?.billKept == true {
+                    visits[i].bill = nil
+                    banner = String(localized: "The bill was split already, so that one stays.")
+                }
+            }
             if (200..<300).contains(status), let i = visits.firstIndex(where: { $0.id == id }), visits[i].clearBill != nil { visits[i].clearBill = nil }
+            // Gone from the server: said once, so a friend putting them back later isn't undone from here.
+            if (200..<300).contains(status), let i = visits.firstIndex(where: { $0.id == id }), visits[i].takenOff != nil || visits[i].namesOff != nil {
+                let ids = Set(visits[i].takenOff ?? []).subtracting(v.takenOff ?? []), names = Set(visits[i].namesOff ?? []).subtracting(v.namesOff ?? [])
+                visits[i].takenOff = ids.isEmpty ? nil : Array(ids)
+                visits[i].namesOff = names.isEmpty ? nil : Array(names)
+            }
             if (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data),
                let i = visits.firstIndex(where: { $0.id == id }), visits[i].outingId != r.outing?.id, let o = r.outing {
                 visits[i].outingId = o.id
@@ -1599,13 +1960,32 @@ final class Store: ObservableObject {
         save()
     }
 
+    /// Photos and clips that were still coming in when the visit was logged. Undone since: the files go.
+    func addLate(photos files: [String], clips: [String], to id: String, change: UUID?) {
+        guard !(change.map(undone.contains) ?? false), let i = visits.firstIndex(where: { $0.id == id }) else { Photos.delete(files); Videos.discard(clips); return }
+        let room = max(0, 10 - visits[i].photoFiles.count), clipRoom = max(0, Videos.perVisit - visits[i].videoFiles.count)
+        visits[i].photoFiles += files.prefix(room)
+        visits[i].videoFiles += clips.prefix(clipRoom)
+        if let change, change == newestChange {
+            lateFiles = (change, id, (lateFiles?.change == change ? lateFiles!.files : []).union(files).union(clips))
+        }
+        Photos.delete(Array(files.dropFirst(room))); Videos.discard(Array(clips.dropFirst(clipRoom)))
+        save()
+        Task { await PhotoSync.shared.run() }
+    }
+
     private func listBody(_ id: String) -> ListDTO? {
-        if id == Self.hitListKey { return ListDTO(name: "Hit list", emoji: "📌", items: wantToGo.map { .init(placeKey: $0.id, place: .init($0)) }) }
+        if id == Self.hitListKey {
+            return ListDTO(name: "Hit list", emoji: "📌", items: wantToGo.map { .init(placeKey: $0.id, place: .init($0)) },
+                           baseVersion: hitVersion, checkVersion: hitVersion == nil ? nil : true)
+        }
         guard let l = lists.first(where: { $0.id == id }) else { return nil }
         // Always with the version it started from. Not known (an older list, or changed on another phone): 0, which
         // a list with collaborators turns away with the latest, so nothing of theirs is written over.
         return ListDTO(name: l.name, emoji: l.emoji, items: l.places.map { .init(placeKey: $0.id, place: .init($0)) },
-                       baseVersion: l.serverId == nil && l.version == nil ? nil : (l.version ?? 0))
+                       baseVersion: l.serverId == nil && l.version == nil ? nil : (l.version ?? 0),
+                       // One only you edit is checked too: your other phone may have changed it.
+                       checkVersion: l.version == nil || l.baseIDs == nil ? nil : true)
     }
 
     // MARK: Lists friends edit together (R2)
@@ -1633,8 +2013,19 @@ final class Store: ObservableObject {
 
     /// A 409: the list as it is now on the server, with this phone's changes laid over it.
     private func mergeConflict(_ id: String, with latest: ListDTO.Out) {
+        if id == Self.hitListKey {
+            let theirs = latest.items.map { $0.place.place }, ids = Set(theirs.map(\.id))
+            let merged = Self.merge(base: hitBase, mine: wantToGo, theirs: theirs)
+            // Newest first, as it's added to.
+            let list = merged.filter { !ids.contains($0.id) } + merged.filter { ids.contains($0.id) }
+            if list.map(\.id) != wantToGo.map(\.id) { wantToGo = list }
+            hitVersion = latest.version; hitBase = theirs.map(\.id)
+            save()
+            return
+        }
         guard let i = lists.firstIndex(where: { $0.id == id }) else { return }
         let merged = Self.merge(base: lists[i].baseIDs, mine: lists[i].places, theirs: latest.items.map { $0.place.place })
+        if let was = lists[i].baseName, was == lists[i].name { lists[i].name = latest.name }
         adoptServer(latest, for: id)
         lists[i].places = merged
         save()
@@ -1714,11 +2105,46 @@ final class Store: ObservableObject {
         await pullEverything(waitForPhotos: false)
     }
 
+    /// The server's copy of a visit, with what only this phone knows: who was tagged by id, and the split as you set it.
+    private static func fresh(_ o: VisitDTO.Out, over l: Visit?, photos: [String]) -> Visit {
+        var v = o.visit(photos: photos)
+        guard let l else { return v }
+        v.withIds = l.withIds; v.bill = l.bill
+        v.takenOff = l.takenOff; v.namesOff = l.namesOff; v.clearBill = l.clearBill; v.newBill = l.newBill
+        v.loggedAt = l.loggedAt ?? v.loggedAt
+        // A server that doesn't say: what you chose on this phone stands.
+        if o.justMe == nil { v.justMe = l.justMe }
+        // Logged before the day went up with visits: this phone's day stands over one read from the instant.
+        if o.answers?[Visit.dayAnswer] == nil, let d = l.day { v.pin(to: d) }
+        return v
+    }
+
+    /// When the server's copy last came down.
+    private var pulledAt: Date?
+    private var pulling = false
+
+    /// Back in Chili after a while: whatever your other phone saved meanwhile comes down before you change anything here.
+    func pullIfStale() async {
+        guard !pulling, pulledAt.map({ Date.now.timeIntervalSince($0) > 30 }) ?? true else { return }
+        await pullEverything(waitForPhotos: false)
+    }
+
+    /// Before anything is tidied without being asked: this phone has the server's copy (or nobody's signed in).
+    func caughtUp() async -> Bool {
+        for _ in 0..<60 {
+            if demo || API.token == nil || pulledAt != nil { return true }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return false
+    }
+
     /// After sign-in and on launch: push local changes, then take the server's copy.
     func pullEverything(waitForPhotos: Bool = true) async {
         guard !demo, !loadBlocked, API.token != nil else { return }
+        pulling = true
+        defer { pulling = false }
         await flush()
-        let who = owner
+        let who = owner, asked = changeMark
         do {
             struct VR: Decodable { let visits: Lossy<VisitDTO.Out> }
             struct LR: Decodable { let lists: Lossy<ListDTO.Out> }
@@ -1727,8 +2153,9 @@ final class Store: ObservableObject {
             // Not there on an older server: this phone's order stands.
             let order: RankingsBody? = try? await API.call("GET", "/rankings")
             guard owner == who else { return }   // signed out or switched account while this was loading
-            // What's still on its way up, worked out now, after the wait: something logged during it is kept.
-            let waiting = Set(pending.map(\.target)).union(rejected)
+            // What's still on its way up, worked out now, after the wait, and what went up during it: on a slow
+            // connection the server's answer can be from before you logged, so something logged meanwhile is kept.
+            let waiting = Set(pending.map(\.target)).union(rejected).union(changed(since: asked))
 
             let photoIndex = Dictionary(visits.map { ($0.id, $0.photoFiles) }, uniquingKeysWith: { a, _ in a })
             // Kept on this phone only: who was tagged by id, and the split as you set it.
@@ -1737,25 +2164,22 @@ final class Store: ObservableObject {
             Reactions.shared.rememberServerIds(vr.visits.items.compactMap { o in o.id.map { (clientKey: o.clientKey, id: $0) } })
             var merged: [Visit] = [], have = Set<String>()
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
-                var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
-                v.videoFiles = videoIndex[o.clientKey] ?? []
-                if let l = localIndex[o.clientKey] {
-                    v.withIds = l.withIds; v.bill = l.bill
-                    v.loggedAt = l.loggedAt ?? v.loggedAt
-                    // A server that doesn't say: what you chose on this phone stands.
-                    if o.justMe == nil { v.justMe = l.justMe }
-                    // Logged before the day went up with visits: this phone's day stands over one read from the instant.
-                    if o.answers?[Visit.dayAnswer] == nil, let d = l.day { v.pin(to: d) }
-                }
+                var v = Self.fresh(o, over: localIndex[o.clientKey], photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
+                v.videoFiles = videoIndex[o.clientKey] ?? PhotoIndex.clips(for: o.clientKey)
                 merged.append(v)
             }
             // Yours wins for anything still on its way up (an edit the server hasn't got yet, a visit it refused).
             // A delete on its way up isn't here, so the server's old copy doesn't come back either.
             for v in visits where waiting.contains("v:" + v.id) && have.insert(v.id).inserted { merged.append(v) }
             visits = merged.sorted(by: Facts.newer)
+            // Worked out on the phone from the shared visit: again on the fresh copy, so totals don't step back and forth.
+            for o in OutingStore.shared.byId.values { nameGuests(from: o); takeShare(from: o, asked: asked) }
 
             if !waiting.contains("l:" + Self.hitListKey) {
-                wantToGo = lr.lists.items.first { $0.clientKey == Self.hitListKey && !$0.isEditor }?.items.map { $0.place.place } ?? wantToGo
+                if let hit = lr.lists.items.first(where: { $0.clientKey == Self.hitListKey && !$0.isEditor }) {
+                    wantToGo = hit.items.map { $0.place.place }
+                    hitVersion = hit.version; hitBase = hit.items.map { $0.place.place.id }
+                }
             }
             // A list with a change still on its way up stays as this phone has it, version and all: the change goes
             // up against the version it was made on, and the server's 409 brings any newer edits to merge.
@@ -1768,6 +2192,7 @@ final class Store: ObservableObject {
             // The server has never had your order (or lost it): it gets this phone's.
             if let order, order.rankings == nil, rankings.values.contains(where: { !$0.isEmpty }) { enqueue(.putRankings) }
             save()
+            pulledAt = .now
             if waitForPhotos { await PhotoSync.shared.run(download: true) } else { Task { await PhotoSync.shared.run(download: true) } }
         } catch {}   // signed out on the server: already dealt with (API.raw)
     }
@@ -1777,7 +2202,7 @@ final class Store: ObservableObject {
         struct FR: Decodable { let friends: [Friend]; let incoming: [Friend]; let outgoing: [Friend]? }
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
-        let who = owner
+        let who = owner, asked = changeMark
         let fr: FR? = try? await API.call("GET", "/friends")
         let feed: Feed? = try? await API.call("GET", "/feed")
         let br: BR? = try? await API.call("GET", "/blocks")
@@ -1786,7 +2211,10 @@ final class Store: ObservableObject {
         friendsLoadFailed = fr == nil
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
+        // The same for someone blocked, removed or unblocked while this was loading.
+        let meanwhile = Set(changed(since: asked).filter { $0.hasPrefix("f:") }.map { String($0.dropFirst(2)) })
         let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))
+            .union(meanwhile.filter { id in !friends.contains { $0.id == id } })
         if let fr {
             friends = fr.friends.filter { !gone.contains($0.id) }
             incoming = fr.incoming.filter { !gone.contains($0.id) }
@@ -1798,7 +2226,8 @@ final class Store: ObservableObject {
         }
         if let br {
             let unblocking = Set(pending.compactMap { op -> String? in if case .unblock(let id) = op { return id } else { return nil } })
-            let blocking = blocked.filter { f in pending.contains(.block(f.id)) && !br.blocked.contains { $0.id == f.id } }
+                .union(meanwhile.filter { id in !blocked.contains { $0.id == id } })
+            let blocking = blocked.filter { f in (pending.contains(.block(f.id)) || meanwhile.contains(f.id)) && !br.blocked.contains { $0.id == f.id } }
             blocked = br.blocked.filter { !unblocking.contains($0.id) } + blocking
         }
         save()
@@ -1831,6 +2260,7 @@ final class Store: ObservableObject {
     func claim(_ id: String) {
         guard !demo, owner == nil else { return }
         owner = id
+        unpark(id)   // Chili was closed in the middle of signing in: what was put aside still comes back
         save()
     }
 
@@ -1848,13 +2278,19 @@ final class Store: ObservableObject {
         retryTask?.cancel(); retryTask = nil
         // A save still being written belongs to the account going away: let it land, then remove the file.
         Self.writer.sync {}
+        // An Undo still on offer belongs to that account too.
+        undoOffer = nil; undoRevert = nil; heldUndo = nil; heldDeletes = []
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         Reactions.shared.reset()
         ClosedPlaces.shared.reset()
+        bases = [:]; hitVersion = nil; hitBase = nil
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
     }
+
+    /// Something here isn't in the account yet, so nothing may say it's backed up.
+    var unsent: Bool { !pending.isEmpty || !rejected.isEmpty || PhotoSync.shared.unsent }
 
     /// Signing out with changes the server hasn't got yet (offline, or it was down): they're put aside for this
     /// account, not deleted, and come back the next time it signs in on this phone.
@@ -1875,10 +2311,11 @@ final class Store: ObservableObject {
         for v in s.visits where targets.contains("v:" + v.id) {
             visits.removeAll { $0.id == v.id }
             visits.append(v)
+            if let b = s.bases?[v.id] { bases[v.id] = b }
         }
         visits.sort(by: Facts.newer)
         if targets.contains(PendingOp.putRankings.target) { rankings = s.rankings }
-        if targets.contains("l:" + Self.hitListKey) { wantToGo = s.wantToGo + wantToGo.filter { !s.wantToGo.contains($0) } }
+        if targets.contains("l:" + Self.hitListKey) { wantToGo = s.wantToGo + wantToGo.filter { !s.wantToGo.contains($0) }; hitVersion = s.hitVersion; hitBase = s.hitBase }
         for l in s.lists where targets.contains("l:" + l.id) {
             lists.removeAll { $0.id == l.id }
             lists.append(l)
@@ -1905,6 +2342,7 @@ final class Store: ObservableObject {
         var pending: [PendingOp] = []
         var owner: String? = nil
         var rejected: [String]? = nil
+        var bases: [String: Visit]? = nil, hitVersion: Int64? = nil, hitBase: [String]? = nil
 
         init() {}
         /// Forgiving: a field this build can't read is left empty instead of losing the whole file.
@@ -1922,6 +2360,9 @@ final class Store: ObservableObject {
             pending = (try? c.decode(Lossy<PendingOp>.self, forKey: .pending))?.items ?? []
             owner = (try? c.decodeIfPresent(String.self, forKey: .owner)) ?? nil
             rejected = (try? c.decodeIfPresent([String].self, forKey: .rejected)) ?? nil
+            bases = (try? c.decodeIfPresent([String: Visit].self, forKey: .bases)) ?? nil
+            hitVersion = (try? c.decodeIfPresent(Int64.self, forKey: .hitVersion)) ?? nil
+            hitBase = (try? c.decodeIfPresent([String].self, forKey: .hitBase)) ?? nil
         }
     }
 
@@ -1951,7 +2392,7 @@ final class Store: ObservableObject {
         }
         visits = s.visits.sorted(by: Facts.newer); wantToGo = s.wantToGo; lists = s.lists; friends = s.friends; incoming = s.incoming
         friendVisits = s.friendVisits; blocked = s.blocked; indexes = s.indexes; rankings = s.rankings; pending = s.pending
-        owner = s.owner
+        owner = s.owner; bases = s.bases ?? [:]; hitVersion = s.hitVersion; hitBase = s.hitBase
         // Anything the server refused last time is offered again: a newer build or server may take it now.
         for t in s.rejected ?? [] where !pending.contains(where: { $0.target == t }) {
             let id = String(t.dropFirst(2))
@@ -1972,6 +2413,7 @@ final class Store: ObservableObject {
         s.visits = visits; s.wantToGo = wantToGo; s.lists = lists; s.friends = friends; s.incoming = incoming
         s.friendVisits = friendVisits; s.blocked = blocked; s.indexes = indexes; s.rankings = rankings; s.pending = pending
         s.owner = owner; s.rejected = rejected.isEmpty ? nil : Array(rejected)
+        s.bases = bases.isEmpty ? nil : bases; s.hitVersion = hitVersion; s.hitBase = hitBase
         return s
     }
 
@@ -2043,7 +2485,7 @@ final class Store: ObservableObject {
                 // Comes back as yours alone: the old public link and server id belonged to the list as it was.
                 var l = l
                 l.serverId = nil; l.shared = nil; l.shareUrl = nil
-                l.role = nil; l.owner = nil; l.collaborators = nil; l.version = nil; l.baseIDs = nil
+                l.role = nil; l.owner = nil; l.collaborators = nil; l.version = nil; l.baseIDs = nil; l.baseName = nil
                 lists.append(l); newLists += 1; ops.append(.putList(l.id))
             }
         }
@@ -2127,31 +2569,43 @@ struct LogResult {
     var compared = false
 }
 
-/// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.
+/// Which photo and video files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.
 enum PhotoIndex {
-    private static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("photo-index.json")
+    private struct Index {
+        let name: String
+        var cache: [String: [String]]? = nil
+        private var file: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(name) }
+        mutating func all() -> [String: [String]] {
+            if let cache { return cache }
+            let read = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+            cache = read
+            return read
+        }
+        mutating func save(_ visits: [Visit], _ files: (Visit) -> [String]) {
+            let before = all()
+            var now = before
+            for v in visits { let f = files(v); now[v.id] = f.isEmpty ? nil : f }
+            // Nothing new: no write (this runs after every change to the store).
+            if now == before { return }
+            cache = now
+            if let data = try? JSONEncoder().encode(now) { try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+        }
+        mutating func wipe() { cache = [:]; try? FileManager.default.removeItem(at: file) }
     }
-    private static var cache: [String: [String]]? = nil
-    static func files(for visitID: String) -> [String] {
-        if cache == nil { cache = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:] }
-        return cache?[visitID] ?? []
-    }
-    static func save(_ visits: [Visit]) {
-        var all = cache ?? (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
-        let before = all
-        for v in visits { all[v.id] = v.photoFiles.isEmpty ? nil : v.photoFiles }
-        cache = all
-        // Nothing new: no write (this runs after every change to the store).
-        if all == before { return }
-        if let data = try? JSONEncoder().encode(all) { try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
-    }
-    static func wipe() { cache = [:]; try? FileManager.default.removeItem(at: file) }
+    private static var photos = Index(name: "photo-index.json"), videos = Index(name: "video-index.json")
+    static func files(for visitID: String) -> [String] { photos.all()[visitID] ?? [] }
+    static func clips(for visitID: String) -> [String] { videos.all()[visitID] ?? [] }
+    static func save(_ visits: [Visit]) { photos.save(visits, \.photoFiles); videos.save(visits, \.videoFiles) }
+    static func wipe() { photos.wipe(); videos.wipe() }
 }
 
 // MARK: - Wire formats
 
 struct PlaceDTO: Codable {
+    func same(as o: PlaceDTO) -> Bool {
+        key == o.key && name == o.name && experience == o.experience && cuisine == o.cuisine && area == o.area && city == o.city
+            && country == o.country && lat == o.lat && lng == o.lng
+    }
     var key: String, name: String, experience: Experience
     var cuisine: String?, area: String?, city: String?, country: String?
     var lat: Double?, lng: Double?, applePlaceId: String?
@@ -2188,6 +2642,31 @@ struct VisitDTO: Encodable {
     let outingId: String?
     /// Left out until it's been chosen, so nothing here can show friends a visit another phone set to Just me.
     let justMe: Bool?
+    /// Only the place is new (its area, city or kind): the server leaves the rest of the visit as it has it.
+    var placeOnly: Bool? = nil
+    /// What's different from the copy it was edited on: the server takes only those. Nil: a new visit, taken whole.
+    var changed: [String]? = nil
+    var changedAnswers: [String]? = nil
+    var baseNames: [String]? = nil
+
+    init(_ v: Visit, since base: Visit?) {
+        self.init(v)
+        guard let base else { return }
+        let b = VisitDTO(base)
+        var c: [String] = []
+        if !place.same(as: b.place) { c.append("place") }
+        if visitDate != b.visitDate { c.append("visitDate") }
+        if verdict != b.verdict { c.append("verdict") }
+        if rank != b.rank { c.append("rank") }
+        if moment != b.moment { c.append("moment") }
+        if vibes != b.vibes { c.append("vibes") }
+        if (note ?? "") != (b.note ?? "") { c.append("note") }
+        if withNames != b.withNames { c.append("withNames"); baseNames = b.withNames }
+        if justMe != b.justMe { c.append("justMe") }
+        if outingId != b.outingId { c.append("outingId") }
+        changed = c
+        changedAnswers = Set(answers.keys).union(b.answers.keys).filter { answers[$0] != b.answers[$0] }.sorted()
+    }
     init(_ v: Visit) {
         justMe = v.justMe
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank
@@ -2240,6 +2719,8 @@ struct ListDTO: Encodable {
     var shared: Bool? = nil
     /// The version the edit started from. On a list with collaborators, a stale one is refused (409, with the latest).
     var baseVersion: Int64? = nil
+    /// Refused when it's out of date even if only you edit it.
+    var checkVersion: Bool? = nil
     /// Owner only: the friends who can edit it. Left out: unchanged.
     var collaboratorIds: [String]? = nil
     struct Out: Decodable {
@@ -2257,7 +2738,7 @@ struct ListDTO: Encodable {
         var spotList: SpotList {
             SpotList(id: localID, name: name, emoji: emoji ?? "✨", places: items.map { $0.place.place },
                      serverId: listId, shared: shared, shareUrl: shareUrl, role: role, owner: owner,
-                     collaborators: collaborators, version: version, baseIDs: items.map { $0.place.place.id })
+                     collaborators: collaborators, version: version, baseIDs: items.map { $0.place.place.id }, baseName: name)
         }
     }
     /// The 409's body: the list as it is now.

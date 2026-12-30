@@ -7,14 +7,19 @@ initdb -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
 pg_ctl -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start >/dev/null
 createdb -U postgres -h localhost chili
 export DATABASE_URL=postgresql://postgres@localhost:5432/chili PORT=8099 UPLOAD_DIR="$RUNNER_TEMP/uploads" PUBLIC_MEDIA_BASE=http://localhost:8099 PUBLIC_WEB_BASE=http://localhost:8099 FORCE_STORE_UPDATE=off
-# The made-up editor that UsernameUITests signs in as.
-export ADMIN_EMAILS=apple-dev-chilieditor@users.yournextspot.app
+# No price screen comes up by itself in the middle of a test about something else. Ask's own tests turn it on (ask-stub.mjs).
+export PRO_ASK_EVERY=0
 mkdir -p "$UPLOAD_DIR"
+here="${0:A:h}"
 cd "$1"
 npm ci --no-audit --no-fund --loglevel=error >/dev/null
 cd server
 npx prisma generate >/dev/null
-npx prisma migrate deploy >/dev/null
+# A busy runner can take longer to answer than Prisma waits. Postgres is up by now, so ask again.
+for i in {1..6}; do npx prisma migrate deploy >/dev/null && break; [[ $i == 6 ]] && exit 1; sleep 5; done
 nohup npx tsx src/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &
-for i in {1..60}; do curl -s -m 2 -o /dev/null http://localhost:8099/api/health && { echo "Server up"; exit 0 }; sleep 1; done
+for i in {1..60}; do curl -s -m 2 -o /dev/null http://localhost:8099/api/health && {
+  # Ask's questions, understood without an AI model (see ask-stub.mjs), at localhost:8098.
+  nohup node "$here/ask-stub.mjs" > "$RUNNER_TEMP/ask.log" 2>&1 &
+  for j in {1..20}; do curl -s -m 2 -o /dev/null http://localhost:8098/api/health && { echo "Server up"; exit 0 }; sleep 1; done; }; sleep 1; done
 tail -30 "$RUNNER_TEMP/server.log"; exit 1

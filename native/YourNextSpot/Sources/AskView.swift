@@ -1,0 +1,584 @@
+#if !APPCLIP
+import SwiftUI
+import CoreImage.CIFilterBuiltins
+
+// MARK: - Ask Chili: the screen
+//
+// One question, one answer. The shape on top does the acting, the words under it do the telling, and the field never
+// leaves the bottom. Asking again changes the screen: there's no list of messages to scroll back through.
+
+/// Ask is dark whatever the phone is set to. The clock and the tab bar belong to the window, so the window is told.
+@MainActor
+final class AskPage: ObservableObject {
+    static let shared = AskPage()
+    @Published var isOpen = false
+}
+
+struct AskView: View {
+    /// Its tab is the one showing.
+    var isOn: Bool
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var session: Session
+    @StateObject private var talk = AskTalk()
+    @ObservedObject private var pro = Pro.shared
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var textSize
+    @FocusState private var writing: Bool
+    @State private var text = ""
+    @State private var typed = 0
+    @State private var path = NavigationPath()
+    /// The suitcase is on its way down into the Trips tab.
+    @State private var sinking = false
+    /// The words go first, so it never falls through them.
+    @State private var hushed = false
+    @State private var adding = false
+    @State private var offering: ProFrom?
+    /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
+    /// `ready`: the one the account and prices were read for. `limited`: told in this visit that the free ones are gone.
+    @State private var thanking = false
+    @State private var opened = 0
+    @State private var ready = 0
+    @State private var limited = false
+    @AppStorage("ask.offered") private var offeredAt = 0.0
+    @State private var left: Date?
+    @Environment(\.scenePhase) private var phase
+    /// A pick Apple Maps doesn't have: tapping it says so.
+    @State private var unplaced: String?
+    /// The answer that has been let through. Any other that counts waits behind Chili Pro once the free three are gone.
+    @State private var paid = 0
+    /// The picture coming up through the metal, and whether the real one lies on it yet.
+    @State private var picture: UIImage?
+    @State private var landed = false
+    /// Where the title ends and where the words begin.
+    @State private var top: CGFloat = 0
+    @State private var bottom: CGFloat = 0
+
+    private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
+    /// Nothing is on top of it, so the shape may draw.
+    private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking }
+    private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            page
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .appDestinations()
+        }
+        .fullScreenCover(isPresented: $adding) { SearchAddView().chosenAppearance() }
+        .alert("Couldn't find it on Maps", isPresented: Binding(get: { unplaced != nil }, set: { if !$0 { unplaced = nil } })) { Button("OK", role: .cancel) {} } message: {
+            Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
+        }
+        .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
+        .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
+        .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
+        .onChange(of: phase) { _, p in
+            if p == .background { left = .now }
+            // The same visit for as long as ProNudge says so.
+            if p == .active { if let l = left, Date.now.timeIntervalSince(l) >= ProTiming.away { limited = false }; left = nil }
+        }
+        .onChange(of: isOn && path.isEmpty, initial: true) { _, on in AskPage.shared.isOpen = on }
+        .onChange(of: talk.turn) { landedAnswer() }
+        // Someone else signed in: the last person's question goes with them.
+        .onChange(of: session.user?.id) { clear() }
+        .sensoryFeedback(.impact(weight: .medium, intensity: 0.7), trigger: talk.turn)
+        .task {
+            #if DEBUG
+            // Tests and pictures: `-ask "that hummus"` asks as soon as the tab is up.
+            if isOn, let q = Launch.value("-ask"), Launch.once("-ask") { send(q) }
+            #endif
+        }
+    }
+
+    // MARK: The page
+
+    private var page: some View {
+        GeometryReader { g in
+            ZStack(alignment: .top) {
+                AskShapeView.ground.ignoresSafeArea()
+                // On top of nothing, so its own height never pushes the field down: with the keyboard up it's taller than the page.
+                Color.clear.overlay(alignment: .top) { shape(g.size, g.frame(in: .global).minY) }
+                VStack(alignment: .leading, spacing: 0) {
+                    header.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { top = $0 }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .leading, spacing: 0) {
+                        // At rest there are no words. Left in, only the scroll view would be there to fit, and it would take all the
+                        // room and hide the shape.
+                        if case .resting = talk.stage {} else {
+                            ViewThatFits(in: .vertical) {
+                                words
+                                ScrollView { words }.scrollBounceBehavior(.basedOnSize)
+                            }
+                        }
+                        followUps
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
+                    field
+                }
+                .readableColumn()
+                .opacity(hushed ? 0 : 1)
+            }
+        }
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder private var header: some View {
+        if case .resting = talk.stage {
+            Text("Where to next?").typo(.large).foregroundStyle(Ember.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.title")
+                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 4)
+                .transition(.opacity)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                // A very long question scrolls in its own few lines, so the answer always has room.
+                Group { if talk.question.count > (textSize.isAccessibilitySize ? 40 : 110) { ScrollView { asked }.frame(height: 88).alignmentGuide(.firstTextBaseline) { _ in UIFontMetrics(forTextStyle: .body).scaledValue(for: 16) } } else { asked } }
+                Button { withAnimation(Weight.fade) { clear() } } label: {
+                    Text("New").font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.pressable).accessibilityLabel("New question").accessibilityIdentifier("ask.new")
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 8)
+            .transition(.opacity)
+        }
+    }
+
+    private var asked: some View {
+        Text(talk.question).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .accessibilityIdentifier("ask.question")
+    }
+
+    // MARK: The shape
+
+    /// A held answer gives nothing away: not the number of cups, not who's bigger.
+    private var pose: AskPose {
+        switch talk.stage {
+        case .resting: return text.isEmpty ? .resting : .typing(AskWords.form(text))
+        case .consent: return .resting
+        case .looking: return .looking([.pin, AskWords.form(talk.question) ?? .fork])
+        case .answered(let r):
+            guard locked else { return r.pose }
+            switch r.pose {
+            case .count(let f, _): return .holding(f)
+            case .people, .split: return .holding(.person)
+            default: return r.pose
+            }
+        }
+    }
+    private var isPhoto: Bool { if case .photo = pose { true } else { false } }
+
+    private func shape(_ page: CGSize, _ origin: CGFloat) -> some View {
+        let width = page.width, w = min(width, 520), size = CGSize(width: w, height: w * CGFloat(AskMotion.height / AskMotion.width)), u = AskShapeView.unit(size)
+        // It takes the room the words leave it, and gets smaller before a word does.
+        let room = max(0, bottom - top), k = min(1, room / ((isPhoto ? 318 : 330) * u))
+        let middle = AskShapeView.frame(of: pose, in: size).map { $0.midY - size.height / 2 } ?? 0
+        let there = (top + bottom) / 2 - origin - size.height / 2 - middle * k
+        let seen = room > 84
+        return ZStack(alignment: .topLeading) {
+            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen, spoken: spoken)
+                // A tap beside the words puts the keyboard away.
+                .simultaneousGesture(TapGesture().onEnded { writing = false })
+            // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
+            if k < 0.98, !isPhoto { sides(size) }
+            // Falling, it's alone on the page: a soft pool of light, no edges.
+            EllipticalGradient(stops: [.init(color: AskShapeView.ground.opacity(0), location: 0), .init(color: AskShapeView.ground.opacity(0), location: 0.42), .init(color: AskShapeView.ground, location: 0.9)], center: .center)
+                .opacity(hushed ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
+            if landed, let picture, let f = AskShapeView.frame(of: pose, in: size) {
+                Image(uiImage: picture).resizable().scaledToFill().frame(width: f.width, height: f.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
+                    .offset(x: f.minX, y: f.minY)
+                    .transition(.opacity)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .scaleEffect(max(k, 0.2))
+        .offset(y: there)
+        .opacity(seen ? 1 : 0)
+        .frame(width: width, alignment: .center)
+        .animation(still ? nil : Weight.settle, value: there)
+        .animation(still ? nil : Weight.settle, value: k)
+        // Down onto the Trips tab, the middle one, getting smaller as it goes. It stays there in sight until Trips opens.
+        // A wide window's tabs aren't down there: it fades.
+        .scaleEffect(sinking && !still && width < 600 ? 0.5 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
+        .offset(y: sinking && !still && width < 600 ? page.height - 26 - (there + middle * k + size.height / 2) : 0)
+        .opacity(sinking && (still || width >= 600) ? 0 : 1)
+        .task(id: pictureKey) { await bringUp() }
+    }
+
+    private func sides(_ size: CGSize) -> some View {
+        let g = AskShapeView.ground
+        let fade = Gradient(stops: [.init(color: g, location: 0), .init(color: g.opacity(0.86), location: 0.25), .init(color: g.opacity(0.42), location: 0.55), .init(color: g.opacity(0), location: 1)])
+        return HStack(spacing: 0) {
+            LinearGradient(gradient: fade, startPoint: .leading, endPoint: .trailing).frame(width: size.width * 0.26)
+            Spacer(minLength: 0)
+            LinearGradient(gradient: fade, startPoint: .trailing, endPoint: .leading).frame(width: size.width * 0.26)
+        }
+        .frame(width: size.width, height: size.height).allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private var spoken: LocalizedStringKey {
+        switch talk.stage {
+        case .resting: "Ready for a question"
+        case .consent: "Waiting for your answer"
+        case .looking: "Looking"
+        case .answered: "The answer is below"
+        }
+    }
+
+    // MARK: The picture
+
+    private var pictureKey: String { "\(talk.turn)|\(reply?.visit?.id ?? "")|\(locked)" }
+
+    private func bringUp() async {
+        landed = false
+        guard let v = reply?.visit else { picture = nil; return }
+        let hide = locked, plain = await AskPicture.of(v, named: !hide)
+        guard !Task.isCancelled else { return }
+        picture = hide ? AskPicture.blurred(plain) : plain
+        // The metal takes this long to go still; then the real picture lies exactly on it.
+        try? await Task.sleep(for: .seconds(still ? 0.4 : 1.25))
+        if !Task.isCancelled { withAnimation(Weight.fade) { landed = true } }
+    }
+
+    // MARK: The words
+
+    @ViewBuilder private var words: some View {
+        Group {
+            switch talk.stage {
+            case .resting: EmptyView()
+            case .consent: AskConsentWords { yes in Task { await talk.consent(yes) } }.modifier(Rise())
+            case .looking(let steps): AskSteps(steps: steps).id(steps)
+            case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
+            }
+        }
+        .padding(.horizontal, Theme.margin).padding(.bottom, more.isEmpty ? 16 : 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func answer(_ r: AskReply) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if r.picks.isEmpty {
+                // With no photo the name is already on the card, big. Never twice.
+                if !(r.choices.isEmpty && r.visit.map(AskPicture.isBare) == true) {
+                    FullName(r.title, step: .title).foregroundStyle(Ember.ink)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.answer")
+                }
+                ForEach(r.lines, id: \.self) { line($0) }
+            } else { picks(r) }
+            choices(r)
+            faces(r)
+            if let (what, name) = r.action { EmberButton(title: name) { act(what, r) }.padding(.top, 20).accessibilityIdentifier("ask.action") }
+        }
+        .transition(.opacity)
+    }
+
+    private func line(_ s: String) -> some View {
+        Text(s).font(Typo.body).foregroundStyle(Ember.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+    }
+
+    /// Best first, each with whose word it is.
+    private func picks(_ r: AskReply) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let b = r.before { Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4).accessibilityIdentifier("ask.before") }
+            ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
+                if i > 0 { Hairline() }
+                Button { if p.onMaps { path.append(Route.place(p.place)); openedPlace() } else { unplaced = p.place.name } } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            FullName(p.place.name, step: i == 0 ? .title : nil).foregroundStyle(Ember.ink)
+                            Text(p.spot.vote.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            if !p.onMaps { Text("\(p.place.city). Not found on Apple Maps.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        if p.onMaps { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true) }
+                    }
+                    .padding(.vertical, 12)
+                }
+                .buttonStyle(RowStyle()).accessibilityIdentifier("ask.pick.\(i)")
+            }
+            // The first line is the best one's vote, and it's already beside its name.
+            ForEach(r.lines.dropFirst(), id: \.self) { line($0) }
+        }
+    }
+
+    @ViewBuilder private func choices(_ r: AskReply) -> some View {
+        if !r.choices.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(r.choices.enumerated()), id: \.element.id) { i, c in
+                    if i > 0 { Hairline() }
+                    Button { withAnimation(Weight.fade) { talk.choose(c.visit) } } label: {
+                        Text(c.label).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    }
+                    .buttonStyle(RowStyle()).accessibilityIdentifier("ask.choice.\(i)")
+                }
+                if !r.isSure {
+                    Hairline()
+                    Button { withAnimation(Weight.fade) { talk.neither() } } label: {
+                        Text(r.choices.count == 1 ? "No" : "Neither").font(Typo.body).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    }
+                    .buttonStyle(RowStyle()).accessibilityIdentifier("ask.neither")
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder private func faces(_ r: AskReply) -> some View {
+        if !r.faces.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(r.faces) { f in
+                    Button { path.append(Route.friend(f.friend)) } label: {
+                        HStack(spacing: 12) {
+                            Avatar(friend: f.friend, size: 36)
+                            Text(f.friend.name).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                            Text("\(f.count) places").font(Typo.secondary).monospacedDigit().foregroundStyle(Ember.ink2).fixedSize()
+                        }
+                        .frame(minHeight: 48)
+                    }
+                    .buttonStyle(RowStyle())
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    /// Found, but the three free ones are spent.
+    private func holding(_ r: AskReply) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(r.visit != nil ? "Found it." : "I have an answer.").typo(.title).foregroundStyle(Ember.ink)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.held")
+            line(String(localized: "You've had your three free ones this month."))
+            EmberButton(title: String(localized: "Open with Chili Pro")) { offering = .ask }.padding(.top, 20).accessibilityIdentifier("ask.pro")
+        }
+        .transition(.opacity)
+    }
+
+    // MARK: What next, and the field
+
+    private var more: [String] {
+        switch talk.stage {
+        case .resting: writing || !text.isEmpty ? [] : AskTalk.starters(store)
+        case .consent, .looking: []
+        case .answered(let r): locked ? [] : r.more
+        }
+    }
+
+    @ViewBuilder private var followUps: some View {
+        if !more.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 24) {
+                    ForEach(Array(more.enumerated()), id: \.element) { i, q in
+                        Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
+                            .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
+                    }
+                }
+                .padding(.horizontal, Theme.margin)
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private var field: some View {
+        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(spacing: 0) {
+            Hairline()
+            HStack(spacing: 12) {
+                TextField(text: $text, prompt: Text("Ask").foregroundStyle(Ember.ink2)) { Text("Ask") }
+                    .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
+                    .focused($writing).submitLabel(.send).onSubmit { send(text) }
+                    .frame(minHeight: 48).accessibilityIdentifier("ask.field")
+                    .onChange(of: text) { _, t in
+                        if t.count > 300 { text = String(t.prefix(300)) }
+                        guard !t.isEmpty else { return }
+                        typed += 1
+                    }
+                Button { send(text) } label: {
+                    Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(AskShapeView.ground)
+                        .frame(width: 44, height: 44).background(Ember.ink, in: Circle())
+                }
+                .buttonStyle(.pressable).opacity(empty ? 0 : 1).disabled(empty).accessibilityHidden(empty)
+                .accessibilityLabel("Send").accessibilityIdentifier("ask.send")
+                .animation(Weight.fade, value: empty)
+            }
+            .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+        }
+        .background(AskShapeView.ground)
+    }
+
+    // MARK: Doing things
+
+    private func send(_ q: String) {
+        guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        writing = false; text = ""; landed = false; picture = nil
+        Task { await talk.ask(q) }
+    }
+
+    private func clear() { talk.clear(); picture = nil; landed = false }
+
+    private func landedAnswer() {
+        guard let r = reply else { return }
+        let held = locked
+        if held { limited = true }
+        if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
+        let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
+        AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
+        if case .plan(let q)? = r.action?.0 { handOverSoon(q) }
+    }
+
+    /// The suitcase falls into the Trips tab, and Trips opens out of it with the trip already on its way.
+    private func handOver(_ q: String) {
+        guard !sinking else { return }
+        let turn = talk.turn
+        withAnimation(.easeOut(duration: 0.18)) { hushed = true }
+        // All the way down before Trips is called: opening it takes the phone a moment, and that would stop it in mid-air.
+        withAnimation(still ? Weight.fade : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.5).delay(0.1)) { sinking = true } completion: {
+            guard talk.turn == turn, isOn else { sinking = false; hushed = false; return }
+            TripDesk.shared.take(q)
+            Task {
+                // Behind the other tab: at rest again for when they come back.
+                try? await Task.sleep(for: .seconds(0.7))
+                clear(); sinking = false; hushed = false
+            }
+        }
+    }
+    /// Asked for plainly, so it isn't asked twice: a moment to read the words, and it goes. The button goes sooner.
+    private func handOverSoon(_ q: String) {
+        let turn = talk.turn
+        Task {
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 4 : 1.9))
+            guard talk.turn == turn, isBare, !writing, text.isEmpty, phase == .active, reply != nil else { return }
+            handOver(q)
+        }
+    }
+
+    /// Reads what an offer needs while they're on the place's page, so on the way back it's there at once or not at all.
+    private func openedPlace() {
+        opened = talk.turn
+        guard ProNudge.shared.mayOffer, !ProNudge.shared.used else { return }
+        let turn = talk.turn
+        Task {
+            // Pro given to the account since it was last open (First Edition, a free month).
+            await session.refresh()
+            if !pro.canBuy { await pro.loadPlans() }
+            if pro.canBuy { ready = turn }
+        }
+    }
+
+    private func cameBack() {
+        let turn = talk.turn, was = opened
+        opened = 0
+        guard was == turn, turn > 0 else { return }
+        Task {
+            // Once the page has slid away.
+            try? await Task.sleep(for: .seconds(0.6))
+            guard let r = reply else { return }
+            let busy = talk.turn != turn || !isBare || writing || !text.isEmpty || phase != .active || !GoingPro.nothingOpen
+            let last = offeredAt > 0 ? Date(timeIntervalSinceReferenceDate: offeredAt) : nil
+            guard AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, last: last,
+                                       allowed: ProNudge.shared.mayOffer && !ProNudge.shared.used, ready: ready == turn, busy: busy), now: .now) else { return }
+            offeredAt = Date.now.timeIntervalSinceReferenceDate
+            ProNudge.shared.use()
+            thanking = true
+        }
+    }
+
+    private func act(_ what: AskReply.Do, _ r: AskReply) {
+        switch what {
+        case .openVisit(let id):
+            guard let v = store.visits.first(where: { $0.id == id }) else { return }
+            AppRouter.shared.ownVisitToOpen = id
+            path.append(Route.place(v.place))
+            openedPlace()
+        case .addPlace: adding = true
+        case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
+        case .plan(let q): handOver(q)
+        }
+    }
+}
+
+extension ProFrom: Identifiable { var id: String { rawValue } }
+
+/// Words arrive the way everything heavy does: a little late, a little from below, then still.
+private struct Rise: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content.opacity(on ? 1 : 0).offset(y: on || still ? 0 : 16)
+            .onAppear { withAnimation(.smooth(duration: still ? 0.3 : 0.6).delay(0.15)) { on = true } }
+    }
+}
+
+/// What it's doing, one true line at a time.
+private struct AskSteps: View {
+    let steps: [String]
+    @State private var at = 0
+    var body: some View {
+        Text(steps[min(at, steps.count - 1)]).typo(.title).foregroundStyle(Ember.ink)
+            .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+            .accessibilityIdentifier("ask.looking")
+            .task {
+                while at < steps.count - 1 {
+                    try? await Task.sleep(for: .seconds(0.9))
+                    if Task.isCancelled { return }
+                    withAnimation(Weight.fade) { at += 1 }
+                }
+            }
+    }
+}
+
+// MARK: - The picture on the card
+
+enum AskPicture {
+    /// No photo of their own: the card carries the name instead.
+    static func isBare(_ v: Visit) -> Bool { v.photoFiles.isEmpty && !sample }
+    #if DEBUG
+    private static let sample = Launch.has("-askPhoto")
+    #else
+    private static let sample = false
+    #endif
+
+    /// Their own photo from that visit, or the place's name on its kind's colour. Never anyone else's picture.
+    @MainActor static func of(_ v: Visit, named: Bool) async -> UIImage? {
+        // Read from the disk off the main thread: the metal is moving while this happens.
+        if let f = v.photoFiles.first, let img = await Task.detached(operation: { PhotoCache.large(f) }).value { return img }
+        #if DEBUG
+        // Tests: stripes and dots, so a photo that doesn't line up shows.
+        if sample {
+            return UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { c in
+                for i in 0..<12 { UIColor(hue: CGFloat(i) / 12, saturation: 0.6, brightness: 0.8, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: i * 100, width: 900, height: 100))
+                    UIColor.white.setFill(); c.cgContext.fillEllipse(in: CGRect(x: 40 + i * 65, y: i * 100 + 15, width: 70, height: 70)) }
+            }
+        }
+        #endif
+        let r = ImageRenderer(content: AskBareCard(name: named ? v.place.name : "", kind: v.place.experience).frame(width: 320, height: 290).environment(\.colorScheme, .dark))
+        r.scale = 3
+        return r.uiImage
+    }
+
+    /// Too soft to make anything out, on the metal and on top of it.
+    static func blurred(_ i: UIImage?) -> UIImage? {
+        guard let i, let c = CIImage(image: i) else { return i }
+        let f = CIFilter.gaussianBlur()
+        f.inputImage = c.clampedToExtent()
+        f.radius = Float(max(c.extent.width, c.extent.height) * 0.06)
+        guard let o = f.outputImage?.cropped(to: c.extent), let g = CIContext().createCGImage(o, from: c.extent) else { return nil }
+        return UIImage(cgImage: g)
+    }
+}
+
+private struct AskBareCard: View {
+    let name: String
+    let kind: Experience
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            KindLight(kind: kind, words: CGRect(x: 0, y: 110, width: 320, height: 180))
+            Text(name).font(Typo.fixedDisplay(name.count > 26 ? 34 : name.count > 14 ? 42 : 54)).tracking(-1.2)   // design-ok: art on the shape, drawn at a fixed size
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(24)
+        }
+    }
+}
+#endif

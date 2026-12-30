@@ -88,34 +88,6 @@ final class Whereabouts: ObservableObject {
     }
 }
 
-/// Home's first line: where you are, big and plain. Your location when we have it; otherwise the city Home is showing.
-struct CityLabel: View {
-    /// It leads somewhere (trips): show a chevron.
-    var opens = false
-    @EnvironmentObject var store: Store
-    @ObservedObject private var where_ = Whereabouts.shared
-    var body: some View {
-        let live = where_.city?.label ?? (AppConfig.demo ? store.city.name : nil)
-        let name = live ?? (store.city.id.isEmpty ? nil : store.city.name)
-        if let name {
-            HStack(spacing: 12) {
-                Image(systemName: live == nil ? "map.fill" : "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
-                    .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
-                Text(name).typo(.section).foregroundStyle(Ember.ink)
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .contentTransition(.opacity)
-                if opens { Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.3).foregroundStyle(Ember.ink2) }
-            }
-            .padding(.leading, 8).padding(.trailing, 16).frame(minHeight: 44)
-            .glass(Capsule(), dark: false)
-            .animation(Weight.fade, value: name)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(live == nil ? "Showing \(name)" : "You're in \(name)")
-            .accessibilityAddTraits(.isHeader)
-        }
-    }
-}
-
 /// Home, when you're somewhere none of your spots are: say so, and what we're showing instead.
 struct AwayCard: View {
     @EnvironmentObject var store: Store
@@ -259,7 +231,7 @@ struct CoverageView: View {
             Text(v).typo(.hero).monospacedDigit()
                 .foregroundStyle(hot ? Ember.ember : Ember.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+            Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.trailing, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

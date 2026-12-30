@@ -33,14 +33,15 @@ EXEMPT = {
     "RichShare.swift": "share poster", "WalletCard.swift": "Wallet card", "CardFinish.swift": "Wallet card",
     "CardSheen.swift": "Wallet card", "YearVideo.swift": "year video", "Wrapped.swift": "Hot Takes stories",
     "NotificationArt.swift": "notification picture", "AppIcons.swift": "app icon art",
+    "GoingProStage.swift": "going Pro moment", "GoingPro.swift": "going Pro moment", "ProFilm.swift": "Pro film", "ProPromo.swift": "Pro picture",
     # Where the tokens themselves are written.
     "Ember.swift": "tokens", "Theme.swift": "tokens", "Plate.swift": "tokens", "KindLight.swift": "tokens",
 }
-# Being changed on a branch of their own that isn't in yet: counted and printed, but they don't fail. Nothing else goes here.
-WAITING = {"TripPlan.swift": "claude/pro-trips", "ProViews.swift": "claude/pro-trips"}
+# Being changed on a branch of their own that isn't in yet: counted and printed, but they don't fail. Empty now: every branch is in.
+WAITING = {}
 # The Chili card's parts inside everyday files: fixed art too.
 EXEMPT_PARTS = {
-    "PassportEmber.swift": ["struct MetalCard: View", "struct CardLogo: View"],
+    "PassportEmber.swift": ["struct MetalCard: View", "struct CardPrint: View", "struct CardLogo: View"],
     "InviteLadder.swift": ["extension CardFinish"],
     "ProfileView.swift": ["struct WalletRow: View"],
     "TypeHero.swift": ["func typeCard"],

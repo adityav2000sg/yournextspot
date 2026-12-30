@@ -17,7 +17,7 @@ struct PastVisitSuggestion: Decodable, Identifiable, Equatable {
         /// "named": you typed their name on the visit. "same-day": they logged the same place within a day and a half.
         let why: String?
         var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
-        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var first: String { FirstName.of(name) }
     }
     let clientKey: String
     let place: String
@@ -64,18 +64,35 @@ final class PastVisits: ObservableObject {
 
     var offered: Bool { UserDefaults.standard.bool(forKey: Self.offeredKey) }
 
+    /// Still to be offered, to someone it's for. (-pastOffer: in the demo too, every time.)
+    var mayOffer: Bool {
+        #if DEBUG
+        if AppConfig.demo { return Launch.has("-pastOffer") }
+        #endif
+        return !AppConfig.demo && API.token != nil && Session.shared.user != nil && !offered
+    }
+
     /// The one-time sheet: shown, and remembered as shown, however it's closed.
     func offer() {
         UserDefaults.standard.set(true, forKey: Self.offeredKey)
+        // Everyone on it has been asked about: tagging one of them a minute later doesn't bring the same list up again.
+        let asked = Set(UserDefaults.standard.stringArray(forKey: Self.askedKey) ?? []).union(open.flatMap { $0.friends.map(\.id) })
+        UserDefaults.standard.set(Array(asked), forKey: Self.askedKey)
         presented = true
     }
+
+    /// Sign-out: these are the last person's visits and friends.
+    func reset() { all = []; loaded = false; loadedAt = nil; presented = false; offerReady = false; logClosed = false }
 
     func load(force: Bool = false) async {
         if !force, let t = loadedAt, Date.now.timeIntervalSince(t) < 300 { return }
         if AppConfig.demo { all = demo(); loaded = true; loadedAt = .now; return }
         guard API.token != nil else { all = []; loaded = true; return }
         struct R: Decodable { let suggestions: Lossy<PastVisitSuggestion> }
-        guard let r: R = try? await API.call("GET", "/outings/suggestions") else { loaded = true; return }
+        let who = Store.shared.owner
+        let r: R? = try? await API.call("GET", "/outings/suggestions")
+        guard Store.shared.owner == who else { return }
+        guard let r else { loaded = true; return }
         all = r.suggestions.items
         loaded = true
         loadedAt = .now
@@ -130,7 +147,7 @@ final class PastVisits: ObservableObject {
             try? await Task.sleep(for: .seconds(3))
             await load(force: true)
             guard open.contains(where: { s in s.friends.contains { fresh.contains($0.id) } }) else { return }
-            if logClosed { logClosed = false; presented = true } else { offerReady = true }
+            if logClosed { logClosed = false; show() } else { offerReady = true }
         }
     }
 
@@ -138,9 +155,22 @@ final class PastVisits: ObservableObject {
     func logScreenClosed() {
         if offerReady {
             offerReady = false
-            Task { try? await Task.sleep(for: .milliseconds(700)); presented = true }
+            show()
         } else {
             logClosed = true
+        }
+    }
+
+    /// Once nothing is open and the message about the log, with its Undo, has gone: it sits over this sheet's "Not now".
+    /// If you've moved on to something else by then, the list is still there from Friends.
+    private func show() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            for _ in 0..<40 {
+                if Store.shared.undoOffer == nil, Store.shared.banner == nil, Reveal.free,
+                   await ByItself.open(if: { Reveal.free }, { self.presented = true }) { return }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
         }
     }
 
@@ -158,15 +188,22 @@ final class PastVisits: ObservableObject {
         mark((suggestion(for: s.clientKey)?.friends ?? s.friends).map { Self.key(s.clientKey, $0.id) })
     }
 
-    /// "Priya" and "priya" and "Priya Shah" are the same person, by first name.
+    /// "Priya", "priya s" and "Priya Shah" are the same person. "Priya Kumar" isn't, though she shares the first name:
+    /// taken for her, a friend was told about a visit they weren't on, and whoever was there was left off.
+    /// The server's rule is the same (friendForName in server/src/lib/outings.ts).
     nonisolated static func sameName(_ typed: String, _ full: String) -> Bool {
         let t = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let f = full.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !t.isEmpty, !f.isEmpty else { return false }
         if t == f { return true }
-        let tf = t.split(separator: " ").first.map(String.init) ?? t
-        let ff = f.split(separator: " ").first.map(String.init) ?? f
-        return tf == ff
+        let a = t.split(separator: " ").map(String.init), b = f.split(separator: " ").map(String.init)
+        guard a.first == b.first else { return false }
+        if a.count > 1, b.count > 1, a.last == b.last { return true }   // a middle name only one of them has
+        // Word by word as far as the shorter one goes, "S" and "S." standing for "Shah".
+        return zip(a, b).dropFirst().allSatisfy { x, y in
+            let x = x.hasSuffix(".") ? String(x.dropLast()) : x, y = y.hasSuffix(".") ? String(y.dropLast()) : y
+            return x.hasPrefix(y) || y.hasPrefix(x)
+        }
     }
 
     private static func key(_ visit: String, _ friend: String) -> String { visit + "|" + friend }

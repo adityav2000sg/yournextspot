@@ -56,20 +56,45 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     }
 
     // Show nudges even with the app open, and open the log screen when tapped.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         // A request or a yes while Chili is open: Friends catches up with the banner.
         if notification.request.content.userInfo["kind"] as? String == "friends" {
             Task { @MainActor in await Store.shared.pullFriends() }
         }
-        return [.banner, .sound]
+        // On the main thread, like the answer below.
+        DispatchQueue.main.async { done([.banner, .sound]) }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    // Not the `async` version of this: that one answers iOS off the main thread, and iOS then closes the app
+    // ("Call must be made on main thread") whenever an alert is tapped with Chili in the background.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler done: @escaping () -> Void) {
+        Task {
+            await opened(response)
+            DispatchQueue.main.async(execute: done)
+        }
+    }
+
+    /// An alert was tapped (or answered from the banner): each kind opens its own page.
+    nonisolated private func opened(_ response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String
         let action = response.actionIdentifier
+        #if !APPCLIP
+        // The end of the free week: what it did and what happens next. Any other alert: Pro isn't brought up on this opening.
+        if kind == "trial" { await MainActor.run { ProNudge.shared.tappedAlert() }; return }
+        await MainActor.run { ProNudge.shared.take() }
+        #endif
         if kind == "trip" || kind == "arrival" {
             let city = info["city"] as? String
+            #if !APPCLIP
+            // A trip Chili planned there: Trips, where it is.
+            if let city, await MainActor.run(body: { BuiltTrips.shared.next?.cities.contains { TripCities.fold($0.name) == TripCities.fold(city) } == true }) {
+                await MainActor.run { AppRouter.shared.tab = "trips" }
+                return
+            }
+            #endif
             Task { @MainActor in
                 await Social.shared.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 let store = Store.shared

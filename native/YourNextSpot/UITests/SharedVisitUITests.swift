@@ -121,6 +121,91 @@ final class SharedVisitUITests: XCTestCase {
                       || app.staticTexts["3"].firstMatch.exists, "Passport doesn't count 3")
     }
 
+    /// As 1.3.5 saved it: typed by first name and tagged, on one visit. The place's page names him once.
+    func testTypedAndTaggedIsNamedOnce() {
+        log(ana, Self.cafe, with: ["Ben", ben.name], tag: [ben])
+        open(as: ana, "-visits")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+        let came = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'With, '"))
+        find(came.firstMatch)
+        XCTAssertEqual(Set(came.allElementsBoundByIndex.map(\.label)), ["With, " + ben.name])
+        shot("named once on the place's page")
+    }
+
+    /// Somebody who shares a friend's first name is somebody else. "Ben Zq" used to take Ben off, or tag him by mistake.
+    func testASecondBenIsSomebodyElse() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Add someone who came"].firstMatch)
+        app.buttons["Add someone who came"].firstMatch.tapWhenReady()
+        let search = app.searchFields.firstMatch
+        search.tapWhenReady()
+        search.typeText("Ben")
+        // Already there: there's nobody to add, and he stays.
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add Ben'")).firstMatch.waitForExistence(timeout: 2))
+        search.typeText(" Zq")
+        app.buttons["Add Ben Zq"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Remove Ben Zq"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove " + ben.name].exists, "Ben was taken off")
+        shot("two Bens")
+        app.buttons["Close"].firstMatch.tapWhenReady()
+        // While searching, the first one closes the search.
+        if !app.buttons["Remove Ben Zq"].waitForNonExistence(timeout: 3) { app.buttons["Close"].firstMatch.tapWhenReady() }
+        app.buttons["Save changes"].tapWhenReady()
+        until("both Bens") { Set(self.visits(self.ana).first { $0["clientKey"] as? String == key }?["withNames"] as? [String] ?? []) == [self.ben.name, "Ben Zq"] }
+        until("the second Ben as a guest") { self.outings(self.ana).first?["guests"] as? [String] == ["Ben Zq"] }
+        XCTAssertEqual((outings(ana).first?["people"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [ben.id])
+    }
+
+    /// Opened and saved with nothing changed: both Bens are still on it, and in the bill. It used to delete the second one
+    /// for everybody.
+    func testSavingUnchangedKeepsEveryone() {
+        let key = log(ana, Self.cafe, with: [ben.name, "Ben Zq"], tag: [ben], guests: ["Ben Zq"], answers: ["cost": "S$30", "costTable": "S$90"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": ["Ben Zq"],
+            "bill": ["currency": "S$", "total": 90, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id], ["name": "Ben Zq"]]]])
+        openVisit(as: ana, "Tanjong Beans")
+        XCTAssertTrue(says("Ben Zq").firstMatch.waitForExistence(timeout: 8), "The visit's page left the second Ben out")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        app.buttons["Save changes"].tapWhenReady()
+        sleep(6)   // whatever it was going to send has gone
+        XCTAssertEqual(Set(visits(ana).first?["withNames"] as? [String] ?? []), [ben.name, "Ben Zq"])
+        let o = outings(ana).first
+        XCTAssertEqual(o?["guests"] as? [String], ["Ben Zq"])
+        let parts = ((o?["bill"] as? [String: Any])?["parts"] as? [[String: Any]]) ?? []
+        XCTAssertEqual(parts.compactMap { $0["name"] as? String }, ["Ben Zq"], "\(parts)")
+        XCTAssertEqual(savedShares(ana), [30, 30, 30])
+        shot("everyone's still there")
+    }
+
+    /// A phone just signed in takes Cleo off a visit whose bill is only Ana's and Ben's: the bill stays theirs, and Undo
+    /// brings everyone back, with the guest Ben added.
+    func testEditingWhoCameLeavesTheBillAndUndoBringsEveryoneBack() {
+        let cleo = person("Cleo"); friends(ana, cleo)
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$40", "costTable": "S$80"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id, cleo.id], "guests": ["Mei"], "takenOff": [String](), "namesOff": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]] as [String: Any])
+        func on() -> Set<String> { Set((outings(ana).first?["people"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }) }
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons[cleo.name].firstMatch).tapWhenReady()
+        shot("Cleo off, the bill still for two")
+        app.buttons["Save changes"].tapWhenReady()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Saved with no way back")
+        until("Cleo off it") { !on().contains(cleo.id) }
+        XCTAssertEqual(savedShares(ana), [40, 40], "The bill changed for everyone")
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        until("Cleo back on it") { on().contains(cleo.id) }
+        sleep(4)
+        XCTAssertTrue(on().isSuperset(of: [ben.id, cleo.id]))
+        XCTAssertEqual(outings(ana).first?["guests"] as? [String], ["Mei"], "Undo took off somebody Ana never touched")
+        XCTAssertEqual(savedShares(ana), [40, 40])
+        XCTAssertEqual((visits(ana).first?["answers"] as? [String: Any])?["cost"] as? String, "S$40")
+        shot("everyone back")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {
@@ -225,6 +310,7 @@ final class SharedVisitUITests: XCTestCase {
         until("the link made") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
         app.buttons["Save changes"].tapWhenReady()
         until("Zed on the visit") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
+        until("the bill") { self.outings(self.ana).first?["bill"] is [String: Any] }   // Zed's link was there before the save
         XCTAssertEqual(savedShares(ana).reduce(0, +), 81, accuracy: 0.001)
         openVisit(as: ana, "Tanjong Beans")
         find(app.staticTexts["Not in your friends yet"])
@@ -256,6 +342,128 @@ final class SharedVisitUITests: XCTestCase {
             XCTAssertEqual(app.textFields["cost"].value as? String, "120.50")
             XCTAssertEqual(share("You"), mine); XCTAssertEqual(share(other.name), theirs)
         }
+    }
+
+    /// Ben changes the split: what Ana spent follows, on the visit, on the place's page and on the server, without her saving
+    /// anything. Ben's own part is his too. An amount she typed herself, never from a bill, stays hers.
+    func testAFriendsNewSplitIsWhatYouSpent() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$50", "costTable": "S$100"])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        let his = log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        func bill(_ p: Someone, _ visit: String, _ friend: Someone, _ parts: [String: Double]) {
+            api(p, "PUT", "/outings/by-visit/\(visit)", ["friendIds": [friend.id], "guests": [String](),
+                "bill": ["currency": "S$", "total": 100, "mode": "percent", "parts": parts.map { ["userId": $0.key, "value": $0.value] as [String: Any] }]])
+        }
+        bill(ana, key, ben, [ana.id: 50, ben.id: 50])
+        bill(ben, his, ana, [ana.id: 38, ben.id: 62])
+        let typed = log(ana, Self.bar, with: [ben.name], tag: [ben], daysAgo: 1, answers: ["cost": "S$20"])
+        bill(ana, typed, ben, [ana.id: 50, ben.id: 50])
+        func spent(_ p: Someone, _ place: String) -> String? {
+            (visits(p).first { ($0["place"] as? [String: Any])?["name"] as? String == place }?["answers"] as? [String: Any])?["cost"] as? String
+        }
+        for (p, now, old) in [(ana!, "S$38", "S$50"), (ben!, "S$62", "S$38")] {
+            open(as: p, "-visits")
+            if p.id == ben.id { closeInvite() }   // he's asked about the bar, on top of everything
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+            find(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You spent, " + now)).firstMatch)
+            XCTAssertFalse(says(old).firstMatch.exists, "The old amount is still there")
+            shot("\(p.first) spent \(now)")
+        }
+        XCTAssertEqual(spent(ana, "Duxton Cellar"), "S$20", "An amount she typed herself was changed")
+        XCTAssertEqual(savedShares(ana).count, 2)
+    }
+
+    /// "Just mine" on a visit a friend rated too: it starts from her part, the bill stays for him, and what she typed stays
+    /// hers through his next split, on her visit and in the form.
+    func testJustMineIsOnlyMine() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$50", "costTable": "S$100"])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        let his = log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        func bill(_ p: Someone, _ visit: String, _ friend: Someone, _ total: Double) {
+            api(p, "PUT", "/outings/by-visit/\(visit)", ["friendIds": [friend.id], "guests": [String](), "takenOff": [String](), "namesOff": [String](),
+                "bill": ["currency": "S$", "total": total, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]])
+        }
+        bill(ana, key, ben, 100)
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Just mine"]).tapWhenReady()
+        let cost = find(app.textFields["cost"])
+        XCTAssertEqual(Double(cost.value as? String ?? ""), 50, "The whole table's total stayed in the field")
+        XCTAssertTrue(says("The bill stays for everyone else").firstMatch.exists)
+        shot("just mine")
+        find(app.buttons["Whole table"]).tapWhenReady()
+        XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 100, "The table's total was lost")
+        find(app.buttons["Just mine"]).tapWhenReady()
+        type("33", into: app.textFields["cost"])
+        doneTyping()
+        app.buttons["Save changes"].tapWhenReady()
+        func hers() -> [String: Any] { visits(ana).first { $0["clientKey"] as? String == key }?["answers"] as? [String: Any] ?? [:] }
+        until("her own amount") { hers()["cost"] as? String == "S$33" }
+        XCTAssertNil(hers()["costTable"], "The table's total is still beside her own amount")
+        sleep(3)
+        XCTAssertEqual(savedShares(ben), [50, 50], "The bill came off for Ben")
+        bill(ben, his, ana, 160)
+        app.terminate()
+        app = XCUIApplication()
+        openVisit(as: ana, "Tanjong Beans")
+        sleep(4)
+        XCTAssertEqual(hers()["cost"] as? String, "S$33", "Ben's split went over her own amount")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        XCTAssertEqual(Double(find(app.textFields["cost"]).value as? String ?? ""), 33, "The form opened on the table's bill")
+        shot("still hers")
+        find(app.buttons["Whole table"]).tapWhenReady()
+        XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 160)
+        XCTAssertEqual(savedShares(ben), [80, 80])
+    }
+
+    /// One account on two phones. This one was closed when the other saved a new rating, note and bill: opening it takes
+    /// those, and puts nothing of its own back.
+    func testAnOlderCopyPutsNothingBack() {
+        func bill(_ mine: Double) -> [String: Any] {
+            ["friendIds": [ben.id], "guests": [String](), "bill": ["currency": "S$", "total": 100, "mode": "percent",
+                "parts": [["userId": ana.id, "value": mine], ["userId": ben.id, "value": 100 - mine]] as [[String: Any]]] as [String: Any]]
+        }
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$50", "costTable": "S$100"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", bill(50))
+        openVisit(as: ana, "Tanjong Beans")
+        let first = app.launchArguments
+        app.terminate()
+        var saved = visits(ana).first { $0["clientKey"] as? String == key } ?? [:]
+        let kept = saved["answers"] as? [String: Any] ?? [:]
+        saved["verdict"] = 1; saved["note"] = "Cold and slow"; saved["withNames"] = [ben.name, "Zoe Zq"]
+        saved["answers"] = kept.merging(["cost": "S$30"]) { _, new in new }
+        api(ana, "PUT", "/visits/\(key)", saved)
+        api(ana, "PUT", "/outings/by-visit/\(key)", bill(30))
+        app = XCUIApplication()
+        app.launchArguments = first.filter { $0 != "-freshStart" }
+        app.launch()
+        sleep(10)   // whatever it was going to send has gone
+        let now = visits(ana).first { $0["clientKey"] as? String == key }
+        XCTAssertEqual(now?["verdict"] as? Int, 1, "The old rating came back")
+        XCTAssertEqual(now?["note"] as? String, "Cold and slow")
+        XCTAssertEqual(now?["withNames"] as? [String], [ben.name, "Zoe Zq"])
+        XCTAssertEqual(savedShares(ana).sorted(), [30, 70])
+        shot("the other phone's changes")
+    }
+
+    /// The same, with this phone open all along on the older copy: what's changed here goes up, and only that.
+    func testAnOpenOlderCopySendsOnlyWhatChanged() {
+        let key = log(ana, Self.cafe, verdict: 4, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        var saved = visits(ana).first { $0["clientKey"] as? String == key } ?? [:]
+        saved["verdict"] = 1; saved["note"] = "Cold and slow"
+        api(ana, "PUT", "/visits/\(key)", saved)
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons[ben.name].firstMatch).tapWhenReady()
+        app.buttons["Save changes"].tapWhenReady()
+        until("Ben off it") { (self.outings(self.ana).first?["people"] as? [[String: Any]])?.isEmpty ?? true }
+        let now = visits(ana).first { $0["clientKey"] as? String == key }
+        XCTAssertEqual(now?["withNames"] as? [String], [])
+        XCTAssertEqual(now?["verdict"] as? Int, 1, "The older rating went over the newer one")
+        XCTAssertEqual(now?["note"] as? String, "Cold and slow")
+        XCTAssertTrue(says("Cold and slow").firstMatch.waitForExistence(timeout: 8), "What the other phone saved isn't shown")
+        shot("only what changed")
     }
 
     /// Yen has no cents: a thousand between three is 333, 333 and 334.
@@ -292,16 +500,23 @@ final class SharedVisitUITests: XCTestCase {
         log(ana, Self.cafe, with: [ben.name], tag: [ben])
         editBill(as: ana, "Tanjong Beans")
         addToSplit("Zed")
-        reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
         let message = app.staticTexts["Invite copied. Paste it in WhatsApp or a text."]
-        XCTAssertFalse(message.exists)
-        app.buttons["Copy link"].tapWhenReady()
-        XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
-        // Straight away: it's only up for three and a half seconds.
-        app.buttons["By %"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(message.exists, "Gone already, so this didn't check a tap with a message up")
-        shot("a message over the form")
-        XCTAssertTrue(app.staticTexts["Add what the table paid to split it by %."].firstMatch.waitForExistence(timeout: 5), "The form took no taps with a message up")
+        // It's only up for three and a half seconds, and on a slow Mac a tap can take longer than that. A tap that came too
+        // late proves nothing, so it's copied again; one that came in time has to work.
+        var inTime = false
+        for (way, says) in [("By %", "Add what the table paid to split it by %."), ("By amount", "Add what the table paid to split it by amount."),
+                            ("By %", "Add what the table paid to split it by %."), ("By amount", "Add what the table paid to split it by amount."),
+                            ("By %", "Add what the table paid to split it by %.")] where !inTime {
+            reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
+            XCTAssertFalse(message.exists)
+            app.buttons["Copy link"].tapWhenReady()
+            XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
+            app.buttons[way].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            inTime = message.exists
+            if inTime { shot("a message over the form") }
+            XCTAssertTrue(app.staticTexts[says].firstMatch.waitForExistence(timeout: 5), "The form took no taps")
+        }
+        XCTAssertTrue(inTime, "Gone before every tap, so this didn't check a tap with a message up")
         XCTAssertTrue(message.waitForNonExistence(timeout: 10), "The message never left")
         sleep(1)
         app.buttons["Cancel"].firstMatch.tapWhenReady()
@@ -344,6 +559,8 @@ final class SharedVisitUITests: XCTestCase {
                           "NOT CHECKED: this server doesn't hold verdicts back yet (no people[].rated on an invite)")
         open(as: ben)
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        sleep(1)
+        XCTAssertTrue(app.buttons["I was there"].firstMatch.isHittable && app.buttons["Wasn't me"].firstMatch.isHittable, "The answers are below the edge")
         neverSays("Never again", "on the question")
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         XCTAssertTrue(app.staticTexts["Ana's rating is in. Add yours to see it."].waitForExistence(timeout: 8))
@@ -414,6 +631,57 @@ final class SharedVisitUITests: XCTestCase {
         noReveal("a second time")
     }
 
+    /// Ana has split the bill already. Ben says yes and opens the full form: it's on her split, not on nothing, and saving
+    /// leaves it as it is.
+    func testTheFormAfterYesOpensOnTheirSplit() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": [String](), "bill": ["currency": "S$", "total": 180, "mode": "amount",
+            "parts": [["userId": ana.id, "value": 110], ["userId": ben.id, "value": 70]] as [[String: Any]]] as [String: Any]])
+        open(as: ben)
+        XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
+        reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
+        reach(app.buttons.matching(identifier: "Add photos, dishes and the bill")).tapWhenReady()
+        pickVerdict()   // at the top of the form, so before scrolling to the bill
+        find(app.textFields["share.You"])
+        XCTAssertEqual(share("You"), "70.00"); XCTAssertEqual(share(ana.name), "110.00")
+        XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 180)
+        shot("the form after yes, on Ana's split")
+        reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
+        until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
+        sleep(3)
+        XCTAssertEqual(savedShares(ana).sorted(), [70, 110])
+        XCTAssertEqual((visits(ben).first?["answers"] as? [String: Any])?["cost"] as? String, "S$70")
+    }
+
+    /// Ana split it with Yan, who isn't on Chili, and the split is only on her phone. A link sent from Edit shares the visit:
+    /// the split goes along, and saving without touching it leaves it there.
+    func testALinkSentFromEditKeepsTheSplit() {
+        log(ana, Self.cafe, with: ["Yan"], tag: [])
+        editBill(as: ana, "Tanjong Beans")
+        type("80", into: app.textFields["cost"])
+        type("50", into: app.textFields["share.You"])
+        XCTAssertEqual(share("Yan"), "30.00")
+        app.buttons["Save changes"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
+        sleep(2)
+        toCard()   // saving goes back to the place's page
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.textFields["share.You"])
+        XCTAssertEqual(outings(ana).count, 0, "Shared before the link, so this didn't check a split that's only on the phone")
+        reach(app.buttons.matching(identifier: "Invite Yan")).tapWhenReady()
+        app.buttons["Copy link"].tapWhenReady()
+        until("the split sent along with the link") { self.savedShares(self.ana).sorted() == [30, 50] }
+        app.buttons["Save changes"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
+        sleep(3)
+        XCTAssertEqual(savedShares(ana).sorted(), [30, 50])
+        toCard()
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.textFields["share.You"])
+        XCTAssertEqual(share("You"), "50.00"); XCTAssertEqual(share("Yan"), "30.00")
+        shot("the split after the link")
+    }
+
     /// Nobody else's rating to turn over: Ana deletes hers while Ben has the question open. His is saved and nothing comes up.
     func testNoRevealWhenNobodyElseHasRated() {
         let key = log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])
@@ -441,12 +709,16 @@ final class SharedVisitUITests: XCTestCase {
         safari.open(page)
         let pick = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Obsessed'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 20), "No verdicts on the page")
-        pick.tap()
+        // A Safari opened for the first time can swallow a tap while it settles, so each one is made until it has landed.
+        let see = safari.webViews.buttons["See what Ana said"].firstMatch
+        XCTAssertTrue(see.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !see.isEnabled { pick.tap(); sleep(2) }
+        XCTAssertTrue(see.isEnabled, "Picking a verdict didn't light the button up")
         // Picked isn't sent: that takes the button, which shows Ana's too.
         XCTAssertEqual((outings(ana).first?["guestVerdicts"] as? [[String: Any]])?.count ?? 0, 0, "Sent before they said so")
-        let see = safari.webViews.buttons["See what Ana said"].firstMatch
         if !see.isHittable { safari.swipeUp() }
         see.tapWhenReady()
+        if !see.waitForNonExistence(timeout: 10), see.isEnabled { see.tap() }
         // The five to pick from are gone, so these words are hers.
         XCTAssertTrue(see.waitForNonExistence(timeout: 10), "The page didn't take it")
         XCTAssertTrue(safari.webViews.staticTexts["Never again"].firstMatch.waitForExistence(timeout: 5), "Ana's rating never came")
@@ -845,9 +1117,14 @@ final class SharedVisitUITests: XCTestCase {
     /// From every visit to this one's page.
     private func toVisit(_ name: String, moment: String?) {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
-        // The place's page, then the visit's card on it.
+        // The place's page, then the visit's card on it. Its day is "29 Dec" or "Dec 29", as the phone's region writes it.
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* [0-9]+ [A-Z][a-z]+, .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
+        toCard(moment: moment)
+    }
+
+    /// From the place's page to the visit, by its card.
+    private func toCard(moment: String? = "Dinner") {
+        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }
@@ -1035,10 +1312,10 @@ final class SharedVisitUITests: XCTestCase {
     /// What their app sends when they log it: the visit, then who was there.
     @discardableResult
     private func log(_ p: Someone, _ place: [String: Any], verdict: Int = 4, with: [String], tag: [Someone], guests: [String] = [], daysAgo: Int = 0,
-                     key: String = UUID().uuidString.lowercased(), joining: String? = nil, justMe: Bool? = nil) -> String {
+                     key: String = UUID().uuidString.lowercased(), joining: String? = nil, justMe: Bool? = nil, answers: [String: String] = [:]) -> String {
         let when = Date.now.addingTimeInterval(-3600 - Double(daysAgo) * 86_400)
         let day = when.formatted(.iso8601.year().month().day())
-        var v: [String: Any] = ["place": place, "visitDate": when.ISO8601Format(), "verdict": verdict, "moment": "Dinner", "vibes": [String](), "answers": ["_day": day], "withNames": with]
+        var v: [String: Any] = ["place": place, "visitDate": when.ISO8601Format(), "verdict": verdict, "moment": "Dinner", "vibes": [String](), "answers": answers.merging(["_day": day]) { a, _ in a }, "withNames": with]
         v["outingId"] = joining; v["justMe"] = justMe
         api(p, "PUT", "/visits/\(key)", v)
         if !tag.isEmpty { api(p, "PUT", "/outings/by-visit/\(key)", ["friendIds": tag.map(\.id), "guests": guests]) }

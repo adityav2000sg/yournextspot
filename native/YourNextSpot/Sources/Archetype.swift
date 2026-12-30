@@ -11,8 +11,8 @@ final class ArchetypeStore: ObservableObject {
     struct Archetype: Decodable, Equatable {
         struct Mix: Decodable, Equatable { let restaurant: Double; let coffee: Double; let bar: Double }
         let key: String
-        let title: String
-        let line: String
+        var title: String
+        var line: String
         let mix: Mix?
         let facts: [String]?
         /// "Friday dinners", and the place you go back to most.
@@ -27,6 +27,8 @@ final class ArchetypeStore: ObservableObject {
             var heroLight: String? = nil
         }
         let card: Card?
+        /// The server names the type in English: here in the app's language.
+        var spoken: Self { var a = self; a.title = loc(title); a.line = loc(line); return a }
         /// Creds: what the best-of lists say about you ("Certified bar snob"), strongest first. Part of the type's
         /// description, never a section of their own. Older servers don't send them.
         var creds: [Cred]? = nil
@@ -124,13 +126,13 @@ final class ArchetypeStore: ObservableObject {
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
                                                 hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
                                                 heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"),
-                                    creds: Cred.demo)
+                                    creds: Cred.demo).spoken
             }
             return current
         }
         #endif
         guard Session.shared.user != nil, !AppConfig.demo else { return nil }
-        if let a: Archetype = try? await API.call("GET", "/me/archetype") { current = a }
+        if let a: Archetype = try? await API.call("GET", "/me/archetype") { current = a.spoken }
         return current
     }
 }

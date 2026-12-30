@@ -83,10 +83,11 @@ struct TypeArt: View {
 /// Colours for text and accents on a type's hero, in either mode.
 enum TypeColours {
     static func finish(_ key: String, _ card: TypeCard?) -> CardFinish { CardFinish.of(key, card: card) }
-    /// While the art loads: the card's own colour (dark), a wash of it on the page (light).
+    /// While the art loads: the card's own colour (dark), a wash of it on the page (light). A pale card is a wash in dark
+    /// too: the words over it are cream there.
     @ViewBuilder static func fallback(key: String, card: TypeCard?, scheme: ColorScheme) -> some View {
         let f = finish(key, card)
-        if scheme == .dark { f.base } else { ZStack { Theme.ground; f.base.opacity(0.14) } }
+        if scheme == .dark, CardFinish.solidSub[key] == nil { f.base } else { ZStack { Theme.ground; f.base.opacity(0.14) } }
     }
     /// Big numbers on the type page: the card's label colour on dark, the card's own colour on light (labels are pale).
     static func accent(_ key: String, _ card: TypeCard?, _ scheme: ColorScheme) -> Color {
@@ -443,6 +444,7 @@ struct TypePageView: View {
                 .padding(.vertical, 8)
             VStack(spacing: 8) {
                 Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).typo(.group).foregroundStyle(Ember.ink)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Text(first ? String(localized: "You were here at the start.")
                      : finish != a.key ? String(localized: "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.")
                      : String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))

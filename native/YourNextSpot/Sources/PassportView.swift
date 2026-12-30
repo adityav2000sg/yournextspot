@@ -13,6 +13,9 @@ struct PassportView: View {
     @ObservedObject private var card = WalletCard.shared
     @ObservedObject private var types = ArchetypeStore.shared
     @ObservedObject private var pro = Pro.shared
+    #if !APPCLIP
+    @ObservedObject private var built = BuiltTrips.shared
+    #endif
     @AppStorage(InviteLadder.finishKey) private var finishKey = ""
     /// The status bar's height: the page runs up under it, so the type's art reaches the top edge.
     @State private var topInset: CGFloat = 59
@@ -88,6 +91,10 @@ struct PassportView: View {
                         // About all of you, not one kind of spot: shown on Everything only.
                         if filter == nil {
                             if store.ledCount > 0 { LedToLine(times: store.ledCount).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            #if !APPCLIP
+                            let sent = Facts.sent(built.all, store.visits)
+                            if sent > 0 { SentLine(places: sent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            #endif
                             TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             // Two ways to look back, one under the other: a line between them and none round them.
@@ -173,8 +180,25 @@ struct PassportView: View {
             .sensoryFeedback(.selection, trigger: filter)
             Spacer()
             if let shareImage {
-                ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) {
-                    IconCircleLabel(icon: "square.and.arrow.up", size: 40)
+                // With a city worth sending, Share asks which: the card, or your guide to it.
+                #if APPCLIP
+                let cities: [String] = []
+                #else
+                let cities = GuideStore.cities()
+                #endif
+                Group {
+                    if cities.isEmpty {
+                        ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                    } else {
+                        Menu {
+                            ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) { Label("Your Passport card", systemImage: "person.text.rectangle") }
+                            #if !APPCLIP
+                            ForEach(cities.prefix(5), id: \.self) { c in
+                                Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
+                            }
+                            #endif
+                        } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                    }
                 }
                 .buttonStyle(.circle)
                 .accessibilityLabel("Share your Passport")

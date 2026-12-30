@@ -180,6 +180,19 @@ enum Haptics {
         }
     }
 
+    /// Going Pro: it builds with the light from `rise`, then one deep hit as the word strikes the card.
+    static func goingPro(rise: Double, hit: Double) {
+        let build = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
+            .init(relativeTime: rise, value: 0.05), .init(relativeTime: rise + (hit - rise) * 0.7, value: 0.3), .init(relativeTime: hit - 0.06, value: 0.75),
+            .init(relativeTime: hit, value: 1),
+        ], relativeTime: 0)
+        play([
+            continuous(at: rise, for: hit - rise - 0.05, intensity: 0.8, sharpness: 0.08),
+            transient(at: hit, intensity: 1, sharpness: 0.5),
+            continuous(at: hit + 0.01, for: 0.45, intensity: 0.5, sharpness: 0.02),
+        ], curves: [build]) { after(hit) { impact(.heavy, 1) } }
+    }
+
     // MARK: Building blocks
 
     private static func transient(at t: Double, intensity: Float, sharpness: Float) -> CHHapticEvent {
@@ -204,7 +217,7 @@ enum Haptics {
         fallback()
     }
 
-    private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle, _ intensity: CGFloat) {
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle, _ intensity: CGFloat) {
         let g = UIImpactFeedbackGenerator(style: style)
         g.prepare()
         g.impactOccurred(intensity: intensity)

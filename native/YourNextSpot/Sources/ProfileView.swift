@@ -202,8 +202,10 @@ struct ProfileView: View {
                 } else {
                     Text("Not signed in").typo(.section).foregroundStyle(Ember.ink)
                 }
-                let cities = store.cityCount
-                Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if store.spotCount > 0 {
+                    let cities = store.cityCount
+                    Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
                 SyncLine()
             }
         }
@@ -266,7 +268,8 @@ struct AccountPage: View {
             Section {
                 Button("Sign out") { confirmSignOut = true }
                     .disabled(deleting)
-                    .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    .confirmationDialog(Store.shared.unsent ? "Sign out? Some changes aren't backed up yet. They stay on this phone and go up when you sign in here again."
+                                        : "Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { session.signOut(); close() }
                     }
             }
@@ -323,13 +326,16 @@ struct SettingsIcon: View {
 /// One pushed Profile page: a grouped list on the app's own background.
 struct SettingsPage<Content: View>: View {
     let title: String
+    /// A picture above the cards, with no card of its own (the film on the Chili Pro page).
+    let lead: AnyView?
     @ViewBuilder var content: () -> Content
-    init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
+    init(_ title: String, lead: AnyView? = nil, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.lead = lead; self.content = content }
     var body: some View {
         // The very cards of the You sheet these open from: the title at 20, rows on one card with hairlines, the footer
         // under it, and room between groups so a footer never runs into the next title.
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
+                if let lead { lead }
                 ForEach(sections: content()) { s in
                     VStack(alignment: .leading, spacing: 12) {
                         s.header.typo(.group).foregroundStyle(Ember.ink).textCase(nil)
@@ -477,6 +483,9 @@ struct PrivacyPage: View {
                     Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
                 }
             }
+            #if !APPCLIP
+            if session.user != nil { AskConsentRow() }
+            #endif
             Section {
                 Label(session.user?.photosShown == true && session.user?.shareVisits != false
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
@@ -665,7 +674,23 @@ struct BlockedView: View {
 struct SignInButtons: View {
     @EnvironmentObject var session: Session
     @Environment(\.colorScheme) private var scheme
+    #if !APPCLIP
+    /// Watched, because Apple's answer can come while this is on screen.
+    @AppStorage(AgeBand.key) private var band = ""
+    #endif
     var body: some View {
+        #if !APPCLIP
+        // An account is for 13 and over. Only known where a law has Apple say so.
+        if AgeBand.known == .under13 {
+            Text("Accounts are for people aged 13 and over. What you log stays on this phone.")
+                .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).id(band)
+        } else { buttons }
+        #else
+        buttons
+        #endif
+    }
+    private var buttons: some View {
         VStack(spacing: 12) {
             SignInWithAppleButton(.continue) { req in
                 req.requestedScopes = [.fullName, .email]

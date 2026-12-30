@@ -35,8 +35,10 @@ final class BecauseUITests: XCTestCase {
         XCTAssertTrue(verdict.waitForExistence(timeout: 5))
         verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.76)).tap()
         save.tap()
-        for _ in 0..<4 where app.staticTexts["Which one wins?"].waitForExistence(timeout: 2) { app.buttons["Too close to call"].tap(); sleep(1) }
-        if save.exists && save.isHittable { save.tap() }
+        // Only while nothing is saved: the form stays underneath the finished card, and a tap meant for it lands on the card.
+        let done = app.buttons["Done"]
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        if !done.exists && save.exists && save.isHittable { save.tap() }
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 12), "No finished card")
         sleep(3)
     }
@@ -44,9 +46,12 @@ final class BecauseUITests: XCTestCase {
     /// The cross puts it away, and the card's own buttons still answer.
     func testAlertsAskCanWait() {
         log()
-        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what your friends think'")).firstMatch, no = app.buttons["No thanks"]
+        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what friends think'")).firstMatch, no = app.buttons["No thanks"]
         XCTAssertTrue(ask.waitForExistence(timeout: 15), "No ask for alerts")
-        XCTAssertTrue(ask.isHittable && no.isHittable && app.buttons["Done"].isHittable)
+        // Each on its own, and with time: a slow Mac answers "can it be tapped?" late.
+        for (name, b) in [("The row", ask), ("The cross", no), ("Done", app.buttons["Done"])] {
+            XCTAssertTrue(b.wait(for: \.isHittable, toEqual: true, timeout: 20), name + " can't be tapped")
+        }
         shot("ask")
         no.tap()
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "The cross didn't put it away")
@@ -58,7 +63,7 @@ final class BecauseUITests: XCTestCase {
     /// Turning it on brings iOS's own question, and the row goes once that's answered.
     func testAlertsAskTurnsOn() {
         log()
-        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what your friends think'")).firstMatch
+        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hear what friends think'")).firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 15), "No ask for alerts")
         ask.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]

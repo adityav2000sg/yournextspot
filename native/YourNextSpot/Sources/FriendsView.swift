@@ -71,7 +71,7 @@ struct FriendsView: View {
                                 }
                                 if !store.friendVisits.isEmpty {
                                     NavigationLink(value: FriendFeedPage()) {
-                                        PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, newest first"))
+                                        PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))
                                     }
                                     .buttonStyle(.row)
                                 }
@@ -168,7 +168,7 @@ struct FriendsView: View {
         }
     }
 
-    private func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    private func first(_ name: String) -> String { FirstName.of(name) }
 
     private var clinkCard: some View {
         ClinkEntry { clinking = true }.zoomTile("clink", corner: Corner.hero).padding(.horizontal, Theme.margin)

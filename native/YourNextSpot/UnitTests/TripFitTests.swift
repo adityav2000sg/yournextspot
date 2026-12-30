@@ -226,4 +226,50 @@ final class TripFitTests: XCTestCase {
         XCTAssertEqual(TripDays.usual(Array(repeating: .evening, count: 10) + Array(repeating: .late, count: 5) + [.morning]), [.evening, .late])
         XCTAssertEqual(TripDays.usual(Array(repeating: .afternoon, count: 6) + Array(repeating: .lunch, count: 6)), [.morning, .lunch])
     }
+
+    // MARK: Swapping a place, and moving a night
+
+    func testSwapsAreTheSameKindAndNew() {
+        let p = plan(trip(5, 7), now: at(1, 9)), m = p[0].meals.last!
+        let o = TripDays.swaps(m, on: p[0].day, in: p, from: TripDays.spare([mumbai: pool], p)), used = Set(p.flatMap(\.meals).compactMap { $0.spot?.id })
+        XCTAssertGreaterThanOrEqual(o.count, 3)
+        XCTAssertTrue(o.allSatisfy { $0.kind == "restaurant" && !used.contains($0.id) })
+    }
+    func testASwapBesideADinnerStaysBesideIt() {
+        let p = plan(trip(5, 6, tables: [dinner(5, at: taj)]), now: at(1, 9)), m = p[0].meals.first { $0.slot == .afternoon }!
+        let near = spot("second cafe by taj", "coffee", taj, 3, north: 0.6)
+        let o = TripDays.swaps(m, on: p[0].day, in: p, from: pool + [near])
+        XCTAssertEqual(o.first?.id, near.id)
+        let q = TripDays.swapped(p, on: p[0].day, meal: m.id, for: near), n = q[0].meals.first { $0.slot == .afternoon }!
+        XCTAssertEqual(n.spot?.id, near.id); XCTAssertEqual(n.at, m.at); XCTAssertEqual(n.near?.event, "dinner")
+        // Across town it's no longer close to anything.
+        XCTAssertNil(TripDays.swapped(p, on: p[0].day, meal: m.id, for: spot("far", "coffee", bkc))[0].meals.first { $0.slot == .afternoon }!.near)
+        XCTAssertEqual(Array(q.dropFirst()), Array(p.dropFirst()))
+        XCTAssertFalse(TripDays.same(p, q))
+    }
+    func testAPlaceShutThatDayIsNoSwap() {
+        let p = plan(trip(5, 6), now: at(1, 9)); var s = spot("shut", "restaurant", TripPoint(lat: 19.0, lng: 72.83), 99); s.closed = [jan(5).weekday]
+        XCTAssertFalse(TripDays.swaps(p[0].meals.last!, on: p[0].day, in: p, from: [s]).contains { $0.id == "shut" })
+    }
+    func testANewTimeIsNotANewPlan() {
+        var p = plan(trip(5, 6), now: at(1, 9)); let was = p
+        p[0].meals[0].at = p[0].meals[0].at?.addingTimeInterval(900)
+        XCTAssertNotEqual(p, was); XCTAssertTrue(TripDays.same(p, was))
+    }
+    func testMovingANight() {
+        let delhi = TripCity(name: "Delhi", country: "IN", lat: 28.6, lng: 77.2)
+        var t = trip(4, 7); t.nights[jan(6)] = delhi; t.cities.append(delhi)
+        XCTAssertEqual(TripCalendar.legs(t).map(\.nights), [2, 1])
+        let less = TripCalendar.move(t, after: 0, by: -1)
+        XCTAssertEqual(TripCalendar.legs(less).map(\.nights), [1, 2])
+        // Never below a night, however far it's pulled.
+        XCTAssertEqual(TripCalendar.legs(TripCalendar.move(t, after: 0, by: 5)).map(\.nights), [2, 1])
+        XCTAssertEqual(TripCalendar.legs(TripCalendar.move(less, after: 0, by: 9)).map(\.nights), [2, 1])
+        XCTAssertEqual(TripCalendar.legs(TripCalendar.move(t, after: 0, by: -9)).map(\.nights), [1, 2])
+    }
+    func testTheHotelOnTheirDatesStartsTheMornings() {
+        let r = TripCalendar.Read(stays: [TripStay(id: "h", title: "The Taj", city: mumbai, checkIn: jan(5), checkOut: jan(8), lat: taj.lat, lng: taj.lng)])
+        let t = TripCalendar.attach(r, to: trip(5, 8), home: dubai), p = plan(t, now: at(1, 9))
+        XCTAssertEqual(p[1].meals.first?.spot?.id, "cafe by taj"); XCTAssertEqual(p[1].meals.first?.near?.event, "h")
+    }
 }

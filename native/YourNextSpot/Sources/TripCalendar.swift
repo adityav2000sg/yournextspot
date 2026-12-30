@@ -379,7 +379,29 @@ enum TripCalendar {
     static func attach(_ r: Read, to t: TripFound, home: TimeZone) -> TripFound {
         guard let last = t.last else { return t }
         let zone = t.nights.sorted { $0.key < $1.key }.first?.value.zone ?? t.cities.first?.zone ?? home
-        return around(t, r) { let x = TripDay($0, zone); return x >= t.first && x <= last }
+        var t = around(t, r) { let x = TripDay($0, zone); return x >= t.first && x <= last }
+        // Their hotel, when it has a pin: the nights are as they said, and the mornings start from there.
+        if t.stays.isEmpty { t.stays = r.stays.filter { s in s.sleeps && s.lat != nil && s.checkIn < last && (s.checkOut ?? s.checkIn.adding(1)) > t.first && (s.city.map { t.nights.values.contains($0) } ?? true) } }
+        return t
+    }
+
+    /// The nights in a row, each city with its first night and how many.
+    static func legs(_ t: TripFound) -> [(city: TripCity, from: TripDay, nights: Int)] {
+        var out: [(city: TripCity, from: TripDay, nights: Int)] = []
+        for d in t.nights.keys.sorted() {
+            guard let c = t.nights[d] else { continue }
+            if let l = out.last, l.city == c, l.from.adding(l.nights) == d { out[out.count - 1].nights += 1 } else { out.append((c, d, 1)) }
+        }
+        return out
+    }
+    /// The night a city gives to the next one, or takes from it: nobody loses their last night.
+    static func move(_ t: TripFound, after i: Int, by n: Int) -> TripFound {
+        let l = legs(t)
+        guard l.indices.contains(i), l.indices.contains(i + 1), n != 0 else { return t }
+        let n = max(1 - l[i].nights, min(l[i + 1].nights - 1, n)), edge = l[i + 1].from
+        var t = t
+        if n > 0 { for k in 0..<n { t.nights[edge.adding(k)] = l[i].city } } else if n < 0 { for k in 1...(-n) { t.nights[edge.adding(-k)] = l[i + 1].city } }
+        return t
     }
 
     /// Which city each night is in, by what the calendar says and nothing else.

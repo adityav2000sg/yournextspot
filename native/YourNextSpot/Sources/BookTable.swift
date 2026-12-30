@@ -61,6 +61,8 @@ final class Tables: ObservableObject {
         if id == nil { UserDefaults.standard.removeObject(forKey: key) }
         all = []; open = nil; tried = nil; draft = nil; owner = nil
     }
+    /// Book was tapped on a trip: this place's page opens its table by itself, once.
+    var wanted: String?
     func left(_ p: Place, _ w: TableWant) { draft = w == TableWant() ? nil : (p, w) }
     func begun(_ p: Place) -> TableWant { draft.flatMap { Outlet.same($0.place, p) ? $0.want : nil } ?? TableWant() }
     /// Opened, and never said how it went.

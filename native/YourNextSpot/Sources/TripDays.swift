@@ -22,6 +22,8 @@ struct TripSpot: Hashable, Codable, Identifiable {
     var pricey = false
     /// Their own photo of it, by its file on this phone.
     var photo: String? = nil
+    /// Its hours as OpenStreetMap writes them, when they're known.
+    var hours: String? = nil
 }
 
 enum TripSlot: Int, Codable, CaseIterable, Comparable {
@@ -242,5 +244,51 @@ enum TripDays {
             d = d.adding(1)
         }
         return out
+    }
+}
+
+// MARK: - Swapping one place, without planning anything again
+
+extension TripDays {
+    /// What to offer instead of one planned place, the best first: the same kind, nowhere else in the trip, not shut that day
+    /// and in that city. Only out of what was already found, so nothing is searched for.
+    static func swaps(_ m: TripMeal, on day: TripDay, in days: [TripDayPlan], from pool: [TripSpot]) -> [TripSpot] {
+        guard let now = m.spot else { return [] }
+        let used = Set(days.flatMap(\.meals).compactMap { $0.spot?.id })
+        // Beside something they're going to, close to that. Otherwise close to the place it stands in for.
+        let from = m.near.flatMap { n in days.first { $0.day == day }?.fixed?.first { $0.id == n.event }?.at } ?? TripPoint(lat: now.lat, lng: now.lng)
+        func far(_ s: TripSpot) -> Double { TripCalendar.km(from.lat, from.lng, s.lat, s.lng) }
+        return pool.filter { s in
+            s.kind == now.kind && !used.contains(s.id) && !s.closed.contains(day.weekday) && (s.verdict ?? 5) > 2
+                && TripCalendar.km(m.city.lat ?? now.lat, m.city.lng ?? now.lng, s.lat, s.lng) < 25
+        }.sorted { (worth($0, Wants()) - min(12, far($0)), $1.id) > (worth($1, Wants()) - min(12, far($1)), $0.id) }
+    }
+    /// The same days with that one place changed. Everything else stays, its time too.
+    static func swapped(_ days: [TripDayPlan], on day: TripDay, meal id: String, for s: TripSpot) -> [TripDayPlan] {
+        days.map { d in
+            guard d.day == day, let i = d.meals.firstIndex(where: { $0.id == id && $0.spot != nil }) else { return d }
+            var d = d
+            d.meals[i].what = .spot(s)
+            d.meals[i].near = d.meals[i].near.flatMap { n in
+                guard let e = d.fixed?.first(where: { $0.id == n.event })?.at else { return nil }
+                let k = TripCalendar.km(e.lat, e.lng, s.lat, s.lng)
+                return k <= TripFit.near ? TripNear(event: n.event, km: k, before: n.before) : nil
+            }
+            return d
+        }
+    }
+    /// What was found and not used, kept with the trip so a place can be swapped later: a few of every kind in every city.
+    static func spare(_ pools: [TripCity: [TripSpot]], _ days: [TripDayPlan], most: Int = 24) -> [TripSpot] {
+        let used = Set(days.flatMap(\.meals).compactMap { $0.spot?.id }), each = max(4, most / max(1, pools.count))
+        return pools.sorted { $0.key.key < $1.key.key }.flatMap { _, all -> [TripSpot] in
+            let left = all.filter { !used.contains($0.id) && ($0.verdict ?? 5) > 2 }.sorted { worth($0, Wants()) > worth($1, Wants()) }
+            func some(_ k: String, _ n: Int) -> [TripSpot] { Array(left.filter { $0.kind == k }.prefix(n)) }
+            return some("restaurant", each / 2) + some("coffee", max(1, each / 4)) + some("bar", max(1, each / 4))
+        }.map { var s = $0; s.votes = Array(s.votes.prefix(2)); return s }
+    }
+    /// Whether two plans send them to the same places. The clock moves, and a new time is not a new plan.
+    static func same(_ a: [TripDayPlan], _ b: [TripDayPlan]) -> Bool {
+        func places(_ p: [TripDayPlan]) -> [String] { p.flatMap { d in d.meals.compactMap { m in m.spot.map { "\(d.day)|\($0.id)" } } } }
+        return places(a) == places(b)
     }
 }

@@ -123,7 +123,7 @@ struct TasteMatchHero: View {
                     Text("Taste match, from \(taste.shared) places you've both been").font(Typo.secondary).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)   // no Spacer: its gap cost the words a third line on a small iPhone
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Taste match \(a) percent. \(v.name). From \(taste.shared) places you've both been")

@@ -207,9 +207,11 @@ final class TripMaker: ObservableObject {
             // The same nights in the same cities, moved along with the dates. Longer or shorter: the new nights are asked about.
             var f = TripFound(country: t.country, first: a, last: b)
             TripCalendar.place(&f, home: home)
+            // Under way, the cities keep their own days: counted from today again, Milan came back in the middle of Rome.
+            let along = ask.first == nil && t.first < today ? move : t.first.days(to: a)
             for d in t.days where d.day < t.last {
-                let on = a.adding(t.first.days(to: d.day))
-                if on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
+                let on = d.day.adding(along)
+                if on >= a, on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
             }
             if let extra, let e = f.gaps.last { f = TripCalendar.answer(f, e, extra) }
             carried = f

@@ -35,12 +35,30 @@ final class Pro: ObservableObject {
 
     private init() {
         active = UserDefaults.standard.bool(forKey: "pro.active")
+        notSold = UserDefaults.standard.bool(forKey: Pro.notSoldKey)
         #if DEBUG
         if Launch.has("-pro") || Launch.has("-proWelcome") { active = true }
+        if Launch.has("-notSold") { notSold = true }
         #endif
         #if APPCLIP
         active = false
         #endif
+    }
+
+    // MARK: Where Pro isn't on sale
+
+    nonisolated static let notSoldKey = "pro.notSold"
+    /// The App Store answered and had nothing to sell to this Apple Account's country (TN3188: a plan that's off sale in a
+    /// country isn't returned there). Not answering at all is something else, and changes nothing. Remembered, for a launch
+    /// with no signal.
+    @Published private(set) var notSold: Bool
+    /// Everything Chili does is open: you have Pro, or there's no way to get it here. How things look (metal, finishes,
+    /// icons) still goes by `active`, and what can't be had isn't shown.
+    var works: Bool { active || notSold }
+    private func sold(_ on: Bool) {
+        guard notSold == on else { return }
+        notSold = !on
+        UserDefaults.standard.set(!on, forKey: Self.notSoldKey)
     }
 
     /// Pro on or off, from the App Store and the account together. Turning off puts the finish and the icon back;
@@ -196,7 +214,7 @@ final class Pro: ObservableObject {
         }
         Task { await refresh() }
         // Screenshots leave the App Store alone, unless they're about picks.
-        if !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await loadPlans() } }
+        if !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") || Launch.has("-freeRules") || Launch.has("-notSold") { Task { await loadPlans() } }
     }
 
     /// The App Store has at least one plan to sell.
@@ -217,7 +235,8 @@ final class Pro: ObservableObject {
         // -proSlow 25: the first answer takes that long.
         if mine == 1, let s = Launch.value("-proSlow").flatMap(Double.init) { try? await Task.sleep(for: .seconds(s)) }
         #endif
-        let products = Launch.has("-proFail") ? [] : (try? await Product.products(for: Self.ids)) ?? []
+        let answer: [Product]? = Launch.has("-notSold") ? [] : Launch.has("-proFail") ? nil : try? await Product.products(for: Self.ids)
+        let products = answer ?? []
         var out: [Plan] = []
         let monthly = products.first { $0.id == Self.monthlyID }
         for id in Self.ids {
@@ -236,7 +255,7 @@ final class Pro: ObservableObject {
             groupID = sub.subscriptionGroupID
         }
         #if DEBUG
-        if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-picks") {
+        if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-notSold"), !Launch.has("-picks") {
             out = [Plan(id: Self.yearlyID, price: "US$49.99", aMonth: "US$4.17", saves: 30, trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$5.99", trial: !Launch.has("-noTrial")), Plan(id: Self.lifetimeID, price: "US$149.99")]
         }
         // Long prices, to see they fit: -longPrice.
@@ -244,6 +263,7 @@ final class Pro: ObservableObject {
         #endif
         // A late, empty answer never takes away prices a second try already brought.
         if !out.isEmpty || plans.isEmpty { plans = out }
+        if !plans.isEmpty { sold(true) } else if answer != nil { sold(false) }
     }
 
     /// 49.99 against 12 × 5.99 is 30. Nothing when a year saves nothing worth saying.

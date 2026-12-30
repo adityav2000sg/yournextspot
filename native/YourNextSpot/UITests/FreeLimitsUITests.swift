@@ -117,6 +117,36 @@ final class FreeLimitsUITests: XCTestCase {
         XCTAssertFalse(asked.exists, "Their past asked for Pro")
     }
 
+    // MARK: Where Pro isn't on sale
+
+    /// The App Store has nothing to sell in this country (`-notSold`): no limit, no Pro label and no plan screen with
+    /// nothing on it, for somebody new. Chili Pro in Profile says how it is, and closes.
+    func testNothingIsLockedWhereProIsNotOnSale() {
+        go(["-place", "cicheti", "-log", "-scans", "9", "-notSold"])
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap(); sleep(2)
+        XCTAssertFalse(asked.exists, "A receipt asked for Pro"); app.terminate()
+        go(["-tab", "ask", "-tripsMade", "one", "-tripTab", "-notSold"])
+        XCTAssertFalse(app.staticTexts["trips.rule"].exists, "It talks about a free trip")
+        reach(app.descendants(matching: .any)["trips.next"], "The trip").tap(); sleep(2); shot("not sold trip")
+        XCTAssertFalse(app.buttons["See every day"].exists, "Days are locked")
+        reach(app.buttons["trip.settle"], "Settle the trip").tap()
+        XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 8)); app.terminate()
+        go(["-tab", "friends", "-notSold"])
+        reach(app.buttons["tab.row"], "The tab").tap(); sleep(2); shot("not sold tab")
+        XCTAssertFalse(app.staticTexts["Pro"].exists, "A Pro label with no Pro to buy"); app.terminate()
+        go(["-profile", "-paywall", "-notSold"])
+        XCTAssertTrue(app.staticTexts["pro.elsewhere"].waitForExistence(timeout: 20)); sleep(1); shot("not sold pro")
+        XCTAssertFalse(app.buttons["pro.buy"].exists); XCTAssertFalse(app.buttons["Try again"].exists)
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["pro.elsewhere"].waitForNonExistence(timeout: 6)); app.terminate()
+        go(["-profile", "-finishPicker", "-notSold"]); sleep(5); shot("not sold finishes")
+        XCTAssertFalse(app.staticTexts["Pro"].exists, "A finish that can't be had")
+    }
+    /// The App Store not answering is something else: it says so, and offers another try.
+    func testNoAnswerIsNotNotOnSale() {
+        go(["-profile", "-paywall", "-proFail"])
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 25)); XCTAssertFalse(app.staticTexts["pro.elsewhere"].exists)
+    }
+
     // MARK: Largest text, and Polish
 
     func testNothingIsCutOffWhenBig() {

@@ -92,7 +92,7 @@ struct TripsView: View {
         let said = TripAsk.read(s, today: TripDay(.now, .current))
         // "A day later", "in February instead": than the one they have.
         let moves = !said.hasPlace && (said.shift != nil || said.grow != nil || ((said.around != nil || said.first != nil) && TripRules.isInstead(s)))
-        desk.order = TripOrder(sentence: s, changes: !pro.active || moves || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
+        desk.order = TripOrder(sentence: s, changes: !pro.works || moves || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
     }
 
     var body: some View {
@@ -104,9 +104,9 @@ struct TripsView: View {
                     if let t = next {
                         NextTripCard(trip: t)
                         VStack(alignment: .leading, spacing: 12) {
-                            EmberTitle(title: pro.active ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
-                            say(pro.active ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
-                                pro.active ? String(localized: "Plan my trip") : String(localized: "Change my trip"))
+                            EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
+                            say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
+                                pro.works ? String(localized: "Plan my trip") : String(localized: "Change my trip"))
                         }
                         .padding(.top, 4)
                     } else {
@@ -143,7 +143,7 @@ struct TripsView: View {
             TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
             EmberButton(title: title) { make() }
                 .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
-            if !pro.active { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
+            if !pro.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }
     // MARK: The rest of them, by what they are: still to come, been to, called off
@@ -293,7 +293,7 @@ struct TripChangeSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 TripField(hint: String(localized: "Make it five days, or start a day later."), sentence: $sentence, typing: $typing, go: go).accessibilityIdentifier("tripChange")
                 EmberButton(title: String(localized: "Change my trip")) { go() }
-                if !Pro.shared.active { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.left") }
+                if !Pro.shared.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.left") }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
         }

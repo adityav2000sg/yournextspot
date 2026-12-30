@@ -412,7 +412,7 @@ struct TripDaysView: View {
     private var off: Bool { now.cancelled != nil }
     /// The first day is everyone's, and so are the days that have been and today. What's still to come is Pro's.
     /// A day with nothing on it is open too: "planned too" is only said of days that are.
-    private func isOpen(_ d: TripDayPlan) -> Bool { pro.active || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
+    private func isOpen(_ d: TripDayPlan) -> Bool { pro.works || trip.whole == true || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
     private var shut: Int { trip.days.filter { !isOpen($0) }.count }
     init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 

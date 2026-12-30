@@ -17,7 +17,7 @@ enum FreeRules {
     static let pastMonths = 12
 
     /// Nothing to count for them.
-    static var open: Bool { Pro.shared.active || early || !Pro.shared.canBuy || off }
+    static var open: Bool { Pro.shared.works || early || !Pro.shared.canBuy || off }
 
     /// The Clip sells nothing, and the demo has no account, unless a test asks: `-freeRules new`, or `-freeRules early`.
     private static let off: Bool = {
@@ -48,7 +48,7 @@ enum FreeRules {
 
     static var canScan: Bool { open || ScanCount.used < scans }
     /// One was read. A receipt Chili couldn't make out doesn't count.
-    static func scanned() { if !Pro.shared.active, !off { ScanCount.add() } }
+    static func scanned() { if !Pro.shared.works, !off { ScanCount.add() } }
 
     // MARK: Lists
 
@@ -71,7 +71,7 @@ enum FreeRules {
 
     /// New for everyone, so having been here before changes nothing: one friend's is free for good, the rest are Pro.
     static func tabIsFree(_ key: String, free: String?) -> Bool { tripTabIsFree || free == nil || free == key }
-    static var tripTabIsFree: Bool { Pro.shared.active || !Pro.shared.canBuy || off }
+    static var tripTabIsFree: Bool { Pro.shared.works || !Pro.shared.canBuy || off }
 
     // MARK: Hot Takes
 

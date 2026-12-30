@@ -69,11 +69,11 @@ enum TripRules {
         max(UserDefaults.standard.integer(forKey: redoneKey), Session.shared.user?.tripChanges ?? 0, BuiltTrips.shared.all.compactMap(\.redone).max() ?? 0)
     }
     static var left: Int { max(0, changes - redone) }
-    static func allows(_ country: String) -> Bool { Pro.shared.active || mine == nil || (mine == country && left > 0) }
+    static func allows(_ country: String) -> Bool { Pro.shared.works || mine == nil || (mine == country && left > 0) }
 
-    /// A plan is finished. Says how many changes that makes, or nil with Pro, when nothing is counted.
+    /// A plan is finished. Says how many changes that makes, or nil with Pro (or where it isn't on sale), when nothing is counted.
     static func made(_ country: String, new: Bool) -> Int? {
-        guard !Pro.shared.active else { return nil }
+        guard !Pro.shared.works else { return nil }
         if mine == nil { UserDefaults.standard.set(country, forKey: key) }
         else if new { UserDefaults.standard.set(redone + 1, forKey: redoneKey) }
         Task { await sync() }

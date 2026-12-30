@@ -132158,6 +132158,64 @@
           }
         }
       }
+    },
+    "It's all yours for now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora es todo tuyo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enquanto, é tudo seu."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por agora, é tudo teu."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na razie wszystko jest twoje."
+          }
+        }
+      }
+    },
+    "Chili Pro isn't on sale in your country yet. Until it is, trips, Ask Chili, picks and your guide have no limits here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili Pro todavía no está a la venta en tu país. Hasta que lo esté, los viajes, Pregunta a Chili, las sugerencias y tu guía no tienen límites aquí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili Pro ainda não está à venda no seu país. Até lá, viagens, Pergunte ao Chili, sugestões e seu guia não têm limites aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili Pro ainda não está à venda no teu país. Até lá, viagens, Pergunta ao Chili, sugestões e o teu guia não têm limites aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili Pro nie jest jeszcze dostępne w twoim kraju. Do tego czasu wyjazdy, Zapytaj Chili, propozycje i twój przewodnik nie mają tu limitów."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -15,18 +15,18 @@ extension Pro {
 
     /// Another pick can be shown. With no plan to buy (the App Store returned none, or hasn't answered), nothing locks:
     /// picks go on counting, and the lock starts once there are prices.
-    var canPick: Bool { active || PickCount.shared.used < Self.freePicks || PickCount.off || !canBuy }
+    var canPick: Bool { works || PickCount.shared.used < Self.freePicks || PickCount.off || !canBuy }
     /// The free ones are gone and the prices are still on their way: worth a moment's wait before choosing.
-    var worthWaiting: Bool { !active && !canBuy && loadingPlans && !PickCount.off && PickCount.shared.used >= Self.freePicks }
+    var worthWaiting: Bool { !works && !canBuy && loadingPlans && !PickCount.off && PickCount.shared.used >= Self.freePicks }
     /// This one can: you've already had it today, or there's one left.
     func canPick(_ p: Place) -> Bool { canPick || PickCount.shared.had(p) }
     /// It's on screen, with its vote.
-    func usedPick(_ p: Place) { if active { ProTally.picked(p) } else { PickCount.shared.use(p) } }
+    func usedPick(_ p: Place) { if active { ProTally.picked(p) } else if !notSold { PickCount.shared.use(p) } }
     /// Asking Chili shares the same three. The same question again the same day is the same one.
     func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
-    func usedAsk(_ q: String) { if active { ProTally.asked(q) } else { PickCount.shared.use(asking: q) } }
+    func usedAsk(_ q: String) { if active { ProTally.asked(q) } else if !notSold { PickCount.shared.use(asking: q) } }
     /// The one that used up the last of them: say so on it.
-    func wasLastFree(_ p: Place) -> Bool { !active && !canPick && PickCount.shared.isLast(p) }
+    func wasLastFree(_ p: Place) -> Bool { !works && !canPick && PickCount.shared.isLast(p) }
 }
 
 @MainActor

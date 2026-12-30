@@ -25,6 +25,8 @@ struct BuiltTrip: Codable, Identifiable, Hashable {
     var again: TripDay? = nil
     /// How many times it was changed without Pro. Trips from before that was counted start with both changes left.
     var redone: Int? = nil
+    /// Made where Pro isn't on sale: every day of it stays open once it is.
+    var whole: Bool? = nil
     /// When it was last changed on any phone. Nil in trips from before they were kept with the account.
     var changed: Date? = nil
     var spots: [TripSpot] { days.flatMap(\.meals).compactMap(\.spot) }
@@ -425,9 +427,10 @@ final class TripMaker: ObservableObject {
             for c in had.flatMap(\.cities).reversed() where !t.cities.contains(c) { t.cities.insert(c, at: 0) }
         }
         // Free, there's one trip, and this is it now.
-        let was = old ?? (Pro.shared.active ? nil : BuiltTrips.shared.all.first { $0.country == t.country && $0.last >= today })
+        let was = old ?? (Pro.shared.works ? nil : BuiltTrips.shared.all.first { $0.country == t.country && $0.last >= today })
         // Only a new plan counts: not one that failed, was left halfway or came back the same.
         t.redone = TripRules.made(t.country, new: was?.days != t.days) ?? was?.redone
+        if Pro.shared.notSold || was?.whole == true { t.whole = true }
         BuiltTrips.shared.add(t, for: was?.id)
         trip = t
         step = .done

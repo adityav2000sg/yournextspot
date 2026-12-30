@@ -128,12 +128,14 @@ struct GuideEditor: View {
     /// The same margin as every other screen; the rows bring their own height.
     private static let inset = EdgeInsets(top: 4, leading: Theme.margin, bottom: 4, trailing: Theme.margin)
     private var live: Bool { out?.live == true }
+    /// Every place and the photos: with Pro, where it isn't on sale, and in a guide made there.
+    private var whole: Bool { pro.works || out?.whole == true }
     /// Without Pro there's one city; this would be the second.
-    private var second: Bool { !pro.active && guides.out.contains { $0.city.caseInsensitiveCompare(city) != .orderedSame } }
+    private var second: Bool { !whole && guides.out.contains { $0.city.caseInsensitiveCompare(city) != .orderedSame } }
 
     var body: some View {
         let all = ready ? guides.draft(city) : []
-        let cut = pro.active ? all.count : min(all.count, GuideDraft.freePlaces)
+        let cut = whole ? all.count : min(all.count, GuideDraft.freePlaces)
         NavigationStack {
             List {
                 Group {
@@ -146,7 +148,7 @@ struct GuideEditor: View {
                         if let line = counted { Text(line).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
                     }
                     .padding(.vertical, 8).listRowSeparator(.hidden, edges: .top)
-                    Toggle(isOn: Binding(get: { c.photos && pro.active }, set: { on in if on && !pro.active { offering = true } else { c.photos = on } })) {
+                    Toggle(isOn: Binding(get: { c.photos && whole }, set: { on in if on && !whole { offering = true } else { c.photos = on } })) {
                         label(String(localized: "Your photos"), waiting(all) ?? String(localized: "One from each place"))
                     }
                     Toggle(isOn: $c.notes) { label(String(localized: "Your notes"), String(localized: "What you wrote after each visit")) }
@@ -228,12 +230,12 @@ struct GuideEditor: View {
     private var counted: String? {
         guard live, let o = out, o.opens > 0 else { return nil }
         var parts = [String(localized: "Opened \(o.opens) times")]
-        if pro.active, let g = o.gets { parts.append(String(localized: "\(g) went to get Chili")) }
-        if pro.active, let s = o.saves { parts.append(String(localized: "\(s) kept it")) }
+        if whole, let g = o.gets { parts.append(String(localized: "\(g) went to get Chili")) }
+        if whole, let s = o.saves { parts.append(String(localized: "\(s) kept it")) }
         return parts.joined(separator: ", ")
     }
     private func waiting(_ all: [GuidePlace]) -> String? {
-        guard c.photos, pro.active else { return nil }
+        guard c.photos, whole else { return nil }
         let mine = Set(all.filter { $0.photoId == nil }.map(\.key))
         let n = Set(store.visits.filter { mine.contains($0.place.id) && !$0.isJustMe && !$0.photoFiles.isEmpty }.map(\.place.id)).count
         return n == 0 ? nil : String(localized: "\(n) are still being backed up, and join when they're done")
@@ -326,7 +328,7 @@ private struct GuidePreview: View {
     @State private var offering = false
 
     var body: some View {
-        let places = GuideDraft.goesOut(guides.draft(city), pro: pro.active)
+        let places = GuideDraft.goesOut(guides.draft(city), pro: pro.works || guides.out(city)?.whole == true)
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 GuidePage(shown: GuideShown(title: GuideEditor.title(session.user?.displayName, city), intro: guides.choices(city).intro, places: places,

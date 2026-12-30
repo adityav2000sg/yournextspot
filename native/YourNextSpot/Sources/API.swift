@@ -635,6 +635,9 @@ enum LocalData {
         if let id { Store.shared.park(for: id) }
         Store.shared.wipeLocal()
         RateQueue.shared.wipe()
+        #if !APPCLIP
+        PastFinds.shared.wipe()
+        #endif
         WalletCard.shared.reset()
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()

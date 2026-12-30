@@ -214,6 +214,12 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         // A vaguer spot than this can't say which door you went through.
         guard visit.horizontalAccuracy <= 65 else { return }
         let here = CLLocation(latitude: visit.coordinate.latitude, longitude: visit.coordinate.longitude)
+        // Crossing into a saved place's streets asked about it in 45 minutes. You've settled somewhere else: take that back.
+        for s in DwellLog.shared.stays where s.at > .now
+            && here.distance(from: CLLocation(latitude: s.place.lat, longitude: s.place.lng)) > TimelineImport.radius + visit.horizontalAccuracy {
+            NotificationArt.cancelDwell(s.place.id)
+            d.removeObject(forKey: "dwell-last-" + s.place.id)
+        }
         let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: TimelineImport.radius)
         req.pointOfInterestFilter = PlaceSearch.nearFilter
         guard let items = try? await MKLocalSearch(request: req).start().mapItems,

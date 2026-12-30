@@ -473,6 +473,11 @@ enum HistoryImport {
         return items.map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(5).map(\.0)
     }
 
+    /// The whole name is the same: sure enough to tick for you. "Marina" isn't "Marina Social".
+    static func sameName(_ typed: String, _ i: MKMapItem) -> Bool {
+        NameMatch.same(typed, i.name ?? "", area: [i.placemark.locality, i.placemark.subLocality, i.placemark.administrativeArea].compactMap(\.self))
+    }
+
     /// 0…1: how much of the typed name the match covers.
     static func similarity(_ q: String, _ name: String) -> Double {
         func words(_ s: String) -> Set<String> {
@@ -512,6 +517,12 @@ final class RateQueue: ObservableObject {
         if !days.isEmpty { stamps[p.id] = TimelineImport.merge(stamps[p.id] ?? [], days) }
     }
     func remove(_ p: Place) { places.removeAll { $0.id == p.id }; stamps[p.id] = nil }
+    /// Logged from its photos: that day is done, and the place goes once none are left.
+    func answered(_ p: Place, on day: Date) {
+        guard var days = stamps[p.id] else { return }
+        days.removeAll { Calendar.current.isDate($0.day, inSameDayAs: day) }
+        if days.isEmpty { remove(p) } else { stamps[p.id] = days }
+    }
     /// Sign-out: these were the last person's imports.
     func wipe() { places = []; stamps = [:] }
 }
@@ -527,6 +538,10 @@ struct ImportHistoryView: View {
     /// A Timeline, Swarm or list file shared to Chili or opened in it: straight into matching.
     var file: URL? = nil
     @State private var beliHelp = false
+    #if !APPCLIP
+    @ObservedObject private var past = PastFinds.shared
+    @State private var pastPhotos = false
+    #endif
 
     enum Step { case source, matching, review, done }
     enum Kind: String, CaseIterable { case been = "Been", want = "Want to try" }
@@ -649,12 +664,20 @@ struct ImportHistoryView: View {
                 }
             }
             .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
+            #if !APPCLIP
+            .sheet(isPresented: $pastPhotos) { PastPhotosView().environmentObject(store) }
+            #endif
             .onChange(of: text) { _, t in openAppleLinks(t) }
             #if DEBUG
             // Screenshots and testing: -import -importFile /path/to/list.xlsx opens straight into the review.
             .task {
                 if Launch.once("-importFile"), let path = Launch.value("-importFile"),
                    let d = try? Data(contentsOf: URL(fileURLWithPath: path)) { openFile(d, name: path) }
+                #if !APPCLIP
+                // -import -pastDemo: three made-up nights waiting for an answer. -import -pastPhotos: the start of it.
+                if Launch.once("-pastDemo") { past.seedDemo(store.wantToGo.count >= 5 ? store.wantToGo : store.places); pastPhotos = true }
+                if Launch.once("-pastPhotos") { past.wipe(); pastPhotos = true }
+                #endif
             }
             #endif
         }
@@ -841,6 +864,14 @@ struct ImportHistoryView: View {
                     }
                     .buttonStyle(.pressable).disabled(reading)
                 }
+                #if !APPCLIP
+                Button { taps += 1; pastPhotos = true } label: {
+                    SourceRow(icon: "photo.on.rectangle.angled", title: String(localized: "Your photos"),
+                              sub: past.finds.isEmpty ? String(localized: "The plate, the menu, the sign outside. Chili works out where it was and asks you.")
+                                  : String(localized: "Some are still waiting for your answer."))
+                }
+                .buttonStyle(.pressable)
+                #endif
                 Button { taps += 1; importingFile = true } label: {
                     SourceRow(icon: "clock.arrow.circlepath", title: readingFile ? String(localized: "Reading your Timeline…") : "Google Maps Timeline",
                               sub: String(localized: "In Google Maps, open Settings, then Location, then Export Timeline data. Pick the file."), busy: readingFile)
@@ -953,7 +984,7 @@ struct ImportHistoryView: View {
                         guard let best = items.first else { if c.foodOnly { notFood += 1 } else { misses.append((i, c.query)) }; continue }
                         // A stop with no name is sure when only one place is there; a named one when the name matches.
                         let nameless = c.foodOnly && c.query.isEmpty
-                        let sure = nameless ? TimelineImport.onlyOne(c, items) : HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
+                        let sure = nameless ? TimelineImport.onlyOne(c, items) : HistoryImport.sameName(c.query, best)
                         let row = Row(candidate: c, options: items, pick: 0, on: (sure || c.address.map { HistoryImport.at($0, best) } == true) && !known.contains(Place(item: best).id),
                                       kind: c.been.map { $0 ? .been : .want } ?? defaultKind, asking: nameless && !sure)
                         found.append((i, row))
@@ -1304,7 +1335,7 @@ private struct ImportRowView: View {
                 } else if let last = row.candidate.stamps.first {
                     Text(ImportStamp.summary(row.candidate.stamps, last: last, kind: p.experience))
                         .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
-                } else if !row.candidate.query.isEmpty, HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
+                } else if !row.candidate.query.isEmpty, !NameMatch.same(row.candidate.query, p.name, area: [p.city, p.area]) {
                     Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
                 } else if let t = row.candidate.tier {
                     Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: ", "))

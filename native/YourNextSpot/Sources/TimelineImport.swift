@@ -193,8 +193,8 @@ enum TimelineImport {
             let named = await HistoryImport.match(c, around: nil).filter { i in
                 dist(i) <= 400 && i.pointOfInterestCategory.map { food.contains($0) || $0 == .foodMarket } == true
             }
-            let sure = named.filter { HistoryImport.similarity(c.query, $0.name ?? "") >= 0.5 }
-            let nearSure = items.filter { HistoryImport.similarity(c.query, $0.name ?? "") >= 0.5 }
+            let sure = named.filter { HistoryImport.sameName(c.query, $0) }
+            let nearSure = items.filter { HistoryImport.sameName(c.query, $0) }
             // The venue as Swarm named it, or nothing: a gym next to a café isn't the café.
             let first = sure.isEmpty ? nearSure : sure
             guard !first.isEmpty else { return [] }

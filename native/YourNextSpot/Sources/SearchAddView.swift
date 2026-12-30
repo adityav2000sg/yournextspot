@@ -262,9 +262,11 @@ struct SearchAddView: View {
     /// suffix) close by. Saved spots can sit a little off Apple's pin, so "close" is 200 m.
     static func isSame(_ p: Place, _ i: MKMapItem) -> Bool {
         if let id = i.identifier?.rawValue, id == p.id { return true }
-        guard PlaceSearch.sameName(p.name, i.name) else { return false }
+        // Two that Apple tells apart are two branches or two counters, unless they're one name on one spot.
+        let apart = i.identifier != nil && PlaceSearch.fromApple(p.id)
+        guard apart ? PlaceSearch.fold(p.name) == PlaceSearch.fold(i.name) : PlaceSearch.sameName(p.name, i.name) else { return false }
         let c = i.placemark.coordinate
-        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 200
+        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < (apart ? 50 : 200)
     }
 
     /// Every outlet of a chain gathered under one name.

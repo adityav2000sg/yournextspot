@@ -393,8 +393,8 @@ struct TripBuildMap: View {
                     // Coming in: from a little further out.
                     if !opened { opened = true; camera = .rect(now.at == nil || model.still ? rect : rect.insetBy(dx: -rect.width * 0.6, dy: -rect.height * 0.6)) }
                     if now.at != nil { move(to: rect, 1.0) }
-                } else if was.at == now.at, was.leg == nil, was.size == now.size, now.chosen == 0, let h = held, here.allSatisfy({ h.contains(MKMapPoint($0.spot.at)) }) {
-                    return   // While places arrive, the map only moves for one that's off it.
+                } else if was.at == now.at, was.leg == nil, was.size == now.size, now.chosen == 0, let h = held, here.count(where: { !h.contains(MKMapPoint($0.spot.at)) }) * 3 <= here.count {
+                    return   // While places arrive, the map holds still, unless a good part of them is off it.
                 } else { move(to: rect, was.at == now.at && was.leg == nil ? 0.7 : 0.9) }
             }
         }
@@ -403,8 +403,15 @@ struct TripBuildMap: View {
 
     /// The maps still to come are fetched while this city is on: flying out never shows an empty grid.
     private func fetch(_ size: CGSize, _ clear: CGSize) async {
-        guard size.width > 0, model.cities.count > 1 else { return }
-        var rects: [MKMapRect] = []
+        guard size.width > 0 else { return }
+        // Each city from further out, so widening the map for its places finds the streets already there. Only the phone's own store of maps needs it.
+        for c in model.cities where c.lat != nil {
+            let r = frame(c, [], clear), o = MKMapSnapshotter.Options()
+            o.mapRect = r.insetBy(dx: -r.width * 0.5, dy: -r.height * 0.5); o.size = clear
+            o.traitCollection = UITraitCollection { $0.userInterfaceStyle = scheme == .dark ? .dark : .light; $0.displayScale = display }
+            let m = MKStandardMapConfiguration(); m.pointOfInterestFilter = .excludingAll; o.preferredConfiguration = m
+            Task { _ = try? await MKMapSnapshotter(options: o).start() }
+        }
         for (a, b) in zip(model.cities, model.cities.dropFirst()) {
             guard let p = a.point, let q = b.point else { continue }
             let r = between(p, q, clear), k = r.width / clear.width, high = top + clear.height
@@ -466,7 +473,7 @@ struct TripBuildMap: View {
     private func frame(_ city: TripCity?, _ dots: [TripSceneModel.Dot], _ size: CGSize) -> MKMapRect {
         let c = city ?? model.cities.first
         guard !dots.isEmpty else {
-            let r = PinFrame.rect(.init(center: .init(latitude: c?.lat ?? 0, longitude: c?.lng ?? 0), latitudinalMeters: 11_000, longitudinalMeters: 11_000))
+            let r = PinFrame.rect(.init(center: .init(latitude: c?.lat ?? 0, longitude: c?.lng ?? 0), latitudinalMeters: 16_000, longitudinalMeters: 16_000))
             let k = max(r.width / max(1, size.width), r.height / max(1, size.height))
             return MKMapRect(x: r.midX - size.width * k / 2, y: r.midY - size.height * k / 2, width: size.width * k, height: size.height * k)
         }

@@ -70,6 +70,8 @@ struct ModerationAdminView: View {
                     }
                 }
             }
+            // Nothing left to look at is a few short words: without this the page shrinks to their width, cream and all.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32).readableColumn()
         }
         .background(Theme.ground)

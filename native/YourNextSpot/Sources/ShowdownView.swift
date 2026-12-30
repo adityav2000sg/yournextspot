@@ -97,6 +97,7 @@ struct SDStartScreen: View {
 
                 SDCodeEntry().staggerIn(4)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
             .padding(.bottom, Theme.clearTabBar)
@@ -284,6 +285,7 @@ struct SDLobbyScreen: View {
                     vibes(room)
                     picks
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 8)
                 .padding(.bottom, Theme.clearTabBar)
@@ -1195,6 +1197,7 @@ struct SDInviteSheet: View {
                     }
                     if let note { Text(note).scaledFont(15, cap: 1.8).foregroundStyle(Ember.link).padding(.top, 16) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)

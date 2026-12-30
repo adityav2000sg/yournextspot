@@ -20,28 +20,29 @@ final class NudgeUITests: XCTestCase {
 
     private func labels(_ e: XCUIElementSnapshot) -> [String] { (e.label.isEmpty ? [] : [e.label]) + e.children.flatMap(labels) }
 
-    /// The banner that says `words`, answering iOS's question first when it comes.
-    private func arrives(_ what: String, _ words: [String]) {
-        launch(["-nudgeShow", what])
-        let allow = ios.buttons["Allow"], end = Date.now + 75
-        // Asked by the first test only.
-        if allow.waitForExistence(timeout: 12) { allow.tap() }
-        var seen = Set<String>()
-        var said: String?
-        while Date.now < end, said == nil {
+    /// Each notification, shown in turn until all four have been seen on the phone. A new simulator can take minutes to
+    /// show its first one, so the wait is long; it ends as soon as the last has come.
+    func testEachOneArrives() {
+        try? FileManager.default.removeItem(atPath: "/tmp/chili-nudges.txt")
+        launch(["-nudgeShow", "all"])
+        var left = ["near": ["4 minutes' walk away", "on your hit list"], "table": ["tonight at", "You were there in"],
+                    "city": ["Back in", "where you loved"], "asked": ["How was", "Hold this"]]
+        var seen = Set<String>(), trouble = ""
+        let end = Date.now + 600
+        while Date.now < end, !left.isEmpty {
             // One look at the whole screen, so a banner can't leave between finding it and reading it.
-            if let all = try? ios.snapshot() { let l = labels(all); said = l.first { t in words.allSatisfy(t.contains) }; seen.formUnion(l.filter { $0.count > 25 }) }
-            if said == nil { usleep(200_000) }
+            do {
+                let said = labels(try ios.snapshot())
+                if said.contains("Allow"), ios.buttons["Allow"].exists { ios.buttons["Allow"].tap() }
+                for t in said { for (k, words) in left where words.allSatisfy(t.contains) { left[k] = nil; shot("nudge-" + k) } }
+                for old in ["Psst", "still here", "Got a minute", "Anywhere good"] { XCTAssertFalse(said.contains { $0.contains(old) }, "An old line: \(old)") }
+                seen.formUnion(said.filter { $0.count > 25 })
+            } catch { trouble = "\(error)" }
+            usleep(200_000)
         }
-        XCTAssertNotNil(said, "\(what) never arrived saying \(words). On screen: \(seen.sorted().joined(separator: " | ").prefix(600))"); shot("nudge-" + what)
-        for old in ["Psst", "still here", "Got a minute", "Anywhere good"] { XCTAssertFalse(said?.contains(old) == true, "An old line: \(said ?? "")") }
-        app.terminate()
+        let steps = (try? String(contentsOfFile: "/tmp/chili-nudges.txt", encoding: .utf8)) ?? "nothing"
+        XCTAssertTrue(left.isEmpty, "Never came: \(left.keys.sorted()). App: \(steps.suffix(400)) Trouble: \(trouble.prefix(200)) On screen: \(seen.sorted().joined(separator: " | ").prefix(500))")
     }
-
-    func testNearASavedPlace() { arrives("near", ["4 minutes' walk away", "on your hit list"]) }
-    func testBeforeATable() { arrives("table", ["tonight at", "You were there in"]) }
-    func testBackInACity() { arrives("city", ["Back in", "where you loved"]) }
-    func testAskedAfter() { arrives("asked", ["How was", "Hold this"]) }
 
     /// The page has a switch for each kind that's left, and none for the ones that went.
     func testTheSwitches() {

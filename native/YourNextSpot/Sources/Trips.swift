@@ -83,8 +83,11 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
         Task {
+            // Waiting for a log to be finished can take minutes: iOS gets its answer now.
+            let waits = await OpenLog.unfinished
+            if waits { DispatchQueue.main.async(execute: done) }
             await opened(response)
-            DispatchQueue.main.async(execute: done)
+            if !waits { DispatchQueue.main.async(execute: done) }
         }
     }
 
@@ -95,6 +98,16 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let action = response.actionIdentifier
         let note = response.notification.request.identifier
         await MainActor.run { NudgeBook.opened(note) }
+        // Answered on the alert itself: the words go, and nothing opens.
+        if kind == "chat", action == "reply" {
+            let who = response.notification.request.content.title, messageId = info["messageId"] as? String
+            if let words = (response as? UNTextInputNotificationResponse)?.userText, let id = info["friendId"] as? String, !id.isEmpty {
+                await Chats.shared.answer(words, to: id, name: who, after: messageId)
+            }
+            return
+        }
+        // Answers from the banner itself (a verdict, snooze, take me there) open nothing in Chili.
+        if !action.hasPrefix("rate-"), action != "snooze", action != "go" { await OpenLog.closed() }
         #if !APPCLIP
         // The end of the free week: what it did and what happens next. Any other alert: Pro isn't brought up on this opening.
         if kind == "trial" { await MainActor.run { ProNudge.shared.tappedAlert() }; return }

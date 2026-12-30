@@ -271,18 +271,28 @@ enum OldNotes {
 }
 
 #if DEBUG
-/// -nudgeShow near|table|city|asked: that notification, on the demo's own places, for looking at and for UITests/NudgeUITests.
+/// -nudgeShow near|table|city|asked, or all for each in turn: that notification, on the demo's own places, for looking at and for UITests/NudgeUITests.
 @MainActor
 enum NudgeShow {
     static func run(_ store: Store) async {
         guard let what = Launch.value("-nudgeShow") else { return }
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        log("asking")
+        do { log("allowed: \(try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))") } catch { log("asking failed: \(error)") }
         try? await Task.sleep(for: .seconds(2))
         // Somewhere a friend has been and written about, if the demo has one.
         let written = FriendVisit.stillLoved(store.friendVisits).first { Said.note($0) != nil }?.place
-        guard let loved = Said.loved(store.visits).first else { return }
+        guard let loved = Said.loved(store.visits).first else { log("no loved place"); return }
         // Again every few seconds: a banner is gone in five, before a slow Mac has looked.
-        for _ in 0..<8 { await show(what, written: written, loved: loved, store); try? await Task.sleep(for: .seconds(8)) }
+        for i in 0..<80 {
+            let one = what == "all" ? ["near", "table", "city", "asked"][i % 4] : what
+            await show(one, written: written, loved: loved, store); log(one)
+            try? await Task.sleep(for: .seconds(8))
+        }
+    }
+    /// For the test on this Mac to read: how far it got.
+    private static func log(_ s: String) {
+        let f = URL(fileURLWithPath: "/tmp/chili-nudges.txt"), was = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+        try? (was + Date.now.formatted(date: .omitted, time: .standard) + " " + s + "; ").write(to: f, atomically: false, encoding: .utf8)
     }
     private static func show(_ what: String, written: Place?, loved: Visit, _ store: Store) async {
         switch what {

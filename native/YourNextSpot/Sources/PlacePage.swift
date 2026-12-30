@@ -102,6 +102,7 @@ struct PlacePage: View {
             TidyStack(spacing: 0) {
                 hero
                 status.padding(.horizontal, Theme.margin).gapAbove(16)
+                theirPhotos.padding(.horizontal, Theme.margin)
                 roundActions.padding(.horizontal, Theme.margin).gapAbove(20)
                 #if !APPCLIP
                 tableRow.padding(.horizontal, Theme.margin).gapAbove(16)
@@ -289,6 +290,16 @@ struct PlacePage: View {
         .parallax(height: Self.heroHeight)
         .clipped()
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// No photo of it here: the way to theirs, on their own site.
+    @ViewBuilder private var theirPhotos: some View {
+        if !heroPhoto, let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+            Button("See photos on their site") { sheet = .web(site) }
+                .buttonStyle(.textLink)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .transition(.opacity)
+        }
     }
 
     /// Open until when, and how far: one line under the name. Tap it for the week.
@@ -565,7 +576,7 @@ struct PlacePage: View {
                     #if APPCLIP
                     booking = true
                     #else
-                    openTable()
+                    if Tables.isOn { openTable() } else { booking = true }
                     #endif
                 }
                     .frame(maxWidth: .infinity)

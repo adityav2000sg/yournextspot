@@ -27,6 +27,8 @@ struct BookedTable: Codable, Identifiable, Equatable {
 /// Every table to come, on this phone, one list per account.
 @MainActor
 final class Tables: ObservableObject {
+    /// The one switch for booking: false, and Ask doesn't take bookings and a place's Book button opens the plain list, as in 1.3.5.
+    nonisolated static let isOn = !Launch.has("-noBooking")
     static let shared = Tables()
     /// Soonest first.
     @Published private(set) var all: [BookedTable] = []
@@ -68,7 +70,7 @@ final class Tables: ObservableObject {
         UserDefaults.standard.set(d, forKey: key)
     }
 
-    func at(_ p: Place) -> BookedTable? { all.first { Outlet.same($0.place, p) && $0.ends > .now } }
+    func at(_ p: Place) -> BookedTable? { !Self.isOn ? nil : all.first { Outlet.same($0.place, p) && $0.ends > .now } }
     /// Another table within two hours of this one.
     func clash(_ w: TableWant, _ zone: TimeZone, except id: UUID) -> BookedTable? {
         guard let d = w.date(zone) else { return nil }

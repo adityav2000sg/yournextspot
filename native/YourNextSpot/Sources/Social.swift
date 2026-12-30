@@ -158,6 +158,7 @@ struct SocialHooks: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .task { await ChatCountry.follow() }
             .task {
                 try? await Task.sleep(for: .seconds(2))   // after the first sync
                 WalkPast.shared.sync(store)
@@ -303,6 +304,7 @@ struct TripListView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
             }
             .background(Theme.ground)

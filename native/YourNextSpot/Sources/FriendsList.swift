@@ -40,6 +40,7 @@ struct AllFriendsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)   // nobody found is a few words: the page stays as wide
             .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
@@ -199,6 +200,7 @@ struct AddFriendsSheet: View {
                         PhoneFindCard()
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .background(Theme.ground)

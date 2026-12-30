@@ -507,18 +507,25 @@ struct GrowthAdminView: View {
         if !s.isEmpty {
             let total = max(1, s.reduce(0) { $0 + $1.count })
             chartCard("Where new people came from", footer: "Sign-ups in the last 30 days, by the link that first opened Chili.") {
-                Chart(s, id: \.name) { item in
-                    BarMark(x: .value("People", item.count), y: .value("Source", item.name))
-                        .foregroundStyle(Ember.ember)
-                        .clipShape(Capsule())
-                        .annotation(position: .trailing, alignment: .leading) {
-                            Text("\(item.count) · \((Double(item.count) / Double(total)).formatted(.percent.precision(.fractionLength(0))))")
-                                .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink2)
+                // Plain rows, not a chart: a chart put each name inside its bar's own band, on top of the bar above.
+                let most = max(1, s.map(\.count).max() ?? 1)
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(s, id: \.name) { item in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(item.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Text("\(item.count) · \((Double(item.count) / Double(total)).formatted(.percent.precision(.fractionLength(0))))")
+                                    .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink2)
+                            }
+                            Capsule().fill(Ember.ember).frame(height: 8)
+                                .scaleEffect(x: max(0.02, CGFloat(item.count) / CGFloat(most)), anchor: .leading)
+                                .accessibilityHidden(true)
                         }
+                        .accessibilityElement(children: .combine)
+                    }
                 }
-                .chartXAxis(.hidden)
-                .chartYAxis { AxisMarks { _ in AxisValueLabel().font(.system(.footnote)).foregroundStyle(Ember.ink) } }
-                .frame(height: CGFloat(s.count) * 34 + 10)
             }
         }
     }
@@ -544,6 +551,7 @@ struct GrowthAdminView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .plate(Corner.shape(Corner.card))
                 Text("People who sent or saved at least one card that week, Monday to Sunday, out of everyone who opened Chili. The weekly note over these weeks: \(r.shares.reduce(0) { $0 + $1.alertOpened }) opened, \(r.shares.reduce(0) { $0 + $1.alertSent }) shared.")
@@ -572,6 +580,7 @@ struct GrowthAdminView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .plate(Corner.shape(Corner.card))
                 Text("Share of each week's sign-ups seen again after 1, 7 and 30 days. Blank until the whole week has had the time.")
@@ -585,10 +594,10 @@ struct GrowthAdminView: View {
             Text(v.formatted(.percent.precision(.fractionLength(0))))
                 .font(.system(.subheadline, weight: .semibold).monospacedDigit())
                 .foregroundStyle(v > 0.45 ? Color.white : Ember.ink)
-                .frame(minWidth: 52, minHeight: 32)
+                .frame(minWidth: 52, maxWidth: .infinity, minHeight: 32)
                 .background(Ember.ember.opacity(0.12 + 0.8 * min(1, v)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
-            Text("–").font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(minWidth: 52, minHeight: 32)
+            Text("–").font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(minWidth: 52, maxWidth: .infinity, minHeight: 32)
                 .accessibilityLabel("Not yet")
         }
     }

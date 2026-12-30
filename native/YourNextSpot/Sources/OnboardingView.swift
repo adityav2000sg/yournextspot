@@ -96,7 +96,7 @@ struct OnboardingView: View {
             keep()
         }
         .onChange(of: ratings) { keep() }
-        .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(300)]) }
+        .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(344), .large]) }
         // The city's spots are looked up during the film, so the next screen has them waiting.
         .task { await starter.load(store) }
         .task { prepareForScreenshot() }
@@ -514,6 +514,7 @@ private struct NameStep: View {
             } else {
                 ScrollView {
                     Group { if searching { results } else { tiles } }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.margin).padding(.top, 4).padding(.bottom, 16)
                 }
                 .scrollIndicators(.hidden)
@@ -830,6 +831,7 @@ private struct RevealStep: View {
                         .padding(.horizontal, 4)
                         .opacity(rest ? 1 : 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.bottom, 20)
             }
             .scrollIndicators(.hidden)
@@ -1005,7 +1007,7 @@ private struct SignInSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Welcome back.").typo(.title).foregroundStyle(Ember.ink)
             Text("Sign in and your map comes straight back.").font(Typo.body).foregroundStyle(Ember.ink2)
-            SignInButtons()
+            SignInButtons(returning: true)
         }
         .padding(Theme.margin + 4)
         .frame(maxHeight: .infinity, alignment: .top)

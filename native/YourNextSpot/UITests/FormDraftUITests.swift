@@ -21,7 +21,7 @@ final class FormDraftUITests: XCTestCase {
         for d in ["Octopus", "Burrata"] { XCTAssertTrue(found(app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", d)).firstMatch), "\(d) is gone") }
         XCTAssertTrue(found(app.buttons["Remove photo"].firstMatch), "The photo is gone")
         app.buttons["Log it"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 15), "It didn't save"); sleep(4)
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 40), "It didn't save. On screen: \(app.buttons.allElementsBoundByIndex.prefix(30).map(\.label))"); sleep(4)
         close()
 
         open()

@@ -125,7 +125,10 @@ struct FriendsView: View {
             }
             // -chat f-priya (with -tab friends): your chat with that friend.
             .task {
-                if let id = Launch.value("-chat"), Launch.once("-chat"), let f = store.friends.first(where: { $0.id == id }) {
+                guard let id = Launch.value("-chat"), Launch.once("-chat") else { return }
+                // The list may still be on its way.
+                for _ in 0..<60 where !store.friends.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let f = store.friends.first(where: { $0.id == id }) {
                     try? await Task.sleep(for: .milliseconds(600)); path.append(Route.chat(f))
                 }
             }
@@ -161,7 +164,7 @@ struct FriendsView: View {
             .onReceive(router.$openChat) { f in
                 guard let f else { return }
                 router.openChat = nil
-                guard Chats.shared.onScreen != f.id else { return }
+                guard Chats.isOn, Chats.shared.onScreen != f.id else { return }
                 path.append(Route.chat(store.friends.first { $0.id == f.id } ?? f))
             }
             // A crew push (or -crew): open that crew on top of Friends.
@@ -220,7 +223,7 @@ struct FriendsView: View {
     /// Held on a friend's row: their Passport, their latest spot, then mute, remove, report and block.
     @ViewBuilder private func friendActions(_ f: Friend) -> some View {
         Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
-        Button("Message \(first(f.name))", systemImage: "bubble.left") { path.append(Route.chat(f)) }
+        if Chats.isOn { Button("Message \(first(f.name))", systemImage: "bubble.left") { path.append(Route.chat(f)) } }
         if let v = store.friendVisits.filter({ $0.friend.id == f.id }).max(by: { $0.createdAt < $1.createdAt }) {
             Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
         }

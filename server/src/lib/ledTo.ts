@@ -73,7 +73,7 @@ export async function tellLed(now = Date.now(), push = pushToUser): Promise<numb
     await prisma.ledTo.update({ where: key, data: { toldAt: new Date(now) } });
     told++;
     void push(l.ownerId, (lang: Lang) => pushText.because(firstOf(ok.friend.displayName, lang), ok.visit.customName ?? "", lang),
-      { thread: "because", kind: "because", collapseId: `because-${l.visitId}`, data: { visitId: l.visitId, userId: l.friendId }, from: l.friendId }).catch(() => undefined);
+      { thread: "because", kind: "because", collapseId: `because-${l.visitId}`, data: { visitId: l.visitId, userId: l.friendId }, from: l.friendId, photoOf: l.visitId }).catch(() => undefined);
   }
   await prisma.takeSeen.deleteMany({ where: { at: { lt: new Date(now - KEEP_MS) } } });
   return told;

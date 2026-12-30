@@ -3,6 +3,7 @@ import { z } from "zod";
 import { closeness } from "../lib/follows.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { alertPhoto } from "../lib/alertPhoto.js";
 import { blockedIds } from "../lib/social.js";
 import { pushToUser } from "../lib/push.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
@@ -103,6 +104,11 @@ visitsSocialRouter.delete("/visits/:visitId/chili", requireAuth, async (req, res
   res.json({ chilis, chilied: false });
 });
 
+/** The picture for an alert the phone makes itself ("Sara went to Kiln"). A look at the visit isn't counted. */
+visitsSocialRouter.get("/visits/:visitId/alert-photo", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store").json({ url: await alertPhoto(me(req).userId, req.params.visitId) });
+});
+
 /** Who gave it a chili (names for the visit view). */
 visitsSocialRouter.get("/visits/:visitId/chilis", requireAuth, async (req, res) => {
   const userId = me(req).userId;
@@ -163,7 +169,9 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
   const quote = body.data.text.length > 90 ? `${body.data.text.slice(0, 87)}...` : body.data.text;
   for (const t of to) {
     if (blocked.has(t) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
-    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id }, from: userId });
+    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id }, from: userId,
+      // Only when it's their own visit they're talking about, so the picture is always the named friend's.
+      ...(userId === v.userId ? { photoOf: v.id } : {}) });
   }
   res.status(201).json({ comment: { id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt, mine: true, canDelete: true } });
 });

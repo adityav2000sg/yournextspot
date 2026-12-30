@@ -345,7 +345,7 @@ struct RootView: View {
                 OutNow.tidy()
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
-                if Date.now.timeIntervalSince(lastMeRefresh) > 300 {
+                if Date.now.timeIntervalSince(lastMeRefresh) > 300 || (session.user != nil && session.user?.invitedCount == nil) {
                     lastMeRefresh = .now
                     Task { await session.refresh() }
                 }
@@ -413,18 +413,17 @@ struct RootView: View {
         #endif
         .sheet(item: $router.openList) { l in
             NavigationStack { ListDetailView(listID: l.id).appDestinations()
-                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session)
+                .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openList = nil } } } }.environmentObject(store).environmentObject(session).chosenAppearance()
         }
         // "Show my best Japanese": the ranking, cut to that kind or cuisine.
         .sheet(item: $router.openBest) { b in
             NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations()
                 .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openBest = nil } } } }
-                .environmentObject(store).environmentObject(session)
+                .environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .sheet(item: $router.openFriendVisit) { v in
             NavigationStack {
                 FriendVisitView(visit: v, inSheet: true).appDestinations()
-                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openFriendVisit = nil } } }
             }
             .environmentObject(store).environmentObject(session)
         }
@@ -435,7 +434,7 @@ struct RootView: View {
         #endif
         .sheet(item: $router.openWeb) { w in SafariView(url: w.url).ignoresSafeArea() }
         .sheet(item: $trips.showPlace) { p in
-            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
+            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .task {
             #if DEBUG
@@ -638,10 +637,15 @@ struct RootView: View {
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
         // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
-        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, !Self.writes(tab), !Self.somethingOpen, !openingUsed,
-              !onboarding, !firstRun, pendingInvite == nil, !past.presented, !Self.isMinor, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
-        useOpening()
-        askPhotos = true
+        func free() -> Bool {
+            (store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo) && !Self.writes(tab) && !Self.somethingOpen && !openingUsed
+                && !onboarding && !firstRun && pendingInvite == nil && router.openOuting == nil && !past.presented && !Self.isMinor
+                && PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user)
+        }
+        await ByItself.open(if: free) {
+            useOpening()
+            askPhotos = true
+        }
     }
 
     /// Once, the first time this version opens signed in, and only when there's something to link. Never over
@@ -651,10 +655,14 @@ struct RootView: View {
         guard past.mayOffer else { return }
         try? await Task.sleep(for: .seconds(1.5))
         await past.load(force: true)
-        guard !Task.isCancelled, !Self.writes(tab), !Self.somethingOpen, !openingUsed, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
-              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !past.open.isEmpty else { return }
-        useOpening()
-        past.offer()
+        func free() -> Bool {
+            !Task.isCancelled && !Self.writes(tab) && !Self.somethingOpen && !openingUsed && !onboarding && !firstRun && !askPhotos && pendingInvite == nil
+                && router.openOuting == nil && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !past.open.isEmpty
+        }
+        await ByItself.open(if: free) {
+            useOpening()
+            past.offer()
+        }
     }
 
     /// A friend tagged you on a visit in the last week and you haven't seen it: open it, once. Never over onboarding
@@ -662,12 +670,20 @@ struct RootView: View {
     private func openNewOutingInvite() async {
         guard !AppConfig.demo, phase == .active, session.user != nil, API.token != nil else { return }
         await OutingStore.shared.load()
-        guard !Task.isCancelled, !Self.writes(tab), let o = OutingInviteNudge.next(OutingStore.shared.invites),
-              !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
-              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !Self.somethingOpen else { return }
-        OutingInviteNudge.opened(o.id)
-        router.openOuting = OutingRef(id: o.id)
+        guard let o = OutingInviteNudge.next(OutingStore.shared.invites.filter { !heldInvites.contains($0.id) }) else { return }
+        func free() -> Bool {
+            !Task.isCancelled && !Self.writes(tab) && !onboarding && !firstRun && !askPhotos && pendingInvite == nil && router.openOuting == nil
+                && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !Self.somethingOpen
+        }
+        await ByItself.open(if: free) {
+            OutingInviteNudge.opened(o.id)
+            // One at a time: the others wait in Waiting on you, not one after another over whatever you're doing.
+            heldInvites.formUnion(OutingStore.shared.invites.map(\.id))
+            router.openOuting = OutingRef(id: o.id)
+        }
     }
+    /// Invitations that were already waiting when one opened. A new one still opens by itself.
+    @State private var heldInvites: Set<String> = []
 
     /// Chili asks for one thing by itself each time it opens: this, a picture of Pro, or a rating. Whichever comes first has it.
     private var openingUsed: Bool {

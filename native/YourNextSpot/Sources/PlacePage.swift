@@ -40,6 +40,8 @@ struct PlacePage: View {
     @State private var sharing: ShareCardContent?
     @State private var opened = 0
     @State private var info: PlaceInfo?
+    /// City and area in letters this phone reads, for a spot Apple only named in its own (the names AreaRepair would give it).
+    @State private var named: (city: String, area: String)?
     @State private var showWeek = false
     @ObservedObject private var coverPrefs = CoverPrefs.shared
     @ObservedObject private var closedPlaces = ClosedPlaces.shared
@@ -55,6 +57,7 @@ struct PlacePage: View {
     private var enriched: Place {
         var p = place
         if p.realCuisine == nil, let c = info?.cuisineName { p.cuisine = c }
+        if let named { p.city = named.city; p.area = named.area }
         return p
     }
     private var hours: OpeningHours? { info?.hours.flatMap(OpeningHours.init) }
@@ -221,6 +224,7 @@ struct PlacePage: View {
             }
             await load()
         }
+        .task { await readableNames() }
         .sensoryFeedback(.selection, trigger: opened)
         .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
         // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
@@ -276,8 +280,8 @@ struct PlacePage: View {
     /// Rows with fine lines, not boxes: hours, what you had, what you spend, when you last went, how far, friends.
     private var rows: some View {
         let order = usualOrder
-        // The take shown above isn't listed again here.
-        let fv = store.friendVisits.filter { $0.place.id == place.id && $0.id != take?.id }
+        // Each friend once, with what they think now. The take shown above isn't listed again here.
+        let fv = FriendVisit.latest(store.friendVisits.filter { $0.place.id == place.id }).filter { $0.id != take?.id }
         return VStack(spacing: 0) {
             if history.isEmpty { Hairline() }
             hoursRow
@@ -602,6 +606,14 @@ struct PlacePage: View {
         let m = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
         m.name = place.name
         return m
+    }
+
+    private func readableNames() async {
+        guard place.area.isEmpty, !place.country.isEmpty, Locale.current.language.script == .latin,
+              Locale.Language(identifier: "und-\(place.country)").script != .latin,
+              let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: place.lat, longitude: place.lng)).first else { return }
+        let city = Place.cityState(country: place.country, lat: place.lat, lng: place.lng) ?? mark.locality ?? "", area = Place.area(from: mark, name: place.name)
+        withAnimation(Weight.fade) { named = (city.isEmpty || Place.unreadable(city) ? place.city : city, Place.unreadable(area) ? "" : area) }
     }
 
     private func load() async {

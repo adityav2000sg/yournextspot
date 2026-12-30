@@ -10,6 +10,10 @@ struct TripAsk: Equatable {
     var last: TripDay?
     /// "for 5 days" with no start: kept, so only the start is asked.
     var length: Int?
+    /// "a day later", "two days earlier": days the whole trip moves by. Never a length.
+    var shift: Int?
+    /// "a day longer", "one more day", "home a day earlier": days added at the end, or taken off it.
+    var grow: Int?
     var hasPlace: Bool { country != nil }
     var hasDates: Bool { first != nil && last != nil }
 
@@ -74,14 +78,54 @@ struct TripAsk: Equatable {
     }()
     private static let numbers = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "ten": 10, "un": 1, "una": 1, "uma": 1, "um": 1, "dos": 2, "dois": 2, "duas": 2, "tres": 3, "cuatro": 4, "quatro": 4, "cinco": 5, "dwa": 2, "trzy": 3, "cztery": 4, "piec": 5]
 
+    private static let units = ["day": 1, "days": 1, "dia": 1, "dias": 1, "dzien": 1, "dni": 1, "week": 7, "weeks": 7, "semana": 7, "semanas": 7, "tydzien": 7, "tygodnie": 7, "tygodni": 7]
+    /// What a day or a week is measured against: later, earlier, longer or shorter than the trip already is.
+    /// Answers which words were spent on it, so they aren't read as a length or a date again.
+    private static func relative(_ w: [String], _ a: inout TripAsk) -> Set<Int> {
+        let ends: Set = ["end", "ends", "ending", "finish", "home", "return", "returning", "coming", "come", "stay", "until", "termina", "terminar", "acaba", "acabar", "vuelve", "volver", "vuelvo", "vuelta", "regreso", "regresa", "regresar", "volta", "voltar", "volto", "regressa", "regressar", "regresso", "koniec", "skoncz", "zakoncz", "konczy", "wroc", "wracam", "wracamy", "powrot"]
+        let more: Set = ["more", "extra", "another", "additional", "mas", "otro", "otra", "mais", "outro", "outra", "dodatkowy", "dodatkowe", "wiecej"], fewer: Set = ["less", "fewer", "menos", "mniej"]
+        let add: Set = ["add", "anade", "agrega", "adiciona", "acrescenta", "dodaj"], drop: Set = ["drop", "remove", "quita", "tira", "usun"]
+        let on: Set = ["delay", "postpone", "push", "move", "shift", "retrasa", "retrasalo", "pospon", "aplaza", "atrasa", "adia", "przesun", "opoznij"], forward: Set = ["forward", "adelanta", "adelantalo", "antecipa", "adianta", "przyspiesz"]
+        // "Three days, more coffee" asks for coffee, not for days.
+        let after: Set = ["", "in", "at", "and", "or", "please", "to", "en", "y", "o", "por", "para", "em", "no", "na", "e", "w", "i", "albo", "prosze"]
+        var spent = Set<Int>(), from = 0
+        for i in w.indices {
+            guard let unit = units[w[i]] else { continue }
+            func at(_ k: Int) -> String { w.indices.contains(k) ? w[k] : "" }
+            func count(_ s: String) -> Int? { s == "jeden" ? 1 : Int(s) ?? numbers[s] }
+            let beside = more.contains(at(i - 1)) || fewer.contains(at(i - 1))
+            let k = count(at(i - 1)) != nil ? i - 1 : beside && count(at(i - 2)) != nil ? i - 2 : i
+            let n = (k < i ? count(w[k])! : 1) * unit
+            // "More days" and "move the day" don't say how many.
+            let bare = ["dzien", "tydzien"].contains(w[i]), counted = k < i || bare
+            guard n > 0, n < 60, counted || ["day", "week", "dia", "semana"].contains(w[i]) else { continue }
+            let word = beside ? at(i - 1) : at(k - 1), next = at(i + 1), then = at(i + 2)
+            let before = Set(w[from..<max(from, k)]), out = ends.isDisjoint(with: before)
+            var move: Int?, long: Int?
+            if ["later", "despues", "depois", "pozniej"].contains(next) || (["mas", "mais"].contains(next) && then == "tarde") || (["after", "afterwards"].contains(next) && then.isEmpty) { move = n }
+            else if ["earlier", "sooner", "early", "antes", "wczesniej"].contains(next) || (["mas", "mais"].contains(next) && ["temprano", "pronto", "cedo"].contains(then)) { move = -n }
+            else if ["longer", "dluzej"].contains(next) || (more.contains(next) && after.contains(then)) || (next == "a" && then == "mais") { long = n }
+            else if ["shorter", "krocej"].contains(next) || (fewer.contains(next) && after.contains(then)) || (next == "a" && then == "menos") { long = -n }
+            else if counted, !forward.isDisjoint(with: before) || next == "forward" { move = -n }
+            else if counted, !on.isDisjoint(with: before) { move = n }
+            else if fewer.contains(word) || (counted && !drop.isDisjoint(with: before)) { long = -n }
+            else if more.contains(word) || (counted && !add.isDisjoint(with: before)) { long = n }
+            guard move != nil || long != nil else { continue }
+            if let m = move { if out { a.shift = m } else { a.grow = m } } else { a.grow = long }
+            spent.formUnion([k, i]); from = i + 1
+        }
+        return spent
+    }
+
     private static func dates(_ text: String, _ today: TripDay, _ a: inout TripAsk) {
         let t = " " + TripCities.fold(text) + " "
         let w = t.split(separator: " ").map(String.init)
         func has(_ all: String...) -> Bool { all.contains { t.contains(" \($0) ") } }
         func num(_ s: String) -> Int? { Int(s.replacingOccurrences(of: "(st|nd|rd|th|o)$", with: "", options: .regularExpression)) ?? numbers[s] }
 
+        let spent = relative(w, &a)
         // "for 5 days", "a week", "10 nights", "por una semana".
-        for i in w.indices.dropLast() {
+        for i in w.indices.dropLast() where !spent.contains(i + 1) {
             guard let n = num(w[i]), n > 0, n < 60 else { continue }
             let u = w[i + 1]
             let before = i > 0 ? w[i - 1] : ""
@@ -98,7 +142,7 @@ struct TripAsk: Equatable {
 
         // Written days: "3 to 10 January", "Jan 3-10", "3 Jan to 2 Feb", "del 3 al 10 de enero".
         var found: [(d: Int, m: Int?, y: Int?)] = []
-        for (i, x) in w.enumerated() {
+        for (i, x) in w.enumerated() where !spent.contains(i) {
             if let m = months[x] {
                 // "may" and "mar" alone are words: a month here sits beside a number.
                 let prev = i > 0 ? (["de", "of"].contains(w[i - 1]) && i > 1 ? w[i - 2] : w[i - 1]) : ""

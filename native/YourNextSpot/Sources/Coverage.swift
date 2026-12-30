@@ -231,7 +231,7 @@ struct CoverageView: View {
             Text(v).typo(.hero).monospacedDigit()
                 .foregroundStyle(hot ? Ember.ember : Ember.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+            Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.trailing, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

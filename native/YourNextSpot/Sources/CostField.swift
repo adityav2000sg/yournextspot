@@ -79,6 +79,8 @@ struct CostField: View {
     /// The spot's country, so the currency starts right.
     let country: String
     var tint: Color = Theme.primary
+    /// Told which currency it's in, also before there's an amount.
+    var onCurrency: (String) -> Void = { _ in }
     @State private var code = ""
     @State private var amount = ""
     @State private var choosing = false
@@ -126,6 +128,7 @@ struct CostField: View {
         .onChange(of: code) { _, c in
             amount = Self.clean(amount, decimals: Currency.digits(code: c))   // yen has no cents
             push()
+            onCurrency(Currency.symbol(c))
         }
         // Something else filled it in (a receipt): show that.
         .onChange(of: text) { _, new in if new != composed { load() } }

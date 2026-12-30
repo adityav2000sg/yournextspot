@@ -55,7 +55,10 @@ final class Connectivity: ObservableObject {
             Task { @MainActor in
                 let was = Connectivity.shared.online
                 Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
-                if !was && path.status == .satisfied { await SignOutQueue.flush(); await Store.shared.flush() }
+                if !was && path.status == .satisfied {
+                    await SignOutQueue.flush(); await Store.shared.flush()
+                    await Session.shared.refreshIfHalf()
+                }
             }
         }
         monitor.start(queue: DispatchQueue(label: "connectivity"))
@@ -313,9 +316,18 @@ final class Session: NSObject, ObservableObject {
         // What you said in onboarding goes up now; otherwise your account's copy comes down.
         Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
+        // A sign-in's answer leaves out who joined through you (your perks), so the whole profile is asked for too.
+        Task { await refresh() }
     }
 
-    func save(_ u: MeUser?) {
+    func save(_ new: MeUser?) {
+        var u = new
+        // Only GET /me counts these. The answer to a changed setting leaves them out: the ones we have stay.
+        if let was = user, was.id == u?.id {
+            if u?.invitedCount == nil { u?.invitedCount = was.invitedCount }
+            if u?.ledCount == nil { u?.ledCount = was.ledCount }
+            if u?.signIns == nil { u?.signIns = was.signIns }
+        }
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
         if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
@@ -334,6 +346,9 @@ final class Session: NSObject, ObservableObject {
         #endif
         if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }
+
+    /// Signed in, and the connection went before the whole profile came (your perks are in it): asked for again.
+    func refreshIfHalf() async { if let user, user.invitedCount == nil { await refresh() } }
 
     func refresh() async {
         guard API.token != nil else { return }
@@ -625,6 +640,7 @@ enum LocalData {
         FriendProfiles.shared.reset()
         SpotlightIndex.clear()
         URLCache.shared.removeAllCachedResponses()   // what the server last answered: visits, friends, photos
+        PlaceImages.shared.forgetOwn()
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
@@ -657,7 +673,9 @@ enum LocalData {
         if let id { Parked.taste(for: id) }
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
-                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home"] {
+                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home",
+                    // How many joined through you (the server says again), who was already your friend, and when you log.
+                    "ladder.best", "friend-watch", "log-last", "log-minutes"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.

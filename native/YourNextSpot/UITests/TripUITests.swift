@@ -93,6 +93,63 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Where are you going?"].waitForExistence(timeout: 25)); shot("t18 no place")
     }
 
+    /// Straight after a trip is made: a place opens its own page, not planning from the start, and back lands on the trip.
+    func testAPlaceInATripJustMade() {
+        open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(3)
+        for turn in 0..<2 {
+            // The first time on the page the trip was made on, then once more from Trips.
+            if turn == 1 { app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); id("trips.next").tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 10)); sleep(1) }
+            let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee, ' OR label BEGINSWITH 'Lunch, ' OR label BEGINSWITH 'Dinner, '")).firstMatch
+            XCTAssertTrue(place.waitForExistence(timeout: 8), "No place in the trip"); scrollTo(place); place.tap()
+            let log = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Log it'")).firstMatch
+            XCTAssertTrue(log.waitForExistence(timeout: 10), "The place never opened"); shot("t25 place \(turn)")
+            XCTAssertFalse(app.staticTexts["Is this right?"].exists || app.staticTexts["Where are you going?"].exists, "Planning started again")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Back didn't land on the trip"); shot("t26 back \(turn)")
+            XCTAssertFalse(app.staticTexts["Is this right?"].exists)
+        }
+    }
+
+    /// Under way, on the last night in Milan with Rome still to come: planned again, every city keeps its own days.
+    func testTwoCitiesUnderWayKeepTheirDays() {
+        open("full", "Italy food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 120), "The trip never finished")
+        XCTAssertTrue(kept { $0.first?["trip"] is [String: Any] }, "It never reached the account"); app.terminate()
+        guard let one = account().first, let tid = one["id"] as? String, let trip = one["trip"] as? [String: Any] else { return XCTFail("Nothing there") }
+        // The same trip a week sooner: its third night, still Milan, is tonight.
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
+        func text(_ d: [String: Int]) -> String { String(format: "%04d-%02d-%02d", d["y"]!, d["m"]!, d["d"]!) }
+        func sooner(_ v: Any) -> Any {
+            if let a = v as? [Any] { return a.map(sooner) }
+            guard let o = v as? [String: Any] else { return v }
+            guard Set(o.keys) == ["y", "m", "d"], let d = o as? [String: Int] else { return o.mapValues(sooner) }
+            let p = cal.dateComponents([.year, .month, .day], from: cal.date(byAdding: .day, value: -7, to: cal.date(from: DateComponents(year: d["y"], month: d["m"], day: d["d"], hour: 12))!)!)
+            return ["y": p.year!, "m": p.month!, "d": p.day!]
+        }
+        func nights(_ t: [String: Any]) -> [String: String] {
+            (t["days"] as? [[String: Any]] ?? []).reduce(into: [:]) { r, d in
+                if let on = d["day"] as? [String: Int], let c = (d["cities"] as? [[String: Any]])?.last?["name"] as? String { r[text(on)] = c }
+            }
+        }
+        guard let now = sooner(trip) as? [String: Any] else { return XCTFail("No trip") }
+        let before = nights(now), n = cal.dateComponents([.year, .month, .day], from: .now), today = text(["y": n.year!, "m": n.month!, "d": n.day!])
+        XCTAssertEqual(before[today], "Milan", "Not the day this is about: \(before)"); XCTAssertTrue(before.contains { $0.key > today && $0.value == "Rome" })
+        XCTAssertTrue((200..<300).contains(raw("PUT", "/me/trips/" + tid, me, ["changedAt": Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)), "trip": now]).0))
+        app.launchArguments = arguments("none", pro: true); app.launch()
+        XCTAssertTrue(app.staticTexts["You're there now"].waitForExistence(timeout: 30) || id("trips.next").label.contains("You're there now"), "It isn't under way"); sleep(3); shot("t27 under way")
+        say("Redo the trip"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 120), "Planning it again never finished"); shot("t28 planned again")
+        // Planned again it's a new trip in the old one's place: the one with a day it starts over.
+        func again(_ all: [[String: Any]]) -> [String: Any]? { all.compactMap { $0["trip"] as? [String: Any] }.first { $0["again"] is [String: Any] } }
+        XCTAssertTrue(kept { again($0) != nil }, "The new plan never reached the account")
+        guard let new = again(account()) else { return XCTFail("The trip is gone") }
+        let after = nights(new)
+        XCTAssertEqual(after.keys.sorted(), before.keys.sorted(), "Days came or went")
+        for (d, c) in before.sorted(by: { $0.key < $1.key }) { XCTAssertEqual(after[d], c, "\(d) moved to another city") }
+    }
+
     /// A week in Italy with nobody on Chili: trattorias, pizza and cafés, not a week of tasting menus.
     func testNobodyOnChili() {
         me = signIn("Solo " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }))

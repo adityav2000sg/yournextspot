@@ -952,7 +952,9 @@ struct SDFaceOff: View {
         let mine = match.myVote == c.id
         let decided = match.winner != nil
         let won = match.winner == c.id
-        return Button { vote(c.id) } label: {
+        // Not switched off once you've voted: a button that's off is drawn pale, and so were your choice and the winner.
+        let open = live && match.myVote == nil
+        return Button { if open { vote(c.id) } } label: {
             ZStack(alignment: .bottomLeading) {
                 PlaceThumb(place: c.place, size: CGSize(width: 720, height: 480), corner: 0, hero: true, words: 0.4)
                 HStack(alignment: .bottom) {
@@ -993,8 +995,8 @@ struct SDFaceOff: View {
         .accessibilityLabel("\(c.name), \(c.line)")
         .accessibilityValue(decided ? (won ? "\(votes) votes, winner" : "\(votes) votes, out") : "\(votes) votes")
         .accessibilityAddTraits(mine ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint(live && match.myVote == nil ? "Votes for this one" : "")
-        .disabled(!live || match.myVote != nil)
+        .accessibilityHint(open ? "Votes for this one" : "")
+        .allowsHitTesting(open)
         .animation(.spring(duration: 0.35, bounce: 0.35), value: votes)
         .animation(.spring(duration: 0.35, bounce: 0.35), value: mine)
     }

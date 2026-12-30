@@ -21,6 +21,7 @@ struct SearchAddView: View {
     @State private var note: String?
     /// A copied link is being opened.
     @State private var readingLink = false
+    @State private var askedNear = false
     @State private var nearTitle = String(localized: "Near you")
     @State private var expanded: Set<String> = []
     /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
@@ -49,7 +50,7 @@ struct SearchAddView: View {
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
-                        emptyState
+                        // What the pin finds comes first: under everything else it was behind the keyboard, and the pin seemed dead.
                         if readingLink || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
@@ -63,6 +64,11 @@ struct SearchAddView: View {
                                 }
                             }
                         }
+                        if askedNear, apple.locationDenied {
+                            Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
+                                .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        }
+                        emptyState
                         if !store.cityWants.isEmpty && near.isEmpty {
                             ResultGroup(title: String(localized: "On your hit list")) {
                                 ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in
@@ -70,10 +76,6 @@ struct SearchAddView: View {
                                         .buttonStyle(.pressable).staggerIn(i)
                                 }
                             }
-                        }
-                        if apple.locationDenied {
-                            Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
-                                .font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                     } else {
                         results
@@ -129,6 +131,7 @@ struct SearchAddView: View {
         }
         .sessionErrors()
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
+        .chosenAppearance()   // the after-log screen is dark, and closing it with the form left this one dark too
     }
 
     private func badge(_ p: Place) -> String? {
@@ -168,7 +171,7 @@ struct SearchAddView: View {
             }
             .padding(.vertical, 4)   // level with the pin, whose touch area is taller
             Spacer(minLength: 0)
-            Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
+            Button { focused = false; askedNear = true; note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 40, height: 38).glass(Capsule(), shadow: false)
                     .frame(height: 44).contentShape(Rectangle())
@@ -627,6 +630,20 @@ extension Place {
                   city: Place.cityState(country: pm.isoCountryCode ?? "", lat: c.latitude, lng: c.longitude)
                       ?? pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "",
                   country: pm.isoCountryCode ?? "")
+        // "Hello, 渋谷区." on an English phone: "Tokyo" until PlacePage has asked for the names it can read.
+        if Place.unreadable(area) { area = "" }
+        if Place.unreadable(city) {
+            #if APPCLIP
+            city = ""
+            #else
+            city = [pm.locality, pm.subAdministrativeArea, pm.administrativeArea].compactMap { $0.flatMap(AskDiary.english) }.first ?? ""
+            #endif
+        }
+    }
+
+    /// Letters a phone set to English, Polish and so on doesn't use. Phones set to Japanese, Korean, Arabic… read them as they are.
+    static func unreadable(_ s: String) -> Bool {
+        Locale.current.language.script == .latin && s.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value >= 0x370 && !(0x1E00...0x1EFF).contains($0.value) }
     }
 }
 

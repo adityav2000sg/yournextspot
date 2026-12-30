@@ -470,13 +470,10 @@ struct HomeEmpty: View {
                     .font(Typo.body).foregroundStyle(Ember.ink2)
             }
             .staggerIn(1)
-            HStack(spacing: 12) {
-                QuickStart(experience: .restaurant, title: String(localized: "Last meal"), sub: String(localized: "Restaurants")) { onSearch(.restaurant) }
-                QuickStart(experience: .coffee, title: String(localized: "Last café"), sub: String(localized: "Cafés")) { onSearch(.coffee) }
-                QuickStart(experience: .bar, title: String(localized: "Last drink"), sub: String(localized: "Bars")) { onSearch(.bar) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .staggerIn(2)
+            // All three titles on one line, or all three on two: "Ostatnia kawiarnia" pushed the card past the edge of the screen.
+            ViewThatFits(in: .horizontal) { tiles(twoLines: false); tiles(twoLines: true) }
+                .fixedSize(horizontal: false, vertical: true)
+                .staggerIn(2)
             PrimaryButton(title: String(localized: "Search any spot"), icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
             Button(action: onImport) {
                 Label("Or bring your list from Notes, Google or Apple Maps", systemImage: "square.and.arrow.down.on.square")
@@ -488,6 +485,13 @@ struct HomeEmpty: View {
         .padding(16)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
     }
+    private func tiles(twoLines: Bool) -> some View {
+        HStack(spacing: 12) {
+            QuickStart(experience: .restaurant, title: String(localized: "Last meal"), sub: String(localized: "Restaurants"), twoLines: twoLines) { onSearch(.restaurant) }
+            QuickStart(experience: .coffee, title: String(localized: "Last café"), sub: String(localized: "Cafés"), twoLines: twoLines) { onSearch(.coffee) }
+            QuickStart(experience: .bar, title: String(localized: "Last drink"), sub: String(localized: "Bars"), twoLines: twoLines) { onSearch(.bar) }
+        }
+    }
 }
 
 /// Three identical tiles: same size, same rhythm, whatever the label length.
@@ -495,6 +499,7 @@ struct QuickStart: View {
     let experience: Experience
     let title: String
     let sub: String
+    var twoLines = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -502,9 +507,10 @@ struct QuickStart: View {
                 experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
                     .frame(width: 38, height: 38).quiet(Circle())
                 Spacer(minLength: 16)
-                // One fixed size for all three so their baselines line up (no per-tile shrinking).
-                Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
-                    .lineLimit(1).fixedSize()
+                Group {
+                    if twoLines { Text(title.replacingOccurrences(of: " ", with: "\n")).lineLimit(2).minimumScaleFactor(0.5) } else { Text(title).lineLimit(1).fixedSize() }
+                }
+                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.65)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -513,6 +519,7 @@ struct QuickStart: View {
             .quiet(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
+        .accessibilityLabel("\(title), \(sub)")
     }
 }
 

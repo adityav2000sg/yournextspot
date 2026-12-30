@@ -122023,6 +122023,180 @@
           }
         }
       }
+    },
+    "This replaces the %@ already on it. Log separately to keep both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye a los %@ que ya tiene. Apunta por separado para conservar las dos cuentas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui os %@ que já estão nela. Registre à parte para manter as duas contas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui os %@ que já lá estão. Regista à parte para manter as duas contas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zastąpi zapisane tam %@. Zapisz osobno, aby zachować oba rachunki."
+          }
+        }
+      }
+    },
+    "The %@ bill already on it stays. Log separately to keep both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuenta de %@ que ya tiene se queda. Apunta por separado para conservar las dos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta de %@ que já está nela continua. Registre à parte para manter as duas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta de %@ que já lá está mantém-se. Regista à parte para manter as duas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek %@ zapisany tam zostaje. Zapisz osobno, aby zachować oba."
+          }
+        }
+      }
+    },
+    "You and %lld others": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú y %lld más"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você e mais %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu e mais %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ty i jeszcze %lld"
+          }
+        }
+      }
+    },
+    "The bill was split already, so that one stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuenta ya estaba repartida, así que se queda esa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta já estava dividida, então fica essa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta já estava dividida, por isso fica essa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek był już podzielony, więc zostaje tamten."
+          }
+        }
+      }
+    },
+    "Only what you spent changes. The bill stays for everyone else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cambia lo que gastaste tú. La cuenta se queda igual para los demás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só muda o que você gastou. A conta continua igual para os outros."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só muda o que tu gastaste. A conta fica igual para os outros."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmienia się tylko twoja kwota. Rachunek zostaje bez zmian dla reszty."
+          }
+        }
+      }
+    },
+    "These are around you, in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Están cerca de ti, en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de você, em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de ti, em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Są w twojej okolicy: %@."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

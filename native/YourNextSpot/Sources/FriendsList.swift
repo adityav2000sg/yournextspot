@@ -96,7 +96,8 @@ struct FriendListRow: View {
     static func line(_ row: Row) -> String {
         if row.friend.muted == true { return String(localized: "Muted") }
         guard row.summary.sharing else { return String(localized: "Keeps their visits private") }
-        guard let v = row.last else { return String(localized: "Nothing logged yet") }
+        // Theirs may be a visit you're on and haven't rated: it stays secret, but "nothing" would be wrong.
+        guard let v = row.last else { return row.summary.spots > 0 ? "" : String(localized: "Nothing logged yet") }
         return v.withYou == true ? String(localized: "With you at \(v.place.name)") : String(localized: "\(v.place.name), \(ago(v.visitDate))")
     }
 

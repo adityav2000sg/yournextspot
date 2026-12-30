@@ -9,7 +9,7 @@ export const termsFrom = (): string | null => process.env.TERMS_FROM?.trim() || 
 /** `to` is where to write to us, already a link. */
 export const termsBody = (to: string) => `<p>Chili is where you keep the restaurants, cafés and bars you've been to, and share them with friends if you want to. By using it, you agree to what's on this page. It's an agreement between you and Aditya Vaidya, who runs Chili ("we" and "us" below), and not with Apple. If you don't agree, please don't use Chili. You can write to us at ${to}.</p>
 <h2>Who can use Chili</h2>
-<p>You need to be at least 13. If the law where you live says you need a parent's or guardian's permission to use an app like this, ask them first. Your account is yours alone, so don't use somebody else's name or photo to pretend to be them.</p>
+<p>You need to be at least 13, or older where the law where you live sets a higher age. If the law where you live says you need a parent's or guardian's permission to use an app like this, ask them first. Your account is yours alone, so don't use somebody else's name or photo to pretend to be them.</p>
 <h2>What's yours</h2>
 <p>Everything you log, write and photograph stays yours. You let us store, copy, resize, translate and show it, anywhere in the world and for free, only so that Chili can work and only to the people you choose. That ends when you delete it or your account, apart from backups for up to 30 days, what friends already have on a visit or in a chat you shared, and the reports described below. You can download it or delete your account at any time, in Profile.</p>
 <p>You're responsible for what you add and write. Only add photos and words you have the right to share.</p>

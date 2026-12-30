@@ -10,6 +10,8 @@ func read(_ html: String, _ local: String, _ want: [(String, [(String, Double)])
     let ok = m?.groups.map(\.title) == want.map(\.0) && m?.groups.map { $0.dishes.map { "\($0.name)|\($0.price ?? -1)" } } == want.map { $0.1.map { "\($0.0)|\($0.1)" } } && (currency == nil || m?.currency == currency)
     check(ok, what, show(m))
 }
+/// As a PDF or a photo would be read: there, a bare number at the end of a line is a price.
+func bare(_ html: String, _ local: String) -> MenuText? { MenuReading.menu(MenuHTML.lines(html), local: local) }
 func none(_ html: String, _ local: String, _ what: String) { let m = MenuHTML.menu(html, local: local); check(m == nil, what, show(m)) }
 
 // MARK: Prices
@@ -39,8 +41,9 @@ read("<html><head><title>x</title></head><body><nav><a href='/'>Home</a><a>Menu 
 read("<h2>Starters</h2><p>Burrata</p><p>Peach, basil and very good olive oil from Puglia</p><p>£12.50</p><p>Olives</p><p>£4</p><p>Focaccia</p><p>£5</p><h2>Mains</h2><p>Crab spaghettini</p><p>£24</p><p>Pork chop</p><p>Mustard fruits, sage and brown butter sauce</p><p>£28</p>",
      "GBP", [("Starters", [("Burrata", 12.5), ("Olives", 4), ("Focaccia", 5)]), ("Mains", [("Crab spaghettini", 24), ("Pork chop", 28)])], "plain paragraphs")
 // Name and price in one line, a description under it.
-read("<h3>COFFEE</h3><ul><li>Espresso 18</li><li>Flat White 24</li><li>Cortado 22</li><li>Spanish Latte 28</li><li>V60 32</li><li>Cold Brew 30</li></ul><h3>FOOD</h3><p>Shakshuka 48<br>Eggs, peppers, sourdough</p><p>Avocado Toast 44<br>Feta, chili, lemon</p>",
-     "AED", [("Coffee", [("Espresso", 18), ("Flat White", 24), ("Cortado", 22), ("Spanish Latte", 28), ("V60", 32), ("Cold Brew", 30)]), ("Food", [("Shakshuka", 48), ("Avocado Toast", 44)])], "bare numbers at the end")
+let coffee = "<h3>COFFEE</h3><ul><li>Espresso 18</li><li>Flat White 24</li><li>Cortado 22</li><li>Spanish Latte 28</li><li>V60 32</li><li>Cold Brew 30</li></ul><h3>FOOD</h3><p>Shakshuka 48<br>Eggs, peppers, sourdough</p><p>Avocado Toast 44<br>Feta, chili, lemon</p>"
+check(bare(coffee, "AED")?.dishes.map(\.price) == [18, 24, 22, 28, 32, 30, 48, 44] && bare(coffee, "AED")?.groups.map(\.title) == ["Coffee", "Food"], "bare numbers at the end", show(bare(coffee, "AED")))
+none(coffee, "AED", "on a web page, bare numbers could be anything")
 // Currency and number in boxes of their own (WooCommerce).
 read((["Laksa", "Rendang", "Satay", "Rojak", "Chendol"].enumerated().map { "<li><h2 class='p-title'>\($1)</h2><span class='price'><bdi><span class='sym'>S$</span>\(12 + $0).90</bdi></span></li>" }).joined(),
      "SGD", [("", [("Laksa", 12.9), ("Rendang", 13.9), ("Satay", 14.9), ("Rojak", 15.9), ("Chendol", 16.9)])], currency: "SGD", "symbol in its own box")
@@ -79,7 +82,7 @@ read("<h2 class=h>Pizza</h2>" + [("Margherita", 11), ("Marinara", 9), ("Diavola"
      "EUR", [("Pizza", [("Margherita", 11), ("Marinara", 9), ("Diavola", 13), ("Capricciosa", 14), ("Bianca", 12)])], "price first")
 none([("Margherita", 11), ("Marinara", 9), ("Diavola", 13), ("Capricciosa", 14), ("Bianca", 12)].map { "<p>€\($0.1)</p><p>\($0.0)</p>" }.joined(), "EUR", "price first with nothing to tell them apart")
 // A table with a column for each size.
-let sizes = MenuHTML.menu("<table><tr><th>Coffee</th><th>Small</th><th>Large</th></tr>" + [("Espresso", 10), ("Americano", 14), ("Latte", 18), ("Mocha", 20), ("Cappuccino", 17)].map { "<tr><td>\($0.0)</td><td>\($0.1)</td><td>\($0.1 + 4)</td></tr>" }.joined() + "</table>", local: "AED")
+let sizes = bare("<table><tr><th>Coffee</th><th>Small</th><th>Large</th></tr>" + [("Espresso", 10), ("Americano", 14), ("Latte", 18), ("Mocha", 20), ("Cappuccino", 17)].map { "<tr><td>\($0.0)</td><td>\($0.1)</td><td>\($0.1 + 4)</td></tr>" }.joined() + "</table>", "AED")
 check(sizes?.dishes.map(\.name) == ["Espresso", "Americano", "Latte", "Mocha", "Cappuccino"] && sizes?.dishes.map(\.price) == [10, 14, 18, 20, 17] && sizes?.dishes.allSatisfy { $0.more == true } == true, "a column for each size", show(sizes))
 // A dish without a price between two with one.
 read("<h3>Fish</h3>" + shop("Sea Bass", "Fennel", "£22") + "<div class=\"card\"><h3 class=\"card__name\">Lobster</h3><p class=\"card__text\">Ask us</p></div>" + shop("Turbot", "Seaweed", "£34") + shop("Skate", "Capers", "£24") + shop("Hake", "Peas", "£21") + shop("Mussels", "Cider", "£16"),
@@ -170,6 +173,14 @@ for (area, ok) in [("Al Wasl", false), ("One Za'abeel", true)] {
 }
 let halves = MenuHTML.menu("<h2 class=t>Savoury</h2><h3 class=n>Mozzarella &amp; Tomato</h3><h3 class=n>Sourdough Sandwich</h3><b class=p>AED 44</b>" + ["Toast", "Croissant", "Granola", "Omelette", "Pancakes"].enumerated().map { "<h3 class=n>\($1)</h3><b class=p>AED \(30 + $0)</b>" }.joined(), local: "AED")
 check(halves?.dishes.map(\.name) == ["Toast", "Croissant", "Granola", "Omelette", "Pancakes"], "never half a name", show(halves))
+// 3Fils: a badge, a heading, what's in it, a price, and allergens. The badge and the allergens are nobody's name.
+let fils = [("Nigiri Bomb", "Wagyu, foie gras, uni, caviar", 178), ("Gyu Grab", "Wagyu chashu, salsa, nori", 96), ("Wagyu Sando", "Tenderloin, bread, mustard", 385), ("Emo Fries", "Potato, tuna, truffle", 126), ("Tuna Carpaccio", "Bluefin tuna, ponzu", 97), ("Uni Bowl", "Uni, wasabi, sauce", 368)]
+func filsPage(_ l: [(String, String, Int)]) -> MenuText? { MenuHTML.menu("<h2 class='heading-2'>Signature</h2>" + l.map { "<span class='pill'>Premium</span><h4 class='heading-3'>\($0.0)</h4><p class='mt'>\($0.1)</p><span class='money'>AED \($0.2)</span><span class='al'>Allergens:</span><span class='list'>Gluten, \($0.0.prefix(3))</span>" }.joined(), local: "AED") }
+check(filsPage(fils)?.dishes.map(\.name) == fils.map(\.0), "names, not what's in them", show(filsPage(fils)))
+check(filsPage(fils + [("'Dine Hard' Tee", "Cotton, black", 100)]) == nil, "T-shirts under the fries")
+check(MenuReading.tidy(MenuText(groups: (0..<9).map { MenuGroup(title: "Dish \($0)", dishes: [MenuDish(name: "Lime \($0)", price: Double($0 + 20))]) }, currency: "AED"), local: "AED") == nil, "a heading for every dish is a misreading")
+// Al Fanar: every branch in a row, and the page open on one of them.
+check(!siteOf("Al Fanar Restaurant", "Festival City", "Dubai", "AE", "https://alfanar.example/", "<title>Al Fanar</title><a href='/locations'>Locations</a>").fits(url("https://alfanar.example/menu"), words: "Menu", names: "Menu Al Barsha Al Seef Dubai Festival City Yas Mall"), "a page to pick your branch on")
 // Other branches, countries and hotels.
 let one = siteOf("Brat", "Shoreditch", "London", "GB", "https://brat.example/", "<title>Brat</title><a href='/menu'>Menu</a>")
 check(!one.several && one.fits(url("https://brat.example/menu"), words: "Menu", names: "Menu | Brat Restaurant, Shoreditch"), "one place, one menu")

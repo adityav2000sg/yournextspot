@@ -29,7 +29,7 @@ extension PlaceMenu {
         }
         if asks { return String(localized: "They have more than one menu. Pick the one for this place.") }
         guard readable else {
-            return form == .page ? String(localized: "It can't be read here. Open it on their website.") : String(localized: "Their menu is a file we can't read here. Open it on their website.")
+            return form == .page ? String(localized: "Their menu is on their website.") : String(localized: "Their menu is a file on their website.")
         }
         if let changed {
             if stale { return String(localized: "Their menu is from \(changed.formatted(.dateTime.month(.wide).year())). Prices may have changed.") }

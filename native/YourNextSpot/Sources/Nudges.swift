@@ -281,6 +281,10 @@ enum NudgeShow {
         // Somewhere a friend has been and written about, if the demo has one.
         let written = FriendVisit.stillLoved(store.friendVisits).first { Said.note($0) != nil }?.place
         guard let loved = Said.loved(store.visits).first else { return }
+        // Again every few seconds: a banner is gone in five, before a slow Mac has looked.
+        for _ in 0..<8 { await show(what, written: written, loved: loved, store); try? await Task.sleep(for: .seconds(8)) }
+    }
+    private static func show(_ what: String, written: Place?, loved: Visit, _ store: Store) async {
         switch what {
         case "near": await NotificationArt.postWalkPast(written ?? store.wantToGo.first ?? loved.place, metres: 320)
         case "city":

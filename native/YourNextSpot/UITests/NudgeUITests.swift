@@ -18,14 +18,23 @@ final class NudgeUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
     }
 
+    private func labels(_ e: XCUIElementSnapshot) -> [String] { (e.label.isEmpty ? [] : [e.label]) + e.children.flatMap(labels) }
+
     /// The banner that says `words`, answering iOS's question first when it comes.
     private func arrives(_ what: String, _ words: [String]) {
         launch(["-nudgeShow", what])
-        let allow = ios.buttons["Allow"], end = Date.now + 60
-        let banner = ios.descendants(matching: .any).matching(NSCompoundPredicate(andPredicateWithSubpredicates: words.map { NSPredicate(format: "label CONTAINS %@", $0) })).firstMatch
-        while Date.now < end, !banner.exists { if allow.exists { allow.tap() }; usleep(300_000) }
-        XCTAssertTrue(banner.exists, "\(what) never arrived saying \(words)"); shot("nudge-" + what)
-        for old in ["Psst", "still here", "Got a minute", "Anywhere good"] { XCTAssertFalse(banner.label.contains(old), "An old line: \(banner.label)") }
+        let allow = ios.buttons["Allow"], end = Date.now + 75
+        // Asked by the first test only.
+        if allow.waitForExistence(timeout: 12) { allow.tap() }
+        var seen = Set<String>()
+        var said: String?
+        while Date.now < end, said == nil {
+            // One look at the whole screen, so a banner can't leave between finding it and reading it.
+            if let all = try? ios.snapshot() { let l = labels(all); said = l.first { t in words.allSatisfy(t.contains) }; seen.formUnion(l.filter { $0.count > 25 }) }
+            if said == nil { usleep(200_000) }
+        }
+        XCTAssertNotNil(said, "\(what) never arrived saying \(words). On screen: \(seen.sorted().joined(separator: " | ").prefix(600))"); shot("nudge-" + what)
+        for old in ["Psst", "still here", "Got a minute", "Anywhere good"] { XCTAssertFalse(said?.contains(old) == true, "An old line: \(said ?? "")") }
         app.terminate()
     }
 

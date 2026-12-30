@@ -1,5 +1,6 @@
 #if !APPCLIP
 import SwiftUI
+import Combine
 import MapKit
 import PhotosUI
 import Vision
@@ -60,6 +61,11 @@ final class PastFinds: ObservableObject {
     private init() {
         guard let d = try? Data(contentsOf: Self.index), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return }
         finds = s.finds; waiting = s.waiting
+        // Closed halfway through reading, or just after an answer: copies nothing points to any more.
+        let used = Set((finds.flatMap(\.files) + waiting.flatMap { $0.photos.map(\.id) }).map { $0 + ".jpg" })
+        for f in (try? FileManager.default.contentsOfDirectory(atPath: Self.folder.path)) ?? [] where f.hasSuffix(".jpg") && !used.contains(f) {
+            try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent(f))
+        }
     }
 
     /// Which finds everyone gets. The one place this is decided.
@@ -92,7 +98,7 @@ final class PastFinds: ObservableObject {
     /// Sign-out: these were the last person's photos.
     func wipe() {
         task?.cancel(); task = nil
-        finds = []; waiting = []; reading = nil; looking = false; stalled = false; left = Left()
+        finds = []; waiting = []; last = nil; undone = nil; reading = nil; looking = false; stalled = false; left = Left()
         try? FileManager.default.removeItem(at: Self.folder)
     }
 
@@ -268,20 +274,45 @@ final class PastFinds: ObservableObject {
     /// Not a meal out, or not one to keep.
     func drop(_ f: PastFind) {
         finds.removeAll { $0.id == f.id }
-        Self.forget(f.files)
+        // The newest answer can be taken back for a few seconds, so its photos go when the next one does.
+        if let l = last { let used = Set(finds.flatMap(\.files) + waiting.flatMap { $0.photos.map(\.id) }); Self.forget(l.files.filter { !used.contains($0) }) }
+        last = f; undone = nil
         save()
+    }
+    private var last: PastFind?
+    private var undone: AnyCancellable?
+
+    /// Undo took the visit away: the question comes back.
+    private func watch(_ id: String, _ f: PastFind, _ p: Place, _ days: [ImportStamp], in store: Store) {
+        let until = Date.now.addingTimeInterval(8)
+        undone = store.$visits.dropFirst().sink { [weak self] visits in
+            guard !visits.contains(where: { $0.id == id }) else { return }
+            Task { @MainActor in
+                guard let self, self.last?.id == f.id, Date.now < until else { return }
+                self.last = nil; self.undone = nil
+                withAnimation(Weight.settle) { self.finds.insert(f, at: 0) }
+                if !days.isEmpty { RateQueue.shared.add(p, days: days) }
+                self.save()
+            }
+        }
     }
 
     /// How it was: one visit, on the day the photos were taken.
     func log(_ f: PastFind, _ p: Place, _ r: Rating, photos: Bool, in store: Store) {
-        let kept = photos ? f.files.compactMap { Self.image($0).flatMap(Photos.save) } : []
-        store.log(Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: f.date,
-                        moment: p.experience.moment(hour: Calendar.current.component(.hour, from: f.date)),
-                        rating: r, vibes: [], answers: [:], note: "", with: [], photoFiles: kept), rankPosition: nil)
+        let kept = photos ? f.files.prefix(10).compactMap { Self.image($0).flatMap(Photos.save) } : []
+        let hour = Calendar.current.component(.hour, from: f.date), moment = p.experience.moment(hour: hour)
+        // Two lots of photos from one long dinner, or a night you'd logged: still one visit, with what you said last.
+        var v = store.visits.first { $0.place.id == p.id && Calendar.current.isDate($0.visitDate, inSameDayAs: f.date) && ($0.moment.isEmpty || $0.moment == moment) }
+            ?? Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: f.date, moment: moment, rating: r, vibes: [], answers: [:], note: "", with: [])
+        v.rating = r
+        v.photoFiles += kept.prefix(max(0, 10 - v.photoFiles.count))
+        let days = (RateQueue.shared.stamps[p.id] ?? []).filter { Calendar.current.isDate($0.day, inSameDayAs: f.date) }
+        store.undoable(String(localized: "\(p.name) logged: \(r.word)")) { _ = store.log(v, rankPosition: nil) }
         // The same day from Google history or Swarm: said once is enough.
         RateQueue.shared.answered(p, on: f.date)
         CalendarWatch.shared.sweep(store: store)
         drop(f)
+        watch(v.id, f, p, days, in: store)
     }
 
     /// You know where, not yet how: it waits with the other spots to rate, on its own day.

@@ -149,7 +149,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         #endif
         // An older build's evening check-in, still on the lock screen: Log it, which knows where you were or asks.
         if kind == "checkin" {
-            await MainActor.run { AppRouter.shared.quickLog = QuickLogStart() }
+            await MainActor.run { AppRouter.shared.logNearest() }
             return
         }
         if kind == "recap" || kind == "friends" {

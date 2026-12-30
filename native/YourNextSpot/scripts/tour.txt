@@ -21,14 +21,14 @@ visits | -whatsnew.seen 9 -visits | 5 | 2
 profile | -whatsnew.seen 9 -profile | 5 | 4
 requests | -whatsnew.seen 9 -tab friends -requestsPage | 5 | 2
 crew | -whatsnew.seen 9 -crew | 6 | 3
-chat | -whatsnew.seen 9 -tab friends -chat priya | 6 | 2
-friend | -whatsnew.seen 9 -tab friends -friend priya | 6 | 4
+chat | -whatsnew.seen 9 -tab friends -chat f-priya | 6 | 2
+friend | -whatsnew.seen 9 -tab friends -friend f-priya | 6 | 4
 habits | -whatsnew.seen 9 -tab passport -habits | 6 | 3
 goal | -whatsnew.seen 9 -goalPage | 6 | 3
 surprise | -whatsnew.seen 9 -surpriseResult | 6 | 2
 showdown | -whatsnew.seen 9 -showdown start | 6 | 2
 pro-promo | -whatsnew.seen 9 -proNudge offer -proPromo 0 | 6 | 1
-pro-plans | -whatsnew.seen 9 -tab passport -paywall | 6 | 2
+pro-plans | -whatsnew.seen 9 -profile -paywall | 6 | 2
 opening | -freshStart -noDemo -onboarding | 12 | 1
 # From 77 on:
 trip | -whatsnew.seen 9 -tab trips -tripsMade one | 6 | 4 | trips.next

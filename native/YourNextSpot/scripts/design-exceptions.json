@@ -11,6 +11,9 @@
  "ChatParts.swift": {
   "design-ok": 1
  },
+ "ChatView.swift": {
+  "second": 1
+ },
  "Clink.swift": {
   "design-ok": 1
  },
@@ -19,7 +22,8 @@
   "design-ok": 5
  },
  "EatingType.swift": {
-  "design-ok": 1
+  "design-ok": 1,
+  "shrink": 1
  },
  "Ember.swift": {
   "design-ok": 1
@@ -31,7 +35,8 @@
   "design-ok": 2
  },
  "GrowthAdmin.swift": {
-  "design-ok": 3
+  "design-ok": 4,
+  "second": 1
  },
  "GuideStore.swift": {
   "design-ok": 2
@@ -40,13 +45,25 @@
   "design-ok": 6
  },
  "HomeView.swift": {
-  "design-ok": 1
+  "design-ok": 1,
+  "second": 1,
+  "shrink": 1
+ },
+ "ImportHistory.swift": {
+  "second": 1
  },
  "LogMoment.swift": {
   "design-ok": 5
  },
  "LogVisitView.swift": {
-  "design-ok": 2
+  "design-ok": 2,
+  "second": 1
+ },
+ "MomentExtras.swift": {
+  "second": 1
+ },
+ "MoneyAndTwin.swift": {
+  "second": 1
  },
  "Monogram.swift": {
   "computed": 1
@@ -75,7 +92,7 @@
   "design-ok": 1
  },
  "ProAsk.swift": {
-  "design-ok": 1
+  "design-ok": 2
  },
  "ProFilm.swift": {
   "computed": 7,
@@ -89,17 +106,25 @@
   "title": 2
  },
  "ProViews.swift": {
-  "design-ok": 3
+  "design-ok": 3,
+  "second": 1,
+  "shrink": 3
  },
  "ProfileView.swift": {
-  "design-ok": 3
+  "design-ok": 3,
+  "shrink": 1
  },
  "SearchAddView.swift": {
   "design-ok": 7
  },
- "ShowdownView.swift": {
-  "design-ok": 3,
+ "SharedLists.swift": {
   "sum": 1
+ },
+ "ShowdownView.swift": {
+  "design-ok": 3
+ },
+ "SignInMethods.swift": {
+  "second": 1
  },
  "Social.swift": {
   "computed": 1
@@ -107,8 +132,18 @@
  "SurpriseReveal.swift": {
   "design-ok": 1
  },
+ "SwipeRow.swift": {
+  "shrink": 1
+ },
  "TasteMatch.swift": {
-  "design-ok": 5
+  "design-ok": 6,
+  "second": 1
+ },
+ "TheTab.swift": {
+  "shrink": 1
+ },
+ "TripPlan.swift": {
+  "sum": 1
  },
  "Trips.swift": {
   "design-ok": 3
@@ -117,12 +152,13 @@
   "design-ok": 1
  },
  "WhatsNew.swift": {
-  "shrink": 2
+  "shrink": 3
  },
  "Wrapped.swift": {
   "gap": 32,
   "second": 1,
-  "sum": 4,
+  "shrink": 2,
+  "sum": 2,
   "text": 7,
   "title": 23,
   "tracking": 24

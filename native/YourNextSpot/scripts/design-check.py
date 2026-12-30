@@ -269,8 +269,8 @@ ABOVE = {0, 12, 24, 32}
 
 def text_size(code):
     """The size of the first words in `code`, or None."""
-    x = re.search(r"\.typo\(\s*\.(\w+)|\bTypo\.(headline|body|secondary|caption)\b|\.scaledFont\(\s*(\d+)|\.system\(size:\s*(\d+)"
-                  r"|\.system\(\s*\.(\w+)|\.font\(\s*\.(\w+)", code)
+    x = re.search(r"(?:\.typo\(|\bstep:)\s*\.(\w+)|\bTypo\.(headline|body|secondary|caption)\b|\.scaledFont\(\s*(\d+)|\.system\(size:\s*(\d+)"
+                  r"|\.system\(\s*\.(\w+)|\.font\(\s*\.(?!system\b)(\w+)", code)
     if not x: return None
     a, b, c, d, e, f = x.groups()
     return STEPS.get(a) if a else ALIAS[b] if b else int(c or d) if c or d else STYLES.get(e or f)
@@ -319,9 +319,18 @@ def roles(sw):
         if o not in sw.match: continue
         sp = re.search(r"spacing:\s*(\d+)", x.group(1) or "")
         kids = children(sw, o)
-        for (a, b), (c, e) in zip(kids, kids[1:]):
-            if any(re.match(r"(if|ForEach|switch|Spacer)\b", m[k:k + 8]) for k in (a, c)): continue
-            if m.startswith("Text(", c) and text_size(sw.text[c:e]) == 13 and (text_size(sw.text[a:b]) or 0) >= 15:
+        for n, ((a, b), (c, e)) in enumerate(zip(kids, kids[1:])):
+            if re.match(r"(if|ForEach|switch|Spacer)\b", m[a:a + 8]): continue
+            if re.match(r"if\b", m[c:c + 4]):   # words that are there only sometimes count too
+                o2 = m.find("{", c, e)
+                inner = children(sw, o2) if o2 in sw.match else []
+                if not inner: continue
+                c, e = inner[0]
+            over = sw.text[a:b]
+            if not re.search(r"\b(Text|FullName|EmberTitle|Label)\(", m[a:b]): continue   # a name under a face or an icon is a label: 13
+            # Title, line, note: the third line is a note, and notes are 13.
+            if text_size(over) == 15 and any("Text(" in m[x:y] or "FullName(" in m[x:y] for x, y in kids[:n]): continue
+            if m.startswith("Text(", c) and text_size(sw.text[c:e]) == 13 and (text_size(over) or 0) >= 15:
                 yield "second", c, "13 pt straight under the line it belongs to"
             p, q = own_room(sw, a, b), own_room(sw, c, e)
             if sp and p and q and (p[1] or q[0]) and abs(int(sp.group(1)) + p[1] + q[0]) not in GAPS:

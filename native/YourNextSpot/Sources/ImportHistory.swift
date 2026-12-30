@@ -934,7 +934,7 @@ struct ImportHistoryView: View {
             Text(words).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true).padding(.bottom, 16)
         } label: {
-            Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(minHeight: 52)
+            Text(title).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).padding(.vertical, 12).frame(minHeight: 52)
         }
         .disclosureGroupStyle(HelpRowStyle())
     }

@@ -150,7 +150,7 @@ struct PlacePage: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // The bar gives its title one line and shrinks it to fit; a set width makes a long name wrap onto two instead.
-                Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.87)
                     .frame(width: min(UIScreen.main.bounds.width - 215, 320))
                     .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }

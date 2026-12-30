@@ -919,7 +919,7 @@ struct WayTile: View {
                 .background { if hero { Circle().fill(.white) } else { Circle().fill(Ember.wash) } }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
-                Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
+                Text(sub).font(Typo.secondary).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
             }
         }
         .multilineTextAlignment(.leading)

@@ -1513,7 +1513,7 @@ struct LogVisitView: View {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
                                 .quiet(Circle())
-                            Text("Add").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
                         }
                         .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)

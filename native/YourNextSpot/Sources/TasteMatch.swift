@@ -120,7 +120,7 @@ struct TasteMatchHero: View {
                 number(a)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(v.name).typo(.group).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
-                    Text("Taste match, from \(taste.shared) places you've both been").font(.system(.footnote)).foregroundStyle(.white.opacity(0.78))
+                    Text("Taste match, from \(taste.shared) places you've both been").font(Typo.secondary).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)

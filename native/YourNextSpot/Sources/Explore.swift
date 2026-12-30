@@ -1150,7 +1150,7 @@ struct ExploreView: View {
             Image(systemName: icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                if !subtitle.isEmpty { Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2) }
+                if !subtitle.isEmpty { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2) }
             }
             Spacer(minLength: 0)
         }

@@ -304,7 +304,7 @@ struct CrewsSection: View {
                     ForEach(crews.all) { c in row(c) }
                     Button { creating = true } label: {
                         EmberRowLabel(icon: "person.3.fill", title: crews.all.isEmpty ? String(localized: "Start a crew") : String(localized: "Start another crew"),
-                                      subtitle: crews.all.isEmpty ? pitch : nil)
+                                      subtitle: crews.all.isEmpty ? pitch : nil, iconWidth: crews.all.isEmpty ? nil : 38)
                     }
                     .buttonStyle(.row)
                 }

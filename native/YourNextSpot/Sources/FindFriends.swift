@@ -211,7 +211,7 @@ struct FindFriendsView: View {
                         Avatar(friend: item.match.friend, size: 40)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.contact).font(Typo.headline).foregroundStyle(Ember.ink)
-                            if item.contact != item.match.name { Text("\(item.match.name) on Chili").font(Typo.caption).foregroundStyle(Ember.ink2) }
+                            if item.contact != item.match.name { Text("\(item.match.name) on Chili").font(Typo.secondary).foregroundStyle(Ember.ink2) }
                         }
                         Spacer()
                         statusButton(item.match)

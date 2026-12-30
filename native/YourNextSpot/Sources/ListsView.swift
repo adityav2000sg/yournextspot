@@ -48,7 +48,7 @@ struct SaveToListSheet: View {
             }
             .background(Theme.ground)
             .navigationTitle("Save to a list")
-            .toolbar { ToolbarItem(placement: .principal) { Text("Save to a list").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
+            .toolbar { ToolbarItem(placement: .principal) { Text("Save to a list").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }

@@ -397,7 +397,7 @@ struct VisitDetailView: View {
             }
             .overlay {
                 if scrolled {
-                    Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                    Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87).multilineTextAlignment(.center)
                         .frame(maxWidth: 170)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)

@@ -125,7 +125,7 @@ struct ChatLinkRow: View {
                     .foregroundStyle(Ember.ink).frame(width: 40, height: 40).background(Ember.wash, in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title ?? LinkTitles.plain(url)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text(LinkTitles.site(url)).font(.system(.footnote)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(LinkTitles.site(url)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

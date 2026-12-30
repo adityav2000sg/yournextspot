@@ -34,7 +34,11 @@ final class Tables: ObservableObject {
     struct Open: Codable { var table: BookedTable; var asked = false }
     @Published private(set) var open: Open?
     private var owner: String?
-    private struct Kept: Codable { var all: [BookedTable] = []; var open: Open? }
+    private struct Kept: Codable { var all: [BookedTable] = []; var open: Open?; var tried: BookedTable? }
+    /// The last one opened that isn't theirs yet: asking for the same place again goes on with it, and isn't another booking.
+    private(set) var tried: BookedTable?
+    /// What was picked on a place's page when it was closed by a slip of the thumb.
+    private var draft: (place: Place, want: TableWant)?
     private var key: String { "tables." + (owner ?? "") }
 
     private init() { load() }
@@ -42,10 +46,20 @@ final class Tables: ObservableObject {
     func load() {
         owner = Session.shared.user?.id
         let k = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
-        all = k.all; open = k.open
+        all = k.all; open = k.open; tried = k.tried; draft = nil
     }
+    /// Signed out: put away under their name, or gone with a deleted account. Nothing about their evenings stays on screen.
+    func reset(parkFor id: String?) {
+        all.forEach(quiet)
+        if id == nil { UserDefaults.standard.removeObject(forKey: key) }
+        all = []; open = nil; tried = nil; draft = nil; owner = nil
+    }
+    func left(_ p: Place, _ w: TableWant) { draft = w == TableWant() ? nil : (p, w) }
+    func begun(_ p: Place) -> TableWant { draft.flatMap { Outlet.same($0.place, p) ? $0.want : nil } ?? TableWant() }
+    /// Opened, and never said how it went.
+    func waiting(_ p: Place) -> BookedTable? { open.map(\.table).flatMap { Outlet.same($0.place, p) && $0.ends > .now ? $0 : nil } }
     private func save() {
-        guard let d = try? JSONEncoder().encode(Kept(all: all, open: open)) else { return }
+        guard let d = try? JSONEncoder().encode(Kept(all: all, open: open, tried: tried)) else { return }
         UserDefaults.standard.set(d, forKey: key)
     }
 
@@ -56,7 +70,7 @@ final class Tables: ObservableObject {
         return all.first { $0.id != id && abs($0.date.timeIntervalSince(d)) < 2 * 3600 }
     }
 
-    func opened(_ t: BookedTable) { open = .init(table: t); save() }
+    func opened(_ t: BookedTable) { open = .init(table: t); tried = t; save() }
     func closed() { open = nil; save() }
     func askedOnce() { open?.asked = true; save() }
 
@@ -64,7 +78,8 @@ final class Tables: ObservableObject {
     func keep(_ t: BookedTable, store: Store) {
         if let old = all.first(where: { $0.id == t.id }) { quiet(old) }
         all = (all.filter { $0.id != t.id } + [t]).sorted { $0.date < $1.date }
-        open = nil
+        open = nil; draft = nil
+        if tried?.id == t.id { tried = nil }
         save()
         guard !AppConfig.demo else { return }
         if !store.visited(t.place) { store.setHitList(t.place, on: true) }
@@ -120,6 +135,7 @@ final class BookCount: ObservableObject {
     /// With no plan to buy nothing locks, as for picks.
     private static var free: Bool { Pro.shared.works || PickCount.off || !Pro.shared.canBuy }
     private var used: UUID? { kept.month >= Self.month ? kept.key : nil }
+    func reset() { kept = Kept(); UserDefaults.standard.removeObject(forKey: Self.name) }
     /// This month's one has gone to another booking.
     func isGone(for key: UUID) -> Bool { !Self.free && used != nil && used != key }
     /// Theirs to use, and the only one: said on the page before they do.
@@ -439,7 +455,7 @@ final class TableTalk: ObservableObject, Identifiable {
     func full(_ store: Store) {
         Tables.shared.closed()
         if let h = held { want = h.want; step = .booked; return }
-        if counts { BookCount.shared.giveBack(id) }
+        BookCount.shared.giveBack(id)
         others = Self.others(place, want, store)
         step = .full
     }

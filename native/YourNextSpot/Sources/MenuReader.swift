@@ -267,7 +267,7 @@ enum MenuReader {
         }
         if r.type.hasPrefix("image/") {
             guard let img = picture(r.data) else { return nil }
-            return Part(text: MenuLayout.menu(pages: [words(in: img)], local: v.local), form: .picture, url: r.url, changed: sensible(sent) ?? sensible(uploaded))
+            return Part(text: MenuLayout.menu(pages: [Self.words(in: img)], local: v.local), form: .picture, url: r.url, changed: sensible(sent) ?? sensible(uploaded))
         }
         guard r.type.isEmpty || r.type.contains("html") || r.type.hasPrefix("text/") else { return nil }
         let html = String(decoding: r.data.prefix(3_000_000), as: UTF8.self)

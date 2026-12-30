@@ -1344,6 +1344,12 @@ final class Store: ObservableObject {
         if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
     }
 
+    /// A visit of yours that the server made a shared one, and the people on it by name. Kept here only, like `nameGuests`.
+    func nowShared(_ visitID: String, _ o: Outing) {
+        if let i = visits.firstIndex(where: { $0.id == visitID }), visits[i].outingId != o.id { visits[i].outingId = o.id; save() }
+        nameGuests(from: o)
+    }
+
     /// What you spent is your part of the bill, whoever last changed it. Without this, a friend's new split showed on the
     /// bill and nowhere else: "You spent" and every total kept the old amount until you saved the visit yourself.
     /// An amount you typed that never came from a bill is yours, and stays. `asked`: when the server was asked for `o`.

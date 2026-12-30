@@ -840,6 +840,7 @@ struct FullMapView: View {
         }
         .onMapCameraChange(frequency: .continuous) { ctx in
             named.moving(ctx.camera)
+            street.moving(ctx.region)
             if near.map({ !$0.contains(ctx.rect) }) ?? (Self.around(ctx.rect) != nil) { self.near = Self.around(ctx.rect) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }

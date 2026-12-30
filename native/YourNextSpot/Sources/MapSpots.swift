@@ -228,7 +228,7 @@ final class StreetPins: ObservableObject {
         func rank(_ i: Int) -> Int { groups[i].places.count >= 10 ? -groups[i].places.count : i }
         for i in groups.indices.sorted(by: { rank($0) < rank($1) }) {
             let g = groups[i], c = screen(g.drawn), more = g.places.count - 1
-            sizes: for width in [88.0, 58] {
+            sizes: for width in [88.0, 58] where width > 60 || StreetName.whole(g.places[0].name, width) {
                 let size = StreetName.size(g.places[0].name, more, width)
                 for side in [StreetName.Side.below, .right, .left, .above] {
                     let box = StreetName.box(side, size, c)
@@ -276,6 +276,19 @@ final class StreetPins: ObservableObject {
     private static func point(_ r: MKCoordinateRegion) -> Double { r.span.longitudeDelta * narrow(r) / max(320, UIScreen.main.bounds.width) }
     private static func narrow(_ r: MKCoordinateRegion) -> Double { max(0.2, cos(r.center.latitude * .pi / 180)) }
 
+    /// Still under the fingers: pins and names are laid out again at each step of the zoom, so they never pile up on the way out.
+    func moving(_ r: MKCoordinateRegion) {
+        guard !places.isEmpty, r.span.longitudeDelta > 0 else { return }
+        let size = Self.steps(r)
+        guard size.cell != shown.cell || size.close != shown.close else { return }
+        guard Self.inReach(r) else { places = []; drawn = []; return }
+        shown = size; region = r; objectWillChange.send()
+    }
+
+    /// Close enough in for pins. Everywhere else Apple writes most places on its map, but not all: 14 in one spot in
+    /// Istanbul, three with a name. So the last of the zoom has Chili's pins in every city.
+    private static func inReach(_ r: MKCoordinateRegion) -> Bool { point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) }
+
     /// The map came to rest here. `height`: how tall the map is, where a sheet covers part of it, because Apple only
     /// counts the part it was told is clear.
     func look(at r: MKCoordinateRegion, height: CGFloat? = nil) {
@@ -289,9 +302,7 @@ final class StreetPins: ObservableObject {
         #if DEBUG
         if Launch.has("-noStreet") { return }   // to compare with
         #endif
-        // Everywhere else Apple writes most places on its map, but not all: 14 in one spot in Istanbul, three with a
-        // name. So the last of the zoom has Chili's pins in every city.
-        guard Self.point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) else {
+        guard Self.inReach(r) else {
             if !places.isEmpty { places = []; drawn = [] }
             return
         }
@@ -463,6 +474,12 @@ struct StreetName {
         if sizes.count > 2000 { sizes = [:] }
         sizes[key] = made
         return made
+    }
+    /// No word has to be broken in the middle.
+    static func whole(_ name: String, _ width: CGFloat) -> Bool {
+        !name.split(separator: " ").contains { w in
+            w.unicodeScalars.allSatisfy { $0.value < 0x2E80 } && (String(w) as NSString).size(withAttributes: [.font: font]).width > width
+        }
     }
     static func size(_ name: String, _ more: Int, _ width: CGFloat) -> CGSize { fitted(name, more, width).size }
 

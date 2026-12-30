@@ -116,7 +116,7 @@ final class ChatUITests: XCTestCase {
         until("delivered") { self.says("Delivered").exists }
         let hers = messages(ben, ana)[0]["id"] as? String ?? ""
         _ = raw("POST", "/chats/with/\(ana.id)/read", ben, ["upTo": hers])
-        until("read") { self.says("Read").exists }
+        until("read") { self.says("Seen").exists }
         _ = raw("POST", "/chats/with/\(ana.id)/typing", ben, [:])
         XCTAssertTrue(says("Ben is typing").waitForExistence(timeout: 7), "No dots")
         let his = UUID().uuidString.lowercased()
@@ -130,7 +130,7 @@ final class ChatUITests: XCTestCase {
         // She keeps reading to herself: neither of them is told any more.
         app.buttons["More for \(ben.name)"].tap(); let keep = says("Read receipts"); ready(keep); shot("live-menu"); keep.tap()
         until("not told any more") { ((self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["read"] as? String) == nil }
-        until("delivered again") { !self.says("Read").exists }
+        until("delivered again") { !self.says("Seen").exists }
     }
 
     /// A long chat: something said far back is found by its words and gone to.

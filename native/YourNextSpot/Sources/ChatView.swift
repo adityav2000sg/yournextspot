@@ -344,7 +344,7 @@ struct ChatView: View {
     @ViewBuilder private var howFar: some View {
         if waiting.isEmpty, let m = room?.messages.last(where: { $0.what == .text || $0.what == .place }), m.mine {
             let s = chats.seen[friend.id]
-            Text(s?.read.map { $0 >= m.createdAt } == true ? "Read" : s?.got.map { $0 >= m.createdAt } == true ? "Delivered" : "Sent")
+            Text(s?.read.map { $0 >= m.createdAt } == true ? "Seen" : s?.got.map { $0 >= m.createdAt } == true ? "Delivered" : "Sent")
                 .font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, -4)
                 .accessibilityIdentifier("chat.howfar")

@@ -290,7 +290,7 @@ final class Chats: ObservableObject {
         return false
     }
 
-    /// Seen, up to the newest thing on screen: something that lands this second is still new. Your friend sees "Read"
+    /// Seen, up to the newest thing on screen: something that lands this second is still new. Your friend sees "Seen"
     /// unless one of you has turned that off.
     func read(_ friendId: String) async {
         guard let last = rooms[friendId]?.messages.last else { return }

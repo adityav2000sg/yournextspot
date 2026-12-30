@@ -41,7 +41,7 @@ struct PhoneFindCard: View {
                 }
                 .accessibilityLabel("Close")
             }
-            .sheet(isPresented: $verifying) { PhoneVerifyView() }
+            .sheetClearOfPull(isPresented: $verifying) { PhoneVerifyView() }
             .transition(.opacity)
         }
     }

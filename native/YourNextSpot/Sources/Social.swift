@@ -247,11 +247,11 @@ struct BothWantBand: View {
                 Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true, words: 0.45))
                     .frame(height: 320).clipped()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).accessibilityLabel(match.place.name)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     FaceStack(people: match.friends.map(\.friend))
-                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.paper).lineLimit(2)
+                    Text(match.friends.count > 1 ? "\(who) all want to try" : "\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.paper).lineLimit(2)
                 }
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {

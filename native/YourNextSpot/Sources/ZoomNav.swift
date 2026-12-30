@@ -15,6 +15,62 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var zoomSpace: Namespace.ID? = nil
     @Entry var zoomSources: ZoomSources? = nil
+    /// This page grew out of a tile, so pulling it down closes it, unless it's one you pull to refresh (see PullStaysHere).
+    @Entry var grewFromTile = false
+}
+
+/// A page that grew out of a tile closes when it's pulled down, and that beat pull to refresh: "Your spots" shut instead of
+/// refreshing. On a page that refreshes, the pull that closes is switched off. The swipe back from the edge, the pinch and
+/// the back button still close it. Should iOS ever name that pull differently, the page closes on a pull again, no worse.
+struct PullStaysHere: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ vc: Host, context: Context) {}
+
+    final class Host: UIViewController {
+        override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
+        // From the moment it starts to open: the page has only "appeared" once it's done growing, and a quick pull before
+        // that still closed it. iOS adds the gesture somewhere along the way, so it's looked for a few times.
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            off()
+            for wait in [0, 0.05, 0.15, 0.3, 0.5, 0.8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.off() } }
+        }
+        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); off() }
+        private func off() {
+            guard let nav = navigationController, nav.viewControllers.count > 1 else { return }
+            var page: UIViewController = self
+            while let p = page.parent, p !== nav { page = p }
+            for g in page.view.gestureRecognizers ?? [] where g.name?.hasSuffix("ZoomInteractiveDismissSwipeDown") == true { g.isEnabled = false }
+        }
+    }
+}
+
+/// Pull a page down (or swipe it back) and let go halfway: the page stays, but its bar was left the way the tab behind it
+/// wants it, hidden, and Back, share and save were gone until you opened it again. Back on screen, the page puts its bar back.
+struct BarStays: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ vc: Host, context: Context) {}
+
+    final class Host: UIViewController {
+        override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            put()
+            // SwiftUI may still be settling the bar for the page that didn't come.
+            DispatchQueue.main.async { [weak self] in self?.put() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.put() }
+        }
+        private func put() {
+            // It says it's showing, but it's clear and the page has moved up under the clock.
+            guard let nav = navigationController, nav.isNavigationBarHidden || nav.navigationBar.alpha < 1, nav.transitionCoordinator == nil else { return }
+            var page: UIViewController = self
+            while let p = page.parent, p !== nav { page = p }
+            guard nav.topViewController === page else { return }
+            // Already "shown", so showing it does nothing: off and on again.
+            if !nav.isNavigationBarHidden { nav.setNavigationBarHidden(true, animated: false) }
+            nav.setNavigationBarHidden(false, animated: false)
+        }
+    }
 }
 
 /// A NavigationLink whose page zooms out of it.
@@ -90,9 +146,12 @@ struct ZoomDestination<Content: View>: View {
     @Environment(\.zoomSpace) private var space
     @Environment(\.zoomSources) private var sources
 
+    /// The full map has its own buttons and no bar.
+    private var hasBar: Bool { switch route { case .map, .mapAt: false; default: true } }
+
     var body: some View {
         if let space, let id = sources?.last[route] {
-            content().navigationTransition(.zoom(sourceID: id, in: space))
+            content().background { if hasBar { BarStays().accessibilityHidden(true) } }.environment(\.grewFromTile, true).navigationTransition(.zoom(sourceID: id, in: space))
         } else {
             content()
         }

@@ -13,13 +13,13 @@ enum Retention {
     static func schedule(spots: Int) {
         guard !AppConfig.demo else { return }
         guard Notify.enabled(.comeback) else {
-            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+            AlertLine.remove([id])
             return
         }
         let center = UNUserNotificationCenter.current()
         Task {
             let settings = await center.notificationSettings()
-            center.removePendingNotificationRequests(withIdentifiers: [id])
+            AlertLine.remove([id])
             guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
 
             let content = UNMutableNotificationContent()
@@ -40,7 +40,7 @@ enum Retention {
             if await ShareNote.has(when) { return }
             #endif
             let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            AlertLine.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
         }
     }
 }
@@ -70,7 +70,7 @@ enum CheckIn {
         d.set(Array(mins.suffix(20)), forKey: "log-minutes")
         d.set(date, forKey: "log-last")
         // Logged today: today's check-in is done.
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id(for: date)])
+        AlertLine.remove([id(for: date)])
     }
 
     /// The middle of your last 20 log times, held between 6pm and 9:30pm (after you've been out, before the quiet
@@ -89,7 +89,7 @@ enum CheckIn {
 
     /// A Smart nudges "How was it?" is on its way for today, so the generic check-in stands down.
     static func standDown(today: Date = .now) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id(for: today)])
+        AlertLine.remove([id(for: today)])
     }
 
     @MainActor static func schedule(visits: [Visit], spots: Int) {
@@ -101,7 +101,7 @@ enum CheckIn {
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier)
                 .filter { $0.hasPrefix(prefix) || $0.hasPrefix(weekPrefix) }
-            center.removePendingNotificationRequests(withIdentifiers: old)
+            AlertLine.remove(old)
             guard await Notify.allowed else { return }
             let cal = Calendar.current, now = Date.now
             let today = cal.startOfDay(for: now)
@@ -130,7 +130,7 @@ enum CheckIn {
                     c.threadIdentifier = "recap"
                     c.userInfo = ["kind": "week"]
                     let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-                    try? await center.add(UNNotificationRequest(identifier: weekPrefix + String(id(for: monday).dropFirst(prefix.count)), content: c, trigger: trigger))
+                    AlertLine.add(UNNotificationRequest(identifier: weekPrefix + String(id(for: monday).dropFirst(prefix.count)), content: c, trigger: trigger))
                     mondayTaken = cal.startOfDay(for: monday)
                 }
             }
@@ -148,7 +148,7 @@ enum CheckIn {
                     c.threadIdentifier = "nudges"
                     c.userInfo = ["kind": "checkin"]
                     let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-                    try? await center.add(UNNotificationRequest(identifier: id(for: day), content: c, trigger: trigger))
+                    AlertLine.add(UNNotificationRequest(identifier: id(for: day), content: c, trigger: trigger))
                 }
             }
 
@@ -176,7 +176,7 @@ enum CheckIn {
                 c.threadIdentifier = "nudges"
                 c.userInfo = ["kind": "checkin"]
                 let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-                try? await center.add(UNNotificationRequest(identifier: id(for: day), content: c, trigger: trigger))
+                AlertLine.add(UNNotificationRequest(identifier: id(for: day), content: c, trigger: trigger))
                 queued += 1
             }
         }

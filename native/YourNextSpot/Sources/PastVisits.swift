@@ -93,6 +93,8 @@ final class PastVisits: ObservableObject {
         let r: R? = try? await API.call("GET", "/outings/suggestions")
         guard Store.shared.owner == who else { return }
         guard let r else { loaded = true; return }
+        // This can come before your friends do, and then two Bens were both just "Ben".
+        FirstName.meet(r.suggestions.items.flatMap { $0.friends.map(\.friend) })
         all = r.suggestions.items
         loaded = true
         loadedAt = .now

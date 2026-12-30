@@ -42,3 +42,16 @@ test("no address in the code: people are sent to Chili's own Instagram until Rai
   assert.match(writeTo(""), /instagram\.com\/chili\.app/);
   assert.match(writeTo("a@example.com"), /mailto:a@example\.com/);
 });
+
+test("the page for parents opens, says how to reach us and has no dashes", async () => {
+  const { pagesRouter } = await import("../server/src/routes/pages.ts");
+  const { default: express } = await import("express");
+  const server = express().use(pagesRouter).listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const r = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/parents`);
+  const html = await r.text();
+  server.closeAllConnections(); server.close();
+  assert.equal(r.status, 200);
+  assert.match(html, /aged 16 and over[\s\S]+116111/);
+  assert.doesNotMatch(html.slice(html.indexOf("<main>")), /—|undefined/);
+});

@@ -21,7 +21,7 @@ import { deleteAccount } from "../lib/account.js";
 import { canClean } from "../lib/cleanMedia.js";
 import { mask, unmask } from "../lib/mask.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
-import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend } from "../lib/social.js";
+import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
 import { markActive } from "../lib/growth.js";
 import { socialCounts } from "./visitsSocial.js";
@@ -41,6 +41,8 @@ import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { ALERT_GROUPS, hasPush, pushFollowEvent, pushFriendEvent, pushToUser, type AlertGroup } from "../lib/push.js";
 import { firstOf, langFrom, pushText, type Lang } from "../lib/pushText.js";
+import { ageData, ageField, keepAge, mayStart, TOO_YOUNG, TooYoung, type SaidAge } from "../lib/age.js";
+import { REASONS, weight } from "../lib/reportReasons.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { nowFriends } from "../lib/waitingNames.js";
@@ -212,7 +214,7 @@ nativeRouter.get("/app/version", (_req, res) => {
   res.set("Cache-Control", "no-store").json(appVersionStatus());
 });
 
-async function signInWith(provider: "apple" | "google", sub: string, email: string | undefined, name: string | undefined) {
+async function signInWith(provider: "apple" | "google", sub: string, email: string | undefined, name: string | undefined, age: SaidAge) {
   const subField = provider === "apple" ? "appleSub" : "googleSub";
   let user = await prisma.user.findFirst({ where: { [subField]: sub } });
   if (!user && email) {
@@ -220,9 +222,12 @@ async function signInWith(provider: "apple" | "google", sub: string, email: stri
     user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (user) user = await prisma.user.update({ where: { id: user.id }, data: { [subField]: sub } });
   }
+  if (user) await keepAge(user.id, age);
+  else mayStart(age);
   if (!user) {
     user = await prisma.user.create({
       data: {
+        ...ageData(age),
         email: (email ?? placeholderEmail(`${provider}-${sub}`)).toLowerCase(),
         displayName: name?.trim() || email?.split("@")[0] || null,
         [subField]: sub,
@@ -243,6 +248,7 @@ nativeRouter.post("/auth/apple", async (req, res) => {
     identityToken: z.string().min(20),
     fullName: z.string().max(80).optional(),
     authorizationCode: z.string().min(10).max(2000).optional(),
+    age: ageField,
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Missing Apple sign-in token." });
   try {
@@ -254,7 +260,7 @@ nativeRouter.post("/auth/apple", async (req, res) => {
     // Apple writes it as true or "true". An address it hasn't confirmed never opens an account that's already here.
     const sure = String(payload.email_verified ?? true) === "true";
     const email = sure && typeof payload.email === "string" ? payload.email : undefined;
-    const result = await signInWith("apple", payload.sub, email, body.data.fullName);
+    const result = await signInWith("apple", payload.sub, email, body.data.fullName, body.data.age);
     // Keep Apple's refresh token (encrypted) so Delete account can revoke it.
     const clientId = typeof payload.aud === "string" ? payload.aud : env.appleBundleIds[0];
     if (body.data.authorizationCode && clientId) {
@@ -264,13 +270,14 @@ nativeRouter.post("/auth/apple", async (req, res) => {
       }
     }
     res.json(result);
-  } catch {
+  } catch (e) {
+    if (e instanceof TooYoung) return res.status(403).json(TOO_YOUNG);
     res.status(401).json({ error: "Apple sign-in could not be verified. Try again." });
   }
 });
 
 nativeRouter.post("/auth/google", async (req, res) => {
-  const body = z.object({ idToken: z.string().min(20) }).safeParse(req.body);
+  const body = z.object({ idToken: z.string().min(20), age: ageField }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Missing Google sign-in token." });
   if (env.googleClientIds.length === 0) return res.status(503).json({ error: "Google sign-in isn't switched on yet." });
   try {
@@ -280,8 +287,9 @@ nativeRouter.post("/auth/google", async (req, res) => {
     });
     if (!payload.sub) throw new Error("no sub");
     const email = payload.email_verified ? (payload.email as string | undefined) : undefined;
-    res.json(await signInWith("google", payload.sub, email, payload.name as string | undefined));
-  } catch {
+    res.json(await signInWith("google", payload.sub, email, payload.name as string | undefined, body.data.age));
+  } catch (e) {
+    if (e instanceof TooYoung) return res.status(403).json(TOO_YOUNG);
     res.status(401).json({ error: "Google sign-in could not be verified. Try again." });
   }
 });
@@ -384,7 +392,10 @@ nativeRouter.post("/auth/email/verify", async (req, res) => {
     await prisma.otpCode.update({ where: { id: record.id }, data: { consumed: true } });
   }
   let user = await prisma.user.findUnique({ where: { email: email.data } });
-  if (!user) user = await prisma.user.create({ data: { email: email.data, displayName: null } });
+  const age = ageField.parse(req.body?.age);
+  if (user) await keepAge(user.id, age);
+  else if (age?.over16 === false) return res.status(403).json(TOO_YOUNG);
+  else user = await prisma.user.create({ data: { ...ageData(age), email: email.data, displayName: null } });
   user = await ensureInviteCode(user.id);
   const token = signToken({ userId: user.id, email: user.email }, "180d");
   res.json({ token, user: serializeMe(user) });
@@ -395,7 +406,8 @@ nativeRouter.post("/auth/dev", async (req, res) => {
   if (env.isProd) return res.status(404).end();
   const name = z.string().min(1).max(40).safeParse(req.body?.name);
   if (!name.success) return res.status(400).json({ error: "name required" });
-  res.json(await signInWith("apple", `dev-${name.data.toLowerCase()}`, undefined, name.data));
+  try { res.json(await signInWith("apple", `dev-${name.data.toLowerCase()}`, undefined, name.data, ageField.parse(req.body?.age))); }
+  catch (e) { if (e instanceof TooYoung) return res.status(403).json(TOO_YOUNG); throw e; }
 });
 
 // ---------- Profile ----------
@@ -945,6 +957,28 @@ export function person(u: { id: string; displayName: string | null; avatarAt?: D
  * Friends, and requests both ways. Friends who share their visits also come with `spots` (distinct places, all
  * time) and `thisMonthSpots` (distinct places this calendar month, in the zone given by ?tz=<IANA>, default UTC).
  */
+/**
+ * Has anything about your people changed? The app asks this every few seconds while it's open, and fetches friends and
+ * shared visits only when `stamp` is a new one, so they turn up by themselves with or without notifications. Covers
+ * friendships and requests, shared visits you're in, and friends' own visits. `every`: seconds until the next ask.
+ */
+nativeRouter.get("/pulse", requireAuth, async (req, res) => {
+  const id = me(req).userId;
+  const [row] = await prisma.$queryRaw<{ stamp: string }[]>`
+    WITH f AS (
+      SELECT "requesterId" || "addresseeId" || status::text AS k, status::text AS status,
+             CASE WHEN "requesterId" = ${id} THEN "addresseeId" ELSE "requesterId" END AS other
+      FROM "Friendship" WHERE "requesterId" = ${id} OR "addresseeId" = ${id}
+    ), o AS (SELECT "outingId" FROM "OutingMember" WHERE "userId" = ${id} AND status IN ('invited', 'joined'))
+    SELECT md5(concat_ws('|',
+      (SELECT string_agg(k, ',' ORDER BY k) FROM f),
+      (SELECT count(*)::text || max(m."updatedAt")::text FROM "OutingMember" m JOIN o USING ("outingId")),
+      (SELECT count(*)::text || max(x."updatedAt")::text FROM "Outing" x JOIN o ON o."outingId" = x.id),
+      (SELECT count(*)::text || max(v."updatedAt")::text FROM "VisitEntry" v JOIN f ON f.other = v."userId" AND f.status = 'accepted' WHERE v.verdict IS NOT NULL AND NOT v."justMe")
+    )) AS stamp`;
+  res.set("Cache-Control", "private, no-store").json({ stamp: row.stamp, every: 6 });
+});
+
 nativeRouter.get("/friends", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const tz = safeTimeZone(req.query.tz);
@@ -1023,7 +1057,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!exportsLimit.take(userId)) return res.status(429).json(TOO_MANY);
   const [user, visits, lists] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true, email: true, friendCode: true, homeCity: true, createdAt: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true, email: true, friendCode: true, homeCity: true, createdAt: true, ageAt: true, ageHow: true } }),
     prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, orderBy: { visitDate: "desc" } }),
     prisma.placeList.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" } } } }),
   ]);
@@ -1042,7 +1076,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
   res.json({
     app: "Chili",
     exportedAt: new Date().toISOString(),
-    profile: { name: user.displayName, email: user.email, friendCode: user.friendCode, homeCity: user.homeCity, joined: user.createdAt },
+    profile: { name: user.displayName, email: user.email, friendCode: user.friendCode, homeCity: user.homeCity, joined: user.createdAt, ...(user.ageAt ? { over16: { at: user.ageAt, how: user.ageHow } } : {}) },
     visits: visits.map(exportVisit),
     lists: lists.map((l) => ({ name: l.name, places: l.items.map((i) => i.place) })),
     // Your side of your chats. What friends wrote is theirs.
@@ -1380,7 +1414,13 @@ export async function requestOrAccept(userId: string, other: string): Promise<"f
   const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
   if (mine) return mine.status === "accepted" ? "friends" : "requested";
   try {
-    await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+    // Their link may be making them friends this very moment: then there's nothing to ask.
+    const friends = await oneAtATime(userId, other, async (db) => {
+      if (await db.friendship.findFirst({ where: { requesterId: other, addresseeId: userId, status: "accepted" } })) return true;
+      await db.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+      return false;
+    });
+    if (friends) return "friends";
     void pushFriendEvent(other, userId, "request");
   } catch (e) {
     if (!isDuplicate(e)) throw e;   // a double tap already sent it
@@ -1519,7 +1559,7 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     userId: z.string().max(100).optional(),
     commentId: z.string().max(400).optional(),
     messageId: z.string().max(100).optional(),
-    reason: z.enum(["illegal", "inappropriate", "spam", "harassment", "misleading", "other"]),
+    reason: z.enum(REASONS),
     details: z.string().trim().max(500).optional(),
   }).refine((b) => b.visitId || b.userId || b.commentId || b.messageId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
@@ -1564,8 +1604,8 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     select: { id: true, reason: true },
   });
   // Said again with a stronger reason: that counts, and somebody hears about it.
-  if (same && (same.reason === "illegal" || body.data.reason !== "illegal")) return res.status(201).json({ received: true });
-  const report = same ? await prisma.contentReport.update({ where: { id: same.id }, data: { reason: "illegal", ...(body.data.details ? { details: body.data.details } : {}) } }) : await prisma.contentReport.create({
+  if (same && weight(body.data.reason) <= weight(same.reason)) return res.status(201).json({ received: true });
+  const report = same ? await prisma.contentReport.update({ where: { id: same.id }, data: { reason: body.data.reason, ...(body.data.details ? { details: body.data.details } : {}) } }) : await prisma.contentReport.create({
     data: {
       reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null,
       commentId: body.data.commentId ?? null, commentText, messageId: body.data.messageId ?? null,

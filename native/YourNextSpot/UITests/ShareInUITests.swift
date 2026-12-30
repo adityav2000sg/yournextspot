@@ -57,6 +57,13 @@ final class ShareInUITests: XCTestCase {
         XCTAssertTrue(app.textFields["sharein.name"].waitForExistence(timeout: 5)); shot("sharein-another")
     }
 
+    /// A link with no signal: it says so, not that the post had no place in it.
+    func testOffline() {
+        launch(["-shareIn", "reel", "-offline"])
+        XCTAssertTrue(text("You're offline, and looking it up needs a signal.").waitForExistence(timeout: 20)); shot("sharein-offline")
+        XCTAssertFalse(text("Couldn't spot a place in that.").exists)
+    }
+
     /// Instagram gives the link and nothing else: it asks for the name and says why.
     func testOnlyALink() {
         launch(["-shareIn", "reel"])

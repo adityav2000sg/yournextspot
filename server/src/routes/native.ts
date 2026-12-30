@@ -1026,6 +1026,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
   }
   const said = await prisma.chatMessage.findMany({ where: { userId: me(req).userId }, orderBy: { createdAt: "asc" }, include: { card: { select: { place: true, link: true } } } });
   const sent = await prisma.sentReel.findMany({ where: { userId, doneAt: null }, orderBy: { createdAt: "asc" } });
+  const named = await prisma.linkPlace.findMany({ where: { userId }, orderBy: { at: "asc" } });
   res.set("Content-Disposition", `attachment; filename="chili-${stamp}.json"`);
   res.json({
     app: "Chili",
@@ -1035,6 +1036,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     lists: lists.map((l) => ({ name: l.name, places: l.items.map((i) => i.place) })),
     // Your side of your chats. What friends wrote is theirs.
     reels: sent.map((r) => ({ at: r.createdAt, names: r.names, city: r.city, link: r.link })),
+    posts: named.map((n) => ({ at: n.at, link: n.link, place: n.name })),
     messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null })),
   });
 });

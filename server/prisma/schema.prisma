@@ -188,6 +188,7 @@ model User {
   instagramRefs          InstagramRef[]
   instagramLinks         InstagramLink[]
   sentReels              SentReel[]
+  linkPlaces             LinkPlace[]
 
   @@index([emailHash])
   @@index([bannedAt])
@@ -1269,4 +1270,19 @@ model KeptToken {
   sealed   String
   fromHash String
   at       DateTime
+}
+
+/// Which place a Reel, a TikTok or a page is about, as each person who shared it to Chili said (lib/linkPlaces.ts).
+model LinkPlace {
+  link     String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  placeKey String
+  name     String
+  lat      Float
+  lng      Float
+  at       DateTime @default(now())
+
+  @@id([link, userId])
+  @@index([userId])
 }

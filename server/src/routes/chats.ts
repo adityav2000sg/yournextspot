@@ -2,6 +2,7 @@ import { Router, type Request } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
+import { rememberPlace } from "../lib/linkPlaces.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
 import { pushToUser } from "../lib/push.js";
@@ -199,6 +200,8 @@ chatsRouter.post("/chats/with/:friendId/places", requireAuth, async (req, res) =
     return { m, room, again: false, card: await tx.chatPlace.findUniqueOrThrow({ where: { id: card.id }, include: cardInclude }) };
   });
   res.status(201).json({ message: showMessage(out.m, userId), place: showCard(out.card), rev: out.room.rev });
+  // Which place that Reel is about: the next person to share it has it filled in.
+  if (b.link && !out.again) void rememberPlace(userId, b.link, { ...b.place, key: b.placeKey }).catch(() => {});
   if (!out.again) void tell(userId, friend.id, out.room.id, (who, l) => {
     const a = pushText.chatPlace(who, placeNameOf(b.place) || yourSpot[l], l);
     return b.text ? { ...a, body: quote(b.text) } : a;

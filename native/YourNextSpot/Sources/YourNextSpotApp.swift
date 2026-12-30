@@ -387,8 +387,9 @@ struct RootView: View {
         }
         .task { await showdown.listenForSharePlay() }
         .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
-            LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
+            QuickLogView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
+        .sheet(item: $router.quickLog) { s in QuickLogView(start: s).environmentObject(store).environmentObject(session) }
         #if !APPCLIP
         .sheet(item: Binding(get: { shareIn.current }, set: { if $0 == nil { shareIn.finished() } })) { _ in
             ShareInSheet().environmentObject(store)
@@ -414,6 +415,7 @@ struct RootView: View {
                 switch c {
                 case .joining(let o): LogVisitView(place: o.place.place, joining: o)
                 case .editing(let v): LogVisitView(place: v.place, editing: v)
+                case .logging(let p, let d): LogVisitView(place: p, date: d)
                 }
             }
             .environmentObject(store).environmentObject(session)
@@ -679,7 +681,7 @@ struct RootView: View {
         await past.load(force: true)
         func free() -> Bool {
             !Task.isCancelled && !Self.writes(tab) && !Self.somethingOpen && !openingUsed && !onboarding && !firstRun && !askPhotos && pendingInvite == nil
-                && router.openOuting == nil && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !past.open.isEmpty
+                && router.openOuting == nil && trips.logPlace == nil && router.quickLog == nil && !router.openCalendar && !showdown.presented && !past.presented && !past.open.isEmpty
         }
         await ByItself.open(if: free) {
             useOpening()
@@ -695,7 +697,7 @@ struct RootView: View {
         guard let o = OutingInviteNudge.next(OutingStore.shared.invites.filter { !heldInvites.contains($0.id) }) else { return }
         func free() -> Bool {
             !Task.isCancelled && !Self.writes(tab) && !onboarding && !firstRun && !askPhotos && pendingInvite == nil && router.openOuting == nil
-                && trips.logPlace == nil && !router.openCalendar && !showdown.presented && !past.presented && !Self.somethingOpen
+                && trips.logPlace == nil && router.quickLog == nil && !router.openCalendar && !showdown.presented && !past.presented && !Self.somethingOpen
         }
         await ByItself.open(if: free) {
             OutingInviteNudge.opened(o.id)

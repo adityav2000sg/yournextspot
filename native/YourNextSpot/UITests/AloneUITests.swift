@@ -119,13 +119,12 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); field.typeText("Maxwell Food Centre")
         let found = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Maxwell'")).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 25), "Search found nothing"); sleep(2); found.tap()
-        let verdict = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
         let way = app.buttons.matching(NSPredicate(format: "label CONTAINS \"I've been!\"")).firstMatch
         XCTAssertTrue(way.waitForExistence(timeout: 15), "No way to log it"); sleep(1); shot("first-place")
-        if !verdict.exists { way.tap() }
-        XCTAssertTrue(verdict.waitForExistence(timeout: 12)); sleep(1)
-        verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.76)).tap(); sleep(1); shot("first-verdict")
-        app.buttons["Log it"].firstMatch.tap()
+        way.tap()
+        let verdict = app.buttons["Would go back"].firstMatch
+        XCTAssertTrue(verdict.waitForExistence(timeout: 12)); sleep(1); shot("first-verdict")
+        verdict.tap()
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(6); shot("first-done")
         XCTAssertTrue(done.exists && done.isHittable, "The finished card left by itself")

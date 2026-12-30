@@ -30,6 +30,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
               CLLocation(latitude: here.latitude, longitude: here.longitude)
                 .distance(from: CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) < 50_000
         else { return }
+        // One of the answers to "Where were you?" later on.
+        Headed.note(place)
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.
@@ -133,9 +135,9 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         #endif
-        // The evening check-in: straight to search, to log today's spot. Last week's note: your Passport.
+        // The evening check-in: Log it, which knows where you were or asks. Last week's note: your Passport.
         if kind == "checkin" {
-            await MainActor.run { AppRouter.shared.openSearch = true }
+            await MainActor.run { AppRouter.shared.quickLog = QuickLogStart() }
             return
         }
         if kind == "week" {

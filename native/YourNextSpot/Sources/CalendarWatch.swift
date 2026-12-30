@@ -719,7 +719,7 @@ struct CalendarFindsView: View {
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .task { await watch.scan(store: store) }
             .sheet(item: $logging) { b in
-                LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
+                QuickLogView(place: b.place, date: b.date).environmentObject(store).onDisappear { watch.finished(b, store: store) }
             }
         }
     }

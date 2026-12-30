@@ -10,10 +10,11 @@ struct PlacePage: View {
     var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
-        case log, edit(Visit), visit(Visit), lists, web(URL), menu
+        case log, fullLog, edit(Visit), visit(Visit), lists, web(URL), menu
         var id: String {
             switch self {
             case .log: "log"
+            case .fullLog: "full-log"
             case .edit(let v): "edit-" + v.id
             case .visit(let v): "visit-" + v.id
             case .lists: "lists"
@@ -22,7 +23,7 @@ struct PlacePage: View {
             }
         }
     }
-    @State private var sheet: Sheet? = Launch.once("-log") ? .log : Launch.once("-lists") ? .lists : Launch.once("-menu") ? .menu : nil
+    @State private var sheet: Sheet? = Launch.once("-log") ? .fullLog : Launch.once("-lists") ? .lists : Launch.once("-menu") ? .menu : nil
     @State private var lookupFailed = false
 
     @State private var item: MKMapItem?
@@ -192,7 +193,7 @@ struct PlacePage: View {
         .tint(pastHero ? Ember.ink : Ember.paper)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = .log }
+                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = Launch.has("-fullLog") ? .fullLog : .log }
                     // On the button, so the question opens by your thumb and not over the photo.
                     .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }
@@ -205,7 +206,8 @@ struct PlacePage: View {
         .mapItemDetailSheet(item: $placeCard)
         .sheet(item: $sheet) { s in
             switch s {
-            case .log: LogVisitView(place: enriched)
+            case .log: QuickLogView(place: enriched)
+            case .fullLog: LogVisitView(place: enriched)
             case .edit(let v): LogVisitView(place: v.place, editing: v)
             case .visit(let v):
                 VisitDetailView(visit: store.visits.first { $0.id == v.id } ?? v,

@@ -32,6 +32,10 @@ struct SearchAddView: View {
     /// The way out when nothing here is the place: add it by hand.
     @State private var adding: PlaceToAdd?
     var startFilter: Experience? = nil
+    /// Set when it's opened to say where you were: a place you tap comes back here, and its page stays shut.
+    var pick: ((Place) -> Void)? = nil
+    var onClose: (() -> Void)? = nil
+    private func go(_ p: Place) { if let pick { pick(p) } else { path.append(.place(p)) } }
     private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
     private func remember(_ q: String) {
         let q = q.trimmingCharacters(in: .whitespaces)
@@ -56,7 +60,7 @@ struct SearchAddView: View {
                         if !near.isEmpty {
                             ResultGroup(title: nearTitle) {
                                 ForEach(Array(near.enumerated()), id: \.element) { i, item in
-                                    ZoomLink(value: Route.place(Place(item: item))) {
+                                    SpotLink(place: Place(item: item), pick: pick) {
                                         PlaceResultRow(item: item, here: apple.here, badge: badge(Place(item: item)))
                                     }
                                     .buttonStyle(.pressable)
@@ -73,7 +77,7 @@ struct SearchAddView: View {
                         if !store.cityWants.isEmpty && near.isEmpty {
                             ResultGroup(title: String(localized: "On your hit list")) {
                                 ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in
-                                    ZoomLink(value: Route.place(p)) { PlaceResultRow(place: p, here: apple.here, badge: nil) }
+                                    SpotLink(place: p, pick: pick) { PlaceResultRow(place: p, here: apple.here, badge: nil) }
                                         .buttonStyle(.pressable).staggerIn(i)
                                 }
                             }
@@ -94,28 +98,28 @@ struct SearchAddView: View {
             .navigationTitle("Find a spot")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { if let onClose { onClose() } else { dismiss() } } } }
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: apple.query) { _, _ in if allVisits { allVisits = false } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
             #if !APPCLIP
             .fullScreenCover(isPresented: $scanning) {
-                CameraLogView { p in Task { try? await Task.sleep(for: .milliseconds(450)); logging = p } }
+                CameraLogView { p in Task { try? await Task.sleep(for: .milliseconds(450)); if let pick { pick(p) } else { logging = p } } }
             }
-            .sheet(item: $logging) { p in LogVisitView(place: p).environmentObject(store) }
+            .sheet(item: $logging) { p in QuickLogView(place: p).environmentObject(store) }
             // Screenshots on a phone: -cameraLog opens the scanner with the search.
             .task { if Launch.once("-cameraLog"), CameraLog.supported { scanning = true } }
             #endif
             .sheet(item: $adding) { a in
                 AddPlaceSheet(start: a) { p in
                     remember(p.name)
-                    Task { try? await Task.sleep(for: .milliseconds(450)); path.append(.place(p)) }
+                    Task { try? await Task.sleep(for: .milliseconds(450)); go(p) }
                 }
                 .environmentObject(store)
             }
             .fullScreenCover(isPresented: $surprise) {
-                SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { focused = true })
+                SurpriseReveal(onOpen: { p in go(p) }, onSearch: { focused = true })
             }
             .task {
                 guard store.city.id.isEmpty, apple.here == nil, let c = await StarterModel.whereabouts(store).centre else { return }
@@ -308,7 +312,7 @@ struct SearchAddView: View {
         if !places.isEmpty {
             ResultGroup(title: title) {
                 ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
-                    ZoomLink(value: Route.place(p)) {
+                    SpotLink(place: p, pick: pick) {
                         PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                     }
                     .buttonStyle(.pressable)
@@ -329,7 +333,7 @@ struct SearchAddView: View {
         if !history.isEmpty {
             ResultGroup(title: String(localized: "Your visits")) {
                 ForEach(Array(history.prefix(allVisits ? history.count : 5).enumerated()), id: \.element.id) { i, h in
-                    ZoomLink(value: Route.place(h.visit.place)) { HistoryHitRow(hit: h) }
+                    SpotLink(place: h.visit.place, pick: pick) { HistoryHitRow(hit: h) }
                         .buttonStyle(.pressable)
                         .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
                         .staggerIn(i)
@@ -353,7 +357,7 @@ struct SearchAddView: View {
             ResultGroup(title: section.title) {
                 ForEach(Array(section.groups.enumerated()), id: \.element.id) { i, g in
                     if g.items.count == 1 {
-                        ZoomLink(value: Route.place(Place(item: g.items[0]))) {
+                        SpotLink(place: Place(item: g.items[0]), pick: pick) {
                             PlaceResultRow(item: g.items[0], here: apple.here, badge: badge(Place(item: g.items[0])))
                         }
                         .buttonStyle(.pressable)
@@ -368,7 +372,7 @@ struct SearchAddView: View {
                         .staggerIn(i)
                         if expanded.contains(g.id) {
                             ForEach(Array(g.items.enumerated()), id: \.element) { j, item in
-                                ZoomLink(value: Route.place(Place(item: item))) {
+                                SpotLink(place: Place(item: item), pick: pick) {
                                     PlaceResultRow(item: item, here: apple.here, badge: badge(Place(item: item)), outlet: true)
                                 }
                                 .buttonStyle(.pressable)
@@ -408,13 +412,13 @@ struct SearchAddView: View {
             if !show.isEmpty || !mine.isEmpty {
                 ResultGroup(title: filter.notThese) {
                     ForEach(mine) { p in
-                        ZoomLink(value: Route.place(p)) {
+                        SpotLink(place: p, pick: pick) {
                             PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                         }
                         .buttonStyle(.pressable)
                     }
                     ForEach(Array(show.prefix(5).enumerated()), id: \.element) { i, item in
-                        ZoomLink(value: Route.place(Place(item: item))) {
+                        SpotLink(place: Place(item: item), pick: pick) {
                             PlaceResultRow(item: item, here: apple.here, badge: nil)
                         }
                         .buttonStyle(.pressable)
@@ -436,7 +440,7 @@ struct SearchAddView: View {
                     Button {
                         Task {
                             remember(c.title)
-                            if let item = await apple.resolve(c) { path.append(.place(Place(item: item))) }
+                            if let item = await apple.resolve(c) { go(Place(item: item)) }
                         }
                     } label: { ResultRow(experience: .restaurant, title: c.title, subtitle: c.subtitle, badge: nil, neutral: true) }
                     .buttonStyle(.pressable)
@@ -490,7 +494,7 @@ struct SearchAddView: View {
     /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
         VStack(spacing: 12) {
-            Button {
+            if pick == nil { Button {
                 note = nil; focused = false
                 // The reveal fades in over this screen: no slide.
                 var t = Transaction(); t.disablesAnimations = true
@@ -510,7 +514,7 @@ struct SearchAddView: View {
                 .padding(16)
                 .emberFill(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
-            .staggerIn(0)
+            .staggerIn(0) }
             HStack(spacing: 12) {
                 linkAndPhoto
                 #if !APPCLIP
@@ -545,7 +549,7 @@ struct SearchAddView: View {
             defer { readingLink = false }
             let found = await MapsLink.read(text)
             if let item = await apple.spot(found) {
-                path.append(.place(Place(item: item)))
+                go(Place(item: item))
             } else if let name = found.name, !found.isAddress || found.coord == nil {
                 apple.query = [name, found.city].compactMap { $0 }.joined(separator: " ")
             } else if let coord = found.coord {
@@ -580,6 +584,16 @@ struct SearchAddView: View {
         nearTitle = String(localized: "Where that photo was taken")
         await apple.nearby(CLLocationCoordinate2D(latitude: lat, longitude: lng))
         if apple.nearbyItems.isEmpty { note = String(localized: "Nothing to eat or drink right where that was taken.") }
+    }
+}
+
+/// A place in the results: opens its page, or hands it back when the search was opened to pick one.
+private struct SpotLink<Label: View>: View {
+    let place: Place
+    let pick: ((Place) -> Void)?
+    @ViewBuilder var label: Label
+    var body: some View {
+        if let pick { Button { pick(place) } label: { label } } else { ZoomLink(value: Route.place(place)) { label } }
     }
 }
 

@@ -635,7 +635,7 @@ final class SharedVisitUITests: XCTestCase {
         for s in savedShares(ana) { XCTAssertEqual(s, s.rounded(), "\(s) yen") }
         openVisit(as: ana, "Shibuya Beans")
         find(app.staticTexts["The bill"])
-        XCTAssertTrue(app.staticTexts["¥1000, split by amount"].exists); XCTAssertTrue(app.staticTexts["¥333"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["¥1,000, split by amount"].exists); XCTAssertTrue(app.staticTexts["¥333"].firstMatch.exists)
         shot("the bill in yen")
     }
 

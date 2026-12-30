@@ -367,7 +367,12 @@ struct ChatView: View {
     }
 
     private func bubble(_ text: String, mine: Bool, quoting: String? = nil, edited: Bool = false, lit: Bool = false) -> some View {
-        let old = quoting.map { id in (id: id, words: quoted(id)) }
+        let old: (id: String, words: (who: String, words: String)?)? = quoting.map { ($0, quoted($0)) }
+        var about: [String] = []
+        if let old {
+            if let w = old.words { about.append(String(localized: "Answers \(w.who): \(w.words)")) } else { about.append(String(localized: "An earlier message")) }
+        }
+        if edited { about.append(String(localized: "Edited")) }
         return HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: .leading, spacing: 8) {
@@ -401,7 +406,7 @@ struct ChatView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(mine ? String(localized: "You: \(text)") : "\(first): \(text)")
-        .accessibilityValue([old.map { o in o.words.map { String(localized: "Answers \($0.who): \($0.words)") } ?? String(localized: "An earlier message") }, edited ? String(localized: "Edited") : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(about.joined(separator: ", "))
     }
 
     /// On its way, or not through yet.

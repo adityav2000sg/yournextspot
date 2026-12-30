@@ -56,7 +56,7 @@ struct ReactionMarks: View {
                     known[0].what.mark
                     Text("2").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                 } else {
-                    ForEach(known, id: \.what) { $0.what.mark }
+                    ForEach(known.map { $0.what }) { $0.mark }
                 }
             }
             .foregroundStyle(Ember.ember)

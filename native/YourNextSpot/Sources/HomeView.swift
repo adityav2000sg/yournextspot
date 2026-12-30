@@ -643,6 +643,15 @@ struct FullMapView: View {
     @State private var named = MapName()
     private var title: String { (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : store.city.name) }
 
+    /// With hundreds of spots, only the ones a few screens around are on the map: all of them froze it up close.
+    /// Nil from far out: every one.
+    @State private var near: MKMapRect?
+    private static func around(_ r: MKMapRect) -> MKMapRect? { r.width > MKMapSize.world.width / 8 ? nil : r.insetBy(dx: -r.width * 1.5, dy: -r.height * 1.5) }
+    private func close(_ all: [Place]) -> [Place] {
+        guard let near, all.count > 60 else { return all }
+        return all.filter { near.contains(MKMapPoint($0.coordinate)) || $0.id == selected?.id }
+    }
+
     private func recompute() {
         var seen = Set<String>()
         placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
@@ -770,7 +779,9 @@ struct FullMapView: View {
 
     private var map: some View {
         // The one you've picked always stands alone.
-        let beenIDs = Set(placesVisited.map(\.id)), picked = selected?.id
+        let picked = selected?.id
+        let placesVisited = close(self.placesVisited), wants = close(self.wants)
+        let beenIDs = Set(placesVisited.map(\.id))
         let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
@@ -778,10 +789,11 @@ struct FullMapView: View {
           Map(position: $position, selection: $tapped) {
             UserAnnotation()
             ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
-                Annotation(mark.name, coordinate: mark.at, anchor: .center) {
-                    StreetMark(mark: mark).scaleEffect(selected.map { s in mark.places.contains { $0.id == s.id } } == true ? 1.4 : 1)
+                Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
+                    StreetMark(mark: mark, picked: selected.map { s in mark.places.contains { $0.id == s.id } } == true)
                         .pinVoice(mark.voice, mark.more) { act(mark.pick) }
                 }
+                .annotationTitles(.hidden)
                 .tag(MapSelection(mark.pick))
             }
             ForEach(bunches.filter { $0.only == nil }) { b in
@@ -822,10 +834,14 @@ struct FullMapView: View {
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
             street.look(at: ctx.region)
+            near = Self.around(ctx.rect)
             named.rest(ctx.camera)
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
-        .onMapCameraChange(frequency: .continuous) { named.moving($0.camera) }
+        .onMapCameraChange(frequency: .continuous) { ctx in
+            named.moving(ctx.camera)
+            if near.map({ !$0.contains(ctx.rect) }) ?? (Self.around(ctx.rect) != nil) { self.near = Self.around(ctx.rect) }
+        }
         .mapControls { MapUserLocationButton(); MapCompass() }
         .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
           .gesture(PinHold(press: press, lifted: { if let pick = press.waiting { press.waiting = nil; act(pick) } }, ended: { if held == .distantFuture { held = .now } }) { finger in

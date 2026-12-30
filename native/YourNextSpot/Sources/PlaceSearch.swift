@@ -411,10 +411,11 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         var phone = false
         if let p = a.phone, p.count >= 7, p == b.phone {
             let x = a.folded, y = b.folded
-            phone = !x.isEmpty && !y.isEmpty && (x.contains(y) || y.contains(x) || SpotNames.otherScript(a.name, than: b.name))
+            phone = !x.isEmpty && !y.isEmpty && (x.contains(y) || y.contains(x) || near >= 200 && SpotNames.otherScript(a.name, than: b.name))
         }
         // Apple often has a venue twice: once with an address, once pinned to the building or street.
-        guard phone || (!a.core.isEmpty && a.core == b.core) else { return false }
+        // The map goes by the whole name: "Food hall - Noodles" and "Food hall - Rice" are two.
+        guard phone || (near < 200 ? !a.folded.isEmpty && a.folded == b.folded : !a.core.isEmpty && a.core == b.core) else { return false }
         let d = CLLocation(latitude: a.at.latitude, longitude: a.at.longitude).distance(from: CLLocation(latitude: b.at.latitude, longitude: b.at.longitude))
         return d < (phone ? near * 1.5 : near)
     }
@@ -540,6 +541,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         return (items, whole)
     }
 
+    private static var heard: [String: [MKMapItem]] = [:]
     /// One question to Apple: what's listed around here. The sure ones first. Fast, but cut short in busy places: `around` asks more.
     static func listed(_ c: CLLocationCoordinate2D, radius: Double, last: Bool = false) async -> (items: [MKMapItem], full: Bool)? {
         let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
@@ -549,10 +551,37 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         let full = found.count >= 36
         // Too small to cut up any further (a tower with everything on one spot): a question for each kind.
         if full, last {
-            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery] {
+            func ask(_ kind: MKPointOfInterestCategory, _ at: CLLocationCoordinate2D) async -> [MKMapItem]? {
+                // Kept, so moving the map halfway through loses nothing.
+                let key = String(format: "%.6f,%.6f,%.0f,", at.latitude, at.longitude, radius) + kind.rawValue
+                if let k = heard[key] { return k }
+                let r = MKLocalPointsOfInterestRequest(center: at, radius: radius)
                 r.pointOfInterestFilter = MKPointOfInterestFilter(including: [kind])
-                guard let more = await answer(forMap: true, { MKLocalSearch(request: r) }) else { return nil }
+                let items = await answer(forMap: true) { MKLocalSearch(request: r) }
+                if heard.count > 200 { heard = [:] }
+                heard[key] = items
+                return items
+            }
+            // From the spot most of them share. And where one kind alone fills the answer (over 50 restaurants on one spot
+            // in Orchard), from a few steps around it: Apple picks a different 50 each time. Until a round brings nothing new.
+            let spot = Dictionary(grouping: found) { String(format: "%.5f,%.5f", $0.placemark.coordinate.latitude, $0.placemark.coordinate.longitude) }
+                .max { $0.value.count < $1.value.count }?.value.first?.placemark.coordinate ?? c
+            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery] {
+                guard let more = await ask(kind, spot) else { return nil }
                 found += more
+                guard more.count >= 36 else { continue }
+                var known = Set(found.compactMap { $0.identifier?.rawValue })
+                for metres in [6.0, 10, 15] {
+                    var new = 0
+                    for turn in 0..<4 {
+                        let a = (Double(turn) + (metres == 10 ? 0.5 : 0)) * .pi / 2
+                        let at = CLLocationCoordinate2D(latitude: spot.latitude + sin(a) * metres / 111_000, longitude: spot.longitude + cos(a) * metres / (111_000 * max(0.2, cos(spot.latitude * .pi / 180))))
+                        guard let more = await ask(kind, at) else { return nil }
+                        for i in more { if let id = i.identifier?.rawValue, known.insert(id).inserted { new += 1 } }
+                        found += more
+                    }
+                    if new == 0 { break }
+                }
             }
         }
         return (unsureLast(merged(found, within: 40)), full)

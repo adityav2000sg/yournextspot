@@ -75,7 +75,7 @@ struct FormDraft: Codable {
         let e = JSONEncoder(); e.outputFormatting = .sortedKeys
         return (try? e.encode(a)) == (try? e.encode(b))
     }
-    static func stamp(_ o: Outing?) -> String {
+    @MainActor static func stamp(_ o: Outing?) -> String {
         guard let o else { return "" }
         let e = JSONEncoder(); e.outputFormatting = .sortedKeys
         let bill = o.bill.flatMap { try? e.encode($0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""

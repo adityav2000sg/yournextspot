@@ -740,7 +740,7 @@ enum LocalData {
         if let id { Parked.taste(for: id) }
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
-                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home",
+                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "surprise.mix", "friends.findableCardHidden", "money.home",
                     // How many joined through you (the server says again), who was already your friend, and when you log.
                     "ladder.best", "friend-watch", "log-last", "log-minutes",
                     // The weekly share note, and when a card was last shared.

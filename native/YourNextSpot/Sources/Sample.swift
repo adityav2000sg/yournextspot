@@ -199,6 +199,8 @@ enum DemoSpots {
             p("tiong-bahru", "Tiong Bahru Bakery", .coffee, "Bakery café", "Tiong Bahru", 1.2846, 103.8300, "Singapore", "SG"),
             p("atlas-bar", "Atlas", .bar, "Gin and champagne", "Bugis", 1.2995, 103.8576, "Singapore", "SG"),
             p("odette", "Odette", .restaurant, "Modern French", "Civic District", 1.2903, 103.8515, "Singapore", "SG"),
+            p("find-one", "Cloudstreet", .restaurant, "Modern", "Telok Ayer", 1.2811, 103.8470, "Singapore", "SG"),
+            p("find-two", "Apartment Coffee", .coffee, "Specialty coffee", "Lavender", 1.3090, 103.8590, "Singapore", "SG"),
         ] : [
             p("cicheti", "Via Carota", .restaurant, "Italian", "West Village", 40.7333, -74.0036, "New York", "US"),
             p("atlas-coffee", "Koffee Mameya", .coffee, "Specialty coffee", "Omotesando", 35.6672, 139.7093, "Tokyo", "JP"),
@@ -214,6 +216,8 @@ enum DemoSpots {
             p("tiong-bahru", "Dominique Ansel Bakery", .coffee, "Bakery café", "SoHo", 40.7251, -74.0030, "New York", "US"),
             p("atlas-bar", "Bar Benfiddich", .bar, "Cocktails", "Nishi-Shinjuku", 35.6905, 139.6961, "Tokyo", "JP"),
             p("odette", "Le Bernardin", .restaurant, "French seafood", "Midtown", 40.7615, -73.9818, "New York", "US"),
+            p("find-one", "The Four Horsemen", .restaurant, "Wine bar", "Williamsburg", 40.7130, -73.9574, "New York", "US"),
+            p("find-two", "Sey Coffee", .coffee, "Specialty coffee", "Bushwick", 40.7053, -73.9324, "New York", "US"),
         ]
         return Dictionary(uniqueKeysWithValues: london + rest)
     }()

@@ -89,6 +89,8 @@ enum TotalSurprise {
         if !inReach { for f in FirstPicks.shared.open(store) { add(f.place, Vote(kind: .other, line: f.why)) } }
         #endif
         if AppConfig.demo {
+            // The demo has no lists, and its friends have been everywhere else: two finds.
+            if !Launch.early { for id in ["find-one", "find-two"] { add(DemoSpots.place(id), Vote(kind: .other, line: String(localized: "\(6) people on Chili logged it lately"))) } }
             for (id, e) in votes { if let g = demoGuides[id] { votes[id] = (e.0, e.1 + [Vote(kind: .guide, source: g, line: "On \(g)")]) } }
         }
         let t = TastePrefs.shared
@@ -98,6 +100,20 @@ enum TotalSurprise {
                   RightNow.today(p) != .shut else { return nil }
             return Candidate(place: p, votes: v, metres: metres)
         }
+    }
+
+    /// Everywhere you or your friends already have: where a friend has been (whatever they thought of it), and your own hit
+    /// list. Any outlet counts. A find is somewhere outside all of it.
+    private struct Circle {
+        private var ids = Set<String>(), brands = Set<String>()
+        @MainActor init(_ store: Store) {
+            for p in store.wantToGo { add(p) }
+            for v in store.friendVisits { add(v.place) }
+            for c in TotalSurprise.cityFavourites { for p in c.places { add(p.place.place) } }
+            for s in HotRightNow.shared.spots(in: store.city) where s.friends?.isEmpty == false { add(s.place.place) }
+        }
+        private mutating func add(_ p: Place) { ids.insert(p.id); brands.insert(Outlet.key(p)) }
+        func has(_ p: Place) -> Bool { ids.contains(p.id) || brands.contains(Outlet.key(p)) }
     }
 
     /// Friends' favourites per city, from the server: asked once, kept while the app runs.
@@ -145,6 +161,15 @@ enum TotalSurprise {
         }
     }
 
+    /// Whether every list has been asked for.
+    @MainActor private final class Lists { var ready = false }
+    private static func loadGuides(_ city: City, first: [Experience], then: [Experience]) async {
+        async let one: Void = GuidePicks.shared.load(city: city, kinds: Array(first.prefix(1)))
+        async let two: Void = GuidePicks.shared.load(city: city, kinds: Array(first.dropFirst()))
+        _ = await (one, two)
+        await GuidePicks.shared.load(city: city, kinds: then)
+    }
+
     /// Gather, rank, pick. `names` gets the real candidate names straight away, for the scan during the reveal.
     /// Answers within about 6 s of the tap: past that, the best of what's vouched on the phone.
     static func find(store: Store, skipping: Set<String>, names: @escaping ([String]) -> Void) async -> Outcome {
@@ -153,8 +178,11 @@ enum TotalSurprise {
         // Best-of lists resolve in the background; give them a moment, then use whatever's ready.
         let hour = RightNow.hour
         let city = store.city
+        // The kinds that suit the hour side by side, then the rest: one after another, bars waited for sixty restaurants.
+        let now = Array(RightNow.order(hour).prefix(2)), later = Experience.allCases.filter { !now.contains($0) }
+        let lists = Lists()
         let loader = Task {
-            async let guides: Void = GuidePicks.shared.load(city: city, kinds: Experience.allCases)
+            async let guides: Void = loadGuides(city, first: now, then: later)
             async let hot: Void = HotRightNow.shared.load(city)
             async let talked: Void = TalkedAbout.shared.load(city: city, store: store)
             async let loved: Void = loadFavourites(city)
@@ -163,18 +191,28 @@ enum TotalSurprise {
             if store.justStarted, store.friends.isEmpty, FirstPicks.shared.picks.isEmpty { await FirstPicks.shared.load(store) }
             #endif
             _ = await (guides, hot, talked, loved)
+            lists.ready = true
         }
         _ = await capped(1.0) { await loader.value; return true }
         let here = await here(store)
         // Places you were shown in the last few days sit out, unless that leaves nothing.
         let recent = Set(RecentPick.load().filter { ($0.at ?? .distantPast) > Date.now.addingTimeInterval(-4 * 86_400) }.map(\.place.id))
-        var all = candidates(store: store, here: here, skipping: skipping.union(recent))
-        if all.isEmpty {
-            // Nothing ready, or you've seen everything that was: wait for the lists still loading before giving up on them.
-            _ = await capped(min(2.5, left())) { await loader.value; return true }
-            all = candidates(store: store, here: here, skipping: skipping.union(recent))
+        // Somewhere nobody you know has been, four times in five; a friend's favourite or one off your hit list otherwise.
+        let familiar = SurpriseMix.familiar(history: SurpriseMix.history, roll: .random(in: 0..<1))
+        func gather() -> [Candidate] {
+            let circle = Circle(store)
+            return candidates(store: store, here: here, skipping: skipping.union(recent)).filter { circle.has($0.place) == familiar }
         }
-        if all.isEmpty { all = candidates(store: store, here: here, skipping: skipping) }
+        // Asked for now, while the lists come in: there's a second or two to spare here and none later.
+        let around = Task { await capped(4) { await nearby(here, radius: 8_000, store: store) } ?? [] }
+        var all = gather()
+        // Friends' visits are on the phone already and the lists aren't, so whatever was ready first used to be a friend's.
+        // Wait for a handful of finds, while the lists are still coming in.
+        while all.count < (familiar ? 1 : 5), !lists.ready, left() > 3.6 {
+            try? await Task.sleep(for: .milliseconds(200))
+            all = gather()
+        }
+        let circle = Circle(store)
         names(all.map(\.place.name).shuffled())
 
         // The kinds of place that suit the hour first (coffee by day, bars from 5 pm); anything if none do.
@@ -194,11 +232,12 @@ enum TotalSurprise {
         // Chili can vouch for them too.
         let t = TastePrefs.shared
         let out = t.rejected.union(skipping).union(recent)
-        let found = await capped(min(2, left())) { await nearby(here, radius: radius, store: store) } ?? []
+        let found = await capped(min(2, left())) { await around.value } ?? []
         let extras = found.filter { p in !out.contains(p.id) && !t.rejectedNames.contains(p.name) && suits.contains(p.experience)
-            && !pool.contains { $0.place.id == p.id } }
+            && !pool.contains { $0.place.id == p.id } && !circle.has(p)
+            && here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) <= radius }
         if all.count < 6, !extras.isEmpty { names((all.map(\.place.name) + extras.prefix(8).map(\.name)).shuffled()) }
-        let sent = pool.map { ($0.place, false) } + extras.prefix(max(0, 40 - pool.count)).map { ($0, false) }
+        let sent = pool.map { ($0.place, false) } + (familiar && !pool.isEmpty ? [] : extras.prefix(max(0, 40 - pool.count)).map { ($0, false) })
         var ranked: [SmartPicks.Ranked]?
         if !sent.isEmpty {
             ranked = await capped(left()) {
@@ -214,13 +253,17 @@ enum TotalSurprise {
         var chosen: (Candidate, SmartPicks.Ranked?)?
         for r in ranked ?? [] {
             guard let c = byID[r.key], !store.visited(c.place), r.vouch != nil || !c.votes.isEmpty else { continue }
+            // The server knows more of what your friends have logged than the feed here does.
+            if !familiar, ["friend", "favourite"].contains(r.vouch?.kind) { continue }
             chosen = (c, r); break
         }
         // No answer in time (or no server, as in demo): the best of the phone's own vouched places. Nothing for this
         // hour in reach? Any hour, anywhere in the city, then ones you were shown this week: all before saying there's none.
         if chosen == nil {
+            // No finds left: a friend's favourite after all, then the ones you were shown lately, finds first.
+            let others = candidates(store: store, here: here, skipping: skipping.union(recent))
             let seen = candidates(store: store, here: here, skipping: skipping)
-            let pool = [pool, pool0, all, seen].first { !$0.isEmpty } ?? []
+            let pool = [pool, pool0, all, others, seen.filter { !circle.has($0.place) }, seen].first { !$0.isEmpty } ?? []
             let radius = max(radius, pool.map(\.metres).max() ?? 0)
             let taste = Surprise.Taste(store)
             let local = pool.map { c -> (Candidate, Double) in
@@ -263,8 +306,9 @@ enum TotalSurprise {
             SmartPicks.Vouch(kind: r?.vouch?.kind ?? ($0.kind == .friend ? "friend" : $0.kind == .mine ? "favourite" : $0.kind == .other ? "chili" : "guide"),
                              line: line, source: $0.source, url: $0.url)
         }
-        let pick = Surprise.Pick(place: c.place, reason: line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags,
+        var pick = Surprise.Pick(place: c.place, reason: line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags,
                                  signature: r?.signature, buzz: r?.buzz, mapsUri: r?.google?.mapsUri, priceLevel: r?.google?.priceLevel, vouch: vouch)
+        pick.familiar = circle.has(c.place)
         return .found(pick, votes)
     }
 
@@ -641,6 +685,7 @@ struct SurpriseReveal: View {
             guard minimumDone else { return }
             pick = p; votes = v
             _ = RecentPick.remember(p)
+            SurpriseMix.remember(familiar: p.familiar)
             guard !reduceMotion, length > 0 else {
                 haptics.thud()
                 landed(p)

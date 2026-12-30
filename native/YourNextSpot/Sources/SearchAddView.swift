@@ -250,7 +250,8 @@ struct SearchAddView: View {
         }
         var out: [(String, [OutletGroup])] = []
         if !near.isEmpty { out.append((String(localized: "Near you"), groups(near))) }
-        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : String(localized: "In \(loc(c))"), groups(byCity[c]!))) }
+        // A city, or the country when Apple gives no city.
+        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : String(localized: "In \(loc(locCity(c)))"), groups(byCity[c]!))) }
         return out
     }
 

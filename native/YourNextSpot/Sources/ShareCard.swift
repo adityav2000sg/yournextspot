@@ -313,6 +313,8 @@ struct QRCode: View {
 
 struct ShareComposer: View {
     let content: ShareCardContent
+    /// Opened by the weekly "worth sharing" note.
+    private let alert: Bool
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var paint: CardPaint = .rating
@@ -328,8 +330,9 @@ struct ShareComposer: View {
     @State private var copied = false
 
     /// `paint` picks the colour it opens on (the colour reward opens on Ember).
-    init(content: ShareCardContent, paint: CardPaint = .rating) {
+    init(content: ShareCardContent, paint: CardPaint = .rating, alert: Bool = false) {
         self.content = content
+        self.alert = alert
         _paint = State(initialValue: paint)
     }
 
@@ -423,7 +426,7 @@ struct ShareComposer: View {
                 VStack(spacing: 10) {
                     if let rendered {
                         // Instagram and Stories get the picture alone; Messages and the rest get it with the words.
-                        RichShareButton(image: { rendered }, url: nil, text: message, title: content.place.name) {
+                        RichShareButton(image: { rendered }, url: nil, text: message, title: content.place.name, counts: .visit, alert: alert) {
                             Label("Share to your story", systemImage: "square.and.arrow.up")
                                 .font(Typo.headline).foregroundStyle(.white)
                                 .frame(maxWidth: .infinity, minHeight: 52)
@@ -433,6 +436,7 @@ struct ShareComposer: View {
                         HStack(spacing: 10) {
                             QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? String(localized: "Saved") : String(localized: "Save image")) {
                                 UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
+                                if !saved { ShareSeen.count(.visit, .saved, alert: alert) }
                                 withAnimation(Weight.settle) { saved = true }
                             }
                             QuickAction(icon: copied ? "checkmark" : "link", title: copied ? String(localized: "Copied") : String(localized: "Copy link")) {

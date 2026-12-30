@@ -144,8 +144,9 @@ struct ActivityView: View {
                     }
                 } else if items != nil {
                     Text("Nothing yet. Likes, comments and friend requests show up here.")
-                        .font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 24)
+                        .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 24)
                         .fixedSize(horizontal: false, vertical: true)
+                    if store.friends.isEmpty { InviteShareLink { Label("Send your invite", systemImage: "square.and.arrow.up") }.buttonStyle(.ember).padding(.top, 20) }
                 } else if activity.failed {
                     LoadFailedRow { await activity.load(force: true) }.padding(.top, 12)
                 } else {

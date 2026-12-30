@@ -20,7 +20,7 @@ struct FriendProfile: Decodable {
             key = try c.decode(String.self, forKey: .key)
             name = loc(try c.decode(String.self, forKey: .name))
             card = try c.decodeIfPresent(ArchetypeStore.Archetype.Card.self, forKey: .card)
-            creds = (try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil
+            creds = ((try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil)?.map(\.spoken)
         }
     }
     struct Item: Decodable {
@@ -339,7 +339,7 @@ struct FriendProfileView: View {
         let v = TasteMatch.verdict(card.agreement)
         RichShare.present(image: TasteShareCard.image(card), url: nil,
                           text: String(localized: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name)."),
-                          title: String(localized: "Our taste match"))
+                          title: String(localized: "Our taste match"), counts: .taste)
     }
 
     private func header(_ s: FriendSummary) -> some View {
@@ -638,7 +638,7 @@ struct BothBeenRow: View {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 4) {
                 Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)

@@ -724,7 +724,7 @@ struct TakeGrid: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Avatar(friend: t.friend, size: 26)
-                Text(t.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(t.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Group {

@@ -30,7 +30,7 @@ struct HomeHero: View {
     private func kindChips(_ kinds: [Experience], spacing: CGFloat, inset: CGFloat) -> some View {
         HStack(spacing: spacing) {
             Button { withAnimation(Weight.settle) { kind = nil } } label: {
-                Chip(text: String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true, inset: inset)
+                Chip(text: store.spotCount == 0 ? String(localized: "All") : String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true, inset: inset)
             }
             .buttonStyle(.pressable)
             .accessibilityAddTraits(kind == nil ? .isSelected : [])

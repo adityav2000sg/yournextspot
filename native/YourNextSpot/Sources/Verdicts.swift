@@ -172,9 +172,9 @@ struct VerdictsView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                         Text(s.place.kindLine)
-                                            .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                            .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                         Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: ", "))
-                                            .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                            .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                     }
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)

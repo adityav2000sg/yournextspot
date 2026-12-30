@@ -113,10 +113,12 @@ struct BestDish: Identifiable {
 /// The Passport section: your top dishes, each opening the places you had it.
 struct EmberBestDishes: View {
     let dishes: [BestDish]
+    /// Too soon to call one the best.
+    var early = false
     static let shown = 5
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            EmberTitle(title: String(localized: "Your best dishes")).padding(.bottom, 8)
+            EmberTitle(title: early ? String(localized: "What you've had") : String(localized: "Your best dishes")).padding(.bottom, 8)
             VStack(spacing: 0) {
                 ForEach(Array(dishes.prefix(Self.shown).enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
@@ -242,7 +244,7 @@ struct BestDishPlacesView: View {
                 Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: ", "))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")

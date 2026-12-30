@@ -67,6 +67,7 @@ struct SearchAddView: View {
                         if askedNear, apple.locationDenied {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
                                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                            TextLink(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                         }
                         emptyState
                         if !store.cityWants.isEmpty && near.isEmpty {
@@ -698,7 +699,7 @@ struct ResultRow: View {
                 .quiet(Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
-                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }

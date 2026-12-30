@@ -215,9 +215,15 @@ final class AskUITests: XCTestCase {
         id("ask.new").tap(); ask("Book Cicheti for 2 tomorrow at 8"); ready(); theirPage(); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6))
         ask("Book Fortuna for 2 tomorrow at 1"); ready("table.pro"); sleep(1); shot("t15 the month's one is used"); XCTAssertFalse(id("table.go").exists)
         // The Book button on a place's page is still free.
-        app.terminate(); open(sold + ["-bookings.free", "<7b7d>"]); sleep(4); ask("Book Fortuna for 2 tomorrow at 1"); ready("table.pro")
+        app.terminate(); open(sold); sleep(4); ask("Book Fortuna for 2 tomorrow at 1"); ready("table.pro")
         id("table.pro").tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 12)); shot("t16 the offer"); app.buttons["Close"].firstMatch.tap(); sleep(1)
         app.terminate(); open(page + ["-pro"]); sleep(4); ask("Book Fortuna for 2 tomorrow at 1"); ready(); XCTAssertFalse(id("table.pro").exists); XCTAssertFalse(has("One booking a month is free."))
+    }
+    /// Where Pro isn't on sale nobody meets a limit they can't buy past, and nothing says Pro.
+    func testBookingWhereProIsNotSold() {
+        diary(); open(page + ["-notSold"]); sleep(3)
+        ask("Book Odette for 2 tomorrow at 7"); ready(); XCTAssertFalse(has("One booking a month is free.")); theirPage(); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6))
+        ask("Book Cicheti for 2 tomorrow at 1"); ready(); XCTAssertFalse(id("table.pro").exists); XCTAssertTrue(id("table.go").isEnabled); shot("t19 not on sale")
     }
     func testTableAtTheLargestText() {
         size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -308,6 +314,8 @@ final class AskUITests: XCTestCase {
         app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
             // The free three are counted on the phone, so the tests before this one would have used them up.
             + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"])
+            // The month's booking too. The account keeps its own count, and every test has a new account.
+            + (more.contains("-bookings.free") ? [] : ["-bookings.free", "<7b7d>"])
             // An offer that comes by itself only in the tests about it.
             + (more.contains("-ask.offered") || more.contains("-keepOffered") ? [] : ["-ask.offered", "\(Date.now.timeIntervalSinceReferenceDate)"]) + more
         app.launch()

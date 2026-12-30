@@ -102,7 +102,7 @@ final class AskTalk: ObservableObject {
         if understood == nil {
             f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q)
             // An allergy wins over everything, a booking over the rest.
-            if f.intent != .safety, let b = BookingAsk.read(q, today: TripDay(.now, .current)) { f = Self.filters(b, AskGuess.places(q)) }
+            if f.intent != .safety, Tables.isOn, let b = BookingAsk.read(q, today: TripDay(.now, .current)) { f = Self.filters(b, AskGuess.places(q)) }
             if f.intent == .places { f = AskGuess.places(q) }
             if f.intent == .friends { f.where = AskGuess.city(q) }
             // The two offered under picks mean the ones on screen.
@@ -117,7 +117,7 @@ final class AskTalk: ObservableObject {
             else if f.intent == .memory, !f.vibes.contains(where: AskSolo.isSolo) { f.vibes.append(AskSolo.tag) }
         }
         // "Zuma", after "Where shall I book?", and "make it 8" while a table is on screen.
-        if understood == nil { f = heard(q, f) }
+        if understood == nil, Tables.isOn { f = heard(q, f) }
         let rest = halfTrip
         halfTrip = nil
         var said = q
@@ -181,7 +181,7 @@ final class AskTalk: ObservableObject {
     }
 
     static var canSend: Bool { API.token != nil && Session.shared.user != nil && Connectivity.shared.online }
-    private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters?; var booking = true }
+    private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters?; var booking = Tables.isOn }
     /// Nil when the server can't say: offline, slow, or out of allowance. The phone then reads the words itself.
     /// Without their yes to Claude it always is nil: this is the only place a question leaves the phone to be understood.
     private static func understand(_ q: String, _ previous: AskFilters?) async -> AskFilters? {

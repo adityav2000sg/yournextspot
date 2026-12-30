@@ -158,7 +158,7 @@ extension AskTalk {
 
     /// Their page was open when Chili closed, or they were on the phone: asked once, the next time they open Ask.
     func resume() async {
-        guard case .resting = stage, let o = Tables.shared.open, !o.asked, o.table.ends > .now else { return }
+        guard Tables.isOn, case .resting = stage, let o = Tables.shared.open, !o.asked, o.table.ends > .now else { return }
         Tables.shared.askedOnce()
         run += 1
         let me = run, ways = await BookingWays.of(o.table.place)

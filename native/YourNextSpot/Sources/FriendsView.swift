@@ -125,7 +125,10 @@ struct FriendsView: View {
             }
             // -chat f-priya (with -tab friends): your chat with that friend.
             .task {
-                if let id = Launch.value("-chat"), Launch.once("-chat"), let f = store.friends.first(where: { $0.id == id }) {
+                guard let id = Launch.value("-chat"), Launch.once("-chat") else { return }
+                // The list may still be on its way.
+                for _ in 0..<60 where !store.friends.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let f = store.friends.first(where: { $0.id == id }) {
                     try? await Task.sleep(for: .milliseconds(600)); path.append(Route.chat(f))
                 }
             }

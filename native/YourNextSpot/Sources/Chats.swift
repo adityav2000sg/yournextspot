@@ -614,6 +614,8 @@ final class Chats: ObservableObject {
         var said = [m("d1", false, .place, nil, 50), m("d2", false, .text, "We're going. I'm not asking.", 49)]
         if planned { said += [m("d3", true, .want, nil, 40), m("d4", true, .text, "Only if you're buying the first round", 39), m("d5", false, .day, nil, 30)] }
         rooms = ["f-priya": Room(rev: 1, canChat: true, messages: said, cards: [card.id: card], more: false)]
+        // Nobody has written to these two yet: an empty chat, as the server would answer.
+        for id in ["f-arjun", "f-mei"] { rooms[id] = Room(rev: 1, canChat: true, messages: [], cards: [:], more: false) }
         let last = said.last!
         rows = ["f-priya": Row(friend: Friend(id: "f-priya", name: "Priya"), unread: planned ? 0 : 2,
                                last: .init(mine: last.mine, kind: last.kind, text: last.text, createdAt: last.createdAt, placeName: place.name))]

@@ -44,6 +44,8 @@ struct ChatView: View {
     private var room: Chats.Room? { chats.rooms[friend.id] }
     private var waiting: [ChatOutgoing] { chats.outbox.filter { $0.friendId == friend.id } }
     private var started: Bool { !(room?.messages.isEmpty ?? true) || !waiting.isEmpty }
+    /// The box is there as soon as we know they can read it, or once loading failed: with no signal the words wait and go later.
+    private var canWrite: Bool { room != nil || started || chats.canChat != nil || chats.failed.contains(friend.id) }
     /// Their Chili can show this. Unknown counts as yes: the server has the last word.
     private var canChat: Bool { room?.canChat ?? chats.canChat?.contains(friend.id) ?? true }
 
@@ -156,7 +158,7 @@ struct ChatView: View {
         #if !APPCLIP
         .safeAreaInset(edge: .top, spacing: 0) { if started { ChatTabLine(friend: person) } }
         #endif
-        .safeAreaInset(edge: .bottom, spacing: 0) { if room != nil || started, canChat { composer } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat { composer } }
         .navigationTitle(person.name)
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()

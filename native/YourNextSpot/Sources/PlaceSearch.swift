@@ -181,7 +181,9 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         func close(_ i: MKMapItem) -> Bool { away(i) < 50_000 }
         func named(_ i: MKMapItem) -> Bool { SearchWords.nameMatches(i.name ?? "", expanded) }
         if found == nil, !all.contains(where: { named($0) && close($0) }) {
-            for (spot, rest) in await anchors(expanded).prefix(3) {
+            // "Odette Singapore" is Odette, in Singapore: the town the results are in is never the name of the place.
+            let towns = Set(all.flatMap { [$0.placemark.locality, $0.placemark.administrativeArea, $0.placemark.country] }.compactMap { $0.map(Self.plain) })
+            for (spot, rest) in await anchors(expanded).filter({ !towns.contains(Self.plain($0.1)) }).prefix(3) {
                 let there = await run(rest, region: MKCoordinateRegion(center: spot, latitudinalMeters: 3000, longitudinalMeters: 3000))
                 guard text == query.trimmingCharacters(in: .whitespaces) else { return }
                 let c = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
@@ -307,6 +309,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             return item
         }
     }
+
+    private static func plain(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
 
     private func inArea(_ f: (area: SearchWords.Area, rest: String)?) async -> [MKMapItem] {
         guard let f, !f.rest.isEmpty else { return [] }

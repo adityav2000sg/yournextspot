@@ -131,6 +131,8 @@ final class ArchetypeStore: ObservableObject {
     func load() async -> Archetype? {
         #if DEBUG
         if AppConfig.demo {
+            // Too few spots for a type yet.
+            if Launch.early { return nil }
             // Debug demo builds: a sample type, so the card and type screens can be checked without a server.
             if current == nil {
                 // Its facts are worked out from the demo's own visits, as the server does for a real person.

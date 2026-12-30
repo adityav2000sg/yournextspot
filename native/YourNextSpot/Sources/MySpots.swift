@@ -253,7 +253,8 @@ struct MySpotsView: View {
         let visits = matching()
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                searchField
+                // Nothing yet: nothing to search, sort or count.
+                if !store.visits.isEmpty { searchField }
                 if searching {
                     // Edge to edge, so names slide off the side of the screen and not off the margin.
                     FriendBubbles(text: $query, beenOutWith: true) { f in
@@ -267,7 +268,7 @@ struct MySpotsView: View {
                     let cut = picked
                     let country = self.country
                     let list = rows(visits).filter { r in (cut?.spots.contains(r.id) ?? true) && (country == nil || store.countryKey(r.place) == country) }
-                    header(summary(list.count))
+                    if !store.visits.isEmpty { header(summary(list.count)) }
                     if let cut {
                         Text(Self.bestFor(cut.word))
                             .typo(.title).foregroundStyle(Ember.ink)
@@ -292,7 +293,7 @@ struct MySpotsView: View {
                         }
                     }
                 } else {
-                    header(summary(visits.count))
+                    if !store.visits.isEmpty { header(summary(visits.count)) }
                     if visits.isEmpty { empty } else { visitList(visits) }
                 }
             }

@@ -79,6 +79,10 @@ enum TotalSurprise {
                 }
             }
         }
+        // Nothing else in reach: Home's three for somebody new, each vouched for, so a first tap still finds something.
+        #if !APPCLIP
+        if votes.isEmpty { for f in FirstPicks.shared.open(store) { add(f.place, Vote(kind: .other, line: f.why)) } }
+        #endif
         if AppConfig.demo {
             for (id, e) in votes { if let g = demoGuides[id] { votes[id] = (e.0, e.1 + [Vote(kind: .guide, source: g, line: "On \(g)")]) } }
         }

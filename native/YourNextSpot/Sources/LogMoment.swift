@@ -41,14 +41,19 @@ struct MomentView: View {
     @State private var head: CGFloat = 0
     @State private var note: CGFloat = 0
     @State private var tail: CGFloat = 0
+    /// The three numbers alone, without the year's goal under them.
+    @State private var counts: CGFloat = 0
     /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
     /// keeps the usual height and scrolls.
     /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
-        let spare = (room - head - note - tail - 40).rounded(.down)   // 40: 8 over the words, 16 over the card, 8 each side of the picture
-        // A short phone gives up more: the ask for alerts takes a row there (NudgeAsk).
-        return spare >= artBase ? min(340, spare) : spare >= artBase * (UIScreen.main.bounds.height < 700 ? 0.65 : 0.78) ? spare : artBase
+        let short = UIScreen.main.bounds.height < 700
+        let all = (room - head - note - tail - 40).rounded(.down)
+        // The goal can be scrolled to on a short phone. Numbers cut off from their words can't be read.
+        let spare = short && all < artBase * 0.65 && counts > 0 ? min(artBase, (room - head - note - counts - 40).rounded(.down)) : all   // 40: 8 over the words, 16 over the card, 8 each side of the picture
+        // A short phone gives up more: the ask for alerts (NudgeAsk) and what the critics said each take a row there.
+        return spare >= artBase ? min(340, spare) : spare >= artBase * (short ? 0.65 : 0.78) ? spare : artBase
     }
 
     private enum Stage: Int, Comparable {
@@ -89,6 +94,7 @@ struct MomentView: View {
                     .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
                 VStack(alignment: .leading, spacing: 0) {
                 numbers.padding(.top, 20)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { counts = $0 }
                     .opacity(stage >= .numbers ? 1 : 0)
                 // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
                 if result.firstTime {

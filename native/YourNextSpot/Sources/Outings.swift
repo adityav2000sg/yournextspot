@@ -470,7 +470,7 @@ final class OutingStore: ObservableObject {
     }
 
     private func loadDemo() {
-        guard byId.isEmpty else { return }
+        guard byId.isEmpty, !Launch.early else { return }
         let dec = JSONDecoder.api
         let day = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -1, to: .now)!)
         let two = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -2, to: .now)!)

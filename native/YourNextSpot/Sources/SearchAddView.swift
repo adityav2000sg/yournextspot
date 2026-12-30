@@ -21,6 +21,7 @@ struct SearchAddView: View {
     @State private var note: String?
     /// A copied link is being opened.
     @State private var readingLink = false
+    @State private var askedNear = false
     @State private var nearTitle = String(localized: "Near you")
     @State private var expanded: Set<String> = []
     /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
@@ -49,7 +50,7 @@ struct SearchAddView: View {
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
-                        emptyState
+                        // What the pin finds comes first: under everything else it was behind the keyboard, and the pin seemed dead.
                         if readingLink || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
@@ -63,6 +64,11 @@ struct SearchAddView: View {
                                 }
                             }
                         }
+                        if askedNear, apple.locationDenied {
+                            Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
+                                .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        }
+                        emptyState
                         if !store.cityWants.isEmpty && near.isEmpty {
                             ResultGroup(title: String(localized: "On your hit list")) {
                                 ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in
@@ -70,10 +76,6 @@ struct SearchAddView: View {
                                         .buttonStyle(.pressable).staggerIn(i)
                                 }
                             }
-                        }
-                        if apple.locationDenied {
-                            Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
-                                .font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                     } else {
                         results
@@ -169,7 +171,7 @@ struct SearchAddView: View {
             }
             .padding(.vertical, 4)   // level with the pin, whose touch area is taller
             Spacer(minLength: 0)
-            Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
+            Button { focused = false; askedNear = true; note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 40, height: 38).glass(Capsule(), shadow: false)
                     .frame(height: 44).contentShape(Rectangle())

@@ -476,7 +476,7 @@ final class CalendarWatch: ObservableObject {
                 let pin = e.structuredLocation?.geoLocation?.coordinate
                 return TripEvent(id: "\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))", title: e.title ?? "", location: e.structuredLocation?.title.map { t in [t, e.location ?? ""].joined(separator: ", ") } ?? e.location ?? "",
                                  notes: String((e.notes ?? "").prefix(600)), start: e.startDate, end: e.endDate, allDay: e.isAllDay, lat: pin?.latitude, lng: pin?.longitude,
-                                 shared: family || theirs || e.calendar?.type == .subscription)
+                                 shared: family || theirs || e.calendar?.type == .subscription, free: e.availability == .free)
             }
         }.value
     }

@@ -16,6 +16,8 @@ struct TripEvent {
     var lat: Double? = nil, lng: Double? = nil
     /// On a calendar other people write in too, or an invitation somebody else made: the flight may be theirs.
     var shared = false
+    /// Marked "free" in the calendar: it's a note, not somewhere to be.
+    var free = false
 }
 
 /// A flight or a train.
@@ -42,7 +44,7 @@ struct TripStay: Hashable {
     var checkOut: TripDay?
 }
 struct TripTable: Hashable { var id: String; var name: String; var start: Date; var end: Date; var city: TripCity?; var lat: Double?; var lng: Double? }
-struct TripBusy: Hashable { var id: String; var start: Date; var end: Date }
+struct TripBusy: Hashable { var id: String; var start: Date; var end: Date; var name = ""; var lat: Double? = nil; var lng: Double? = nil }
 
 /// A day with no time and no zone: "2027-01-03".
 struct TripDay: Hashable, Comparable, Codable, CustomStringConvertible {
@@ -86,7 +88,15 @@ struct TripFound: Equatable {
     var stays: [TripStay] = []
     var tables: [TripTable] = []
     var busy: [TripBusy] = []
+    /// Where an event is, when they said so themselves because the event doesn't. By the event's id, and never off this phone.
+    var placed: [String: TripPoint] = [:]
     var maybeNotYours: Bool { rides.contains(where: \.maybeNotYours) }
+    /// Everything with a time in it: what the days are planned around.
+    var fixed: [TripFixed] {
+        func at(_ id: String, _ a: Double?, _ b: Double?) -> TripPoint? { placed[id] ?? a.flatMap { a in b.map { TripPoint(lat: a, lng: $0) } } }
+        return tables.map { TripFixed(id: $0.id, name: $0.name, start: $0.start, end: $0.end, at: at($0.id, $0.lat, $0.lng), table: true) }
+            + busy.map { TripFixed(id: $0.id, name: $0.name, start: $0.start, end: $0.end, at: at($0.id, $0.lat, $0.lng)) }
+    }
 }
 
 enum TripCalendar {
@@ -108,10 +118,14 @@ enum TripCalendar {
             if let ride = ride(e, home: home, also: also) { r.rides.append(ride); continue }
             if isCheckOut(e) { outs.append((TripDay(e.start, e.allDay ? home : (cityOf(e, also: also)?.zone ?? home)), cityOf(e, also: also), TripCities.fold(e.title))); continue }
             if let s = stay(e, home: home, also: also) { r.stays.append(s); continue }
-            guard !e.allDay, e.end > e.start, e.end.timeIntervalSince(e.start) < 16 * 3600 else { continue }
-            if let name = tableName(e) {
+            guard !e.allDay, !e.free, e.end > e.start, e.end.timeIntervalSince(e.start) < 16 * 3600 else { continue }
+            // Drinks and coffee leave the meal beside them open; dinner is dinner.
+            if let name = tableName(e), !isDrinks(e.title) {
                 r.tables.append(TripTable(id: e.id, name: name, start: e.start, end: e.end, city: cityOf(e, also: also), lat: e.lat, lng: e.lng))
-            } else { r.busy.append(TripBusy(id: e.id, start: e.start, end: e.end)) }
+            } else if !e.shared {
+                // The match on a fixtures calendar and a partner's dentist don't take up this person's lunch.
+                r.busy.append(TripBusy(id: e.id, start: e.start, end: e.end, name: tableName(e) ?? e.title.trimmingCharacters(in: .whitespaces), lat: e.lat, lng: e.lng))
+            }
         }
         // "Check out" is its own event for some hotels: it closes the latest stay still open.
         for o in outs.sorted(by: { $0.day < $1.day }) {
@@ -226,6 +240,12 @@ enum TripCalendar {
         return TripStay(id: e.id, title: e.title, city: city, checkIn: first, checkOut: last)
     }
 
+    private static let drinkWords: Set<String> = ["drinks", "copas", "coffee", "cafe", "drinki", "kawa", "aperitivo"]
+    private static let sitDownWords: Set<String> = ["dinner", "lunch", "brunch", "breakfast", "supper", "cena", "almuerzo", "comida", "desayuno", "jantar", "almoco", "obiad", "kolacja", "sniadanie", "pranzo",
+        // "Table at Café Kitsuné" is a table.
+        "table", "mesa", "tavolo", "stolik", "reservation", "reserva", "rezerwacja", "prenotazione", "restaurant", "restaurante", "ristorante"]
+    static func isDrinks(_ title: String) -> Bool { let w = Set(words(title)); return !w.isDisjoint(with: drinkWords) && w.isDisjoint(with: sitDownWords) }
+
     /// A table: a meal word, or a place in the title the way booking emails write it.
     private static func tableName(_ e: TripEvent) -> String? {
         guard !Set(words(e.title)).isDisjoint(with: mealWords) else { return nil }
@@ -315,13 +335,26 @@ enum TripCalendar {
             let until = t.last ?? t.stays.map { $0.checkOut ?? $0.checkIn.adding(1) }.max()
             let zone = t.rides.first?.to.zone ?? t.stays.first?.city?.zone ?? home
             func inside(_ d: Date) -> Bool { let x = TripDay(d, zone); return x >= t.first && x <= (until ?? t.first.adding(60)) }
-            t.tables = r.tables.filter { inside($0.start) && ($0.city == nil || $0.city?.country == country) }
-            t.busy = r.busy.filter { inside($0.start) }
+            t = around(t, r, inside)
             place(&t, home: home)
             return t
         }
         if let city { out = out.filter { $0.cities.contains(city) || $0.cities.isEmpty } }
         return out.sorted { $0.first < $1.first }
+    }
+
+    private static func around(_ t: TripFound, _ r: Read, _ inside: (Date) -> Bool) -> TripFound {
+        var t = t
+        t.tables = r.tables.filter { inside($0.start) && ($0.city == nil || $0.city?.country == t.country) }
+        t.busy = r.busy.filter { inside($0.start) }
+        return t
+    }
+    /// A trip whose days they said themselves, with what the calendar has on those days. "Delhi and Mumbai this weekend" has
+    /// no flight to find it by, and Friday's dinner is still on Friday.
+    static func attach(_ r: Read, to t: TripFound, home: TimeZone) -> TripFound {
+        guard let last = t.last else { return t }
+        let zone = t.nights.sorted { $0.key < $1.key }.first?.value.zone ?? t.cities.first?.zone ?? home
+        return around(t, r) { let x = TripDay($0, zone); return x >= t.first && x <= last }
     }
 
     /// Which city each night is in, by what the calendar says and nothing else.

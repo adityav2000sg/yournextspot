@@ -25,10 +25,12 @@ struct TripSpot: Hashable, Codable, Identifiable {
 }
 
 enum TripSlot: Int, Codable, CaseIterable, Comparable {
-    case morning, lunch, evening
-    static func < (a: TripSlot, b: TripSlot) -> Bool { a.rawValue < b.rawValue }
-    /// When it can start, in hours of the day, and how long to sit down for.
-    var window: (from: Double, to: Double, length: Double) { switch self { case .morning: (8, 11, 0.75); case .lunch: (12, 14.5, 1.25); case .evening: (18.5, 21.5, 1.5) } }
+    // The numbers are in saved trips, so the later two follow the first three. `order` is their place in a day.
+    case morning = 0, lunch = 1, evening = 2, afternoon = 3, late = 4
+    /// The ones every day has. A stop in the afternoon and one late are only there beside something already booked.
+    static let everyDay: [TripSlot] = [.morning, .lunch, .evening]
+    private var order: Int { switch self { case .morning: 0; case .lunch: 1; case .afternoon: 2; case .evening: 3; case .late: 4 } }
+    static func < (a: TripSlot, b: TripSlot) -> Bool { a.order < b.order }
 }
 
 struct TripMeal: Codable, Hashable, Identifiable {
@@ -36,6 +38,10 @@ struct TripMeal: Codable, Hashable, Identifiable {
     var slot: TripSlot
     var what: What
     var city: TripCity
+    /// When to be there. Nil in trips from before 1.3.7, and for a table, which has its own time.
+    var at: Date? = nil
+    /// What it's close to. Off this phone it's left out.
+    var near: TripNear? = nil
     var id: String { switch what { case .spot(let s): "\(slot.rawValue)-\(s.id)"; case .booked(let i, _, _): "\(slot.rawValue)-b-\(i)" } }
     var spot: TripSpot? { if case .spot(let s) = what { s } else { nil } }
 }
@@ -43,6 +49,8 @@ struct TripDayPlan: Codable, Hashable, Identifiable {
     var day: TripDay
     var cities: [TripCity]
     var meals: [TripMeal]
+    /// What the calendar has on this day. Off this phone it's left out.
+    var fixed: [TripFixed]? = nil
     var id: String { day.description }
 }
 
@@ -58,19 +66,29 @@ enum TripDays {
         return t.nights[d] ?? t.nights[d.adding(-1)]
     }
 
-    /// Is there room to sit down in this meal's hours? Two hours after landing, three before taking off, and not over a meeting.
-    static func free(_ t: TripFound, _ d: TripDay, _ s: TripSlot, zone: TimeZone, now: Date) -> Date? {
-        let w = s.window
-        var from = d.at(w.from, zone); let latest = d.at(w.to, zone), need = w.length * 3600
-        if let l = t.lands { from = max(from, l.addingTimeInterval(2 * 3600)) }
-        from = max(from, now)
+    /// When to sit down for this meal, or nil when there's no room. Two hours after landing, three before taking off, half an hour
+    /// from now, and not over a meeting. `late`: it's for a bar, the kitchens are closing.
+    static func free(_ t: TripFound, _ d: TripDay, _ s: TripSlot, zone: TimeZone, now: Date, fixed: [TripFixed]) -> (at: Date, late: Bool)? {
+        let r = room(t, now)
+        let taken = self.taken(t, fixed)
+        if let at = TripFit.start(TripFit.window(s), d, zone, after: r.after, before: r.before, taken: taken) { return (at, s == .evening && hour(at, zone) >= 21) }
+        guard s == .evening else { return nil }
+        // Something fills the evening: dinner before it.
+        if fixed.contains(where: { hour($0.start, zone) >= 18 }), let at = TripFit.start(TripFit.early, d, zone, after: r.after, before: r.before, taken: taken) { return (at, false) }
+        // It's late already, or a show has just ended: a drink.
+        return TripFit.start(TripFit.window(.late), d, zone, after: r.after, before: r.before, taken: taken).map { ($0, true) }
+    }
+    private static func room(_ t: TripFound, _ now: Date) -> (after: Date, before: Date?) {
+        (max(now.addingTimeInterval(1800), t.lands?.addingTimeInterval(2 * 3600) ?? .distantPast), t.leaves?.addingTimeInterval(-3 * 3600))
+    }
+    private static func taken(_ t: TripFound, _ fixed: [TripFixed]) -> [(Date, Date)] {
         // On a train at lunch is not lunch.
-        var taken = t.busy.map { ($0.start, $0.end) } + t.rides.filter { $0.timed && $0.from?.country == t.country && $0.to.country == t.country }.map { ($0.leaves.addingTimeInterval(-1800), $0.lands.addingTimeInterval(1800)) }
-        taken.sort { $0.0 < $1.0 }
-        for (a, b) in taken where a < from.addingTimeInterval(need) && b > from { from = max(from, b) }
-        guard from <= latest else { return nil }
-        if let l = t.leaves, from.addingTimeInterval(need) > l.addingTimeInterval(-3 * 3600) { return nil }
-        return from
+        fixed.map(TripFit.takes) + t.rides.filter { $0.timed && $0.from?.country == t.country && $0.to.country == t.country }.map { ($0.leaves.addingTimeInterval(-1800), $0.lands.addingTimeInterval(1800)) }
+    }
+    private static func hour(_ d: Date, _ zone: TimeZone) -> Double {
+        var c = Calendar(identifier: .gregorian); c.timeZone = zone
+        let p = c.dateComponents([.hour, .minute], from: d)
+        return Double(p.hour!) + Double(p.minute!) / 60
     }
 
     /// The slot a booked table takes.
@@ -93,7 +111,7 @@ enum TripDays {
         return n
     }
 
-    static func plan(_ t: TripFound, spots: [TripCity: [TripSpot]], loved: [String] = [], wants: Wants = Wants(), now: Date, home: TimeZone) -> [TripDayPlan] {
+    static func plan(_ t: TripFound, spots: [TripCity: [TripSpot]], loved: [String] = [], wants: Wants = Wants(), now: Date, home: TimeZone, here: TripPoint? = nil) -> [TripDayPlan] {
         guard let last = t.last else { return [] }
         var used = Set<String>(), dishes = Set<String>(), again = false
         /// Days that already have an expensive meal: no second one that day, unless they put it on their own hit list. A free lunch beats two tasting menus.
@@ -104,42 +122,60 @@ enum TripDays {
         var booked = Set(t.tables.map { TripCities.fold($0.name) })
         booked.remove("")
 
-        func pick(_ kinds: [String], _ c: TripCity, _ d: TripDay, near: TripSpot?, dish: String? = nil) -> TripSpot? {
+        /// `beside`: something they're already going to, which counts for more than staying close to the day's other places.
+        /// `within`: only this close to it, or nothing.
+        func pick(_ kinds: [String], _ c: TripCity, _ d: TripDay, near: TripSpot?, dish: String? = nil, beside: TripPoint? = nil, within: Double? = nil) -> TripSpot? {
             func ok(_ s: TripSpot) -> Bool {
                 kinds.contains(s.kind) && !used.contains(s.id) && !booked.contains(TripCities.fold(s.name)) && !s.closed.contains(d.weekday)
                     && !(s.pricey && !s.onHitList && splurged.contains(d))
                     && !((s.verdict ?? 0) >= 4 && again) && (dish == nil ? s.dish.map { !dishes.contains($0) } ?? true : s.dish == dish)
             }
-            let every = (pool[c] ?? []).filter(ok)
+            let every = (pool[c] ?? []).filter { s in ok(s) && (within == nil || beside.map { TripCalendar.km($0.lat, $0.lng, s.lat, s.lng) <= within! } ?? false) }
             // A tasting menu two nights running only when there's nothing else to eat.
             let calm = splurged.contains(d.adding(-1)) || splurged.contains(d.adding(1)) ? every.filter { !$0.pricey || $0.onHitList } : every
             let all = calm.isEmpty ? every : calm
             // A kilometre costs about as much as half a vote, so a day stays together without passing up the best place.
             let best = all.max { a, b in
-                func n(_ s: TripSpot) -> Double { worth(s, wants) - (near.map { min(8, 0.6 * TripCalendar.km($0.lat, $0.lng, s.lat, s.lng)) } ?? 0) }
+                func n(_ s: TripSpot) -> Double {
+                    if let b = beside { return worth(s, wants) - min(30, 2 * TripCalendar.km(b.lat, b.lng, s.lat, s.lng)) }
+                    return worth(s, wants) - (near.map { min(8, 0.6 * TripCalendar.km($0.lat, $0.lng, s.lat, s.lng)) } ?? 0)
+                }
                 return n(a) < n(b)
             }
             if let s = best { used.insert(s.id); if let x = s.dish { dishes.insert(x) }; if (s.verdict ?? 0) >= 4 { again = true }; if s.pricey { splurged.insert(d) } }
             return best
         }
 
-        struct Open { let day: TripDay; let slot: TripSlot; let city: TripCity; let from: Date }
-        var open: [Open] = [], fixed: [TripDay: [TripMeal]] = [:]
+        struct Open { let day: TripDay; let slot: TripSlot; let city: TripCity; let at: Date; let late: Bool; let by: (TripFixed, before: Bool)? }
+        var open: [Open] = [], fixed: [TripDay: [TripMeal]] = [:], known: [TripDay: [TripFixed]] = [:], stops: [TripDay: TripMeal] = [:]
+        func point(_ c: TripCity?) -> TripPoint? { c?.lat.flatMap { a in c?.lng.map { TripPoint(lat: a, lng: $0) } } }
         var d = t.first
         while d <= last {
-            for s in TripSlot.allCases {
-                let base = t.nights[d] ?? t.nights[d.adding(-1)] ?? t.cities.first
-                let zone = base?.zone ?? home
-                if let b = t.tables.first(where: { TripDay($0.start, zone) == d && slot($0.start, zone) == s }) {
-                    if let c = b.city ?? city(t, d, s, at: b.start) ?? base { fixed[d, default: []].append(TripMeal(slot: s, what: .booked(id: b.id, name: b.name, at: b.start), city: c)) }
+            let base = t.nights[d] ?? t.nights[d.adding(-1)] ?? t.cities.first
+            let zone = base?.zone ?? home
+            let today = TripFit.on(t, d, zone, city: point(base))
+            known[d] = today
+            for s in TripSlot.everyDay {
+                if let b = today.first(where: { $0.table && slot($0.start, zone) == s }) {
+                    let said = t.tables.first { $0.id == b.id }?.city
+                    if let c = said ?? city(t, d, s, at: b.start) ?? base { fixed[d, default: []].append(TripMeal(slot: s, what: .booked(id: b.id, name: b.name, at: b.start), city: c)) }
                     continue
                 }
-                guard let from = free(t, d, s, zone: zone, now: now), let c = city(t, d, s, at: from) else { continue }
-                open.append(Open(day: d, slot: s, city: c, from: from))
+                guard let f = free(t, d, s, zone: zone, now: now, fixed: today), let c = city(t, d, s, at: f.at) else { continue }
+                open.append(Open(day: d, slot: s, city: c, at: f.at, late: f.late, by: TripFit.anchor(f.at, TripFit.window(s).length, today)))
             }
             d = d.adding(1)
         }
         var chosen: [String: TripSpot] = [:]
+        // A table they already have: coffee close to it first, while the best one there is still free. One a day, dinner's before lunch's.
+        for d in known.keys.sorted() {
+            let base = t.nights[d] ?? t.nights[d.adding(-1)] ?? t.cities.first, zone = base?.zone ?? home, today = known[d]!, r = room(t, now)
+            for e in today.filter(\.table).sorted(by: { $0.start > $1.start }) {
+                guard stops[d] == nil, let x = TripFit.beside(e, d, zone, after: r.after, before: r.before, taken: taken(t, today)), let c = city(t, d, x.slot, at: x.at) ?? base,
+                      let s = pick(["coffee"], c, d, near: nil, beside: e.at, within: TripFit.near) else { continue }
+                stops[d] = TripMeal(slot: x.slot, what: .spot(s), city: c, at: x.at, near: TripNear(event: e.id, km: TripCalendar.km(e.at!.lat, e.at!.lng, s.lat, s.lng), before: x.at < e.start))
+            }
+        }
         func key(_ o: Open) -> String { "\(o.day)|\(o.slot.rawValue)" }
         func fits(_ dish: String, _ o: Open) -> Bool {
             let kind = (pool[o.city] ?? []).first { $0.dish == dish }?.kind
@@ -147,7 +183,7 @@ enum TripDays {
         }
         // The dishes they love first, each at the best place for it, at dinner if there's one free.
         for x in loved {
-            let places = open.filter { chosen[key($0)] == nil && fits(x, $0) }.sorted { ($0.slot == .evening ? 0 : 1, $0.day.description) < ($1.slot == .evening ? 0 : 1, $1.day.description) }
+            let places = open.filter { chosen[key($0)] == nil && $0.by == nil && !$0.late && fits(x, $0) }.sorted { ($0.slot == .evening ? 0 : 1, $0.day.description) < ($1.slot == .evening ? 0 : 1, $1.day.description) }
             for o in places { if let s = pick(["restaurant", "coffee", "bar"], o.city, o.day, near: nil, dish: x) { chosen[key(o)] = s; break } }
         }
         // Then each day: dinner, lunch near it, coffee near lunch.
@@ -156,23 +192,29 @@ enum TripDays {
             for s in [TripSlot.evening, .lunch, .morning] {
                 guard let o = open.first(where: { $0.day == day && $0.slot == s }), chosen[key(o)] == nil else { continue }
                 let same = near.flatMap { n in (pool[o.city] ?? []).contains { $0.id == n.id } ? n : nil }
-                let zone = o.city.zone ?? home
-                var c = Calendar(identifier: .gregorian); c.timeZone = zone
-                // In late: a bar, not a kitchen that's closing.
-                let late = s == .evening && c.component(.hour, from: o.from) >= 21
-                let p = s == .morning ? pick(["coffee"], o.city, day, near: same)
-                    : late ? pick(["bar"], o.city, day, near: same) ?? pick(["restaurant"], o.city, day, near: same)
-                    : pick(["restaurant"], o.city, day, near: same) ?? (s == .evening ? pick(["bar"], o.city, day, near: same) : nil)
+                // Today's next meal starts from where they are, when the phone knows and it's in this city.
+                let first = open.first { $0.day == day }.map { key($0) == key(o) } ?? false
+                let start = here.flatMap { h in point(o.city).flatMap { c in first && same == nil && o.at.timeIntervalSince(now) < 2.5 * 3600 && TripCalendar.km(h.lat, h.lng, c.lat, c.lng) < 40 ? h : nil } }
+                let by = o.by?.0.at ?? start
+                let p = s == .morning ? pick(["coffee"], o.city, day, near: same, beside: by)
+                    : o.late ? pick(["bar"], o.city, day, near: same, beside: by) ?? pick(["restaurant"], o.city, day, near: same, beside: by)
+                    : pick(["restaurant"], o.city, day, near: same, beside: by) ?? (s == .evening ? pick(["bar"], o.city, day, near: same, beside: by) : nil)
                 if let p { chosen[key(o)] = p; near = p }
             }
         }
         d = t.first
         while d <= last {
-            let meals = ((fixed[d] ?? []) + open.filter { $0.day == d }.compactMap { o in chosen[key(o)].map { TripMeal(slot: o.slot, what: .spot($0), city: o.city) } }).sorted { $0.slot < $1.slot }
+            let picked = open.filter { $0.day == d }.compactMap { o in
+                chosen[key(o)].map { s -> TripMeal in
+                    let near = o.by.flatMap { e, before in e.at.map { TripNear(event: e.id, km: TripCalendar.km($0.lat, $0.lng, s.lat, s.lng), before: before) } }
+                    return TripMeal(slot: o.slot, what: .spot(s), city: o.city, at: o.at, near: near.flatMap { $0.km <= TripFit.near ? $0 : nil })
+                }
+            }
+            let meals = ((fixed[d] ?? []) + picked + [stops[d]].compactMap { $0 }).sorted { $0.slot < $1.slot }
             var cities: [TripCity] = []
             for m in meals where !cities.contains(m.city) { cities.append(m.city) }
             if cities.isEmpty, let c = t.nights[d] ?? t.nights[d.adding(-1)] { cities = [c] }
-            if !meals.isEmpty || !cities.isEmpty { out.append(TripDayPlan(day: d, cities: cities, meals: meals)) }
+            if !meals.isEmpty || !cities.isEmpty { out.append(TripDayPlan(day: d, cities: cities, meals: meals, fixed: known[d].flatMap { $0.isEmpty ? nil : $0 })) }
             d = d.adding(1)
         }
         return out

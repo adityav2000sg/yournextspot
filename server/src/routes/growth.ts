@@ -8,6 +8,7 @@ import { PERSON_SOURCES, SOURCES, cohorts, kFactor, comeBack, loggers, sgDay, ad
 import { findByCode, normaliseCode } from "./native.js";
 import { SETUP_FLOWS, SETUP_STEPS, countSetupStep, setupFunnel } from "../lib/setupSteps.js";
 import { proNumbers } from "../lib/pro.js";
+import { proLeaving } from "../lib/proLeaving.js";
 import { PRO_DID, PRO_FROM, countPro, proFunnel } from "../lib/proSeen.js";
 import { SHARE_DID, SHARE_WHAT, countShare, shareWeeks } from "../lib/shares.js";
 import { backupDays, backupNow } from "../lib/backup.js";
@@ -117,7 +118,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
   await snapshotGrowth().catch(() => 0);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares] = await Promise.all([
+  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares, proLeaving30d] = await Promise.all([
     prisma.growthDay.findMany({ orderBy: { day: "asc" } }),
     cohorts(12),
     prisma.user.groupBy({ by: ["source"], where: { createdAt: { gte: since30 } }, _count: { _all: true } }),
@@ -137,6 +138,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     loggers(),
     comeBack(10),
     shareWeeks(8),
+    proLeaving(30),
   ]);
   const mau = (mauRow?.data as { mau?: number } | null)?.mau ?? 0;
   const sources30d: Record<string, number> = {};
@@ -159,6 +161,8 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     setup30d,
     // The Pro screen: who saw it, from where, and the share of people it won over.
     proFunnel30d,
+    // Who leaves Pro, how soon, and who comes back.
+    proLeaving30d,
     diagnostics: diags.map((d) => ({ signature: d.signature, kind: d.kind, count: d._count._all, lastSeen: d._max.createdAt, appVersion: d._max.appVersion })),
     firstDay: days[0]?.day ?? null,
     weekAgo: addDays(sgDay(), -7),

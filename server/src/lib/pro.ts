@@ -22,9 +22,16 @@ export async function saveProTransaction(t: ProTransaction, userId: string | nul
   const owner = userId ?? old?.userId;
   if (!owner) return;
   // Apple can deliver out of order: an older signature never undoes a newer one, though it can still move the account.
-  const { originalId, ...fields } = t;
+  const { originalId, startedAt, boughtAt, ...rest } = t;
+  // Kept once known: a renewal knows nothing of the trial it followed, and a later payment isn't the first.
+  const fields = {
+    ...rest,
+    startedAt: startedAt ?? old?.startedAt ?? null,
+    trialEndsAt: t.trial ? t.expiresAt : old?.trialEndsAt ?? null,
+    paidAt: old?.paidAt ?? (t.trial ? null : boughtAt ?? t.signedAt),
+  };
   if (old && old.signedAt > t.signedAt) await prisma.proSubscription.update({ where: { originalId }, data: { userId: owner } });
-  else await prisma.proSubscription.upsert({ where: { originalId }, create: { ...t, userId: owner }, update: { ...fields, userId: owner } });
+  else await prisma.proSubscription.upsert({ where: { originalId }, create: { originalId, ...fields, userId: owner }, update: { ...fields, userId: owner } });
   await refreshPro(owner);
   if (old && old.userId !== owner) await refreshPro(old.userId);
 }

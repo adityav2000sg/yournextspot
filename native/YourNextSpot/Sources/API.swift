@@ -656,6 +656,8 @@ enum LocalData {
         Pro.shared.forgetAccount()
         #if !APPCLIP
         WidgetBridge.shared.wipe()
+        Critics.shared.reset()
+        FirstPicks.shared.reset()
         #endif
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()

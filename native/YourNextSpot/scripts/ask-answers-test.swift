@@ -97,4 +97,25 @@ for (q, want) in [("Is there anything safe for a nut allergy here?", .safety), (
                   ("who knows ramen in Tokyo", .friends), ("¿dónde como hoy?", .places), ("ile kaw w tym roku", .count), ("Cicheti", .memory), ("where did we go in Rome", .memory)] as [(String, AskFilters.Intent)] {
     let g = AskGuess.intent(q); check(q, g == want, g)
 }
+// On their own
+for q in ["Somewhere good on my own tonight", "dinner alone in Dubai", "a table for one", "solo dinner", "cenar solo", "quiero comer sola esta noche", "un sitio para ir por mi cuenta", "jantar sozinha hoje", "mesa para um", "zjeść sam", "kolacja w pojedynkę", "Where should I eat solo?"] { check("alone: " + q, AskSolo.asks(q)) }
+for q in ["solo quiero tacos", "a solomillo place", "dinner with Sam", "Solomon's Deli", "where should I eat now", "best ramen near me", "drinks with Priya"] { check("not alone: " + q, !AskSolo.asks(q)) }
+let mineDiary = AskDiary(visits: [
+    v("Koba", "restaurant", "2026-10-01", 4, [d("Ramen")], cuisine: "Japanese", vibes: ["Solo"]), v("Koba", "restaurant", "2026-11-01", 5, vibes: ["Solo", "Quiet"]),
+    v("Marlow", "restaurant", "2026-12-01", 5, vibes: ["With friends"]), v("Fallen", "restaurant", "2026-06-01", 5, vibes: ["Solo"]), v("Fallen", "restaurant", "2026-12-02", 2),
+    v("Dim", "bar", "2026-12-03", 4), v("Meh Place", "restaurant", "2026-12-04", 3, vibes: ["Solo"]), v("Bait", "restaurant", "2026-12-05", 5, city: "Dubai", country: "AE"),
+])
+func mine(_ edit: (inout AskFilters) -> Void) -> AskSolo.Mine? { var f = AskFilters(); f.intent = .places; edit(&f); return AskSolo.mine(mineDiary, f, question: "") }
+check("the one they've gone to alone and loved leads, over an equal favourite", mine { _ in }.map { $0.visit.name == "Koba" && $0.times == 2 && $0.allLoved } == true, mine { _ in } as Any)
+check("one that fell out of favour never comes back", mine { $0.where = "Singapore" }?.visit.name == "Koba")
+check("in Dubai nothing was alone: the loved one, no claim", mine { $0.where = "Dubai" }.map { $0.visit.name == "Bait" && $0.times == 0 } == true)
+check("a bar for one", mine { $0.kind = "bar" }.map { $0.visit.name == "Dim" && $0.times == 0 } == true)
+check("ramen alone", mine { $0.dishes = ["ramen"] }?.visit.name == "Koba")
+check("sushi alone: none of theirs", mine { $0.dishes = ["sushi"] } == nil)
+check("somewhere new isn't theirs", mine { $0.isNew = true } == nil)
+check("a diet isn't something a visit can answer", mine { $0.diets = ["vegan"] } == nil)
+check("quiet and alone", mine { $0.vibes = ["quiet", "alone"] }?.visit.name == "Koba")
+if case .several(let l, let total) = mineDiary.answer({ var f = AskFilters(); f.vibes = ["alone"]; return f }()) { check("where did I go alone", total == 3 && l[0].name == "Meh Place", l.map(\.name)) } else { check("where did I go alone", false) }
+check("asked without the server", AskGuess.intent("Somewhere good on my own tonight") == .places)
+
 print("\(ran - failed) of \(ran) passed"); exit(failed == 0 ? 0 : 1)

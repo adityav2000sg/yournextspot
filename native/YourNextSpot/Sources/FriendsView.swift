@@ -51,9 +51,12 @@ struct FriendsView: View {
                             LoadFailedRow(title: String(localized: "Couldn't load your friends.")) { await store.pullFriends() }
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
                         } else if store.friends.isEmpty {
-                            FriendsEmpty(title: String(localized: "No friends yet. Fixable."), text: String(localized: "Send your invite link. When they open it and say yes, their spots show up here."),
-                                         share: "invite")
-                                .padding(.horizontal, Theme.margin).gapAbove(24)
+                            #if !APPCLIP
+                            CriticsCard().padding(.horizontal, Theme.margin).gapAbove(24)
+                            #endif
+                            FriendsEmpty(title: String(localized: "Know someone already?"), text: String(localized: "Send them your invite link and swap spots."),
+                                         share: "invite", step: .section)
+                                .padding(.horizontal, Theme.margin).gapAbove(48)
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(48)
                             clinkCard.gapAbove(24)
@@ -251,10 +254,11 @@ struct FriendsEmpty: View {
     let title: String, text: String
     var button: String? = nil
     var share: String? = nil
+    var step = TypoStep.large
     var action: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: title, step: .large)
+            Poster(line: title, step: step)
             Text(text).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             Group {
                 if share != nil {

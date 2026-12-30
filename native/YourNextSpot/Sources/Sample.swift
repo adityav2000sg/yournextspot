@@ -93,6 +93,13 @@ enum Sample {
         #else
         let noFriends = false, more: [Friend] = []
         #endif
+        #if DEBUG
+        // Somebody new and on their own: -dayOne has nothing at all, -dayTwo their first two visits, one of them alone.
+        if Launch.has("-dayOne") || Launch.has("-dayTwo") {
+            store.seedDemo(visits: Launch.has("-dayTwo") ? visits.filter { ["demo-atlas-bar-4", "demo-atlas-coffee-6"].contains($0.id) } : [], wants: [], lists: [], friends: [], feed: [], indexes: [:])
+            return
+        }
+        #endif
         store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: noFriends ? [] : friends + more, feed: noFriends ? [] : feed,
                        indexes: ["Singapore": CityIndex(restaurant: 9_800, coffee: 2_600, bar: 1_800), "London": CityIndex(restaurant: 15_000, coffee: 4_600, bar: 4_200),
                                  "New York": CityIndex(restaurant: 24_000, coffee: 4_000, bar: 5_500), "Tokyo": CityIndex(restaurant: 80_000, coffee: 7_000, bar: 14_000)])

@@ -198,6 +198,11 @@ struct AskDiary {
 
     // MARK: Does a visit fit?
 
+    /// Every visit that fits, the dish included.
+    func matching(_ f: AskFilters, _ question: String) -> [AskVisit] {
+        visits.filter { fits($0, f, question, ignoring: []) && (f.dishes.isEmpty || had($0, f)) }
+    }
+
     private enum Part { case dishes, vibes }
 
     /// The question says something other than this.
@@ -218,7 +223,7 @@ struct AskDiary {
         if !f.where.isEmpty, !isIn(v, f.where, question) { return false }
         if !f.cuisines.isEmpty, !f.cuisines.contains(where: { c in Self.has(v.cuisine, c) || Self.has(v.note, c) }) { return false }
         if !ignoring.contains(.vibes), !f.vibes.isEmpty,
-           !f.vibes.contains(where: { w in v.vibes.contains { Self.has($0, w) } || Self.has(v.note, w) || Self.has(v.moment, w) }) { return false }
+           !f.vibes.contains(where: { w in v.vibes.contains { Self.has($0, w) } || Self.has(v.note, w) || Self.has(v.moment, w) || (AskSolo.isSolo(w) && v.vibes.contains { AskSolo.isSolo($0) }) }) { return false }
         return true
     }
 
@@ -313,6 +318,55 @@ struct AskDiary {
     private static func otherNames(of place: String) -> [String] { cityNames.first { $0.contains { fold($0) == fold(place) } } ?? [] }
 }
 
+// MARK: - A table for one
+
+/// "Somewhere good on my own tonight", in the app's languages, read on the phone.
+enum AskSolo {
+    /// The tag on a visit. Chili only offers it for restaurants.
+    static let tag = "Solo"
+    private static let phrases = ["on my own", "by myself", "alone", "table for one", "party of one", "just me tonight", "just for me",
+                                  "a solas", "por mi cuenta", "mesa para uno", "mesa para una persona", "sozinho", "sozinha", "por minha conta", "mesa para um", "mesa para uma pessoa",
+                                  "samotnie", "w pojedynke", "dla jednej osoby", "zjesc sam", "zjesc sama", "ide sam", "ide sama", "pojsc sam", "pojsc sama", "jestem sam", "jestem sama"]
+    /// "Solo quiero tacos" only wants tacos.
+    private static let only: Set<String> = ["quiero", "queremos", "un", "una", "unos", "unas", "algo", "para", "con", "hay", "tengo", "necesito", "tacos", "cafe", "si", "de", "en", "el", "la", "los", "las"]
+
+    static func asks(_ question: String) -> Bool {
+        let flat = AskDiary.fold(question), padded = " " + flat + " "
+        if phrases.contains(where: { padded.contains(" " + $0 + " ") }) { return true }
+        let words = flat.split(separator: " ").map(String.init)
+        return words.indices.contains { i in ["solo", "sola"].contains(words[i]) && (i == words.count - 1 || !only.contains(words[i + 1])) }
+    }
+    static func isSolo(_ vibe: String) -> Bool { asks(vibe) }
+
+    /// Somewhere of theirs to send them back to: where they've gone alone and loved it, else a place they love.
+    struct Mine: Equatable {
+        var visit: AskVisit
+        /// Visits there tagged Solo, and whether every one of them was loved.
+        var times: Int, allLoved: Bool
+    }
+    static func mine(_ d: AskDiary, _ f: AskFilters, question: String) -> Mine? {
+        // Nothing they've logged can answer for a diet, and somewhere new isn't somewhere they've been.
+        guard !f.isNew, f.price == "any", f.diets.isEmpty else { return nil }
+        var g = f
+        g.intent = .memory; g.vibes = f.vibes.filter { !isSolo($0) }; g.verdict = "any"; g.party = 0; g.from = ""; g.to = ""; g.month = 0; g.people = []
+        let there = d.matching(g, question)
+        var all: [Mine] = []
+        for (_, vs) in Dictionary(grouping: there, by: \.placeId) {
+            // Every visit to the place counts, not only the ones that match: the last verdict is the one that stands.
+            let every = d.visits.filter { $0.placeId == vs[0].placeId }
+            guard let last = every.max(by: { ($0.day, $0.id) < ($1.day, $1.id) }), last.rating >= 4 else { continue }
+            let solo = every.filter { $0.vibes.contains { isSolo($0) } }
+            all.append(Mine(visit: last, times: solo.count, allLoved: solo.allSatisfy { $0.rating >= 4 }))
+        }
+        return all.sorted { a, b in
+            if (a.times > 0) != (b.times > 0) { return a.times > 0 }
+            if a.visit.rating != b.visit.rating { return a.visit.rating > b.visit.rating }
+            if a.times != b.times { return a.times > b.times }
+            return a.visit.day != b.visit.day ? a.visit.day > b.visit.day : a.visit.id < b.visit.id
+        }.first
+    }
+}
+
 // MARK: - When the server can't be asked
 
 /// Offline, or the month's AI allowance is spent: the simplest reading of the words, on the phone. It only has to pick the
@@ -324,7 +378,7 @@ enum AskGuess {
         if says(["how many", "how much", "how often", "cuántos", "cuántas", "cuánto", "quantos", "quantas", "quanto", "ile"]) { return .count }
         if says(["last", "that", "did", "had", "was", "were", "remember", "pasado", "aquel", "ese", "passado", "aquele", "ostatnio", "tamten"]) { return .memory }
         if says(["who", "quién", "quem", "kto"]) { return .friends }
-        if says(["where", "near me", "nearby", "best", "somewhere", "tonight", "dónde", "cerca", "mejor", "onde", "perto", "melhor", "gdzie", "blisko", "najlepszy", "najlepsza"]) { return .places }
+        if says(["where", "near me", "nearby", "best", "somewhere", "tonight", "dónde", "cerca", "mejor", "algún sitio", "onde", "algum lugar", "gdzieś", "perto", "melhor", "gdzie", "blisko", "najlepszy", "najlepsza"]) { return .places }
         return .memory
     }
 

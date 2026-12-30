@@ -94,6 +94,11 @@ final class AskTalk: ObservableObject {
                 else if q == String(localized: "Somewhere new") { f = was; f.isNew = true }
             }
         }
+        // "On my own" is read here: it's about them, so the answer starts from their own places.
+        if AskSolo.asks(q) {
+            if f.intent == .places { f.party = 1 }
+            else if f.intent == .memory, !f.vibes.contains(where: AskSolo.isSolo) { f.vibes.append(AskSolo.tag) }
+        }
         let rest = halfTrip
         halfTrip = nil
         var said = q
@@ -367,6 +372,9 @@ final class AskTalk: ObservableObject {
         guard Connectivity.shared.online else { return offline() }
         guard API.token != nil else { return AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")]) }
         var f = f
+        // A table for one isn't something a list can vouch for, so it isn't asked of them.
+        let alone = f.party == 1 || f.vibes.contains(where: AskSolo.isSolo)
+        if alone { f.vibes.removeAll(where: AskSolo.isSolo); f.party = 0 }
         var body: PlacesBody
         if f.where.isEmpty {
             // Nowhere named: where they are, once, when they've allowed it. Otherwise the city Home is showing.
@@ -388,12 +396,13 @@ final class AskTalk: ObservableObject {
             body = PlacesBody(filters: f, city: f.where, country: country ?? m?.isoCountryCode, lat: m?.location?.coordinate.latitude, lng: m?.location?.coordinate.longitude)
         }
         guard let out: PlacesOut = try? await API.call("POST", "/ask/places", body: body, timeout: 20) else { return trouble() }
-        var picks: [AskReply.Pick] = []
+        let mine = alone ? Self.mine(f, q, body, s) : nil
+        var picks = [mine].compactMap { $0 }
         // In order, and only until there are three: each one has to be a real place on the map.
         for spot in out.spots where picks.count < 3 && !spot.votes.isEmpty {
             // One Apple Maps doesn't have keeps its name and its city, and no pin. It's never swapped for another.
             let p = await Self.find(spot, body) ?? Place(id: "listed|\(spot.name)|\(body.city)", name: spot.name, experience: Experience(rawValue: spot.kind) ?? .restaurant, cuisine: "", area: "", lat: 0, lng: 0, city: body.city, country: body.country ?? "")
-            if !picks.contains(where: { $0.place.id == p.id }) { picks.append(.init(spot: spot, place: p)) }
+            if !picks.contains(where: { $0.place.id == p.id || Outlet.same($0.place, p) }) { picks.append(.init(spot: spot, place: p)) }
         }
         let there = f.where.ifEmpty(body.city)
         guard let best = picks.first else {
@@ -408,8 +417,35 @@ final class AskTalk: ObservableObject {
         if picks.count < 3 { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
-        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: Self.whose(out.spots, picks, there, body, s), picks: picks,
+        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: mine == nil ? Self.whose(out.spots, picks, there, body, s) : Self.rest(picks), picks: picks,
                         more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true, cautious: !out.unproven.isEmpty)
+    }
+
+    /// On their own: a place of theirs leads, one they've gone to alone when there is one.
+    private static func mine(_ f: AskFilters, _ q: String, _ b: PlacesBody, _ s: Store) -> AskReply.Pick? {
+        let at = b.lat.flatMap { a in b.lng.map { CLLocation(latitude: a, longitude: $0) } }
+        // Near them, or in the city they named: by the map when it's known, so the city's name in another language still counts.
+        var g = f
+        if at != nil { g.where = "" } else if g.where.isEmpty { return nil }
+        let near = s.visits.filter { v in
+            guard let at else { return true }
+            return at.distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < (f.where.isEmpty ? 15_000 : 40_000)
+        }.filter { !ClosedPlaces.shared.isClosed($0.place) }
+        guard let m = AskSolo.mine(AskDiary(visits: near.map { AskVisit($0, friends: s.friends) }), g, question: q), let v = near.first(where: { $0.id == m.visit.id }) else { return nil }
+        let line = switch (m.times, m.allLoved) {
+        case (0, _): String(localized: "One you already love.")
+        case (1, true): String(localized: "You've been on your own, and loved it.")
+        case (2, true): String(localized: "You've been on your own twice, and loved it both times.")
+        case (_, true): String(localized: "You've been on your own \(m.times) times, and loved it every time.")
+        default: String(localized: "You've been on your own, and you'd go back.")
+        }
+        return .init(spot: AskSpot(name: v.place.name, kind: v.place.experience.rawValue, votes: [.init(kind: "own", line: line)], been: true, priceKnown: true), place: v.place)
+    }
+    /// Said above picks that start with one of theirs.
+    private static func rest(_ picks: [AskReply.Pick]) -> String? {
+        let kinds = Set(picks.dropFirst().compactMap { $0.spot.votes.first?.kind })
+        let who = [("friend", String(localized: "your friends")), ("chili", String(localized: "people on Chili")), ("guide", String(localized: "the big lists")), ("crowd", String(localized: "people on Google"))].filter { kinds.contains($0.0) }.map(\.1)
+        return who.isEmpty ? nil : String(localized: "The first is yours. The rest come from \(who.formatted(.list(type: .and))).")
     }
 
     /// Where a city is. Apple's address lookup doesn't know small towns or neighbourhoods (Hallstatt, Shoreditch); its map does.
@@ -471,6 +507,7 @@ final class AskTalk: ObservableObject {
         var out: [String] = []
         if let d = s.visits.sorted(by: { $0.visitDate > $1.visitDate }).lazy.flatMap(\.orderItems).first(where: { $0.name.count > 3 && $0.name.count < 22 }) { out.append(String(localized: "Where did I have \(d.name.lowercased())?")) }
         out.append(String(localized: "Where should I eat now?"))
+        if s.friends.isEmpty { out.append(String(localized: "Somewhere good on my own tonight")) }
         out.append(String(localized: "Make me a food trip"))
         if s.visits.filter({ $0.place.experience == .coffee }).count > 2 { out.append(String(localized: "How many cafés this year?")) }
         return out

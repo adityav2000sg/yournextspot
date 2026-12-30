@@ -107,6 +107,8 @@ enum Route: Hashable {
     case whereNow
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
+    /// Your verdicts beside the published best lists.
+    case critics
     /// Trip mode: your trips, and one of them.
     case trip(String)
     /// One that built itself, day by day.
@@ -898,6 +900,12 @@ extension View {
                 case .friendsOf(let f): FriendsOfFriendView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
+                case .critics:
+                    #if APPCLIP
+                    EmptyView()
+                    #else
+                    CriticsView()
+                    #endif
                 }
             }
             // Again here, for a page pushed inside a screen that opened over the app.

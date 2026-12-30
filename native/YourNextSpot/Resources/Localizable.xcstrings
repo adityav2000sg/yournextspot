@@ -136983,6 +136983,35 @@
           }
         }
       }
+    },
+    "Chili looks through your older plans for where you ate and drank. Adding a place by hand is free, however long ago it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili busca en tus planes de antes dónde comiste y bebiste. Añadir un sitio a mano es gratis, por mucho tiempo que haya pasado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili procura nos seus planos antigos onde você comeu e bebeu. Adicionar um lugar à mão é grátis, não importa há quanto tempo foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili procura nos teus planos mais antigos onde comeste e bebeste. Adicionar um sítio à mão é grátis, por muito tempo que tenha passado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili szuka w starszych planach miejsc, w których coś jadłeś(-aś) i piłeś(-aś). Dodanie miejsca ręcznie jest darmowe, nawet po latach."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

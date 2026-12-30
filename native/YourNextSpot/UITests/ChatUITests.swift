@@ -133,6 +133,52 @@ final class ChatUITests: XCTestCase {
         until("delivered again") { !self.says("Seen").exists }
     }
 
+    /// Ben paid for dinner. Ana sees what she owes in their chat, says she's paid, and he agrees.
+    func testABillBetweenThem() throws {
+        let (ana, ben) = try started()
+        func visit(_ p: Someone, _ with: Someone, joining: String? = nil) -> String {
+            let key = UUID().uuidString.lowercased(), when = Date.now.addingTimeInterval(-3600)
+            var v: [String: Any] = ["place": Self.bar, "visitDate": when.ISO8601Format(), "verdict": 4, "moment": "Drinks", "vibes": [String](),
+                                    "answers": ["_day": when.formatted(.iso8601.year().month().day())], "withNames": [with.name]]
+            v["outingId"] = joining
+            XCTAssertLessThan(raw("PUT", "/visits/\(key)", p, v).0, 300)
+            return key
+        }
+        let his = visit(ben, ana)
+        XCTAssertLessThan(raw("PUT", "/outings/by-visit/\(his)", ben, ["friendIds": [ana.id], "guests": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]]).0, 300)
+        let id = (((raw("GET", "/outings", ana).1 as? [String: Any])?["invites"] as? [[String: Any]])?.first?["id"] as? String) ?? ""
+        XCTAssertFalse(id.isEmpty, "Ana wasn't asked"); _ = visit(ana, ben, joining: id)
+        XCTAssertLessThan(raw("PUT", "/outings/\(id)/payer", ben, ["who": "u:" + ben.id]).0, 300)
+        func hers() -> [String: Any]? { (((raw("GET", "/tab", ben).1 as? [String: Any])?["people"] as? [[String: Any]])?.first?["bills"] as? [[String: Any]])?.first }
+        XCTAssertEqual(hers()?["left"] as? Double, 40)
+
+        open(ana, "-chat", ben.id)
+        XCTAssertTrue(says("You owe Ben").waitForExistence(timeout: 25), "Nothing about the bill"); XCTAssertTrue(says("S$40").exists)
+        let pay = app.buttons["I've paid Ben"]; ready(pay); shot("bill-owed"); pay.tap()
+        XCTAssertTrue(says("You've said you've paid").waitForExistence(timeout: 8)); shot("bill-said")
+        until("Ben told") { hers()?["claimed"] as? Bool == true }
+        XCTAssertLessThan(raw("PUT", "/outings/\(id)/paid", ben, ["who": "u:" + ana.id, "paid": true]).0, 300)
+        until("settled on her side", 45) { self.says("You paid Ben back").exists }
+        shot("bill-settled")
+        XCTAssertFalse(app.buttons["chat.tab"].exists, "Still says she owes him")
+    }
+
+    /// Reported from the message itself: the editor has it, with whose words they are.
+    func testReportingAMessage() throws {
+        let (ana, ben) = try started()
+        let editor = Someone(id: "", name: "", token: (raw("POST", "/auth/dev", nil, ["name": "Chilieditor"]).1 as? [String: Any])?["token"] as? String ?? "")
+        _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Something nasty"])
+        open(ana, "-chat", ben.id)
+        let it = says("Ben: Something nasty"); ready(it); it.press(forDuration: 1.2)
+        ready(app.buttons["Report message"]); app.buttons["Report message"].tap(); ready(app.buttons["Harassment"]); shot("report"); app.buttons["Harassment"].tap()
+        until("the editor to have it") {
+            let all = (self.raw("GET", "/admin/reports", editor).1 as? [String: Any])?["reports"] as? [[String: Any]] ?? []
+            return all.contains { $0["commentText"] as? String == "Something nasty" }
+        }
+        XCTAssertTrue(says("Thanks. We'll look at it").waitForExistence(timeout: 6)); shot("reported")
+    }
+
     /// A long chat: something said far back is found by its words and gone to.
     func testFindingSomethingFarBack() throws {
         let (ana, ben) = try two()

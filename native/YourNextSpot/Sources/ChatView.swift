@@ -9,6 +9,9 @@ struct ChatView: View {
     let friend: Friend
     @EnvironmentObject var store: Store
     @ObservedObject private var chats = Chats.shared
+    #if !APPCLIP
+    @ObservedObject private var tab = TabStore.shared
+    #endif
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
@@ -150,6 +153,9 @@ struct ChatView: View {
         } action: { _, now in withAnimation(Weight.fade) { atEnd = now; if now { below = 0 } } }
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
+        #if !APPCLIP
+        .safeAreaInset(edge: .top, spacing: 0) { if started { ChatTabLine(friend: person) } }
+        #endif
         .safeAreaInset(edge: .bottom, spacing: 0) { if room != nil || started, canChat { composer } }
         .navigationTitle(person.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -198,18 +204,30 @@ struct ChatView: View {
         await chats.refresh(friend.id)
         await chats.read(friend.id)
         await OutingStore.shared.load()
-        var quiet = 0
+        #if !APPCLIP
+        await tab.load()
+        #endif
+        var quiet = 0, looks = 0
         while !Task.isCancelled, !AppConfig.demo {
             try? await Task.sleep(for: .seconds(quiet < 20 ? 2.5 : quiet < 60 ? 5 : 12))
             if Task.isCancelled { return }
             quiet = await chats.refresh(friend.id) || chats.seen[friend.id]?.typing == true ? 0 : quiet + 1
+            looks += 1
+            #if !APPCLIP
+            // A share ticked off on the other phone turns up here too.
+            if looks % 8 == 0 { await tab.load() }
+            #endif
         }
     }
 
     // MARK: What's said, in order
 
     private struct Entry: Identifiable {
-        enum What { case day(Date), card(ChatCard), note(String), bubble(ChatMessage) }
+        enum What { case day(Date), card(ChatCard), note(String), bubble(ChatMessage)
+            #if !APPCLIP
+            case bill(TabPerson.Bill)
+            #endif
+        }
         let id: String
         let what: What
     }
@@ -220,7 +238,13 @@ struct ChatView: View {
         var latest: [String: String] = [:]
         for m in room.messages where m.what == .place || m.what == .day { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
         var out: [Entry] = [], last: Date?
+        #if !APPCLIP
+        var bills = ChatBills.loose(friend.id, cards: Array(room.cards.values), since: room.messages.first?.createdAt)[...]
+        #endif
         for m in room.messages {
+            #if !APPCLIP
+            while let b = bills.first, b.visitDate < m.createdAt { out.append(Entry(id: "bill-" + b.id, what: .bill(b))); bills.removeFirst() }
+            #endif
             // When it was: at the start of a day, and after an hour's quiet.
             if last.map({ !Calendar.current.isDate($0, inSameDayAs: m.createdAt) || m.createdAt.timeIntervalSince($0) > 3600 }) ?? true {
                 out.append(Entry(id: "day-\(m.id)", what: .day(m.createdAt)))
@@ -238,6 +262,9 @@ struct ChatView: View {
             case nil: continue
             }
         }
+        #if !APPCLIP
+        out += bills.map { Entry(id: "bill-" + $0.id, what: .bill($0)) }
+        #endif
         return out
     }
 
@@ -267,6 +294,10 @@ struct ChatView: View {
                 .swipeToAnswer { if let m = room?.messages.last(where: { $0.cardId == c.id && $0.what == .place }) { answer(m) } }
         case .bubble(let m):
             said(m)
+        #if !APPCLIP
+        case .bill(let b):
+            ChatBillCard(bill: b, friend: person)
+        #endif
         }
     }
 
@@ -642,6 +673,9 @@ struct ChatPlaceCard: View {
             VStack(spacing: 12) {
                 verdict(String(localized: "You"), mine) { MyFace(size: 30) }
                 verdict(FirstName.of(friend.name), ChatPlans.theirs(card, friend)) { Avatar(friend: friend, size: 30) }
+                #if !APPCLIP
+                ChatPlaceBill(card: card, friend: friend)
+                #endif
             }
         } else if let day = card.day {
             Text(ChatDay.words(day, card.time, kind: card.place.experience)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

@@ -393,7 +393,7 @@ private struct TripFaceFrames: PreferenceKey {
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { a, _ in a } }
 }
 
-/// The days. The first one is open for everyone; the rest are Pro's, planned and waiting.
+/// The days, all of them open for everyone. What Pro adds is more trips and more changes (TripRules).
 struct TripDaysView: View {
     static let mapHeight: CGFloat = 220
     let trip: BuiltTrip
@@ -404,7 +404,6 @@ struct TripDaysView: View {
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
-    @State private var offering = false
     @State private var changing = false
     @State private var change: String?
     @Environment(\.dismiss) private var dismiss
@@ -412,10 +411,6 @@ struct TripDaysView: View {
     /// As it is now: it may have been called off, or brought back, since this page opened.
     private var now: BuiltTrip { built.all.first { $0.id == trip.id } ?? trip }
     private var off: Bool { now.cancelled != nil }
-    /// The first day is everyone's, and so are the days that have been and today. What's still to come is Pro's.
-    /// A day with nothing on it is open too: "planned too" is only said of days that are.
-    private func isOpen(_ d: TripDayPlan) -> Bool { pro.works || trip.whole == true || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
-    private var shut: Int { trip.days.filter { !isOpen($0) }.count }
     init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 
     var body: some View {
@@ -435,10 +430,8 @@ struct TripDaysView: View {
                 .padding(.horizontal, Theme.margin)
                 if !off { TripTabRow(trip: now).padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
-                let first = trip.days.first { !isOpen($0) }
                 ForEach(trip.days) { d in
-                    if d == first, !off { offer }
-                    Group { if isOpen(d) { day(d, went) } else { closed(d) } }.id(d.id)
+                    day(d, went).id(d.id)
                 }
                 .padding(.horizontal, Theme.margin)
             }
@@ -461,27 +454,18 @@ struct TripDaysView: View {
                 Menu {
                     MenuItems {
                         if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
-                        if !off { ShareLink(item: trip.words(isOpen)) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
+                        if !off { ShareLink(item: trip.words { _ in true }) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
                         TripActions(trip: now) { dismiss() }
                     }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More").accessibilityIdentifier("trip.more")
             }
         }
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
             TripChangeSheet { change = $0; changing = false }
         }
         // All of its days open: that's one Pro planned.
         .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
-    }
-
-    private var offer: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(shut == 1 ? "Your other day is planned too." : "Your other \(shut) days are planned too.").font(Typo.body).foregroundStyle(Ember.ink)
-            EmberButton(title: String(localized: "See every day")) { offering = true }
-        }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func head(_ d: TripDayPlan) -> some View {
@@ -532,28 +516,6 @@ struct TripDaysView: View {
         Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)   // design-ok: a badge as big as its circle
             .frame(width: 20, height: 20).background(Theme.primary, in: Circle()).overlay(Circle().stroke(Theme.ground, lineWidth: 2))
             .offset(x: 4, y: 4).accessibilityHidden(true)
-    }
-    /// Planned, and not named: the shapes stand in for the words, so nothing behind them can be read or heard.
-    private func closed(_ d: TripDayPlan) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            head(d)
-            ForEach(d.meals) { m in
-                HStack(spacing: 16) {
-                    Group { if let s = m.spot { TripFace(spot: s) } else { Circle().fill(Ember.deckB).frame(width: 52, height: 52) } }.blur(radius: 9).clipShape(Circle())
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(TripWords.slot(m.slot, m.spot?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
-                        Capsule().fill(Ember.wash).frame(width: 150, height: 14)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 72)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { offering = true }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(d.day.heading). Planned, with Chili Pro.")
-        .accessibilityAddTraits(.isButton)
     }
     private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }
     private func place(_ s: TripSpot, _ c: TripCity) -> Place {

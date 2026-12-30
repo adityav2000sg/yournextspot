@@ -83,6 +83,11 @@ enum TripRules {
         return has([" change", " again ", " instead ", " different ", " make it ", " cambi", " otra vez ", " de nuevo ", " en vez ", " mud", " de novo ", " outra vez ", " em vez ", " zmien", " zmian", " jeszcze raz ", " zamiast "])
             && has([" trip ", " itinerary ", " plan ", " plans ", " dates ", " days ", " nights ", " viaje ", " itinerario ", " planes ", " fechas ", " dias ", " noches ", " viagem ", " planos ", " datas ", " noites ", " podroz", " wyjazd", " plany ", " daty ", " dni ", " nocy ", " itinerar"])
     }
+    /// Other days than now, with no word for the trip.
+    nonisolated static func isInstead(_ s: String) -> Bool {
+        let t = " " + TripCities.fold(s) + " "
+        return [" instead ", " en vez ", " en su lugar ", " em vez ", " zamiast "].contains { t.contains($0) }
+    }
     /// Said without the server: only what is plainly about going somewhere.
     nonisolated static func isTrip(_ s: String) -> Bool {
         let t = " " + TripCities.fold(s) + " "

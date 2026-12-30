@@ -103,12 +103,12 @@ struct TripMakeView: View {
             }
         case .which:
             ask(String(localized: "Which trip?"), String(localized: "Your calendar has more than one.")) {
-                rows(maker.choices.map { t in (t.cities.map(\.name).formatted(.list(type: .and)), span(t.first, t.last), { await maker.choose(t) }) }
+                rows(maker.choices.map { t in (t.cities.map(\.shown).formatted(.list(type: .and)), span(t.first, t.last), { await maker.choose(t) }) }
                      + [(String(localized: "Another one"), String(localized: "I'll pick the dates"), { await maker.choose(nil) })])
             }
         case .yours:
             if let t = maker.found, let r = t.rides.first(where: \.maybeNotYours) {
-                ask(String(localized: "Is this your flight?"), String(localized: "\(r.to.name), \(TripDay(r.leaves, r.from?.zone ?? .current).full)")) {
+                ask(String(localized: "Is this your flight?"), String(localized: "\(r.to.shown), \(TripDay(r.leaves, r.from?.zone ?? .current).full)")) {
                     VStack(spacing: 12) {
                         EmberButton(title: String(localized: "Yes, it's mine")) { Task { await maker.mine(true) } }
                         GlassButton(title: String(localized: "No, someone else's"), height: 52, wide: true) { Task { await maker.mine(false) } }
@@ -142,7 +142,7 @@ struct TripMakeView: View {
                         }
                     }
                 }
-                rows(maker.offers.map { c in (c.name, nil, { await maker.answer(days.filter(picked.contains), c) }) } + [(String(localized: "Somewhere else"), nil, { picking = true })])
+                rows(maker.offers.map { c in (c.shown, nil, { await maker.answer(days.filter(picked.contains), c) }) } + [(String(localized: "Somewhere else"), nil, { picking = true })])
             }
         case .ready:
             if let t = maker.found {
@@ -221,11 +221,11 @@ struct TripMakeView: View {
     private func legs(_ t: TripFound) -> [(city: String, from: TripDay, to: TripDay)] {
         var out: [(city: String, from: TripDay, to: TripDay)] = []
         for d in t.nights.keys.sorted() {
-            guard let c = t.nights[d]?.name else { continue }
+            guard let c = t.nights[d]?.shown else { continue }
             if out.last?.city == c, out.last?.to == d { out[out.count - 1].to = d.adding(1) } else { out.append((c, d, d.adding(1))) }
         }
         // Flying home from a city they don't sleep in.
-        if let c = t.cities.last, let l = t.last, !out.contains(where: { $0.city == c.name }) { out.append((c.name, l, l)) }
+        if let c = t.cities.last, let l = t.last, !out.contains(where: { $0.city == c.shown }) { out.append((c.shown, l, l)) }
         if let l = t.last, let e = out.last, e.to > l { out[out.count - 1].to = l }
         return out
     }
@@ -336,7 +336,7 @@ struct TripBuildView: View {
                 Text(TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if let c = scene.at {
-                Text(c.name).typo(.title).foregroundStyle(Ember.ink)
+                Text(c.shown).typo(.title).foregroundStyle(Ember.ink)
                 Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
@@ -481,7 +481,7 @@ struct TripDaysView: View {
         VStack(alignment: .leading, spacing: 4) {
             if d.day == today, !off { Text("Today").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link) }
             Text(d.day.heading).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            if trip.cities.count > 1 { Text(d.cities.map(\.name).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
+            if trip.cities.count > 1 { Text(d.cities.map(\.shown).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
         }
     }
     private func day(_ d: TripDayPlan, _ went: [String: Visit]) -> some View {

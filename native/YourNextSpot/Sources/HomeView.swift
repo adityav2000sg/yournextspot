@@ -315,7 +315,8 @@ struct PinBunch: Identifiable {
         // The lower one on the screen stands in front, and its head would be over the other's foot.
         func hides(_ a: Group, _ b: Group) -> Bool {
             let front = a.y > b.y ? a : b
-            return abs(a.x - b.x) < front.width * 0.35 && abs(a.y - b.y) < front.width * 0.85
+            let w = min(front.width, 34)   // the big photo pins may lean over a neighbour a little: their photo is worth more than a number
+            return abs(a.x - b.x) < w * 0.42 && abs(a.y - b.y) < w * 1.2
         }
         var merged = scale > 0
         while merged {
@@ -785,7 +786,7 @@ struct FullMapView: View {
         let beenIDs = Set(placesVisited.map(\.id))
         let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 30 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
-        let names = alone.count <= (level == .far ? 14 : 40)   // more than that and the names only fight each other
+        let names = alone.count <= (level == .far ? 24 : 40)   // more than that and the names only fight each other
         let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
         return MapReader { proxy in
           Map(position: $position, selection: $tapped, scope: scope) {

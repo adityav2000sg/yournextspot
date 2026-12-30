@@ -848,7 +848,7 @@ struct ExploreView: View {
             ZStack(alignment: .bottom) {
                 map(list, height: h)
                     // Fixed, so dragging the sheet never moves or redraws the map under it.
-                    .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle)
+                    .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle + geo.safeAreaInsets.bottom + 8)   // the pins and Apple's mark stay above the sheet
                     .ignoresSafeArea(edges: .bottom)
                 if moved, let r = mapRegion {
                     Button {
@@ -1669,15 +1669,17 @@ struct PinCluster: Identifiable {
         guard let region, region.span.longitudeDelta > 0 else { return list.map { PinCluster(spots: [$0]) } }
         let perDegree = UIScreen.main.bounds.width / region.span.longitudeDelta
         let squash = cos(region.center.latitude * .pi / 180)
+        // About a pin's width apart on screen, and further up and down: pins stand, and the front one's head hides the
+        // foot of the one behind it.
+        func near(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D, _ w: Double) -> Bool {
+            let x = abs(a.longitude - b.longitude) * perDegree, y = abs(a.latitude - b.latitude) * perDegree / max(squash, 0.1)
+            return hypot(x, y) < w || (x < w * 0.42 && y < w * 1.2)
+        }
         var groups: [[ExploreSpot]] = [], alone: [PinCluster] = []
         for s in list {
             if s.id == keep { alone.append(PinCluster(spots: [s])); continue }
             let c = s.place.coordinate
-            // About a pin's width apart on screen.
-            if let i = groups.firstIndex(where: { g in
-                let o = g[0].place.coordinate
-                return hypot((o.longitude - c.longitude) * perDegree, (o.latitude - c.latitude) * perDegree / max(squash, 0.1)) < 30
-            }) { groups[i].append(s) } else { groups.append([s]) }
+            if let i = groups.firstIndex(where: { near($0[0].place.coordinate, c, 30) }) { groups[i].append(s) } else { groups.append([s]) }
         }
         // A circle sits in the middle of its spots, which can be on top of the next one: those become one, until none touch.
         var out = groups.map { PinCluster(spots: $0) }
@@ -1685,8 +1687,7 @@ struct PinCluster: Identifiable {
         var i = 0
         while i < out.count {
             if let j = out.indices.first(where: { j in
-                j != i && hypot((at[i].longitude - at[j].longitude) * perDegree, (at[i].latitude - at[j].latitude) * perDegree / max(squash, 0.1))
-                    < (out[i].only == nil || out[j].only == nil ? 34 : 30)
+                j != i && near(at[i], at[j], out[i].only == nil || out[j].only == nil ? 34 : 30)
             }) {
                 let (first, second) = (min(i, j), max(i, j))
                 out[first] = PinCluster(spots: out[first].spots + out[second].spots)

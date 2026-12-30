@@ -190,6 +190,24 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(ask.waitForNonExistence(timeout: 8), "It's still asking")
     }
 
+    /// Bars on the phone and nothing getting through: the same way on as with no signal, not a search that can't find anything.
+    func testBarsButNothingGetsThrough() {
+        launch(here: "nowhere", ["-deadLine"])
+        logIt()
+        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("dead-line")
+        verdict("Would go back").tap()
+        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
+        app.terminate()
+        launch(here: "nowhere")
+        let ask = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Which place was it?'")).firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 20), "The verdict was lost")
+        show(ask); ask.tap()
+        let forget = app.buttons["Forget it"]
+        XCTAssertTrue(app.staticTexts["Which one was it?"].waitForExistence(timeout: 20))
+        show(forget); forget.tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 8), "It's still asking")
+    }
+
     // MARK: Large text
 
     /// The largest text Chili shows: the verdicts stack, and both taps are still there.

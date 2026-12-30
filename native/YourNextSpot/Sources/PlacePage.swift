@@ -53,6 +53,11 @@ struct PlacePage: View {
     @State private var allHad = false
     @State private var booking = false
     @State private var bookLink: BookingLink?
+    #if !APPCLIP
+    /// The table being booked here, or the one they have.
+    @State private var table: TableTalk?
+    @ObservedObject private var tables = Tables.shared
+    #endif
     /// Three or more people called it Obsessed: the venue has a Loved on Chili page to send them (G4).
     @State private var loved: LovedOnChili?
 
@@ -96,6 +101,9 @@ struct PlacePage: View {
                 hero
                 status.padding(.horizontal, Theme.margin).gapAbove(16)
                 roundActions.padding(.horizontal, Theme.margin).gapAbove(20)
+                #if !APPCLIP
+                tableRow.padding(.horizontal, Theme.margin).gapAbove(16)
+                #endif
                 if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(16).transition(.opacity) }
                 if let take { friendLead(take).padding(.horizontal, Theme.margin).gapAbove(32) }
                 standing.padding(.horizontal, Theme.margin).gapAbove(32)
@@ -203,6 +211,9 @@ struct PlacePage: View {
             .bottomGround()
         }
         .mapItemDetailSheet(item: $placeCard)
+        #if !APPCLIP
+        .sheet(item: $table) { TableSheet(talk: $0) }
+        #endif
         .sheet(item: $sheet) { s in
             switch s {
             case .log: LogVisitView(place: enriched)
@@ -545,7 +556,13 @@ struct PlacePage: View {
             .disabled(menus.menu(place) == nil)
             .frame(maxWidth: .infinity)
             if place.experience != .coffee {
-                RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) { booking = true }
+                RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) {
+                    #if APPCLIP
+                    booking = true
+                    #else
+                    openTable()
+                    #endif
+                }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
@@ -562,6 +579,34 @@ struct PlacePage: View {
         .modifier(RoundLabels(labels: [String(localized: "Directions"), String(localized: "Menu")]
             + (place.experience != .coffee ? [String(localized: "Book")] : []) + [String(localized: "Call")]))
     }
+
+    #if !APPCLIP
+    /// Free for everyone: only asking Chili to book counts. What the page already looked up isn't looked up again.
+    private func openTable(_ mine: BookedTable? = nil) {
+        let site = item?.url ?? Self.site(info), chat = (info?.tags?["contact:whatsapp"] ?? info?.tags?["whatsapp"]).flatMap { BookingChat.number(typed: $0) }
+        let ways = BookingWays(link: bookLink, whatsapp: TableBooking.cached(place)?.whatsapp ?? chat, phone: item?.phoneNumber ?? info?.phone, site: site,
+                               google: TableBooking.google(place, near: item?.placemark.locality ?? place.area), walkIns: info?.tags?["reservation"] == "no", hours: hours, zone: item?.timeZone ?? clock)
+        table = mine.map { TableTalk($0, ways: ways, counts: false) } ?? TableTalk(place: enriched, want: TableWant(), ways: ways, counts: false)
+    }
+    /// "Your table: Friday 1 January, 7 pm": tap to tell the others, change or cancel.
+    @ViewBuilder private var tableRow: some View {
+        if let t = tables.at(place) {
+            Button { openTable(t) } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Your table").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text(TableTalk.when(t)).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true)
+                }
+                .padding(.vertical, 12)
+            }
+            .buttonStyle(.row).accessibilityElement(children: .combine).accessibilityIdentifier("place.table")
+        }
+    }
+    #endif
 
     /// Many venues list only a social page as their "website": say which.
     private var siteLabel: String {

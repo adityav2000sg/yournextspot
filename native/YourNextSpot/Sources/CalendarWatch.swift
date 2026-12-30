@@ -307,6 +307,8 @@ final class CalendarWatch: ObservableObject {
             let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title, sync: c.sync)
             let known = unlogged.contains { $0.id == b.id } || hidden.contains { $0.id == b.id } || logged.contains { $0.id == b.id }
                 || newPast.contains { $0.id == b.id }
+                // The table was booked through Chili and is here already.
+                || (unlogged + hidden).contains { $0.id.hasPrefix("table-") && Self.same($0, b) }
             guard !known else { return }
             if Self.isLogged(b, in: store) { logged.insert(b, at: 0); save() }
             else if let k = b.sync, accountHidden.contains(k) { hidden.insert(b, at: 0); save() }   // hidden on another phone
@@ -452,6 +454,14 @@ final class CalendarWatch: ObservableObject {
         logged = done + logged.filter { b in !done.contains { $0.id == b.id } }
         save()
     }
+
+    /// A table booked through Chili that has been: ready to log, unless the calendar already found the same evening.
+    func take(_ b: Booking, store: Store) {
+        guard !Self.isLogged(b, in: store), !(unlogged + hidden + logged).contains(where: { Self.same($0, b) }) else { return }
+        unlogged = (unlogged + [b]).sorted { $0.date > $1.date }
+        save()
+    }
+    private static func same(_ a: Booking, _ b: Booking) -> Bool { a.id == b.id || (a.place.id == b.place.id && abs(a.date.timeIntervalSince(b.date)) < 6 * 3600) }
 
     /// The log screen closed. Only a saved visit moves the booking to Logged; Cancel leaves it to log.
     func finished(_ b: Booking, store: Store) {

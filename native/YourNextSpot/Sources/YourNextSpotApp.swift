@@ -347,6 +347,7 @@ struct RootView: View {
                 #if !APPCLIP
                 if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await Pro.shared.loadPlans() } }
                 OutNow.tidy()
+                Tables.shared.turnOver(store: store)
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
                 if Date.now.timeIntervalSince(lastMeRefresh) > 300 || (session.user != nil && session.user?.invitedCount == nil) {

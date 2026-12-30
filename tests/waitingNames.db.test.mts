@@ -11,12 +11,14 @@ async function table() {
   const { prisma } = await import("../server/src/prisma.ts");
   const { nativeRouter } = await import("../server/src/routes/native.ts");
   const { outingsRouter } = await import("../server/src/routes/outings.ts");
+  const { growthRouter } = await import("../server/src/routes/growth.ts");
   const { signToken } = await import("../server/src/lib/auth.ts");
   const { default: express } = await import("express");
   const app = express();
   app.use(express.json());
   app.use("/native", nativeRouter);
   app.use("/native", outingsRouter);
+  app.use("/native", growthRouter);
   const server = app.listen(0);
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/native`;
@@ -347,5 +349,65 @@ test("who isn't asked about: somebody on Chili before the visit, another full na
     assert.deepEqual(await asks(a), ["Tom Tan = Tom"]);
     await a.call("POST", `/blocks/${tom.id}`, undefined, 204);
     assert.deepEqual(await asks(a), []);
+  } finally { await t.done(); }
+});
+
+test("coming in on a link: the visit's own link works at sign-in, an invite asks at once, and the card still makes them friends", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Aunty"] });
+    await a.tag("d1", { friendIds: [g.id], guests: ["Aunty"] });
+    const token = (await a.call("POST", `/outings/by-visit/${a.key("d1")}/guest-link`, { name: "Aunty" })).url.split("/").pop();
+    const m = await t.join("Meera Shah");
+    await m.call("POST", "/me/source", { source: "guest", ref: token }, 204);
+    assert.equal((await m.waiting()).invites.length, 1);
+    assert.deepEqual((await a.call("GET", "/friends")).friends.map((f: Json) => f.name).sort(), ["Meera Shah", "Priya Rao"]);
+    // The app opens the same link at the end of setup: still fine.
+    assert.equal((await m.call("POST", `/outings/claim/${token}`)).outing.you.accepted, true);
+
+    const l = await link(t, a.id, code()), z = await t.join("Zoe Lim");
+    await z.call("POST", "/me/source", { source: "invite", ref: l.code }, 204);
+    const fr = await a.call("GET", "/friends");
+    assert.deepEqual(fr.incoming.map((f: Json) => f.name), ["Zoe Lim"], "a code is no key: Ana is asked");
+    assert.ok(!fr.friends.some((f: Json) => f.name === "Zoe Lim"));
+    assert.equal((await z.call("POST", "/friends/invite", l)).status, "friends");
+    assert.deepEqual((await a.call("GET", "/friends")).incoming, []);
+    // Ana was quicker: her yes is enough, and the card later changes nothing.
+    const k = await t.join("Kim Ho");
+    await k.call("POST", "/me/source", { source: "invite", ref: l.code }, 204);
+    await a.call("POST", `/friends/${k.id}/accept`, undefined, 204);
+    assert.equal((await k.call("POST", "/friends/invite", l)).status, "friends");
+    // Not twice, not a week later, not across a block.
+    const b = await t.join("Bo Ng");
+    await a.call("POST", `/blocks/${b.id}`, undefined, 204);
+    await b.call("POST", "/me/source", { source: "invite", ref: l.code }, 204);
+    const old = await t.join("Old Hand");
+    await t.prisma.user.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 8 * 86_400_000) } });
+    await old.call("POST", "/me/source", { source: "invite", ref: l.code }, 204);
+    assert.deepEqual((await a.call("GET", "/friends")).incoming, []);
+  } finally { await t.done(); }
+});
+
+test("the pulse beats when something about your people changes, and only then", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao"), x = await t.join("Xi Stranger");
+    let last = "";
+    const beat = async (p: any) => (await p.call("GET", "/pulse")).stamp as string;
+    const changed = async (what: string, yes = true) => { const now = await beat(a); assert.equal(now !== last, yes, what); last = now; };
+    last = await beat(a);
+    await changed("nothing", false);
+    await g.call("POST", `/friends/${a.id}/request`); await changed("asked");
+    await a.call("POST", `/friends/${g.id}/accept`, undefined, 204); await changed("friends");
+    await g.log("g1"); await changed("a friend's visit");
+    await x.log("x1"); await changed("a stranger's visit", false);
+    await g.log("g2", { justMe: true }); await changed("one that's just theirs", false);
+    const o = (await g.tag("g1", { friendIds: [a.id] })).outing; await changed("tagged");
+    await a.call("POST", `/outings/${o.id}/accept`); last = await beat(a);
+    await g.tag("g1", { friendIds: [a.id], guests: ["Zed"] }); await changed("edited");
+    await g.call("DELETE", `/visits/${g.key("g1")}`, undefined, 200).catch(() => g.call("DELETE", `/visits/${g.key("g1")}`, undefined, 204)); await changed("deleted");
+    await g.call("DELETE", `/friends/${a.id}`, undefined, 204); await changed("not friends any more");
   } finally { await t.done(); }
 });

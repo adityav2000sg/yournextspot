@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><script src="ribbon.js"></script><script src="finishes.js"></script><script>
+// One crop of the C per job. wide: how many screens wide the card would be; x, y: the card's corner that sits at the screen's top left.
+const SET={
+ red:   {k:'street',      wide:2.31,x:.233,y:.095},
+ copper:{k:'globetrotter',wide:2.56,x:.12, y:.343},
+ wine:  {k:'cocktail',    wide:1.7,x:.2, y:.185},
+ green: {k:'gem',         wide:2.69,x:.143,y:.116},
+ gold:  {k:'connoisseur', wide:2.05,x:.33, y:.30},
+ rose:  {k:'first',       wide:1.7,x:.05,y:.065},
+};
+window.draw=(n,s,over={})=>{const b=Object.assign({},SET[n],over),W=440*s,H=956*s;let f=F.find(f=>f.key==b.k);
+ if(PRO[b.k])f=Object.assign({},f,PRO[b.k],{mode:2,satin:null});
+ return cardArt(f,W,H,{ss:2,halo:b.wide*.8,r:.325*b.wide,width:.215*b.wide,cx:(.572-b.x)*b.wide-.072,cy:(.567-b.y*1.4)*b.wide*W/H}).toDataURL('image/png')};
+document.title='done'</script>

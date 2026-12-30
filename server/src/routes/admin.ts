@@ -137,7 +137,7 @@ async function sameTarget(id: string) {
 
 /**
  * Hide: a comment or chat message is deleted (its words stay on the report); a reported visit is deleted. Whoever wrote
- * it gets an email saying what went, why, and how to ask for another look. {tell: false} leaves that out, for when
+ * it gets a notice in the app saying what went, why, and how to ask for another look. {tell: false} leaves that out, for when
  * telling them could get in the way of the police or put somebody at risk.
  */
 adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
@@ -171,7 +171,7 @@ adminRouter.post("/admin/reports/:id/dismiss", requireAuth, async (req, res) => 
 /**
  * Ban: out of sight of everyone, seeing nobody, and unable to write to or share with anyone (lib/moderation.ts). Their
  * own diary, their export and Delete account go on working. Unban with DELETE and everything is as it was. Their open
- * reports are closed. They're emailed why and how to object, unless {tell: false}.
+ * reports are closed. They're told why and how to object, unless {tell: false}.
  */
 adminRouter.post("/admin/users/:id/ban", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });

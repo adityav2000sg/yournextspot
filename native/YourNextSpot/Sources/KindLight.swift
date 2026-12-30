@@ -141,6 +141,8 @@ struct KindLightArt: View {
     var bottomInset: CGFloat = 0
     /// A real photo: it goes behind the same words, which step down to 40 over it.
     var photo: UIImage? = nil
+    /// Several, to swipe through under the same words.
+    var album: HeroAlbum? = nil
     var credit: String? = nil
     /// Where a tap on the credit goes: the photo's own page.
     var creditPage: URL? = nil
@@ -156,7 +158,8 @@ struct KindLightArt: View {
         GeometryReader { g in
             let small = g.size.width < 220, thumb = min(g.size.width, g.size.height) < 88
             let side: CGFloat = small ? 12 : 20
-            let foot: CGFloat = (small ? 12 : 20) + bottomInset
+            let many = (album?.pages.count ?? 0) > 1, pictured = photo != nil || album != nil
+            let foot: CGFloat = (small ? 12 : many ? 32 : 20) + bottomInset
             if thumb {
                 if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { KindFlat(kind: place.experience) }
             } else {
@@ -165,16 +168,16 @@ struct KindLightArt: View {
                 let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small
                     ? (type.isAccessibilitySize ? max(48, min(160, g.size.height * 0.3)) : 48) : 0   // the line wraps in the largest text
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
-                let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || photo != nil ? .large : .poster)
+                let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || pictured ? .large : .poster)
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
-                NameOnLight(kind: place.experience, photo: photo, whole: credit != nil, side: side, foot: foot) {
+                NameOnLight(kind: place.experience, photo: photo, album: album, whole: credit != nil, side: side, foot: foot) {
                     VStack(alignment: .leading, spacing: 12) {
-                        BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper)
+                        BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper).allowsHitTesting(!many)   // a swipe that starts on the name
                         if below > 0 {
                             HStack(alignment: .lastTextBaseline, spacing: 16) {
                                 if let detail {
-                                    Text(detail).font(.system(.body)).foregroundStyle(photo == nil ? place.experience.lightText : Ember.paper.opacity(0.9))
-                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text(detail).font(.system(.body)).foregroundStyle(pictured ? Ember.paper.opacity(0.9) : place.experience.lightText)
+                                        .fixedSize(horizontal: false, vertical: true).allowsHitTesting(!many)
                                 }
                                 Spacer(minLength: clearing)
                                 if let credit {
@@ -195,6 +198,7 @@ struct KindLightArt: View {
                         }
                     }
                 }
+                .overlay(alignment: .bottom) { if let album, many { HeroDots(count: album.pages.count, at: album.at).padding(.bottom, 12 + bottomInset) } }
             }
         }
     }
@@ -204,11 +208,13 @@ struct KindLightArt: View {
 private struct NameOnLight<Words: View>: View {
     let kind: Experience
     let photo: UIImage?
+    var album: HeroAlbum? = nil
     /// Somebody else's photo: at least two thirds of it shows, so a wide one sits at the top and runs out into the dark.
     var whole = false
     let side: CGFloat
     let foot: CGFloat
     @ViewBuilder var words: Words
+    @Environment(\.stretchingHero) private var stretch
     var body: some View {
         words
             .anchorPreference(key: WordsAt.self, value: .bounds) { $0 }
@@ -217,21 +223,40 @@ private struct NameOnLight<Words: View>: View {
             .backgroundPreferenceValue(WordsAt.self) { a in
                 GeometryReader { g in
                     let r = a.map { g[$0] }
-                    if let photo {
-                        let shape = photo.size.width / max(1, photo.size.height)
-                        let tall = whole ? min(g.size.height, g.size.width * 1.5 / max(0.1, shape)) : g.size.height
-                        let short = tall < g.size.height - 1
-                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: tall).clipped()
-                            .overlay { PhotoShade(from: min(1, (r?.minY ?? g.size.height / 2) / max(1, tall))) }
-                            .mask { LinearGradient(stops: [.init(color: .black, location: short ? 0.66 : 1), .init(color: short ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
-                            .frame(width: g.size.width, height: g.size.height, alignment: .top)
-                            // What it runs out into: the kind's own colour, deep enough for the name.
-                            .background { if short { LinearGradient(colors: [kind.flat, kind.deep], startPoint: .top, endPoint: .bottom) } }
-                    } else {
-                        KindLight(kind: kind, words: r)
+                    Group {
+                        if let album {
+                            album.view(kind: kind, size: g.size, words: r?.minY)
+                        } else if let photo {
+                            LitPhoto(photo: photo, kind: kind, whole: whole, size: g.size, words: r?.minY)
+                        } else {
+                            KindLight(kind: kind, words: r)
+                        }
                     }
+                    .stretches(height: stretch)
                 }
             }
+    }
+}
+
+/// A photo that fills its place, dark enough at the foot for the words.
+struct LitPhoto: View {
+    let photo: UIImage
+    let kind: Experience
+    /// Somebody else's: see NameOnLight.
+    var whole = false
+    let size: CGSize
+    /// Where the words start.
+    let words: CGFloat?
+    var body: some View {
+        let shape = photo.size.width / max(1, photo.size.height)
+        let tall = whole ? min(size.height, size.width * 1.5 / max(0.1, shape)) : size.height
+        let short = tall < size.height - 1
+        Image(uiImage: photo).resizable().scaledToFill().frame(width: size.width, height: tall).clipped()
+            .overlay { PhotoShade(from: min(1, (words ?? size.height / 2) / max(1, tall))) }
+            .mask { LinearGradient(stops: [.init(color: .black, location: short ? 0.66 : 1), .init(color: short ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
+            .frame(width: size.width, height: size.height, alignment: .top)
+            // What it runs out into: the kind's own colour, deep enough for the name.
+            .background { if short { LinearGradient(colors: [kind.flat, kind.deep], startPoint: .top, endPoint: .bottom) } }
     }
 }
 private struct WordsAt: PreferenceKey {

@@ -181,7 +181,7 @@ final class TripMaker: ObservableObject {
         }
         if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
-            scene.begin(country: c, cities: (ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
+            scene.begin(country: c, cities: (!ask.cities.isEmpty ? ask.cities : ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
         }
         work = Task {
             if was != nil { await next(); return }
@@ -196,6 +196,8 @@ final class TripMaker: ObservableObject {
     }
     func stop() { work?.cancel() }
     /// Changed their mind while it's being made: back to what they asked for. Nothing is kept, and no change is used up.
+    /// The problem is the place, not the line: trying again finds the same.
+    private(set) var sparse = false
     func cancel() {
         guard step == .building, trip == nil else { return }
         work?.cancel(); scene.pause()
@@ -222,6 +224,9 @@ final class TripMaker: ObservableObject {
         // "Add a day in Florence": the days they had stay where they were, and the new ones are there.
         let extra = more > 0 && ask.city != nil && !t.cities.contains { $0.name == ask.city?.name } ? ask.city : nil
         if extra != nil { ask.city = nil }
+        // "Rome instead of Milan", with both or more in it: Milan's nights are Rome's.
+        let swap = t.cities.count > 1 && ask.cities.isEmpty && t.cities.contains { c in ask.instead.contains { $0.name == c.name } } ? ask.city : nil
+        if swap != nil { ask.city = nil }
         guard let c = ask.city else {
             if t.cities.count == 1, extra == nil { ask.city = t.cities[0]; return }
             // The same nights in the same cities, moved along with the dates. Longer or shorter: the new nights are asked about.
@@ -229,19 +234,20 @@ final class TripMaker: ObservableObject {
             TripCalendar.place(&f, home: home)
             for d in t.days where d.day < t.last {
                 let on = d.day.adding(along)
-                if on >= a, on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
+                if on >= a, on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], swap.flatMap { s in ask.instead.contains { $0.name == c.name } ? s : nil } ?? c) }
             }
             if let extra, let e = f.gaps.last { f = TripCalendar.answer(f, e, extra) }
             carried = f
             return
         }
         // One city before, one city now. With several, which nights it takes is asked.
-        if t.cities.count > 1 { named = c; ask.city = nil }
+        // Two or more named: those are the cities now, and the nights are shared out between them.
+        if t.cities.count > 1, ask.cities.isEmpty { named = c; ask.city = nil }
     }
     private var carried: TripFound?
 
     func place(_ c: HereCity) async {
-        ask.country = c.country.uppercased(); ask.city = TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)
+        ask.country = c.country.uppercased(); ask.cities = []; ask.city = TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)
         country = ask.country
         await next()
     }
@@ -269,7 +275,7 @@ final class TripMaker: ObservableObject {
         await next()
     }
     /// "Change it" on what was understood: the dates, then the cities again.
-    func change() { fromCalendar = false; datesSet = false; ask.city = nil; ask.first = nil; if let f = found { first = date(f.first); last = date(f.last ?? f.first) }; found = nil; step = .dates }
+    func change() { fromCalendar = false; datesSet = false; ask.city = nil; ask.cities = []; ask.first = nil; if let f = found { first = date(f.first); last = date(f.last ?? f.first) }; found = nil; step = .dates }
     func answer(_ days: [TripDay], _ c: TripCity) async {
         if let f = found { found = TripCalendar.answer(f, days, c) }
         await next()
@@ -314,6 +320,16 @@ final class TripMaker: ObservableObject {
         if found!.last == nil {
             let l = found!.nights.keys.max()?.adding(1) ?? found!.first.adding(3)
             first = date(found!.first); last = date(l); step = .dates; return
+        }
+        // They named several and the calendar has nothing else to say: the nights are shared out in that order, the first
+        // cities taking any left over.
+        if ask.cities.count > 1, found!.nights.isEmpty, Set(found!.cities).isSubset(of: ask.cities) {
+            let n = max(1, found!.first.days(to: found!.last!)), k = ask.cities.count
+            var day = 0
+            for (i, c) in ask.cities.enumerated() where day < n {
+                let long = n / k + (i < n % k ? 1 : 0)
+                found = TripCalendar.answer(found!, (day..<(day + long)).map { found!.first.adding($0) }, c); day += long
+            }
         }
         // They named one city and the calendar has nothing else to say: that's where they are.
         if let c = ask.city, found!.nights.isEmpty, found!.cities.isEmpty || found!.cities == [c] {
@@ -389,13 +405,10 @@ final class TripMaker: ObservableObject {
         for c in order where !found.nights.values.contains(c) {
             if let twin = order.first(where: { $0 != c && found.nights.values.contains($0) && TripCities.twins($0, c) }) { found = found.calling(c, twin); order.removeAll { $0 == c } }
         }
-        let since = scene.began.map { Date.now.timeIntervalSince($0) } ?? 0
         if early, problem == nil, scene.country == found.country { scene.meet(order) } else { scene.begin(country: found.country, cities: order) }
-        let wait = early ? max(0.2, 1.7 - since) : 1.7
         early = false
         let taste = TripTaste.read(Self.history(store), country: found.country)
         let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store))
-        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : wait))
         var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false, cut = false
         ahead = [:]
         // Every city is looked up at the same time, from the start: by the time the map gets to the second, its places are here.
@@ -411,10 +424,9 @@ final class TripMaker: ObservableObject {
         }
         var hours: [Task<[String: Set<Int>], Never>] = []
         defer { jobs.forEach { $0.cancel() }; hours.forEach { $0.cancel() } }
-        _ = await hold
         for (n, c) in order.enumerated() {
             guard !Task.isCancelled else { return }
-            scene.go(to: c)
+            if n == 0 { scene.go(to: c) } else { await scene.fly(to: c) }
             for s in ahead[c] ?? [] where !Task.isCancelled {
                 scene.drop(s, city: c)
                 if !scene.still { try? await Task.sleep(for: .milliseconds(45)) }
@@ -422,8 +434,8 @@ final class TripMaker: ObservableObject {
             let got = await withTaskCancellationHandler { await jobs[n].value } onCancel: { jobs.forEach { $0.cancel() } }
             guard !Task.isCancelled else { return }
             reached = reached || got.guide != nil
-            // The line went before this city had a single place: its days would be empty.
-            cut = cut || (got.cut && got.spots.isEmpty)
+            // The line went before this city had enough: its days would be empty.
+            cut = cut || (got.guide == nil ? got.spots.isEmpty : got.cut)
             for d in got.guide?.dishes ?? [] where !dishes.contains(where: { $0.dish == d.dish }) { dishes.append(TripDish(dish: d.dish, times: d.times, loved: d.loved)) }
             looked += got.spots.count
             pools[c] = got.spots
@@ -436,6 +448,7 @@ final class TripMaker: ObservableObject {
         // No answer for a city: only their own hit list to go on, so it would be a trip of empty days.
         guard reached, !cut else { return fail(String(localized: "No connection. Nothing was lost, so try again when you're back online.")) }
         var days = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
+        scene.wrapUp()
         // Shut on the day it's planned for, where OpenStreetMap knows: that meal is chosen again.
         var shut: [String: Set<Int>] = [:]
         for h in hours { shut.merge(await h.value) { a, _ in a } }
@@ -451,11 +464,10 @@ final class TripMaker: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard days.contains(where: { !$0.meals.isEmpty }) else {
+            sparse = true
             return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
-        await scene.route(t)
-        guard !Task.isCancelled else { return }
         // Planned again while they're there: the days they've had stay as they were.
         if let o = old, o.first < today, found.first == today {
             let had = o.days.filter { $0.day < today }
@@ -540,7 +552,7 @@ final class TripMaker: ObservableObject {
         }
         sort()
         let began = Date.now
-        var cut = false
+        var missed = 0
         func have(_ kind: String) -> Int { out.count { $0.kind == kind } }
         await withTaskGroup(of: (Int, Found).self) { g in
             var next = 0
@@ -550,22 +562,29 @@ final class TripMaker: ObservableObject {
                 let given = s.place?.place, at = s.hint.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
                 g.addTask { if let given, given.lat != 0 { return (i, .here(given)) }; return (i, await Self.look(s.name, town, centre, at)) }
             }
+            // Looked at every half second too: when Apple Maps asks for a pause no answer comes in to look at it.
+            func tick() { g.addTask { try? await Task.sleep(for: .seconds(0.5)); return (-1, .nowhere) } }
+            tick()
             for _ in 0..<width { ask() }
-            while let (i, f) = await g.next() {
+            var open = min(width, todo.count)
+            while open > 0, let (i, f) = await g.next() {
                 if Task.isCancelled { break }
+                if i >= 0 { open -= 1 }
                 switch f {
                 case .here(let p): got[i] = p; sort()
                 case .nowhere: break
-                case .cut: cut = true
+                case .cut: missed += 1
                 }
                 // Once there's enough to choose from, the trip goes on with that. On a slow line it waits longer for enough.
                 let spent = Date.now.timeIntervalSince(began)
-                if spent > 25 || (spent > 10 && out.count >= days * 2) || (spent > 4 && have("restaurant") > days * 2 && have("coffee") >= days) { break }
-                ask()
+                let paused = Self.quietUntil > .now
+                if spent > 25 || (spent > 10 && out.count >= days * 2) || (spent > 5 && paused && out.count >= days * 3) || (spent > 4 && have("restaurant") > days * 2 && have("coffee") >= days) { break }
+                if i < 0 { tick() } else if next < todo.count { ask(); open += 1 }
             }
             g.cancelAll()
         }
-        return (out, cut)
+        // Most of them unanswered and too few to fill the days: the line went.
+        return (out, missed > got.count && out.count < days * 2)
     }
 
     /// `cut`: no answer at all, so asking again may well find it.
@@ -609,12 +628,21 @@ final class TripMaker: ObservableObject {
         for await a in answers { return a }
         return nil
     }
+    #if DEBUG
+    private static var asked = 0
+    #endif
     private enum Answer: Sendable { case found(Place), nowhere, slowDown, noAnswer }
     private nonisolated static func search(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Answer {
         let r = MKLocalSearch.Request()
         r.naturalLanguageQuery = name
         r.resultTypes = .pointOfInterest
         r.region = MKCoordinateRegion(center: hint ?? centre, latitudinalMeters: hint == nil ? 30_000 : 1_500, longitudinalMeters: hint == nil ? 30_000 : 1_500)
+        #if DEBUG
+        // -tripSlow: every answer takes three seconds.
+        if Launch.has("-tripSlow") { try? await Task.sleep(for: .seconds(3)) }
+        // -tripCut: the signal goes after four searches, and is back a while later.
+        if Launch.has("-tripCut") { let n = await MainActor.run { asked += 1; return asked }; if n > 4, n <= 40 { return .noAnswer } }
+        #endif
         do {
             let items = try await MKLocalSearch(request: r).start().mapItems
             // The same name, or a near one standing right where the server says it is.
@@ -786,3 +814,5 @@ enum TripMadeUp {
 }
 #endif
 #endif
+
+

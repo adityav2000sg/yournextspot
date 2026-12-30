@@ -64,7 +64,8 @@ struct TripMakeView: View {
         .animation(Weight.fade, value: maker.needsAccount)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // The days never run under the back button.
+        // The days never run under the back button; the map does.
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(mapping ? .hidden : .visible, for: .navigationBar)
         .onAppear { if maker.step == .reading, !maker.started { maker.start(order) } }
         // Back stops it. Another tab doesn't: it's still being built when they return.
         .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
@@ -80,6 +81,8 @@ struct TripMakeView: View {
             TripCalendarSheet(dated: maker.saidWhen) { yes in asking = false; await maker.useCalendar(yes) }
         }
     }
+
+    private var mapping: Bool { !maker.needsAccount && (maker.step == .building || (maker.step == .reading && maker.early)) }
 
     private func pick(_ c: HereCity) async {
         if case .nights = maker.step { await maker.answer(picked.sorted(), TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)) } else { await maker.place(c) }
@@ -300,35 +303,25 @@ struct TripBuildView: View {
     @ObservedObject var maker: TripMaker
     @ObservedObject var scene: TripSceneModel
     @State private var landed = false
-    @State private var leaving = false
-    @State private var flying = false
-    @State private var settled = false
-    @State private var spots: [String: CGRect] = [:]
+    @State private var foot: CGFloat = 220
     @State private var slow = false
     @State private var bar = 0.02
 
     var body: some View {
-        GeometryReader { g in
-            let tall = max(260, g.size.height * 0.64)
-            ZStack(alignment: .top) {
-                if landed, let t = maker.trip {
-                    TripDaysView(trip: t, facesShown: settled, mapShown: settled, scene: scene).transition(.opacity)
-                }
-                // One map all the way: it shrinks and flattens into the top of the days, and only then scrolls with them.
-                if !settled {
-                    VStack(spacing: 0) {
-                        TripScene(model: scene, ends: TripDaysView.mapHeight).frame(height: tall)
-                        panel.padding(.horizontal, Theme.margin).opacity(leaving ? 0 : 1)
-                        Spacer(minLength: 0)
+        ZStack {
+            if landed, let t = maker.trip {
+                TripDaysView(trip: t).transition(scene.still ? .opacity : .opacity.combined(with: .offset(y: 32)))
+            } else {
+                GeometryReader { g in
+                    ZStack(alignment: .bottom) {
+                        TripBuildMap(model: scene, foot: foot + g.safeAreaInsets.bottom, top: g.safeAreaInsets.top).ignoresSafeArea()
+                        panel
                     }
-                    .allowsHitTesting(!landed)
                 }
-                if landed, !settled, let t = maker.trip { flight(t, g.size) }
+                .transition(.opacity)
             }
-            .coordinateSpace(name: "trip")
-            .onPreferenceChange(TripFaceFrames.self) { spots = $0 }
-            .onChange(of: maker.step) { _, s in if s == .done { Task { await land() } } }
         }
+        .onChange(of: maker.step, initial: true) { _, s in if s == .done { withAnimation(.smooth(duration: scene.still ? 0.2 : 0.45)) { landed = true } } }
     }
 
     /// What it's doing, always in words, how far it is, and a way out.
@@ -344,6 +337,14 @@ struct TripBuildView: View {
                 }
             }
         }
+        .readableColumn()
+        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background {
+            LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.27), .init(color: Theme.ground, location: 0.5)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
         // Quickly to where it is, then slowly on towards the next part: it never stands still.
         .task(id: stage) {
             slow = false
@@ -361,11 +362,11 @@ struct TripBuildView: View {
         .onChange(of: scene.began) { bar = 0.02 }
     }
     /// Changes with every part of the work, not with every place.
-    private var stage: String { [scene.at?.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined(separator: "/") }
+    private var stage: String { [scene.at?.key ?? "", scene.leg?.to.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined(separator: "/") }
     /// Where the bar is at this part, and how far it may creep before the next.
     private var reach: (Double, Double) {
         guard !scene.routed else { return (0.95, 1) }
-        guard let c = scene.at, let i = scene.cities.firstIndex(of: c) else { return (0.02, 0.12) }
+        guard let c = scene.leg?.to ?? scene.at, let i = scene.cities.firstIndex(of: c) else { return (0.02, 0.12) }
         let one = 0.8 / Double(max(1, scene.cities.count)), from = 0.12 + one * Double(i)
         return scene.kept > 0 ? (from + one * 0.8, from + one) : scene.count > 0 ? (from + one * 0.2, from + one * 0.75) : (from, from + one * 0.2)
     }
@@ -373,15 +374,18 @@ struct TripBuildView: View {
     @ViewBuilder private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let p = maker.problem {
-                Text("That didn't finish.").typo(.title).foregroundStyle(Ember.ink)
+                Text(maker.sparse ? scene.cities.map(\.shown).formatted(.list(type: .and)) : String(localized: "That didn't finish.")).typo(.title).foregroundStyle(Ember.ink)
                 Text(p).font(Typo.body).foregroundStyle(Ember.ink2)
-                EmberButton(title: String(localized: "Try again")) { maker.build() }.padding(.top, 12)
+                EmberButton(title: maker.sparse ? String(localized: "Change it") : String(localized: "Try again")) { if maker.sparse { maker.cancel(); maker.change() } else { maker.build() } }.padding(.top, 12)
             } else {
               Text("Building your trip").font(Typo.secondary).foregroundStyle(Ember.ink2)
               if scene.routed {
-                Text(TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
+                Text(scene.cities.map(\.shown).formatted(.list(type: .and))).typo(.title).foregroundStyle(Ember.ink)
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
-            } else if let c = scene.at {
+              } else if let l = scene.leg {
+                Text(l.to.shown).typo(.title).foregroundStyle(Ember.ink)
+                Text("Next stop.").font(Typo.body).foregroundStyle(Ember.ink2)
+              } else if let c = scene.at {
                 Text(c.shown).typo(.title).foregroundStyle(Ember.ink)
                 Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
@@ -399,52 +403,13 @@ struct TripBuildView: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.updatesFrequently)
     }
-
-    private func land() async {
-        // The words go first, so the days never fade in through them.
-        withAnimation(.easeOut(duration: 0.2)) { leaving = true }
-        scene.flatten()
-        if scene.still { withAnimation(Weight.fade) { landed = true; settled = true }; return }
-        try? await Task.sleep(for: .seconds(0.45))
-        withAnimation(.easeOut(duration: 0.4)) { landed = true }
-        try? await Task.sleep(for: .seconds(0.45))
-        flying = true
-        try? await Task.sleep(for: .seconds(0.95 + 0.09 * Double(min(8, spots.count))))
-        settled = true
-    }
-
-    /// Each photo lifts off the city it's in and lands in its day.
-    private func flight(_ t: BuiltTrip, _ size: CGSize) -> some View {
-        let head = CGSize(width: size.width, height: TripDaysView.mapHeight)
-        let meals = t.days.flatMap(\.meals).filter { spots[$0.id].map { $0.minY < size.height } ?? false }
-        return ForEach(Array(meals.enumerated()), id: \.element.id) { i, m in
-            if let s = m.spot, let to = spots[m.id], let c = t.cities.first(where: { $0 == m.city }) {
-                // Off the city's map, or off the city's dot in its country.
-                let from = scene.mapped != nil ? CGPoint(x: head.width / 2, y: head.height / 2) : scene.point(c, head)
-                TripFace(spot: s, size: 52)
-                    .scaleEffect(flying ? 1 : 0.4)
-                    .position(x: flying ? to.midX : from.x, y: flying ? to.midY : from.y)
-                    .opacity(flying ? 1 : 0)
-                    .animation(.spring(response: 0.7, dampingFraction: 0.84).delay(Double(i) * 0.09), value: flying)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-private struct TripFaceFrames: PreferenceKey {
-    static let defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { a, _ in a } }
 }
 
 /// The days, all of them open for everyone. What Pro adds is more trips and more changes (TripRules).
 struct TripDaysView: View {
     static let mapHeight: CGFloat = 220
     let trip: BuiltTrip
-    var facesShown = true
-    var mapShown = true
     @StateObject private var own = TripSceneModel()
-    private let given: TripSceneModel?
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
@@ -455,14 +420,13 @@ struct TripDaysView: View {
     /// As it is now: it may have been called off, or brought back, since this page opened.
     private var now: BuiltTrip { built.all.first { $0.id == trip.id } ?? trip }
     private var off: Bool { now.cancelled != nil }
-    init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 
     var body: some View {
         let went = Facts.went(now, store.visits)
         ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                TripScene(model: given ?? own).frame(height: Self.mapHeight).opacity(mapShown ? 1 : 0)
+                TripScene(model: own).frame(height: Self.mapHeight)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
@@ -483,7 +447,6 @@ struct TripDaysView: View {
             .readableColumn()
         }
         .task {
-            guard given == nil else { return }
             own.show(trip)
             // Under way: it opens on today.
             guard !off, trip.first < today, today <= trip.last, let d = trip.days.first(where: { $0.day == today }) else { return }
@@ -541,10 +504,9 @@ struct TripDaysView: View {
     private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?, went: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Group {
-                if let s { TripFace(spot: s).overlay(alignment: .bottomTrailing) { if went { tick } }.opacity(facesShown ? 1 : 0) }
+                if let s { TripFace(spot: s).overlay(alignment: .bottomTrailing) { if went { tick } } }
                 else { Image(systemName: "checkmark").scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true) }
             }
-            .background(GeometryReader { g in Color.clear.preference(key: TripFaceFrames.self, value: [m.id: g.frame(in: .named("trip"))]) })
             VStack(alignment: .leading, spacing: 4) {
                 Text(TripWords.slot(m.slot, s?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
                 Text(name).font(Typo.headline).foregroundStyle(Ember.ink)

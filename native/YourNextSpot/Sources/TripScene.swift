@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 
 #if !APPCLIP
-// MARK: - The build, drawn from the real thing: the country's outline, each city on its real map, and the route
+// MARK: - A trip on the map: being built, on real maps all the way, and finished, as its country with the route
 
 /// Country outlines from Natural Earth (public domain), simplified: rings of longitude and latitude in thousandths.
 enum TripOutline {
@@ -40,6 +40,10 @@ final class TripSceneModel: ObservableObject {
     @Published private(set) var count = 0
     @Published private(set) var kept = 0
     @Published private(set) var routed = false
+    /// On the way from one city to the next, and how much of the line is there, 0 to 1.
+    struct Leg: Equatable { let from: TripCity, to: TripCity }
+    @Published private(set) var leg: Leg?
+    @Published private(set) var flown = 0.0
 
     private(set) var country = ""
     private(set) var cities: [TripCity] = []
@@ -50,24 +54,13 @@ final class TripSceneModel: ObservableObject {
     private(set) var zoomed: Date?, out: Date?, flat: Date?, ready: Date?
     /// The city whose map is up. A trip to one city stays on it: its outline alone would say less than its streets.
     var mapped: TripCity? { at ?? (rings.isEmpty || (routed && cities.count == 1) ? cities.first : nil) }
-    #if DEBUG
-    /// -tripFrames <file>: how evenly the frames came, for checking on a simulator.
-    private var ticks: [Double] = [], lastTick: Date?
-    func tick(_ t: Date) { guard Launch.has("-tripFrames") else { return }; if let l = lastTick { ticks.append(t.timeIntervalSince(l) * 1000) }; lastTick = t }
-    private func report() {
-        guard let f = Launch.value("-tripFrames"), !ticks.isEmpty else { return }
-        let s = ticks.sorted(), n = s.count
-        try? "frames \(n), median \(String(format: "%.1f", s[n / 2])) ms, 95% under \(String(format: "%.1f", s[n * 95 / 100])) ms, over 34 ms: \(s.filter { $0 > 34 }.count), longest \(String(format: "%.0f", s[n - 1])) ms\n".write(toFile: f, atomically: true, encoding: .utf8)
-    }
-    #endif
     private(set) var faces: [String: Image] = [:]
 
     func begin(country: String, cities: [TripCity]) {
         self.country = country; self.cities = cities
         rings = TripOutline.rings(country, cities: cities.map { CGPoint(x: $0.lng ?? 0, y: $0.lat ?? 0) })
-        dots = []; count = 0; kept = 0; at = nil; zoomed = nil; out = nil; flat = nil; ready = nil; routed = false
+        dots = []; count = 0; kept = 0; at = nil; zoomed = nil; out = nil; flat = nil; ready = nil; routed = false; leg = nil; flown = 0
         began = .now; running = !still
-        feel(1.9, 1)   // the slab comes to rest
     }
     /// The cities, once they're all known, on a country that's already being drawn. What has been drawn stays.
     func meet(_ cities: [TripCity]) {
@@ -81,9 +74,28 @@ final class TripSceneModel: ObservableObject {
         withAnimation(Weight.fade) { at = c; count = 0; kept = 0 }
         zoomed = .now; out = nil
     }
+    /// Out until both cities are in sight, the line from one to the other, and in again.
+    func fly(to c: TripCity) async {
+        guard let a = at, a != c else { return go(to: c) }
+        flown = 0; feel(0.6, 0.4)
+        withAnimation(Weight.fade) { leg = Leg(from: a, to: c); count = 0; kept = 0 }
+        await rest(0.7)
+        let from = Date.now
+        while !still, flown < 1, !Task.isCancelled {
+            flown = ease(.now, from, 0.9)
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        flown = 1
+        await rest(still ? 0.6 : 0.15)
+        guard !Task.isCancelled else { return }
+        go(to: c)
+        withAnimation(Weight.fade) { leg = nil }
+    }
+    /// Every city has been seen; only the order of the days is left.
+    func wrapUp() { withAnimation(Weight.fade) { routed = true } }
     func drop(_ s: TripSpot, city c: TripCity) {
-        guard at == c, !dots.contains(where: { $0.city == c && $0.spot.id == s.id }) else { return }
-        dots.append(Dot(spot: s, city: c, born: max(.now, (zoomed ?? .now).addingTimeInterval(still ? 0 : 0.7))))
+        guard at == c, leg == nil, !dots.contains(where: { $0.city == c && $0.spot.id == s.id }) else { return }
+        dots.append(Dot(spot: s, city: c, born: still ? .now : max(.now, (zoomed ?? .now).addingTimeInterval(0.8))))
         if let n = s.photo { load(s.id, n) }
         withAnimation(Weight.fade) { count += 1 }
         if count % 3 == 1 { feel(0.75, 0.3) }   // one in three: a patter, not a buzz
@@ -106,21 +118,6 @@ final class TripSceneModel: ObservableObject {
         dots.removeAll { $0.city == c && $0.sunk != nil }
         objectWillChange.send()
     }
-    /// Back out to the country, and the line from city to city. With one city there's no line, so its map stays up.
-    func route(_ t: BuiltTrip) async {
-        if cities.count == 1 {
-            // The plan can still have changed since they stood up: a place shut that day makes way for another.
-            let ids = Set(t.days.flatMap(\.meals).compactMap { $0.spot?.id })
-            dots.removeAll { !ids.contains($0.spot.id) }
-            stand(t)
-            withAnimation(Weight.fade) { routed = true }
-            await rest(0.7)
-            return
-        }
-        out = .now
-        withAnimation(Weight.fade) { at = nil; routed = true }
-        await rest(0.8 + 0.7 * Double(max(0, cities.count - 1)) + 0.7)
-    }
     /// The chosen places where they are, for a trip shown on its city's map.
     private func stand(_ t: BuiltTrip) {
         guard let c = cities.first else { return }
@@ -136,14 +133,6 @@ final class TripSceneModel: ObservableObject {
         began = past; flat = past; routed = true; running = false
         objectWillChange.send()
     }
-    func flatten() {
-        flat = .now; objectWillChange.send()
-        #if DEBUG
-        report()
-        #endif
-        Task { try? await Task.sleep(for: .seconds(1.2)); running = false }
-    }
-
     private func feel(_ after: Double, _ strength: Double) {
         guard !still else { return }
         Task { try? await Task.sleep(for: .seconds(after)); if running { Haptics.impact(strength > 0.6 ? .heavy : .soft, strength) } }
@@ -231,8 +220,6 @@ struct TripKind: View {
 
 struct TripScene: View {
     @ObservedObject var model: TripSceneModel
-    /// While building, the drawing is this much taller than it ends up, and shrinks to here as it flattens.
-    var ends: CGFloat?
     /// On a card, the city's map runs to its edges; on a page it's a card of its own.
     var onCard = false
     var body: some View {
@@ -243,7 +230,7 @@ struct TripScene: View {
                     .clipShape(onCard ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: Corner.hero, topTrailingRadius: Corner.hero, style: .continuous)) : AnyShape(Corner.shape(Corner.card)))
                     .padding(.horizontal, onCard ? 0 : Theme.margin)
                     .padding(.bottom, onCard || model.flat != nil ? 0 : 20)   // the city's name comes right under it
-                    .frame(height: model.flat == nil ? g.size.height : ends ?? g.size.height)
+                    .frame(height: g.size.height)
                     .animation(model.still ? nil : .easeInOut(duration: 0.8), value: model.flat)
                     .id(c.key)
                     .transition(.opacity.animation(.easeInOut(duration: model.still ? 0.2 : 0.8)))
@@ -254,10 +241,7 @@ struct TripScene: View {
     private var drawing: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !model.running)) { t in
             Canvas(opaque: false, rendersAsynchronously: false) { g, size in
-                #if DEBUG
-                model.tick(.now)
-                #endif
-                draw(&g, CGSize(width: size.width, height: ends.map { size.height + ($0 - size.height) * (model.running || model.flat == nil ? model.ease(t.date, model.flat, 0.8) : 1) } ?? size.height), t.date)
+                draw(&g, size, t.date)
             } symbols: {
                 ForEach(["restaurant", "coffee", "bar"], id: \.self) { TripKind(kind: $0).frame(width: 40, height: 40).tag($0) }
             }
@@ -416,6 +400,199 @@ private struct TripCityMap: View {
         return ids
     }
 }
+
+/// The build: one real map over the whole page. A city, its places falling in, the ones that made it standing up, and a line
+/// to the next city. `foot`: how much of the bottom the words take, kept clear of pins.
+struct TripBuildMap: View {
+    @ObservedObject var model: TripSceneModel
+    let foot: CGFloat
+    /// What's under the status bar and the back button.
+    let top: CGFloat
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var held: MKMapRect?
+    @State private var opened = false
+    /// The map between two cities, as a picture: ready before it's needed, so flying never waits for Apple's map.
+    private struct Shot { let whole: UIImage, upper: UIImage, rect: MKMapRect, scale: Double }
+    @State private var shots: [String: Shot] = [:]
+    /// The one on screen, kept while it fades.
+    private func shot(_ l: TripSceneModel.Leg?) -> Shot? { l.flatMap { shots[$0.from.key + $0.to.key] } }
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var display
+
+    private struct Look: Equatable { var size: CGSize; var foot: CGFloat; var at: String?; var leg: TripSceneModel.Leg?; var found: Int; var chosen: Int }
+    private let pin: CGFloat = 40
+
+    var body: some View {
+        GeometryReader { g in
+            let clear = CGSize(width: g.size.width, height: max(200, g.size.height - foot - top))
+            let city = model.leg == nil ? model.at : nil
+            let here = model.dots.filter { $0.city == city }, chosen = here.filter { $0.stood != nil }
+            let rect = frame(city, chosen.isEmpty ? here : chosen, clear), heads = pictured(chosen, rect, clear)
+            Map(position: $camera, interactionModes: []) {
+                // The city itself, until its own places stand there.
+                if let c = city ?? (model.leg == nil ? model.cities.first : nil), chosen.isEmpty, let at = c.point {
+                    Annotation("", coordinate: at.coordinate, anchor: .center) {
+                        // Apple Maps can take its time: something on the page always moves.
+                        stop(nil, there: true).phaseAnimator([1, 1.35]) { v, k in v.scaleEffect(model.still ? 1 : k) } animation: { _ in .easeInOut(duration: 0.8) }
+                    }
+                }
+                ForEach(here, id: \.spot.id) { d in
+                    Annotation("", coordinate: d.spot.at, anchor: .center) {
+                        let gone = d.sunk != nil || heads.contains(d.spot.id)
+                        TripLanding(when: d.born, still: model.still) {
+                            Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12)
+                        }
+                        .opacity(gone ? 0 : 1).animation(Weight.fade, value: gone)
+                    }
+                }
+                ForEach(chosen.filter { heads.contains($0.spot.id) }.sorted { $0.spot.lat > $1.spot.lat }, id: \.spot.id) { d in
+                    Annotation("", coordinate: d.spot.at, anchor: .bottom) {
+                        TripLanding(when: d.stood ?? .distantPast, still: model.still) { TripPin(spot: d.spot, size: pin) }
+                    }
+                }
+                // Only when there's no picture of it: drawn twice, the two are seen through each other.
+                if let l = model.leg, shot(l) == nil, let a = l.from.point, let b = l.to.point {
+                    let way = Self.way(a, b), done = max(2, Int(Double(way.count) * model.flown))
+                    MapPolyline(points: Array(way.prefix(done))).stroke(Ember.ink, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [0.1, 12]))
+                    Annotation("", coordinate: a.coordinate, anchor: .center) { stop(l.from.shown, there: true) }
+                    Annotation("", coordinate: b.coordinate, anchor: .center) { stop(l.to.shown, there: model.flown >= 1) }
+                    if model.flown > 0, model.flown < 1 {
+                        Annotation("", coordinate: way[done - 1].coordinate, anchor: .center) { traveller(a, b, way, done) }
+                    }
+                }
+            }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapControlVisibility(.hidden)
+            .safeAreaPadding(.init(top: top, leading: 0, bottom: foot, trailing: 0))   // Apple's mark stays in sight above the words.
+            .overlay {
+                if let l = model.leg, let s = shot(l), let a = l.from.point, let b = l.to.point {
+                    flight(l, s, a, b, g.size)
+                        .transition(model.still ? .opacity : .asymmetric(insertion: .scale(scale: 2.4, anchor: unit(a, s, g.size)).combined(with: .opacity.animation(.easeOut(duration: 0.3))), removal: .scale(scale: 2.4, anchor: unit(b, s, g.size)).combined(with: .opacity.animation(.easeIn(duration: 0.3)))))
+                }
+            }
+            .clipped()
+            .animation(.smooth(duration: model.still ? 0.25 : 0.65), value: model.leg)
+            .allowsHitTesting(false)
+            .task(id: model.cities.map(\.key).joined() + "\(Int(g.size.width))") { await fetch(g.size, clear) }
+            .onChange(of: Look(size: g.size, foot: foot, at: model.at?.key, leg: model.leg, found: here.count, chosen: chosen.count), initial: true) { was, now in
+                guard now.size.width > 0 else { return }
+                if let l = now.leg, let a = l.from.point, let b = l.to.point {
+                    let r = between(a, b, clear)
+                    guard was.leg != now.leg || was.size != now.size else { return }
+                    guard shot(l) != nil else { return move(to: r, 0.75) }
+                    // Behind the picture the next city gets ready.
+                    let there = frame(l.to, [], clear)
+                    Task { try? await Task.sleep(for: .seconds(0.65)); if model.leg == l { held = there; camera = .rect(there) } }
+                    return
+                }
+                if held == nil {
+                    // Coming in: from a little further out.
+                    if !opened { opened = true; camera = .rect(now.at == nil || model.still ? rect : rect.insetBy(dx: -rect.width * 0.6, dy: -rect.height * 0.6)) }
+                    if now.at != nil { move(to: rect, 1.0) }
+                } else if was.at == now.at, was.leg == nil, was.size == now.size, now.chosen == 0, let h = held, here.allSatisfy({ h.contains(MKMapPoint($0.spot.at)) }) {
+                    return   // While places arrive, the map only moves for one that's off it.
+                } else { move(to: rect, was.at == now.at && was.leg == nil ? 0.7 : 0.9) }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The maps still to come are fetched while this city is on: flying out never shows an empty grid.
+    private func fetch(_ size: CGSize, _ clear: CGSize) async {
+        guard size.width > 0, model.cities.count > 1 else { return }
+        var rects: [MKMapRect] = []
+        for (a, b) in zip(model.cities, model.cities.dropFirst()) {
+            guard let p = a.point, let q = b.point else { continue }
+            let r = between(p, q, clear), k = r.width / clear.width, high = top + clear.height
+            func picture(_ height: CGFloat) async -> UIImage? {
+                let o = MKMapSnapshotter.Options()
+                o.mapRect = MKMapRect(x: r.minX, y: r.minY - top * k, width: r.width, height: height * k)
+                o.size = CGSize(width: size.width, height: height)
+                o.traitCollection = UITraitCollection { $0.userInterfaceStyle = scheme == .dark ? .dark : .light; $0.displayScale = display }
+                let c = MKStandardMapConfiguration(); c.pointOfInterestFilter = .excludingAll; o.preferredConfiguration = c
+                return try? await MKMapSnapshotter(options: o).start().image
+            }
+            // The upper one again, ending where the words begin: that's where Apple's mark has to be seen.
+            // Too late for this one: it doesn't change halfway.
+            guard let whole = await picture(size.height), let upper = await picture(high), !Task.isCancelled, model.leg?.from != a else { continue }
+            shots[a.key + b.key] = Shot(whole: whole, upper: upper, rect: MKMapRect(x: r.minX, y: r.minY - top * k, width: r.width, height: size.height * k), scale: k)
+        }
+    }
+    private func unit(_ p: MKMapPoint, _ s: Shot, _ size: CGSize) -> UnitPoint { UnitPoint(x: (p.x - s.rect.minX) / s.rect.width, y: (p.y - s.rect.minY) / s.rect.height) }
+    /// The picture, the two cities and the dotted line between them.
+    private func flight(_ l: TripSceneModel.Leg, _ s: Shot, _ a: MKMapPoint, _ b: MKMapPoint, _ size: CGSize) -> some View {
+        func on(_ p: MKMapPoint) -> CGPoint { CGPoint(x: (p.x - s.rect.minX) / s.scale, y: (p.y - s.rect.minY) / s.scale) }
+        let way = Self.way(a, b), done = max(2, Int(Double(way.count) * model.flown))
+        return ZStack(alignment: .topLeading) {
+            Image(uiImage: s.whole).resizable().frame(width: size.width, height: size.height)
+            Image(uiImage: s.upper).resizable().frame(width: size.width, height: s.upper.size.height)
+            Path { p in p.addLines(way.prefix(done).map(on)) }.stroke(Ember.ink, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [0.1, 12]))
+            stop(l.from.shown, there: true).position(on(a))
+            stop(l.to.shown, there: model.flown >= 1).position(on(b))
+            if model.flown > 0, model.flown < 1 { traveller(a, b, way, done).position(on(way[done - 1])) }
+        }
+        .frame(width: size.width, height: size.height)
+    }
+    private func move(to r: MKMapRect, _ s: Double) {
+        held = r
+        if model.still { camera = .rect(r) } else { withAnimation(.smooth(duration: s)) { camera = .rect(r) } }
+    }
+    private func stop(_ name: String?, there: Bool) -> some View {
+        Circle().fill(there ? Ember.ember : .white).overlay(Circle().strokeBorder(there ? .white : Ember.ember, lineWidth: 2.5)).frame(width: 16, height: 16)
+            .overlay(alignment: .top) {
+                if let name {
+                    Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize()
+                        .padding(.horizontal, 12).padding(.vertical, 4).background(Theme.ground, in: Capsule()).offset(y: 22)
+                }
+            }
+    }
+    /// A plane when it's far, a dot when it's a train ride.
+    @ViewBuilder private func traveller(_ a: MKMapPoint, _ b: MKMapPoint, _ way: [MKMapPoint], _ done: Int) -> some View {
+        if a.distance(to: b) > 400_000 {
+            let p = way[max(0, done - 2)], q = way[done - 1]
+            Image(systemName: "airplane").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                .rotationEffect(.radians(atan2(q.y - p.y, q.x - p.x)))
+                .frame(width: 34, height: 34).background(Ember.ember, in: Circle()).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+        } else { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 2)).frame(width: 14, height: 14) }
+    }
+    /// A gentle bow, not a ruler's line.
+    private static func way(_ a: MKMapPoint, _ b: MKMapPoint) -> [MKMapPoint] {
+        let c = MKMapPoint(x: (a.x + b.x) / 2 + (b.y - a.y) * 0.18, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.18)
+        return (0...48).map { i in
+            let t = Double(i) / 48, u = 1 - t
+            return MKMapPoint(x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y)
+        }
+    }
+    private func between(_ a: MKMapPoint, _ b: MKMapPoint, _ size: CGSize) -> MKMapRect {
+        PinFrame.rect(Self.way(a, b).map(\.coordinate), in: size, clear: CGRect(x: 64, y: 72, width: max(80, size.width - 128), height: max(80, size.height - 160)))
+    }
+    private func frame(_ city: TripCity?, _ dots: [TripSceneModel.Dot], _ size: CGSize) -> MKMapRect {
+        let c = city ?? model.cities.first
+        // Only the country is known yet: all of it.
+        if dots.isEmpty, c?.lat == nil, let main = model.rings.first {
+            return PinFrame.rect(main.map { .init(latitude: $0.y, longitude: $0.x) }, in: size, clear: CGRect(x: 24, y: 24, width: max(80, size.width - 48), height: max(80, size.height - 48)))
+        }
+        guard !dots.isEmpty else {
+            let r = PinFrame.rect(.init(center: .init(latitude: c?.lat ?? 0, longitude: c?.lng ?? 0), latitudinalMeters: 11_000, longitudinalMeters: 11_000))
+            let k = max(r.width / max(1, size.width), r.height / max(1, size.height))
+            return MKMapRect(x: r.midX - size.width * k / 2, y: r.midY - size.height * k / 2, width: size.width * k, height: size.height * k)
+        }
+        let top = StandingPin.height(pin) + 16, side = pin / 2 + 16
+        return PinFrame.rect(dots.map(\.spot.at), in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side * 2), height: max(60, size.height - top - 36)))
+    }
+    private func pictured(_ dots: [TripSceneModel.Dot], _ rect: MKMapRect, _ size: CGSize) -> Set<String> {
+        guard size.width > 0 else { return [] }
+        let k = rect.width / size.width
+        var taken: [MKMapPoint] = [], ids: Set<String> = []
+        for d in dots {
+            let p = MKMapPoint(d.spot.at)
+            if taken.contains(where: { hypot($0.x - p.x, $0.y - p.y) < pin * 0.8 * k }) { continue }
+            taken.append(p); ids.insert(d.spot.id)
+        }
+        return ids
+    }
+}
+private extension TripCity { var point: MKMapPoint? { lat.flatMap { a in lng.map { MKMapPoint(.init(latitude: a, longitude: $0)) } } } }
 
 /// Comes down onto its spot once, when its time comes. One that landed before this map opened is simply there.
 private struct TripLanding<Content: View>: View {

@@ -11,6 +11,8 @@ struct TripCity: Hashable, Codable {
     static func == (a: TripCity, b: TripCity) -> Bool { a.key == b.key }
     func hash(into h: inout Hasher) { h.combine(key) }
     var key: String { TripCities.fold(name) + "|" + country }
+    /// As this phone's language says it. The plan, the server and Apple Maps keep the English name.
+    var shown: String { locCity(name) }
     var zone: TimeZone? { TripCities.zone(of: self) }
 }
 
@@ -132,6 +134,10 @@ enum TripCities {
         "rzymie": "Rome", "mediolanie": "Milan", "wenecji": "Venice", "florencji": "Florence", "neapolu": "Naples", "madrycie": "Madrid", "barcelonie": "Barcelona", "lizbonie": "Lisbon", "paryzu": "Paris", "londynie": "London",
         "berlinie": "Berlin", "wiedniu": "Vienna", "pradze": "Prague", "budapeszcie": "Budapest", "atenach": "Athens", "stambule": "Istanbul", "warszawie": "Warsaw", "krakowie": "Krakow", "gdansku": "Gdansk", "wroclawiu": "Wroclaw",
         "poznaniu": "Poznan", "dubaju": "Dubai", "singapurze": "Singapore", "bangkoku": "Bangkok", "nowym jorku": "New York",
+        // And after "do": "jadę do Rzymu".
+        "rzymu": "Rome", "mediolanu": "Milan", "turynu": "Turin", "bolonii": "Bologna", "madrytu": "Madrid", "barcelony": "Barcelona", "sewilli": "Seville", "lizbony": "Lisbon", "paryza": "Paris", "nicei": "Nice", "londynu": "London", "edynburga": "Edinburgh",
+        "berlina": "Berlin", "wiednia": "Vienna", "pragi": "Prague", "budapesztu": "Budapest", "aten": "Athens", "stambulu": "Istanbul", "warszawy": "Warsaw", "krakowa": "Krakow", "gdanska": "Gdansk", "wroclawia": "Wroclaw", "poznania": "Poznan",
+        "amsterdamu": "Amsterdam", "brukseli": "Brussels", "kopenhagi": "Copenhagen", "sztokholmu": "Stockholm", "genewy": "Geneva", "singapuru": "Singapore", "seulu": "Seoul", "nowego jorku": "New York",
         "nova deli": "Delhi", "new delhi": "Delhi", "nueva delhi": "Delhi", "banguecoque": "Bangkok",
     ]
 

@@ -26,7 +26,7 @@ struct BuiltTrip: Codable, Identifiable, Hashable {
     /// When it was last changed on any phone. Nil in trips from before they were kept with the account.
     var changed: Date? = nil
     var spots: [TripSpot] { days.flatMap(\.meals).compactMap(\.spot) }
-    var title: String { cities.map(\.name).formatted(.list(type: .and)) }
+    var title: String { cities.map(\.shown).formatted(.list(type: .and)) }
 }
 struct TripDish: Codable, Hashable { var dish: String; var times: Int; var loved: Int }
 
@@ -153,6 +153,8 @@ final class TripMaker: ObservableObject {
     /// A city they named while changing a trip with several: offered first when asked where they are.
     private var named: TripCity?
     private var goes = false
+    /// A trip that moves to another month, until its days are chosen.
+    private var moving: BuiltTrip?
     /// Everything was said, so the map starts drawing the moment the page opens, while the rest is read behind it.
     @Published private(set) var early = false
 
@@ -168,7 +170,11 @@ final class TripMaker: ObservableObject {
         goes = o.goes
         ask = TripAsk.read(sentence, today: today)
         let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
-        if let was { carry(was); country = ask.country }
+        if let was {
+            // "In February instead": the days are asked for first, then the trip moves to them.
+            if ask.around != nil, ask.first == nil { moving = was; ask.country = was.country; ask.length = ask.length ?? was.first.days(to: was.last) + 1 } else { carry(was) }
+            country = ask.country
+        }
         if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
             scene.begin(country: c, cities: (ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
@@ -244,7 +250,10 @@ final class TripMaker: ObservableObject {
             found?.last = b
             if !fromCalendar || found!.rides.isEmpty { found?.first = a }
             place()
-        } else { ask.first = a; ask.last = b }
+        } else {
+            ask.first = a; ask.last = b
+            if let t = moving { moving = nil; carry(t) }
+        }
         datesSet = true
         await next()
     }
@@ -273,6 +282,7 @@ final class TripMaker: ObservableObject {
                 var t = TripCalendar.trips(r, country: country, city: ask.city, now: .now, home: home)
                 // They said when: only the trip around then counts.
                 if let a = ask.first { t = t.filter { $0.first <= (ask.last ?? a) && ($0.last ?? $0.first.adding(30)) >= a } }
+                else if let m = ask.around { t = t.filter { ($0.first.y, $0.first.m) == (m.y, m.m) || ($0.last.map { ($0.y, $0.m) == (m.y, m.m) } ?? false) } }
                 if t.count > 1 { choices = t } else if let one = t.first { take(one) }
             }
             calendarRead = true
@@ -283,7 +293,7 @@ final class TripMaker: ObservableObject {
         if found?.maybeNotYours == true { step = .yours; return }
         if found == nil {
             guard let a = ask.first, let b = ask.last else {
-                if !datesSet { first = date(ask.first ?? today.adding(1)); last = date((ask.first ?? today.adding(1)).adding((ask.length ?? 5) - 1)) }
+                if !datesSet { let from = ask.first ?? ask.around ?? today.adding(1); first = date(from); last = date(from.adding((ask.length ?? 5) - 1)) }
                 step = .dates; return
             }
             found = TripFound(country: country, first: a, last: b); place()

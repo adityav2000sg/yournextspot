@@ -809,6 +809,8 @@ struct ExploreView: View {
     @State private var level = MapSpots.Level.far
     @StateObject private var street = StreetPins()
     @State private var tapped: MapSelection<MapPick>?
+    @State private var several: StreetList?
+    @State private var fromList: Place?
     @State private var adding: PlaceToAdd?
 
     enum Detent { case low, mid, high }
@@ -923,6 +925,10 @@ struct ExploreView: View {
                 Task { try? await Task.sleep(for: .milliseconds(450)); open(p) }
             }
             .environmentObject(store)
+        }
+        // Its page opens once the list is out of the way.
+        .sheet(item: $several, onDismiss: { if let p = fromList { fromList = nil; open(p) } }) { l in
+            StreetListSheet(list: l) { fromList = $0 }
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
@@ -1178,11 +1184,11 @@ struct ExploreView: View {
         return Map(position: $camera, selection: $tapped) {
             UserAnnotation()
             ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
-                let p = mark.place
-                Annotation(p.name, coordinate: mark.at, anchor: .center) {
-                    StreetPin(place: p).pinVoice(p.name) { act(.street(p), list) }
+                Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
+                    StreetMark(mark: mark).pinVoice(mark.voice, mark.more) { act(mark.pick, list) }
                 }
-                .tag(MapSelection(MapPick.street(p)))
+                .annotationTitles(.hidden)
+                .tag(MapSelection(mark.pick))
             }
             ForEach(groups) { g in
                 if let s = g.only {
@@ -1199,15 +1205,16 @@ struct ExploreView: View {
                         .background(Circle().fill(Ember.selectedFill))
                         .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
                         .tapTarget()
-                        .pinVoice(String(localized: "\(g.spots.count) spots here. Zooms in.")) { act(.zoom(g.region), list) }
+                        .pinVoice(g.voice) { act(g.pick, list) }
                 }
                 .annotationTitles(.hidden)
-                .tag(MapSelection(MapPick.zoom(g.region)))
+                .tag(MapSelection(g.pick))
                 }
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
+        .onMapCameraChange(frequency: .continuous) { street.moving($0.region) }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
             street.look(at: ctx.region, height: detent == .low ? height : nil)
@@ -1230,7 +1237,12 @@ struct ExploreView: View {
             selected = list.first { $0.place == p }?.id
             if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
         case .street(let p): open(p)
-        case .zoom: if let r = pick.region { taps += 1; withAnimation(Weight.settle) { camera = .region(r) } }
+        case .several(let all): several = StreetList(places: all)
+        case .zoom:
+            // Always a real step closer, however far apart the places in the circle are.
+            if var r = pick.region {
+                if let now = mapRegion { r.span.latitudeDelta = min(r.span.latitudeDelta, now.span.latitudeDelta * 0.4); r.span.longitudeDelta = min(r.span.longitudeDelta, now.span.longitudeDelta * 0.4) }
+                taps += 1; withAnimation(Weight.settle) { camera = .region(r) } }
         }
     }
 
@@ -1657,6 +1669,12 @@ struct PinCluster: Identifiable {
         return CLLocationCoordinate2D(latitude: spots.reduce(0) { $0 + $1.place.coordinate.latitude } / n,
                                       longitude: spots.reduce(0) { $0 + $1.place.coordinate.longitude } / n)
     }
+    /// Tapped: closer in, or the list of them when they share one spot and no zoom pulls them apart.
+    var pick: MapPick {
+        let la = spots.map(\.place.lat), lo = spots.map(\.place.lng)
+        return max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0)) < 0.00015 ? .several(spots.map(\.place)) : .zoom(region)
+    }
+    var voice: String { if case .several = pick { String(localized: "\(spots.count) places") } else { String(localized: "\(spots.count) spots here. Zooms in.") } }
     /// Close enough in to pull them apart.
     var region: MKCoordinateRegion {
         let la = spots.map(\.place.coordinate.latitude), lo = spots.map(\.place.coordinate.longitude)

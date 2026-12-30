@@ -465,6 +465,7 @@ struct FriendProfileView: View {
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)
+        .safeAreaPadding(.top, 16)   // a pin's head stands above its place
         .frame(height: 180)
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }

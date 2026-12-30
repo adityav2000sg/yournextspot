@@ -321,8 +321,8 @@ struct PinBunch: Identifiable {
         // The lower one on the screen stands in front, and its head would be over the other's foot.
         func hides(_ a: Group, _ b: Group) -> Bool {
             let front = a.y > b.y ? a : b
-            let w = min(front.width, 34)   // the big photo pins may lean over a neighbour a little: their photo is worth more than a number
-            return abs(a.x - b.x) < w * 0.42 && abs(a.y - b.y) < w * 1.2
+            let w = min(front.width, 34)   // Home's one big photo may lean over a neighbour a little: it is worth more than a number
+            return abs(a.x - b.x) < w * 0.56 && abs(a.y - b.y) < w * 1.28
         }
         var merged = scale > 0
         while merged {
@@ -706,12 +706,16 @@ struct FullMapView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
-        .safeAreaInset(edge: .bottom) {
-            if let p = rating {
-                PinVerdictBar(place: p) { withAnimation(Weight.fade) { rating = nil } }
-                    .id(p.id)
-                    .transition(.opacity)
-            } else if let p = selected { card(p).transition(.opacity) }
+        // Laid over the map, never beside it: a map that changes size jumps and shows a blank strip. High enough that Apple's name stays in sight.
+        .overlay(alignment: .bottom) {
+            Group {
+                if let p = rating {
+                    PinVerdictBar(place: p) { withAnimation(Weight.fade) { rating = nil } }
+                        .id(p.id)
+                        .transition(.opacity)
+                } else if let p = selected { card(p).transition(.opacity) }
+            }
+            .padding(.bottom, 24)
         }
         .mapScope(scope)
         .animation(Weight.fade, value: rating?.id)
@@ -794,7 +798,9 @@ struct FullMapView: View {
         let picked = selected?.id
         let placesVisited = close(self.placesVisited), wants = close(self.wants)
         let beenIDs = Set(placesVisited.map(\.id))
-        let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 30 }
+        // Photos are for up close. Across a city they'd only cover each other.
+        let pictured: Set<String> = level == .far ? [] : photos
+        let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { pictured.contains($0.id) ? 40 : 30 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         let names = alone.count <= (level == .far ? 24 : 40)   // more than that and the names only fight each other
         let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
@@ -820,7 +826,7 @@ struct FullMapView: View {
             ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6)) {
-                        PlacePin(place: p, photo: photos.contains(p.id), picked: picked == p.id)
+                        PlacePin(place: p, photo: pictured.contains(p.id), picked: picked == p.id)
                     }
                     .pinVoice(p.name) { act(.place(p)) }
                     .accessibilityAction(named: Text("How was it?")) { rating = p; selected = nil }

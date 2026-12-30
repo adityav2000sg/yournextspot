@@ -741,6 +741,7 @@ struct CrewView: View {
             .onMapCameraChange { c in if mapWidth > 0 { mapScale = c.rect.width / mapWidth } }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .allowsHitTesting(false)
+            .safeAreaPadding(.top, 16)   // a pin's head stands above its place
             .frame(height: 240)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .accessibilityLabel("Map of \(all.count) places the crew has been")

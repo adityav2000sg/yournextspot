@@ -89,7 +89,7 @@ final class PinArt {
         case .been(let e): (body, inner, mark) = (UIColor(e.flat), UIColor(e.flat), paper)
         case .want(let e): (body, inner, mark) = (UIColor(e.flat), paper, UIColor(e.flat))
         case .count: (body, inner, mark) = dark ? (paper, paper, ink) : (ink, ink, paper); if dark { line = ink }
-        case .paper: (body, inner, mark) = (paper, paper, ink); line = ink.withAlphaComponent(0.2)
+        case .paper: (body, inner, mark) = (paper, paper, ink); line = ink.withAlphaComponent(0.55)
         }
         let format = UIGraphicsImageRendererFormat.preferred()
         format.opaque = false

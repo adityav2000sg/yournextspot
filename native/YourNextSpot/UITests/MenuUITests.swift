@@ -26,9 +26,14 @@ final class MenuUITests: XCTestCase {
     private func has(_ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
+    /// A third of a screen, held at the end so it doesn't run on past what we're looking for.
+    private func down() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.38))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
+    }
     /// Scrolls until it's on screen, clear of the button at the bottom.
     private func find(_ e: XCUIElement, _ name: String, line: UInt = #line) {
-        for _ in 0..<14 where !(e.exists && e.frame.maxY < app.frame.height - 130 && e.frame.minY > 90) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<24 where !(e.exists && e.frame.maxY < app.frame.height - 130 && e.frame.minY > 90) { down() }
         XCTAssertTrue(e.exists, "\(name) isn't on the page", line: line)
     }
     /// Nothing runs off the side of the screen.
@@ -72,7 +77,7 @@ final class MenuUITests: XCTestCase {
         search.typeText("zzz")
         XCTAssertTrue(has("Nothing on the menu by that name.").waitForExistence(timeout: 4)); shot("6-nothing")
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Directions"].wait(for: \.isHittable, toEqual: true, timeout: 8), "Not back on the page")
+        XCTAssertTrue(app.buttons["Directions"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 8), "Not back on the page")
     }
 
     func testLogFromTheMenu() {
@@ -89,7 +94,7 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(has("52 on the menu").waitForExistence(timeout: 4), "Two at 26 isn't 52")
         app.buttons["Use as the bill"].tap()
         sleep(1); fits(); shot("8-picked")
-        app.buttons["Done"].tap()
+        app.buttons["picked"].tap()
         XCTAssertTrue(pick.waitForExistence(timeout: 6))
         let cost = app.textFields["cost"]
         for _ in 0..<8 where !cost.exists { app.swipeDown(velocity: .slow) }
@@ -137,7 +142,7 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove Burrata"].waitForExistence(timeout: 8), "What was kept isn't there")
         let field = app.textFields["Find or type a dish"]
         field.tap(); field.typeText("Off the board")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["picked"].tap()
         XCTAssertTrue(pick.wait(for: \.isHittable, toEqual: true, timeout: 8)); pick.tap()
         XCTAssertTrue(app.buttons["Remove Off the board"].waitForExistence(timeout: 8), "What was typed is gone")
     }

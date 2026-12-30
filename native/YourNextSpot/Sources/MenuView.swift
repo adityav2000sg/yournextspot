@@ -280,7 +280,7 @@ struct MenuBranches: View {
     let place: Place
     let menu: PlaceMenu
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 12) {
             ForEach(menu.others, id: \.self) { o in Button(o.title) { Task { await MenuStore.shared.choose(o, for: place) } }.buttonStyle(.quiet) }
         }
     }
@@ -471,6 +471,7 @@ struct MenuPicker: View {
             }
             .safeAreaInset(edge: .bottom) { foot }
         }
+        .tint(Ember.ink)
         // A swipe down can't lose what you picked either.
         .interactiveDismissDisabled(changed)
         .onAppear { if !loaded { had = dishes; loaded = true } }
@@ -555,6 +556,7 @@ struct MenuPicker: View {
                 if !typed.isEmpty, left.isEmpty { add(typed) }
                 finish()
             }
+            .accessibilityIdentifier("picked")
         }
         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
         .readableColumn()

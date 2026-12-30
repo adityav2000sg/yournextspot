@@ -467,7 +467,7 @@ struct FriendVisitView: View {
     static func demo(_ v: FriendVisit) -> FriendVisitDetail.Body {
         FriendVisitDetail.Body(visitId: v.id, place: nil, verdict: v.rating.rawValue, visitDate: v.visitDate, moment: "Dinner",
                                vibes: ["With friends", "Worth the wait"],
-                               dishes: DemoSpots.singapore
+                               dishes: v.place.id == "cicheti" ? [.init(name: "Tiramisu", qty: 1), .init(name: "Ricotta Gnocchi", qty: 1), .init(name: "Negroni", qty: 2)] : DemoSpots.singapore
                                    ? [.init(name: "Buah keluak fried rice", qty: 1), .init(name: "Beef rendang", qty: 1), .init(name: "Kueh salat", qty: 2)]
                                    : [.init(name: "Fried chicken", qty: 1), .init(name: "Den salad", qty: 1), .init(name: "Foie gras monaka", qty: 2)],
                                ordered: nil, note: v.note, withNames: ["Arjun"], spend: nil, media: [], photosShared: false)

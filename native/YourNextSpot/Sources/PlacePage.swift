@@ -446,7 +446,7 @@ struct PlacePage: View {
         if !had.isEmpty {
             let m = menus.menu(place), index = m.map(MenuIndex.of), code = m?.code(in: place.country) ?? "", shown = allHad ? had : Array(had.prefix(5))
             VStack(alignment: .leading, spacing: 4) {
-                EmberTitle(title: String(localized: "What you've had"))
+                EmberTitle(title: String(localized: "What you've had here"))
                 VStack(spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Hairline() }
@@ -535,17 +535,17 @@ struct PlacePage: View {
 
     private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = .button }
+            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions"), column: true) { chooseMaps = .button }
                 .frame(maxWidth: .infinity)
                 .modifier(mapsChoice(.button))
-            RoundAction(icon: "menucard", label: String(localized: "Menu")) {
+            RoundAction(icon: "menucard", label: String(localized: "Menu"), column: true) {
                 guard let m = menus.menu(place) else { return }
                 if !m.readable, !m.asks, let s = m.source { sheet = .web(s) } else { sheet = .menu }
             }
             .disabled(menus.menu(place) == nil)
             .frame(maxWidth: .infinity)
             if place.experience != .coffee {
-                RoundAction(icon: "calendar", label: String(localized: "Book")) { booking = true }
+                RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) { booking = true }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
@@ -553,7 +553,7 @@ struct PlacePage: View {
                             .presentationDetents([.medium]).presentationBackground(Theme.ground)
                     }
             }
-            RoundAction(icon: "phone", label: String(localized: "Call")) {
+            RoundAction(icon: "phone", label: String(localized: "Call"), column: true) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
             .disabled(item?.phoneNumber == nil)

@@ -33,7 +33,7 @@ async function recentVisits(now: number) {
     where: {
       createdAt: { gt: new Date(now - FRESH_MS), lte: new Date(now) }, visitDate: { gt: new Date(now - FRESH_MS - RECENT_VISIT_MS) },
       verdict: { not: null }, justMe: false, customName: { not: null },
-      user: { shareVisits: true, bannedAt: null }, reports: { none: { status: "open", commentId: null } },
+      user: { shareVisits: true, bannedAt: null }, reports: { none: { status: { in: ["open", "held"] }, commentId: null } },
     },
     select: visitNews, orderBy: { createdAt: "desc" }, take: 2000,
   });

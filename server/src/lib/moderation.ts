@@ -44,7 +44,8 @@ export function bannedMay(method: string, url: string): boolean {
  * over can't keep it down. A report about a comment on it doesn't count.
  */
 export const NOT_REPORTED = {
-  AND: [{ OR: [
+  // Kept for the police: hidden, whatever was said about it before.
+  AND: [{ reports: { none: { status: "held", commentId: null, messageId: null } } }, { OR: [
     { reports: { none: { status: "open", commentId: null, messageId: null } } },
     { reports: { some: { status: "dismissed", commentId: null, messageId: null } } },
   ] }],
@@ -57,7 +58,7 @@ export const REPORT_KEEP_DAYS = 365;
 export async function pruneReports(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - REPORT_KEEP_DAYS * 86_400_000);
   await prisma.notice.deleteMany({ where: { createdAt: { lt: before } } });
-  return (await prisma.contentReport.deleteMany({ where: { status: { not: "open" }, updatedAt: { lt: before } } })).count;
+  return (await prisma.contentReport.deleteMany({ where: { status: { notIn: ["open", "held"] }, updatedAt: { lt: before } } })).count;
 }
 
 /**
@@ -151,6 +152,26 @@ export async function tellThem(userId: string | null | undefined, r: Removed): P
     console.error("removal notice", (e as Error).message);
     return false;
   }
+}
+
+const BACK: Record<Lang, [string, (what: string) => string]> = {
+  en: ["We put something of yours back on Chili", (w) => `We looked again at "${w}" and got it wrong the first time, so it's back. Any likes and comments on it couldn't be saved. Sorry about that.`],
+  es: ["Hemos devuelto algo tuyo a Chili", (w) => `Hemos vuelto a mirar "${w}" y la primera vez nos equivocamos, así que ya está de vuelta. No pudimos recuperar los me gusta ni los comentarios. Lo sentimos.`],
+  "pt-BR": ["Colocamos algo seu de volta no Chili", (w) => `Olhamos de novo para "${w}" e vimos que erramos da primeira vez, então já está de volta. Não deu para recuperar as curtidas nem os comentários. Desculpe.`],
+  "pt-PT": ["Voltámos a pôr algo teu no Chili", (w) => `Voltámos a ver "${w}" e percebemos que nos enganámos da primeira vez, por isso já está de volta. Não foi possível recuperar os gostos nem os comentários. Desculpa.`],
+  pl: ["Przywróciliśmy coś twojego w Chili", (w) => `Sprawdziliśmy jeszcze raz „${w}” i za pierwszym razem się pomyliliśmy, więc to już wróciło. Polubień i komentarzy nie udało się odzyskać. Przepraszamy.`],
+};
+/** Something taken down is back. A notice in the app and a push. Never throws. */
+export async function tellBack(userId: string | null, name: string): Promise<void> {
+  if (!userId) return;
+  try {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { pushTokens: { where: { locale: { not: null } }, orderBy: { updatedAt: "desc" }, take: 1, select: { locale: true } } } });
+    if (!u) return;
+    const [title, text] = BACK[asLang(u.pushTokens[0]?.locale)];
+    const notice = await prisma.notice.create({ data: { userId, title, text: text(clip(name)) } });
+    void pushToUser(userId, (l) => ({ title: BACK[l][0], body: BACK[l][1](clip(name)) }), { thread: "chili", kind: "notice", collapseId: `notice-${notice.id}`, anyPhone: true })
+      .catch((e) => console.warn("Notice push failed:", (e as Error).message));
+  } catch (e) { console.error("put back notice", (e as Error).message); }
 }
 
 /** What's waiting to be read, oldest first. */

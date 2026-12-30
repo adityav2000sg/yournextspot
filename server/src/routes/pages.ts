@@ -226,9 +226,10 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>What we don't do</h2>
 <p>We don't sell your data, show ads, or track you across other apps or websites.</p>
 <h2>Deleting your data</h2>
-<p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away.</p>
-<p>One thing stays: reports, so that something harmful isn't forgotten because an account was deleted. A report you made loses your name, and what you wrote on it goes once we've dealt with it. A report about something you wrote keeps those words, without your name. Reports we've dealt with are deleted after a year.</p>
-<p>If we take something of yours down, the note in the app that tells you why is kept for a year too, or until you delete your account.</p>
+<p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away, apart from what the next lines say.</p>
+<p>Reports stay, so that something harmful isn't forgotten because an account was deleted. A report you made loses your name, and what you wrote on it goes once we've dealt with it. A report about something you wrote keeps those words, without your name. Reports we've dealt with are deleted after a year.</p>
+<p>If we take something of yours down, the note in the app that tells you why is kept for a year too, or until you delete your account. We keep what we took down for 30 days, so it can go back if you object and you're right.</p>
+<p>Very rarely, something reported to us may be evidence of a crime, such as harm to a child. Then we keep a copy of it, with whose account it came from, for up to a year for the police, even if the account is deleted. For a message, that includes the messages around it. We keep it only for that, and delete it afterwards.</p>
 <h2>Contact</h2><p>${writeTo()}</p>`));
 });
 

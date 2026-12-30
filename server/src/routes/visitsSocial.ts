@@ -72,9 +72,10 @@ async function isBanned(userId: string) {
 /** Comments somebody reported that no editor has looked at yet. Like a post (NOT_REPORTED), one that was cleared stays up. */
 async function hiddenComments(visitIds: string[]) {
   const reported = await prisma.contentReport.findMany({
-    where: { commentId: { not: null }, visitId: { in: visitIds }, status: { in: ["open", "dismissed"] } }, select: { commentId: true, status: true },
+    where: { commentId: { not: null }, visitId: { in: visitIds }, status: { in: ["open", "held", "dismissed"] } }, select: { commentId: true, status: true },
   });
-  const cleared = new Set(reported.filter((r) => r.status === "dismissed").map((r) => r.commentId));
+  const held = new Set(reported.filter((r) => r.status === "held").map((r) => r.commentId));
+  const cleared = new Set(reported.filter((r) => r.status === "dismissed" && !held.has(r.commentId)).map((r) => r.commentId));
   const ids = reported.filter((r) => !cleared.has(r.commentId)).map((r) => r.commentId!);
   if (ids.length === 0) return [];
   return prisma.visitComment.findMany({ where: { id: { in: ids } }, select: { id: true, visitId: true } });

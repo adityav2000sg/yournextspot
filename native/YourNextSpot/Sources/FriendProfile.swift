@@ -288,7 +288,7 @@ struct FriendProfileView: View {
                     } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More for \(friend.name)")
                     .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
-                        ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                        ForEach(ReportReason.all, id: \.1) { label, reason in
                             Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
                         }
                     }

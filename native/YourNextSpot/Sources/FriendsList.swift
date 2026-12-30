@@ -165,7 +165,7 @@ private struct FriendActionDialogs: ViewModifier {
             }
             .confirmationDialog(reporting.map { "What's wrong with \(TasteMatch.first($0.name))'s account?" } ?? "",
                                 isPresented: shown($reporting), titleVisibility: .visible) {
-                ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                ForEach(ReportReason.all, id: \.1) { label, reason in
                     Button(label) { if let f = reporting { Task { await store.report(visit: nil, user: f, reason: reason) } } }
                 }
             }

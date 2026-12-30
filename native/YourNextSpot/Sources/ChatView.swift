@@ -205,7 +205,7 @@ struct ChatView: View {
                         Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) { Task { await chats.unsend(m, friendId: friend.id) } }
                     } else {
                         Menu {
-                            ForEach(ReportReason.all, id: \.1) { label, reason in Button(label) { Task { await chats.report(m, reason: reason) } } }
+                            ForEach(ReportReason.forWords, id: \.1) { label, reason in Button(label) { Task { await chats.report(m, reason: reason) } } }
                         } label: { Label("Report message", systemImage: "flag") }
                     }
                 }
@@ -315,10 +315,13 @@ struct ChatView: View {
 
 /// What a report can be about, the same everywhere.
 enum ReportReason {
+    /// A person, or something they posted.
     static var all: [(String, String)] {
         [(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"),
-         (String(localized: "Something else"), "other")]
+         (String(localized: "Misleading"), "misleading"), (String(localized: "This is illegal"), "illegal"), (String(localized: "Something else"), "other")]
     }
+    /// A comment or a message.
+    static var forWords: [(String, String)] { all.filter { $0.1 != "misleading" } }
 }
 
 // MARK: - The place, and where the two of you have got to

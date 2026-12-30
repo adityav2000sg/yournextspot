@@ -377,7 +377,7 @@ struct VisitConversation: View {
             }
             if !c.mine {
                 Menu {
-                    ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                    ForEach(ReportReason.forWords, id: \.1) { label, reason in
                         Button(label) { Task { await reactions.report(c, on: visitId, reason: reason) } }
                     }
                 } label: { Label("Report comment", systemImage: "flag") }

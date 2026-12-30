@@ -71,8 +71,11 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
         Task {
+            // Waiting for a log to be finished can take minutes: iOS gets its answer now.
+            let waits = await OpenLog.unfinished
+            if waits { DispatchQueue.main.async(execute: done) }
             await opened(response)
-            DispatchQueue.main.async(execute: done)
+            if !waits { DispatchQueue.main.async(execute: done) }
         }
     }
 
@@ -81,6 +84,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String
         let action = response.actionIdentifier
+        // Answers from the banner itself (a verdict, snooze, take me there) open nothing in Chili.
+        if !action.hasPrefix("rate-"), action != "snooze", action != "go" { await OpenLog.closed() }
         #if !APPCLIP
         // The end of the free week: what it did and what happens next. Any other alert: Pro isn't brought up on this opening.
         if kind == "trial" { await MainActor.run { ProNudge.shared.tappedAlert() }; return }

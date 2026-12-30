@@ -661,12 +661,16 @@ struct RootView: View {
     private func openNewOutingInvite() async {
         guard !AppConfig.demo, phase == .active, session.user != nil, API.token != nil else { return }
         await OutingStore.shared.load()
-        guard !Task.isCancelled, !Self.writes(tab), let o = OutingInviteNudge.next(OutingStore.shared.invites),
+        guard !Task.isCancelled, !Self.writes(tab), let o = OutingInviteNudge.next(OutingStore.shared.invites.filter { !heldInvites.contains($0.id) }),
               !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
               trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !Self.somethingOpen else { return }
         OutingInviteNudge.opened(o.id)
+        // One at a time: the others wait in Waiting on you, not one after another over whatever you're doing.
+        heldInvites.formUnion(OutingStore.shared.invites.map(\.id))
         router.openOuting = OutingRef(id: o.id)
     }
+    /// Invitations that were already waiting when one opened. A new one still opens by itself.
+    @State private var heldInvites: Set<String> = []
 
     /// Chili asks for one thing by itself each time it opens: this, a picture of Pro, or a rating. Whichever comes first has it.
     private var openingUsed: Bool {

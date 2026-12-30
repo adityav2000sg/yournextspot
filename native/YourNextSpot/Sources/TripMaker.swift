@@ -159,6 +159,8 @@ final class TripMaker: ObservableObject {
     private var goes = false
     /// A trip that moves to another month, until its days are chosen.
     private var moving: BuiltTrip?
+    /// The problem is the place, not the line: trying again finds the same.
+    private(set) var sparse = false
     /// Everything was said, so the map starts drawing the moment the page opens, while the rest is read behind it.
     @Published private(set) var early = false
 
@@ -196,8 +198,6 @@ final class TripMaker: ObservableObject {
     }
     func stop() { work?.cancel() }
     /// Changed their mind while it's being made: back to what they asked for. Nothing is kept, and no change is used up.
-    /// The problem is the place, not the line: trying again finds the same.
-    private(set) var sparse = false
     func cancel() {
         guard step == .building, trip == nil else { return }
         work?.cancel(); scene.pause()
@@ -361,7 +361,7 @@ final class TripMaker: ObservableObject {
 
     func build() {
         guard let t = found, let last = t.last else { return }
-        problem = nil
+        problem = nil; sparse = false
         step = .building
         work?.cancel()
         needsAccount = API.token == nil
@@ -418,8 +418,10 @@ final class TripMaker: ObservableObject {
             let days = max(1, found.nights.values.filter { $0 == c }.count + 1)
             return Task { () -> Looked in
                 guard let g = await guide(c) else { return Looked(guide: nil, spots: await find([], c, need: days, most: 0, at: 1, wants: wants).spots, cut: true) }
-                let f = await find(g.spots, c, need: days, most: most, at: n == 0 ? 4 : 2, wants: wants)
-                return Looked(guide: g, spots: f.spots, cut: f.cut)
+                let f = await find(g.spots, c, need: days, most: most, at: n == 0 ? 6 : 3, wants: wants)
+                // Opening hours are asked for as soon as its places are known, not when the map gets there.
+                let so = TripDays.plan(found, spots: [c: f.spots], loved: (g.dishes ?? []).map(\.dish), wants: wants, now: .now, home: home)
+                return Looked(guide: g, spots: f.spots, cut: f.cut, hours: Task { await closed(so, in: c, within: 4) })
             }
         }
         var hours: [Task<[String: Set<Int>], Never>] = []
@@ -429,7 +431,7 @@ final class TripMaker: ObservableObject {
             if n == 0 { scene.go(to: c) } else { await scene.fly(to: c) }
             for s in ahead[c] ?? [] where !Task.isCancelled {
                 scene.drop(s, city: c)
-                if !scene.still { try? await Task.sleep(for: .milliseconds(45)) }
+                if !scene.still { try? await Task.sleep(for: .milliseconds(25)) }
             }
             let got = await withTaskCancellationHandler { await jobs[n].value } onCancel: { jobs.forEach { $0.cancel() } }
             guard !Task.isCancelled else { return }
@@ -440,8 +442,7 @@ final class TripMaker: ObservableObject {
             looked += got.spots.count
             pools[c] = got.spots
             let so = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
-            // Opening hours are asked for while its places stand up, not after everything.
-            hours.append(Task { await closed(so, in: c, within: 4) })
+            if let h = got.hours { hours.append(h) }
             await scene.settle(c, chosen: so.flatMap(\.meals).compactMap { m in m.city == c ? m.spot : nil })
         }
         guard !Task.isCancelled else { return }
@@ -451,7 +452,8 @@ final class TripMaker: ObservableObject {
         scene.wrapUp()
         // Shut on the day it's planned for, where OpenStreetMap knows: that meal is chosen again.
         var shut: [String: Set<Int>] = [:]
-        for h in hours { shut.merge(await h.value) { a, _ in a } }
+        // A second and a half more for hours that are slow to come: then the trip is there without them.
+        if let h = await Self.within(1.5, { [hours] in var all: [String: Set<Int>] = [:]; for h in hours { all.merge(await h.value) { a, _ in a } }; return all }) { shut = h }
         for i in 0..<2 {
             let planned = days.flatMap { d in d.meals.compactMap { m in m.spot.map { ($0, d.day.weekday) } } }
             let wrong = Set(planned.filter { $0.0.closed.isEmpty && shut[$0.0.id]?.contains($0.1) == true }.map(\.0.id))
@@ -480,12 +482,13 @@ final class TripMaker: ObservableObject {
         t.redone = TripRules.made(t.country, new: was?.days != t.days) ?? was?.redone
         if Pro.shared.notSold || was?.whole == true { t.whole = true }
         BuiltTrips.shared.add(t, for: was?.id)
+        Self.keepSeen()
         trip = t
         step = .done
     }
     private func fail(_ s: String) { scene.pause(); problem = s }
     /// What a city came back with. `cut`: the line went, so there may be more than this.
-    private struct Looked { let guide: Guide?; let spots: [TripSpot]; let cut: Bool }
+    private struct Looked { let guide: Guide?; let spots: [TripSpot]; let cut: Bool; var hours: Task<[String: Set<Int>], Never>? }
     /// Places already found in a city the map hasn't come to yet.
     private var ahead: [TripCity: [TripSpot]] = [:]
 
@@ -590,7 +593,16 @@ final class TripMaker: ObservableObject {
     /// `cut`: no answer at all, so asking again may well find it.
     enum Found: Sendable { case here(Place), nowhere, cut }
     /// What was found, for as long as the app is open: trying again or changing the trip doesn't ask for it twice.
-    private static var seen: [String: Place] = [:]
+    /// And for a week after that, so the next trip there doesn't run into Apple's limit.
+    private static var seen: [String: Place] = (try? Data(contentsOf: seenFile)).flatMap { try? JSONDecoder().decode(Seen.self, from: $0) }.flatMap { $0.since > .now.addingTimeInterval(-7 * 86_400) ? $0.places : nil } ?? [:]
+    private struct Seen: Codable { let since: Date; let places: [String: Place] }
+    private static var seenFile: URL { URL.cachesDirectory.appending(path: "trip-places.json") }
+    private static var seenSince = (try? Data(contentsOf: seenFile)).flatMap { try? JSONDecoder().decode(Seen.self, from: $0).since }.flatMap { $0 > .now.addingTimeInterval(-7 * 86_400) ? $0 : nil } ?? .now
+    private static func keepSeen() {
+        guard !seen.isEmpty else { return }
+        let all = Seen(since: seenSince, places: seen), to = seenFile
+        Task.detached(priority: .utility) { try? JSONEncoder().encode(all).write(to: to, options: .atomic) }
+    }
     /// Apple Maps asked for a pause: every search waits for it, instead of each running into it.
     private static var quietUntil = Date.distantPast
     private nonisolated static func look(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Found {
@@ -814,5 +826,3 @@ enum TripMadeUp {
 }
 #endif
 #endif
-
-

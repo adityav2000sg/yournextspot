@@ -19,11 +19,12 @@ final class FirstPicks: ObservableObject {
 
     @Published private(set) var city = ""
     @Published private(set) var picks: [Pick] = []
-    private var loading = false
+    /// The load that counts. Signing out ends one still going.
+    private var run = 0
     private static let saved = "firstPicks"
 
     /// Sign-out: the next person gets their own.
-    func reset() { city = ""; picks = []; UserDefaults.standard.removeObject(forKey: Self.saved) }
+    func reset() { run += 1; city = ""; picks = []; UserDefaults.standard.removeObject(forKey: Self.saved) }
 
     /// Still worth offering: not been to, not saved.
     func open(_ s: Store) -> [Pick] {
@@ -37,18 +38,25 @@ final class FirstPicks: ObservableObject {
     }
 
     func load(_ s: Store) async {
-        guard !loading, API.token != nil || AppConfig.demo else { return }
-        loading = true; defer { loading = false }
+        guard API.token != nil || AppConfig.demo else { return }
+        run += 1
+        let me = run
         #if DEBUG
         if AppConfig.demo { city = DemoSpots.homeCity; picks = Self.demo; return }
         #endif
         let today = Visit.dayKey(.now), lang = Locale.preferredLanguages.first ?? ""
-        let (name, _) = await StarterModel.whereabouts(s)
-        guard !name.isEmpty else { return }
-        if let d = UserDefaults.standard.data(forKey: Self.saved), let k = try? JSONDecoder().decode(Kept.self, from: d), k.day == today, k.city == name, k.lang == lang {
-            if picks != k.picks { city = name; picks = k.picks }
-            return
-        }
+        let kept = UserDefaults.standard.data(forKey: Self.saved).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }.flatMap { $0.day == today && $0.lang == lang ? $0 : nil }
+        func show(_ k: Kept) { if picks != k.picks { city = k.city; picks = k.picks } }
+        // Offline the city can't be named from where they are: today's are still today's.
+        guard Connectivity.shared.online else { if let kept { show(kept) }; return }
+        let (name, at) = await StarterModel.whereabouts(s)
+        guard me == run, !name.isEmpty else { return }
+        if let kept, kept.city == name { show(kept); return }
+        var centre = at
+        if centre == nil { centre = try? await CLGeocoder().geocodeAddressString(name).first?.location?.coordinate }
+        // Without knowing where the city is, a place of the same name on the other side of the world would do.
+        guard me == run, let centre else { return }
+        let middle = CLLocation(latitude: centre.latitude, longitude: centre.longitude)
         let who = s.owner
         guard let out: Out = try? await API.call("GET", "/starter", query: ["city": name], timeout: 12) else { return }
         let mine = Set((s.visits.map(\.place) + s.wantToGo).map(Outlet.key))
@@ -57,14 +65,15 @@ final class FirstPicks: ObservableObject {
         let order = vouched.filter { $0.by == "guide" } + vouched.filter { $0.by != "guide" }
         func first(_ kind: Experience) async -> Pick? {
             for it in order.filter({ ($0.kind ?? "restaurant") == kind.rawValue }).prefix(4) {
-                guard let p = await GuideProgress.find(.init(it.name, name, nil, kind.rawValue)), !mine.contains(Outlet.key(p)) else { continue }
+                guard let p = await GuideProgress.find(.init(it.name, name, nil, kind.rawValue)), !mine.contains(Outlet.key(p)),
+                      middle.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 40_000 else { continue }
                 return Pick(place: p, why: it.why ?? "")
             }
             return nil
         }
         async let r = first(.restaurant), c = first(.coffee), b = first(.bar)
         let found = [await r, await c, await b].compactMap { $0 }
-        guard s.owner == who, !found.isEmpty else { return }
+        guard me == run, s.owner == who, !found.isEmpty else { return }
         withAnimation(Weight.fade) { city = name; picks = found }
         UserDefaults.standard.set(try? JSONEncoder().encode(Kept(day: today, city: name, lang: lang, picks: found)), forKey: Self.saved)
     }
@@ -82,13 +91,18 @@ final class FirstPicks: ObservableObject {
 struct FirstPicksShelf: View {
     @EnvironmentObject private var store: Store
     @ObservedObject private var first = FirstPicks.shared
+    @ObservedObject private var session = Session.shared
+    @ObservedObject private var net = Connectivity.shared
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let open = first.open(store)
-        Group {
+        // Never an empty Group: with nothing in it, it wouldn't load.
+        VStack(alignment: .leading, spacing: 0) {
             if store.friends.isEmpty, !open.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    EmberTitle(title: String(localized: "Good places to start in \(loc(first.city))")).padding(.bottom, 8)
+                    Text("Good places to start in \(locCity(first.city))").typo(.section).foregroundStyle(Ember.ink)
+                        .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                     ForEach(Array(open.enumerated()), id: \.element.id) { i, p in
                         if i > 0 { Hairline() }
                         ZoomLink(value: .place(p.place)) {
@@ -111,7 +125,8 @@ struct FirstPicksShelf: View {
                 .padding(.horizontal, Theme.margin)
             }
         }
-        .task(id: store.city.id) { if store.friends.isEmpty { await first.load(store) } }
+        // Again after signing in, back online, or back from allowing location in Settings.
+        .task(id: "\(store.city.id)|\(session.user?.id ?? "")|\(net.online)|\(phase == .active)") { if phase == .active, store.friends.isEmpty { await first.load(store) } }
     }
 }
 #endif

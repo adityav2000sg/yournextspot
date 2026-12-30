@@ -33,7 +33,7 @@ final class Critics: ObservableObject {
         if Date.now.timeIntervalSince(since) > 86_400 { known = [:]; since = .now }
         var new: [String: Place] = [:]
         for p in places where known[Self.key(p)] == nil && !asking.contains(Self.key(p)) { new[Self.key(p)] = p }
-        guard !new.isEmpty else { return }
+        guard !new.isEmpty else { if places.allSatisfy({ known[Self.key($0)] != nil }) { failed = false }; return }
         #if DEBUG
         if AppConfig.demo { for (k, p) in new { known[k] = Self.demo(p) }; return }
         #endif
@@ -46,7 +46,10 @@ final class Critics: ObservableObject {
         for start in stride(from: 0, to: all.count, by: 500) {
             let keys = Array(all[start..<min(start + 500, all.count)])
             let body = Ask(places: keys.map { k in let p = new[k]!; return .init(name: String(p.name.prefix(160)), kind: p.experience.rawValue, city: String(p.cityKey.prefix(100))) })
-            guard let out: Out = try? await API.call("POST", "/critics", body: body, timeout: 12), Store.shared.owner == who, out.places.count == keys.count else { failed = true; return }
+            let out: Out? = try? await API.call("POST", "/critics", body: body, timeout: 12)
+            // Somebody else is signed in now, or the page that asked has closed.
+            guard Store.shared.owner == who, !Task.isCancelled else { return }
+            guard let out, out.places.count == keys.count else { failed = true; return }
             for (k, a) in zip(keys, out.places) { known[k] = a }
         }
         failed = false
@@ -188,7 +191,7 @@ struct CriticsView: View {
             }
         } else if store.visits.isEmpty {
             Text("Log somewhere you've been. If a guide has it too, you'll see who's right.").font(.system(.body)).foregroundStyle(Ember.ink2)
-        } else if loaded, visit == nil {
+        } else if visit == nil, critics.failed || loaded && critics.spots(store).allSatisfy({ $0.lists != nil }) {
             Text(critics.failed ? "The lists didn't load. Check your connection and come back." : "None of your spots are on a best list yet. When one is, you'll see who's right.")
                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
@@ -234,9 +237,11 @@ struct CriticsView: View {
                         }
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        RatingMark(rating: r.rating, size: 28).accessibilityLabel(r.rating.word)
+                        RatingMark(rating: r.rating, size: 28)
                     }
                     .padding(.vertical, 12)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(r.place.name), \(critics.answer(r.place)?.lists.first?.title ?? ""), \(r.rating.word)")
                 }
                 .buttonStyle(.row)
             }
@@ -281,7 +286,8 @@ struct CriticsRow: View {
     @ObservedObject private var critics = Critics.shared
     var body: some View {
         let row = CriticsView.rows(CriticsScore(critics.spots(store))).first
-        Group {
+        // Never an empty Group: with nothing in it, it wouldn't ask.
+        VStack(alignment: .leading, spacing: 0) {
             if let row { NavigationLink(value: Route.critics) { PlainRowLabel(title: String(localized: "You against the critics"), subtitle: row.0) }.buttonStyle(.row).accessibilityIdentifier("critics.row") }
         }
         .task(id: store.visits.count) { await critics.learn(store.visits.map(\.place)) }

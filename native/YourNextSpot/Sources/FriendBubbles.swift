@@ -6,6 +6,8 @@ struct FriendBubbles: View {
     @Binding var text: String
     /// Only people you've been out with, where anyone else could find nothing.
     var beenOutWith = false
+    /// Which friend it was, as two can share a name.
+    var onPick: (Friend) -> Void = { _ in }
     @EnvironmentObject private var store: Store
     @State private var picks = 0
 
@@ -35,10 +37,17 @@ struct FriendBubbles: View {
                         Button {
                             text = FriendTyping.finish(text, with: f.id, Self.names(store, beenOutWith: beenOutWith))
                             picks += 1
+                            onPick(f)
                         } label: {
                             HStack(spacing: 8) {
                                 Avatar(friend: f, size: 32)
-                                Text(f.name).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).fixedSize()
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(f.name).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).fixedSize()
+                                    // Two with the same name are told apart.
+                                    if let u = f.username, friends.contains(where: { $0.id != f.id && FriendTyping.fold($0.name) == FriendTyping.fold(f.name) }) {
+                                        Text(verbatim: "@" + u).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize()
+                                    }
+                                }
                             }
                             .padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 8).frame(minHeight: 48)
                             .quiet(Capsule())

@@ -1,0 +1,85 @@
+import XCTest
+
+/// Chili for somebody new, with nobody on it yet: something good back before the first log, your verdict beside the
+/// critics', and a Friends page that isn't empty. Runs on the demo; nothing reaches the server.
+final class AloneUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
+
+    private func launch(_ args: [String]) {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES"] + args
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launch()
+    }
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+    }
+    private func text(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
+    private func id(_ i: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: i).firstMatch }
+    /// Down until it can be tapped, clear of the tab bar.
+    private func reach(_ e: XCUIElement, _ why: String) {
+        for _ in 0..<10 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.height - 100) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.exists && e.isHittable, why)
+    }
+
+    /// Nothing logged, nobody added: three places, each with who vouches for it, and one opens.
+    func testDayOneGivesSomethingBack() {
+        launch(["-dayOne"])
+        XCTAssertTrue(text("Your map's looking hungry.").waitForExistence(timeout: 20)); sleep(2); shot("day-one")
+        reach(id("first.pick.0"), "No first picks on day one"); shot("day-one-picks")
+        XCTAssertTrue(id("first.pick.0").label.contains("Odette") && id("first.pick.0").label.contains("50 Best"), "No vote behind it: \(id("first.pick.0").label)")
+        reach(id("first.pick.2"), "Not one of each kind")
+        id("first.pick.2").tap()
+        XCTAssertTrue(app.buttons["Log a visit"].waitForExistence(timeout: 10) || text("The Tippling Club").waitForExistence(timeout: 5)); sleep(1); shot("day-one-place")
+    }
+
+    /// Friends with nobody on it: a line that asks for a first log, the invitation, and nothing made up.
+    func testFriendsBeforeYouHaveAny() {
+        launch(["-dayOne", "-tab", "friends"])
+        XCTAssertTrue(text("Take on the critics.").waitForExistence(timeout: 20)); sleep(1); shot("friends-none")
+        XCTAssertFalse(id("critics.title").exists)
+        reach(app.buttons["Send your invite"], "No way to invite anyone"); shot("friends-none-invite")
+    }
+
+    /// The same page with places logged: how you compare, and the whole list behind it.
+    func testFriendsShowsYouAgainstTheCritics() {
+        launch(["-noFriends", "-tab", "friends"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'of their'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "No score"); sleep(1); shot("friends-critics")
+        row.tap()
+        XCTAssertTrue(id("critics.title").waitForExistence(timeout: 8)); sleep(1); shot("critics-all")
+        XCTAssertEqual(id("critics.title").label, "You against the critics")
+        XCTAssertFalse(app.buttons["Share my verdict"].exists)
+        reach(text("Their picks, your verdicts"), "The places behind the score aren't there"); shot("critics-places")
+    }
+
+    /// Verdict first, then what the guides said, and that page opens and closes over the finished card.
+    func testAfterALogTheGuidesHaveTheirSay() {
+        launch(["-dayTwo", "-place", "odette", "-log"])
+        let save = app.buttons["Log it"], verdict = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20)); XCTAssertTrue(verdict.waitForExistence(timeout: 5))
+        XCTAssertFalse(text("best list").exists, "The guides spoke before the verdict")
+        verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.76)).tap(); shot("critics-verdict")
+        save.tap()
+        let done = app.buttons["Done"]
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(3); shot("critics-moment")
+        reach(id("moment.critics"), "The guides aren't on the card")
+        id("moment.critics").tap()
+        XCTAssertTrue(id("critics.title").waitForExistence(timeout: 8)); sleep(1); shot("critics-one")
+        XCTAssertNotEqual(id("critics.title").label, "You against the critics", "It says nothing about this verdict")
+        XCTAssertTrue(app.buttons["Share my verdict"].isHittable)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 6) && done.isHittable, "Closing it closed the finished card too")
+    }
+
+    /// Just started, two visits in: the picks and the critics are on Home too.
+    func testDayTwo() {
+        launch(["-dayTwo"])
+        sleep(4); shot("day-two")
+        reach(id("critics.row"), "Home doesn't compare them with the critics"); shot("day-two-critics")
+    }
+}

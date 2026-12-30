@@ -118,4 +118,11 @@ check("quiet and alone", mine { $0.vibes = ["quiet", "alone"] }?.visit.name == "
 if case .several(let l, let total) = mineDiary.answer({ var f = AskFilters(); f.vibes = ["alone"]; return f }()) { check("where did I go alone", total == 3 && l[0].name == "Meh Place", l.map(\.name)) } else { check("where did I go alone", false) }
 check("asked without the server", AskGuess.intent("Somewhere good on my own tonight") == .places)
 
+// Two friends called Priya: the one picked is the one meant
+var twoPriyas = AskDiary(visits: [v("One", "bar", "2026-10-01", 5, with: ["Priya"]), v("Two", "bar", "2026-10-02", 5, with: ["Priya"]), v("Three", "bar", "2026-10-03", 5, with: ["Priyanka"])])
+twoPriyas.visits[0].peopleIds = ["a"]; twoPriyas.visits[1].peopleIds = ["b"]; twoPriyas.visits[2].peopleIds = ["c"]
+func withPriya(_ chosen: [AskDiary.Someone]) -> [String] { var f = AskFilters(); f.people = ["Priya"]; twoPriyas.chosen = chosen; return names(twoPriyas.answer(f)) }
+check("the second Priya only", withPriya([.init(id: "b", name: "Priya")]) == ["Two"], withPriya([.init(id: "b", name: "Priya")]))
+check("nobody picked: everyone it could be", withPriya([]).count == 3)
+
 print("\(ran - failed) of \(ran) passed"); exit(failed == 0 ? 0 : 1)

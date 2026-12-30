@@ -36,6 +36,8 @@ struct AskVisit: Equatable, Identifiable {
     /// 1 never again … 5 obsessed.
     var rating: Int
     var dishes: [Dish] = []
+    /// Friends who were there, by who they are: a name can be two people's.
+    var peopleIds: Set<String> = []
     var note = "", people: [String] = [], vibes: [String] = [], moment = ""
     var hasPhoto = false
     /// What they paid, when they wrote it: the symbol and the number.
@@ -75,6 +77,9 @@ struct AskCount: Equatable {
 
 struct AskDiary {
     var visits: [AskVisit]
+    /// Friends picked by hand for this question. Their name then means only them.
+    struct Someone: Equatable { var id: String, name: String }
+    var chosen: [Someone] = []
     /// The country's name for a code, in the phone's language and in English.
     var countryNames: (String) -> [String] = { code in
         code.isEmpty ? [] : [Locale(identifier: "en_US").localizedString(forRegionCode: code.uppercased()), Locale.current.localizedString(forRegionCode: code.uppercased())].compactMap { $0 }
@@ -219,7 +224,10 @@ struct AskDiary {
         if f.month > 0, Int(v.day.dropFirst(5).prefix(2)) != f.month { return false }
         if f.verdict == "loved", v.rating < 4 { return false }
         if f.verdict == "disliked", v.rating > 2 { return false }
-        if !f.people.allSatisfy({ p in v.people.contains { Self.has($0, p) } || Self.has(v.note, p) }) { return false }
+        if !f.people.allSatisfy({ p in
+            let exact = chosen.filter { Self.fold($0.name) == Self.fold(p) }, meant = exact.isEmpty ? chosen.filter { Self.has($0.name, p) || Self.has(p, $0.name) } : exact
+            return meant.isEmpty ? v.people.contains { Self.has($0, p) } || Self.has(v.note, p) : meant.contains { v.peopleIds.contains($0.id) }
+        }) { return false }
         if !f.where.isEmpty, !isIn(v, f.where, question) { return false }
         if !f.cuisines.isEmpty, !f.cuisines.contains(where: { c in Self.has(v.cuisine, c) || Self.has(v.note, c) }) { return false }
         if !ignoring.contains(.vibes), !f.vibes.isEmpty,

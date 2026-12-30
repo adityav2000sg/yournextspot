@@ -26,6 +26,8 @@ struct AskView: View {
     @FocusState private var writing: Bool
     @State private var text = ""
     @State private var typed = 0
+    /// Friends picked from the bubbles for this question.
+    @State private var named: [Friend] = []
     @State private var path = NavigationPath()
     /// The suitcase is on its way down into the Trips tab.
     @State private var sinking = false
@@ -112,14 +114,14 @@ struct AskView: View {
                                 ScrollView { words }.scrollBounceBehavior(.basedOnSize)
                             }
                         }
-                        if naming && !resting { FriendBubbles(text: $text).padding(.vertical, 8) } else { followUps }
+                        if naming && !resting { FriendBubbles(text: $text) { named.append($0) }.padding(.vertical, 8) } else { followUps }
                     }
                     .animation(Weight.fade, value: naming)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
                     field
                         // At rest the names float over the foot of the shape, which stays exactly as it was.
                         .overlay(alignment: .top) {
-                            VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text).padding(.vertical, 8) } }
+                            VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text) { named.append($0) }.padding(.vertical, 8) } }
                                 .fixedSize(horizontal: false, vertical: true)
                                 .animation(Weight.fade, value: naming)
                                 .alignmentGuide(.top) { $0[.bottom] }
@@ -423,8 +425,10 @@ struct AskView: View {
 
     private func send(_ q: String) {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        writing = false; text = ""; landed = false; picture = nil
-        Task { await talk.ask(q) }
+        // One whose name was typed away again isn't meant any more.
+        let who = named.filter { FriendTyping.fold(q).contains(FriendTyping.fold($0.name)) }
+        writing = false; text = ""; landed = false; picture = nil; named = []
+        Task { await talk.ask(q, who) }
     }
 
     private func clear() { talk.clear(); picture = nil; landed = false }

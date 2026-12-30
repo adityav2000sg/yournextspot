@@ -102,7 +102,7 @@ enum MenuReader {
         let named = links.contains { $0.score >= 8 }
         var parts: [Part] = [], others: [MenuLink] = [], title: String?, original: URL?
         if named {
-            let c = named(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
+            let c = toldApart(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
             others = c.others
             if c.asks { return .menu(made([], title: nil, others: others, fallback: home.url)) }
             if !c.others.isEmpty { title = c.same.first.map(self.title) }
@@ -152,7 +152,7 @@ enum MenuReader {
         var out: [Part] = [], original: URL?
         // A page can link back to the pages we came from.
         let links = MenuLinks.find(html, base: p.url).filter { opens($0.url) && $0.score >= 8 && !v.asked.contains(MenuLinks.plain($0.url)) }
-        let c = links.isEmpty ? MenuLinks.Choice(same: [], others: []) : named(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
+        let c = links.isEmpty ? MenuLinks.Choice(same: [], others: []) : toldApart(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
         if c.asks { return ([], c.others, nil, nil, true) }
         for l in c.same {
             guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
@@ -181,7 +181,7 @@ enum MenuReader {
     }
 
     /// Links that all say "View menu" are told apart by their address, or a branch would vanish behind its twin.
-    private static func named(_ c: MenuLinks.Choice) -> MenuLinks.Choice {
+    private static func toldApart(_ c: MenuLinks.Choice) -> MenuLinks.Choice {
         var c = c
         let all = c.same + c.others, said = Dictionary(all.map { (title($0).lowercased(), Set([$0.url])) }, uniquingKeysWith: { $0.union($1) })
         let short = Dictionary(all.map { (address($0.url).lowercased(), Set([$0.url])) }, uniquingKeysWith: { $0.union($1) })

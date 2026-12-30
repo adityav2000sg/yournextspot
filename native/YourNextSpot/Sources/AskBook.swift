@@ -112,7 +112,7 @@ extension AskTalk {
             return reply(talk)
         }
         // Started before and not finished: still the same booking.
-        let was = Tables.shared.open.flatMap { Outlet.same($0.table.place, p) ? $0.table.id : nil }
+        let was = Tables.shared.tried.flatMap { Outlet.same($0.place, p) ? $0.id : nil }
         return reply(TableTalk(place: p, want: note.want, ways: await BookingWays.of(p), counts: true, also: note.also, id: was ?? UUID()))
     }
 

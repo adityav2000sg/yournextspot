@@ -130,6 +130,64 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(kept.exists, "The dish isn't on the visit")
     }
 
+    // MARK: Half-way, twice, and no signal
+
+    /// Swiped away before a verdict: nothing is saved, and Log it opens on the question again.
+    func testSwipedAwaySavesNothing() {
+        launch(here: "cicheti")
+        logIt()
+        XCTAssertTrue(app.buttons["Solid"].firstMatch.waitForExistence(timeout: 8)); sleep(1)
+        let bar = app.navigationBars["Log it"].firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForNonExistence(timeout: 5), "It didn't swipe away")
+        logIt()
+        XCTAssertTrue(app.buttons["Solid"].firstMatch.waitForExistence(timeout: 8), "Something was saved")
+        XCTAssertFalse(app.buttons["Log separately"].exists, "Something was saved")
+    }
+
+    /// Two quick taps on a verdict are one visit: one Undo and there's none.
+    func testTappedTwiceIsOneVisit() {
+        launch(here: "cicheti")
+        logIt()
+        app.buttons["Solid"].firstMatch.wait().doubleTap()
+        done(nil)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Log separately"].exists, "The second tap made a second visit")
+    }
+
+    /// Out to another app and back between the two taps: still the same question, and one visit.
+    func testLeavingBetweenTheTaps() {
+        launch(here: "cicheti")
+        logIt()
+        XCTAssertTrue(app.buttons["Solid"].firstMatch.waitForExistence(timeout: 8))
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()
+        app.buttons["Solid"].firstMatch.wait().tap()
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()   // and straight after the verdict
+        done(nil)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Log separately"].exists, "Leaving made a second visit")
+    }
+
+    /// No signal and nothing of yours around: the verdict is kept, and its name is asked for once you're back online.
+    func testNoSignal() {
+        launch(here: "nowhere", ["-offline"])
+        logIt()
+        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("offline")
+        app.buttons["Would go back"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
+        app.terminate()
+        launch(here: "nowhere")
+        let ask = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Which place was it?'")).firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 20), "The verdict was lost")
+        show(ask); ask.tap()
+        let forget = app.buttons["Forget it"]
+        XCTAssertTrue(app.staticTexts["Which one was it?"].waitForExistence(timeout: 20)); sleep(1); shot("named-later")
+        show(forget); forget.tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 8), "It's still asking")
+    }
+
     // MARK: Large text
 
     /// The largest text Chili shows: the verdicts stack, and both taps are still there.

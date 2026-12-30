@@ -37,6 +37,18 @@ final class FreeLimitsUITests: XCTestCase {
         theAsk("Five receipts a month are free.", "receipt")
         app.buttons["pro.ask.other"].tap()
         XCTAssertTrue(app.buttons["Add a dish or a drink"].waitForExistence(timeout: 8), "Typing it in went nowhere"); shot("receipt by hand")
+        // Half typed, it survives a swipe down, a trip out of the app and a Cancel by mistake.
+        let total = app.textFields["receipt.total"]
+        reach(total, "The total").tap(); total.typeText("1,234.50"); shot("receipt half typed")
+        if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
+        app.navigationBars.staticTexts["The bill"].firstMatch.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch); sleep(1)
+        XCTAssertTrue(total.exists, "A swipe down threw the bill away")
+        XCUIDevice.shared.press(.home); sleep(1); app.activate(); sleep(1)
+        XCTAssertEqual(total.value as? String, "1,234.50", "Leaving the app lost the total")
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 5), "Cancel didn't ask first"); shot("receipt cancel")
+        app.buttons["Discard changes"].tap()
+        XCTAssertTrue(total.waitForNonExistence(timeout: 5))
     }
 
     // MARK: The tab
@@ -61,8 +73,16 @@ final class FreeLimitsUITests: XCTestCase {
         reach(app.buttons["tab.row"], "The tab").tap()
         XCTAssertTrue(app.descendants(matching: .any)["tab.sum"].waitForExistence(timeout: 8)); sleep(1); shot("tab everyone")
         func row(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }
+        // Looking uses nothing up, and a swipe back that stops halfway leaves the page as it was.
+        reach(row("Arjun"), "Arjun").tap()
+        let person = app.descendants(matching: .any)["tab.person"]
+        XCTAssertTrue(person.waitForExistence(timeout: 8))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(1)
+        if person.exists { app.navigationBars.buttons.firstMatch.tap() }
+        sleep(1)
         reach(row("Priya"), "Priya").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8)); XCTAssertFalse(asked.exists); sleep(1); shot("tab Priya")
+        XCTAssertTrue(person.waitForExistence(timeout: 8)); XCTAssertFalse(asked.exists, "Looking at one used up the free one"); sleep(1); shot("tab Priya")
         reach(app.buttons["tab.settle"], "Priya has paid").tap()
         XCTAssertTrue(app.staticTexts["You and Priya are all square."].waitForExistence(timeout: 6) || app.descendants(matching: .any)["tab.person"].label.contains("all square")); sleep(1); shot("tab square")
         app.buttons["Undo"].firstMatch.tap(); XCTAssertTrue(app.buttons["tab.settle"].waitForExistence(timeout: 6), "Undo did nothing")

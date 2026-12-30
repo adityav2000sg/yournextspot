@@ -283,7 +283,8 @@ private struct FindPhoto: View {
             .clipped()
             .accessibilityLabel("Your photo")
             .task(id: file) {
-                let i = PastFinds.image(file)
+                let i = await PastFinds.ready(file)
+                guard !Task.isCancelled else { return }
                 withAnimation(Weight.fade) { image = i }
             }
     }

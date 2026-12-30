@@ -57,7 +57,7 @@ final class PastPhotosUITests: XCTestCase {
         func step(_ s: String) { print("STREET past \(Date.now.formatted(date: .omitted, time: .standard)) \(s)") }
         addTeardownBlock {
             let log = ((try? String(contentsOfFile: stalls, encoding: .utf8)) ?? "no log").split(separator: "\n")
-            step("app stuck \(log.count { $0.hasPrefix("STUCK") }) times")
+            step("app stuck \(log.filter { $0.hasPrefix("STUCK") }.count) times")
             for l in log.prefix(260) { print("STREET   " + l.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ").prefix(220)) }
         }
         let app = go(["-pastDemo", "-stallLog", stalls])

@@ -30,12 +30,8 @@ struct PastFind: Codable, Identifiable, Hashable {
 @MainActor
 final class PastFinds: ObservableObject {
     static let shared = PastFinds()
-    /// The one switch for photos from the past. Off, no screen offers them: 1.3.6 goes out without them, 1.3.7 is the plan.
-    #if DEBUG
-    nonisolated static let on = Launch.has("-pastOn")
-    #else
-    nonisolated static let on = false
-    #endif
+    /// The one switch for photos from the past: false takes them off every screen.
+    nonisolated static let on = true
 
     /// Waiting for an answer: ones with a name to offer first, then the newest.
     @Published private(set) var finds: [PastFind] = []
@@ -93,6 +89,11 @@ final class PastFinds: ObservableObject {
     nonisolated private static func file(_ id: String, in dir: URL) -> URL { dir.appendingPathComponent(id + ".jpg") }
 
     static func image(_ id: String) -> UIImage? { UIImage(contentsOfFile: file(id, in: folder).path) }
+    /// Ready to draw, opened off the main thread: opening it while the screen slides up makes the slide stutter.
+    static func ready(_ id: String) async -> UIImage? {
+        let at = file(id, in: folder)
+        return await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: at.path)?.preparingForDisplay() }.value
+    }
 
     private func save() {
         guard let d = try? JSONEncoder().encode(Saved(finds: finds, waiting: waiting)) else { return }

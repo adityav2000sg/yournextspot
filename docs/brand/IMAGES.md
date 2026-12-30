@@ -9,20 +9,23 @@ Status: proposed 30 December 2026, waiting for Boss's yes. There are three kinds
 
 ## The six photos
 
-All by one photographer, Airam Dato-on, so they share one light: dark room, one warm lamp, one thing on the table. Pexels licence: free,
+All by one photographer, Airam Dato-on, so they share one light: dark room, one warm lamp, one thing to look at. Pexels licence: free,
 no credit needed, changes allowed. Never as a logo, never sold as they are, never as if the bar or the people in them back Chili.
 
 | File | Its one job | Source |
 |---|---|---|
 | `photos/oyster.jpg` | Bills | Pexels 33712150 |
 | `photos/nigiri.jpg` | Trips and new cities | Pexels 33712134 |
-| `photos/pour.jpg` | Ask Chili | Pexels 29707923 |
-| `photos/martini.jpg` | Picks | Pexels 29707920 |
+| `photos/fried-chicken.jpg` | Ask Chili | Pexels 30682898 |
+| `photos/yakitori.jpg` | Picks | Pexels 30682902 |
 | `photos/old-fashioned.jpg` | Your past | Pexels 29707925 |
 | `photos/latte.jpg` | First day, and cafés | Pexels 34163980 |
 
 A new photo joins only if it could be the seventh from the same evening: dark, one warm light, one subject, room for the words below. No
 forks held up, no messy or half-eaten plates, no faces, no brand names, no landmarks. If it needs explaining, leave it out.
+
+One drink in six at most: Chili is open from age 13. A line that could read as "have another" goes with food, never with a drink. Mix the
+everyday with the special, so it never looks like fine dining only.
 
 ## The C, in six colours
 

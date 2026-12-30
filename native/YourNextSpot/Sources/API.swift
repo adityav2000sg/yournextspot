@@ -317,9 +317,6 @@ final class Session: NSObject, ObservableObject {
         Keychain.set(r.token, for: "token")
         Store.shared.adopt(owner: r.user.id)
         save(r.user)
-        #if !APPCLIP
-        Tables.shared.load()
-        #endif
         // What you said in onboarding goes up now; otherwise your account's copy comes down.
         Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
@@ -349,7 +346,7 @@ final class Session: NSObject, ObservableObject {
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)
         #if !APPCLIP
-        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id) }
+        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id); Tables.shared.back(for: id) }
         #endif
         if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }

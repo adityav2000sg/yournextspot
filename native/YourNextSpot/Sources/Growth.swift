@@ -119,7 +119,7 @@ struct ChiliStatsView: View {
         }
         .navigationTitle("Chili stats")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .pullToRefresh { await load() }
         .task { if stats == nil { await load() } }
     }
 

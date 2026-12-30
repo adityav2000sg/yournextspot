@@ -298,7 +298,7 @@ struct FriendProfileView: View {
             }
         }
         .task { await profiles.load(friend) }
-        .refreshable { await profiles.load(friend, force: true) }
+        .pullToRefresh { await profiles.load(friend, force: true) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in
             TasteSharePreview(card: c.card) { present(c.card) }.environmentObject(store).environmentObject(session)
@@ -339,7 +339,7 @@ struct FriendProfileView: View {
         let v = TasteMatch.verdict(card.agreement)
         RichShare.present(image: TasteShareCard.image(card), url: nil,
                           text: String(localized: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name)."),
-                          title: String(localized: "Our taste match"))
+                          title: String(localized: "Our taste match"), counts: .taste)
     }
 
     private func header(_ s: FriendSummary) -> some View {

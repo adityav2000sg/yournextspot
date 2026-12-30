@@ -272,7 +272,7 @@ struct WrappedView: View {
             VStack(spacing: 18) {
                 RichShareButton(image: { item.image }, url: nil,
                                 text: String(localized: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)"),
-                                title: String(localized: "My \(String(d.year)) on Chili")) {
+                                title: String(localized: "My \(String(d.year)) on Chili"), counts: .hottakes) {
                     Label("Share my \(String(d.year)) Hot Takes", systemImage: "square.and.arrow.up").font(Typo.headline)
                 }
                 // The year as a 15-second map video, for Reels, TikTok and Stories: a quiet line well under the share button.
@@ -398,7 +398,7 @@ struct WrappedView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer()
                     HTKicker(text: String(localized: "Your world"))
-                    Text(d.cities.count == 1 ? "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
+                    Text(d.cities.count == 1 ? d.visits < 10 ? "One city so far." : "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
                         .font(Typo.fixedDisplay(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                     HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
                     Spacer()

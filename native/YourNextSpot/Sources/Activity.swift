@@ -53,9 +53,8 @@ final class ActivityStore: ObservableObject {
             more = before != nil
             failed = false
             loadedAt = .now
-        } catch is CancellationError {
         } catch {
-            if Store.shared.owner == who { failed = true }
+            if Store.shared.owner == who, !Task.isCancelled { failed = true }
         }
     }
 
@@ -145,8 +144,9 @@ struct ActivityView: View {
                     }
                 } else if items != nil {
                     Text("Nothing yet. Likes, comments and friend requests show up here.")
-                        .font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 24)
+                        .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 24)
                         .fixedSize(horizontal: false, vertical: true)
+                    if store.friends.isEmpty { InviteShareLink { Label("Send your invite", systemImage: "square.and.arrow.up") }.buttonStyle(.ember).padding(.top, 20) }
                 } else if activity.failed {
                     LoadFailedRow { await activity.load(force: true) }.padding(.top, 12)
                 } else {
@@ -161,7 +161,7 @@ struct ActivityView: View {
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
-        .refreshable { await activity.load(force: true); await settle() }
+        .pullToRefresh { await activity.load(force: true); await settle() }
         .task { await activity.load(force: true); await settle() }
     }
 
@@ -308,7 +308,7 @@ struct FriendFeedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
-        .refreshable { await store.pullFriends() }
+        .pullToRefresh { await store.pullFriends() }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
             ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                 Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }

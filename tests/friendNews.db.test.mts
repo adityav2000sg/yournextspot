@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pushText } from "../server/src/lib/pushText.ts";
+import { pushText, quoted } from "../server/src/lib/pushText.ts";
 
 test("the app's own words, whoever says them", () => {
   const v = { who: "Sara", place: "Kiln", verdict: 5, kind: "restaurant", area: null, note: null, yesterday: false };
-  assert.deepEqual(pushText.wentTo(v, "en"), { title: "Sara went to Kiln", body: "And called it Obsessed. It's on your hit list. Your move." });
+  assert.deepEqual(pushText.wentTo(v, "en"), { title: "Sara went to Kiln", body: "It's on your hit list, and the verdict was Obsessed." });
+  assert.deepEqual(pushText.wentTo({ ...v, yesterday: true, note: "Clay pot glass noodles. Counter seats only." }, "en"),
+    { title: "Sara went to Kiln yesterday", body: "It's on your hit list, and the verdict was Obsessed. “Clay pot glass noodles. Counter seats only”." });
+  assert.equal(pushText.lovedIt(v, "en").body, "You haven't been yet.");
+  assert.equal(pushText.lovedIt({ ...v, kind: "coffee", area: "Soho", note: "Best flat white in town!" }, "en").body, "A café in Soho. “Best flat white in town!”");
+  assert.equal(pushText.lovedIt({ ...v, kind: "bar", area: "Praga" }, "pl").body, "Bar, Praga.");
   assert.deepEqual([pushText.lovedIt(v, "en").title, pushText.lovedIt({ ...v, verdict: 4 }, "en").title], ["Sara is obsessed with Kiln", "Sara would go back to Kiln"]);
   for (const l of ["es", "pt-BR", "pt-PT", "pl"] as const) for (const f of [pushText.wentTo, pushText.lovedIt]) assert.ok(f(v, l).title.includes("Kiln") && f(v, l).title.includes("Sara"));
+});
+
+test("a friend's note is said whole, or its first sentence, or not at all", () => {
+  assert.equal(quoted(null), null);
+  assert.equal(quoted("ok"), null);
+  assert.equal(quoted("  Sit at\n the counter. "), "“Sit at the counter”.");
+  assert.equal(quoted("Get the crab. " + "And then everything else on the menu, twice over. ".repeat(4)), "“Get the crab”.");
+  assert.equal(quoted("so good ".repeat(30)), null);
 });
 
 // Who hears what, and when, against a real Postgres. Skipped without a database; CI has one.

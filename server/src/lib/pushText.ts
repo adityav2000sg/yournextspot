@@ -48,6 +48,26 @@ const verdictWord = (v: number, l: Lang) => VERDICTS[l][Math.min(5, Math.max(1, 
 type T = Record<Lang, Alert>;
 const pick = (t: T, l: Lang) => t[l] ?? t.en;
 
+/** A friend's own words: the whole note, or its first sentence if that's short enough to read at a glance. Never cut off half way. */
+export function quoted(note: string | null): string | null {
+  const tidy = (t: string) => t.replace(/^[\s.,;:"“”]+|[\s.,;:"“”]+$/g, "");
+  const flat = (note ?? "").split(/\s+/).filter(Boolean).join(" "), whole = tidy(flat), size = (t: string) => [...t].length;
+  const text = size(whole) <= 90 ? whole : tidy(flat.split(/[.!?]/)[0]);
+  return size(text) >= 8 && size(text) <= 90 ? `“${text}”${/[!?]$/.test(text) ? "" : "."}` : null;
+}
+
+/** "A café in Tiong Bahru." Nothing without an area. */
+function sortOf(kind: string, area: string | null, l: Lang): string | null {
+  const where = (area ?? "").trim();
+  if (!where) return null;
+  const i = kind === "bar" ? 2 : kind === "coffee" ? 1 : 0;
+  return {
+    en: ["A restaurant", "A café", "A bar"][i] + ` in ${where}.`, es: ["Un restaurante", "Un café", "Un bar"][i] + ` en ${where}.`,
+    "pt-BR": ["Um restaurante", "Um café", "Um bar"][i] + ` em ${where}.`, "pt-PT": ["Um restaurante", "Um café", "Um bar"][i] + ` em ${where}.`,
+    pl: ["Restauracja", "Kawiarnia", "Bar"][i] + `, ${where}.`,
+  }[l];
+}
+
 /** What's known about a friend's visit, for the lines about one. `yesterday`: where the reader is. */
 export type FriendsVisit = { who: string; place: string; verdict: number; kind: string; area: string | null; note: string | null; yesterday: boolean };
 
@@ -177,27 +197,30 @@ export const pushText = {
       pl: { title: `${who} uwielbia ${p} dzięki tobie`, body: "Najpierw było u ciebie. Dobry gust się udziela." },
     }, l);
   },
-  /** A friend went somewhere on your hit list. The app's own words, from when phones made this alert themselves. */
-  wentTo: ({ who, place, verdict }: FriendsVisit, l: Lang) => {
-    const p = short(place, l), said = verdictWord(verdict, l);
-    return pick({
-      en: { title: `${who} went to ${p}`, body: `And called it ${said}. It's on your hit list. Your move.` },
-      es: { title: `${who} fue a ${p}`, body: `Su veredicto: ${said}. Está en tu lista de antojos. Te toca.` },
-      "pt-BR": { title: `${who} foi a ${p}`, body: `E o veredito foi ${said}. Está na sua lista de desejos. Sua vez.` },
-      "pt-PT": { title: `${who} foi a ${p}`, body: `E o veredito foi ${said}. Está na tua lista de desejos. Agora é contigo.` },
-      pl: { title: `${who} i nowa wizyta: ${p}`, body: `Werdykt: ${said}. Masz to na liście życzeń. Twój ruch.` },
+  /** A friend went somewhere on your hit list. This one and lovedIt say what the app says (Say.swift), so change both. */
+  wentTo: ({ who, place, verdict, note, yesterday }: FriendsVisit, l: Lang) => {
+    const p = short(place, l), said = verdictWord(verdict, l), words = quoted(note);
+    const line = pick({
+      en: { title: `${who} went to ${p}${yesterday ? " yesterday" : ""}`, body: `It's on your hit list, and the verdict was ${said}.` },
+      es: { title: yesterday ? `${who} fue ayer a ${p}` : `${who} fue a ${p}`, body: `Está en tu lista de antojos. Su veredicto: ${said}.` },
+      "pt-BR": { title: yesterday ? `${who} foi ontem a ${p}` : `${who} foi a ${p}`, body: `Está na sua lista de desejos. O veredito foi: ${said}.` },
+      "pt-PT": { title: yesterday ? `${who} foi ontem a ${p}` : `${who} foi a ${p}`, body: `Está na tua lista de desejos. O veredito foi: ${said}.` },
+      pl: { title: yesterday ? `${who} i wczorajsza wizyta: ${p}` : `${who} i nowa wizyta: ${p}`, body: `Jest na twojej liście życzeń. Werdykt: ${said}.` },
     }, l);
+    return words ? { ...line, body: `${line.body} ${words}` } : line;
   },
   /** A friend loved somewhere in your city that you haven't been to. */
-  lovedIt: ({ who, place, verdict }: FriendsVisit, l: Lang) => {
+  lovedIt: ({ who, place, verdict, kind, area, note }: FriendsVisit, l: Lang) => {
     const p = short(place, l), most = verdict >= 5;
-    return pick({
-      en: { title: most ? `${who} is obsessed with ${p}` : `${who} would go back to ${p}`, body: "You haven't been. That's fixable." },
-      es: { title: most ? `${p} es la obsesión de ${who}` : `${who} volvería a ${p}`, body: "Aún no has ido. Tiene arreglo." },
-      "pt-BR": { title: most ? `${who} tem obsessão por ${p}` : `${who} voltaria a ${p}`, body: "Você ainda não foi. Tem conserto." },
-      "pt-PT": { title: most ? `${who} tem uma obsessão: ${p}` : `${who} voltava a ${p}`, body: "Ainda não foste. Resolve-se." },
-      pl: { title: most ? `${who} ma nową obsesję: ${p}` : `${who} chętnie tu wróci: ${p}`, body: "Jeszcze nie znasz. Da się naprawić." },
+    const line = pick({
+      en: { title: most ? `${who} is obsessed with ${p}` : `${who} would go back to ${p}`, body: "You haven't been yet." },
+      es: { title: most ? `${p} es la obsesión de ${who}` : `${who} volvería a ${p}`, body: "Aún no has ido." },
+      "pt-BR": { title: most ? `${who} tem obsessão por ${p}` : `${who} voltaria a ${p}`, body: "Você ainda não foi." },
+      "pt-PT": { title: most ? `${who} tem uma obsessão: ${p}` : `${who} voltava a ${p}`, body: "Ainda não foste." },
+      pl: { title: most ? `${who} ma nową obsesję: ${p}` : `${who} chętnie tu wróci: ${p}`, body: "Jeszcze cię tam nie było." },
     }, l);
+    const facts = [sortOf(kind, area, l), quoted(note)].filter(Boolean).join(" ");
+    return facts ? { ...line, body: facts } : line;
   },
   chili: (who: string, place: string, l: Lang) => pick({
     en: { title: `${who} liked your visit to ${place}`, body: "Your take is going down well." },

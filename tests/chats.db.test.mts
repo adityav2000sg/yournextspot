@@ -64,11 +64,6 @@ test("a Reel sent to a friend turns into a night out", { skip }, async () => {
   try {
     const a = await t.join("Ana"), b = await t.join("Ben");
     await t.befriend(a, b);
-    // It starts from a place, never from words.
-    const early = await a.raw("POST", `/chats/with/${b.id}/messages`, { id: id(), text: "hi" });
-    assert.deepEqual([early.status, early.body.code], [409, "place-first"]);
-    assert.equal((await a.call("GET", `/chats/with/${b.id}`)).messages.length, 0);
-
     const sent = await a.call("POST", `/chats/with/${b.id}/places`, { id: id(), ...nina, link: "https://www.instagram.com/reel/abc/", text: "That pasta" });
     assert.deepEqual(sent.place.wants, [a.id]);
     const list = await b.call("GET", "/chats");
@@ -85,7 +80,8 @@ test("a Reel sent to a friend turns into a night out", { skip }, async () => {
     const room = await a.call("GET", `/chats/with/${b.id}`);
     assert.deepEqual(room.messages.map((m: Json) => [m.kind, m.mine]), [["place", true], ["text", true], ["want", false], ["day", true]]);
     assert.deepEqual([room.places[0].day, room.places[0].time], [soon, "19:30"]);
-    assert.deepEqual(await a.call("GET", `/chats/with/${b.id}?rev=${room.rev}`), { same: true, rev: room.rev });
+    const same = await a.call("GET", `/chats/with/${b.id}?rev=${room.rev}`);
+    assert.deepEqual([same.same, same.rev, same.messages], [true, room.rev, undefined]);
     await b.call("POST", `/chats/with/${a.id}/read`);
     assert.equal((await b.call("GET", "/chats")).chats[0].unread, 0);
     // The same place again is the same card.
@@ -183,6 +179,98 @@ test("taking back the only thing sent leaves nothing behind, and old messages pa
     const older = await a.call("GET", `/chats/with/${b.id}?before=${newest.messages[0].id}`);
     assert.deepEqual([newest.messages.length, newest.more, older.messages.length, older.more], [50, true, 11, false]);
     assert.equal(new Set([...newest.messages, ...older.messages].map((m: Json) => m.id)).size, 61);
+  } finally { await t.done(); }
+});
+
+test("words first, an answer, a mark, an edit and a search", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana"), b = await t.join("Ben"), c = await t.join("Cat"), old = await t.join("Old", false);
+    await t.befriend(a, b); await t.befriend(a, old);
+    const one = id(), two = id();
+    assert.equal((await a.call("POST", `/chats/with/${b.id}/messages`, { id: one, text: "Free on Friday?" })).message.text, "Free on Friday?");
+    assert.equal((await b.call("GET", "/chats")).chats[0].unread, 1);
+    assert.equal((await a.raw("POST", `/chats/with/${old.id}/messages`, { id: id(), text: "hi" })).body.code, "old-app");
+
+    assert.equal((await b.call("POST", `/chats/with/${a.id}/messages`, { id: two, text: "For food? 100% always", replyTo: one })).message.replyTo, one);
+    // An answer to something that isn't in this chat is only words.
+    assert.equal((await b.call("POST", `/chats/with/${a.id}/messages`, { id: id(), text: "And drinks", replyTo: "nothing-here" })).message.replyTo, null);
+
+    const rev = (await a.call("GET", `/chats/with/${b.id}`)).rev;
+    await a.call("PUT", `/chats/messages/${two}/reaction`, { kind: "ha" });
+    await a.call("PUT", `/chats/messages/${two}/reaction`, { kind: "heart" });
+    const now = await b.call("GET", `/chats/with/${a.id}?rev=${rev}`);
+    assert.deepEqual(now.messages.find((m: Json) => m.id === two).reactions, [{ by: a.id, mine: false, kind: "heart" }]);
+    assert.equal((await a.call("PUT", `/chats/messages/${two}/reaction`, { kind: null })).message.reactions.length, 0);
+    assert.equal((await a.raw("PUT", `/chats/messages/${two}/reaction`, { kind: "rocket" })).status, 400);
+    // Nobody from outside gets at a message, to mark it, change it or read it.
+    for (const path of [`/chats/messages/${two}/reaction`, `/chats/messages/${two}`]) {
+      assert.equal((await c.raw("PUT", path, { kind: "ha", text: "mine now" })).status, 404);
+    }
+    assert.equal((await c.raw("GET", `/chats/with/${a.id}/search?q=food`)).status, 404);
+
+    const edited = await a.call("PUT", `/chats/messages/${one}`, { text: "Free on Saturday?" });
+    assert.deepEqual([edited.message.text, edited.message.edited], ["Free on Saturday?", true]);
+    assert.equal((await b.raw("PUT", `/chats/messages/${one}`, { text: "No" })).status, 403);
+    await t.prisma.chatMessage.update({ where: { id: one }, data: { createdAt: new Date(Date.now() - 16 * 60_000) } });
+    assert.equal((await a.raw("PUT", `/chats/messages/${one}`, { text: "Too late" })).body.code, "too-late");
+
+    const find = async (q: string) => (await a.call("GET", `/chats/with/${b.id}/search?q=${encodeURIComponent(q)}`)).messages.map((m: Json) => m.text);
+    assert.deepEqual(await find("SATUR"), ["Free on Saturday?"]);
+    assert.deepEqual(await find("100%"), ["For food? 100% always"]);
+    assert.deepEqual(await find("0_ a"), []);
+    // The one it answers is taken back: the answer stays.
+    await a.call("DELETE", `/chats/messages/${one}`);
+    assert.ok((await a.call("GET", `/chats/with/${b.id}`)).messages.some((m: Json) => m.id === two));
+    // The two friendships end where they always did.
+    await a.call("POST", `/blocks`, { userId: b.id }).catch(() => t.prisma.friendship.deleteMany({ where: { OR: [{ requesterId: a.id, addresseeId: b.id }] } }));
+    assert.equal((await b.raw("PUT", `/chats/messages/${two}`, { text: "Hello?" })).status, 404);
+  } finally { await t.done(); }
+});
+
+test("typing, arrived and read, and only told when both share it", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana"), b = await t.join("Ben");
+    await t.befriend(a, b);
+    const one = id();
+    const first = (await a.call("POST", `/chats/with/${b.id}/messages`, { id: one, text: "Hungry?" })).message;
+    const look = (who: typeof a, other: typeof a, q = "") => who.call("GET", `/chats/with/${other.id}${q}`);
+    let mine = await look(a, b);
+    assert.deepEqual([mine.got, mine.read, mine.typing], [null, null, false]);
+    await b.call("GET", "/chats");
+    mine = await look(a, b, `?rev=${mine.rev}`);
+    assert.deepEqual([mine.same, mine.got, mine.read], [true, first.createdAt, null]);
+
+    await b.call("POST", `/chats/with/${a.id}/typing`);
+    assert.equal((await look(a, b)).typing, true);
+    await b.call("POST", `/chats/with/${a.id}/messages`, { id: id(), text: "Always" });
+    assert.equal((await look(a, b)).typing, false);
+
+    // One lands while the other is being read: it's still waiting.
+    const two = id();
+    await a.call("POST", `/chats/with/${b.id}/messages`, { id: two, text: "Nina?" });
+    await b.call("POST", `/chats/with/${a.id}/read`, { upTo: one });
+    assert.equal((await b.call("GET", "/chats")).chats[0].unread, 1);
+    assert.equal((await look(a, b)).read, first.createdAt);
+    await b.call("POST", `/chats/with/${a.id}/read`, { upTo: two });
+    await b.call("POST", `/chats/with/${a.id}/read`, { upTo: one });   // an old request arriving late takes nothing back
+    assert.equal((await b.call("GET", "/chats")).chats[0].unread, 0);
+
+    // The number on the icon: one chat waiting is one, however much is in it, and a muted friend's isn't counted.
+    const { waitingFor } = await import("../server/src/lib/chats.ts");
+    await a.call("POST", `/chats/with/${b.id}/messages`, { id: id(), text: "Table's at 8" });
+    await a.call("POST", `/chats/with/${b.id}/messages`, { id: id(), text: "Don't be you about it" });
+    assert.deepEqual([await waitingFor(b.id), await waitingFor(a.id)], [1, 1]);
+    await t.prisma.friendMute.create({ data: { userId: b.id, mutedId: a.id } });
+    assert.equal(await waitingFor(b.id), 0);
+
+    // Off for one is off for both, and it hides what was read before too.
+    assert.equal((await b.call("PUT", "/chats/settings", { receipts: false })).receipts, false);
+    assert.equal((await b.call("GET", "/chats")).receipts, false);
+    assert.equal((await look(a, b)).read, null);
+    await a.call("POST", `/chats/with/${b.id}/read`);
+    assert.equal((await look(b, a)).read, null);
   } finally { await t.done(); }
 });
 

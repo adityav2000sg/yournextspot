@@ -28,7 +28,7 @@ export function dayWords(day: string, time: string | null, l: Lang): string {
 
 /**
  * Takes one message out of a chat, for both people. A place nobody mentions any more goes with it, and a room with
- * nothing left in it goes too: a chat always starts from a place, so an empty one starts again from the beginning.
+ * nothing left in it goes too, so an empty one starts again from the beginning.
  */
 export async function removeMessage(id: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -43,4 +43,18 @@ export async function removeMessage(id: string): Promise<void> {
     if (await tx.chatMessage.count({ where: { roomId: m.roomId } })) await tx.chatRoom.update({ where: { id: m.roomId }, data: { rev: { increment: 1 } } });
     else await tx.chatRoom.delete({ where: { id: m.roomId } });
   });
+}
+
+/** The number on the app icon: chats with something unread, and friend requests waiting. The app counts it the same way. */
+export async function waitingFor(userId: string): Promise<number> {
+  const [asks, seats, muted] = await Promise.all([
+    prisma.friendship.count({ where: { addresseeId: userId, status: "pending" } }),
+    prisma.chatSeat.findMany({ where: { userId }, select: { roomId: true, readAt: true, room: { select: { seats: { select: { userId: true } } } } } }),
+    prisma.friendMute.findMany({ where: { userId }, select: { mutedId: true } }),
+  ]);
+  const quiet = new Set(muted.map((m) => m.mutedId));
+  const loud = seats.filter((s) => !s.room.seats.some((o) => o.userId !== userId && quiet.has(o.userId)));
+  const unread = await Promise.all(loud.map((s) =>
+    prisma.chatMessage.findFirst({ where: { roomId: s.roomId, userId: { not: userId }, ...(s.readAt ? { createdAt: { gt: s.readAt } } : {}) }, select: { id: true } })));
+  return asks + unread.filter(Boolean).length;
 }

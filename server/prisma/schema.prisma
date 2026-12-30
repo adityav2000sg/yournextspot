@@ -137,6 +137,8 @@ model User {
   activitySeenAt         DateTime?
   // First time their app asked for chats: an older app can't show one, so nothing is sent to it.
   chatsAt                DateTime?
+  /// Off: nobody sees when they've read a message, and they don't see it for anyone else.
+  chatReceipts           Boolean           @default(true)
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
   // clip, appstore, other. sourceRef is the person or page that brought them (a user id, list token or city slug).
   // Q6 dietary profile: vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free. Picks respect it.
@@ -186,6 +188,7 @@ model User {
   chatSeats              ChatSeat[]
   chatMessages           ChatMessage[]
   chatWants              ChatWant[]
+  chatReactions          ChatReaction[]
   instagramRefs          InstagramRef[]
   instagramLinks         InstagramLink[]
   sentReels              SentReel[]
@@ -1191,7 +1194,9 @@ model ChatSeat {
   roomId String
   user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
+  /// Read up to here, and arrived on their phone up to here (the time of the newest message each covers).
   readAt DateTime?
+  gotAt  DateTime?
 
   @@id([roomId, userId])
   @@index([userId])
@@ -1239,9 +1244,26 @@ model ChatMessage {
   text      String?
   card      ChatPlace? @relation(fields: [cardId], references: [id], onDelete: Cascade)
   cardId    String?
+  /// The message this answers. Not a relation: when that one is taken back, the answer stays.
+  replyTo   String?
+  editedAt  DateTime?
   createdAt DateTime   @default(now())
+  reactions ChatReaction[]
 
   @@index([roomId, createdAt])
+  @@index([userId])
+}
+
+/// One mark per person on a message: "heart", "yes", "ha" or "spicy". Tapping another changes it.
+model ChatReaction {
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  kind      String
+  at        DateTime    @default(now())
+
+  @@id([messageId, userId])
   @@index([userId])
 }
 

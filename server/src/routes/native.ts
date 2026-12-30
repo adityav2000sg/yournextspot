@@ -1040,7 +1040,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     reels: sent.map((r) => ({ at: r.createdAt, names: r.names, city: r.city, link: r.link })),
     notices: told.map((n) => ({ at: n.createdAt, title: n.title, text: n.text })),
     posts: named.map((n) => ({ at: n.at, link: n.link, place: n.name })),
-    messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null })),
+    messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null, editedAt: m.editedAt })),
   });
 });
 

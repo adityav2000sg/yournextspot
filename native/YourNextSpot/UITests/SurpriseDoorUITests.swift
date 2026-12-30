@@ -58,11 +58,12 @@ final class SurpriseDoorUITests: XCTestCase {
 
     /// Full, and nothing under anything else.
     private func page() {
-        let head = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nobody you know has been'")).firstMatch
-        XCTAssertTrue(head.waitForExistence(timeout: 5), "It doesn't say nobody you know has been")
+        let head = app.descendants(matching: .any).matching(identifier: "surprise.headline").firstMatch
+        XCTAssertTrue(head.waitForExistence(timeout: 5), "No headline")
+        XCTAssertTrue(head.label.hasPrefix("Nobody you know has been"), "It says '\(head.label)' instead of nobody you know has been")
         let map = app.buttons["surprise.map"], go = app.buttons["surprise.go"]
         XCTAssertTrue(map.waitForExistence(timeout: 5), "No map")
-        print("LAYOUT screen \(app.frame.size) head \(head.frame) map \(map.frame) '\(map.label)' go \(go.frame)")
+        print("STREET surprise screen \(app.frame.size) head \(head.frame) map \(map.frame) '\(map.label)' go \(go.frame)")
         XCTAssertGreaterThan(head.frame.minY, app.frame.height * 0.3, "The picture is squashed")
         XCTAssertLessThan(head.frame.minY, app.frame.height * 0.55, "The words start too low")
         XCTAssertGreaterThanOrEqual(map.frame.minY, head.frame.maxY, "The map is over the words")
@@ -80,7 +81,8 @@ final class SurpriseDoorUITests: XCTestCase {
         open()
         app.buttons["Surprise"].tap()
         XCTAssertTrue(seesDoor(for: 8))
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        // Where the page has only words, in case it has opened by the time the tap lands: the photo opens the spot.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(another.waitForExistence(timeout: 10)); sleep(1)
         XCTAssertTrue(another.isHittable)
     }

@@ -117,6 +117,7 @@ struct SurprisePage: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("surprise.headline")
         .padding(.top, 16)
         .modifier(Rise(up: settled, place: 0))
         if let dish {

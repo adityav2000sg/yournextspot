@@ -267,9 +267,10 @@ enum TotalSurprise {
             guard let c = byID[r.key], !store.visited(c.place), r.vouch != nil || !c.votes.isEmpty else { continue }
             // The server knows more of what your friends have logged than the feed here does.
             if !familiar, ["friend", "favourite"].contains(r.vouch?.kind) { continue }
-            if !familiar, asked < 2, left() > 0.5 {
+            // Asked however late it is: the door can wait a second longer, and saying it wrongly, or not at all, is worse.
+            if !familiar, asked == 0 || (asked == 1 && left() > 0.5) {
                 asked += 1
-                let been = await capped(min(1.2, left())) { await friendsBeen(c.place, store) }
+                let been = await capped(max(1, min(1.2, left()))) { await friendsBeen(c.place, store) }
                 if been == true { continue }
                 unseen = been == false
             }
@@ -327,8 +328,8 @@ enum TotalSurprise {
         var pick = Surprise.Pick(place: c.place, reason: line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags,
                                  signature: r?.signature, buzz: r?.buzz, mapsUri: r?.google?.mapsUri, priceLevel: r?.google?.priceLevel, vouch: vouch)
         pick.familiar = circle.has(c.place)
-        if !pick.familiar, !unseen, asked == 0, left() > 0.5 {
-            let been = await capped(min(1.2, left())) { await friendsBeen(c.place, store) }
+        if !pick.familiar, !unseen, asked == 0 {
+            let been = await capped(max(1, min(1.2, left()))) { await friendsBeen(c.place, store) }
             unseen = been == false
             pick.familiar = been == true
         }

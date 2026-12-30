@@ -49,6 +49,34 @@ final class PastPhotosUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["That's all of them."].waitForExistence(timeout: 10)); shot("done")
     }
 
+    /// Swiped away halfway, opened again, answered, taken back, and the app closed: the question is always still there.
+    func testNothingIsLostOnTheWay() {
+        let app = go(["-pastDemo"])
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is in your photo, and in your calendar'")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 30)); sleep(1)
+        let name = String(said.label.components(separatedBy: " is in your photo")[0])
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        reach(row, in: app, "The place"); row.tap()
+        XCTAssertTrue(obsessed(app).waitForExistence(timeout: 10))
+        let bar = app.navigationBars["From your photos"]
+        func away() { bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))) }
+        for n in 1...3 {
+            away(); XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Didn't close, time \(n)")
+            let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
+            reach(open, in: app, "Your photos"); open.tap()
+            XCTAssertTrue(said.waitForExistence(timeout: 10), "The question was gone, time \(n)"); sleep(1)
+        }
+        reach(row, in: app, "The place"); row.tap(); reach(obsessed(app), in: app, "Obsessed"); obsessed(app).tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "A slip of the thumb can't be taken back"); undo.tap()
+        XCTAssertTrue(said.waitForExistence(timeout: 10), "Undo didn't bring the question back")
+        app.terminate()
+        app.launchArguments = app.launchArguments.filter { $0 != "-pastDemo" }; app.launch()
+        let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
+        reach(open, in: app, "Your photos"); open.tap()
+        XCTAssertTrue(said.waitForExistence(timeout: 10), "Closing the app lost the question")
+    }
+
     /// Everything can be read and tapped at the largest text, and in the longest languages.
     func testLargestTextAndLanguages() {
         var app = go(["-pastDemo"] + largest)

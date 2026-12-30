@@ -626,6 +626,9 @@ struct LogVisitView: View {
                             if q.key == "cost" {
                                 CostField(text: $answers[i], country: spot.country, tint: tint)
                             } else if q.key == "order" {
+                                PickFromMenu(place: spot, dishes: $dishes) { sum, code in
+                                    if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
+                                }
                                 DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
                                                onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } })
                             } else {

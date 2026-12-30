@@ -42,6 +42,10 @@ enum TotalSurprise {
 
     /// Where to start from: you, when you're in the city Home is showing, else its centre.
     static func here(_ store: Store) async -> CLLocation {
+        #if DEBUG
+        // The made-up new person is in Singapore, wherever the simulator thinks it is.
+        if AppConfig.demo, Launch.early { let p = DemoSpots.place("odette"); return CLLocation(latitude: p.lat, longitude: p.lng) }
+        #endif
         let c = await CityClock.focus(store.city, ask: true)
         return CLLocation(latitude: c.latitude, longitude: c.longitude)
     }
@@ -79,6 +83,11 @@ enum TotalSurprise {
                 }
             }
         }
+        // Nothing else in reach: Home's three for somebody new, each vouched for, so a first tap still finds something.
+        #if !APPCLIP
+        let inReach = votes.values.contains { p, _ in !skipping.contains(p.id) && here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) <= 40_000 }
+        if !inReach { for f in FirstPicks.shared.open(store) { add(f.place, Vote(kind: .other, line: f.why)) } }
+        #endif
         if AppConfig.demo {
             for (id, e) in votes { if let g = demoGuides[id] { votes[id] = (e.0, e.1 + [Vote(kind: .guide, source: g, line: "On \(g)")]) } }
         }
@@ -149,6 +158,10 @@ enum TotalSurprise {
             async let hot: Void = HotRightNow.shared.load(city)
             async let talked: Void = TalkedAbout.shared.load(city: city, store: store)
             async let loved: Void = loadFavourites(city)
+            #if !APPCLIP
+            // Somebody new may get here before Home has its three.
+            if store.justStarted, store.friends.isEmpty, FirstPicks.shared.picks.isEmpty { await FirstPicks.shared.load(store) }
+            #endif
             _ = await (guides, hot, talked, loved)
         }
         _ = await capped(1.0) { await loader.value; return true }
@@ -156,8 +169,8 @@ enum TotalSurprise {
         // Places you were shown in the last few days sit out, unless that leaves nothing.
         let recent = Set(RecentPick.load().filter { ($0.at ?? .distantPast) > Date.now.addingTimeInterval(-4 * 86_400) }.map(\.place.id))
         var all = candidates(store: store, here: here, skipping: skipping.union(recent))
-        if all.isEmpty, !skipping.isEmpty {
-            // You've seen everything that was ready: wait for the lists still loading before giving up on them.
+        if all.isEmpty {
+            // Nothing ready, or you've seen everything that was: wait for the lists still loading before giving up on them.
             _ = await capped(min(2.5, left())) { await loader.value; return true }
             all = candidates(store: store, here: here, skipping: skipping.union(recent))
         }

@@ -392,6 +392,8 @@ struct RoundAction: View {
     var primary = false
     var size: CGFloat = 56
     var overImagery = false
+    /// In a row of equal columns: gives way when the phone is too narrow for all of them.
+    var column = false
     var action: () -> Void
     @Environment(\.roundLabel) private var shared
     @ScaledMetric(relativeTo: .footnote) private var own: CGFloat = 13
@@ -411,7 +413,7 @@ struct RoundAction: View {
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             // Wide enough for "Recommend" and "Directions": a zoom source clips to this frame.
-            .frame(width: max(size + 30, 84))
+            .frame(minWidth: column ? size : max(size + 30, 84), maxWidth: max(size + 30, 84))
             .contentShape(Rectangle())
         }
         .buttonStyle(CircleButtonStyle(weight: primary ? .medium : .light))

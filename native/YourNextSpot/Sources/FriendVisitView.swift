@@ -50,6 +50,8 @@ enum MediaFetch {
     }
     static func needsAuth(_ url: URL) -> Bool { url.host == AppConfig.apiBase.host }
     static func data(_ url: URL) async -> Data? {
+        // A photo kept on this phone (your own of a menu).
+        if url.isFileURL { return await Task.detached { try? Data(contentsOf: url) }.value }
         var req = URLRequest(url: url, timeoutInterval: 30)
         if needsAuth(url), let t = API.token { req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
@@ -462,10 +464,10 @@ struct FriendVisitView: View {
     }
 
     /// Demo mode has no server: a believable visit from what the feed already has.
-    private static func demo(_ v: FriendVisit) -> FriendVisitDetail.Body {
+    static func demo(_ v: FriendVisit) -> FriendVisitDetail.Body {
         FriendVisitDetail.Body(visitId: v.id, place: nil, verdict: v.rating.rawValue, visitDate: v.visitDate, moment: "Dinner",
                                vibes: ["With friends", "Worth the wait"],
-                               dishes: DemoSpots.singapore
+                               dishes: v.place.id == "cicheti" ? [.init(name: "Tiramisu", qty: 1), .init(name: "Ricotta Gnocchi", qty: 1), .init(name: "Negroni", qty: 2)] : DemoSpots.singapore
                                    ? [.init(name: "Buah keluak fried rice", qty: 1), .init(name: "Beef rendang", qty: 1), .init(name: "Kueh salat", qty: 2)]
                                    : [.init(name: "Fried chicken", qty: 1), .init(name: "Den salad", qty: 1), .init(name: "Foie gras monaka", qty: 2)],
                                ordered: nil, note: v.note, withNames: ["Arjun"], spend: nil, media: [], photosShared: false)

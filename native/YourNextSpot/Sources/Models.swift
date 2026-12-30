@@ -829,6 +829,17 @@ final class Store: ObservableObject {
         withAnimation(Weight.settle) { undoOffer = h.offer }
     }
 
+    /// Undo on the after-log screen itself: the log goes, and nothing is offered afterwards.
+    func undoHeld() {
+        guard let h = heldUndo else { return }
+        heldUndo = nil
+        undoRevert = h.revert
+        undo()
+    }
+
+    /// The log it was for is gone already, so there's nothing to offer when the screen closes.
+    func dropHeldUndo() { heldUndo = nil }
+
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
         holdDeletes([])

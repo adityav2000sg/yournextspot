@@ -960,7 +960,7 @@ final class SharedVisitUITests: XCTestCase {
     func testLoggingItAgainKeepsTheKind() {
         var place = Self.bar; place["experience"] = "coffee"; place["cuisine"] = "Café"        // a bar on the map she keeps as a café
         log(ana, place, with: [ben.name], tag: [ben], daysAgo: 3)
-        open(as: ana)
+        open(as: ana, "-fullLog")
         app.buttons["Search and add"].firstMatch.tapWhenReady()
         let f = app.textFields.firstMatch
         f.tapWhenReady(); sleep(1); f.typeText("Duxton Cellar")
@@ -1044,8 +1044,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch.tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
-        pickVerdict()
-        app.buttons["Log it"].tapWhenReady()
+        app.buttons["Would go back"].tapWhenReady()
         app.buttons["Done"].tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
         open(as: ana)
@@ -1081,7 +1080,7 @@ final class SharedVisitUITests: XCTestCase {
     /// The form for a visit that isn't saved yet, from a list the place is on.
     private func openNewLog(as p: Someone) {
         api(p, "PUT", "/lists/coffee-run", ["name": "Coffee run", "items": [["placeKey": "test-cafe", "place": Self.cafe]]])
-        open(as: p)
+        open(as: p, "-fullLog")
         find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch).tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()

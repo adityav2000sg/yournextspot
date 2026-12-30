@@ -29,7 +29,7 @@ struct HomeActions: View {
         HStack(alignment: .top, spacing: 0) {
             RoundAction(icon: "plus", label: String(localized: "Log it"), primary: true, action: onLog)
                 .frame(maxWidth: .infinity)
-                .accessibilityHint("Find a spot and log it")
+                .accessibilityHint("Logs the place you're in, or asks which one")
             RoundAction(icon: "safari", label: String(localized: "Recommend"), action: onRecommend)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Explore spots near you or in any area, with a top pick")

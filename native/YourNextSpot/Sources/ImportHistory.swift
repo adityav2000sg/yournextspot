@@ -524,7 +524,16 @@ final class RateQueue: ObservableObject {
         if days.isEmpty { remove(p) } else { stamps[p.id] = days }
     }
     /// Sign-out: these were the last person's imports.
-    func wipe() { places = []; stamps = [:] }
+    func wipe(parkFor id: String? = nil) {
+        if !places.isEmpty { Parked.putBit(places, "rate", for: id); Parked.putBit(stamps, "rate.stamps", for: id) }
+        places = []; stamps = [:]
+    }
+    func back(for id: String) {
+        guard let p = Parked.takeBit([Place].self, "rate", for: id) else { return }
+        add(p)
+        let s = Parked.takeBit([String: [ImportStamp]].self, "rate.stamps", for: id) ?? [:]
+        stamps = stamps.merging(s) { TimelineImport.merge($0, $1) }
+    }
 }
 
 // MARK: - The import screen

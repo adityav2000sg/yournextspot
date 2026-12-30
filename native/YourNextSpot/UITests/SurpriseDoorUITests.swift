@@ -8,7 +8,7 @@ final class SurpriseDoorUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func open(_ more: [String] = []) {
-        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0"] + more
+        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0", "-surprise.recent", "none"] + more
         app.launch()
         XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25)); sleep(2)
     }
@@ -81,10 +81,12 @@ final class SurpriseDoorUITests: XCTestCase {
         open()
         app.buttons["Surprise"].tap()
         XCTAssertTrue(seesDoor(for: 8))
-        // Where the page has only words, in case it has opened by the time the tap lands: the photo opens the spot.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(another.waitForExistence(timeout: 10)); sleep(1)
-        XCTAssertTrue(another.isHittable)
+        // Between Go and the two under it, where the page has nothing to press, in case it has opened by the time the tap lands.
+        let up: CGFloat = app.frame.height > 700 ? 98 : 64
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)).tap()
+        XCTAssertTrue(another.waitForExistence(timeout: 10))
+        for _ in 0..<10 where !another.isHittable { usleep(500_000) }
+        XCTAssertTrue(another.isHittable, "It opened, but Another can't be pressed")
     }
 
     /// The largest text: the page scrolls, and the buttons stay in reach.

@@ -1061,8 +1061,14 @@ struct InviterFace: View {
     /// The first name behind an invite code, or nil (offline, or the server doesn't say yet).
     static func name(_ code: String) async -> String? {
         struct R: Decodable { let name: String? }
-        let r: R? = try? await API.call("GET", "/invite/\(code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? code)", timeout: 6)
-        return r?.name?.split(separator: " ").first.map(String.init)
+        // A slow line on the first screen: asked again, so it still says who it was.
+        for wait in [1.0, 2, 4, 0] {
+            let r: R? = try? await API.call("GET", "/invite/\(code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? code)", timeout: 6)
+            if let r { return r.name?.split(separator: " ").first.map(String.init) }
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if Task.isCancelled { return nil }
+        }
+        return nil
     }
 }
 

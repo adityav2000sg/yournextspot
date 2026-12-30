@@ -18,7 +18,6 @@ extension TripDay {
         let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
         return (last.y == y && self.y == y ? style : style.year()).format(at(12, .current)..<last.at(12, .current))
     }
-    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     /// A line of its own. Spanish, Portuguese and Polish write days with a small letter, but not at the start of one.
     var heading: String { full.lineStart }
 }

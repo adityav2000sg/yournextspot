@@ -127,9 +127,11 @@ final class SharedVisitUITests: XCTestCase {
         open(as: ana, "-visits")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        let came = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'With, '"))
-        find(came.firstMatch)
-        XCTAssertEqual(Set(came.allElementsBoundByIndex.map(\.label)), ["With, " + ben.name])
+        // Said twice on the page: under the verdict ("Last went ..., with Ben.") and on the visit's card ("..., With Ben").
+        for q in [app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Last went '")), app.buttons.matching(NSPredicate(format: "label CONTAINS ', With '"))] {
+            let label = find(q.firstMatch).label
+            XCTAssertEqual(label.components(separatedBy: ben.first).count - 1, 1, "Ben is named \(label)")
+        }
         shot("named once on the place's page")
     }
 

@@ -94,7 +94,7 @@ struct HotRightNowShelf: View {
                     Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         .multilineTextAlignment(.leading)
                     Text(p.kindLine)
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 4) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(width: 12, height: 12)
                             .foregroundStyle(Ember.ember).accessibilityHidden(true)

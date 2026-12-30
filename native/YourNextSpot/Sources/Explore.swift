@@ -809,6 +809,7 @@ struct ExploreView: View {
     @StateObject private var street = StreetPins()
     @State private var tapped: MapSelection<MapPick>?
     @State private var several: StreetList?
+    @State private var fromList: Place?
     @State private var adding: PlaceToAdd?
 
     enum Detent { case low, mid, high }
@@ -924,8 +925,9 @@ struct ExploreView: View {
             }
             .environmentObject(store)
         }
-        .sheet(item: $several) { l in
-            StreetListSheet(list: l) { p in Task { try? await Task.sleep(for: .milliseconds(450)); open(p) } }
+        // Its page opens once the list is out of the way.
+        .sheet(item: $several, onDismiss: { if let p = fromList { fromList = nil; open(p) } }) { l in
+            StreetListSheet(list: l) { fromList = $0 }
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
@@ -1182,7 +1184,7 @@ struct ExploreView: View {
             UserAnnotation()
             ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
                 Annotation(mark.name, coordinate: mark.at, anchor: .center) {
-                    StreetMark(mark: mark).pinVoice(mark.voice) { act(mark.pick, list) }
+                    StreetMark(mark: mark).pinVoice(mark.voice, mark.more) { act(mark.pick, list) }
                 }
                 .tag(MapSelection(mark.pick))
             }

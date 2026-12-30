@@ -780,7 +780,7 @@ struct FullMapView: View {
             ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
                 Annotation(mark.name, coordinate: mark.at, anchor: .center) {
                     StreetMark(mark: mark).scaleEffect(selected.map { s in mark.places.contains { $0.id == s.id } } == true ? 1.4 : 1)
-                        .pinVoice(mark.voice) { act(mark.pick) }
+                        .pinVoice(mark.voice, mark.more) { act(mark.pick) }
                 }
                 .tag(MapSelection(mark.pick))
             }

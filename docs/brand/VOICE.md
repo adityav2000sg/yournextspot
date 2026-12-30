@@ -17,7 +17,8 @@ one thing worth knowing. They only write when they have something.
 ## Writing it
 
 - Put the real thing first: the place, the friend, the dish, the time.
-- A friend's own words beat ours. Quote their note when there is one, and only a note they share.
+- A friend's own words beat ours. Quote their note when there is one, and only one this person can already open in Chili: accepted
+  friends who share their visits, never a "Just me" visit, never anyone blocked, never a shared visit still waiting for your verdict.
 - Say something true and stop. No punchline, no pun, no teaser.
 - Only what Chili really knows. When a detail is missing, the line gets shorter. When nothing is left, it isn't sent.
 - No guilt about quiet weeks, streaks, empty maps or saying no to Pro.
@@ -53,9 +54,9 @@ The people, notes and visits below are made up. The real line uses the person's 
 | Two hours before a table in the calendar | **Orfali Bros tonight at 8.** You were there in March with Omar, and the corn bomb was the one you starred. | Calendar, last visit, starred dish. Upcoming tables are found today, but nothing is sent before them |
 | Landing in a new city | **Omar's favourite in Tokyo is Fuglen.** A café in Shibuya. "Go before ten and sit outside." Six more your friends loved are on your map. | Friends' favourites in that city (server) |
 | A friend goes to a saved place | **Sara went to Kinoya last night.** The one on your hit list. Obsessed, and "go before seven or you'll queue." | Friend's visit, verdict, shared note |
-| After a place | **How was Kinoya?** Sara was obsessed and Omar said Solid. Hold this to settle it. | Friends' verdicts. Answered from the lock screen. If you were there together, their verdicts stay hidden until yours is in |
+| After a place | **How was Kinoya?** Sara and Omar have both been. Hold this to rate it, then see what they said. | Which friends have been. Never what they thought: nobody's verdict is shown before yours is in |
 | A saved place shuts | **[Place] has closed for good.** It was on your hit list. | Two people have said so |
-| 1 January, 10am | **Your favourite of 2026 was Kinoya.** You went in March with Sara and starred the spicy miso. Happy New Year. | An Obsessed or Would go back visit in 2026. Nobody else gets one |
+| 1 January, 10am | **Your favourite of 2026 was Kinoya.** You went in March with Sara and starred the spicy miso. Happy New Year. | At least five places rated in 2026, and one of them Obsessed or Would go back. Everyone else gets nothing |
 
 **Stopped:** the evening "Anywhere good today?", "Your map's looking a bit empty", the Sunday questions, "Friday plan", the Monday recap,
 "X deserves a crowd", "N friends tried new spots this week", "Psst".

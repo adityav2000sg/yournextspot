@@ -820,7 +820,7 @@ struct VisitPoster<Actions: View>: View {
             RatingMark(rating: visit.rating, size: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(visit.rating.word).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text(visit.dayAndMeal).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -867,7 +867,7 @@ struct VisitPoster<Actions: View>: View {
                 .padding(.horizontal, 12).padding(.vertical, 4)
                 .background(.white, in: Capsule())
                 .foregroundStyle(Theme.inkOnLight)
-                Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
+                Text(visit.dayAndMeal).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
             }
             .padding(16)
             .allowsHitTesting(false)

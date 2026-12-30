@@ -724,7 +724,7 @@ struct TakeGrid: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Avatar(friend: t.friend, size: 26)
-                Text(t.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(t.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Group {
@@ -936,20 +936,22 @@ struct TogetherSection: View {
             }
             ForEach(o.guestNames, id: \.self) { g in
                 if !o.people.isEmpty || g != o.guestNames.first { Hairline().padding(.leading, 16) }
-                // The mark goes before the word is broken up: beside the button there isn't always room for both.
+                // The mark goes first, then the button moves underneath: the name and what's said about it are never squeezed.
                 ViewThatFits(in: .horizontal) {
                     guestRow(g, o, mark: true)
                     guestRow(g, o, mark: false)
+                    guestRow(g, o, mark: true, under: true)
                 }
             }
         }
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
     }
 
-    private func guestRow(_ g: String, _ o: Outing, mark: Bool) -> some View {
+    private func guestRow(_ g: String, _ o: Outing, mark: Bool, under: Bool = false) -> some View {
         // Typed as a name by somebody else, and a friend of yours: not a stranger to send a link to.
         let known = store.friend(named: g)
-        return HStack(spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
+          HStack(spacing: 12) {
             if let known { Avatar(friend: known, size: 40) } else {
                 Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
                     .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
@@ -961,7 +963,9 @@ struct TogetherSection: View {
             }
             Spacer()
             if mark, let r = o.rating(ofGuest: g) { RatingMark(rating: r, size: 26) }
-            if known == nil { GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name) }
+            if known == nil, !under { GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name) }
+          }
+          if known == nil, under { GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name, wide: true) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -1282,6 +1286,8 @@ struct GuestLinkButton: View {
     let visitID: String
     let name: String
     let place: String
+    /// Under the name instead of beside it: as wide as the row.
+    var wide = false
 
     var body: some View {
         GuestLinkMenu(visitID: visitID, name: name, place: place) { busy in
@@ -1289,10 +1295,11 @@ struct GuestLinkButton: View {
                 if busy { ProgressView().controlSize(.small) } else { Image(systemName: "paperplane") }
                 Text("Send link")
             }
+            .frame(maxWidth: wide ? .infinity : nil)
         }
         .menuStyle(.button)
-        .buttonStyle(CreamButtonStyle(height: 36))
-        .lineLimit(1).fixedSize()   // the name gives way, never the button
+        .buttonStyle(CreamButtonStyle(height: wide ? 44 : 36))
+        .lineLimit(1).fixedSize(horizontal: !wide, vertical: true)   // the name gives way, never the button
         .accessibilityHint("Sends \(name) a link to add their own rating")
     }
 }
@@ -1305,6 +1312,13 @@ struct GuestLinksSection: View {
     private var guests: [String] {
         store.guestNames(visit.with, tagged: visit.withIds)
     }
+    private func who(_ g: String) -> some View {
+        HStack(spacing: 12) {
+            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+            Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+        }
+    }
 
     var body: some View {
         if visit.outingId == nil, !guests.isEmpty {
@@ -1315,12 +1329,16 @@ struct GuestLinksSection: View {
                 VStack(spacing: 0) {
                     ForEach(Array(guests.enumerated()), id: \.offset) { i, g in
                         if i > 0 { Hairline().padding(.leading, 16) }
-                        HStack(spacing: 12) {
-                            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
-                                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
-                            Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                            Spacer()
-                            GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) {
+                                who(g)
+                                Spacer()
+                                GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+                            }
+                            VStack(alignment: .leading, spacing: 12) {
+                                who(g)
+                                GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name, wide: true)
+                            }
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12)
                     }

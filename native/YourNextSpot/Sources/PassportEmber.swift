@@ -179,8 +179,8 @@ struct CardThumb: View {
 
 /// The mark and the word, in the card's ink, as on the Wallet card. With Pro it reads "Chili Pro".
 struct CardLogo: View {
-    nonisolated static let size: CGFloat = 20, tracking: CGFloat = -0.4, gap: CGFloat = 4, space: CGFloat = 5
-    nonisolated static let glyph = CGSize(width: 26 * 272.0 / 312.0, height: 26)
+    nonisolated static let size: CGFloat = 20, tracking: CGFloat = -0.4, gap: CGFloat = 2, space: CGFloat = 5
+    nonisolated static let glyph = CGSize(width: 26 * 320.0 / 312.0, height: 26)
     let ink: Color
     var k: CGFloat = 1
     /// How much of "Pro" shows, and of the rest.
@@ -294,7 +294,7 @@ struct EmberHeroNumbers: View {
         return d.spots
     }
     private var words: String {
-        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "spots,\nand a lot\nof opinions.")
+        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))),\nand a lot\nof opinions.")
     }
     private var opinions: some View {
         Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
@@ -375,7 +375,8 @@ struct EmberCritic: View {
         let maxC = max(1, d.critic.max() ?? 1), total = d.critic.reduce(0, +)
         let word = top.word.lowercased()
         VStack(alignment: .leading, spacing: 0) {
-            Text(top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
+            // Two of five is no kind of person: it takes half of them.
+            Text(d.critic[top.rawValue - 1] * 2 < total ? "Your verdicts so far" : top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
                 .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text("\(d.critic[top.rawValue - 1]) of your \(total) verdicts were \(top.word).")
@@ -475,7 +476,12 @@ struct EmberCrave: View {
                 let x = g.dishes[0]
                 Button { open = g.kind } label: {
                     HStack(alignment: .center, spacing: 16) {
-                        Text(label(g.kind)).scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).frame(width: 46, alignment: .leading)
+                        // As wide as the widest of them in your language ("Kawiarnia"), so the dishes line up and no label is cut.
+                        ZStack(alignment: .leading) {
+                            ForEach(groups, id: \.kind) { Text(label($0.kind)).hidden() }
+                            Text(label(g.kind))
+                        }
+                        .scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
                         VStack(alignment: .leading, spacing: 4) {
                             FullName(x.name, step: .section).foregroundStyle(Ember.ink)
                             if !x.topPlace.isEmpty {
@@ -587,7 +593,9 @@ struct EmberAreas: View {
         let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home."))
+            // Home is somewhere you keep going back to.
+            Poster(line: (ranked.first?.n ?? 0) >= 3 ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
+                   : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
             FlowLayout(spacing: 8) {
                 ForEach(Array(ranked.prefix(18).enumerated()), id: \.element.stamp.id) { i, a in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: a.stamp.area, areaCity: a.stamp.city))) {

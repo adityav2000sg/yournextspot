@@ -43,7 +43,7 @@ struct MomentHeadline: Equatable {
             return .init(kind: .favourite, title: favourite(f.experience), sub: top(f.rankedCount, f.experience))
         }
         if f.firstTime, !f.newOutlet, f.spotsInCity == 1, !f.city.isEmpty {
-            return .init(kind: .city, title: String(localized: "Hello, \(f.city)."), sub: String(localized: "Your first spot here. Plenty more where that came from."))
+            return .init(kind: .city, title: String(localized: "Hello, \(locCity(f.city))."), sub: String(localized: "Your first spot here. Plenty more where that came from."))
         }
         if f.newArea, !f.area.isEmpty {
             return .init(kind: .area, title: String(localized: "\(f.area), unlocked."), sub: String(localized: "Your first spot in the area."))

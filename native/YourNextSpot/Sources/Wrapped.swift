@@ -272,7 +272,7 @@ struct WrappedView: View {
             VStack(spacing: 18) {
                 RichShareButton(image: { item.image }, url: nil,
                                 text: String(localized: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)"),
-                                title: String(localized: "My \(String(d.year)) on Chili")) {
+                                title: String(localized: "My \(String(d.year)) on Chili"), counts: .hottakes) {
                     Label("Share my \(String(d.year)) Hot Takes", systemImage: "square.and.arrow.up").font(Typo.headline)
                 }
                 // The year as a 15-second map video, for Reels, TikTok and Stories: a quiet line well under the share button.
@@ -398,7 +398,7 @@ struct WrappedView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer()
                     HTKicker(text: String(localized: "Your world"))
-                    Text(d.cities.count == 1 ? "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
+                    Text(d.cities.count == 1 ? d.visits < 10 ? "One city so far." : "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
                         .font(Typo.fixedDisplay(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                     HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
                     Spacer()
@@ -470,10 +470,12 @@ struct WrappedView: View {
                 HTGlow(at: .top, color: Ember.ember, radius: 460, strength: 0.4)
             }
         }) {
+            // A small phone gets a smaller preview, or the page is taller than the screen and pushes the story bars off the top.
+            let tall = min(480, max(360, UIScreen.main.bounds.height - 230))
             VStack(spacing: 22) {
                 Spacer()
                 // The preview is the share card itself, at its own 9:16 shape, scaled down: nothing cut off.
-                poster.frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
+                poster.frame(width: 360, height: 640).scaleEffect(tall / 640).frame(width: tall * 9 / 16, height: tall)
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
                     .allowsHitTesting(false)   // taps on the poster still go back or on
                 Button {

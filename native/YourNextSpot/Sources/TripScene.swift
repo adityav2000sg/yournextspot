@@ -309,7 +309,7 @@ struct TripScene: View {
                 stem(f, pts[i], head); face(f, x.spot, head, 26)
             }
             h.fill(Path(ellipseIn: CGRect(x: pts[i].x - 5, y: pts[i].y - 5, width: 10, height: 10)), with: .color(Ember.ink))
-            let name = h.resolve(Text(c.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ember.ink)), s = name.measure(in: size)
+            let name = h.resolve(Text(c.shown).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ember.ink)), s = name.measure(in: size)
             // On the side the line doesn't leave from.
             let pull = [i - 1, i + 1].filter(pts.indices.contains).map { pts[$0].x - pts[i].x }.reduce(0, +)
             let side: CGFloat = pull > 0 ? -1 : 1, want = pts[i].x + side * (s.width / 2 + 12)

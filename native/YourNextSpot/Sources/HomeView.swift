@@ -124,6 +124,9 @@ struct HomeView: View {
                         // A friend tagged you before you'd logged anything: it waits here too, above the invitation to start.
                         OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(24)
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
+                        #if !APPCLIP
+                        FirstPicksShelf().gapAbove(32)
+                        #endif
                         NextUpCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, listsAsked: true).padding(.horizontal, Theme.margin)
                         listsShelf
                     } else {
@@ -172,6 +175,14 @@ struct HomeView: View {
                         }
                         .gapAbove(Self.section)
                     }
+
+                    #if !APPCLIP
+                    // Just starting, with nobody here yet: three vouched places near you, and your verdicts beside the critics'.
+                    if store.justStarted, store.friends.isEmpty {
+                        FirstPicksShelf().gapAbove(Self.section)
+                        CriticsRow().padding(.horizontal, Theme.margin).gapAbove(24)
+                    }
+                    #endif
 
                     // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
                     OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -276,6 +287,12 @@ struct PinBunch: Identifiable {
     let id: String
     let centre: CLLocationCoordinate2D
     var only: Place? { places.count == 1 ? places[0] : nil }
+    /// Tapped: closer in, or the list of them when they share one spot and no zoom pulls them apart.
+    var pick: MapPick {
+        let la = places.map(\.lat), lo = places.map(\.lng)
+        return max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0)) < 0.0004 ? .several(places) : .zoom(region)
+    }
+    var voice: String { if case .several = pick { String(localized: "\(places.count) places") } else { String(localized: "\(places.count) spots here. Zooms in.") } }
     /// Close enough in to pull them apart.
     var region: MKCoordinateRegion {
         let la = places.map(\.coordinate.latitude), lo = places.map(\.coordinate.longitude)
@@ -621,6 +638,8 @@ struct FullMapView: View {
     @State private var rating: Place?
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
+    /// Yours whatever the filter: a spot of yours is never offered as one you haven't been to.
+    @State private var everyOne: [Place] = []
     @State private var framed = false
     /// Opened on the streets around you, not the whole city.
     @State private var aroundYou = false
@@ -654,6 +673,8 @@ struct FullMapView: View {
 
     private func recompute() {
         var seen = Set<String>()
+        var all = Set<String>()
+        everyOne = (store.visits.map(\.place) + store.wantToGo).filter { all.insert($0.id).inserted }
         placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
     }
 
@@ -673,7 +694,7 @@ struct FullMapView: View {
                     .padding(.top, 8)
             }
         }
-        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
+        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(store.wantToGo.count)-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
@@ -788,7 +809,7 @@ struct FullMapView: View {
         return MapReader { proxy in
           Map(position: $position, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
+            ForEach(street.marks(beside: close(everyOne), pins: drawn, filter)) { mark in
                 Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
                     StreetMark(mark: mark, picked: selected.map { s in mark.places.contains { $0.id == s.id } } == true)
                         .pinVoice(mark.voice, mark.more) { act(mark.pick) }
@@ -799,10 +820,10 @@ struct FullMapView: View {
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
                     CountPin(count: b.places.count).tapTarget()
-                        .pinVoice(String(localized: "\(b.places.count) spots here. Zooms in.")) { act(.zoom(b.region)) }
+                        .pinVoice(b.voice) { act(b.pick) }
                 }
                 .annotationTitles(.hidden)
-                .tag(MapSelection(MapPick.zoom(b.region)))
+                .tag(MapSelection(b.pick))
             }
             ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
@@ -834,12 +855,16 @@ struct FullMapView: View {
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
             street.look(at: ctx.region)
-            near = Self.around(ctx.rect)
+            // Only when it's really different: each of these draws the whole map again.
+            let wide = Self.around(ctx.rect)
+            if near.map({ !$0.contains(ctx.rect) || $0.width > ctx.rect.width * 8 }) ?? (wide != nil) { near = wide }
             named.rest(ctx.camera)
-            withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
+            let now = ctx.rect.width / max(1, UIScreen.main.bounds.width)
+            if abs(now - scale) > scale * 0.005 { withAnimation(Weight.fade) { scale = now } }
         }
         .onMapCameraChange(frequency: .continuous) { ctx in
             named.moving(ctx.camera)
+            street.moving(ctx.region)
             if near.map({ !$0.contains(ctx.rect) }) ?? (Self.around(ctx.rect) != nil) { self.near = Self.around(ctx.rect) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }

@@ -75,6 +75,17 @@ struct Leaderboard: Decodable {
     let youShow: Bool
     let people: [Person]
 
+    /// Without someone you've blocked or removed: everyone below them moves up one, as the server will have it.
+    func without(_ id: String) -> Leaderboard {
+        guard let gone = people.first(where: { $0.id == id && !$0.me }) else { return self }
+        func up(_ rank: Int?, past: Int?) -> Int? { rank.map { r in past.map { r > $0 ? r - 1 : r } ?? r } }
+        return Leaderboard(youShow: youShow, people: people.filter { $0.id != id }.map { p in
+            Person(friend: p.friend, me: p.me, newSpots: p.newSpots, cities: p.cities, guidePlaces: p.guidePlaces, visits: p.visits,
+                   rank: Ranks(newSpots: up(p.rank.newSpots, past: gone.rank.newSpots), cities: up(p.rank.cities, past: gone.rank.cities),
+                               guidePlaces: up(p.rank.guidePlaces, past: gone.rank.guidePlaces), visits: up(p.rank.visits, past: gone.rank.visits)))
+        })
+    }
+
     init(youShow: Bool, people: [Person]) { self.youShow = youShow; self.people = people }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: K.self)
@@ -102,24 +113,34 @@ final class Leaderboards: ObservableObject {
     @Published private(set) var failed: Set<BoardPeriod> = []
     private var fetchedAt: [BoardPeriod: Date] = [:]
 
+    /// Goes up when someone's dropped: an answer asked for before that may still have them.
+    private var drops = 0
+
     func reset() { boards = [:]; fetchedAt = [:]; failed = [] }
+
+    /// Blocked or removed: off every board now, not the next time it's fetched.
+    func drop(_ id: String) {
+        drops += 1
+        boards = boards.mapValues { $0.without(id) }
+    }
 
     func load(_ period: BoardPeriod, force: Bool = false) async {
         if AppConfig.demo { boards[period] = Self.demo(period); return }
         guard API.token != nil else { return }
         if !force, let t = fetchedAt[period], Date.now.timeIntervalSince(t) < 300 { return }
-        let who = Store.shared.owner
+        let who = Store.shared.owner, before = drops
         // Offline or the server busy: a Retry row once there's no board to show. Anything else stays hidden.
         let b: Leaderboard
         do {
             b = try await API.call("GET", "/leaderboard", query: ["period": period.rawValue, "tz": TimeZone.current.identifier])
         } catch {
-            if Store.shared.owner == who, (error as? APIError)?.retryable == true { failed.insert(period) }
+            if Store.shared.owner == who, !Task.isCancelled, (error as? APIError)?.retryable == true { failed.insert(period) }
             return
         }
         guard Store.shared.owner == who else { return }
+        if drops != before { return await load(period, force: true) }
         failed.remove(period)
-        boards[period] = b
+        boards[period] = Store.shared.hiddenPeople.reduce(b) { $0.without($1) }
         fetchedAt[period] = .now
     }
 

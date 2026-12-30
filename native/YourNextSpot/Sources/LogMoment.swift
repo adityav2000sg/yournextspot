@@ -343,7 +343,7 @@ struct MomentView: View {
         let inCity = store.spots(in: c), here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
         let areas = store.stamps.count, kinds = Set(store.visits.filter { $0.place.experience == e }.map { Outlet.key($0.place) }).count
         let all = Stat(id: "all", n: result.spotNumber, from: result.spotNumber - new) { String(localized: "\($0) spots so far") }
-        let city = Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) in \(c.name)") }
+        let city = Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) in \(locCity(c.name))") }
         let times = Stat(id: "here", n: here, from: here - 1) { String(localized: "\($0) times here") }
         let area = Stat(id: "areas", n: areas, from: areas - (result.newArea ? 1 : 0)) { String(localized: "\($0) areas") }
         let kind = Stat(id: "kind", n: kinds, from: kinds - new) { n in

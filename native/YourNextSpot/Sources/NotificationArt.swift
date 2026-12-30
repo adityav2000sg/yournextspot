@@ -145,7 +145,7 @@ enum NotificationArt {
             let loved = Facts.spots(mine).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
             let best = (loved.isEmpty ? mine.map(\.place) : loved)
                 .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
-            c.title = String(localized: "\(city), round two.")
+            c.title = String(localized: "\(locCity(city)), round two.")
             var body = [String(localized: "Your \(spots) spots are still here.")]
             if let best {
                 let mins = Int((here.distance(from: CLLocation(latitude: best.lat, longitude: best.lng)) / 80).rounded())
@@ -157,11 +157,11 @@ enum NotificationArt {
             var seen = Set<String>()
             for v in mine where seen.insert(v.place.id).inserted && lines.count < 3 { lines.append((v.place.name, v.place.experience.color, v.rating.word)) }
         } else if let trip {
-            c.title = String(localized: "Welcome to \(city).")
+            c.title = String(localized: "Welcome to \(locCity(city)).")
             c.body = String(localized: "\(who) left you \(trip.places.count) spots worth the trip. Your list is ready.")
             for p in trip.places.prefix(3) { lines.append((p.place.name, p.place.experience.color, p.friends.first?.first ?? "")) }
         } else {
-            c.title = String(localized: "Landed in \(city).")
+            c.title = String(localized: "Landed in \(locCity(city)).")
             c.body = String(localized: "Your map here is blank. Let's fix that.")
         }
         c.sound = .default
@@ -170,7 +170,7 @@ enum NotificationArt {
         c.relevanceScore = 0.9
         c.userInfo = ["kind": "arrival", "city": city]
         let pill = spots > 0 ? String(localized: "\(spots) of your spots") : trip.map { String(localized: "\($0.places.count) spots from friends") } ?? String(localized: "New city")
-        c.attachments = attachment(file(ArrivalCard(city: city, pill: pill, lines: lines), name: "arrival"))
+        c.attachments = attachment(file(ArrivalCard(city: locCity(city), pill: pill, lines: lines), name: "arrival"))
         var trigger: UNNotificationTrigger?
         if let when {
             trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)

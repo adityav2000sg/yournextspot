@@ -143,7 +143,7 @@ struct SearchAddView: View {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
                 .foregroundStyle(focused ? Ember.ink : Ember.ink2)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)   // design-ok: searching
-            TextField("A spot, a city, or a dish you had", text: $apple.query)
+            TextField("", text: $apple.query).hint("A spot, a city, or a dish you had", empty: apple.query.isEmpty)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
                 Button { withAnimation(Weight.settle) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ember.ink3) }
@@ -152,7 +152,7 @@ struct SearchAddView: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: 54)
+        .frame(minHeight: 54)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(focused ? Ember.ink : .clear, lineWidth: 1.5))
         .animation(Weight.fade, value: focused)
@@ -336,7 +336,7 @@ struct SearchAddView: View {
         let sections = self.sections
         let groups = sections.flatMap(\.groups)
         if apple.loading && groups.isEmpty {
-            SearchingPulse(city: store.city.id.isEmpty ? nil : store.city.name)
+            SearchingPulse(city: store.city.id.isEmpty ? nil : locCity(store.city.name))
         } else if !groups.isEmpty {
           ForEach(sections, id: \.title) { section in
             ResultGroup(title: section.title) {

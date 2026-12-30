@@ -466,7 +466,7 @@ struct VisitDetailView: View {
     }
 
     private var day: some View {
-        Text("\(visit.date), \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+        Text(visit.dayAndMeal).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
     }
 
     /// What it was and how it felt, in one run of chips.

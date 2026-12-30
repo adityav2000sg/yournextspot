@@ -125796,64 +125796,6 @@
         }
       }
     },
-    "It can't be read here. Open it on their website.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquí no se puede leer. Ábrela en su web."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não dá para ler aqui. Abra no site deles."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não dá para ler aqui. Abre no site deles."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie da się go tu odczytać. Otwórz je na ich stronie."
-          }
-        }
-      }
-    },
-    "Their menu is a file we can't read here. Open it on their website.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Su carta es un archivo que aquí no podemos leer. Ábrela en su web."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O cardápio deles é um arquivo que não conseguimos ler aqui. Abra no site deles."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A ementa deles é um ficheiro que não conseguimos ler aqui. Abre no site deles."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich menu to plik, którego nie umiemy tu odczytać. Otwórz je na ich stronie."
-          }
-        }
-      }
-    },
     "Their menu is from %@. Prices may have changed.": {
       "extractionState": "manual",
       "localizations": {
@@ -127746,6 +127688,64 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Their menu is on their website.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su carta está en su web."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cardápio deles está no site deles."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ementa deles está no site deles."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich menu jest na ich stronie."
+          }
+        }
+      }
+    },
+    "Their menu is a file on their website.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su carta es un archivo en su web."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cardápio deles é um arquivo no site deles."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ementa deles é um ficheiro no site deles."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich menu to plik na ich stronie."
           }
         }
       }

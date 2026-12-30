@@ -619,7 +619,7 @@ struct SurpriseReveal: View {
             let o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } }
             guard id == run else { return }
             // Start the spot's picture now, so the aperture opens onto it.
-            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), open: true) } }
+            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), open: true, credited: true) } }
             outcome = o
             land(id)
         }
@@ -786,7 +786,7 @@ private struct ResultCard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: onOpen) {
-                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine)
+                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine, credited: true)
                         // A small iPhone: the reason and what follows it stay above the buttons.
                         .frame(height: photo)
                         .frame(maxWidth: .infinity)

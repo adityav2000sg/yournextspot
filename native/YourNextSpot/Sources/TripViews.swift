@@ -500,7 +500,7 @@ struct TripDaysView: View {
                 case .spot(let s):
                     let v = went[s.id], p = v?.place ?? place(s, m.city)
                     NavigationLink(value: Route.place(p)) {
-                        row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first?.line ?? "", s, went: v != nil)
+                        row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "", s, went: v != nil)
                     }
                     .buttonStyle(.plain)
                     .contextMenu { if d.day <= today { Button("Log a visit", systemImage: "square.and.pencil") { Trips.shared.logPlace = p } } }

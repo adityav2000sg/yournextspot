@@ -1,0 +1,241 @@
+import UIKit
+import CryptoKit
+
+// MARK: - A half-filled form, kept
+//
+// iOS closes Chili whenever it wants the memory, and a form with ten minutes of typing in it went with it. What's on the
+// form is written down as it changes, on this phone only, and comes back when the same log is opened again. It goes when
+// you save, when you discard it yourself, when you sign out, and after two weeks.
+//
+// It never becomes a visit on its own. A new log keeps the id it will be saved under, so one that was saved just as Chili
+// closed is recognised and dropped. A draft is filed under the account that wrote it: nobody else signed in here gets it.
+
+struct FormDraft: Codable {
+    /// The account it belongs to.
+    var owner = ""
+    var at = Date.now
+    /// What the visit will be saved as.
+    var visitID = ""
+    /// The visit as it was when an edit started, and who's on the shared one with its bill: changed since, only what you
+    /// touched comes back, and who came and the bill stay as they are now.
+    var base: Visit?
+    var shared = ""
+
+    var visitDate = Date.now
+    var rating: Rating?
+    var rank: Int?
+    var compared = false
+    var moment = ""
+    var momentTouched = false
+    var vibes: [String] = []
+    var kind: Experience?
+    /// By question, so a change of kind can't put one answer under another's.
+    var answers: [String: String] = [:]
+    var dishes: [OrderItem] = []
+    /// Still in the field, no Return yet.
+    var typing = ""
+    var note = ""
+    var photos: [String] = []
+    var clips: [String] = []
+    var keptPhotos: [String] = []
+    var keptVideos: [String] = []
+
+    var with: [String] = []
+    var withIds: [String] = []
+    var justMe: Bool?
+    var left: [String] = []
+    var shownIds: [String] = []
+    var shownNames: [String] = []
+    var linked: [String] = []
+    var changingWho = false
+
+    var costIsTable = false
+    var tableSize = 2
+    var costSymbol: String?
+    var receiptTable: String?
+    var receiptPeople = 1
+    var receiptEven = false
+    var splitMode = OutingBill.Mode.even
+    var splitValues: [String: String] = [:]
+    var splitTyped: [String] = []
+    var gaveWay: [String] = []
+    var splitWhole: Double?
+    var splitNames: [String: String] = [:]
+    var notInBill: [BillSplitEditor.Person] = []
+    var putIn: [BillSplitEditor.Person] = []
+    var openedBill: OutingBill?
+    var tableBill: OutingBill?
+    var tableCost: String?
+    var ownCost: String?
+    var shareShown: String?
+    var hadBill = false
+
+    /// Two copies of a visit are the same one, bill and people included (Visit's own == leaves those out).
+    static func same(_ a: Visit?, _ b: Visit?) -> Bool {
+        let e = JSONEncoder(); e.outputFormatting = .sortedKeys
+        return (try? e.encode(a)) == (try? e.encode(b))
+    }
+    @MainActor static func stamp(_ o: Outing?) -> String {
+        guard let o else { return "" }
+        let e = JSONEncoder(); e.outputFormatting = .sortedKeys
+        let bill = o.bill.flatMap { try? e.encode($0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return (o.people.map(\.id).sorted() + o.guestNames.sorted() + [bill]).joined(separator: "|")
+    }
+}
+
+@MainActor
+enum FormDrafts {
+    private static let keep: TimeInterval = 14 * 86_400
+    /// Saved or thrown away since Chili opened: not given back, even before the file has gone.
+    private static var spent: Set<String> = []
+
+    /// The demo keeps none (its visits come back at every opening), unless a test asks with -drafts.
+    static var on: Bool { !AppConfig.demo || Launch.has("-drafts") }
+    private static var owner: String { Store.shared.owner ?? Session.shared.user?.id ?? "nobody" }
+
+    private static var root: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Drafts", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                     attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        }
+        return dir
+    }
+    private static func file(_ key: String) -> URL {
+        let name = SHA256.hash(data: Data((owner + "|" + key).utf8)).map { String(format: "%02x", $0) }.joined()
+        return root.appendingPathComponent(name + ".json")
+    }
+    private static func read(_ url: URL) -> FormDraft? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(FormDraft.self, from: $0) }
+    }
+
+    static func load(_ key: String) -> FormDraft? {
+        guard on, !spent.contains(key), let d = read(file(key)), d.owner == owner else { return nil }
+        guard Date.now.timeIntervalSince(d.at) < keep else { drop(file(key), d); return nil }
+        return d
+    }
+
+    static func save(_ d: FormDraft, _ key: String) {
+        guard on else { return }
+        var d = d
+        d.owner = owner; d.at = .now
+        guard let data = try? JSONEncoder().encode(d) else { return }
+        spent.remove(key)
+        try? data.write(to: file(key), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static func exists(_ key: String) -> Bool { on && !spent.contains(key) && FileManager.default.fileExists(atPath: file(key).path) }
+
+    /// Saved, or thrown away. After a save the file goes a moment later: closed before the visit itself was written, the
+    /// form can still come back.
+    static func finish(_ key: String, saved: Bool) {
+        guard on else { return }
+        let url = file(key)
+        spent.insert(key)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        guard saved else { drop(url, read(url)); return }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            // Opened and changed again meanwhile: that's a new draft, in the same file.
+            if spent.contains(key) { drop(url, read(url)) }
+        }
+    }
+
+    /// Its photos go with it. A clip only goes when no visit has it.
+    private static func drop(_ url: URL, _ d: FormDraft?) {
+        try? FileManager.default.removeItem(at: url)
+        guard let d else { return }
+        d.photos.forEach(forget)
+        let kept = Set(Store.shared.visits.flatMap(\.videoFiles))
+        Videos.discard(d.clips.filter { !kept.contains($0) })
+    }
+
+    /// Signed out: whoever signs in next starts with nothing of theirs.
+    static func reset() {
+        spent = []
+        for url in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+            if url.pathExtension == "json" { drop(url, read(url)) } else { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    /// Two weeks old and never opened again.
+    static func tidy() {
+        guard on else { return }
+        for url in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] where url.pathExtension == "json" {
+            if let d = read(url), Date.now.timeIntervalSince(d.at) >= keep { drop(url, d) }
+        }
+    }
+
+    // Photos, as they'll look on the visit.
+    static func write(_ image: UIImage) async -> String? {
+        let name = UUID().uuidString + ".jpg", url = root.appendingPathComponent(name)
+        return await Task.detached(priority: .utility) {
+            guard let data = image.jpegData(compressionQuality: 0.92) else { return nil }
+            do { try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); return name } catch { return nil }
+        }.value
+    }
+    static func image(_ name: String) -> UIImage? { UIImage(contentsOfFile: root.appendingPathComponent(name).path) }
+    static func forget(_ name: String) { try? FileManager.default.removeItem(at: root.appendingPathComponent(name)) }
+}
+
+/// Writes one form down, a moment after it changes. A plain object, so keeping a draft never redraws the form being typed in.
+@MainActor
+final class DraftKeeper {
+    /// A dish still in its field.
+    var typing = ""
+    /// Each photo on the form and the file that holds it, so it's written once.
+    private(set) var files: [(image: UIImage, name: String)] = []
+    private(set) var done = false
+    private var wait: Task<Void, Never>?
+    private var writing = false, again = false
+
+    func have(_ image: UIImage, _ name: String) { files.append((image, name)) }
+    func name(of image: UIImage) -> String? { files.first { $0.image === image }?.name }
+
+    /// `snap`: the form as it is, or nil when nothing on it has changed.
+    func soon(_ key: String, _ snap: @escaping () -> (FormDraft, [UIImage])?) {
+        guard FormDrafts.on, !done else { return }
+        wait?.cancel()
+        wait = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await self?.now(key, snap)
+        }
+    }
+
+    func now(_ key: String, _ snap: @escaping () -> (FormDraft, [UIImage])?) async {
+        guard FormDrafts.on, !done else { return }
+        guard !writing else { again = true; return }
+        writing = true
+        defer { writing = false }
+        repeat {
+            again = false
+            // The words first: they're quick, and the photos may not get the time.
+            guard let (d, photos) = snap() else { if FormDrafts.exists(key) { FormDrafts.finish(key, saved: false); files = [] }; return }
+            put(d, photos, key)
+            let new = photos.filter { name(of: $0) == nil }
+            for p in new {
+                let n = await FormDrafts.write(p)
+                if done { if let n { FormDrafts.forget(n) }; return }
+                if let n { have(p, n) }
+            }
+            if !new.isEmpty, let (d, photos) = snap() { put(d, photos, key) }
+            // Taken off the form since: its file goes too.
+            let on = snap()?.1 ?? []
+            for f in files where !on.contains(where: { $0 === f.image }) { FormDrafts.forget(f.name) }
+            files.removeAll { f in !on.contains { $0 === f.image } }
+        } while again && !done
+    }
+
+    private func put(_ d: FormDraft, _ photos: [UIImage], _ key: String) {
+        var d = d
+        d.photos = photos.compactMap(name(of:))
+        FormDrafts.save(d, key)
+    }
+
+    func finish(_ key: String, saved: Bool) {
+        done = true
+        wait?.cancel()
+        FormDrafts.finish(key, saved: saved)
+    }
+}

@@ -118,6 +118,11 @@ struct LogVisitView: View {
     /// What the form looked like once filled in, so Cancel can tell whether anything changed.
     @State private var baseline: String?
     @State private var confirmDiscard = false
+    /// Keeps what's on the form while it isn't saved (FormDraft).
+    @State private var keeper = DraftKeeper()
+    /// It came back from the last time.
+    @State private var restored = false
+    @Environment(\.scenePhase) private var phase
     /// The kind you corrected it to (Apple files some tea shops as restaurants), or nil for the place's own.
     @State private var kind: Experience?
     @State private var choosingKind = false
@@ -504,6 +509,10 @@ struct LogVisitView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: UIScreen.main.bounds.height < 700 ? 16 : 24) {
                     header.staggerIn(0)
+                    if restored {
+                        Text("Picked up where you left off.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let joining, !changingWho, !joining.names.isEmpty {
                         field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
                     } else {
@@ -630,7 +639,8 @@ struct LogVisitView: View {
                                     if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
                                 }
                                 DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
-                                               onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } })
+                                               onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
+                                               onTyping: { keeper.typing = $0; keeper.soon(draftKey, snap) })
                             } else {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
@@ -670,6 +680,7 @@ struct LogVisitView: View {
                             .confirmationDialog(editing.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {
                                     if let editing { withAnimation { store.undoable(String(localized: "Deleted your visit to \(editing.place.name)")) { store.deleteVisit(editing) } } }
+                                    keeper.finish(draftKey, saved: true)
                                     dismiss()
                                 }
                             }
@@ -690,9 +701,9 @@ struct LogVisitView: View {
             .solidTopEdge()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }
+                    Button("Cancel") { if changed { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() } }
                         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                            Button("Discard changes", role: .destructive) { dismiss() }
+                            Button("Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
                             Button("Keep editing", role: .cancel) {}
                         }
                 }
@@ -787,7 +798,17 @@ struct LogVisitView: View {
                 if !momentTouched { withAnimation(Weight.settle) { moment = spot.experience.moment(at: d) } }
             }
             // Cancelled: the clips written for this log go too (saved ones belong to the visit).
-            .onDisappear { if !clipsSaved { Videos.discard(videos); late.cancelled = true } }
+            // Closed by something else (an alert that was tapped): the draft keeps them for the next time.
+            .onDisappear {
+                late.cancelled = !clipsSaved
+                if !clipsSaved, keeper.done || !FormDrafts.exists(draftKey) { Videos.discard(videos) }
+            }
+            .onChange(of: fingerprint) { _, _ in if baseline != nil { keeper.soon(draftKey, snap) } }
+            .onChange(of: phase) { _, p in
+                guard p != .active, baseline != nil else { return }
+                let more = LateMedia.keepGoing()
+                Task { await keeper.now(draftKey, snap); more() }
+            }
             .onChange(of: changed || savedVisit != nil, initial: true) { _, open in OpenLog.unfinished = open }
             .onDisappear { OpenLog.unfinished = false }
             .task { await refreshShared() }
@@ -800,7 +821,7 @@ struct LogVisitView: View {
                 OpenLog.unfinished = changed || savedVisit != nil
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
-                Task { @MainActor in if baseline == nil { baseline = fingerprint } }
+                Task { @MainActor in if baseline == nil { baseline = fingerprint; await bringBack() } }
             }
         } }
         // Both outside the form: opening the photo picker makes iOS refresh the form, and what's attached in there is rebuilt with it.
@@ -814,6 +835,97 @@ struct LogVisitView: View {
         }
         .interactiveDismissDisabled(changed && savedVisit == nil)
         .sessionErrors()
+    }
+
+    // MARK: The draft
+
+    /// The same log: this visit, your side of this shared one, or a new one here (for that booking's day, when it has one).
+    private var draftKey: String {
+        if let editing { return "edit|" + editing.id }
+        if let joining { return "join|" + joining.id }
+        return "new|" + place.id + (date.map { "|" + Visit.dayKey($0) } ?? "")
+    }
+    private var outingNow: Outing? { joining ?? editing?.outingId.flatMap { OutingStore.shared.byId[$0] } }
+
+    /// What's on the form, or nil when there's nothing to lose.
+    private func snap() -> (FormDraft, [UIImage])? {
+        guard changed || !keeper.typing.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        var d = FormDraft()
+        d.visitID = saveID; d.base = editing; d.shared = FormDraft.stamp(outingNow)
+        d.visitDate = visitDate; d.rating = rating; d.rank = rank; d.compared = compared; d.moment = moment; d.momentTouched = momentTouched
+        d.vibes = vibes.sorted(); d.kind = kind
+        d.answers = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
+        d.dishes = dishes; d.typing = keeper.typing; d.note = note
+        d.clips = videos; d.keptPhotos = keptPhotos; d.keptVideos = keptVideos
+        d.with = with; d.withIds = withIds; d.justMe = justMe; d.left = left; d.changingWho = changingWho
+        d.shownIds = Array(shownIds); d.shownNames = Array(shownNames); d.linked = Array(linked)
+        d.costIsTable = costIsTable; d.tableSize = tableSize; d.costSymbol = costSymbol
+        d.receiptTable = receiptTable; d.receiptPeople = receiptPeople; d.receiptEven = receiptEven
+        d.splitMode = splitMode; d.splitValues = splitValues; d.splitTyped = splitTyped; d.gaveWay = Array(gaveWay)
+        d.splitWhole = splitWhole; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
+        d.openedBill = openedBill; d.tableBill = tableBill; d.tableCost = tableCost; d.ownCost = ownCost
+        d.shareShown = shareShown; d.hadBill = hadBill
+        return (d, photos)
+    }
+
+    /// What was on it when Chili closed, put back over what the form opens with.
+    private func bringBack() async {
+        guard !changed, savedVisit == nil, let d = FormDrafts.load(draftKey) else { return }
+        // Saved after all, or logged another way since: it never becomes a second visit.
+        if !isEdit, store.visits.contains(where: { $0.id == d.visitID || joining != nil && $0.outingId == joining?.id }) {
+            FormDrafts.finish(draftKey, saved: true); return
+        }
+        // Changed since on another phone or by a friend: only what you'd touched goes on top.
+        let base = isEdit && !FormDraft.same(d.base, editing) ? d.base : nil
+        func mine<T: Equatable>(_ now: T, _ was: (Visit) -> T) -> Bool { base.map { was($0) != now } ?? true }
+
+        if !isEdit { newID = d.visitID }
+        momentTouched = d.momentTouched
+        kind = d.kind
+        if mine(d.visitDate, \.visitDate) { visitDate = min(d.visitDate, .now) }
+        if mine(d.moment, \.moment) { moment = d.moment }
+        if mine(d.rating, { Optional($0.rating) }) { rating = d.rating; rank = d.rank; compared = d.compared }
+        if mine(Set(d.vibes), { Set($0.vibes) }) { vibes = Set(d.vibes) }
+        if mine(d.note, \.note) { note = d.note }
+        if mine(d.dishes.map(\.label), { $0.orderItems.map(\.label) }) || !d.typing.isEmpty { dishes = d.dishes }
+        let last = d.typing.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !last.isEmpty { dishes.append(OrderItem(name: last)) }
+        // What was taken off stays off; what came since stays on.
+        let photosThen = Set(d.base?.photoFiles ?? []), videosThen = Set(d.base?.videoFiles ?? [])
+        keptPhotos.removeAll { photosThen.contains($0) && !d.keptPhotos.contains($0) }
+        keptVideos.removeAll { videosThen.contains($0) && !d.keptVideos.contains($0) }
+        for n in d.photos { if let img = FormDrafts.image(n) { keeper.have(img, n); photos.append(img) } }
+        videos += d.clips.filter { FileManager.default.fileExists(atPath: Videos.url($0).path) }
+
+        // Who came and the bill are everyone's on a shared visit: put back only over what they were typed on.
+        let whole = base == nil && d.shared == FormDraft.stamp(outingNow)
+        let own = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
+        answers = spot.experience.questions.map { q in
+            if q.key == "cost", !whole { return own[q.key] ?? "" }
+            let now = d.answers[q.key] ?? ""
+            return mine(now, { $0.answer(q.key) ?? "" }) ? now : own[q.key] ?? ""
+        }
+        if whole {
+            justMe = d.justMe; left = d.left; changingWho = d.changingWho
+            shownIds.formUnion(d.shownIds); shownNames.formUnion(d.shownNames); linked = Set(d.linked)
+            with = d.with; withIds = d.withIds
+            costSymbol = d.costSymbol; receiptTable = d.receiptTable; receiptPeople = d.receiptPeople; receiptEven = d.receiptEven
+            notInBill = d.notInBill; putIn = d.putIn; hadBill = d.hadBill
+            openedBill = d.openedBill; tableBill = d.tableBill; tableCost = d.tableCost; ownCost = d.ownCost; shareShown = d.shareShown
+            costIsTable = d.costIsTable; tableSize = d.tableSize; splitNames = d.splitNames
+            putSplit(d)
+        }
+        withAnimation(Weight.fade) { restored = true }
+        guard whole, d.costIsTable else { return }
+        // The split's own rules ran as people came back into it: the shares are what was typed.
+        try? await Task.sleep(for: .milliseconds(60))
+        putSplit(d)
+        if let i = costRow, let c = d.answers["cost"] { answers[i] = c }
+    }
+
+    private func putSplit(_ d: FormDraft) {
+        splitMode = d.splitMode; splitWhole = d.splitWhole
+        splitTyped = d.splitTyped; gaveWay = Set(d.gaveWay); splitValues = d.splitValues
     }
 
     private func prefill() {
@@ -1154,6 +1266,7 @@ struct LogVisitView: View {
                merged.withIds != before.withIds || merged.with != before.with || bill != nil || sentLink { store.shareOuting(merged.id) }
             store.saveNow()
             saving = false
+            keeper.finish(draftKey, saved: true)
             Haptics.verdictSaved()
             dismiss()
         }
@@ -1257,6 +1370,7 @@ struct LogVisitView: View {
             return store.log(visit, rankPosition: rank, from: editing)
         }
         late.saved(visit.id, store, change: store.newestChange)
+        keeper.finish(draftKey, saved: true)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
         // On the phone before the next screen is drawn: closed within the second, the app had lost it.

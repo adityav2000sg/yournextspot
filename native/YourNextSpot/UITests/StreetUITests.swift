@@ -101,7 +101,8 @@ final class StreetUITests: XCTestCase {
         let grip = count.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 500)))
         sleep(2)
-        for _ in 0..<10 where seen().pins == 0 { big(app).pinch(withScale: 2.5, velocity: 2.5); sleep(3) }
+        // In small steps: a big pinch goes past the shops, onto one empty plot.
+        for _ in 0..<12 where seen().pins == 0 { big(app).pinch(withScale: 1.6, velocity: 1.6); sleep(4) }
         XCTAssertGreaterThan(seen().pins, 0, "Zoomed all the way in and no pins")
         sleep(20)
         openCloseOpen(app, top: 240, bottom: 200)

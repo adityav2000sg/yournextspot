@@ -274,7 +274,7 @@ enum PinFrame {
     static func home(_ size: CGSize, top: CGFloat, card: Bool) -> CGRect {
         let start = top + (HomeHero.short ? 164 : 180)
         // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
-        let end = max(start + 90, HomeHero.height - (card ? 154 : 40))
+        let end = max(start + 90, HomeHero.height - (card ? 154 : 72))   // 72: a name on two lines stays clear of Apple's mark
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
     }
 

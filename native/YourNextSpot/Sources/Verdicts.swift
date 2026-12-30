@@ -158,7 +158,7 @@ struct VerdictsView: View {
                 if var s = by[k] { s.visits += 1; if v.visitDate > s.last { s.last = v.visitDate; s.place = v.place }; by[k] = s }
                 else { by[k] = Spot(id: k, place: v.place, visits: 1, last: v.visitDate) }
             }
-            let list = by.values.sorted { $0.last > $1.last }
+            let list = by.values.sorted { $0.last != $1.last ? $0.last > $1.last : ($0.place.name, $0.id) < ($1.place.name, $1.id) }
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(list.count) spots you called \(r.word)").kicker()
                 if list.isEmpty {

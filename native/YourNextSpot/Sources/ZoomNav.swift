@@ -20,41 +20,45 @@ extension EnvironmentValues {
 }
 
 /// A page that grew out of a tile closes when it's pulled down, and that beat pull to refresh: "Your spots" shut instead of
-/// refreshing. On a page that refreshes, a downward pull is the page's. Swiping back from the edge and the back button still
-/// close it. The pull that closes waits for this one to fail, which it doesn't when the finger's going down.
+/// refreshing. On a page that refreshes, the pull that closes is switched off. The swipe back from the edge, the pinch and
+/// the back button still close it. Should iOS ever name that pull differently, the page closes on a pull again, no worse.
 struct PullStaysHere: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Host { Host() }
     func updateUIViewController(_ vc: Host, context: Context) {}
 
-    final class Host: UIViewController, UIGestureRecognizerDelegate {
-        private lazy var down: UIPanGestureRecognizer = {
-            let g = UIPanGestureRecognizer(target: nil, action: nil)
-            g.cancelsTouchesInView = false; g.delaysTouchesEnded = false; g.delegate = self
-            return g
-        }()
+    final class Host: UIViewController {
         override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             guard let nav = navigationController, nav.viewControllers.count > 1 else { return }
             var page: UIViewController = self
             while let p = page.parent, p !== nav { page = p }
-            if down.view !== page.view { page.view.addGestureRecognizer(down) }
+            for g in page.view.gestureRecognizers ?? [] where g.name?.hasSuffix("ZoomInteractiveDismissSwipeDown") == true { g.isEnabled = false }
         }
-        override func viewDidDisappear(_ animated: Bool) {
-            super.viewDidDisappear(animated)
-            down.view?.removeGestureRecognizer(down)
+    }
+}
+
+/// Pull a page down (or swipe it back) and let go halfway: the page stays, but its bar was left the way the tab behind it
+/// wants it, hidden, and Back, share and save were gone until you opened it again. Back on screen, the page puts its bar back.
+struct BarStays: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ vc: Host, context: Context) {}
+
+    final class Host: UIViewController {
+        override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            put()
+            // SwiftUI may still be settling the bar for the page that didn't come.
+            DispatchQueue.main.async { [weak self] in self?.put() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.put() }
         }
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            let v = down.velocity(in: down.view)
-            return v.y > abs(v.x)
-        }
-        /// The list still scrolls and refreshes under it.
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-        /// Only a pan on the page itself or around it, inside this stack: never the list's own, a map's, the edge swipe, or a sheet's.
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            guard other is UIPanGestureRecognizer, !(other is UIScreenEdgePanGestureRecognizer), other !== navigationController?.interactivePopGestureRecognizer,
-                  let on = other.view, !(on is UIScrollView), let page = down.view, let nav = navigationController?.view else { return false }
-            return page.isDescendant(of: on) && on.isDescendant(of: nav)
+        private func put() {
+            guard let nav = navigationController, nav.isNavigationBarHidden, nav.transitionCoordinator == nil else { return }
+            var page: UIViewController = self
+            while let p = page.parent, p !== nav { page = p }
+            guard nav.topViewController === page else { return }
+            nav.setNavigationBarHidden(false, animated: false)
         }
     }
 }
@@ -132,9 +136,12 @@ struct ZoomDestination<Content: View>: View {
     @Environment(\.zoomSpace) private var space
     @Environment(\.zoomSources) private var sources
 
+    /// The full map has its own buttons and no bar.
+    private var hasBar: Bool { switch route { case .map, .mapAt: false; default: true } }
+
     var body: some View {
         if let space, let id = sources?.last[route] {
-            content().environment(\.grewFromTile, true).navigationTransition(.zoom(sourceID: id, in: space))
+            content().background { if hasBar { BarStays().accessibilityHidden(true) } }.environment(\.grewFromTile, true).navigationTransition(.zoom(sourceID: id, in: space))
         } else {
             content()
         }

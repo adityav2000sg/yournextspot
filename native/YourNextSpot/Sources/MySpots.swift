@@ -118,6 +118,11 @@ struct MySpotsView: View {
             }
         }
         var list = Array(byKey.values)
+        // A dictionary has no order of its own: level rows go by name, or they swapped places while you looked.
+        func named(_ a: Row, _ b: Row) -> Bool {
+            let c = a.place.name.localizedCaseInsensitiveCompare(b.place.name)
+            return c == .orderedSame ? a.id < b.id : c == .orderedAscending
+        }
         switch order {
         case .ranked:
             // One kind reads exactly as its list; All goes by verdict first, then each list's own order.
@@ -127,11 +132,11 @@ struct MySpotsView: View {
             list.sort { a, b in
                 if kind == nil, a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
                 let pa = pos[a.id] ?? .max, pb = pos[b.id] ?? .max
-                return pa != pb ? pa < pb : a.place.name < b.place.name
+                return pa != pb ? pa < pb : named(a, b)
             }
-        case .recent: list.sort { $0.last > $1.last }
-        case .most: list.sort { $0.visits != $1.visits ? $0.visits > $1.visits : $0.last > $1.last }
-        case .name: list.sort { $0.place.name.localizedCaseInsensitiveCompare($1.place.name) == .orderedAscending }
+        case .recent: list.sort { $0.last != $1.last ? $0.last > $1.last : named($0, $1) }
+        case .most: list.sort { $0.visits != $1.visits ? $0.visits > $1.visits : $0.last != $1.last ? $0.last > $1.last : named($0, $1) }
+        case .name: list.sort(by: named)
         }
         return list
     }

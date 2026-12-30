@@ -2844,7 +2844,7 @@ struct Usual {
                 counts[name.lowercased(), default: (name, 0)].n += 1
             }
         }
-        let top = counts.values.max { $0.n < $1.n }
+        let top = counts.values.max { ($0.n, $1.name) < ($1.n, $0.name) }
         topOrder = top?.name
         orderCount = top?.n ?? 0
         // Averaged within one currency only (the one you've paid in most): S$40 and £30 don't make 35 of anything.

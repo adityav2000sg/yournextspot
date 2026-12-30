@@ -10,7 +10,7 @@ import { CASES, TODAY } from "./questions.js";
  * Puts our own made-up questions to the model once for each new wording or model, right where the key lives,
  * and keeps the score. A couple of cents a run, out of the same monthly limit. Nothing here comes from a person.
  */
-const EMPTY: AskFilters = { intent: "vague", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+const EMPTY: AskFilters = { intent: "vague", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none" };
 const version = createHash("sha256").update(JSON.stringify([env.askAiModel, ASK_SYSTEM, FILTERS_JSON_SCHEMA, CASES])).digest("hex").slice(0, 12);
 
 export type AskCheck = { ready: boolean; model: string; version: string; state: "no key" | "not run" | "running" | "done" | "stopped"; asked: number; understood: number; allergyMissed: number; errors: number; cents: number; halfWithinMs: number; misses: string[] };

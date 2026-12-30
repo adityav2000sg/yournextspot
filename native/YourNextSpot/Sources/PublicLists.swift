@@ -188,7 +188,7 @@ struct SharedListView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                        Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).words()
                 }

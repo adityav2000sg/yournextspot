@@ -590,19 +590,34 @@ struct CalendarBookingRow: View {
     let booking: CalendarWatch.Booking
     var log: () -> Void
     var hide: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        HStack(spacing: 12) {
-            PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+        Group {
+            if size.isAccessibilitySize {
+                // Large text: the name keeps the whole width, and Log it sits under it.
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) { words; Spacer(minLength: 0); no }
+                    EmberButton(title: String(localized: "Log it"), height: 44, action: log)
+                }
+            } else {
+                HStack(spacing: 12) {
+                    PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 48, height: 48)
+                    words
+                    Spacer(minLength: 0)
+                    EmberButton(title: String(localized: "Log it"), height: 36, action: log).fixedSize()
+                    no
+                }
             }
-            Spacer()
-            EmberButton(title: String(localized: "Log it"), height: 36, action: log).fixedSize()
-            IconCircle(icon: "xmark", label: String(localized: "Not a visit"), size: 32, action: hide)
         }
         .padding(12)
     }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private var no: some View { IconCircle(icon: "xmark", label: String(localized: "Not a visit"), size: 32, action: hide) }
     private var subtitle: String {
         let d = booking.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
         if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { return "\(d), \(t)" }

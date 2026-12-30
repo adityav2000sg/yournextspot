@@ -5,6 +5,19 @@ import SwiftUI
 // London), but you can switch it, say for a Revolut payment in pounds, and your recent picks stay at the top.
 // It still saves the same text as before ("S$23.68", "45 AED"), so stats, the share card and old visits all read it.
 
+extension String {
+    /// 0 to 9, whatever the keyboard writes: a number pad in Arabic, Persian or Hindi types ٤٥٫٥ and ४५.
+    var figures: String {
+        guard !allSatisfy(\.isASCII) else { return self }
+        return String(map { c in
+            if c == "٫" { return "." }
+            if c == "٬" { return "," }
+            guard !c.isASCII, c.unicodeScalars.count == 1, c.unicodeScalars.first?.properties.generalCategory == .decimalNumber, let n = c.wholeNumberValue else { return c }
+            return Character(String(n))
+        })
+    }
+}
+
 enum Currency {
     /// The symbols people actually write. Anything else shows its ISO code ("45 AED").
     static let symbols: [String: String] = [
@@ -175,7 +188,7 @@ struct CostField: View {
 
     /// Digits and one decimal point, two places at most (none in yen). A comma counts as the point.
     static func clean(_ s: String, decimals places: Int = 2) -> String {
-        var s = s, out = "", dot = false, decimals = 0
+        var s = s.figures, out = "", dot = false, decimals = 0
         // "45.000" and "1,650" where there are no cents: those separate thousands.
         if places == 0, s.range(of: #"^\D*\d{1,3}(?:[.,]\d{3})+\D*$"#, options: .regularExpression) != nil { s.removeAll { $0 == "." || $0 == "," } }
         for ch in s.replacingOccurrences(of: ",", with: ".") {

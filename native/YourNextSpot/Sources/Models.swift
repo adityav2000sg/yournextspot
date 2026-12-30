@@ -2813,6 +2813,7 @@ struct FeedItem: Decodable {
 enum Money {
     /// "S$45", "£12.50", "45 sgd", "about 30", "12,50 €", "1.234,50" → the symbol (or code) and the number.
     static func parse(_ s: String) -> (symbol: String, value: Double)? {
+        let s = s.figures
         guard let r = s.range(of: #"\d[\d.,]*"#, options: .regularExpression), let v = number(String(s[r])) else { return nil }
         let before = s[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
         let after = s[r.upperBound...].trimmingCharacters(in: .whitespaces)
@@ -2823,7 +2824,7 @@ enum Money {
     /// One number as people write it. A last comma with one or two digits after it is a decimal comma
     /// ("12,50", "1.234,5"); otherwise commas group thousands ("1,234.50"), as do repeated dots ("1.234.567").
     static func number(_ raw: String) -> Double? {
-        var t = raw
+        var t = raw.figures
         while let l = t.last, l == "." || l == "," { t.removeLast() }
         guard !t.isEmpty else { return nil }
         if let comma = t.lastIndex(of: ","), !t[comma...].contains("."),

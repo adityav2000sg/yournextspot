@@ -65,6 +65,7 @@ import { primeAppVersion } from "./lib/appVersion.js";
 import { startRateStore } from "./lib/rateStore.js";
 import { startInbox } from "./lib/instagram.js";
 import { instagramApi, instagramHook } from "./routes/instagram.js";
+import { linkPlacesRouter } from "./routes/linkPlaces.js";
 import { startGrowthSnapshots } from "./lib/growth.js";
 
 // A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
@@ -162,6 +163,7 @@ api.use("/native", chatsRouter);
 api.use("/native", discoverRouter);
 api.use("/native", publicApiRouter);
 api.use("/native", instagramApi);
+api.use("/native", linkPlacesRouter);
 api.use("/", instagramHook);
 api.use("/native", cityGuidesApi);
 api.use("/native/me", tripsRouter);

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { nowFriends } from "./waitingNames.js";
 
 /**
  * Everyone this person has blocked or been blocked by, and everyone who's banned. Neither side sees the other anywhere.
@@ -41,6 +42,7 @@ export async function befriend(a: string, b: string): Promise<boolean> {
   const made = await joinPair(a, b);
   // Friends follow each other, so any one-way following between them is spent (lib/follows.ts).
   await prisma.follow.deleteMany({ where: { OR: [{ followerId: a, followeeId: b }, { followerId: b, followeeId: a }] } });
+  if (made) await nowFriends(a, b);
   return made;
 }
 

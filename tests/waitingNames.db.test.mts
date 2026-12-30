@@ -1,0 +1,262 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+// Typed onto a visit by name, then on Chili: the visit has to find them, however they became friends.
+// Skipped without a database; CI has one.
+const skip = !process.env.DATABASE_URL;
+
+type Json = Record<string, any>;
+
+async function table() {
+  const { prisma } = await import("../server/src/prisma.ts");
+  const { nativeRouter } = await import("../server/src/routes/native.ts");
+  const { outingsRouter } = await import("../server/src/routes/outings.ts");
+  const { signToken } = await import("../server/src/lib/auth.ts");
+  const { default: express } = await import("express");
+  const app = express();
+  app.use(express.json());
+  app.use("/native", nativeRouter);
+  app.use("/native", outingsRouter);
+  const server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/native`;
+  const tag = `shared-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const join = async (name: string) => {
+    const user = await prisma.user.create({ data: { email: `${tag}-${name.replace(/\W/g, "")}@example.com`, displayName: name } });
+    const token = signToken({ userId: user.id, email: user.email! });
+    const call = async (method: string, path: string, body?: unknown, expected = 200): Promise<Json> => {
+      const res = await fetch(base + path, {
+        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const text = await res.text();
+      assert.equal(res.status, expected, `${method} ${path}: ${res.status} ${text}`);
+      return text ? JSON.parse(text) : {};
+    };
+    const key = (n: string) => `${tag}-${n}`;
+    return {
+      id: user.id, key,
+      log: (n: string, over: Json = {}, expected = 200) => call("PUT", `/visits/${key(n)}`, { place: cafe, visitDate: day, verdict: 4, ...over }, expected),
+      tag: (n: string, body: Json, expected = 200) => call("PUT", `/outings/by-visit/${key(n)}`, body, expected),
+      visits: async () => (await call("GET", "/visits")).visits as Json[],
+      waiting: async () => (await call("GET", "/outings")) as { invites: Json[]; outings: Json[] },
+      call,
+    };
+  };
+  const befriend = (a: { id: string }, b: { id: string }) => prisma.friendship.create({ data: { requesterId: a.id, addresseeId: b.id, status: "accepted" } });
+  const done = async () => {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+    const ids = (await prisma.user.findMany({ where: { email: { startsWith: tag } }, select: { id: true } })).map((u) => u.id);
+    await prisma.outing.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  };
+  return { prisma, join, befriend, done };
+}
+
+const day = "2026-12-28T09:00:00.000Z";
+const nextDay = "2026-12-29T09:00:00.000Z";
+const cafe = { key: "I1", name: "Orto", experience: "coffee", cuisine: "Brunch", city: "Dubai", country: "AE", lat: 25.2, lng: 55.25, applePlaceId: "I1" };
+
+test.after(async () => {
+  if (!skip) await (await import("../server/src/prisma.ts")).prisma.$disconnect();
+});
+
+
+/** Their own invite link, as the app sends it on: code and key. */
+async function link(t: Awaited<ReturnType<typeof table>>, id: string, code: string) {
+  const { inviteKey } = await import("../server/src/lib/inviteKey.ts");
+  await t.prisma.user.update({ where: { id }, data: { friendCode: code } });
+  return { code, key: inviteKey(id) };
+}
+const code = () => `T${Math.random().toString(36).slice(2, 8).toUpperCase().replace(/[^A-Z0-9]/g, "X")}1`;
+const names = (o: Json) => [...o.people.map((p: Json) => p.name), ...o.guests].sort();
+
+test("named before joining, joined through a plain invite link: asked, not lost", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera"] });
+    const bill = { currency: "S$", total: 90, mode: "amount", parts: [{ userId: a.id, value: 30 }, { userId: g.id, value: 20 }, { name: "Meera", value: 40 }] };
+    await a.tag("d1", { friendIds: [g.id], guests: ["Meera"], bill });
+    const m = await t.join("Meera Shah");
+    assert.equal((await m.call("POST", "/friends/invite", await link(t, a.id, code()))).status, "friends");
+    const { invites } = await m.waiting();
+    assert.equal(invites.length, 1);
+    assert.equal(invites[0].invitedBy.id, a.id);
+    // Still a question: the bill isn't theirs to see until they say yes.
+    assert.equal(invites[0].you.accepted, false);
+    assert.equal(invites[0].bill ?? null, null);
+    const o = (await a.call("GET", `/outings/${invites[0].id}`)).outing;
+    assert.deepEqual(names(o), ["Meera Shah", "Priya Rao"]);
+    assert.equal(o.bill.parts.find((p: Json) => p.userId === m.id).value, 40);
+    assert.deepEqual((await a.visits())[0].withNames.sort(), ["Meera Shah", "Priya"]);
+    // 1.3.5 sends everything it knew again with the next edit: nobody goes, nobody shows twice.
+    const again = (await a.tag("d1", { friendIds: [g.id], guests: ["Meera"], bill })).outing;
+    assert.deepEqual(names(again), ["Meera Shah", "Priya Rao"]);
+    assert.equal((await m.waiting()).invites.length, 1);
+    const yes = (await m.call("POST", `/outings/${o.id}/accept`)).outing;
+    assert.equal(yes.bill.total, 90);
+    await m.log("m1", { outingId: o.id, verdict: 5 });
+    assert.equal((await m.waiting()).outings.length, 1);
+    assert.equal((await m.visits()).length, 1);
+  } finally { await t.done(); }
+});
+
+test("two people at the table add them, the other friend first: one invitation, whoever comes first", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera"] });
+    const o = (await a.tag("d1", { friendIds: [g.id], guests: ["Meera"] })).outing;
+    await g.log("g1", { outingId: o.id });
+    const m = await t.join("Meera Shah");
+    const [viaG, viaA] = [await link(t, g.id, code()), await link(t, a.id, code())];
+    await m.call("POST", "/friends/invite", viaG);
+    assert.equal((await m.waiting()).invites.length, 1);
+    await m.call("POST", "/friends/invite", viaA);
+    const w = await m.waiting();
+    assert.equal(w.invites.length, 1);
+    assert.deepEqual(names(w.invites[0]), ["Ana Wee", "Priya Rao"]);
+    // Both at the very same moment, for somebody else.
+    const o2 = (await a.tag("d1", { friendIds: [g.id, m.id], guests: ["Zoe"] })).outing;
+    const z = await t.join("Zoe Lim");
+    await Promise.all([z.call("POST", "/friends/invite", viaG), z.call("POST", "/friends/invite", viaA)]);
+    assert.equal((await z.waiting()).invites.length, 1);
+    assert.deepEqual(names((await a.call("GET", `/outings/${o2.id}`)).outing), ["Meera Shah", "Priya Rao", "Zoe Lim"]);
+  } finally { await t.done(); }
+});
+
+test("a friend who was only tagged and never said yes doesn't bring anybody in", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera"] });
+    await a.tag("d1", { friendIds: [g.id], guests: ["Meera"] });
+    const m = await t.join("Meera Shah");
+    await m.call("POST", "/friends/invite", await link(t, g.id, code()));
+    assert.equal((await m.waiting()).invites.length, 0);
+    await m.call("POST", "/friends/invite", await link(t, a.id, code()));
+    assert.equal((await m.waiting()).invites.length, 1);
+  } finally { await t.done(); }
+});
+
+test("by friend code, there once the request is answered; also when nobody at the table had Chili yet", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee");
+    // 1.3.5 with only names: the visit was never a shared one.
+    await a.log("d1", { withNames: ["Meera"] });
+    assert.equal((await a.tag("d1", { friendIds: [], guests: ["Meera"] })).outing, null);
+    await a.log("d2", { withNames: ["Meera"], justMe: true });
+    const m = await t.join("Meera Shah"), { code: c } = await link(t, a.id, code());
+    assert.equal((await m.call("POST", "/friends/invite", { code: c })).status, "requested");
+    assert.equal((await m.waiting()).invites.length, 0);
+    await a.call("POST", `/friends/${m.id}/accept`, undefined, 204);
+    const { invites } = await m.waiting();
+    assert.equal(invites.length, 1, "the visit, and never the one that's just theirs");
+    assert.equal(invites[0].invitedBy.id, a.id);
+    // The other way round: they're asked, and say yes.
+    const b = await t.join("Ben Tan");
+    await b.log("b1", { withNames: ["Meera Shah"] });
+    await b.call("POST", `/friends/${m.id}/request`);
+    await m.call("POST", `/friends/${b.id}/accept`, undefined, 204);
+    assert.equal((await m.waiting()).invites.length, 2);
+  } finally { await t.done(); }
+});
+
+test("never a guess: a nickname, two people with the name, another surname", { skip }, async () => {
+  const t = await table();
+  try {
+    const { unsurePlace } = await import("../server/src/lib/waitingNames.ts");
+    for (const [typed, others] of [["Aunty", []], ["Meera Kumar", []], ["Meera", ["Meera Iyer"]]] as [string, string[]][]) {
+      const a = await t.join(`Ana ${typed}`), g = await t.join(`Priya ${typed}`);
+      await t.befriend(a, g);
+      for (const n of others) await t.befriend(a, await t.join(n));
+      const k = `n-${typed.replace(/\W/g, "")}`;
+      await a.log(k, { withNames: [`Priya ${typed}`, typed] });
+      const o = (await a.tag(k, { friendIds: [g.id], guests: [typed] })).outing;
+      const m = await t.join(`Meera Shah${others.length ? " " : ""}`);
+      await m.call("POST", "/friends/invite", await link(t, a.id, code()));
+      assert.equal((await m.waiting()).invites.length, 0, typed);
+      assert.equal(await unsurePlace(a.id, m.id), "Orto", `${typed}: whoever made it is asked`);
+      // What 1.3.5 sends once they edit it: the name off, the friend on.
+      const now = (await a.tag(k, { friendIds: [g.id, m.id], guests: [] })).outing;
+      assert.equal(now.id, o.id);
+      assert.equal(now.guests.length, 0);
+      assert.equal((await m.waiting()).invites.length, 1);
+      assert.equal(await unsurePlace(a.id, m.id), null);
+      await t.prisma.user.update({ where: { id: m.id }, data: { email: `${m.key(k)}@example.com` } });
+      await t.prisma.user.updateMany({ where: { id: g.id }, data: {} });
+      for (const n of others) await t.prisma.user.updateMany({ where: { displayName: n }, data: { displayName: "Nobody" } });
+    }
+  } finally { await t.done(); }
+});
+
+test("friends already when this went out: there the next time they open Chili", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera"] });
+    await a.tag("d1", { friendIds: [g.id], guests: ["Meera"] });
+    const m = await t.join("Meera Shah");
+    await t.befriend(m, a);   // straight into the table: nothing ran
+    assert.equal((await m.waiting()).invites.length, 1);
+    // A name typed when they were friends already is somebody else.
+    await a.log("d2", { withNames: ["Priya", "Meera"] });
+    await a.tag("d2", { friendIds: [g.id], guests: ["Meera"] });
+    assert.equal((await m.waiting()).invites.length, 1);
+  } finally { await t.done(); }
+});
+
+test("a no gives the name back, with its share, and isn't asked again", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera"] });
+    const o = (await a.tag("d1", { friendIds: [g.id], guests: ["Meera"], bill: { currency: "S$", total: 60, mode: "percent", parts: [{ userId: a.id, value: 50 }, { name: "Meera", value: 50 }] } })).outing;
+    const m = await t.join("Meera Shah");
+    await m.call("POST", "/friends/invite", await link(t, a.id, code()));
+    await m.call("POST", `/outings/${o.id}/decline`, undefined, 204);
+    assert.equal((await m.waiting()).invites.length, 0);
+    const now = (await a.call("GET", `/outings/${o.id}`)).outing;
+    assert.deepEqual(names(now), ["Meera", "Priya Rao"]);
+    assert.deepEqual(now.bill.parts.find((p: Json) => p.name), { name: "Meera", value: 50 });
+    assert.deepEqual((await a.visits())[0].withNames, ["Priya", "Meera"]);
+    // An edit afterwards keeps the name, and doesn't ask them again.
+    assert.deepEqual(names((await a.tag("d1", { friendIds: [g.id], guests: ["Meera"] })).outing), ["Meera", "Priya Rao"]);
+    assert.equal((await m.waiting()).invites.length, 0);
+  } finally { await t.done(); }
+});
+
+test("the visit's own link still says yes, also after they were offered it by name; a block is never crossed", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), g = await t.join("Priya Rao");
+    await t.befriend(a, g);
+    await a.log("d1", { withNames: ["Priya", "Meera", "Zoe"] });
+    const o = (await a.tag("d1", { friendIds: [g.id], guests: ["Meera", "Zoe"] })).outing;
+    const url = async (name: string) => (await a.call("POST", `/outings/by-visit/${a.key("d1")}/guest-link`, { name })).url.split("/").pop();
+    const forMeera = await url("Meera"), forZoe = await url("Zoe");
+    const m = await t.join("Meera Shah");
+    await m.call("POST", "/friends/invite", await link(t, a.id, code()));
+    assert.equal((await m.waiting()).invites[0].you.accepted, false);
+    assert.equal((await m.call("POST", `/outings/claim/${forMeera}`)).outing.you.accepted, true);
+    const z = await t.join("Zoe Lim");
+    assert.equal((await z.call("POST", `/outings/claim/${forZoe}`)).outing.you.accepted, true);
+    assert.equal((await z.waiting()).invites.length, 1);
+    // Somebody at the table has blocked the newcomer.
+    await g.log("g1", { outingId: o.id });
+    await a.tag("d1", { friendIds: [g.id, m.id, z.id], guests: ["Kim"] });
+    const k = await t.join("Kim Ho");
+    await g.call("POST", `/blocks/${k.id}`, undefined, 204);
+    await k.call("POST", "/friends/invite", await link(t, a.id, code()));
+    assert.equal((await k.waiting()).invites.length, 0);
+  } finally { await t.done(); }
+});

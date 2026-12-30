@@ -41,6 +41,7 @@ import { ALERT_GROUPS, hasPush, pushFollowEvent, pushFriendEvent, pushToUser, ty
 import { firstOf, langFrom, pushText, type Lang } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
+import { nowFriends } from "../lib/waitingNames.js";
 import { joinOuting, claimedNames, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { usernameTaken } from "../lib/usernameRequests.js";
@@ -1350,6 +1351,7 @@ export async function requestOrAccept(userId: string, other: string): Promise<"f
   const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId, status: "pending" }, data: { status: "accepted" } });
   if (theirs.count > 0) {
     await clearFollows(userId, other);
+    await nowFriends(userId, other);
     void pushFriendEvent(other, userId, "yes");
     return "friends";
   }
@@ -1420,6 +1422,7 @@ nativeRouter.post("/friends/:userId/accept", requireAuth, async (req, res) => {
   });
   if (r.count === 0) return res.status(404).json({ error: "That request is no longer open." });
   await clearFollows(userId, req.params.userId);
+  await nowFriends(userId, req.params.userId);
   void pushFriendEvent(req.params.userId, userId, "yes");
   res.status(204).end();
 });

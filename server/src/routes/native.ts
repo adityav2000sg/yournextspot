@@ -176,6 +176,7 @@ function serializeMe(user: {
     proAskEvery: env.proAskEvery,
     // Photos from places' own websites. Off unless SITE_PHOTOS=1 in Railway.
     sitePhotos: env.sitePhotos,
+    sitePhotosNotIn: env.sitePhotosNotIn,
     // The Pro card on Home, for people without Pro: whether it's there, and its words when they're not the app's own.
     proBanner: env.proBanner,
     // The country of their free trip (1.3.6+). Null until it's made.

@@ -193,6 +193,11 @@ model User {
   chatMessages           ChatMessage[]
   chatWants              ChatWant[]
   chatReactions          ChatReaction[]
+  chatVotes              ChatVote[]
+  chatBallots            ChatBallot[]
+  chatTrips              ChatTrip[]
+  chatStops              ChatTripStop[]
+  crewsOutOf             CrewOut[]
   instagramRefs          InstagramRef[]
   instagramLinks         InstagramLink[]
   sentReels              SentReel[]
@@ -381,6 +386,8 @@ model ContentReport {
   commentText    String?
   // A chat message (lib/chats.ts). Its words are copied to commentText, so unsending it doesn't undo the report.
   messageId      String?
+  /// A whole crew: its name and the last things said are copied to commentText.
+  crewId         String?
   reason         String
   details        String?
   status         String      @default("open")
@@ -976,6 +983,20 @@ model Crew {
   members    CrewMember[]
   places     CrewPlace[]
   links      CrewLink[]
+  chat       ChatRoom?
+  outs       CrewOut[]
+}
+
+/// Taken out of a crew by whoever started it. Its links and its members can't bring them back; the starter can.
+model CrewOut {
+  crew   Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  at     DateTime @default(now())
+
+  @@id([crewId, userId])
+  @@index([userId])
 }
 
 /// A Chili Pro subscription, as the App Store last signed it (lib/pro.ts). priceMilli is thousandths of the currency.
@@ -1221,6 +1242,9 @@ model ChatRoom {
   id        String        @id @default(cuid())
   /// The two user ids, sorted and joined: one room per pair.
   pairKey   String?       @unique
+  /// Or the crew it belongs to. Then a seat is somebody who chose to be in the chat, not everyone in the crew.
+  crew      Crew?         @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId    String?       @unique
   /// Goes up with everything that changes what the room shows, so an open chat can ask "anything new since 41?".
   rev       Int           @default(0)
   createdAt DateTime      @default(now())
@@ -1228,6 +1252,8 @@ model ChatRoom {
   seats     ChatSeat[]
   places    ChatPlace[]
   messages  ChatMessage[]
+  votes     ChatVote[]
+  trips     ChatTrip[]
 }
 
 model ChatSeat {
@@ -1238,6 +1264,10 @@ model ChatSeat {
   /// Read up to here, and arrived on their phone up to here (the time of the newest message each covers).
   readAt DateTime?
   gotAt  DateTime?
+  /// In a crew's chat you see what's said from here on, never what was said before you came in.
+  joinedAt DateTime @default(now())
+  /// This crew's chat stays quiet. (A friend's chat goes by FriendMute.)
+  muted    Boolean  @default(false)
 
   @@id([roomId, userId])
   @@index([userId])
@@ -1280,11 +1310,17 @@ model ChatMessage {
   roomId    String
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
-  /// "text", "place" (sent a place), "want" (wants to go too) or "day" (picked or changed the day).
+  /// "text", "place" (sent a place), "want" (wants to go too), "day" (picked or changed the day), "vote" (asked where to go),
+  /// "trip" (sent a trip), "tripnew" (changed it), "stop" (added a place to it), "list" (added a place to the crew's list)
+  /// or "in" (came into the crew's chat). `text` is the place's name for "stop" and "list".
   kind      String
   text      String?
   card      ChatPlace? @relation(fields: [cardId], references: [id], onDelete: Cascade)
   cardId    String?
+  vote      ChatVote?  @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  voteId    String?
+  trip      ChatTrip?  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripId    String?
   /// The message this answers. Not a relation: when that one is taken back, the answer stays.
   replyTo   String?
   editedAt  DateTime?
@@ -1305,6 +1341,74 @@ model ChatReaction {
   at        DateTime    @default(now())
 
   @@id([messageId, userId])
+  @@index([userId])
+}
+
+/// "Where on Thursday?": a few places and one voice each. Settled, the winner becomes a ChatPlace with the day on it.
+model ChatVote {
+  id        String        @id
+  room      ChatRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  day       String?
+  time      String?
+  /// [{ placeKey, place }], two to five.
+  options   Json
+  /// The key of the place it came to. Null while it's open.
+  winner    String?
+  createdAt DateTime      @default(now())
+  ballots   ChatBallot[]
+  messages  ChatMessage[]
+
+  @@index([roomId])
+  @@index([userId])
+}
+
+model ChatBallot {
+  vote     ChatVote @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  voteId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  placeKey String
+  at       DateTime @default(now())
+
+  @@id([voteId, userId])
+  @@index([userId])
+}
+
+/// A trip somebody put in a chat: a copy with only places and days in it. Its owner's phone keeps it up to date.
+model ChatTrip {
+  id        String         @id
+  room      ChatRoom       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  /// The trip on its owner's account (TripPlan.id), so a change there finds it here.
+  tripId    String
+  trip      Json
+  /// Cancelled or deleted by its owner.
+  off       Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  stops     ChatTripStop[]
+  messages  ChatMessage[]
+
+  @@unique([roomId, userId, tripId])
+  @@index([userId, tripId])
+}
+
+/// A place somebody in the chat added to that trip.
+model ChatTripStop {
+  trip      ChatTrip @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  cardId    String
+  placeKey  String
+  place     Json
+  day       String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@id([cardId, placeKey])
   @@index([userId])
 }
 

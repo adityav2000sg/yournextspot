@@ -80,6 +80,13 @@ test("after Delete account, no table holds the person's id, email or words", { s
   const alone = await prisma.outing.create({ data: { creatorId: gone.id, place: { name: words }, visitDate: new Date(), members: { create: { userId: gone.id, status: "joined" } } } });
   await prisma.outingGuest.createMany({ data: [{ token: `a-${at}`, outingId: outing.id, name: "Mo", invitedById: gone.id }, { token: `b-${at}`, outingId: outing.id, name: "Jo", invitedById: stays.id, claimedById: gone.id }] });
   const shared = await prisma.crew.create({ data: { name: "Ours", members: { create: [{ userId: gone.id }, { userId: stays.id }] }, places: { create: { placeKey: "k", place: {}, addedById: gone.id } } } });
+  const crewRoom = await prisma.chatRoom.create({ data: { crewId: shared.id, seats: { create: [{ userId: gone.id }, { userId: stays.id }] } } });
+  await prisma.crewOut.create({ data: { crewId: shared.id, userId: gone.id } });
+  await prisma.chatVote.create({ data: { id: `v-${at}`, roomId: crewRoom.id, userId: gone.id, options: [{ placeKey: "k", place: { name: words } }], ballots: { create: { userId: gone.id, placeKey: "k" } }, messages: { create: { id: `cv-${at}`, roomId: crewRoom.id, userId: gone.id, kind: "vote" } } } });
+  await prisma.chatTrip.create({ data: { id: `t-${at}`, roomId: crewRoom.id, userId: gone.id, tripId: words, trip: { title: words }, messages: { create: { id: `ct-${at}`, roomId: crewRoom.id, userId: gone.id, kind: "trip" } } } });
+  const theirs = await prisma.chatTrip.create({ data: { id: `u-${at}`, roomId: crewRoom.id, userId: stays.id, tripId: "theirs", trip: { title: "Lisbon" }, stops: { create: { placeKey: "k", place: { name: words }, userId: gone.id } } } });
+  const both = await prisma.chatPlace.create({ data: { roomId: crewRoom.id, placeKey: words, place: { name: words }, wants: { create: { userId: gone.id } } } });
+  await prisma.chatMessage.createMany({ data: [{ id: `cp-${at}`, roomId: crewRoom.id, userId: gone.id, kind: "place", cardId: both.id }, { id: `cs-${at}`, roomId: crewRoom.id, userId: stays.id, kind: "text", text: "Still here" }] });
   const own = await prisma.crew.create({ data: { name: words, members: { create: { userId: gone.id } } } });
   await prisma.crewLink.create({ data: { token: `c-${at}`, crewId: shared.id, invitedById: gone.id } });
   await prisma.friendship.create({ data: { requesterId: gone.id, addresseeId: stays.id, status: "accepted" } });
@@ -117,6 +124,8 @@ test("after Delete account, no table holds the person's id, email or words", { s
     await deleteAccount(gone.id);
     assert.deepEqual(await empty(), []);
     // What belongs to the other person is still theirs.
+    assert.equal(await prisma.chatMessage.count({ where: { roomId: crewRoom.id } }), 1);
+    assert.ok(await prisma.chatTrip.findUnique({ where: { id: theirs.id } }));
     assert.ok(await prisma.visitEntry.findUnique({ where: { id: theirVisit.id } }));
     assert.ok(await prisma.outing.findUnique({ where: { id: outing.id } }));
     assert.ok(await prisma.crew.findUnique({ where: { id: shared.id }, include: { places: true } }).then((c) => c?.places.length));

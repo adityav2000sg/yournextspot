@@ -257,6 +257,24 @@ export const pushText = {
     "pt-PT": { title: `${place}, ${when}`, body: `${who} escolheu o dia. Muda-o se não te der jeito.` },
     pl: { title: `${place}, ${when}`, body: `${who} proponuje ten dzień. Zmień go, jeśli ci nie pasuje.` },
   }, l),
+  // Titles, or the words after a crew's name. Each starts with who, so a crew's alert never says the name twice.
+  chatVote: (who: string, when: string | null, l: Lang) => ({
+    en: when ? `${who} asks where to go on ${when}.` : `${who} asks where to go.`,
+    es: when ? `${who} pregunta adónde ir el ${when}.` : `${who} pregunta adónde ir.`,
+    "pt-BR": when ? `${who} pergunta aonde ir: ${when}.` : `${who} pergunta aonde ir.`,
+    "pt-PT": when ? `${who} pergunta onde ir: ${when}.` : `${who} pergunta onde ir.`,
+    pl: when ? `${who} pyta, dokąd idziecie: ${when}.` : `${who} pyta, dokąd idziecie.`,
+  })[l],
+  chatWon: (l: Lang) => ({ en: "The vote's in.", es: "Ya está decidido.", "pt-BR": "A votação acabou.", "pt-PT": "A votação acabou.", pl: "Głosy policzone." })[l],
+  chatTrip: (who: string, l: Lang) => ({ en: `${who} sent a trip`, es: `${who} ha enviado un viaje`, "pt-BR": `${who} mandou uma viagem`, "pt-PT": `${who} enviou uma viagem`, pl: `${who} przesyła podróż` })[l],
+  chatStop: (who: string, place: string, l: Lang) => ({ en: `${who} added ${place}`, es: `${who} ha añadido ${place}`, "pt-BR": `${who} adicionou ${place}`, "pt-PT": `${who} adicionou ${place}`, pl: `${who} dodaje: ${place}` })[l],
+  crewChat: (who: string, crew: string, l: Lang) => pick({
+    en: { title: `${who} started a chat in "${crew}"`, body: "Come in, or leave them to it." },
+    es: { title: `${who} ha abierto un chat en "${crew}"`, body: "Entra, o deja que hablen." },
+    "pt-BR": { title: `${who} abriu uma conversa em "${crew}"`, body: "Entre, ou deixe o papo rolar sem você." },
+    "pt-PT": { title: `${who} abriu uma conversa em "${crew}"`, body: "Entra, ou deixa-os falar." },
+    pl: { title: `${who} zaczyna rozmowę w „${crew}”`, body: "Dołącz albo daj im pogadać." },
+  }, l),
   crew: (who: string, crew: string, l: Lang) => pick({
     en: { title: `${who} put you in "${crew}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },
     es: { title: `${who} te ha metido en "${crew}"`, body: "La lista de tu grupo, el mapa y a quién le toca elegir, todo junto." },

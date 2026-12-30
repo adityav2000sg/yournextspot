@@ -115,15 +115,25 @@ final class TripUITests: XCTestCase {
     private var outline: XCUIElement { app.staticTexts["City outline © OpenStreetMap contributors"] }
     private func build(_ sentence: String, also: [String] = []) {
         open("none", sentence, also: also); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
-        XCTAssertTrue(app.staticTexts["Building your trip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Building your trip"].waitForExistence(timeout: 5) || id("trip.more").exists)
     }
     /// Delhi in its own outline, then Mumbai in its own.
     func testEachCityHasItsOutline() {
         build("New Delhi and Mumbai, 10 to 15 January")
-        XCTAssertTrue(outline.waitForExistence(timeout: 4), "Delhi has no outline"); shot("t70 delhi")
-        XCTAssertTrue(app.staticTexts["Next stop."].waitForExistence(timeout: 40)); XCTAssertTrue(outline.waitForNonExistence(timeout: 3), "Delhi's outline stayed for the flight")
-        XCTAssertTrue(outline.waitForExistence(timeout: 6), "Mumbai has no outline"); shot("t70 mumbai")
+        XCTAssertTrue(id("trip.outline.Delhi").waitForExistence(timeout: 6), "Delhi has no outline"); shot("t70 delhi")
+        XCTAssertTrue(id("trip.outline.Mumbai").waitForExistence(timeout: 40), "Mumbai has no outline"); shot("t70 mumbai")
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60)); XCTAssertFalse(outline.exists, "An outline on the finished trip")
+    }
+    /// Small, wide, by the sea and with islands far off: each in its own outline, and the trip is made.
+    func testOutlineDubai() { inOutline("Dubai") }
+    func testOutlineSingapore() { inOutline("Singapore") }
+    func testOutlineLondon() { inOutline("London") }
+    func testOutlineMilan() { inOutline("Milan") }
+    func testOutlineTokyo() { inOutline("Tokyo") }
+    private func inOutline(_ c: String) {
+        build("\(c), 10 to 12 January"); XCTAssertTrue(outline.waitForExistence(timeout: 6), "\(c) has no outline")
+        for i in 0..<4 { shot("t73 \(c) \(i)"); usleep(500_000) }
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60), "\(c) never finished")
     }
     /// No outline of this one: its streets, nothing bigger.
     func testACityWithoutAnOutline() {

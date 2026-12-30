@@ -20,13 +20,15 @@ final class TripSceneModel: ObservableObject {
     struct Leg: Equatable { let from: TripCity, to: TripCity }
     @Published private(set) var leg: Leg?
     @Published private(set) var flown = 0.0
-    /// The city's own outline on the map: how far the line has run (to 1), then how full it is (to 1.3), and how much of it shows.
+    /// The city's own outline on the map: how far the line has run (to 1), and how much of it shows.
     struct Drawn { let shape: CityShape; var run = 0.0; var strength = 1.0 }
     @Published private(set) var outline: Drawn?
     @Published private(set) var shapes: [String: CityShape] = [:]
     /// Cities whose places turned out to lie elsewhere: their plain street map, for good.
     private var misfits: Set<String> = []
     private var tracing: Task<Void, Never>?
+    /// The map can be seen: before that the line would run where nobody sees it.
+    var visible = false
 
     private(set) var country = ""
     private(set) var cities: [TripCity] = []
@@ -56,6 +58,7 @@ final class TripSceneModel: ObservableObject {
         outline = Drawn(shape: s)
         tracing = Task {
             if !still { try? await Task.sleep(for: .seconds(0.25)) }
+            for _ in 0..<50 where !visible && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(30)) }
             let from = Date.now
             var closed = still
             while !Task.isCancelled, outline != nil {
@@ -383,8 +386,15 @@ struct TripBuildMap: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var display
 
-    private struct Look: Equatable { var size: CGSize; var foot: CGFloat; var at: String?; var leg: TripSceneModel.Leg?; var found: Int; var chosen: Int; var shaped: Bool }
+    private struct Look: Equatable { var size: CGSize; var foot: CGFloat; var at: String?; var leg: TripSceneModel.Leg?; var found: Int; var chosen: Int; var shaped: Bool; var close: Bool }
     private let pin: CGFloat = 40
+    /// Tests: always hold the whole city until the places are chosen.
+    private var closer: Bool? {
+        #if DEBUG
+        if Launch.has("-tripWide") { return false }
+        #endif
+        return nil
+    }
 
     var body: some View {
         GeometryReader { g in
@@ -393,7 +403,9 @@ struct TripBuildMap: View {
             let here = model.dots.filter { $0.city == city }, chosen = here.filter { $0.stood != nil }
             // With its outline the city is framed whole, until the chosen ones stand up.
             let shaped = model.shape(city) != nil
-            let rect = frame(city, chosen.isEmpty ? (shaped ? [] : here) : chosen, clear), heads = pictured(chosen, rect, clear)
+            // Places close together in a big city: once the line is round it, in to where they are. The outline stays drawn.
+            let close = shaped && (model.outline?.run ?? 0) >= 1 && here.count >= 3 && (closer ?? (frame(city, here, clear).width < frame(city, [], clear).width * 0.5))
+            let rect = frame(city, chosen.isEmpty ? (shaped && !close ? [] : here) : chosen, clear), heads = pictured(chosen, rect, clear)
             Map(position: $camera, interactionModes: []) {
                 if let o = model.outline { outline(o) }
                 // The city itself, until its own places stand there.
@@ -439,12 +451,13 @@ struct TripBuildMap: View {
             }
             .clipped()
             // Before the first city is known there's nothing to look at yet, least of all the wrong place.
+            .onChange(of: drawn, initial: true) { model.visible = $1 }
             .opacity(model.cities.first?.lat == nil || !drawn ? 0 : 1).animation(.easeOut(duration: 0.3), value: drawn)
             .task(id: "\(model.cities.first?.key ?? "")\(model.cities.first?.lat != nil)\(Int(g.size.width))") { await draw(clear) }
             .animation(.smooth(duration: model.still ? 0.25 : 0.65), value: model.leg)
             .allowsHitTesting(false)
             .task(id: model.cities.map(\.key).joined() + "\(Int(g.size.width))") { await fetch(g.size, clear) }
-            .onChange(of: Look(size: g.size, foot: foot, at: model.at?.key, leg: model.leg, found: here.count, chosen: chosen.count, shaped: shaped), initial: true) { was, now in
+            .onChange(of: Look(size: g.size, foot: foot, at: model.at?.key, leg: model.leg, found: here.count, chosen: chosen.count, shaped: shaped, close: close), initial: true) { was, now in
                 guard now.size.width > 0 else { return }
                 if let l = now.leg, let a = l.from.point, let b = l.to.point {
                     let r = between(a, b, clear)
@@ -459,7 +472,7 @@ struct TripBuildMap: View {
                     // Coming in: from a little further out.
                     if !opened { opened = true; camera = .rect(now.at == nil || model.still ? rect : rect.insetBy(dx: -rect.width * 0.6, dy: -rect.height * 0.6)) }
                     if now.at != nil { move(to: rect, 1.0) }
-                } else if was.at == now.at, was.leg == nil, was.size == now.size, was.shaped == now.shaped, now.chosen == 0, let h = held, shaped || here.count(where: { !h.contains(MKMapPoint($0.spot.at)) }) * 3 <= here.count {
+                } else if was.at == now.at, was.leg == nil, was.size == now.size, was.shaped == now.shaped, was.close == now.close, now.chosen == 0, let h = held, (shaped && !close) || here.count(where: { !h.contains(MKMapPoint($0.spot.at)) }) * 3 <= here.count {
                     return   // While places arrive, the map holds still, unless a good part of them is off it.
                 } else { move(to: rect, was.at == now.at && was.leg == nil ? 0.7 : 0.9) }
             }
@@ -483,14 +496,15 @@ struct TripBuildMap: View {
     private func fetch(_ size: CGSize, _ clear: CGSize) async {
         guard size.width > 0 else { return }
         await model.load()
-        // Each city from further out, so widening the map for its places finds the streets already there. Only the phone's own store of maps needs it.
-        for c in model.cities where c.lat != nil {
+        // Each city with what lies around it, as near as it's shown and from further out, so moving or widening the map for its places
+        // finds the streets already there. Only the phone's own store of maps needs it.
+        for c in model.cities where c.lat != nil { for near in [true, false] {
             let r = frame(c, [], clear), o = MKMapSnapshotter.Options()
-            o.mapRect = r.insetBy(dx: -r.width * 0.5, dy: -r.height * 0.5); o.size = clear
-            o.traitCollection = UITraitCollection { $0.userInterfaceStyle = scheme == .dark ? .dark : .light; $0.displayScale = display }
+            o.mapRect = r.insetBy(dx: -r.width * 0.5, dy: -r.height * 0.5); o.size = near ? CGSize(width: clear.width * 2, height: clear.height * 2) : clear
+            o.traitCollection = UITraitCollection { $0.userInterfaceStyle = scheme == .dark ? .dark : .light; $0.displayScale = near ? 1 : display }
             let m = MKStandardMapConfiguration(); m.pointOfInterestFilter = .excludingAll; o.preferredConfiguration = m
             Task { _ = try? await MKMapSnapshotter(options: o).start() }
-        }
+        } }
         for (a, b) in zip(model.cities, model.cities.dropFirst()) {
             guard let p = a.point, let q = b.point else { continue }
             let r = between(p, q, clear), k = r.width / clear.width, high = top + clear.height
@@ -523,13 +537,14 @@ struct TripBuildMap: View {
         }
         .frame(width: size.width, height: size.height)
     }
-    /// The largest piece is drawn, islands fade in with it, and all of it is softly filled at the end.
+    /// The largest piece is drawn and islands fade in with it. The soft fill is there from the start and never changes:
+    /// Apple's map goes blank for a moment when a filled shape is added to it, so that happens before the city is on screen.
     @MapContentBuilder private func outline(_ o: TripSceneModel.Drawn) -> some MapContent {
-        let run = model.still ? 1 : min(1, o.run), seen = o.strength * (model.still ? o.run / 1.3 : 1), full = max(0, o.run - 1) / 0.3
+        let run = model.still ? 1 : min(1, o.run), seen = o.strength * (model.still ? o.run / 1.3 : 1)
         let line = StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
         ForEach(Array(o.shape.rings.enumerated()), id: \.offset) { i, r in
             let way = r.map { MKMapPoint(.init(latitude: $0.lat, longitude: $0.lng)) }, whole = way + way.prefix(1)
-            MapPolygon(points: way).foregroundStyle(Ember.ember.opacity(0.1 * full * seen))
+            MapPolygon(points: way).foregroundStyle(Ember.ember.opacity(0.1))
             MapPolyline(points: i == 0 ? Array(whole.prefix(max(2, Int(Double(whole.count) * run)))) : whole)
                 .stroke(Ember.ember.opacity(i == 0 ? seen : seen * run), style: line)
         }

@@ -112,6 +112,8 @@ export const env = {
   placesSearchDailyCap: Number(process.env.PLACES_SEARCH_DAILY_CAP ?? 300),
   conciergeDailyCap: Number(process.env.CONCIERGE_DAILY_CAP ?? 200),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
+  // App Stores (Apple's three letters) with no chats: Boss, 30 Dec 2026, the UK for now. CHATS_CLOSED_IN in Railway replaces it; "none" opens all.
+  chatsClosedIn: (process.env.CHATS_CLOSED_IN ?? "GBR").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // How often the app shows its own ask (Pro, or a rating) as it opens: 1 every opening, 3 every third, 0 never.
   proAskEvery: proAskEvery(process.env.PRO_ASK_EVERY),

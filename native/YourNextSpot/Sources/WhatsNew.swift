@@ -554,6 +554,14 @@ struct NewsList: View {
             .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // At the largest text it scrolls: it fades out before the clock and before the button.
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             let q = Ease.out(time, 0.55, 1.1)
             // Not there until its turn, only its room: hidden behind the film, VoiceOver still found it.

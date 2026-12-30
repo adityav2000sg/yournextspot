@@ -214,7 +214,7 @@ private struct TripRouteMap: View {
 }
 
 /// A city on the way: a dot, with its name under it.
-private struct TripStop: View {
+struct TripStop: View {
     var name: String?
     var there = true
     var body: some View {
@@ -475,8 +475,8 @@ struct TripBuildMap: View {
         } else { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 2)).frame(width: 14, height: 14) }
     }
     /// A gentle bow, not a ruler's line.
-    fileprivate static let dotted = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [0.1, 12])
-    fileprivate static func way(_ a: MKMapPoint, _ b: MKMapPoint) -> [MKMapPoint] {
+    static let dotted = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round, dash: [0.1, 12])
+    static func way(_ a: MKMapPoint, _ b: MKMapPoint) -> [MKMapPoint] {
         let c = MKMapPoint(x: (a.x + b.x) / 2 + (b.y - a.y) * 0.18, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.18)
         return (0...48).map { i in
             let t = Double(i) / 48, u = 1 - t
@@ -508,7 +508,7 @@ struct TripBuildMap: View {
         return ids
     }
 }
-private extension TripCity { var point: MKMapPoint? { lat.flatMap { a in lng.map { MKMapPoint(.init(latitude: a, longitude: $0)) } } } }
+extension TripCity { var point: MKMapPoint? { lat.flatMap { a in lng.map { MKMapPoint(.init(latitude: a, longitude: $0)) } } } }
 
 /// Comes down onto its spot once, when its time comes. One that landed before this map opened is simply there.
 private struct TripLanding<Content: View>: View {
@@ -525,7 +525,7 @@ private struct TripLanding<Content: View>: View {
 }
 
 /// A chosen place standing on its spot, with the picture the rest of the trip shows for it once there is one.
-private struct TripPin: View {
+struct TripPin: View {
     let spot: TripSpot
     let size: CGFloat
     @State private var image: UIImage?
@@ -542,5 +542,5 @@ private struct TripPin: View {
             }
     }
 }
-private extension TripSpot { var at: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) } }
+extension TripSpot { var at: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) } }
 #endif

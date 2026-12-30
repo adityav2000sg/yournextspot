@@ -9,6 +9,7 @@ extension TripDay {
     private var label: Date { at(12, TimeZone(identifier: "UTC")!) }
     private func say(_ f: Date.FormatStyle) -> String { var f = f; f.timeZone = TimeZone(identifier: "UTC")!; return label.formatted(f) }
     var short: String { say(.dateTime.day().month(.abbreviated)) }
+    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
     /// "3–8 Mar", with the year when it isn't this one.
@@ -413,11 +414,10 @@ struct TripBuildView: View {
 
 /// The days, all of them open for everyone. What Pro adds is more trips and more changes (TripRules).
 struct TripDaysView: View {
-    static let mapHeight: CGFloat = 220
+    private static var mapHeight: CGFloat { UIScreen.main.bounds.height < 700 ? 220 : 260 }
     let trip: BuiltTrip
     /// False while it takes the building map's place.
     var solid = true
-    @StateObject private var own = TripSceneModel()
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
@@ -434,7 +434,7 @@ struct TripDaysView: View {
         ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                TripScene(model: own).frame(height: Self.mapHeight)
+                TripMap(trip: trip, went: went).frame(height: Self.mapHeight).clipShape(Corner.shape(Corner.card)).padding(.horizontal, Theme.margin)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
@@ -455,7 +455,6 @@ struct TripDaysView: View {
             .readableColumn()
         }
         .task {
-            own.show(trip)
             // Under way: it opens on today.
             guard !off, trip.first < today, today <= trip.last, let d = trip.days.first(where: { $0.day == today }) else { return }
             try? await Task.sleep(for: .seconds(0.4))
@@ -499,7 +498,7 @@ struct TripDaysView: View {
                 case .booked(_, let name, let at):
                     row(m, name, String(localized: "Already booked, \(time(at, m.city))"), nil)
                 case .spot(let s):
-                    let v = went[s.id], p = v?.place ?? place(s, m.city)
+                    let v = went[s.id], p = v?.place ?? s.place(in: m.city)
                     NavigationLink(value: Route.place(p)) {
                         row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "", s, went: v != nil)
                     }
@@ -532,9 +531,5 @@ struct TripDaysView: View {
             .offset(x: 4, y: 4).accessibilityHidden(true)
     }
     private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }
-    private func place(_ s: TripSpot, _ c: TripCity) -> Place {
-        let e = Experience(rawValue: s.kind) ?? .restaurant
-        return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
-    }
 }
 #endif

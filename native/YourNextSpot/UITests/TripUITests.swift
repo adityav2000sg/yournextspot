@@ -111,6 +111,26 @@ final class TripUITests: XCTestCase {
         }
     }
 
+    /// The finished trip's map: a pin says what it is, its label opens the place, and full screen shows one day at a time.
+    func testTheTripsMap() {
+        open("none", nil, also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20)); id("trips.next").tap()
+        XCTAssertTrue(id("trip.map.full").waitForExistence(timeout: 10)); sleep(3); shot("t60 map")
+        // A finger that starts on the map still scrolls the page.
+        let full = id("trip.map.full"), was = full.frame.minY, top = app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.32))
+        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.2))); sleep(1)
+        XCTAssertLessThan(full.frame.minY, was - 20, "The map kept the page from scrolling"); shot("t60 scrolled"); app.swipeDown(); sleep(1)
+        for i in 0..<2 {
+            if i == 1 { id("trip.map.full").tap(); XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 8)); sleep(2); shot("t61 full") }
+            let pin = app.buttons.matching(identifier: "trip.map.pin").allElementsBoundByIndex.first { $0.isHittable }
+            XCTAssertNotNil(pin, "No pin to tap"); pin?.tap()
+            XCTAssertTrue(id("trip.map.label").waitForExistence(timeout: 5), "Tapping a pin said nothing"); sleep(1); shot("t62 label \(i)")
+            id("trip.map.label").tap(); XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Log it'")).firstMatch.waitForExistence(timeout: 10), "The label opened nothing"); shot("t63 place \(i)")
+            app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        }
+        app.swipeLeft(); XCTAssertTrue(id("trip.map.all").waitForExistence(timeout: 5), "No way back to all of it"); shot("t64 moved")
+        id("trip.map.all").tap(); sleep(2); XCTAssertFalse(id("trip.map.all").exists, "Not back to all of it")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Close didn't land on the trip")
+    }
     /// Two cities whose places all have to be found on Apple Maps: always in words what it's doing, and done without a long wait.
     func testDelhiThenMumbai() {
         open("india", "India food trip", pro: true)

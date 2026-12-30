@@ -502,7 +502,7 @@ struct LogVisitView: View {
     var body: some View {
         NavigationStack { ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: UIScreen.main.bounds.height < 700 ? 16 : 24) {
                     header.staggerIn(0)
                     if let joining, !changingWho, !joining.names.isEmpty {
                         field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)

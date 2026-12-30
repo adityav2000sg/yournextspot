@@ -91,9 +91,11 @@ struct TripMakeView: View {
             LateSpinner().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
         case .pro:
             let mine = TripWords.country(TripRules.mine ?? ""), there = TripWords.country(maker.country ?? "")
-            ask(String(localized: "Your free trip is \(mine)."), String(localized: "Change it as often as you like. \(there) comes with Chili Pro.")) {
+            let again = TripRules.mine == maker.country
+            ask(again ? String(localized: "Third time's the charm.") : String(localized: "Your free trip is \(mine)."),
+                again ? String(localized: "Your plan stays as it is. With Chili Pro, change it as often as you like.") : String(localized: "It stays yours. \(there) comes with Chili Pro.")) {
                 VStack(spacing: 8) {
-                    EmberButton(title: String(localized: "See Chili Pro")) { offering = true }
+                    EmberButton(title: again ? String(localized: "Change it with Pro") : String(localized: "See Chili Pro")) { offering = true }
                     TextLink(title: String(localized: "Not now"), chevron: false) { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
@@ -410,7 +412,7 @@ struct TripDaysView: View {
     private var off: Bool { now.cancelled != nil }
     /// The first day is everyone's, and so are the days that have been and today. What's still to come is Pro's.
     /// A day with nothing on it is open too: "planned too" is only said of days that are.
-    private func isOpen(_ d: TripDayPlan) -> Bool { pro.active || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
+    private func isOpen(_ d: TripDayPlan) -> Bool { pro.works || trip.whole == true || d.meals.isEmpty || d.day == trip.first || d.day == trip.again || d.day <= today }
     private var shut: Int { trip.days.filter { !isOpen($0) }.count }
     init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 
@@ -429,6 +431,7 @@ struct TripDaysView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
+                if !off { TripTabRow(trip: now).padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
                 let first = trip.days.first { !isOpen($0) }
                 ForEach(trip.days) { d in

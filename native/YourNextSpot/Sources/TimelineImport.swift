@@ -14,8 +14,9 @@ import MapKit
 // or as a CSV with venue, lat, lng and date columns.
 //
 // Each stop is grouped by place, one visit per day, and keeps only the day and the hour (which becomes the meal slot).
-// Timeline has no names, so a stop is matched to the nearest restaurant, café or bar on Apple Maps; anywhere else
-// (home, work, the gym) just doesn't match and is left out.
+// Timeline has no names, so a stop is matched to the restaurants, cafés and bars around it on Apple Maps. Only one there:
+// that's the place. Several: the review asks which, never the nearest. Anywhere else (home, work, the gym) just doesn't
+// match and is left out.
 
 /// One day at one place: the day as it was where you were, and the hour (for the meal slot).
 struct ImportStamp: Codable, Hashable {
@@ -38,7 +39,7 @@ enum TimelineImport {
     /// Stops shorter than this (when the file says how long) are walking past, not eating.
     static let minMinutes = 10.0
     /// How far from the stop a restaurant, café or bar can be and still count.
-    static let radius: CLLocationDistance = 80
+    static let radius: CLLocationDistance = 100
     static let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife]
 
     enum Source { case timeline, swarm }
@@ -187,13 +188,13 @@ enum TimelineImport {
         func dist(_ i: MKMapItem) -> CLLocationDistance { i.placemark.location?.distance(from: here) ?? .infinity }
         let req = MKLocalPointsOfInterestRequest(center: near, radius: radius)
         req.pointOfInterestFilter = MKPointOfInterestFilter(including: food)
-        var items = await run(MKLocalSearch(request: req)).filter { dist($0) <= radius * 1.5 }.sorted { dist($0) < dist($1) }
+        var items = await run(MKLocalSearch(request: req)).filter { dist($0) <= radius }.sorted { dist($0) < dist($1) }
         if !c.query.isEmpty {
             let named = await HistoryImport.match(c, around: nil).filter { i in
                 dist(i) <= 400 && i.pointOfInterestCategory.map { food.contains($0) || $0 == .foodMarket } == true
             }
-            let sure = named.filter { HistoryImport.similarity(c.query, $0.name ?? "") >= 0.5 }
-            let nearSure = items.filter { HistoryImport.similarity(c.query, $0.name ?? "") >= 0.5 }
+            let sure = named.filter { HistoryImport.sameName(c.query, $0) }
+            let nearSure = items.filter { HistoryImport.sameName(c.query, $0) }
             // The venue as Swarm named it, or nothing: a gym next to a café isn't the café.
             let first = sure.isEmpty ? nearSure : sure
             guard !first.isEmpty else { return [] }
@@ -207,6 +208,20 @@ enum TimelineImport {
         guard let n = c.near, let l = item.placemark.location else { return .infinity }
         return l.distance(from: CLLocation(latitude: n.latitude, longitude: n.longitude))
     }
+
+    /// Whether a stop with no name can only have been one place: it's at the door, and nothing else to eat or drink is around.
+    /// The nearest of several isn't enough: in a mall, an airport or a stacked street it's usually wrong.
+    static func onlyOne(_ c: ImportCandidate, _ items: [MKMapItem]) -> Bool {
+        onlyOne(items.map { distance(c, $0) })
+    }
+
+    /// The same question for any spot, from how far each place around it is.
+    static func onlyOne(_ metres: [CLLocationDistance]) -> Bool {
+        let around = metres.filter { $0 <= radius }
+        return around.count == 1 && around[0] <= door
+    }
+    /// At the door: about as far out as a phone's location usually is.
+    static let door: CLLocationDistance = 40
 
     private static func run(_ search: MKLocalSearch) async -> [MKMapItem] {
         for attempt in 0..<4 {

@@ -317,13 +317,15 @@ final class PlaceImages {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         // Up to 1.3.6 this folder also held street views, maps and Google's photos. None of those are pictures of a spot any more.
         try? FileManager.default.removeItem(at: caches.appendingPathComponent("place-images"))
-        let d = caches.appendingPathComponent("place-photos-v5")
+        // And v5 could hold a photo from a hotel's or a mall's site, of somewhere else entirely.
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("place-photos-v5"))
+        let d = caches.appendingPathComponent("place-photos-v6")
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }()
 
     private static func hash(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() }
-    private func key(_ p: Place, _ size: CGSize) -> String { Self.hash("v5|\(p.id)|\(Int(size.width))x\(Int(size.height))") }
+    private func key(_ p: Place, _ size: CGSize) -> String { Self.hash("v6|\(p.id)|\(Int(size.width))x\(Int(size.height))") }
     /// The one photo we keep for a place, at full width; every size is cut from it.
     private static func cover(_ p: Place) -> URL { dir.appendingPathComponent("c-" + hash("c|" + p.id) + ".jpg") }
 
@@ -342,7 +344,7 @@ final class PlaceImages {
     }
 
     /// Where the photo we have for a place came from, for the little credit line. Nil: there is no photo.
-    func source(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img5-src-" + p.id).flatMap(Source.init(rawValue:)) ?? Self.kept(p) }
+    func source(_ p: Place) -> Source? { UserDefaults.standard.string(forKey: "img6-src-" + p.id).flatMap(Source.init(rawValue:)) ?? Self.kept(p) }
 
     /// Where the full photo we keep came from, written beside it: a photo that's on the phone is never lost to a missing
     /// setting, which left one screen with the photo and the next, at another size, without.
@@ -396,9 +398,10 @@ final class PlaceImages {
         // 1. The spot's own website: Apple's address for it, then OpenStreetMap's, because Apple's can be missing or long gone.
         let (apple, told) = await address(p, item: item)
         var answered = told
+        let whose = SpotSite(name: p.name, area: p.area, city: p.city)
         SitePhotos.trace("\(p.name): Apple answered \(told), site \(apple?.absoluteString ?? "none"), big \(big)")
         if let apple, SitePhotos.isTheirs(apple) {
-            switch await SitePhotos.find(apple) {
+            switch await SitePhotos.find(apple, for: whose) {
             case .found(let f): return save(UIImage(cgImage: f.image), p, size, .website)
             case .nothing: break
             case .unreachable: answered = false
@@ -409,7 +412,7 @@ final class PlaceImages {
         if big, info == nil { answered = false }
         if let site = info?.website.flatMap({ URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }), SitePhotos.isTheirs(site), site.host() != apple?.host() {
             SitePhotos.trace("\(p.name): OpenStreetMap's site \(site)")
-            switch await SitePhotos.find(site) {
+            switch await SitePhotos.find(site, for: whose) {
             case .found(let f): return save(UIImage(cgImage: f.image), p, size, .website)
             case .nothing: break
             case .unreachable: answered = false
@@ -453,8 +456,8 @@ final class PlaceImages {
         let img = Self.fill(full, size), k = key(p, size), new = source(p) != src
         memory.setObject(img, forKey: k as NSString)
         defer { if new { changed.send(p.id) } }
-        UserDefaults.standard.set(src.rawValue, forKey: "img5-src-" + p.id)
-        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "img5-cuts-" + p.id) ?? []).filter { $0 != k } + [k], forKey: "img5-cuts-" + p.id)
+        UserDefaults.standard.set(src.rawValue, forKey: "img6-src-" + p.id)
+        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "img6-cuts-" + p.id) ?? []).filter { $0 != k } + [k], forKey: "img6-cuts-" + p.id)
         if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
         return img
     }
@@ -465,11 +468,11 @@ final class PlaceImages {
         for k in UserDefaults.standard.dictionaryRepresentation().keys where k.hasPrefix("img-own-") { forget(String(k.dropFirst("img-own-".count))) }
     }
     private func forget(_ id: String) {
-        for k in UserDefaults.standard.stringArray(forKey: "img5-cuts-" + id) ?? [] {
+        for k in UserDefaults.standard.stringArray(forKey: "img6-cuts-" + id) ?? [] {
             memory.removeObject(forKey: k as NSString)
             try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent(k + ".jpg"))
         }
-        for k in ["img5-cuts-", "img5-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + id) }
+        for k in ["img6-cuts-", "img6-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + id) }
         // The photo we found before yours, if we ever did, is still good: `source` reads it from the phone.
     }
 

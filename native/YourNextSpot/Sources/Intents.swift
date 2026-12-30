@@ -105,23 +105,12 @@ struct ChiliShortcuts: AppShortcutsProvider {
 /// Small app-wide requests from intents and links.
 @MainActor
 final class AppRouter: ObservableObject {
-    /// Log it for the restaurant, café or bar you're standing in (within about 60 m); anywhere else, search.
-    func logNearest() {
-        Task { @MainActor in
-            if let here = await Here.shared.coordinate() {
-                let req = MKLocalPointsOfInterestRequest(center: here, radius: 60)
-                req.pointOfInterestFilter = PlaceSearch.nearFilter
-                if let items = try? await MKLocalSearch(request: req).start().mapItems,
-                   let nearest = PlaceSearch.sure(items).min(by: { ($0.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity)
-                                               < ($1.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity) }) {
-                    Trips.shared.logDate = nil
-                    Trips.shared.logPlace = Place(item: nearest)
-                    return
-                }
-            }
-            openSearch = true
-        }
-    }
+    /// Log it for where you are. It names the place when it's sure, asks which one when it isn't, and never takes the nearest
+    /// on a guess.
+    func logNearest() { quickLog = QuickLogStart() }
+
+    /// Log it, from Home, the Lock Screen, the Action button and Siri.
+    @Published var quickLog: QuickLogStart?
 
     static let shared = AppRouter()
     @Published var openSearch = false
@@ -129,6 +118,7 @@ final class AppRouter: ObservableObject {
     @Published var tab: String?
     /// The 1 December notification: open Hot Takes itself.
     @Published var openRecap = false
+    @Published var openTab = false
     /// "3 spots from your calendar": open the calendar list.
     @Published var openCalendar = false
     /// A friend logged somewhere with you: open their invite.

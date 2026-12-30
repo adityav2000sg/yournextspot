@@ -11,7 +11,7 @@ import UserNotifications
 /// nearest to you and swap them as you move (significant location changes wake us for that, and also tell
 /// travel mode when you've landed somewhere new). Nothing about where you are is sent to our server.
 ///
-/// Manners: at most one nudge every 3 hours, the same place at most once a fortnight, only at sensible hours for
+/// Manners: one a week with Chili's other ideas (NudgeRules), the same place at most once a month, only at sensible hours for
 /// the kind of place, and "Not today" quiets that place for a week.
 @MainActor
 final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -178,29 +178,36 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let history = store.visits(at: p)
         if let latest = history.first {
             // An old favourite: only away from home, only if it's been 60+ days, once a month.
-            guard Notify.mayPost(.favourites), store.verdictOrNever(p).rawValue >= Rating.goBack.rawValue,
+            guard !latest.isJustMe, Notify.mayPost(.favourites), store.verdictOrNever(p).rawValue >= Rating.goBack.rawValue,
                   now.timeIntervalSince(latest.visitDate) > 60 * 86400 else { return }
             if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
             if let home = Social.home(store), let here = manager.location,
                here.distance(from: CLLocation(latitude: home.lat, longitude: home.lng)) < 50_000 { return }
             d.set(now, forKey: "walk-last-" + pid)
             d.set(now, forKey: "walk-last")
-            await NotificationArt.postFavourite(p, rating: latest.rating, lastVisit: latest.visitDate, metres: metres)
+            await NotificationArt.postFavourite(p, last: latest, metres: metres)
+            #if !APPCLIP
+            ShareNote.giveWay()
+            #endif
             Notify.didPost(.favourites)
         } else {
             guard Notify.mayPost(.walkPast) else { return }
-            if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 14 * 86400 { return }
+            if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
             d.set(now, forKey: "walk-last-" + pid)
             d.set(now, forKey: "walk-last")
-            await NotificationArt.postWalkPast(p, metres: metres, savedOn: nil)
+            await NotificationArt.postWalkPast(p, metres: metres)
+            #if !APPCLIP
+            ShareNote.giveWay()
+            #endif
             Notify.didPost(.walkPast)
         }
     }
 
     // MARK: Settled somewhere: "How was it?"
 
-    /// iOS says you arrived somewhere. If it's a restaurant, café or bar (within 50 m), ask how it was 45 minutes
-    /// after you got there. Leaving within 20 minutes takes the question back (you walked through, or it was full).
+    /// iOS says you arrived somewhere. If it can only be one restaurant, café or bar, ask how it was 45 minutes after you
+    /// got there. With others around we'd be guessing, so nothing is named and the evening check-in asks instead.
+    /// Leaving within 20 minutes takes the question back (you walked through, or it was full).
     private func arrived(at visit: CLVisit) async {
         guard enabled, Notify.enabled(.howWasIt), visit.horizontalAccuracy < 120 else { return }
         let d = UserDefaults.standard
@@ -210,14 +217,22 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
             return
         }
+        // A vaguer spot than this can't say which door you went through.
+        guard visit.horizontalAccuracy <= 65 else { return }
         let here = CLLocation(latitude: visit.coordinate.latitude, longitude: visit.coordinate.longitude)
-        let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: 60)
+        // Crossing into a saved place's streets asked about it in 45 minutes. You've settled somewhere else: take that back.
+        for s in DwellLog.shared.stays where s.at > .now
+            && here.distance(from: CLLocation(latitude: s.place.lat, longitude: s.place.lng)) > TimelineImport.radius + visit.horizontalAccuracy {
+            NotificationArt.cancelDwell(s.place.id)
+            d.removeObject(forKey: "dwell-last-" + s.place.id)
+        }
+        let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: TimelineImport.radius)
         req.pointOfInterestFilter = PlaceSearch.nearFilter
         guard let items = try? await MKLocalSearch(request: req).start().mapItems,
-              let item = PlaceSearch.sure(items).compactMap({ i -> (MKMapItem, Double)? in
-                  guard let l = i.placemark.location else { return nil }
-                  return (i, l.distance(from: here))
-              }).filter({ $0.1 <= 50 }).min(by: { $0.1 < $1.1 })?.0 else { return }
+              // Everything around counts against being sure, the places we wouldn't name included.
+              TimelineImport.onlyOne(items.map { $0.placemark.location?.distance(from: here) ?? 0 }),
+              let item = PlaceSearch.sure(items).first(where: { $0.placemark.location.map { $0.distance(from: here) <= TimelineImport.door } ?? false })
+        else { return }
         let p = Place(item: item)
         guard Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: visit.arrivalDate)) else { return }
         // Already logged today, or asked about this spot in the last fortnight: leave it.
@@ -227,8 +242,6 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         d.set(p.id, forKey: "visit-dwell-place")
         let wait = max(60, visit.arrivalDate.addingTimeInterval(45 * 60).timeIntervalSinceNow)
         NotificationArt.scheduleDwell(p, after: wait)
-        // This one names the place, so today's plain evening check-in stands down.
-        CheckIn.standDown(today: Date.now.addingTimeInterval(wait))
     }
 
     // MARK: CLLocationManagerDelegate

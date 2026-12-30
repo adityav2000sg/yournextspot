@@ -228,6 +228,28 @@ final class TripUITests: XCTestCase {
         app.buttons["See Chili Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came")
     }
 
+    /// The free trip can be changed twice. What's left is said before it runs out, the third is Pro's, and the trip stays.
+    func testTwoChangesThenPro() {
+        open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        let kept = id("trips.next")
+        func done(_ left: String, _ name: String) {
+            XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "\(name) never finished")
+            app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(kept.waitForExistence(timeout: 8))
+            let rule = id("trips.rule"); scrollTo(rule); XCTAssertTrue(rule.label.contains(left), rule.label); sleep(1); shot(name)
+        }
+        done("two changes left", "c1 made")
+        say("Rome instead, 10 to 13 March"); app.buttons["Change my trip"].tap(); done("one change left", "c2 changed once")
+        say("Make it two days"); app.buttons["Change my trip"].tap(); done("yours to keep", "c3 changed twice")
+        // Closing the app doesn't start it again.
+        app.terminate(); app.launch(); XCTAssertTrue(kept.waitForExistence(timeout: 30))
+        say("Make it five days"); app.buttons["Change my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Third time's the charm."].waitForExistence(timeout: 15), "A third change was free"); sleep(1); shot("c4 the third")
+        app.buttons["Change it with Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came"); shot("c5 Pro")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 8)); app.buttons["Not now"].tap()
+        XCTAssertTrue(kept.waitForExistence(timeout: 8)); XCTAssertTrue(kept.label.contains("Rome")); kept.tap()
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10), "The trip doesn't open any more"); sleep(1); shot("c6 still theirs")
+    }
+
     /// A trip belongs to the account that made it: put aside at sign-out, never shown to the next person, back with its owner.
     func testATripWaitsForWhoeverMadeIt() {
         // As someone who has never been on this phone, so nothing is left from the last test.

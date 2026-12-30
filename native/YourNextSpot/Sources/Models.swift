@@ -831,6 +831,17 @@ final class Store: ObservableObject {
         withAnimation(Weight.settle) { undoOffer = h.offer }
     }
 
+    /// Undo on the after-log screen itself: the log goes, and nothing is offered afterwards.
+    func undoHeld() {
+        guard let h = heldUndo else { return }
+        heldUndo = nil
+        undoRevert = h.revert
+        undo()
+    }
+
+    /// The log it was for is gone already, so there's nothing to offer when the screen closes.
+    func dropHeldUndo() { heldUndo = nil }
+
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
         holdDeletes([])
@@ -1253,7 +1264,7 @@ final class Store: ObservableObject {
         enqueueVisit(visit.id, was: old)
         if rankPosition != nil { enqueue(.putRankings) } else if let before { verdictMoved(visit.place, from: before) }
         Trips.shared.logged(visit.place)
-        CheckIn.noteLog()
+        NudgeBook.logged(visit.place)
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
@@ -1470,6 +1481,7 @@ final class Store: ObservableObject {
     }
 
     func setHitList(_ p: Place, on: Bool) {
+        HitSince.set([p.id], on: on)
         if on { if !wantToGo.contains(p) { wantToGo.insert(p, at: 0) } } else { wantToGo.removeAll { $0 == p }; WantReasons.shared.set(p.id, friend: nil) }
         enqueue(.putList(Self.hitListKey))
     }
@@ -1480,8 +1492,10 @@ final class Store: ObservableObject {
         enqueue(.putList(list.id))
     }
 
+    /// A friend's trip, kept as a list.
     func addList(_ name: String, emoji: String, with p: Place) {
         let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: emoji, places: [p])
+        SavedLists.add(l.id)
         lists.insert(l, at: 0)
         enqueue(.putList(l.id))
     }
@@ -1501,6 +1515,7 @@ final class Store: ObservableObject {
         var seen = Set<String>()
         let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: "",
                          places: ps.filter { seen.insert($0.id).inserted })
+        SavedLists.add(l.id)
         lists.insert(l, at: 0)
         enqueue(.putList(l.id))
         return l.id
@@ -1513,6 +1528,7 @@ final class Store: ObservableObject {
         let more = ps.filter { have.insert($0.id).inserted }
         guard !more.isEmpty else { return 0 }
         wantToGo.insert(contentsOf: more, at: 0)
+        HitSince.set(more.map(\.id), on: true)
         enqueue(.putList(Self.hitListKey))
         return more.count
     }

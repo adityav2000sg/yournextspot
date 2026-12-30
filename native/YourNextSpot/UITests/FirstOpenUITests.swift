@@ -106,8 +106,10 @@ final class FirstOpenUITests: XCTestCase {
 
         XCTAssertTrue(log.waitForExistence(timeout: 8))
         log.tap()
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8), "Log it didn't open")
-        noSystemQuestion()
+        // The one place that may ask where you are: you've just said you're somewhere. Turned down, it's a search.
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch.tap() }
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10), "Log it didn't open")
     }
 
     /// Search: a pick empties the field and leaves the keyboard up for the next one.

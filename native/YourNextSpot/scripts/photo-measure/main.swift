@@ -133,6 +133,9 @@ var all: [Spot] = []
 for (city, lat, lng) in [("Singapore", 1.2808, 103.8436), ("Dubai", 25.2048, 55.2708), ("London", 51.5136, -0.1320), ("New York", 40.7265, -73.9900)] {
     for kind in ["restaurant", "cafe", "bar"] { all += await spots(city, lat, lng, kind, n) }
 }
+// Where a wrong picture is likeliest: the address Apple gives is the hotel's, or a closed place's old one.
+for (city, lat, lng) in [("Singapore", 1.3049, 103.8242), ("Dubai", 25.1972, 55.2744)] { all += await spots(city, lat, lng, "hotel restaurant", n) }
+all += await spots("Singapore", 1.3049, 103.8242, "Cafebiz", 1)
 print("\(all.count) spots")
 var before = 0, beforeSlow = 0, after = 0, noSite = 0, notTheirs = 0, fromOSM = 0, pages: [String: Int] = [:], byKind: [String: (Int, Int, Int)] = [:], secs: [Double] = []
 for (i, s) in all.enumerated() {
@@ -150,7 +153,7 @@ for (i, s) in all.enumerated() {
     if site == nil || !SitePhotos.isTheirs(site!) { if let o = await osm(s), SitePhotos.isTheirs(o) { site = o; src = "osm"; fromOSM += 1 } }
     let t0 = Date()
     var f: SitePhotos.Found?
-    if let u = site { if SitePhotos.isTheirs(u) { if case .found(let x) = await SitePhotos.find(u) { f = x } } else { notTheirs += 1 } } else { noSite += 1 }
+    if let u = site { if SitePhotos.isTheirs(u) { if case .found(let x) = await SitePhotos.find(u, for: SpotSite(name: s.name, city: s.city)) { f = x } } else { notTheirs += 1 } } else { noSite += 1 }
     let took = Date().timeIntervalSince(t0)
     if b != nil { before += 1 }
     if let f { after += 1; pages["\(f.page.rawValue)", default: 0] += 1; secs.append(took); save(f.image, String(format: "%02d", i)) }

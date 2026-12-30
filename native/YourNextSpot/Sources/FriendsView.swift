@@ -6,6 +6,9 @@ struct FriendsView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var router = AppRouter.shared
+    #if !APPCLIP
+    @ObservedObject private var tab = TabStore.shared
+    #endif
     /// A NavigationPath, not [Route]: a friend's menu pushes a FriendTake (the spot, with their take up top).
     @State private var path = NavigationPath()
     @State private var showProfile = false
@@ -78,6 +81,12 @@ struct FriendsView: View {
                                     PastVisitsRow().transition(.opacity)
                                     if !store.friendVisits.isEmpty { Hairline() }
                                 }
+                                #if !APPCLIP
+                                if tab.shows {
+                                    TabRow()
+                                    if !store.friendVisits.isEmpty { Hairline() }
+                                }
+                                #endif
                                 if !store.friendVisits.isEmpty {
                                     NavigationLink(value: FriendFeedPage()) {
                                         PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))
@@ -131,6 +140,9 @@ struct FriendsView: View {
             .pullToRefresh {
                 await ActivityStore.shared.load(force: true)
                 await store.pullFriends(); await Chats.shared.load(force: true); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
+                #if !APPCLIP
+                await tab.load()
+                #endif
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
@@ -169,6 +181,14 @@ struct FriendsView: View {
             .navigationDestination(for: RequestsPage.self) { _ in
                 RequestsView { f in path.append(Route.friend(f)) }
             }
+            #if !APPCLIP
+            .task(id: session.signedIn) { if session.signedIn || AppConfig.demo { await tab.load() } }
+            .onReceive(router.$openTab) { on in
+                guard on else { return }
+                router.openTab = false
+                path.append(Route.tab)
+            }
+            #endif
             .onReceive(router.$openRequests) { on in
                 guard on else { return }
                 router.openRequests = false

@@ -60,7 +60,7 @@ struct AskView: View {
     private var resting: Bool { if case .resting = talk.stage { true } else { false } }
     private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
     /// Nothing is on top of it, so the shape may draw.
-    private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking }
+    private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking && reply?.table?.web == nil }
     private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
 
     var body: some View {
@@ -69,6 +69,7 @@ struct AskView: View {
                 .toolbarVisibility(.hidden, for: .navigationBar)
                 .appDestinations()
         }
+        .tableHands(reply?.table)
         .fullScreenCover(isPresented: $adding) { SearchAddView().chosenAppearance() }
         .alert("Couldn't find it on Maps", isPresented: Binding(get: { unplaced != nil }, set: { if !$0 { unplaced = nil } })) { Button("OK", role: .cancel) {} } message: {
             Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
@@ -82,6 +83,8 @@ struct AskView: View {
             if p == .active { if let l = left, Date.now.timeIntervalSince(l) >= ProTiming.away { limited = false }; left = nil }
         }
         .onChange(of: isOn && path.isEmpty, initial: true) { _, on in AskPage.shared.isOpen = on }
+        // A booking page was open when they left: asked about once, when they're back here with nothing else going on.
+        .task(id: isOn && phase == .active) { if isOn, phase == .active, text.isEmpty { await talk.resume() } }
         .onChange(of: talk.turn) { landedAnswer() }
         // Someone else signed in: the last person's question goes with them.
         .onChange(of: session.user?.id) { clear() }
@@ -279,6 +282,8 @@ struct AskView: View {
                 }
                 ForEach(r.lines, id: \.self) { line($0) }
             } else { picks(r) }
+            if let t = r.table { TableDetails(talk: t) }
+            options(r)
             choices(r)
             faces(r)
             if let (what, name) = r.action { EmberButton(title: name) { act(what, r) }.padding(.top, 20).accessibilityIdentifier("ask.action") }
@@ -312,6 +317,27 @@ struct AskView: View {
             }
             // The first line is the best one's vote, and it's already beside its name.
             ForEach(r.lines.dropFirst(), id: \.self) { line($0) }
+        }
+    }
+
+    /// Places to book, or tables they have.
+    @ViewBuilder private func options(_ r: AskReply) -> some View {
+        if !r.options.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(r.options.enumerated()), id: \.element.id) { i, o in
+                    if i > 0 { Hairline() }
+                    Button { Task { await talk.choose(o) } } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(o.label).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink)
+                            if !o.line.isEmpty { Text(o.line).font(Typo.secondary).foregroundStyle(Ember.ink2) }
+                        }
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 8)
+                    }
+                    .buttonStyle(RowStyle()).accessibilityIdentifier("ask.option.\(i)")
+                }
+            }
+            .padding(.top, 8)
         }
     }
 

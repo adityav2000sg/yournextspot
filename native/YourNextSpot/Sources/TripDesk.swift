@@ -54,25 +54,48 @@ final class TripDesk: ObservableObject {
     }
 }
 
-/// Free: one country, planned again as often as they like. Another country is Chili Pro's. Deleting the trip doesn't
-/// give another one, and the account remembers it, so a new phone doesn't either.
+/// Free: one country, planned once and changed twice. More changes, and another country, are Chili Pro's: every plan costs
+/// new searches. Deleting the trip doesn't give another one, and the account remembers both, so a new phone doesn't either.
+/// The trip itself always stays theirs.
 @MainActor
 enum TripRules {
+    static let changes = 2
     private static var key: String { "trip.free." + (Session.shared.user?.id ?? "-") }
+    private static var redoneKey: String { "trip.redone." + (Session.shared.user?.id ?? "-") }
     /// The country their free trip went to.
     static var mine: String? { UserDefaults.standard.string(forKey: key) ?? Session.shared.user?.tripCountry }
-    static func allows(_ country: String) -> Bool { Pro.shared.active || mine == nil || mine == country }
+    /// Changes made without Pro, wherever the most are known: this phone, the account, or a trip that came down from it.
+    static var redone: Int {
+        max(UserDefaults.standard.integer(forKey: redoneKey), Session.shared.user?.tripChanges ?? 0, BuiltTrips.shared.all.compactMap(\.redone).max() ?? 0)
+    }
+    static var left: Int { max(0, changes - redone) }
+    static func allows(_ country: String) -> Bool { Pro.shared.works || mine == nil || (mine == country && left > 0) }
 
-    static func made(_ country: String) {
-        guard !Pro.shared.active, mine == nil else { return }
-        UserDefaults.standard.set(country, forKey: key)
+    /// A plan is finished. Says how many changes that makes, or nil with Pro (or where it isn't on sale), when nothing is counted.
+    static func made(_ country: String, new: Bool) -> Int? {
+        guard !Pro.shared.works else { return nil }
+        if mine == nil { UserDefaults.standard.set(country, forKey: key) }
+        else if new { UserDefaults.standard.set(redone + 1, forKey: redoneKey) }
         Task { await sync() }
+        return redone
     }
     /// Told again whenever the account doesn't have it yet: it may have been made with no signal.
     static func sync() async {
-        guard API.token != nil, let u = Session.shared.user, u.tripCountry == nil, let c = UserDefaults.standard.string(forKey: key) else { return }
-        struct Body: Encodable { let country: String }; struct OK: Decodable {}
-        _ = try? await API.call("POST", "/me/trip-country", body: Body(country: c)) as OK
+        guard API.token != nil, let u = Session.shared.user, let c = mine else { return }
+        let n = redone
+        guard u.tripCountry == nil || n > (u.tripChanges ?? 0) else { return }
+        struct Body: Encodable { let country: String; let changes: Int }; struct OK: Decodable {}
+        _ = try? await API.call("POST", "/me/trip-country", body: Body(country: c, changes: n)) as OK
+    }
+
+    /// Under the field on Trips: what's free, and how much of it is left.
+    static var line: String {
+        guard let c = mine.map({ TripWords.country($0) }) else { return String(localized: "Your first trip is free, with two changes if you want them.") }
+        switch left {
+        case 0: return String(localized: "\(c) is yours to keep. More changes, and other trips, come with Chili Pro.")
+        case 1: return String(localized: "Your free trip is \(c), with one change left. Other trips come with Chili Pro.")
+        default: return String(localized: "Your free trip is \(c), with two changes left. Other trips come with Chili Pro.")
+        }
     }
 
     /// "Actually no, redo the trip", "I've changed my itinerary", "make it five days instead".

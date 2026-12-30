@@ -7,6 +7,7 @@ struct SaveToListSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var naming = false
+    @State private var ask: ProAsk?
 
     var body: some View {
         NavigationStack {
@@ -25,7 +26,7 @@ struct SaveToListSheet: View {
                             }
                         }
                     }
-                    Button { naming = true } label: {
+                    Button { if FreeRules.canMakeList(store.lists) { naming = true } else { ask = .list(String(localized: "Use a list I have")) } } label: {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 4) {
@@ -50,6 +51,7 @@ struct SaveToListSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
+            .proAsk($ask, then: { naming = true })
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     withAnimation(Weight.settle) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }

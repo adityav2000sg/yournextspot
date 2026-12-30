@@ -12,8 +12,8 @@ enum PushRoutes {
             guard let id = info["visitId"], !id.isEmpty else { router.tab = "friends"; return true }
             Task { await openVisit(id) }
             return true
-        case "because":
-            // A friend loved a spot they first saw on yours: their visit there.
+        case "because", "visit":
+            // A friend loved a spot they first saw on yours, or went somewhere you'd care about: their visit there.
             guard let id = info["visitId"], !id.isEmpty, let owner = info["userId"], !owner.isEmpty else { router.tab = "friends"; return true }
             router.tab = "friends"
             Task { await openFriendsVisit(id, owner: owner) }
@@ -45,6 +45,12 @@ enum PushRoutes {
                 Task { await Crews.shared.load() }
             }
             return true
+        #if !APPCLIP
+        case "tab":
+            router.tab = "friends"
+            router.openTab = true
+            return true
+        #endif
         case "hottakes":
             // Your year is ready (or on its last day): Hot Takes itself.
             router.tab = "passport"

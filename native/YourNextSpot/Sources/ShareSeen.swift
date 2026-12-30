@@ -23,7 +23,7 @@ enum ShareSeen {
         // This person's first this week, so people can be counted apart from cards.
         var first = false
         if did != .opened {
-            let key = "share.week.\(me)", week = Int((CheckIn.weeks.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now).timeIntervalSince1970)
+            let key = "share.week.\(me)", week = Int((Facts.weeks.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now).timeIntervalSince1970)
             first = d.integer(forKey: key) != week
             d.set(week, forKey: key)
         }
@@ -54,8 +54,8 @@ enum ShareNote {
         if let p = planned, p <= now { ignored += 1; d.set(d.string(forKey: "share.note.place"), forKey: "share.note.told") }
         planned = nil
         let cal = Calendar.current
-        AlertLine.remove([id])
-        guard Notify.enabled(.share), let day = ShareTiming.next(after: now, calendar: cal) else { return }
+        AlertLine.remove([id]); NudgeBook.remove(id)
+        guard let day = ShareTiming.next(after: now, calendar: cal), NudgeBook.may(.share, at: day) else { return }
         // Loved then, and still loved: what they said last is what counts, a visit kept to themselves included.
         let loved = Set(Facts.spots(visits).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.key))
         let open = visits.filter { !$0.isJustMe && loved.contains(Outlet.key($0.place)) && !ClosedPlaces.shared.isClosed($0.place) }
@@ -63,13 +63,7 @@ enum ShareNote {
         guard let best = ShareTiming.pick(spots, on: day, shared: ShareSeen.last, lastPlace: d.string(forKey: "share.note.told"), ignored: ignored, calendar: cal),
               let v = open.first(where: { $0.id == best.id }) else { return }
         let c = UNMutableNotificationContent()
-        if v.rating == .obsessed {
-            c.title = String(localized: "\(v.place.name) deserves a crowd.")
-            c.body = String(localized: "You're obsessed. Your card's ready to send.")
-        } else {
-            c.title = String(localized: "Who'd love \(v.place.name)?")
-            c.body = String(localized: "You'd go back. Your card's ready to send.")
-        }
+        c.say(Say.share(v.place.name, day: v.visitDate.formatted(.dateTime.weekday(.wide)), verdict: v.rating.word, dish: Said.star(v)))
         c.sound = .default
         c.threadIdentifier = "nudges"
         c.userInfo = ["kind": "share", "visitId": v.id, "spot": best.place]
@@ -79,6 +73,7 @@ enum ShareNote {
         Task {
             guard await Notify.allowed else { planned = nil; return }
             AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: t))
+            NudgeBook.add(id, .share, place: v.place.id, at: day)
         }
     }
 
@@ -93,11 +88,13 @@ enum ShareNote {
 
     /// Shared something by yourself: this week's note isn't needed, and it's welcome again after going quiet.
     static func shared() {
-        ignored = 0; planned = nil
-        AlertLine.remove([id])
+        ignored = 0; giveWay()
     }
 
-    /// On the day it's due, it's that day's one note.
-    static func has(_ day: Date) -> Bool { planned.map { Calendar.current.isDate($0, inSameDayAs: day) } ?? false }
+    /// Chili said something else of its own this week.
+    static func giveWay() {
+        planned = nil
+        AlertLine.remove([id]); NudgeBook.remove(id)
+    }
 }
 #endif

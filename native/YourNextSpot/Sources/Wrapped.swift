@@ -7,6 +7,12 @@ import SwiftUI
 
 struct WrappedData {
     let year: Int
+    /// Hot Takes for a city, over every year: its key. Nil: the year's.
+    var city: String? = nil
+    /// The year going on now: only that one says "this year" and has a page on the web.
+    var current: Bool { city == nil && year == Facts.thisYear }
+    /// "2026", or "Tokyo".
+    var title: String { city.map { locCity($0) } ?? String(year) }
     let visits: Int
     let spots: Int
     let firstTimers: Int
@@ -32,9 +38,9 @@ struct WrappedData {
     var verdicts: [Int] = []
 
     @MainActor
-    static func make(store: Store, year: Int) -> WrappedData {
+    static func make(store: Store, year: Int, city: String? = nil) -> WrappedData {
         // Made to be shown around (and a public page): nothing from a Just me visit is in it.
-        let vs = store.openVisits.filter { $0.year == year }
+        let vs = store.openVisits.filter { v in city.map { v.place.cityKey == $0 } ?? (v.year == year) }
         let cityGroups = Dictionary(grouping: vs.filter { $0.place.cityKey != Facts.nowhere }, by: \.place.cityKey)
         let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first { !$0.place.country.isEmpty }?.place.country ?? ""), spots: Facts.spots($0.value).count) }
             .sorted { ($0.spots, $1.name) > ($1.spots, $0.name) }
@@ -44,22 +50,24 @@ struct WrappedData {
         let leaders = Facts.leaders(store.crew(vs))
 
         return WrappedData(
-            year: year, visits: vs.count, spots: ranked.count,
-            firstTimers: store.newSpots(in: year).filter { !$0.isJustMe }.count,
+            year: year, city: city, visits: vs.count, spots: ranked.count,
+            firstTimers: city == nil ? store.newSpots(in: year).filter { !$0.isJustMe }.count : 0,
             topCuisine: Facts.cuisines(vs).first.map { (name: $0.name, count: $0.visits) },
             number1: ranked.first,
-            cities: cities,
+            cities: city == nil ? cities : [],
             peak: Facts.peak(vs), person: Facts.person(vs),
-            month: Facts.busiestMonth(vs).map { (index: $0.month.month - 1, name: Facts.calendar.standaloneMonthSymbols[$0.month.month - 1], visits: $0.visits) },
+            month: city != nil ? nil : Facts.busiestMonth(vs).map { (index: $0.month.month - 1, name: Facts.calendar.standaloneMonthSymbols[$0.month.month - 1], visits: $0.visits) },
             obsessed: ranked.count { $0.rating == .obsessed }, critic: critic,
             crew: leaders,
             split: Facts.mix(vs).map { ($0.kind, $0.visits) },
             top3: Array(ranked.prefix(3)),
             top5: Array(ranked.prefix(5)),
-            months: Facts.months(vs),
+            months: city == nil ? Facts.months(vs) : [],
             verdicts: Rating.allCases.map { r in vs.filter { $0.rating == r }.count }
         )
     }
+
+    var cuisineWords: String { city == nil ? String(localized: "Cuisine of the year") : String(localized: "What you ate and drank most") }
 
     /// What the year-end recap is called. One place to change it.
     static let name = String(localized: "Hot Takes")
@@ -260,7 +268,7 @@ struct WrappedView: View {
             if built.isEmpty { built = makeSlides() }
             RecapMusic.shared.start()
             if let p = d.number1?.place { Task { await PlaceImages.shared.prefetch([p], size: CGSize(width: 900, height: 1000)) } }
-            if hotLink == nil { hotLink = HotTakesLink.cached(d.year) }
+            if hotLink == nil { hotLink = HotTakesLink.cached(d) }
         }
         .task { if let u = await HotTakesLink.publish(d, store: store) { hotLink = u } }
         .onDisappear { RecapMusic.shared.stop() }
@@ -271,14 +279,14 @@ struct WrappedView: View {
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             VStack(spacing: 18) {
                 RichShareButton(image: { item.image }, url: nil,
-                                text: String(localized: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)"),
-                                title: String(localized: "My \(String(d.year)) on Chili"), counts: .hottakes) {
-                    Label("Share my \(String(d.year)) Hot Takes", systemImage: "square.and.arrow.up").font(Typo.headline)
+                                text: String(localized: "My \(d.title) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d) ?? ShareLinks.appStore(.story)).absoluteString)"),
+                                title: String(localized: "My \(d.title) on Chili"), counts: .hottakes) {
+                    Label("Share my \(d.title) Hot Takes", systemImage: "square.and.arrow.up").font(Typo.headline)
                 }
                 // The year as a 15-second map video, for Reels, TikTok and Stories: a quiet line well under the share button.
-                if YearVideo.available(store: store, year: d.year) { YearVideoButton(year: d.year) }
+                if d.city == nil, YearVideo.available(store: store, year: d.year) { YearVideoButton(year: d.year) }
             }
-            .presentationDetents([.height(YearVideo.available(store: store, year: d.year) ? 220 : 160)]).presentationBackground(Theme.ground)
+            .presentationDetents([.height(d.city == nil && YearVideo.available(store: store, year: d.year) ? 220 : 160)]).presentationBackground(Theme.ground)
         }
         // Drawn at a fixed size: the text never grows with Dynamic Type.
         .dynamicTypeSize(.large)
@@ -308,7 +316,7 @@ struct WrappedView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
                 Text("Your").font(Typo.fixedDisplay(40)).tracking(-1.2)
-                Text(String(d.year)).font(Typo.fixedDisplay(168)).tracking(-7).foregroundStyle(Ember.hotNight)
+                Text(d.title).font(Typo.fixedDisplay(168)).tracking(-7).foregroundStyle(Ember.hotNight)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .shadow(color: Ember.ember.opacity(0.55), radius: 30)
                 Text("in restaurants, cafés and bars.").font(Typo.fixedDisplay(30)).tracking(-0.9)
@@ -322,7 +330,7 @@ struct WrappedView: View {
         add({ HTGlow(at: .topLeading, radius: 560, strength: 0.5) }) {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                HTKicker(text: String(localized: "This year you went out"))
+                HTKicker(text: d.current ? String(localized: "This year you went out") : String(localized: "In \(d.title) you went out"))
                 CountUp(value: d.visits, fixed: 170).foregroundStyle(Ember.hotNight)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .shadow(color: Ember.ember.opacity(0.45), radius: 26)
@@ -346,7 +354,7 @@ struct WrappedView: View {
             }) {
                 VStack(alignment: .leading, spacing: 12) {
                     Spacer()
-                    HTKicker(text: String(localized: "Cuisine of the year"), color: Ember.c(0xFFC49A))
+                    HTKicker(text: d.cuisineWords, color: Ember.c(0xFFC49A))
                     Text(loc(c.name)).font(Typo.fixedDisplay(92)).tracking(-3.5).lineLimit(2).minimumScaleFactor(0.45)
                     Text(c.count >= 5 ? "\(c.count) times. At this point it's a personality trait." : "\(c.count) times. A pattern is forming.")
                         .font(Typo.fixedDisplay(24)).tracking(-0.6).foregroundStyle(HT.cream.opacity(0.85))
@@ -447,7 +455,7 @@ struct WrappedView: View {
                 if d.verdicts.count == 5, d.verdicts.contains(where: { $0 > 0 }) {
                     HTVerdicts(counts: d.verdicts).padding(.top, 20)
                 }
-                Text(d.obsessed == 0 ? "Nothing made you Obsessed this year. Next year, surely." : "\(d.obsessed) spots made you Obsessed. They should frame that.")
+                Text(d.obsessed == 0 ? d.current ? "Nothing made you Obsessed this year. Next year, surely." : "Nothing made you Obsessed." : "\(d.obsessed) spots made you Obsessed. They should frame that.")
                     .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 12)
                 if let c = d.crew.first, d.crew.count == 1 || c.n > 1 {
                     VStack(alignment: .leading, spacing: 2) {
@@ -479,11 +487,11 @@ struct WrappedView: View {
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
                     .allowsHitTesting(false)   // taps on the poster still go back or on
                 Button {
-                    let r = ImageRenderer(content: posterView(HotTakesLink.cached(d.year)).frame(width: 360, height: 640))
+                    let r = ImageRenderer(content: posterView(HotTakesLink.cached(d)).frame(width: 360, height: 640))
                     r.scale = 3
                     shareImage = r.uiImage
                 } label: {
-                    Label("Share my year", systemImage: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
+                    Label(d.current ? "Share my year" : "Share my \(d.title)", systemImage: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(Ember.c(0x5A0A16))
                         .background(HT.cream, in: Capsule())
@@ -496,7 +504,7 @@ struct WrappedView: View {
         return out
     }
 
-    private var poster: AnyView { posterView(HotTakesLink.cached(d.year)) }
+    private var poster: AnyView { posterView(HotTakesLink.cached(d)) }
 
     private func posterView(_ link: URL?) -> AnyView {
         let l = link.map(HotTakesLink.short)
@@ -661,12 +669,12 @@ struct WrappedSummaryCard: View {
                 Image("Logo").resizable().scaledToFit().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 Text("Chili \(WrappedData.name)").font(heading(18))
                 Spacer()
-                Text(String(d.year)).font(heading(20)).foregroundStyle(Ember.hotNight)
+                Text(d.title).font(heading(20)).foregroundStyle(Ember.hotNight)
             }
             Spacer(minLength: 18)
             Text(d.top3.count > 2 ? "My top three" : d.top3.count == 2 ? "My top two" : "My number one").font(heading(42)).tracking(-1.4)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text("of \(String(d.year))").font(heading(42)).tracking(-1.4).foregroundStyle(Ember.hotNight)
+            Text(d.city == nil ? "of \(d.title)" : "in \(d.title)").font(heading(42)).tracking(-1.4).foregroundStyle(Ember.hotNight)
             Spacer(minLength: 22)
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(Array(d.top3.enumerated()), id: \.offset) { i, t in
@@ -727,21 +735,21 @@ struct WrappedFactsCard: View {
                 Image("Logo").resizable().scaledToFit().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 Text("Chili \(WrappedData.name)").font(heading(18))
                 Spacer()
-                Text(String(d.year)).font(heading(20)).foregroundStyle(Ember.hotNight)
+                Text(d.title).font(heading(20)).foregroundStyle(Ember.hotNight)
             }
             Spacer(minLength: 16)
             Text("\(d.spots)").font(heading(110)).tracking(-4).foregroundStyle(Ember.hotNight).lineLimit(1).minimumScaleFactor(0.5)
-            Text(d.spots == 1 ? "spot this year" : "spots this year").font(heading(26)).tracking(-0.8)
+            Text(!d.current ? (d.spots == 1 ? "spot" : "spots") : d.spots == 1 ? "spot this year" : "spots this year").font(heading(26)).tracking(-0.8)
             Spacer(minLength: 16)
             VStack(alignment: .leading, spacing: 12) {
                 if let n1 = d.number1 { fact(String(localized: "Number one"), n1.place.name) }
-                if let c = d.topCuisine { fact(String(localized: "Cuisine of the year"), loc(c.name)) }
+                if let c = d.topCuisine { fact(d.cuisineWords, loc(c.name)) }
                 if let p = d.peak { fact(String(localized: "Peak hunger"), p.label.prefix(1).uppercased() + p.label.dropFirst()) }
                 fact(String(localized: "Critic type"), loc(d.critic))
                 if !d.cities.isEmpty { fact(d.cities.count == 1 ? String(localized: "City") : String(localized: "Cities"), d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
             }
             Spacer(minLength: 16)
-            hotTakesFooter(link, String(localized: "What's your year look like? Get Chili."))
+            hotTakesFooter(link, d.current ? String(localized: "What's your year look like? Get Chili.") : String(localized: "Get Chili."))
         }
         .foregroundStyle(HT.cream)
         .padding(24)

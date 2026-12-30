@@ -21746,64 +21746,6 @@
         }
       }
     },
-    "A code to %@ gets you in": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un código a %@ y entras"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um código enviado para %@ e você entra"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um código para %@ e estás dentro"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalogujesz się kodem wysłanym tu: %@"
-          }
-        }
-      }
-    },
-    "A code to your email gets you in": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un código a tu correo y entras"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um código no seu e-mail e você entra"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um código no teu email e estás dentro"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalogujesz się kodem z maila"
-          }
-        }
-      }
-    },
     "A deep chili card, for bringing ten.": {
       "extractionState": "manual",
       "localizations": {
@@ -32796,35 +32738,6 @@
         }
       }
     },
-    "Comes with a real email on your Apple or Google sign-in": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viene con un correo real en tu cuenta de Apple o Google"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vem com um e-mail de verdade no seu login da Apple ou do Google"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vem com um email a sério no teu início de sessão Apple ou Google"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prawdziwy e-mail jest już w twoim logowaniu Apple lub Google"
-          }
-        }
-      }
-    },
     "Comfort food": {
       "extractionState": "manual",
       "localizations": {
@@ -37778,35 +37691,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Teraz gdzie indziej: %@."
-          }
-        }
-      }
-    },
-    "Email code": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Código por correo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar código"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Código por email"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wyślij kod mailem"
           }
         }
       }

@@ -36,8 +36,8 @@ struct ProfileView: View {
     }
     private var signInsNote: String? {
         if SignInMethodsPage.demoData { return "Apple" }
-        guard let s = session.user?.signIns, !s.isEmpty else { return nil }
-        let names = s.map { ["apple": "Apple", "google": "Google", "email": String(localized: "Email code")][$0] ?? $0.capitalized }
+        guard let s = session.user?.signIns?.filter({ $0 != "email" }), !s.isEmpty else { return nil }   // Codes by email can't be sent.
+        let names = s.map { ["apple": "Apple", "google": "Google"][$0] ?? $0.capitalized }
         return ListFormatter.localizedString(byJoining: names)
     }
     private var privacyNote: String? {

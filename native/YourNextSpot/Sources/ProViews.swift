@@ -88,6 +88,8 @@ struct ChiliProView: View {
 
     /// An iPhone SE: everything a little closer together, so it all fits.
     private var short: Bool { UIScreen.main.bounds.height < 700 }
+    /// Text too big for the prices to stay pinned: the whole page scrolls instead.
+    private var flows: Bool { size.isAccessibilitySize || short && size > .xLarge }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
     var body: some View {
@@ -171,7 +173,7 @@ struct ChiliProView: View {
     /// prices; a small one spreads its lines over the room there is.
     private var offer: some View {
         GeometryReader { g in
-            let room = g.size.height, big = size.isAccessibilitySize
+            let room = g.size.height, big = flows
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !short, !big { photo(under: g.safeAreaInsets.top) }
@@ -193,7 +195,7 @@ struct ChiliProView: View {
         .scrollBounceBehavior(.basedOnSize)
         // The prices and the button are always in view, pinned under the page, except at the largest text sizes, where it would cover it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !size.isAccessibilitySize {
+            if !flows {
                 VStack(spacing: short ? 12 : 20) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
         }
@@ -218,7 +220,7 @@ struct ChiliProView: View {
         if lead == nil || !short { all.append(String(localized: "As many picks as you like")) }
         all.append(String(localized: "Your own guide, metal cards, new icons"))
         if lead == nil, !short { all.append(String(localized: "No limit on receipts, lists or filters")) }
-        let spread = short && !size.isAccessibilitySize
+        let spread = short && !flows
         return VStack(alignment: .leading, spacing: spread ? 0 : 12) {
             ForEach(all, id: \.self) { t in
                 perk(t)

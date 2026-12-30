@@ -304,6 +304,8 @@ struct TripBuildView: View {
     @State private var flying = false
     @State private var settled = false
     @State private var spots: [String: CGRect] = [:]
+    @State private var slow = false
+    @State private var bar = 0.02
 
     var body: some View {
         GeometryReader { g in
@@ -316,7 +318,7 @@ struct TripBuildView: View {
                 if !settled {
                     VStack(spacing: 0) {
                         TripScene(model: scene, ends: TripDaysView.mapHeight).frame(height: tall)
-                        words.padding(.horizontal, Theme.margin).opacity(leaving ? 0 : 1)
+                        panel.padding(.horizontal, Theme.margin).opacity(leaving ? 0 : 1)
                         Spacer(minLength: 0)
                     }
                     .allowsHitTesting(!landed)
@@ -329,28 +331,70 @@ struct TripBuildView: View {
         }
     }
 
+    /// What it's doing, always in words, how far it is, and a way out.
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            words
+            if maker.problem == nil {
+                Capsule().fill(Ember.ink.opacity(0.12)).frame(height: 4)
+                    .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(Ember.ember).frame(width: max(4, g.size.width * bar)) } }
+                    .accessibilityHidden(true)
+                if maker.step == .building {
+                    TextLink(title: String(localized: "Cancel"), chevron: false) { maker.cancel() }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+        }
+        // Quickly to where it is, then slowly on towards the next part: it never stands still.
+        .task(id: stage) {
+            slow = false
+            guard maker.problem == nil else { return }
+            let (a, b) = reach
+            if scene.still { bar = a } else {
+                withAnimation(.smooth(duration: 0.6)) { bar = max(bar, a) }
+                try? await Task.sleep(for: .seconds(0.6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 14)) { bar = max(bar, b) }
+            }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { withAnimation(Weight.fade) { slow = true } }
+        }
+        .onChange(of: scene.began) { bar = 0.02 }
+    }
+    /// Changes with every part of the work, not with every place.
+    private var stage: String { [scene.at?.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined(separator: "/") }
+    /// Where the bar is at this part, and how far it may creep before the next.
+    private var reach: (Double, Double) {
+        guard !scene.routed else { return (0.95, 1) }
+        guard let c = scene.at, let i = scene.cities.firstIndex(of: c) else { return (0.02, 0.12) }
+        let one = 0.8 / Double(max(1, scene.cities.count)), from = 0.12 + one * Double(i)
+        return scene.kept > 0 ? (from + one * 0.8, from + one) : scene.count > 0 ? (from + one * 0.2, from + one * 0.75) : (from, from + one * 0.2)
+    }
+
     @ViewBuilder private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let p = maker.problem {
                 Text("That didn't finish.").typo(.title).foregroundStyle(Ember.ink)
                 Text(p).font(Typo.body).foregroundStyle(Ember.ink2)
                 EmberButton(title: String(localized: "Try again")) { maker.build() }.padding(.top, 12)
-            } else if scene.routed {
+            } else {
+              Text("Building your trip").font(Typo.secondary).foregroundStyle(Ember.ink2)
+              if scene.routed {
                 Text(TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if let c = scene.at {
                 Text(c.shown).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
                 Text(scene.cities.count > 1 ? "Finding your cities." : "Reading who loves what here.").font(Typo.body).foregroundStyle(Ember.ink2)
+              }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         // A new city's name replaces the last one at once: fading, the two sat on top of each other.
-        .id([scene.at?.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined())
+        .id(stage)
         .transition(.identity)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.updatesFrequently)

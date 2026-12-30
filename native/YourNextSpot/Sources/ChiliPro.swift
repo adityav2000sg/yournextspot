@@ -410,12 +410,9 @@ final class Pro: ObservableObject {
     /// Two days before and one day before. Set again on every check, so they follow someone who leaves or comes back, and
     /// survive signing out.
     private func remind() async {
-        let center = UNUserNotificationCenter.current()
         // Already shown is fine to leave; one still waiting is for a trial that's over, or says what's no longer so.
-        // Off the main thread: it waits for iOS to answer, which right after a restart can take many seconds, and this
-        // runs on every open.
         let ids = Self.reminderIDs
-        await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }.value
+        AlertLine.remove(ids)
         guard let c = current, c.trial, let ends = c.expires, await Self.canRemind() else { return }
         let n = UNMutableNotificationContent()
         n.title = freeNow.over
@@ -424,7 +421,7 @@ final class Pro: ObservableObject {
         n.userInfo = ["kind": "trial"]
         for (id, at) in zip(ids, ProTiming.alerts(ends: ends)) where at > .now {
             let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-            try? await center.add(UNNotificationRequest(identifier: id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+            AlertLine.add(UNNotificationRequest(identifier: id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }
     }
     #endif

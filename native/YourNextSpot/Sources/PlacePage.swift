@@ -583,9 +583,9 @@ struct PlacePage: View {
 
     private var smallMap: some View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))) {
-            Annotation(place.name, coordinate: place.coordinate, anchor: .center) { Pin(experience: place.experience) }
+            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) { StandingPin(face: .been(place.experience), size: 36) }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .frame(height: 150)
         .allowsHitTesting(false)
     }
@@ -611,7 +611,7 @@ struct PlacePage: View {
     private func readableNames() async {
         guard place.area.isEmpty, !place.country.isEmpty, Locale.current.language.script == .latin,
               Locale.Language(identifier: "und-\(place.country)").script != .latin,
-              let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: place.lat, longitude: place.lng)).first else { return }
+              let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: place.lat, longitude: place.lng), preferredLocale: .theirs).first else { return }
         let city = Place.cityState(country: place.country, lat: place.lat, lng: place.lng) ?? mark.locality ?? "", area = Place.area(from: mark, name: place.name)
         withAnimation(Weight.fade) { named = (city.isEmpty || Place.unreadable(city) ? place.city : city, Place.unreadable(area) ? "" : area) }
     }

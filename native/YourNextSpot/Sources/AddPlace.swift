@@ -129,7 +129,7 @@ struct AddPlaceSheet: View {
         saving = true
         defer { saving = false }
         // Offline it's still added; the area and city are blank until the phone can ask.
-        let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: pin.latitude, longitude: pin.longitude)).first
+        let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: pin.latitude, longitude: pin.longitude), preferredLocale: .theirs).first
         let code = mark?.isoCountryCode ?? ""
         finish(Place(id: "\(title)@\(String(format: "%.4f,%.4f", pin.latitude, pin.longitude))", name: title, experience: kind, cuisine: kind.single,
                      area: mark.map { Place.area(from: $0, name: title) } ?? "", lat: pin.latitude, lng: pin.longitude,

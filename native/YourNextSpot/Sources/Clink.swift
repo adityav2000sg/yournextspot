@@ -187,7 +187,12 @@ struct ClinkView: View {
     var body: some View {
         ZStack {
             Ember.night.ignoresSafeArea()
-            rings
+            // On all but the largest phones the rings are smaller and higher, clear of the words under them.
+            GeometryReader { g in
+                let small = g.size.height < 850
+                rings.scaleEffect(small ? 0.75 : 1)
+                    .position(x: g.size.width / 2, y: small ? max(170, g.size.height - 476) : g.size.height / 2 - 60)
+            }
             // Flat chili, rising from the top edge where the other phone touched.
             GeometryReader { g in
                 Ember.yes
@@ -225,7 +230,6 @@ struct ClinkView: View {
                 .opacity(friend == nil ? 1 : 0)
                 .animation(.spring(response: 0.3), value: link.closeness)
         }
-        .offset(y: -60)
     }
 
     @ViewBuilder private var content: some View {
@@ -266,12 +270,14 @@ struct ClinkView: View {
         if theirName == nil, let s = session.user?.inviteUrl {
             HStack(spacing: 16) {
                 QRCode(text: s).frame(width: 64, height: 64).padding(8).background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Not on Chili yet?").font(.system(.subheadline, weight: .semibold))
                     Text("Their camera opens your invite.").font(.footnote).foregroundStyle(.white.opacity(0.65))
                 }
                 Spacer()
             }
+            .accessibilityElement(children: .combine)
             .padding(16)
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .padding(.horizontal, 24).padding(.top, 16)

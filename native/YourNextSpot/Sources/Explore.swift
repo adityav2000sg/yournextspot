@@ -418,7 +418,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     private func run(_ gen: Int) async {
         let c = center, r = radius, k = kind, t = text
         async let items = apple(kind: k, text: t, center: c, radius: r)
-        async let mark = try? CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude)).first
+        async let mark = try? CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude), preferredLocale: .theirs).first
         let (found, pm) = await (items, mark)
         guard gen == generation, !Task.isCancelled else { return }
         if let pm {
@@ -759,7 +759,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let byDistance = order.compactMap { byID[$0] }.sorted {
             CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: o) < CLLocation(latitude: $1.place.lat, longitude: $1.place.lng).distance(from: o)
         }
-        let city = cityName.isEmpty ? "the city" : cityName
+        let city = cityName.isEmpty ? "the city" : locCity(cityName)
         for (n, s) in byDistance.prefix(24).enumerated() where !s.vouched && !Surprise.isChain(s.place.name) {
             let h = Self.stableHash(s.id)
             var v = s
@@ -848,7 +848,8 @@ struct ExploreView: View {
             ZStack(alignment: .bottom) {
                 map(list, height: h)
                     // Fixed, so dragging the sheet never moves or redraws the map under it.
-                    .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle)
+                    .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle + geo.safeAreaInsets.bottom + 8)   // the pins and Apple's mark stay above the sheet
+                    .safeAreaPadding(.top, 20)   // a pin stands taller than its place
                     .ignoresSafeArea(edges: .bottom)
                 if moved, let r = mapRegion {
                     Button {
@@ -1192,19 +1193,15 @@ struct ExploreView: View {
             }
             ForEach(groups) { g in
                 if let s = g.only {
-                Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
-                    pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
+                Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .bottom) {
+                    pin(s)
                         .pinVoice(s.place.name) { act(.place(s.place), list) }
                 }
-                .annotationTitles(.hidden)
+                .annotationTitles(selected == s.id ? .visible : s.vouched ? .automatic : .hidden)
                 .tag(MapSelection(MapPick.place(s.place)))
                 } else {
-                Annotation("", coordinate: g.center, anchor: .center) {
-                    Text("\(g.spots.count)").font(.system(.subheadline, weight: .bold)).foregroundStyle(Ember.selectedText)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Ember.selectedFill))
-                        .overlay(Circle().strokeBorder(Ember.selectedText, lineWidth: 2))
-                        .tapTarget()
+                Annotation("", coordinate: g.center, anchor: .bottom) {
+                    StandingPin(face: .count(g.spots.count), size: 34)
                         .pinVoice(g.voice) { act(g.pick, list) }
                 }
                 .annotationTitles(.hidden)
@@ -1212,7 +1209,7 @@ struct ExploreView: View {
                 }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil)))
+        .mapStyle(.standard(pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .continuous) { street.moving($0.region) }
         .onMapCameraChange(frequency: .onEnd) { ctx in
@@ -1246,23 +1243,16 @@ struct ExploreView: View {
         }
     }
 
-    @ViewBuilder private func pin(_ s: ExploreSpot) -> some View {
-        if s.vouched {
-            Pin(experience: s.place.experience)
-        } else {
-            Circle().fill(s.place.experience.flat)
-                .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 2))
-                .frame(width: 16, height: 16)
-                .frame(width: 30, height: 30)
-                .contentShape(Circle())
-        }
+    /// Someone vouches for it: a size larger, and named.
+    private func pin(_ s: ExploreSpot) -> some View {
+        PlacePin(place: s.place, size: s.vouched ? 30 : 22, picked: selected == s.id)
     }
 
     // MARK: The sheet
 
     private var title: String {
         let what = m.text.map { "\u{201C}\($0)\u{201D}" } ?? m.cuisine.map(loc) ?? m.kind.name
-        if let a = m.areaName { return a == "This area" ? String(localized: "\(what) in this area") : String(localized: "\(what) in \(a)") }
+        if let a = m.areaName { return a == "This area" ? String(localized: "\(what) in this area") : String(localized: "\(what) in \(locCity(a))") }
         if m.unplaced, m.withFriends.isEmpty { return String(localized: "\(what) in this area") }
         return m.withFriends.isEmpty ? String(localized: "\(what) near you") : m.groupLine(.title(what))
     }
@@ -1687,15 +1677,17 @@ struct PinCluster: Identifiable {
         guard let region, region.span.longitudeDelta > 0 else { return list.map { PinCluster(spots: [$0]) } }
         let perDegree = UIScreen.main.bounds.width / region.span.longitudeDelta
         let squash = cos(region.center.latitude * .pi / 180)
+        // About a pin's width apart on screen, and further up and down: pins stand, and the front one's head hides the
+        // foot of the one behind it.
+        func near(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D, _ w: Double) -> Bool {
+            let x = abs(a.longitude - b.longitude) * perDegree, y = abs(a.latitude - b.latitude) * perDegree / max(squash, 0.1)
+            return hypot(x, y) < w || (x < w * 0.42 && y < w * 1.2)
+        }
         var groups: [[ExploreSpot]] = [], alone: [PinCluster] = []
         for s in list {
             if s.id == keep { alone.append(PinCluster(spots: [s])); continue }
             let c = s.place.coordinate
-            // About a pin's width apart on screen.
-            if let i = groups.firstIndex(where: { g in
-                let o = g[0].place.coordinate
-                return hypot((o.longitude - c.longitude) * perDegree, (o.latitude - c.latitude) * perDegree / max(squash, 0.1)) < 30
-            }) { groups[i].append(s) } else { groups.append([s]) }
+            if let i = groups.firstIndex(where: { near($0[0].place.coordinate, c, 30) }) { groups[i].append(s) } else { groups.append([s]) }
         }
         // A circle sits in the middle of its spots, which can be on top of the next one: those become one, until none touch.
         var out = groups.map { PinCluster(spots: $0) }
@@ -1703,8 +1695,7 @@ struct PinCluster: Identifiable {
         var i = 0
         while i < out.count {
             if let j = out.indices.first(where: { j in
-                j != i && hypot((at[i].longitude - at[j].longitude) * perDegree, (at[i].latitude - at[j].latitude) * perDegree / max(squash, 0.1))
-                    < (out[i].only == nil || out[j].only == nil ? 34 : 30)
+                j != i && near(at[i], at[j], out[i].only == nil || out[j].only == nil ? 34 : 30)
             }) {
                 let (first, second) = (min(i, j), max(i, j))
                 out[first] = PinCluster(spots: out[first].spots + out[second].spots)

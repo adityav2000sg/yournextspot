@@ -36,7 +36,7 @@ enum AreaRepair {
             if Task.isCancelled { break }
             let marks: [CLPlacemark]
             do {
-                marks = try await geocoder.reverseGeocodeLocation(CLLocation(latitude: p.lat, longitude: p.lng))
+                marks = try await geocoder.reverseGeocodeLocation(CLLocation(latitude: p.lat, longitude: p.lng), preferredLocale: .theirs)
             } catch let e as CLError where e.code == .geocodeFoundNoResult || e.code == .geocodeFoundPartialResult {
                 marks = []
             } catch {
@@ -78,7 +78,7 @@ enum AreaRepair {
             lookups += 1
             let marks: [CLPlacemark]
             do {
-                marks = try await geocoder.reverseGeocodeLocation(here)
+                marks = try await geocoder.reverseGeocodeLocation(here, preferredLocale: .theirs)
             } catch let e as CLError where e.code == .geocodeFoundNoResult || e.code == .geocodeFoundPartialResult {
                 marks = []
             } catch {
@@ -113,7 +113,7 @@ enum AreaRepair {
             if Task.isCancelled { break }
             let found: String
             do {
-                let marks = try await geocoder.reverseGeocodeLocation(CLLocation(latitude: p.lat, longitude: p.lng))
+                let marks = try await geocoder.reverseGeocodeLocation(CLLocation(latitude: p.lat, longitude: p.lng), preferredLocale: .theirs)
                 found = marks.first.map { Place.area(from: $0, name: p.name) } ?? ""
             } catch let e as CLError where e.code == .geocodeFoundNoResult || e.code == .geocodeFoundPartialResult {
                 found = ""

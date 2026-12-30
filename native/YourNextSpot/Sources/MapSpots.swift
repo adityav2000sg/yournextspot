@@ -231,7 +231,10 @@ final class StreetPins: ObservableObject {
         let point = Self.steps(close) * 0.84
         func screen(_ c: CGPoint) -> CGPoint { CGPoint(x: c.x * point, y: -c.y * point) }
         var boxes = Boxes()
-        for c in pins.map(at).map(screen) { boxes.add(CGRect(x: c.x - 17, y: c.y - 17, width: 34, height: 34)) }
+        for c in pins.map(at).map(screen) {
+            boxes.add(CGRect(x: c.x - 20, y: c.y - 50, width: 40, height: 50))   // it stands up from its place (StandingPin),
+            boxes.add(CGRect(x: c.x - 42, y: c.y, width: 84, height: 16))        // with its name underneath
+        }
         for g in groups { let c = screen(g.drawn); boxes.add(CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)) }
         var labels: [StreetName?] = Array(repeating: nil, count: groups.count)
         // The malls first, then in the order they came. A narrower one, a little shortened, where there's no more room.

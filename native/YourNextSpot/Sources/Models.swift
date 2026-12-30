@@ -651,6 +651,8 @@ final class Store: ObservableObject {
     @Published private(set) var blocked: [Friend] = []
     /// The last try at your friends list didn't come back: Friends shows Retry instead of "No friends yet".
     @Published private(set) var friendsLoadFailed = false
+    /// The server has said who your friends are since Chili opened. Until then an empty list means nothing.
+    @Published private(set) var friendsLoaded = false
     @Published private(set) var indexes: [String: CityIndex] = [:]
     /// Cities whose count couldn't be had this launch.
     @Published private(set) var indexUnavailable: Set<String> = []
@@ -2219,6 +2221,7 @@ final class Store: ObservableObject {
         // Signed out or switched account while these were loading: they belong to someone else now.
         guard owner == who, API.token != nil else { return }
         if fr != nil || !Task.isCancelled { friendsLoadFailed = fr == nil }
+        if fr != nil, !friendsLoaded { friendsLoaded = true }
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
         // The same for someone blocked, removed or unblocked while this was loading.
@@ -2291,6 +2294,7 @@ final class Store: ObservableObject {
         // An Undo still on offer belongs to that account too.
         undoOffer = nil; undoRevert = nil; heldUndo = nil; heldDeletes = []
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
+        friendsLoaded = false; friendsLoadFailed = false
         Reactions.shared.reset()
         ClosedPlaces.shared.reset()
         bases = [:]; hitVersion = nil; hitBase = nil
@@ -2844,7 +2848,7 @@ struct Usual {
                 counts[name.lowercased(), default: (name, 0)].n += 1
             }
         }
-        let top = counts.values.max { $0.n < $1.n }
+        let top = counts.values.max { ($0.n, $1.name) < ($1.n, $0.name) }
         topOrder = top?.name
         orderCount = top?.n ?? 0
         // Averaged within one currency only (the one you've paid in most): S$40 and £30 don't make 35 of anything.

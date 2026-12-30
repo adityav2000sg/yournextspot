@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 
 struct HomeView: View {
     @EnvironmentObject var store: Store
@@ -162,7 +163,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             NavigationLink(value: Route.visits) {
                                 if store.justStarted { EmberTitle(title: String(localized: "Your spots")).frame(maxWidth: .infinity, alignment: .leading) } else {
-                                EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(store.city.name)"),
+                                EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(locCity(store.city.name))"),
                                            // The number goes with the title: this city's visits beside "Lately in Dubai", all of them beside "Lately".
                                            count: String(localized: "\((store.cityVisits.isEmpty ? store.visits : store.cityVisits).count) visits"))
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -269,19 +270,7 @@ struct HomeView: View {
     }
 }
 
-/// A map marker: the category icon in a solid colour disc with a white rim. Hollow = on your hit list.
-/// Several spots too close together to tell apart: how many, ink on cream.
-struct CountPin: View {
-    let count: Int
-    var body: some View {
-        Text("\(count)").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.inkOnLight)   // design-ok: fits its pin, like the marks
-            .frame(minWidth: 30, minHeight: 30)
-            .background(Circle().fill(Ember.paper))
-            .shadow(color: Ember.shadow.opacity(0.3), radius: 4, y: 2)
-    }
-}
-
-/// Pins that would overlap by more than a third, gathered into one. A count never covers any part of another pin.
+/// Pins that would overlap by more than a third, or hide the spot another stands on, gathered into one. A count never covers any part of another pin.
 struct PinBunch: Identifiable {
     let places: [Place]
     let id: String
@@ -330,6 +319,12 @@ struct PinBunch: Identifiable {
             return Group(x: m.x / k, y: m.y / k, width: e.1, at: [i])
         }
         let reach = max(count, widths.max() ?? 0)
+        // The lower one on the screen stands in front, and its head would be over the other's foot.
+        func hides(_ a: Group, _ b: Group) -> Bool {
+            let front = a.y > b.y ? a : b
+            let w = min(front.width, 34)   // Home's one big photo may lean over a neighbour a little: it is worth more than a number
+            return abs(a.x - b.x) < w * 0.56 && abs(a.y - b.y) < w * 1.28
+        }
         var merged = scale > 0
         while merged {
             merged = false
@@ -341,7 +336,7 @@ struct PinBunch: Identifiable {
                 var into: Int?
                 search: for dx in -1...1 {
                     for dy in -1...1 {
-                        for j in cells[Cell(x: cx + dx, y: cy + dy)] ?? [] where hypot(out[j].x - g.x, out[j].y - g.y) < (out[j].width + g.width) / (out[j].at.count + g.at.count > 2 ? 2 : 3) {
+                        for j in cells[Cell(x: cx + dx, y: cy + dy)] ?? [] where hypot(out[j].x - g.x, out[j].y - g.y) < (out[j].width + g.width) / (out[j].at.count + g.at.count > 2 ? 2 : 3) || hides(out[j], g) {
                             into = j
                             break search
                         }
@@ -397,21 +392,6 @@ struct PinBunch: Identifiable {
         }
     }
     #endif
-}
-
-struct Pin: View {
-    let experience: Experience
-    var hollow = false
-    var body: some View {
-        // One look on every map, day and night: the kind's colour, a cream mark and a cream ring. Still to try is the
-        // other way round.
-        ExperienceIcon(experience: experience, color: hollow ? experience.flat : Ember.paper)
-            .frame(width: 13, height: 13)
-            .frame(width: 26, height: 26)
-            .background { if hollow { Circle().fill(Ember.paper).overlay(Circle().strokeBorder(experience.flat, lineWidth: 2).padding(1.5)) } else { Circle().fill(experience.flat) } }   // design-ok: inside a pin
-            .overlay(Circle().strokeBorder(Ember.paper, lineWidth: 1.5))
-            .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
-    }
 }
 
 /// The words that go with a number drawn on its own ("spots" beside a big 12): the whole phrase is translated, so each
@@ -588,7 +568,7 @@ struct GlobeHero: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
@@ -641,6 +621,11 @@ struct FullMapView: View {
     /// Yours whatever the filter: a spot of yours is never offered as one you haven't been to.
     @State private var everyOne: [Place] = []
     @State private var framed = false
+    @State private var lean = MapLean()
+    @Namespace private var scope
+    /// Your own places in sight close up: they show their photo.
+    @State private var photos: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var still
     /// Opened on the streets around you, not the whole city.
     @State private var aroundYou = false
     @State private var taps = 0
@@ -653,6 +638,8 @@ struct FullMapView: View {
     @State private var press = PinHold.Press()
     @State private var several: StreetList?
     @State private var searching = false
+    /// Near me was tapped with location refused.
+    @State private var locationOff = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
     var opening: MKCoordinateRegion? = nil
     /// Map points per point on screen, as the map last came to rest: how close together pins are.
@@ -660,7 +647,7 @@ struct FullMapView: View {
     /// World, a country, a city, a neighbourhood: named as you zoom.
     /// Not observed here: a new name must never draw the map again.
     @State private var named = MapName()
-    private var title: String { (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : store.city.name) }
+    private var title: String { (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : locCity(store.city.name)) }
 
     /// With hundreds of spots, only the ones a few screens around are on the map: all of them froze it up close.
     /// Nil from far out: every one.
@@ -685,7 +672,12 @@ struct FullMapView: View {
 
     var body: some View {
         map
-        // Everywhere floats on the map, top left (Apple's own controls sit top right).
+        // Where you are, top right, on the same glass as the rest: Apple's own button lets the names under it show through.
+        .overlay(alignment: .topTrailing) {
+            VStack(spacing: 8) { hereButton; MapCompass(scope: scope) }   // the compass only comes once the map is turned
+                .padding(.trailing, Theme.margin).padding(.top, 8)
+        }
+        // Everywhere floats on the map, top left.
         .overlay(alignment: .topLeading) {
             if store.cities.count > 1 || (aroundYou && !store.cities.isEmpty) {
                 fitButton
@@ -717,18 +709,27 @@ struct FullMapView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
-        .safeAreaInset(edge: .bottom) {
-            if let p = rating {
-                PinVerdictBar(place: p) { withAnimation(Weight.fade) { rating = nil } }
-                    .id(p.id)
-                    .transition(.opacity)
-            } else if let p = selected { card(p).transition(.opacity) }
+        // Laid over the map, never beside it: a map that changes size jumps and shows a blank strip. High enough that Apple's name stays in sight.
+        .overlay(alignment: .bottom) {
+            Group {
+                if let p = rating {
+                    PinVerdictBar(place: p) { withAnimation(Weight.fade) { rating = nil } }
+                        .id(p.id)
+                        .transition(.opacity)
+                } else if let p = selected { card(p).transition(.opacity) }
+            }
+            .padding(.bottom, 24)
         }
+        .mapScope(scope)
         .animation(Weight.fade, value: rating?.id)
         .animation(Weight.fade, value: selected?.id)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(isPresented: $searching) { SearchAddView() }
+        .alert("Location is off for Chili. Turn it on in Settings to find spots near you.", isPresented: $locationOff) {
+            Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+            Button("Not now", role: .cancel) {}
+        }
         .sheet(item: $several) { StreetListSheet(list: $0) { selected = $0 } }
         .onChange(of: tapped) { _, t in
             guard let t else { return }
@@ -754,11 +755,14 @@ struct FullMapView: View {
         .sensoryFeedback(.selection, trigger: taps)
     }
 
-    /// Back, the title, and the kind pills on the Ember ground, always there.
+    /// Back, the title and the kind pills, each on its own glass over the map, always there.
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                MapTitle(named: named, before: title).padding(.horizontal, 48)   // clear of the round buttons
+                MapTitle(named: named, before: title)
+                    .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
+                    .glass(Capsule(), dark: false)
+                    .padding(.horizontal, 56)   // design-ok: clear of the round buttons
                 HStack {
                     Button { taps += 1; dismiss() } label: {
                         Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
@@ -780,10 +784,10 @@ struct FullMapView: View {
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: String(localized: "All"), selected: filter == nil) }
+                    Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: String(localized: "All"), selected: filter == nil, overImagery: true) }
                         .accessibilityAddTraits(filter == nil ? .isSelected : [])
                     ForEach(kinds.count > 1 ? kinds : []) { e in
-                        Button { taps += 1; withAnimation(Weight.settle) { filter = filter == e ? nil : e; selected = nil } } label: { Chip(text: e.name, selected: filter == e) }
+                        Button { taps += 1; withAnimation(Weight.settle) { filter = filter == e ? nil : e; selected = nil } } label: { Chip(text: e.name, selected: filter == e, overImagery: true) }
                             .accessibilityAddTraits(filter == e ? .isSelected : [])
                     }
                 }
@@ -792,10 +796,8 @@ struct FullMapView: View {
             }
             .scrollClipDisabled()
         }
-        .padding(.top, 4).padding(.bottom, 12)
+        .padding(.top, 4).padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .background(Theme.ground.ignoresSafeArea(edges: .top))
-        .overlay(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 1) }
     }
 
     private var map: some View {
@@ -803,11 +805,14 @@ struct FullMapView: View {
         let picked = selected?.id
         let placesVisited = close(self.placesVisited), wants = close(self.wants)
         let beenIDs = Set(placesVisited.map(\.id))
-        let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
+        // Photos are for up close. Across a city they'd only cover each other.
+        let pictured: Set<String> = level == .far ? [] : photos
+        let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { pictured.contains($0.id) ? 40 : 30 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
+        let names = alone.count <= (level == .far ? 24 : 40)   // more than that and the names only fight each other
         let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
         return MapReader { proxy in
-          Map(position: $position, selection: $tapped) {
+          Map(position: $position, selection: $tapped, scope: scope) {
             UserAnnotation()
             ForEach(street.marks(beside: close(everyOne), pins: drawn, filter)) { mark in
                 Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
@@ -818,64 +823,66 @@ struct FullMapView: View {
                 .tag(MapSelection(mark.pick))
             }
             ForEach(bunches.filter { $0.only == nil }) { b in
-                Annotation("", coordinate: b.centre, anchor: .center) {
-                    CountPin(count: b.places.count).tapTarget()
+                Annotation("", coordinate: b.centre, anchor: .bottom) {
+                    StandingPin(face: .count(b.places.count))
                         .pinVoice(b.voice) { act(b.pick) }
                 }
                 .annotationTitles(.hidden)
                 .tag(MapSelection(b.pick))
             }
             ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6)) {
-                        Pin(experience: p.experience)
-                            .scaleEffect(selected?.id == p.id ? 1.5 : 1)
+                        PlacePin(place: p, photo: pictured.contains(p.id), picked: picked == p.id)
                     }
                     .pinVoice(p.name) { act(.place(p)) }
                     .accessibilityAction(named: Text("How was it?")) { rating = p; selected = nil }
                 }
-                .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+                .annotationTitles(picked == p.id ? .visible : names ? .automatic : .hidden)
                 .tag(MapSelection(MapPick.place(p)))
             }
             ForEach(wants.filter { alone.contains($0.id) && !beenIDs.contains($0.id) }) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                    Pin(experience: p.experience, hollow: true)
-                        .scaleEffect(selected?.id == p.id ? 1.5 : 1)
+                Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) {
+                    PlacePin(place: p, want: true, picked: picked == p.id)
                         .pinVoice(p.name) { act(.place(p)) }
                         .accessibilityAction(named: Text("How was it?")) { rating = p; selected = nil }
                 }
-                .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+                .annotationTitles(picked == p.id ? .visible : names ? .automatic : .hidden)
                 .tag(MapSelection(MapPick.place(p)))
             }
         }
-        // Apple's own map, light by day and dark at night, the same as Home's, and a globe once you're far enough out. Up close, its food and drink spots show
+        // Apple's own map in full colour, light by day and dark at night, the same as Home's, and a globe once you're far enough out. Up close, its food and drink spots show
         // too, and tapping one brings up its card.
-        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: MapSpots.points(level, filter)))
+        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: MapSpots.points(level, filter)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            level = MapSpots.level(ctx.region)
-            street.look(at: ctx.region)
+            let v = lean.view(ctx)
+            level = MapSpots.level(v.flat)
+            street.look(at: v.seen)
             // Only when it's really different: each of these draws the whole map again.
             let wide = Self.around(ctx.rect)
             if near.map({ !$0.contains(ctx.rect) || $0.width > ctx.rect.width * 8 }) ?? (wide != nil) { near = wide }
             named.rest(ctx.camera)
-            let now = ctx.rect.width / max(1, UIScreen.main.bounds.width)
-            if abs(now - scale) > scale * 0.005 { withAnimation(Weight.fade) { scale = now } }
+            if abs(v.scale - scale) > scale * 0.005 { withAnimation(Weight.fade) { scale = v.scale } }
+            let faces = level == .far ? [] : Set(placesVisited.filter { v.seen.holds($0.coordinate) }.prefix(12).map(\.id))
+            // Only ever more of them: a pan back and forth makes none.
+            if !faces.isSubset(of: photos) { photos = photos.count > 60 ? faces : photos.union(faces) }
+            if !still, !press.down, let to = lean.next(ctx.camera) { withAnimation(.smooth(duration: 0.7)) { position = .camera(to) } }
         }
         .onMapCameraChange(frequency: .continuous) { ctx in
             named.moving(ctx.camera)
-            street.moving(ctx.region)
+            street.moving(lean.view(ctx).seen)
             if near.map({ !$0.contains(ctx.rect) }) ?? (Self.around(ctx.rect) != nil) { self.near = Self.around(ctx.rect) }
         }
-        .mapControls { MapUserLocationButton(); MapCompass() }
+        .mapControls {}   // ours, on our glass, sit in the overlay
         .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
           .gesture(PinHold(press: press, lifted: { if let pick = press.waiting { press.waiting = nil; act(pick) } }, ended: { if held == .distantFuture { held = .now } }) { finger in
-              // The nearest of your own pins under the finger.
+              // The nearest of your own pins under the finger. Its head is above the place it stands on.
               func off(_ p: Place) -> CGFloat {
-                  proxy.convert(p.coordinate, to: .global).map { hypot($0.x - finger.x, $0.y - finger.y) } ?? .infinity
+                  proxy.convert(p.coordinate, to: .global).map { hypot($0.x - finger.x, $0.y - 20 - finger.y) } ?? .infinity
               }
               let mine = (placesVisited + wants).filter { alone.contains($0.id) }
-              guard let p = mine.min(by: { off($0) < off($1) }), off(p) < 26 else { return }
+              guard let p = mine.min(by: { off($0) < off($1) }), off(p) < 28 else { return }
               held = .distantFuture
               rating = p; selected = nil
           })
@@ -891,6 +898,30 @@ struct FullMapView: View {
         case .several(let all): rating = nil; several = StreetList(places: all)
         case .zoom: if let r = pick.region { withAnimation(.smooth(duration: 0.6)) { position = .region(r) } }
         }
+    }
+
+    /// To where you are, close enough for the names on your street. Asks for your location if it never has.
+    private var hereButton: some View {
+        Button {
+            taps += 1
+            // Refused before: iOS won't ask again, so the way there is Settings.
+            if [.denied, .restricted].contains(CLLocationManager().authorizationStatus) { locationOff = true; return }
+            Task {
+                guard let here = await Here.shared.coordinate(ask: true) else {
+                    // A no to the question just now needs no answer back.
+                    if CLLocationManager().authorizationStatus != .denied { store.fail(String(localized: "Your phone can't tell where you are right now. Try again in a moment.")) }
+                    return
+                }
+                selected = nil
+                withAnimation(.smooth(duration: 0.9)) { position = .region(MKCoordinateRegion(center: here, latitudinalMeters: 1100, longitudinalMeters: 1100)) }
+            }
+        } label: {
+            Image(systemName: "location.fill").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.link)
+                .frame(width: 44, height: 44).glass(Circle(), dark: false)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Near me")
     }
 
     /// Pull back until every city you've eaten in is on screen at once.
@@ -920,7 +951,7 @@ struct FullMapView: View {
         tapped = nil
         withAnimation(.smooth(duration: 0.8)) {
             selected = p
-            position = .camera(MapCamera(centerCoordinate: p.coordinate, distance: 1200))
+            position = .camera(MapCamera(centerCoordinate: p.coordinate, distance: 1200, pitch: still ? 0 : MapLean.angle))
         }
     }
 

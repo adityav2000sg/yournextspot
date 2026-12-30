@@ -4,6 +4,9 @@ import AuthenticationServices
 import UniformTypeIdentifiers
 
 struct ProfileView: View {
+    #if !APPCLIP
+    @ObservedObject private var reels = ReelInbox.shared
+    #endif
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -33,8 +36,8 @@ struct ProfileView: View {
     }
     private var signInsNote: String? {
         if SignInMethodsPage.demoData { return "Apple" }
-        guard let s = session.user?.signIns, !s.isEmpty else { return nil }
-        let names = s.map { ["apple": "Apple", "google": "Google", "email": String(localized: "Email code")][$0] ?? $0.capitalized }
+        guard let s = session.user?.signIns?.filter({ $0 != "email" }), !s.isEmpty else { return nil }   // Codes by email can't be sent.
+        let names = s.map { ["apple": "Apple", "google": "Google"][$0] ?? $0.capitalized }
         return ListFormatter.localizedString(byJoining: names)
     }
     private var privacyNote: String? {
@@ -118,6 +121,11 @@ struct ProfileView: View {
                     }
                     EmberSection(title: String(localized: "Your data")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
+                        #if !APPCLIP
+                        if reels.on {
+                            page("play.rectangle.fill", String(localized: "Instagram"), reels.connected ? String(localized: "Connected") : String(localized: "Send Reels to @chili.app")) { ReelInboxPage(close: { dismiss() }) }
+                        }
+                        #endif
                         Link(destination: ShareLinks.writeReview) {
                             EmberRowLabel(icon: "star.fill", title: String(localized: "Rate Chili"), subtitle: String(localized: "Leave a review on the App Store"))
                         }
@@ -503,6 +511,7 @@ struct PrivacyPage: View {
             }
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("terms")) { Label("Terms", systemImage: "doc.text") }
             }
         }
     }
@@ -634,6 +643,7 @@ struct AboutPage: View {
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("terms")) { Label("Terms", systemImage: "doc.text") }
             }
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")

@@ -9,6 +9,9 @@ struct ChatView: View {
     let friend: Friend
     @EnvironmentObject var store: Store
     @ObservedObject private var chats = Chats.shared
+    #if !APPCLIP
+    @ObservedObject private var tab = TabStore.shared
+    #endif
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
@@ -22,6 +25,16 @@ struct ChatView: View {
     @State private var web: WebPage?
     @State private var reporting = false
     @State private var blocking = false
+    @State private var searching = false
+    /// What your next words answer, or the message of yours you're changing. Never both.
+    @State private var answering: ChatMessage?
+    @State private var editing: ChatMessage?
+    /// Going to one message: it's brought to the middle and lights up for a moment.
+    @State private var jump: String?
+    @State private var lit: String?
+    @State private var atEnd = true
+    /// Things they said while you were reading further up.
+    @State private var below = 0
     @State private var position = ScrollPosition(edge: .bottom)
     @FocusState private var typing: Bool
 
@@ -31,16 +44,31 @@ struct ChatView: View {
     private var room: Chats.Room? { chats.rooms[friend.id] }
     private var waiting: [ChatOutgoing] { chats.outbox.filter { $0.friendId == friend.id } }
     private var started: Bool { !(room?.messages.isEmpty ?? true) || !waiting.isEmpty }
+    /// The box is there as soon as we know they can read it, or once loading failed: with no signal the words wait and go later.
+    private var canWrite: Bool { room != nil || started || chats.canChat != nil || chats.failed.contains(friend.id) }
     /// Their Chili can show this. Unknown counts as yes: the server has the last word.
     private var canChat: Bool { room?.canChat ?? chats.canChat?.contains(friend.id) ?? true }
 
     var body: some View {
         page
             .toolbar { header }
-            .onAppear { chats.onScreen = friend.id }
+            .onAppear {
+                chats.onScreen = friend.id
+                if draft.isEmpty, editing == nil { draft = chats.draft(friend.id) }
+                takeBack(chats.refused)   // turned down after you'd left
+            }
             .onDisappear { if chats.onScreen == friend.id { chats.onScreen = nil } }
             .task(id: phase) { await watch() }
-            .onChange(of: waiting.count) { _, _ in withAnimation(Weight.settle) { position.scrollTo(edge: .bottom) } }
+            .onChange(of: waiting.count) { _, _ in toEnd() }
+            .onChange(of: room?.messages.last?.id) { old, _ in
+                guard let m = room?.messages.last, !m.mine, old != nil, !atEnd else { return }
+                below += 1
+            }
+            // Taken back while you were answering it: your words still go, on their own.
+            .onChange(of: room?.messages.map(\.id)) { _, ids in
+                if let a = answering, ids?.contains(a.id) == false { withAnimation(Weight.fade) { answering = nil } }
+            }
+            .sheet(isPresented: $searching) { ChatSearch(friend: person) { m in go(to: m.id) } }
             .onChange(of: chats.refused) { _, r in takeBack(r) }
             .sheet(isPresented: $picking) {
                 PlaceChooser(title: String(localized: "Send a place"), first: first) { p in chats.send(p, link: nil, to: person) }.environmentObject(store)
@@ -55,14 +83,44 @@ struct ChatView: View {
 
     /// Words the server wouldn't take: back in the box with the reason, unless something new is there already.
     private func takeBack(_ r: Chats.Refused?) {
-        guard let r, r.friendId == friend.id else { return }
+        guard let r, r.friendId == friend.id, editing == nil else { return }
         if draft.isEmpty { draft = r.text }
         turnedDown = draft
         withAnimation(Weight.fade) { why = r.why }
         chats.refused = nil
     }
 
+    private func toEnd() { below = 0; withAnimation(Weight.settle) { position.scrollTo(edge: .bottom) } }
+
+    /// To a message that may be further back than what's here.
+    private func go(to id: String) {
+        Task {
+            guard await chats.reach(id, with: friend.id) else { store.fail(String(localized: "That message isn't there any more.")); return }
+            // The older ones have to be on the page before it can go to one.
+            try? await Task.sleep(for: .milliseconds(150))
+            jump = spot(id)
+        }
+    }
+    /// Where a message is on the page: a place's own line, or its card when that's where it shows.
+    private func spot(_ id: String) -> String {
+        let all = entries
+        if all.contains(where: { $0.id == id }) { return id }
+        if all.contains(where: { $0.id == "note-" + id }) { return "note-" + id }
+        return room?.messages.first { $0.id == id }?.cardId.map { "card-" + $0 } ?? id
+    }
+
     private var page: some View {
+        ScrollViewReader { reader in
+            scroll.onChange(of: jump) { _, id in
+                guard let id else { return }
+                jump = nil
+                withAnimation(Weight.settle) { reader.scrollTo(id, anchor: .center); lit = id }
+                Task { try? await Task.sleep(for: .seconds(1.6)); if lit == id { withAnimation(Weight.fade) { lit = nil } } }
+            }
+        }
+    }
+
+    private var scroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if started {
@@ -70,7 +128,9 @@ struct ChatView: View {
                         Button("Earlier") { Task { await chats.older(friend.id) } }.buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     ForEach(entries) { e in entry(e).id(e.id) }
+                    howFar
                     ForEach(waiting) { o in outgoing(o) }
+                    if chats.seen[friend.id]?.typing == true { TypingBubble(first: first).transition(.opacity) }
                     ForEach(asks) { c in
                         HowWasIt(card: c, friend: person) { Task { await chats.pick(c, at: nil, timed: false, with: person) } }
                             .padding(.top, 8).transition(.opacity)
@@ -90,8 +150,15 @@ struct ChatView: View {
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom < 240
+        } action: { _, now in withAnimation(Weight.fade) { atEnd = now; if now { below = 0 } } }
+        .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
-        .safeAreaInset(edge: .bottom, spacing: 0) { if started, canChat { composer } }
+        #if !APPCLIP
+        .safeAreaInset(edge: .top, spacing: 0) { if started { ChatTabLine(friend: person) } }
+        #endif
+        .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat { composer } }
         .navigationTitle(person.name)
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
@@ -112,7 +179,12 @@ struct ChatView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                if started { Button("Search", systemImage: "magnifyingglass") { searching = true } }
                 MuteButton(friend: person)
+                Toggle(isOn: Binding(get: { chats.receipts }, set: { on in Task { await chats.setReceipts(on) } })) {
+                    Label("Read receipts", systemImage: "eye")
+                    Text("For all your chats. Off, you don't see theirs either.")
+                }
                 Button("Report", systemImage: "flag") { reporting = true }
                 Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
             } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
@@ -134,18 +206,30 @@ struct ChatView: View {
         await chats.refresh(friend.id)
         await chats.read(friend.id)
         await OutingStore.shared.load()
-        var quiet = 0
+        #if !APPCLIP
+        await tab.load()
+        #endif
+        var quiet = 0, looks = 0
         while !Task.isCancelled, !AppConfig.demo {
-            try? await Task.sleep(for: .seconds(quiet < 30 ? 4 : 12))
+            try? await Task.sleep(for: .seconds(quiet < 20 ? 2.5 : quiet < 60 ? 5 : 12))
             if Task.isCancelled { return }
-            quiet = await chats.refresh(friend.id) ? 0 : quiet + 1
+            quiet = await chats.refresh(friend.id) || chats.seen[friend.id]?.typing == true ? 0 : quiet + 1
+            looks += 1
+            #if !APPCLIP
+            // A share ticked off on the other phone turns up here too.
+            if looks % 8 == 0 { await tab.load() }
+            #endif
         }
     }
 
     // MARK: What's said, in order
 
     private struct Entry: Identifiable {
-        enum What { case day(Date), card(ChatCard), note(String), bubble(ChatMessage) }
+        enum What { case day(Date), card(ChatCard), note(String), bubble(ChatMessage)
+            #if !APPCLIP
+            case bill(TabPerson.Bill)
+            #endif
+        }
         let id: String
         let what: What
     }
@@ -155,10 +239,19 @@ struct ChatView: View {
         guard let room else { return [] }
         var latest: [String: String] = [:]
         for m in room.messages where m.what == .place || m.what == .day { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
-        var out: [Entry] = [], day: Date?
+        var out: [Entry] = [], last: Date?
+        #if !APPCLIP
+        var bills = ChatBills.loose(friend.id, cards: Array(room.cards.values), since: room.messages.first?.createdAt)[...]
+        #endif
         for m in room.messages {
-            let d = Calendar.current.startOfDay(for: m.createdAt)
-            if d != day { out.append(Entry(id: "day-\(m.id)", what: .day(d))); day = d }
+            #if !APPCLIP
+            while let b = bills.first, b.visitDate < m.createdAt { out.append(Entry(id: "bill-" + b.id, what: .bill(b))); bills.removeFirst() }
+            #endif
+            // When it was: at the start of a day, and after an hour's quiet.
+            if last.map({ !Calendar.current.isDate($0, inSameDayAs: m.createdAt) || m.createdAt.timeIntervalSince($0) > 3600 }) ?? true {
+                out.append(Entry(id: "day-\(m.id)", what: .day(m.createdAt)))
+            }
+            last = m.createdAt
             let card = m.cardId.flatMap { room.cards[$0] }
             switch m.what {
             case .text: out.append(Entry(id: m.id, what: .bubble(m)))
@@ -171,6 +264,9 @@ struct ChatView: View {
             case nil: continue
             }
         }
+        #if !APPCLIP
+        out += bills.map { Entry(id: "bill-" + $0.id, what: .bill($0)) }
+        #endif
         return out
     }
 
@@ -190,17 +286,41 @@ struct ChatView: View {
     @ViewBuilder private func entry(_ e: Entry) -> some View {
         switch e.what {
         case .day(let d):
-            Text(FriendListRow.agoAlone(d)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+            Text("\(FriendListRow.agoAlone(Calendar.current.startOfDay(for: d))), \(d.formatted(date: .omitted, time: .shortened))").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 .frame(maxWidth: .infinity).padding(.vertical, 4)
         case .note(let t):
             Text(t).font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.vertical, 4)
         case .card(let c):
             ChatPlaceCard(card: c, friend: person, onDay: { dating = c }, onBook: { booking = c }, onCalendar: { adding = c }, onUnsend: mineToTakeBack(c))
+                .swipeToAnswer { if let m = room?.messages.last(where: { $0.cardId == c.id && $0.what == .place }) { answer(m) } }
         case .bubble(let m):
-            bubble(m.text ?? "", mine: m.mine)
+            said(m)
+        #if !APPCLIP
+        case .bill(let b):
+            ChatBillCard(bill: b, friend: person)
+        #endif
+        }
+    }
+
+    // MARK: One message
+
+    @ViewBuilder private func said(_ m: ChatMessage) -> some View {
+        let marks = (m.reactions ?? []).filter { ChatFeeling(rawValue: $0.kind) != nil }
+        VStack(alignment: m.mine ? .trailing : .leading, spacing: 4) {
+            bubble(m.text ?? "", mine: m.mine, quoting: m.replyTo, edited: m.edited == true, lit: lit == m.id)
                 .contextMenu {
+                    // One row of marks, then what else you can do.
+                    ControlGroup {
+                        ForEach(ChatFeeling.allCases) { f in
+                            Button { Task { await chats.react(m, f, friendId: friend.id) } } label: { Label { Text(f.word) } icon: { f.icon } }
+                        }
+                    }
+                    .controlGroupStyle(.compactMenu)
+                    Section(m.createdAt.formatted(date: .abbreviated, time: .shortened)) {
+                    Button("Reply", systemImage: "arrowshape.turn.up.left") { answer(m) }
                     Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.text }
+                    if Chats.canEdit(m) { Button("Edit", systemImage: "pencil") { change(m) } }
                     if m.mine {
                         Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) { Task { await chats.unsend(m, friendId: friend.id) } }
                     } else {
@@ -208,8 +328,69 @@ struct ChatView: View {
                             ForEach(ReportReason.forWords, id: \.1) { label, reason in Button(label) { Task { await chats.report(m, reason: reason) } } }
                         } label: { Label("Report message", systemImage: "flag") }
                     }
+                    }
                 }
+            if !marks.isEmpty {
+                ReactionMarks(all: marks, first: first) { f in Task { await chats.react(m, f, friendId: friend.id) } }
+                    .padding(.horizontal, 12).padding(.top, -12).transition(.opacity)
+            }
+            if let url = ChatWords.links(m.text ?? "").first?.url { ChatLinkRow(url: url, mine: m.mine) { open(url) } }
         }
+        .frame(maxWidth: .infinity, alignment: m.mine ? .trailing : .leading)
+        .swipeToAnswer { answer(m) }
+        .accessibilityActions {
+            Button("Reply") { answer(m) }
+            if Chats.canEdit(m) { Button("Edit") { change(m) } }
+        }
+    }
+
+    private func answer(_ m: ChatMessage) {
+        stopEditing()
+        withAnimation(Weight.fade) { answering = m }
+        typing = true
+    }
+    /// The box holds the message; what was half-written there comes back afterwards.
+    private func change(_ m: ChatMessage) {
+        withAnimation(Weight.fade) { answering = nil; editing = m; why = nil }
+        draft = m.text ?? ""
+        typing = true
+    }
+    private func stopEditing() {
+        guard editing != nil else { return }
+        withAnimation(Weight.fade) { editing = nil; why = nil }
+        draft = chats.draft(friend.id)
+        takeBack(chats.refused)
+    }
+
+    /// A Reel opens where it lives; a page opens here, over the chat.
+    private func open(_ url: URL) {
+        if LinkTitles.isVideo(url) { UIApplication.shared.open(url) } else { web = WebPage(url: url) }
+    }
+
+    /// Whose words, and what they were, for the line above an answer.
+    private func quoted(_ id: String) -> (who: String, words: String)? {
+        guard let m = room?.messages.first(where: { $0.id == id }) else { return nil }
+        return (m.mine ? String(localized: "You") : first, m.text ?? m.cardId.flatMap { room?.cards[$0]?.place.name } ?? "")
+    }
+
+    /// Under the last thing you said: how far it's got.
+    @ViewBuilder private var howFar: some View {
+        if waiting.isEmpty, let m = room?.messages.last(where: { $0.what == .text || $0.what == .place }), m.mine {
+            let s = chats.seen[friend.id]
+            Text(s?.read.map { $0 >= m.createdAt } == true ? "Seen" : s?.got.map { $0 >= m.createdAt } == true ? "Delivered" : "Sent")
+                .font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, -4)
+                .accessibilityIdentifier("chat.howfar")
+        }
+    }
+
+    private var downButton: some View {
+        IconCircle(icon: "arrow.down", label: below > 0 ? String(localized: "New messages below") : String(localized: "Go to the newest"), size: 44, overImagery: true) { toEnd() }
+            .overlay(alignment: .topTrailing) {
+                if below > 0 { Circle().fill(Ember.ember).frame(width: 12, height: 12) }
+            }
+            .padding(.trailing, Theme.margin).padding(.bottom, 12)
+            .transition(.opacity)
     }
 
     /// The place message to take back, when it was yours.
@@ -218,24 +399,53 @@ struct ChatView: View {
         return { Task { await chats.unsend(m, friendId: friend.id) } }
     }
 
-    private func bubble(_ text: String, mine: Bool) -> some View {
-        HStack(spacing: 0) {
+    private func bubble(_ text: String, mine: Bool, quoting: String? = nil, edited: Bool = false, lit: Bool = false) -> some View {
+        let old: (id: String, words: (who: String, words: String)?)? = quoting.map { ($0, quoted($0)) }
+        var about: [String] = []
+        if let old {
+            if let w = old.words { about.append(String(localized: "Answers \(w.who): \(w.words)")) } else { about.append(String(localized: "An earlier message")) }
+        }
+        if edited { about.append(String(localized: "Edited")) }
+        return HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
-            Text(text).font(.system(.body)).foregroundStyle(mine ? Ember.paper : Ember.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(mine ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.wash), in: Corner.shape(Corner.tile))
-                .contentShape(.contextMenuPreview, Corner.shape(Corner.tile))
+            VStack(alignment: .leading, spacing: 8) {
+                if let old {
+                    Button { go(to: old.id) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let w = old.words {
+                                Text(w.who).font(.system(.footnote, weight: .semibold))
+                                Text(w.words).font(.system(.footnote)).lineLimit(2).multilineTextAlignment(.leading)
+                            } else {
+                                Text("An earlier message").font(.system(.footnote))
+                            }
+                        }
+                        .padding(.leading, 12)
+                        .overlay(alignment: .leading) { Capsule().frame(width: 4) }
+                        .foregroundStyle(mine ? Ember.paper.opacity(0.85) : Ember.ink2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(ChatWords.styled(text)).font(.system(.body)).foregroundStyle(mine ? Ember.paper : Ember.ink).tint(mine ? Ember.paper : Ember.link)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.openURL, OpenURLAction { u in open(u); return .handled })
+                if edited { Text("Edited").font(.system(.footnote)).foregroundStyle(mine ? Ember.paper.opacity(0.85) : Ember.ink2) }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(mine ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.wash), in: Corner.shape(Corner.tile))
+            .overlay { Corner.shape(Corner.tile).strokeBorder(Ember.link, lineWidth: 2).opacity(lit ? 1 : 0) }
+            .contentShape(.contextMenuPreview, Corner.shape(Corner.tile))
             if !mine { Spacer(minLength: 48) }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(mine ? String(localized: "You: \(text)") : "\(first): \(text)")
+        .accessibilityValue(about.joined(separator: ", "))
     }
 
     /// On its way, or not through yet.
     @ViewBuilder private func outgoing(_ o: ChatOutgoing) -> some View {
         VStack(alignment: .trailing, spacing: 4) {
-            bubble(o.text ?? o.place?.name ?? "", mine: true).opacity(o.failed ? 0.6 : 1)
+            bubble(o.text ?? o.place?.name ?? "", mine: true, quoting: o.replyTo).opacity(o.failed ? 0.6 : 1)
             if o.failed {
                 Button { chats.retry(friend.id) } label: {
                     Label("Not sent. Tap to try again.", systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
@@ -254,7 +464,7 @@ struct ChatView: View {
         VStack(alignment: .leading, spacing: 16) {
             if canChat {
                 Text("Start with a place").typo(.title).foregroundStyle(Ember.ink)
-                Text("Send \(first) somewhere you want to go. Everything you say about it stays here, between you two.")
+                Text("Send \(first) somewhere you want to go, or just write below. It stays here, between you two.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: String(localized: "Choose a place")) { picking = true }.padding(.top, 4)
             } else {
@@ -274,6 +484,12 @@ struct ChatView: View {
                 Label(why, systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
                     .fixedSize(horizontal: false, vertical: true).transition(.opacity)
             }
+            if let m = editing {
+                ChatStrip(title: String(localized: "Editing"), words: m.text ?? "") { stopEditing() }.transition(.opacity)
+            } else if let m = answering {
+                ChatStrip(title: m.mine ? String(localized: "Answering yourself") : String(localized: "Answering \(first)"), words: quoted(m.id)?.words ?? "") { withAnimation(Weight.fade) { answering = nil } }
+                    .transition(.opacity)
+            }
             HStack(alignment: .bottom, spacing: 12) {
                 IconCircle(icon: "mappin.and.ellipse", label: String(localized: "Send a place"), size: 44) { picking = true }
                 HStack(alignment: .bottom, spacing: 0) {
@@ -284,17 +500,21 @@ struct ChatView: View {
                         .padding(.vertical, 12)
                         .accessibilityIdentifier("chat.box")
                         .onChange(of: draft) { _, new in
+                            if editing == nil {
+                                if new != chats.draft(friend.id), !new.isEmpty { chats.typing(friend.id) }
+                                chats.keepDraft(new, for: friend.id)
+                            }
                             if why != nil, new != turnedDown { withAnimation(Weight.fade) { why = nil } }
                             if new.count > 1000 { draft = String(new.prefix(1000)) }
                         }
                     let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button { send() } label: {
-                        Image(systemName: "arrow.up").scaledFont(15, .bold, cap: 1.35).foregroundStyle(empty ? Ember.ink3 : .white)
+                        Image(systemName: editing == nil ? "arrow.up" : "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(empty ? Ember.ink3 : .white)
                             .frame(width: 34, height: 34)
                             .background { if empty { Circle().fill(Ember.wash) } else { EmberFill(shape: Circle(), glow: false) } }
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.pressable).disabled(empty).accessibilityLabel("Send")
+                    .buttonStyle(.pressable).disabled(empty).accessibilityLabel(editing == nil ? Text("Send") : Text("Save"))
                 }
                 .padding(.leading, 16)
                 .quiet(Corner.shape(Corner.card))
@@ -308,8 +528,19 @@ struct ChatView: View {
 
     private func send() {
         let t = draft
+        if let m = editing {
+            Task {
+                // Not changed: the words stay in the box with the reason, so nothing you wrote is lost.
+                let no = await chats.edit(m, to: t, friendId: friend.id)
+                guard editing?.id == m.id else { return }
+                if let no { turnedDown = draft; withAnimation(Weight.fade) { why = no } } else { stopEditing() }
+            }
+            return
+        }
+        let to = answering?.id
         draft = ""; why = nil
-        chats.say(t, to: friend.id)
+        withAnimation(Weight.fade) { answering = nil }
+        chats.say(t, to: friend.id, replyTo: to)
     }
 }
 
@@ -444,6 +675,9 @@ struct ChatPlaceCard: View {
             VStack(spacing: 12) {
                 verdict(String(localized: "You"), mine) { MyFace(size: 30) }
                 verdict(FirstName.of(friend.name), ChatPlans.theirs(card, friend)) { Avatar(friend: friend, size: 30) }
+                #if !APPCLIP
+                ChatPlaceBill(card: card, friend: friend)
+                #endif
             }
         } else if let day = card.day {
             Text(ChatDay.words(day, card.time, kind: card.place.experience)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

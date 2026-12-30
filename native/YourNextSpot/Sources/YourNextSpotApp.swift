@@ -369,10 +369,13 @@ struct RootView: View {
                 }
                 #if !APPCLIP
                 // A link or screenshot shared to Chili while it was away: find the spot and ask.
-                if onboarded && !onboarding { shareIn.check() }
+                if onboarded && !onboarding { shareIn.check(); Task { await ReelInbox.shared.load() } }
                 #endif
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
+            #if !APPCLIP
+            if p == .background { ShareCard.refresh() }
+            #endif
             if p == .background && onboarded {
                 #if !APPCLIP
                 ShareNote.schedule(visits: store.visits)
@@ -408,7 +411,7 @@ struct RootView: View {
         .sheet(item: Binding(get: { shareIn.current }, set: { if $0 == nil { shareIn.finished() } })) { _ in
             ShareInSheet().environmentObject(store)
         }
-        .task { if !onboarding { shareIn.check() } }
+        .task { if !onboarding { shareIn.check(); await ReelInbox.shared.load() } }
         #endif
         .sheet(isPresented: $past.presented) { PastVisitsSheet().environmentObject(store).environmentObject(session) }
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
@@ -515,6 +518,16 @@ struct RootView: View {
             }
             #if !APPCLIP
             if let v = Launch.value("-shareIn"), Launch.once("-shareIn") { try? await Task.sleep(for: .seconds(1)); shareIn.seedDemo(v) }
+            // -shareCard one|which|ask: the iPhone's own share sheet on a page that stands for a Reel, to press Chili in it.
+            if let v = Launch.value("-shareCard"), Launch.once("-shareCard") {
+                await Chats.shared.load(force: true)
+                try? await Task.sleep(for: .seconds(1))
+                ShareCard.refresh()
+                let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+                let sheet = UIActivityViewController(activityItems: [URL(string: "https://example.com/?chili=\(v)")!], applicationActivities: nil)
+                sheet.popoverPresentationController?.sourceView = top?.view
+                (top?.presentedViewController ?? top)?.present(sheet, animated: true)
+            }
             #endif
             // Screenshots: -showBest bar (or restaurant, coffee, or a cuisine like Japanese) opens what Siri's "Show my best" opens.
             if Launch.once("-showBest") {
@@ -534,6 +547,7 @@ struct RootView: View {
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
+        .modifier(NoticeAlert())
         .sheet(isPresented: $askPhotos, onDismiss: { UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey) }) {
             PhotoShareAsk { yes in
                 UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey)
@@ -1012,5 +1026,17 @@ struct BannerStack: View {
         .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }
         #endif
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// Something of yours was taken down: said once, before anything else, in words the server wrote in your language.
+/// Its own modifier, because RootView's body is as long as the compiler will take.
+private struct NoticeAlert: ViewModifier {
+    @EnvironmentObject private var session: Session
+    private var notice: MeUser.Notice? { session.user?.notices?.first }
+    func body(content: Content) -> some View {
+        content.alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { _ in }), presenting: notice) { n in
+            Button("OK", role: .cancel) { session.sawNotice(n.id) }
+        } message: { Text($0.text) }
     }
 }

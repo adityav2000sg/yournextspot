@@ -98,6 +98,14 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let action = response.actionIdentifier
         let note = response.notification.request.identifier
         await MainActor.run { NudgeBook.opened(note) }
+        // Answered on the alert itself: the words go, and nothing opens.
+        if kind == "chat", action == "reply" {
+            let who = response.notification.request.content.title, messageId = info["messageId"] as? String
+            if let words = (response as? UNTextInputNotificationResponse)?.userText, let id = info["friendId"] as? String, !id.isEmpty {
+                await Chats.shared.answer(words, to: id, name: who, after: messageId)
+            }
+            return
+        }
         // Answers from the banner itself (a verdict, snooze, take me there) open nothing in Chili.
         if !action.hasPrefix("rate-"), action != "snooze", action != "go" { await OpenLog.closed() }
         #if !APPCLIP

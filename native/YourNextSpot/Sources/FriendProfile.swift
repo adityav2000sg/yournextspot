@@ -286,9 +286,14 @@ struct FriendProfileView: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if store.friends.contains(where: { $0.id == friend.id }) {
+                if Chats.isOn {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink(value: Route.chat(friend)) { Image(systemName: "bubble.left").foregroundStyle(Ember.ink) }
+                            .accessibilityLabel("Message \(TasteMatch.first(friend.name))")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        NavigationLink(value: Route.chat(friend)) { Label("Message \(TasteMatch.first(friend.name))", systemImage: "bubble.left") }
                         MuteButton(friend: friend)
                         Button("Report", systemImage: "flag") { reporting = true }
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }

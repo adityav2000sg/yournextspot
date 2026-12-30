@@ -27,6 +27,10 @@ enum Keychain {
     static func set(_ value: String?, for key: String) {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                    kSecAttrService as String: service, kSecAttrAccount as String: key]
+        #if !APPCLIP
+        // The card inside other apps sends with the same sign-in, and loses it at the same moment.
+        if key == "token" { ShareAccess.set(value) }
+        #endif
         SecItemDelete(base as CFDictionary)
         guard let value, let data = value.data(using: .utf8) else { return }
         var add = base
@@ -250,6 +254,9 @@ struct MeUser: Codable, Equatable {
     var tripChanges: Int?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
+    /// What Chili has to tell you: something of yours was taken down, or your account can't share. Only GET /me says.
+    var notices: [Notice]?
+    struct Notice: Codable, Equatable, Identifiable { var id: String; var title: String; var text: String }
     /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.
     var memberNo: Int?
     /// What people can find you by, when you've picked one.
@@ -341,6 +348,7 @@ final class Session: NSObject, ObservableObject {
             if u?.invitedCount == nil { u?.invitedCount = was.invitedCount }
             if u?.ledCount == nil { u?.ledCount = was.ledCount }
             if u?.signIns == nil { u?.signIns = was.signIns }
+            if u?.notices == nil { u?.notices = was.notices }
         }
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
@@ -450,6 +458,15 @@ final class Session: NSObject, ObservableObject {
             throw APIError.server(String(localized: "Google sign-in didn't finish. Try again."))
         }
         return idToken
+    }
+
+    /// Read. If this doesn't get there it comes up again next time, which is better than never having been told.
+    func sawNotice(_ id: String) {
+        guard var u = user else { return }
+        u.notices = u.notices?.filter { $0.id != id }
+        save(u)
+        guard !AppConfig.demo else { return }
+        Task { _ = try? await API.send("POST", "/me/notices/\(id)/seen") }
     }
 
     // Linking another sign-in (S4): POST /me/link {provider, idToken} -> {signIns}
@@ -679,6 +696,8 @@ enum LocalData {
         #if !APPCLIP
         TabStore.shared.reset()
         WidgetBridge.shared.wipe()
+        ShareCard.wipe()
+        ReelInbox.shared.reset()
         Critics.shared.reset()
         FirstPicks.shared.reset()
         #endif

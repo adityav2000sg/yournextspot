@@ -30,7 +30,11 @@ enum NotificationArt {
             UNNotificationAction(identifier: "rate-\(r.rawValue)", title: r.word, options: [], icon: UNNotificationActionIcon(systemImageName: icon))
         }
         let howWas = UNNotificationCategory(identifier: TripNudge.category, actions: rate, intentIdentifiers: [], options: [])
-        AlertLine.categories([walk, trip, howWas])
+        // A friend's message: hold it and write back, without opening Chili. The name is the server's (server/src/lib/push.ts).
+        let answer = UNTextInputNotificationAction(identifier: "reply", title: String(localized: "Reply"), options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
+                                                   textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Message"))
+        let chat = UNNotificationCategory(identifier: "chat", actions: [answer], intentIdentifiers: [], options: [])
+        AlertLine.categories([walk, trip, howWas, chat])
     }
 
     /// The best picture we already have on the phone for a place. Never downloads anything (notifications fire in

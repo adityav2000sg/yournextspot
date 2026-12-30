@@ -920,9 +920,14 @@ final class Here: NSObject, CLLocationManagerDelegate {
         default: break
         }
         manager.delegate = self
+        // The first time, iOS asks: the six seconds start once they've answered, not while they read the question.
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+            for _ in 0..<240 where manager.authorizationStatus == .notDetermined && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(250)) }
+            guard [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) else { return nil }
+        }
         return await withCheckedContinuation { c in
             waiting.append(c)
-            if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
             manager.requestLocation()
             Task { try? await Task.sleep(for: .seconds(6)); self.finish(nil) }
         }

@@ -114,7 +114,7 @@ enum MenuReading {
     private static let size = #"(?:small|medium|large|regular|glass|bottle|btl|single|double|half|full|hot|iced|cold|s|m|l|r|gls|\d{2,3}\s?ml|\d{1,2}\s?oz)"#
     /// A comma between two prices has a space after it, or it's part of a number; and nothing on a menu has more than six
     /// prices. Without both, a line like "20,21,22,…" could be read in millions of ways, and the phone tried them all.
-    private static let between = "(?:\\s*[/|·•]\\s*|\\s*,\\s+|\\s+)"
+    private static let between = "(?:\\s*[/|·•–—]\\s*|\\s+-\\s+|\\s*,\\s+|\\s+)"
     private static let onlyRe = try! NSRegularExpression(pattern: "^(?:from\\s+|\(size)\\s*:?\\s*)?\(one)(\(between)(?:\(size)\\s*:?\\s*)?\(one)){0,5}$", options: .caseInsensitive)
     private static let firstRe = try! NSRegularExpression(pattern: one, options: .caseInsensitive)
     /// A price at the end of a line that starts with words.
@@ -200,8 +200,12 @@ enum MenuReading {
         if l.range(of: #"\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\d{1,2}:\d{2}|\+\d{2,}|\d{3}[ -]\d{3,4}"#, options: .regularExpression) != nil { return false }
         // "From", "Per piece": what stands beside a price, never a dish.
         if said.isSubset(of: besides) || l.range(of: #"\b(?:serves|for|from)$"#, options: .regularExpression) != nil { return false }
+        // Dates, and a price that got into the name.
+        if !said.isDisjoint(with: months), said.count <= 6, said.contains(where: { $0.allSatisfy(\.isNumber) }) || said.isSubset(of: months.union(days)) { return false }
+        if markRe.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil { return false }
         return !s.hasSuffix("?")
     }
+    private static let months: Set<String> = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
     private static let besides: Set<String> = ["from", "to", "price", "prices", "per", "each", "only", "starting", "starts", "at", "piece", "pieces", "pc", "pcs", "pax", "person", "persons", "people", "serving", "servings", "g", "gr", "kg", "ml", "cl", "oz", "size",
                                                "small", "medium", "large", "regular", "the", "and", "or", "of", "a", "x"]
     /// Things you'd carry home, not eat. One of them for sale and the page is a shop's, whatever else is on it.
@@ -230,7 +234,7 @@ enum MenuReading {
     /// Words a section could be called.
     private static func isTitle(_ s: String) -> Bool {
         let l = s.lowercased()
-        return s.unicodeScalars.contains(where: CharacterSet.letters.contains) && !["cookie", "©", "http", "@", "copyright", "add to", "view", "click", "download", "back to"].contains { l.contains($0) }
+        return !s.hasPrefix("(") && s.unicodeScalars.contains(where: CharacterSet.letters.contains) && !["cookie", "©", "http", "@", "copyright", "add to", "view", "click", "download", "back to"].contains { l.contains($0) }
             && l.range(of: #"^(?:v|vg|vegan|vegetarian|gf|new|popular|spicy|n|d|g)$"#, options: .regularExpression) == nil
     }
     private static func isShop(_ title: String) -> Bool {
@@ -328,7 +332,7 @@ enum MenuReading {
         }
         func add(_ raw: String, _ p: Price) {
             let name = clean(raw), key = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            if isGoods(name) { goods = true }
+            if isGoods(name), !isShop(groups.last?.title ?? "") { goods = true }
             // The same page is often written twice, once for phones: one dish, once.
             guard isName(name) else { return }
             guard had.insert(key).inserted else {
@@ -357,6 +361,9 @@ enum MenuReading {
                 while c.count > 1, describes(lines[c.last!].text, after: lines[c[c.count - 2]]) { c.removeLast() }
                 guard let n = c.last else { continue }
                 open(run.prefix { $0 < n })
+                // Two lines of the names' own look and one price: a long name on two lines, or a dish with no price before this
+                // one. "Sourdough Sandwich" alone would be half of either.
+                if styled, n > 0, run.contains(n - 1), lines[n - 1].style == nameStyle, lines[n].style == nameStyle, lines[n - 1].style.contains("."), !lines[n - 1].style.hasSuffix("."), isName(clean(lines[n - 1].text)) { continue }
                 add(lines[n].text, p)
             }
         }
@@ -386,9 +393,11 @@ enum MenuReading {
     /// Sections with something in them, and only if the whole reads like a menu.
     static func tidy(_ m: MenuText, local: String) -> MenuText? {
         var m = m
-        // Mugs and beans for sale beside the food: a shop's page, and who knows which of the rest is served at the table.
-        if m.groups.contains(where: { g in !g.dishes.isEmpty && isShop(g.title) || g.dishes.contains { isGoods($0.name) } }) { return nil }
-        m.groups = m.groups.filter { !$0.dishes.isEmpty }.reduce(into: []) { out, g in
+        // Beans under "Retail" are kept apart by the menu itself. A mug among the food means a shop's page, and who knows which
+        // of the rest is served at the table.
+        m.groups = m.groups.filter { !$0.dishes.isEmpty && !isShop($0.title) }
+        if m.dishes.contains(where: { isGoods($0.name) }) { return nil }
+        m.groups = m.groups.reduce(into: []) { out, g in
             if let last = out.last, last.title == g.title { out[out.count - 1].dishes += g.dishes } else { out.append(g) }
         }
         let all = m.dishes, prices = all.compactMap(\.price).sorted()
@@ -484,7 +493,9 @@ enum MenuHTML {
         }
         let h1 = first("h1")
         // An icon can have a title of its own; the page's comes first.
-        return first("title") + " " + (h1.contains(where: \.isLetter) ? h1 : first("h2"))
+        // And what stands above the first price: "One Za'abeel" over the café's list.
+        let top = lines(html), at = top.firstIndex { $0.text.range(of: #"\d"#, options: .regularExpression) != nil && MenuReading.onlyPrice($0.text, currency: "") != nil } ?? min(6, top.count)
+        return first("title") + " " + (h1.contains(where: \.isLetter) ? h1 : first("h2")) + " " + top[..<at].suffix(8).filter { $0.text.count <= 40 }.map(\.text).joined(separator: " ")
     }
 
     // MARK: What it shows
@@ -837,7 +848,7 @@ struct MenuSite {
     private static let files: Set<String> = ["cdn", "static", "assets", "media", "files", "images", "img", "uploads"]
     private static let areas: [String: [String]] = [
         "AE": ["dubai marina", "marina", "jbr", "jlt", "difc", "downtown", "dubai hills", "dubai mall", "mall of the emirates", "city walk", "business bay", "palm jumeirah", "the palm", "jumeirah", "umm suqeim", "al quoz", "alserkal", "al wasl", "dar wasl", "al safa",
-               "mirdif", "mirdiff", "deira", "bur dubai", "karama", "satwa", "al barsha", "barsha heights", "motor city", "silicon oasis", "sports city", "bluewaters", "la mer", "festival city", "creek harbour", "expo city", "al khawaneej", "nad al sheba", "one zaabeel",
+               "mirdif", "mirdiff", "deira", "bur dubai", "karama", "satwa", "al barsha", "barsha heights", "motor city", "silicon oasis", "sports city", "bluewaters", "la mer", "festival city", "creek harbour", "expo city", "al khawaneej", "nad al sheba", "one zaabeel", "one za abel", "one zabeel",
                "zabeel", "al fahidi", "al seef", "ibn battuta", "jebel ali", "media city", "internet city", "production city", "al ain", "yas", "saadiyat", "al reem", "al maryah", "al bateen", "galleria", "khalidiya", "al qana", "aljada", "al jada", "dxb", "the greens", "arabian ranches", "town square", "damac hills"],
         "SG": ["orchard", "marina bay", "marina square", "sentosa", "holland village", "tiong bahru", "katong", "joo chiat", "dempsey", "raffles city", "raffles place", "jewel", "changi", "tanjong pagar", "keong saik", "duxton", "bugis", "clarke quay", "robertson quay", "boat quay",
                "river valley", "novena", "serangoon", "siglap", "east coast", "bukit timah", "funan", "vivocity", "suntec", "paragon", "takashimaya", "great world", "telok ayer", "amoy street", "ann siang", "club street", "chinatown", "little india", "kampong glam", "haji lane",

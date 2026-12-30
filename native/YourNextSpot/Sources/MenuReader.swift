@@ -43,8 +43,10 @@ struct PlaceMenu: Codable, Hashable {
 
 enum MenuReader {
     static let maxFetches = 8
-    /// Off: no dishes from anybody's website, only the way there. Your own photo of a menu still works.
-    static let readsSites = true
+    /// Off since 30 December 2026: on real sites it showed a bakery's shop, another branch's dishes and a calendar as menus.
+    /// Off means the way to their menu and no dishes. Your own photo of a menu still works. Before it goes on again, count what it
+    /// gets right on real sites it has never seen.
+    static let readsSites = false
 
     /// `unreachable`: the site didn't answer, which says nothing about its menu.
     enum Answer { case menu(PlaceMenu), none, unreachable }
@@ -92,7 +94,13 @@ enum MenuReader {
 
     /// The menu on a spot's website. `chosen`: the branch somebody picked, read instead of looking.
     static func find(_ start: URL, for spot: Spot, chosen: PlaceMenu.Other? = nil, within seconds: Double = 30, bytes: Int = 16_000_000) async -> Answer {
-        guard readsSites else { return SitePhotos.isTheirs(start) ? .menu(made([], title: nil, others: [], fallback: chosen?.url ?? start)) : .none }
+        let a = await look(start, for: spot, chosen: chosen, within: seconds, bytes: bytes)
+        guard !readsSites, case .menu(var m) = a else { return a }
+        m.groups = []; m.others = []; m.title = nil; m.currency = nil
+        return .menu(m)
+    }
+
+    private static func look(_ start: URL, for spot: Spot, chosen: PlaceMenu.Other?, within seconds: Double, bytes: Int) async -> Answer {
         let v = Look(seconds: seconds, local: Currency.code(forCountry: spot.country) ?? "", bytes: bytes)
         if let chosen {
             v.picked = true
@@ -140,7 +148,7 @@ enum MenuReader {
         }
         if !parts.contains(where: { $0.text != nil }) {
             // One page with everything on it.
-            if home.text != nil, own.fits(home.url, words: "", names: MenuHTML.names(html)) { return .menu(made([home], title: nil, others: [], fallback: nil)) }
+            if home.text != nil, readsSites, own.fits(home.url, words: "", names: MenuHTML.names(html)) { return .menu(made([home], title: nil, others: [], fallback: nil)) }
             if !named {
                 var tries = links.prefix(3).map(\.url)
                 if let guess = URL(string: "/menu", relativeTo: home.url)?.absoluteURL { tries.insert(guess, at: 0) }

@@ -60,8 +60,10 @@ read("<h2>麺類</h2><dl><dt>醤油ラーメン</dt><dd>¥900</dd><dt>味噌ラ�
 read("<h2>القهوة</h2>" + [("قهوة عربية", 15), ("كرك", 8), ("لاتيه", 24)].map { "<p>\($0.0)</p><p>\($0.1) د.إ</p>" }.joined() + "<h2>الحلويات</h2>" + [("كنافة", 35), ("لقيمات", 28)].map { "<p>\($0.0)</p><p>\($0.1) د.إ</p>" }.joined(),
      "AED", [("القهوة", [("قهوة عربية", 15), ("كرك", 8), ("لاتيه", 24)]), ("الحلويات", [("كنافة", 35), ("لقيمات", 28)])], "Arabic")
 // A mug and a tote for sale: it's a shop, and nothing on it is taken for the table's menu.
-none("<h2 class=t>Coffee</h2>" + ["Espresso", "Filter", "Mocha", "Latte", "Cortado"].enumerated().map { shop($1, "Hot", "AED \(18 + $0)") }.joined() + "<h2 class=t>Retail</h2>" + shop("Ceramic Mug", "Blue", "AED 90") + shop("Tote", "Canvas", "AED 60"),
-     "AED", "a page that sells mugs")
+none("<h2 class=t>Coffee</h2>" + ["Espresso", "Filter", "Mocha", "Latte", "Cortado"].enumerated().map { shop($1, "Hot", "AED \(18 + $0)") }.joined() + "" + shop("Ceramic Mug", "Blue", "AED 90") + shop("Tote", "Canvas", "AED 60"),
+     "AED", "a mug among the coffee")
+read("<h2 class=t>Coffee</h2>" + ["Espresso", "Filter", "Mocha", "Latte", "Cortado"].enumerated().map { shop($1, "Hot", "AED \(18 + $0)") }.joined() + "<h2 class=t>Retail</h2>" + shop("Ceramic Mug", "Blue", "AED 90") + shop("Tote", "Canvas", "AED 60"),
+     "AED", [("Coffee", [("Espresso", 18), ("Filter", 19), ("Mocha", 20), ("Latte", 21), ("Cortado", 22)])], "leaves the retail shelf out")
 
 // Squarespace's own menu block.
 func block(_ n: String, _ d: String, _ p: String) -> String { "<div class=\"menu-item\"><div class=\"menu-item-title\">\(n)</div><div class=\"menu-item-description\">\(d)</div><div class=\"menu-item-price-bottom\"><span class=\"currency-sign\">£</span>\(p)</div></div>" }
@@ -160,6 +162,14 @@ check(siteOf("Reif Japanese Kushiyaki", "Al Wasl", "Dubai", "AE", "https://reifk
 let sticks = MenuHTML.menu("<h1>Kushiyaki</h1>" + [("Negima", 38), ("Tsukune", 36), ("Wagyu", 85), ("Asparagus", 28), ("Shiitake", 26), ("Unagi", 48)].map { "<div class=n>\($0.0) 2</div><div class=u>PCS</div><div class=p>AED \($0.1)</div>" }.joined(), local: "AED")
 check(sticks?.dishes.map(\.price) == [38, 36, 85, 28, 26, 48] && sticks?.groups.contains { $0.title.lowercased().contains("pcs") } == false, "two pieces isn't two dirhams", show(sticks))
 none(["KUSHIYAKI", "GYOZA", "NEGIMA", "TSUKUNE", "TEBASAKI", "KARAAGE", "UNAGI"].enumerated().map { "<div class=n>\($1) \($0 + 2)</div><div class=u>\(["PCS", "pieces", "pax", "g", "ml", "PCS", "pcs"][$0])</div>" }.joined(), "AED", "how many, with no price at all")
+// Saddle's café list says over it that it's One Za'abeel's.
+let zaabeel = "<title>Saddle Cafe - Saddle Group</title><span class=s>One Za'abel UAE</span><h6>SADDLE CAFE MENU</h6><h2>TOASTS</h2>" + shop("Avocado Toast", "Sourdough", "AED 42.00")
+for (area, ok) in [("Al Wasl", false), ("One Za'abeel", true)] {
+    let home = "<title>Home - Saddle Group</title><a href='/saddle-truck-menu-uae'>Truck</a><a href='/locations'>Locations</a>"
+    check(siteOf("Saddle Café", area, "Dubai", "AE", "https://saddledubai.com/", home).fits(url("https://saddledubai.com/saddle-cafe-uae/"), words: "Saddle Cafe Menu", names: MenuHTML.names(zaabeel)) == ok, "the branch written over the list: \(area)", MenuHTML.names(zaabeel))
+}
+let halves = MenuHTML.menu("<h2 class=t>Savoury</h2><h3 class=n>Mozzarella &amp; Tomato</h3><h3 class=n>Sourdough Sandwich</h3><b class=p>AED 44</b>" + ["Toast", "Croissant", "Granola", "Omelette", "Pancakes"].enumerated().map { "<h3 class=n>\($1)</h3><b class=p>AED \(30 + $0)</b>" }.joined(), local: "AED")
+check(halves?.dishes.map(\.name) == ["Toast", "Croissant", "Granola", "Omelette", "Pancakes"], "never half a name", show(halves))
 // Other branches, countries and hotels.
 let one = siteOf("Brat", "Shoreditch", "London", "GB", "https://brat.example/", "<title>Brat</title><a href='/menu'>Menu</a>")
 check(!one.several && one.fits(url("https://brat.example/menu"), words: "Menu", names: "Menu | Brat Restaurant, Shoreditch"), "one place, one menu")

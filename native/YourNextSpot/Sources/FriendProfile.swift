@@ -439,8 +439,8 @@ struct FriendProfileView: View {
         let all = pins(s)
         return Map(position: Binding(get: { camera ?? framing(s) }, set: { camera = $0 })) {
             ForEach(all) { v in
-                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) {
-                    Pin(experience: v.place.experience).opacity(inCity(v.place) ? 1 : 0.3)
+                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .bottom) {
+                    StandingPin(face: .been(v.place.experience), size: 26).opacity(inCity(v.place) ? 1 : 0.3)
                 }
                 .annotationTitles(.hidden)
             }
@@ -463,7 +463,7 @@ struct FriendProfileView: View {
                 withAnimation(.smooth(duration: 0.8)) { camera = framing(s) }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)
         .frame(height: 180)
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

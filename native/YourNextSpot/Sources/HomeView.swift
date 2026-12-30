@@ -544,7 +544,7 @@ struct GlobeHero: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
@@ -708,7 +708,7 @@ struct FullMapView: View {
                 MapTitle(named: named, before: title)
                     .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
                     .glass(Capsule(), dark: false)
-                    .padding(.horizontal, 52)   // clear of the round buttons
+                    .padding(.horizontal, 56)   // clear of the round buttons
                 HStack {
                     Button { taps += 1; dismiss() } label: {
                         Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)

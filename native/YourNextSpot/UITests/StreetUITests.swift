@@ -38,7 +38,7 @@ final class StreetUITests: XCTestCase {
 
     /// The same five pans with the pins and without.
     func testTheMapMovesAsWellWithThem() {
-        for (what, extra) in [("without", ["-noStreet"]), ("with", [])] {
+        for (what, extra) in [("without", ["-noStreet"]), ("with", []), ("with, straight down", ["-noLean"])] {
             let app = open("35.6595,139.7005,0.6", extra)
             sleep(30)
             try? FileManager.default.removeItem(atPath: frames)

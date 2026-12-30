@@ -59,8 +59,7 @@ struct FriendsView: View {
                             clinkCard.gapAbove(24)
                         } else {
                             // Everyone once, ranked, with what they did last. Then the quickest way to add someone.
-                            FriendsRanking { f in friendActions(f) }
-                                .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reportingFriend)
+                            FriendsRanking(blocking: $blocking, removing: $removing, reporting: $reportingFriend) { f in friendActions(f) }
                                 .padding(.horizontal, Theme.margin).gapAbove(16).id("board")
                             clinkCard.gapAbove(24)
                             VStack(spacing: 0) {

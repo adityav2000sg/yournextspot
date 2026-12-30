@@ -15,6 +15,48 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var zoomSpace: Namespace.ID? = nil
     @Entry var zoomSources: ZoomSources? = nil
+    /// This page grew out of a tile, so pulling it down closes it, unless it's one you pull to refresh (see PullStaysHere).
+    @Entry var grewFromTile = false
+}
+
+/// A page that grew out of a tile closes when it's pulled down, and that beat pull to refresh: "Your spots" shut instead of
+/// refreshing. On a page that refreshes, a downward pull is the page's. Swiping back from the edge and the back button still
+/// close it. The pull that closes waits for this one to fail, which it doesn't when the finger's going down.
+struct PullStaysHere: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ vc: Host, context: Context) {}
+
+    final class Host: UIViewController, UIGestureRecognizerDelegate {
+        private lazy var down: UIPanGestureRecognizer = {
+            let g = UIPanGestureRecognizer(target: nil, action: nil)
+            g.cancelsTouchesInView = false; g.delaysTouchesEnded = false; g.delegate = self
+            return g
+        }()
+        override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let nav = navigationController, nav.viewControllers.count > 1 else { return }
+            var page: UIViewController = self
+            while let p = page.parent, p !== nav { page = p }
+            if down.view !== page.view { page.view.addGestureRecognizer(down) }
+        }
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            down.view?.removeGestureRecognizer(down)
+        }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            let v = down.velocity(in: down.view)
+            return v.y > abs(v.x)
+        }
+        /// The list still scrolls and refreshes under it.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        /// Only a pan on the page itself or around it, inside this stack: never the list's own, a map's, the edge swipe, or a sheet's.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard other is UIPanGestureRecognizer, !(other is UIScreenEdgePanGestureRecognizer), other !== navigationController?.interactivePopGestureRecognizer,
+                  let on = other.view, !(on is UIScrollView), let page = down.view, let nav = navigationController?.view else { return false }
+            return page.isDescendant(of: on) && on.isDescendant(of: nav)
+        }
+    }
 }
 
 /// A NavigationLink whose page zooms out of it.
@@ -92,7 +134,7 @@ struct ZoomDestination<Content: View>: View {
 
     var body: some View {
         if let space, let id = sources?.last[route] {
-            content().navigationTransition(.zoom(sourceID: id, in: space))
+            content().environment(\.grewFromTile, true).navigationTransition(.zoom(sourceID: id, in: space))
         } else {
             content()
         }

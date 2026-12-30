@@ -61,9 +61,10 @@ extension View {
 private struct WholePull: ViewModifier {
     let work: @MainActor () async -> Void
     @State private var running: Task<Void, Never>?
+    @Environment(\.grewFromTile) private var grew
 
     func body(content: Content) -> some View {
-        content.refreshable {
+        content.background { if grew { PullStaysHere().accessibilityHidden(true) } }.refreshable {
             // Pulled again while the last one's still going: wait for that one, not a second lot.
             if let running { return await running.value }
             let t = Task { @MainActor in await work() }

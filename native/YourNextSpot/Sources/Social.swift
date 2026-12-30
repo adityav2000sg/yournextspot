@@ -251,7 +251,7 @@ struct BothWantBand: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     FaceStack(people: match.friends.map(\.friend))
-                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.paper).lineLimit(2)
+                    Text(match.friends.count > 1 ? "\(who) all want to try" : "\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.paper).lineLimit(2)
                 }
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {

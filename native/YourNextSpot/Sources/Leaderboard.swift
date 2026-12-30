@@ -174,6 +174,9 @@ final class Leaderboards: ObservableObject {
 /// Friends, as one list: you and everyone you know, ranked, each of you once, with what you did last. Which period is on the
 /// line of tabs, and what's counted is in one menu beside it. Someone who isn't on the board comes after it, with no number.
 struct FriendsRanking<Actions: View>: View {
+    @Binding var blocking: Friend?
+    @Binding var removing: Friend?
+    @Binding var reporting: Friend?
     @ViewBuilder var actions: (Friend) -> Actions
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: Store
@@ -276,6 +279,7 @@ struct FriendsRanking<Actions: View>: View {
             ZoomLink(value: Route.friend(r.friend)) { label }.buttonStyle(.row)
                 .accessibilityHint("Opens \(TasteMatch.first(r.friend.name))'s Passport")
                 .contextMenu { actions(r.friend) }
+                .friendActionDialogs(on: r.friend, blocking: $blocking, removing: $removing, reporting: $reporting)
         }
     }
 }
@@ -287,7 +291,7 @@ struct FriendRankRow<Face: View>: View {
     let name: String, line: String
     var top = false
     @ViewBuilder var face: Face
-    @ScaledMetric(relativeTo: .body) private var rankWidth: CGFloat = 20
+    @ScaledMetric(relativeTo: .body) private var rankWidth: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 12) {

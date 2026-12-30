@@ -85590,6 +85590,35 @@
         }
       }
     },
+    "I can't see where you are, so I looked in %@, the city on Home.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedo ver dónde estás, así que he buscado en %@, la ciudad que sale en Inicio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consigo ver onde você está, então procurei em %@, a cidade que aparece no Início."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consigo ver onde estás, por isso procurei em %@, a cidade que aparece no Início."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie widzę, gdzie jesteś, więc sprawdzam miasto z ekranu Start: %@."
+          }
+        }
+      }
+    },
     "You're offline": {
       "extractionState": "manual",
       "localizations": {

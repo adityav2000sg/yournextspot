@@ -158,6 +158,19 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15)); shot("t30 in February")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Feb'")).firstMatch.exists, "Not in February")
     }
+    /// "In March instead", and the calendar has the flights: the trip moves there, never a second one beside it.
+    func testMovedToAMonthTheCalendarKnows() {
+        let there = Calendar.current.date(byAdding: .day, value: 40, to: .now)!, month = there.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en")))
+        app.launchArguments = arguments("later", pro: true, also: ["-tripsMade", "one"]); app.launch()
+        let next = id("trips.next"); XCTAssertTrue(next.waitForExistence(timeout: 30), "No trip to move"); let before = next.label
+        say("In \(month) instead"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25), "The calendar's flights weren't found"); shot("t33 moved")
+        scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 120), "The trip never finished"); shot("t34 moved and made")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(next.waitForExistence(timeout: 8)); shot("t35 one trip")
+        XCTAssertNotEqual(next.label, before, "It didn't move"); XCTAssertTrue(next.label.contains("Milan"), next.label)
+        XCTAssertFalse(head("Coming up").exists, "The old trip is still there beside it")
+    }
     /// Cities as the phone's language says them, on the list, on the map and inside a trip.
     func testCitiesInSpanishAndPolish() {
         for (l, both, tab) in [("es", "Milán y Roma", "Viajes"), ("pl", "Mediolan i Rzym", "Podróże")] {

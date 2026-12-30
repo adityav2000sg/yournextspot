@@ -163,7 +163,7 @@ final class TripMaker: ObservableObject {
     private var said: TripOrder?
 
     func start(_ o: TripOrder) {
-        started = true; said = o
+        started = true; said = o; moving = nil
         // Before anything is read or asked.
         guard API.token != nil else { needsAccount = true; return }
         let sentence = o.sentence
@@ -291,6 +291,8 @@ final class TripMaker: ObservableObject {
         carried = nil
         if !choices.isEmpty { step = .which; return }
         if found?.maybeNotYours == true { step = .yours; return }
+        // The calendar knew the days of the month it moves to: the trip goes along, as when the days are chosen by hand.
+        if let t = moving, let f = found, let end = f.last { moving = nil; ask.first = f.first; ask.last = end; carry(t); carried = nil }
         if found == nil {
             guard let a = ask.first, let b = ask.last else {
                 if !datesSet { let from = ask.first ?? ask.around ?? today.adding(1); first = date(from); last = date(from.adding((ask.length ?? 5) - 1)) }
@@ -620,12 +622,14 @@ enum TripMadeUp {
         case "booked": return [out, milan, romeStay, romeHome, e("Dinner at Trattoria Trippa", d0.adding(1).at(20, rome), d0.adding(1).at(22, rome)), e("Board call", d0.adding(2).at(12, rome), d0.adding(2).at(15, rome))]
         case "oneway": return [out]
         case "two": return [out, e("EK 92 MXP-DXB", d0.adding(3).at(15, rome), d0.adding(3).at(21, rome)), e("EK 97 DXB-FCO", d0.adding(40).at(8, rome), d0.adding(40).at(13, rome)), e("EK 98 FCO-DXB", d0.adding(44).at(15, rome), d0.adding(44).at(21, rome))]
+        // Milan and back, in another month than a trip nine days from now.
+        case "later": return [e("EK 91 DXB-MXP", d0.adding(40).at(6, rome), d0.adding(40).at(12.7, rome)), e("EK 92 MXP-DXB", d0.adding(43).at(15, rome), d0.adding(43).at(21, rome))]
         case "theirs": return [e("EK 91 DXB-MXP", d0.at(6, rome), d0.at(12.7, rome), shared: true), e("EK 92 MXP-DXB", d0.adding(4).at(15, rome), d0.adding(4).at(21, rome), shared: true)]
         default: return []
         }
     }
 
-    /// Trips for the simulator: -tripsMade many | now | done | cancelled. Real places, made-up plans.
+    /// Trips for the simulator: -tripsMade many | one | now | done | cancelled. Real places, made-up plans.
     static func trips(_ which: String) -> [BuiltTrip] {
         let today = TripDay(.now, .current)
         typealias P = (n: String, k: String, la: Double, lo: Double)
@@ -659,6 +663,7 @@ enum TripMadeUp {
         }
         switch which {
         case "now": return [trip(["Milan"], -1, 5)]
+        case "one": return [trip(["Milan"], 9, 4)]
         case "done": return [trip(["Rome"], -22, 4)]
         case "cancelled": return [trip(["Milan"], 9, 4, off: true)]
         default:

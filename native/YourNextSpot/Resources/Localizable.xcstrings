@@ -113671,64 +113671,6 @@
         }
       }
     },
-    "That was one week.\nImagine a year.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eso fue una semana.\nImagina un año."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isso foi uma semana.\nImagine um ano."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isto foi uma semana.\nImagina um ano."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To był tydzień.\nWyobraź sobie rok."
-          }
-        }
-      }
-    },
-    "One week of Pro. Imagine a year.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una semana de Pro. Imagina un año."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma semana de Pro. Imagine um ano."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma semana de Pro. Imagina um ano."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tydzień z Pro. Wyobraź sobie rok."
-          }
-        }
-      }
-    },
     "And counting.": {
       "extractionState": "manual",
       "localizations": {
@@ -125505,64 +125447,6 @@
         }
       }
     },
-    "That was one month.\nImagine a year.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eso fue un mes.\nImagina un año."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isso foi um mês.\nImagine um ano."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isto foi um mês.\nImagina um ano."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To był miesiąc.\nWyobraź sobie rok."
-          }
-        }
-      }
-    },
-    "One month of Pro. Imagine a year.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un mes de Pro. Imagina un año."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um mês de Pro. Imagine um ano."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um mês de Pro. Imagina um ano."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Miesiąc z Pro. Wyobraź sobie rok."
-          }
-        }
-      }
-    },
     "Keep Pro": {
       "extractionState": "manual",
       "localizations": {
@@ -125646,6 +125530,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ miesięcznie za wszystko, od %2$@. Możesz zmienić zdanie przed %3$@."
+          }
+        }
+      }
+    },
+    "What a month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaya mes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que mês!"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que mês."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co za miesiąc."
+          }
+        }
+      }
+    },
+    "What a week.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaya semana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que semana!"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que semana."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co za tydzień."
           }
         }
       }

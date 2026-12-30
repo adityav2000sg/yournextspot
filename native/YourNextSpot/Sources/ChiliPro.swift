@@ -134,8 +134,8 @@ final class Pro: ObservableObject {
         var ends: Date { Calendar.current.date(byAdding: self == .week ? .day : .month, value: self == .week ? 7 : 1, to: .now) ?? .now }
         var button: String { self == .week ? String(localized: "Try a week free") : String(localized: "Try a month free") }
         var note: String { self == .week ? String(localized: "First week free.") : String(localized: "First month free.") }
-        var over: String { self == .week ? String(localized: "That was one week.\nImagine a year.") : String(localized: "That was one month.\nImagine a year.") }
-        var alert: String { self == .week ? String(localized: "One week of Pro. Imagine a year.") : String(localized: "One month of Pro. Imagine a year.") }
+        /// The film's last words and the alert's title, just before it's over.
+        var over: String { self == .week ? String(localized: "What a week.") : String(localized: "What a month.") }
     }
     /// How long the free time they're in is, by the plan it leads to.
     var freeNow: FreeTime { plans.first { $0.id == current?.productID }?.free ?? .month }
@@ -406,7 +406,7 @@ final class Pro: ObservableObject {
         await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }.value
         guard let c = current, c.trial, let ends = c.expires, await Self.canRemind() else { return }
         let n = UNMutableNotificationContent()
-        n.title = freeNow.alert
+        n.title = freeNow.over
         n.body = ProFilm.goesOn(ends: ends, renews: c.renews, plan: plans.first { $0.id == c.productID })
         n.sound = .default
         n.userInfo = ["kind": "trial"]

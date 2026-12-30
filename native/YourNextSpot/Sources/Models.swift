@@ -973,6 +973,8 @@ final class Store: ObservableObject {
     }
 
     @Published private var pending: [PendingOp] = []
+    /// How often the server has tripped over each one since the app opened.
+    private var failures: [String: Int] = [:]
     /// Changes saved on this phone that the server hasn't got yet.
     var unsynced: Int { pending.count }
     /// Changes the server refused as they were. Kept on this phone (never wiped by a sync) and offered again next launch.
@@ -1876,6 +1878,7 @@ final class Store: ObservableObject {
                 finished(op, sentAt: sentAt)
             } else {
                 // 5xx, 429, 408: busy or down. Keep it queued and try again after a pause.
+                if status == 500, passOver(op) { continue }
                 retryLater()
                 return
             }
@@ -1886,8 +1889,25 @@ final class Store: ObservableObject {
 
     /// Takes a sent change off the queue, unless it was changed again while it was sending (then the newer copy stays).
     private func finished(_ op: PendingOp, sentAt: Int) {
+        failures[op.target] = nil
         guard generation[op.target, default: 0] == sentAt else { return }
         pending.removeAll { $0.target == op.target }
+    }
+
+    /// One the server trips over every time (a note with a character it can't store, say) used to hold up everything saved
+    /// after it, for good. After three tries it goes to the back, with the tags that need its visit first, and the rest go on.
+    private func passOver(_ op: PendingOp) -> Bool {
+        failures[op.target, default: 0] += 1
+        guard failures[op.target, default: 0] >= 3 else { return false }
+        var own = [op]
+        if case .putVisit(let id) = op, pending.contains(.tagOuting(id)) { own.append(.tagOuting(id)) }
+        guard pending.contains(where: { !own.contains($0) && failures[$0.target, default: 0] < 3 && !($0.isDelete && heldDeletes.contains($0.target)) }) else {
+            Task { await PhotoSync.shared.run() }   // photos of the visits that did get there
+            return false
+        }
+        pending.removeAll { own.contains($0) }
+        pending += own
+        return true
     }
 
     private func retryLater(atMost longest: Double = 300) {
@@ -2326,7 +2346,7 @@ final class Store: ObservableObject {
         Reactions.shared.reset()
         ClosedPlaces.shared.reset()
         bases = [:]; hitVersion = nil; hitBase = nil
-        rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
+        rankings = [:]; pending = []; rejected = []; generation = [:]; failures = [:]; cityID = ""; owner = nil
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
     }

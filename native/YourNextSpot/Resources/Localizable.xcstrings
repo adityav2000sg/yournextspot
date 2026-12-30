@@ -71429,6 +71429,35 @@
         }
       }
     },
+    "Some stops had a few places around. Tap those to say which.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas paradas tenían varios sitios alrededor. Tócalas para decir cuál fue."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas paradas tinham vários lugares por perto. Toque nelas para dizer qual foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas paragens tinham vários sítios à volta. Toca nelas para dizer qual foi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przy niektórych postojach było kilka miejsc. Stuknij je i wskaż właściwe."
+          }
+        }
+      }
+    },
     "Somewhere else? Add the city: “%@ %@”.": {
       "extractionState": "manual",
       "localizations": {
@@ -83224,6 +83253,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Które miasto?"
+          }
+        }
+      }
+    },
+    "Where was this?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Dónde fue esto?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde foi isso?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde foi isto?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdzie to było?"
           }
         }
       }

@@ -538,6 +538,8 @@ struct ImportHistoryView: View {
         var pick: Int
         var on: Bool
         var kind: Kind
+        /// A Timeline stop with several places around it: we ask which, and nothing is added until you say.
+        var asking = false
         var place: Place? {
             guard options.indices.contains(pick) else { return nil }
             var p = Place(item: options[pick])
@@ -949,11 +951,11 @@ struct ImportHistoryView: View {
                         progress += 1
                         // A Timeline stop with nothing to eat or drink there was somewhere else: not a miss, just not ours.
                         guard let best = items.first else { if c.foodOnly { notFood += 1 } else { misses.append((i, c.query)) }; continue }
-                        // A stop is sure when it's at the door; a named one when the name matches too.
-                        let sure = c.foodOnly && c.query.isEmpty ? TimelineImport.distance(c, best) <= 40
-                            : HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
+                        // A stop with no name is sure when only one place is there; a named one when the name matches.
+                        let nameless = c.foodOnly && c.query.isEmpty
+                        let sure = nameless ? TimelineImport.onlyOne(c, items) : HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
                         let row = Row(candidate: c, options: items, pick: 0, on: (sure || c.address.map { HistoryImport.at($0, best) } == true) && !known.contains(Place(item: best).id),
-                                      kind: c.been.map { $0 ? .been : .want } ?? defaultKind)
+                                      kind: c.been.map { $0 ? .been : .want } ?? defaultKind, asking: nameless && !sure)
                         found.append((i, row))
                     }
                 }
@@ -962,11 +964,13 @@ struct ImportHistoryView: View {
             var at: [String: Int] = [:], merged: [Row] = []
             for r in found.sorted(by: { $0.0 < $1.0 }).map(\.1) {
                 guard let id = r.place?.id else { continue }
+                // Not known yet, so its days can't join anyone else's.
+                if r.asking { merged.append(r); continue }
                 if let j = at[id] {
                     if !r.candidate.stamps.isEmpty { merged[j].candidate.stamps = TimelineImport.merge(merged[j].candidate.stamps, r.candidate.stamps) }
                 } else { at[id] = merged.count; merged.append(r) }
             }
-            rows = merged
+            rows = merged.filter { !$0.asking } + merged.filter(\.asking)
             missed = misses.sorted { $0.0 < $1.0 }.map(\.1)
             withAnimation { step = .review }
         }
@@ -982,6 +986,7 @@ struct ImportHistoryView: View {
         }
         let line = fromApp == "Swarm" ? String(localized: "\(found) restaurants, cafés and bars in your check-ins. Tap a row to fix the match.")
             : String(localized: "\(found) restaurants, cafés and bars in your Timeline. Tap a row to fix the match.")
+            + (rows.contains(where: \.asking) ? " " + String(localized: "Some stops had a few places around. Tap those to say which.") : "")
         return notFood > 0 ? line + " " + String(localized: "\(notFood) other stops left out.") : line
     }
 
@@ -1003,7 +1008,7 @@ struct ImportHistoryView: View {
                     Section {
                         ForEach($rows) { $row in
                             if row.kind == k {
-                                ImportRowView(row: $row, already: row.place.map { known.contains($0.id) } ?? false)
+                                ImportRowView(row: $row, already: !row.asking && row.place.map { known.contains($0.id) } ?? false)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row) }
                                     .contextMenu { moveButton($row) }
                             }
@@ -1058,7 +1063,7 @@ struct ImportHistoryView: View {
     /// Everything that isn't the main action lives here, not in a row of loose links under the button.
     private var reviewMenu: some View {
         Menu {
-            Button("Tick all", systemImage: "checkmark.circle") { taps += 1; for i in rows.indices { rows[i].on = true } }
+            Button("Tick all", systemImage: "checkmark.circle") { taps += 1; for i in rows.indices where !rows[i].asking { rows[i].on = true } }
             Button("Untick all", systemImage: "circle") { taps += 1; for i in rows.indices { rows[i].on = false } }
             if mixed {
                 Divider()
@@ -1078,7 +1083,9 @@ struct ImportHistoryView: View {
         var been: [Place] = [], want: [Place] = []
         for r in rows where r.on {
             guard let p = r.place else { continue }
-            r.kind == .been ? been.append(p) : want.append(p)
+            // Two stops can turn out to be one place once you've said which.
+            if r.kind == .been { if !been.contains(where: { $0.id == p.id }) { been.append(p) } }
+            else if !want.contains(where: { $0.id == p.id }) { want.append(p) }
             if let t = r.candidate.tier { ListTiers.shared.set(t, for: p.id) }
         }
         for p in want.reversed() where !store.visited(p) { store.setHitList(p, on: true) }
@@ -1098,14 +1105,15 @@ struct ImportHistoryView: View {
         let newBeen = been.filter { !store.visited($0) && !scored.contains($0.id) }
         // Timeline and Swarm days ride along, so the verdict lands on each day you were there.
         var days: [String: [ImportStamp]] = [:]
-        for r in rows where r.on && r.kind == .been { if let id = r.place?.id { days[id] = r.candidate.stamps } }
+        for r in rows where r.on && r.kind == .been { if let id = r.place?.id { days[id] = TimelineImport.merge(days[id] ?? [], r.candidate.stamps) } }
         for p in newBeen { queue.add(p, days: days[p.id] ?? []) }
         if let busiest = Dictionary(grouping: (been + want).filter { !$0.city.isEmpty }, by: \.city).max(by: { $0.value.count < $1.value.count })?.key,
            store.visits.isEmpty { store.cityID = busiest }
         added = (newBeen.count, want.count)
         ranked = scored.count
+        var shown = Set<String>()
         landed = rows.filter(\.on).compactMap { r -> (place: Place, note: String)? in
-            guard let p = r.place else { return nil }
+            guard let p = r.place, shown.insert(p.id).inserted else { return nil }
             if scored.contains(p.id), let v = r.candidate.verdict { return (p, v.word) }
             if r.kind == .want { return want.contains(where: { $0.id == p.id }) ? (p, String(localized: "Hit list")) : nil }
             return newBeen.contains(where: { $0.id == p.id }) ? (p, String(localized: "To rate")) : nil
@@ -1249,7 +1257,7 @@ private struct ImportRowView: View {
     var body: some View {
         HStack(spacing: 12) {
             Button { row.on.toggle() } label: {
-                Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
+                Image(systemName: row.asking ? "questionmark.circle" : row.on ? "checkmark.circle.fill" : "circle")
                     .scaledFont(22).foregroundStyle(row.on ? Ember.ember : Ember.ink3)
                     .frame(width: 32, height: 44).contentShape(Rectangle())
             }
@@ -1257,48 +1265,77 @@ private struct ImportRowView: View {
             .sensoryFeedback(.selection, trigger: row.on)
             .accessibilityLabel(row.on ? "Included" : "Left out")
             .accessibilityHint("Tap to include or leave out this place")
+            // Nothing to tick until you've said which place it was: the row asks.
+            .disabled(row.asking).accessibilityHidden(row.asking)
             if let p = row.place {
                 Menu {
                     ForEach(row.options.indices, id: \.self) { i in
                         let o = row.options[i]
-                        Button { row.pick = i; row.on = true } label: {
+                        Button { row.pick = i; row.asking = false; row.on = true } label: {
                             Label("\(o.name ?? String(localized: "Place")), \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
-                                  systemImage: i == row.pick ? "checkmark" : "mappin")
+                                  systemImage: i == row.pick && !row.asking ? "checkmark" : "mappin")
                         }
                     }
-                    Divider()
-                    Button("Not this place", role: .destructive) { row.on = false }
+                    // Still a question: leaving it unanswered leaves it out.
+                    if !row.asking {
+                        Divider()
+                        Button("Not this place", role: .destructive) { row.on = false }
+                    }
                 } label: {
-                    HStack(spacing: 12) {
-                        PlaceThumb(place: p, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                            Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                            if already {
-                                Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink2)
-                            } else if let last = row.candidate.stamps.first {
-                                Text(ImportStamp.summary(row.candidate.stamps, last: last, kind: p.experience))
-                                    .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
-                            } else if !row.candidate.query.isEmpty, HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
-                                Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
-                            } else if let t = row.candidate.tier {
-                                Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: ", "))
-                                    .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 8)
-                        trailing
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    if row.asking { question(p) } else { found(p) }
                 }
             }
         }
         .padding(.vertical, 8)
         .frame(minHeight: 60)
-        .opacity(row.on ? 1 : 0.5)
+        .opacity(row.on || row.asking ? 1 : 0.5)
         .listRowBackground(Ember.wash)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
+    }
+
+    private func found(_ p: Place) -> some View {
+        HStack(spacing: 12) {
+            PlaceThumb(place: p, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                if already {
+                    Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink2)
+                } else if let last = row.candidate.stamps.first {
+                    Text(ImportStamp.summary(row.candidate.stamps, last: last, kind: p.experience))
+                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
+                } else if !row.candidate.query.isEmpty, HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
+                    Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
+                } else if let t = row.candidate.tier {
+                    Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: ", "))
+                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// Several places around a stop: when it was, and what it could have been. Never one name as if we knew.
+    private func question(_ nearest: Place) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Where was this?").font(Typo.headline).foregroundStyle(Theme.ink)
+                if let last = row.candidate.stamps.first {
+                    Text(ImportStamp.summary(row.candidate.stamps, last: last, kind: nearest.experience))
+                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker)
+                }
+                Text(row.options.compactMap(\.name).formatted(.list(type: .or)))
+                    .font(Typo.caption).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     /// What the place becomes: a Beli score's verdict, with the score beside it.

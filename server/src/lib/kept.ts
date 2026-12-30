@@ -15,9 +15,11 @@ import { copyObject, removeObjects } from "./r2.js";
 const DAYS = { down: 30, police: 365 };
 /** How much of a chat goes with one message from it: without what was said around it, it may mean nothing. */
 const AROUND = 25;
+/** And with a whole crew. */
+const CREW_CHAT = 300;
 
-type Report = Pick<ContentReport, "id" | "reason" | "messageId" | "commentId" | "visitId" | "reportedUserId">;
-type Kind = "visit" | "comment" | "message" | "user";
+type Report = Pick<ContentReport, "id" | "reason" | "messageId" | "commentId" | "visitId" | "reportedUserId" | "crewId">;
+type Kind = "visit" | "comment" | "message" | "user" | "crew";
 const plain = (o: unknown) => JSON.parse(JSON.stringify(o)) as Prisma.InputJsonObject;
 
 async function whose(userId: string | null) {
@@ -28,7 +30,17 @@ async function whose(userId: string | null) {
 /** Null when it's already gone. */
 export async function keep(r: Report, police: boolean, now = new Date()): Promise<{ photos: number; missed: number } | null> {
   let kind: Kind, thingId: string, ownerId: string | null, data: Record<string, unknown>, photos: { objectKey: string }[] = [];
-  if (r.messageId) {
+  if (r.crewId) {
+    // Taken down, a crew is gone with everything in it: there's no putting that back. For the police: who's in it, its links, and the latest of its chat.
+    const c = police ? await prisma.crew.findUnique({ where: { id: r.crewId }, include: { members: { select: { userId: true, createdAt: true } }, links: true, chat: { include: { seats: { select: { userId: true, joinedAt: true } }, messages: {
+      orderBy: { createdAt: "desc" }, take: CREW_CHAT, select: { id: true, userId: true, kind: true, text: true, createdAt: true, editedAt: true, card: { select: { place: true, link: true } }, trip: { select: { trip: true } } },
+    } } } } }) : null;
+    if (!c) return null;
+    const { members, links, chat, ...row } = c;
+    const ids = new Set([...members.map((m) => m.userId), ...(chat?.messages ?? []).map((m) => m.userId)]);
+    kind = "crew"; thingId = c.id; ownerId = null;
+    data = { row, members, links, chat: chat?.messages.reverse() ?? [], seats: chat?.seats ?? [], people: await Promise.all([...ids].map(whose)) };
+  } else if (r.messageId) {
     const m = await prisma.chatMessage.findUnique({ where: { id: r.messageId }, include: { card: true } });
     if (!m) return null;
     const { card, ...row } = m;
@@ -36,7 +48,7 @@ export async function keep(r: Report, police: boolean, now = new Date()): Promis
     if (police) {
       const near = (cmp: "lte" | "gt") => prisma.chatMessage.findMany({
         where: { roomId: m.roomId, createdAt: { [cmp]: m.createdAt } }, orderBy: { createdAt: cmp === "lte" ? "desc" : "asc" }, take: AROUND,
-        select: { id: true, userId: true, kind: true, text: true, createdAt: true, editedAt: true, card: { select: { place: true, link: true } } },
+        select: { id: true, userId: true, kind: true, text: true, createdAt: true, editedAt: true, card: { select: { place: true, link: true } }, trip: { select: { trip: true } }, vote: { select: { options: true } } },
       });
       const [before, after, seats] = await Promise.all([near("lte"), near("gt"), prisma.chatSeat.findMany({ where: { roomId: m.roomId }, select: { userId: true } })]);
       data = { row, card, chat: [...before.reverse(), ...after], people: await Promise.all(seats.map((s) => whose(s.userId))) };
@@ -61,7 +73,7 @@ export async function keep(r: Report, police: boolean, now = new Date()): Promis
   if (police) {
     data.owner = owner;
     data.reports = await prisma.contentReport.findMany({
-      where: kind === "message" ? { messageId: thingId } : kind === "comment" ? { commentId: thingId } : kind === "visit" ? { visitId: thingId, commentId: null } : { reportedUserId: thingId },
+      where: kind === "crew" ? { crewId: thingId } : kind === "message" ? { messageId: thingId } : kind === "comment" ? { commentId: thingId } : kind === "visit" ? { visitId: thingId, commentId: null } : { reportedUserId: thingId },
       select: { id: true, reason: true, details: true, commentText: true, reporterId: true, createdAt: true },
     });
   }
@@ -91,7 +103,7 @@ export async function keptList() {
   const people = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.ownerId).filter((x): x is string => !!x) } }, select: { id: true, displayName: true, username: true } })).map((u) => [u.id, u]));
   return rows.map((k) => {
     const d = k.data as Data, who = (k.ownerId && people.get(k.ownerId)) || d.owner;
-    const words = k.kind === "visit" ? d.row?.customName : d.row?.text;
+    const words = k.kind === "crew" ? d.row?.name : k.kind === "visit" ? d.row?.customName : d.row?.text;
     return {
       id: k.id, police: k.police, kind: k.kind, reason: k.reason,
       who: who?.displayName ?? "Someone", username: who?.username ?? null, gone: !(k.ownerId && people.has(k.ownerId)),
@@ -119,6 +131,8 @@ export async function putBack(id: string): Promise<"back" | "gone" | "none"> {
           if (!row.text) throw new Error("the place it sent is gone");
           delete row.cardId;
         }
+        // A vote or a trip goes for good with the message that sent it.
+        if (row.voteId || row.tripId) throw new Error("what it sent is gone");
         await tx.chatMessage.create({ data: row as unknown as Prisma.ChatMessageUncheckedCreateInput });
         await tx.chatRoom.update({ where: { id: String(row.roomId) }, data: { rev: { increment: 1 } } });
       }
@@ -143,7 +157,7 @@ export async function letGo(id: string): Promise<boolean> {
   await prisma.keptThing.deleteMany({ where: { id } });
   await removeObjects(k.photoKeys);
   await prisma.contentReport.updateMany({
-    where: { status: "held", ...(k.kind === "message" ? { messageId: k.thingId } : k.kind === "comment" ? { commentId: k.thingId } : k.kind === "visit" ? { visitId: k.thingId, commentId: null } : { reportedUserId: k.thingId, visitId: null, commentId: null, messageId: null }) },
+    where: { status: "held", ...(k.kind === "crew" ? { crewId: k.thingId } : k.kind === "message" ? { messageId: k.thingId } : k.kind === "comment" ? { commentId: k.thingId } : k.kind === "visit" ? { visitId: k.thingId, commentId: null } : { reportedUserId: k.thingId, visitId: null, commentId: null, messageId: null }) },
     data: { status: "open" },
   });
   // Deleted since, so their report no longer says what it was about: that one is finished.

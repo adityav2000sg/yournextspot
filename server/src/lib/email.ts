@@ -53,7 +53,7 @@ export async function deliverPlain(to: string, subject: string, text: string, re
 export async function sendReportAlert(r: { id: string; reason: string; details: string | null; visitId: string | null; reportedUserId: string | null }) {
   const to = env.reportsEmail || env.adminEmails[0];
   const text = [
-    `Someone reported ${r.details?.startsWith("Message: ") ? "a message" : r.visitId ? "a post" : "a person"} on Chili (${inWords(r.reason)}).`,
+    `Someone reported ${r.details?.startsWith("Crew: ") ? "a crew" : r.details?.startsWith("Message: ") ? "a message" : r.visitId ? "a post" : "a person"} on Chili (${inWords(r.reason)}).`,
     r.details ? `Their words: ${r.details}` : "",
     `Report ${r.id}${r.visitId ? `, post ${r.visitId}` : ""}${r.reportedUserId ? `, person ${r.reportedUserId}` : ""}.`,
     "A reported post or comment is hidden from everyone until you decide. Look within 24 to 48 hours, sooner if you can: Apple's reviewers have asked other apps for 24.",

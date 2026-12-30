@@ -44,13 +44,20 @@ test("a stranger can't read or change what two friends have", { skip }, async ()
   const room = await prisma.chatRoom.create({ data: { pairKey: [ana.id, ben.id].sort().join(":"), seats: { create: [{ userId: ana.id }, { userId: ben.id }] } } });
   const card = await prisma.chatPlace.create({ data: { roomId: room.id, placeKey: "k", place: { name: word } } });
   const message = await prisma.chatMessage.create({ data: { id: `m-${at}`, roomId: room.id, userId: ana.id, kind: "text", text: word, cardId: card.id } });
+  // The crew's own chat, with a vote and a trip in it, and somebody who was taken out of the crew.
+  const crewRoom = await prisma.chatRoom.create({ data: { crewId: crew.id, seats: { create: [{ userId: ana.id }, { userId: ben.id }] } } });
+  const vote = await prisma.chatVote.create({ data: { id: `v-${at}`, roomId: crewRoom.id, userId: ana.id, options: [{ placeKey: "k", place: { name: word } }], ballots: { create: { userId: ben.id, placeKey: "k" } } } });
+  const chatTrip = await prisma.chatTrip.create({ data: { id: `t-${at}`, roomId: crewRoom.id, userId: ana.id, tripId: `trip-${at}`, trip: { title: word, days: [] }, stops: { create: { placeKey: "k", place: { name: word }, userId: ben.id } } } });
+  const said = await prisma.chatMessage.create({ data: { id: `c-${at}`, roomId: crewRoom.id, userId: ana.id, kind: "text", text: word } });
+  await prisma.chatMessage.createMany({ data: [{ id: `cv-${at}`, roomId: crewRoom.id, userId: ana.id, kind: "vote", voteId: vote.id }, { id: `ct-${at}`, roomId: crewRoom.id, userId: ana.id, kind: "trip", tripId: chatTrip.id }] });
+  await prisma.crewOut.create({ data: { crewId: crew.id, userId: eve.id } });
   const photo = await prisma.cloudPhoto.create({ data: { userId: ana.id, visitClientKey: `key-${at}`, objectKey: `u/${ana.id}/${word}.jpg`, contentType: "image/jpeg", bytes: 10, uploaded: true } });
   await prisma.tripPlan.create({ data: { userId: ana.id, id: `trip-${at}`, trip: { name: word }, changedAt: now } });
   await prisma.keptValue.create({ data: { userId: ana.id, key: "yearGoal", value: word } });
   await prisma.tabLink.create({ data: { token: `tab-${at}`, ownerId: ana.id, person: "n:mo", name: word } });
   await prisma.avatar.create({ data: { userId: ana.id, data: Buffer.from("face") } });
   const guide = await prisma.cityGuide.create({ data: { userId: ana.id, token: `guide-${at}`, slug: `s-${at}`, city: word, live: false, intro: word, places: [{ name: word }] } });
-  const ids = [ana.id, ben.id, visit.id, `key-${at}`, comment.id, list.id, `list-${at}`, crew.id, room.id, card.id, message.id, photo.id, outing.id, guide.id, `s-${at}`, `trip-${at}`, "yearGoal", `u:${ana.id}`];
+  const ids = [ana.id, ben.id, `crew:${crew.id}`, vote.id, chatTrip.id, said.id, "k", visit.id, `key-${at}`, comment.id, list.id, `list-${at}`, crew.id, room.id, card.id, message.id, photo.id, outing.id, guide.id, `s-${at}`, `trip-${at}`, "yearGoal", `u:${ana.id}`];
 
   // Everything of theirs, word for word, to compare at the end.
   const theirs = async () => {
@@ -61,7 +68,7 @@ test("a stranger can't read or change what two friends have", { skip }, async ()
   };
   // Every way of pointing at them a body might take. Routes that want something else say 400, which is fine here.
   const body = JSON.stringify({ id: message.id, ids, userId: ana.id, userIds: [ana.id], friendIds: [ana.id], friendId: ana.id, visitId: visit.id, visitIds: [visit.id], clientKey: `key-${at}`, outingId: outing.id, person: `u:${ana.id}`, with: `u:${ana.id}`,
-    roomId: room.id, cardId: card.id, replyTo: message.id, text: "hello", kind: "like", want: true, paid: true, settle: true, on: true, name: "x", places: ["k"], members: [ana.id, ben.id], keys: [`key-${at}`], order: [`key-${at}`] });
+    crewId: crew.id, placeKey: "k", place: { name: "x" }, tripId: `trip-${at}`, trip: null, removeIds: [ana.id], roomId: room.id, cardId: card.id, replyTo: message.id, text: "hello", kind: "like", want: true, paid: true, settle: true, on: true, name: "x", places: ["k"], members: [ana.id, ben.id], keys: [`key-${at}`], order: [`key-${at}`] });
   const before = await theirs();
   const signed = { authorization: `Bearer ${signToken({ userId: eve.id, email: eve.email })}` };
   // Names of someone who chose public or private show to anyone, so their display names don't count: they're taken out first.
@@ -77,7 +84,7 @@ test("a stranger can't read or change what two friends have", { skip }, async ()
       const tries = params.length === 0 ? [path] : params.length === 1 ? ids.map((i) => path.replace(/:\w+/, encodeURIComponent(i)))
         : ids.flatMap((a) => ids.map((b) => path.replace(/:\w+/, encodeURIComponent(a)).replace(/:\w+/g, encodeURIComponent(b))));
       await Promise.all(tries.flatMap((url) => [signed, {}].map(async (headers) => {
-        const r = await fetch(`${base}${url}${method === "GET" ? `?city=${word}&q=x&lat=1.3&lng=103.8&person=u:${ana.id}&with=${ana.id}` : ""}`, { method, headers: { ...headers, "content-type": "application/json" }, redirect: "manual", signal: AbortSignal.timeout(20_000), ...(method === "GET" ? {} : { body }) });
+        const r = await fetch(`${base}${url}${method === "GET" ? `?city=${word}&q=x&lat=1.3&lng=103.8&person=u:${ana.id}&with=${ana.id}` : ""}`, { method, headers: { ...headers, "content-type": "application/json", "x-store-country": "SGP", "x-time-zone": "Asia/Singapore" }, redirect: "manual", signal: AbortSignal.timeout(20_000), ...(method === "GET" ? {} : { body }) });
         asked++;
         let text = await r.text();
         for (const n of names) text = text.replaceAll(n, "");

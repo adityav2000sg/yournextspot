@@ -51,7 +51,7 @@ import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
 import { pickEdit } from "../lib/visitEdit.js";
-import { placeNameOf } from "../lib/chats.js";
+import { placeNameOf, stirCrewChats } from "../lib/chats.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -1065,7 +1065,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     res.set("Content-Disposition", `attachment; filename="chili-spots-${stamp}.csv"`);
     return res.type("text/csv; charset=utf-8").send(visitsCsv(visits));
   }
-  const said = await prisma.chatMessage.findMany({ where: { userId: me(req).userId }, orderBy: { createdAt: "asc" }, include: { card: { select: { place: true, link: true } } } });
+  const said = await prisma.chatMessage.findMany({ where: { userId: me(req).userId }, orderBy: { createdAt: "asc" }, include: { card: { select: { place: true, link: true } }, trip: { select: { trip: true } }, room: { select: { crew: { select: { name: true } } } } } });
   const sent = await prisma.sentReel.findMany({ where: { userId, doneAt: null }, orderBy: { createdAt: "asc" } });
   const told = await prisma.notice.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { createdAt: true, title: true, text: true } });
   const named = await prisma.linkPlace.findMany({ where: { userId }, orderBy: { at: "asc" } });
@@ -1080,7 +1080,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     reels: sent.map((r) => ({ at: r.createdAt, names: r.names, city: r.city, link: r.link })),
     notices: told.map((n) => ({ at: n.createdAt, title: n.title, text: n.text })),
     posts: named.map((n) => ({ at: n.at, link: n.link, place: n.name })),
-    messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null, editedAt: m.editedAt })),
+    messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, crew: m.room.crew?.name ?? null, place: placeNameOf(m.card?.place) || null, trip: m.kind === "trip" ? m.trip?.trip ?? null : null, link: m.card?.link ?? null, editedAt: m.editedAt })),
   });
 });
 
@@ -1547,23 +1547,36 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     userId: z.string().max(100).optional(),
     commentId: z.string().max(100).optional(),
     messageId: z.string().max(100).optional(),
+    crewId: z.string().max(100).optional(),
     reason: z.enum(REASONS),
     details: z.string().trim().max(500).optional(),
-  }).refine((b) => b.visitId || b.userId || b.commentId || b.messageId).safeParse(req.body);
+  }).refine((b) => b.visitId || b.userId || b.commentId || b.messageId || b.crewId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
   const reporterId = me(req).userId;
   if (!reportTries.take(reporterId)) return res.status(429).json(TOO_MANY);
   let reportedUserId = body.data.userId;
   let commentText: string | null = null;
-  if (body.data.messageId) {
+  let crewId: string | null = null;
+  if (body.data.crewId) {
+    // A whole crew, by somebody in it: its name, and the last things said that they could see, so there's something to judge.
+    const crew = await prisma.crew.findFirst({ where: { id: body.data.crewId, members: { some: { userId: reporterId } } }, select: { id: true, name: true, chat: { select: { id: true, seats: { where: { userId: reporterId }, select: { joinedAt: true } } } } } });
+    if (!crew) return res.status(404).json({ error: "That crew isn't there any more." });
+    const from = crew.chat?.seats[0]?.joinedAt;
+    const said = from ? await prisma.chatMessage.findMany({ where: { roomId: crew.chat!.id, kind: "text", createdAt: { gte: from }, userId: { notIn: [...(await blockedIds(reporterId))] } }, orderBy: { createdAt: "desc" }, take: 10, select: { text: true, user: { select: { displayName: true } } } }) : [];
+    crewId = crew.id;
+    commentText = [crew.name, ...said.reverse().map((m) => `${m.user.displayName ?? "Someone"}: ${m.text}`)].join("\n").slice(0, 4_000);
+    reportedUserId = undefined;
+    body.data.visitId = undefined; body.data.commentId = undefined; body.data.messageId = undefined;
+  } else if (body.data.messageId) {
     // Only someone in the chat can report what was said in it. Still possible after a block, which hides the chat.
     const m = await prisma.chatMessage.findFirst({
       where: { id: body.data.messageId, room: { seats: { some: { userId: reporterId } } } },
-      select: { userId: true, text: true, card: { select: { place: true, link: true } } },
+      select: { userId: true, text: true, card: { select: { place: true, link: true } }, trip: { select: { trip: true } }, vote: { select: { options: true } } },
     });
     if (!m) return res.status(404).json({ error: "That message isn't there any more." });
     reportedUserId = m.userId;
-    commentText = m.text ?? [placeNameOf(m.card?.place), m.card?.link].filter(Boolean).join(" ");
+    const asked = Array.isArray(m.vote?.options) ? m.vote.options.map((o) => placeNameOf((o as { place?: unknown }).place)).join(", ") : "";
+    commentText = m.text ?? [placeNameOf(m.card?.place), m.card?.link, (m.trip?.trip as { title?: string } | undefined)?.title, asked].filter(Boolean).join(" ");
     body.data.visitId = undefined;
     body.data.commentId = undefined;
   } else if (body.data.commentId) {
@@ -1585,7 +1598,7 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   const same = await prisma.contentReport.findFirst({
     where: {
       reporterId, status: "open", messageId: body.data.messageId ?? null, commentId: body.data.commentId ?? null,
-      visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null,
+      visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, crewId,
     },
     select: { id: true, reason: true },
   });
@@ -1594,12 +1607,12 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   const report = same ? await prisma.contentReport.update({ where: { id: same.id }, data: { reason: body.data.reason, ...(body.data.details ? { details: body.data.details } : {}) } }) : await prisma.contentReport.create({
     data: {
       reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null,
-      commentId: body.data.commentId ?? null, commentText, messageId: body.data.messageId ?? null,
+      commentId: body.data.commentId ?? null, commentText, messageId: body.data.messageId ?? null, crewId,
     },
   });
   res.status(201).json({ received: true });
   // It's hidden from everyone already (lib/moderation.ts); somebody still has to look, within 48 hours.
-  const details = report.commentText ? `${report.messageId ? "Message" : "Comment"}: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
+  const details = report.commentText ? `${report.crewId ? "Crew" : report.messageId ? "Message" : "Comment"}: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
   sendReportAlert({ id: report.id, reason: report.reason, details, visitId: report.visitId, reportedUserId: report.reportedUserId })
     .catch((e) => console.error("report alert", e));
   tellEditorsOfReport(report).catch((e) => console.error("report push", e));
@@ -1635,6 +1648,7 @@ nativeRouter.post("/blocks/:userId", requireAuth, async (req, res) => {
     }),
   ]);
   await clearFollows(userId, other);
+  await stirCrewChats([userId, other]);
   // As on Instagram, once you've chosen an account: their likes and comments go from your visits, and yours from theirs.
   const mine = await prisma.user.findUnique({ where: { id: userId }, select: { account: true } });
   if (mine?.account) {
@@ -1646,6 +1660,7 @@ nativeRouter.post("/blocks/:userId", requireAuth, async (req, res) => {
 
 nativeRouter.delete("/blocks/:userId", requireAuth, async (req, res) => {
   await prisma.blockedUser.deleteMany({ where: { blockerId: me(req).userId, blockedId: req.params.userId } });
+  await stirCrewChats([me(req).userId, req.params.userId]);
   res.status(204).end();
 });
 

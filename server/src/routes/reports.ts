@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AuthPayload } from "../lib/auth.js";
 import { requireAuth } from "../lib/auth.js";
+import { stirCrewChats } from "../lib/chats.js";
 import { prisma } from "../prisma.js";
 
 export const reportsRouter = Router();
@@ -64,6 +65,7 @@ reportsRouter.post("/blocks/:userId", requireAuth, async (req, res) => {
     update: {},
     create: { blockerId: auth.userId, blockedId },
   });
+  await stirCrewChats([auth.userId, blockedId]);
   return res.json({ blocked: true });
 });
 

@@ -71,6 +71,7 @@ struct RevealSheet: View {
             ScrollView {
                 if let o = outings.byId[outingId] { page(o) }
             }
+            .frame(maxWidth: .infinity)
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.ground)
             .navigationTitle(outings.byId[outingId]?.place.name ?? "")

@@ -43,6 +43,7 @@ final class FreeLimitsUITests: XCTestCase {
         if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
         app.navigationBars.staticTexts["The bill"].firstMatch.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch); sleep(1)
         XCTAssertTrue(total.exists, "A swipe down threw the bill away")
+        XCTAssertEqual(total.value as? String, "1,234.50", "The swipe emptied the total")
         XCUIDevice.shared.press(.home); sleep(1); app.activate(); sleep(1)
         XCTAssertEqual(total.value as? String, "1,234.50", "Leaving the app lost the total")
         app.navigationBars.buttons["Cancel"].firstMatch.tap()

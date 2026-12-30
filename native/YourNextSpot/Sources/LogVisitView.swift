@@ -675,6 +675,7 @@ struct LogVisitView: View {
                             }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
@@ -787,6 +788,8 @@ struct LogVisitView: View {
             }
             // Cancelled: the clips written for this log go too (saved ones belong to the visit).
             .onDisappear { if !clipsSaved { Videos.discard(videos); late.cancelled = true } }
+            .onChange(of: changed || savedVisit != nil, initial: true) { _, open in OpenLog.unfinished = open }
+            .onDisappear { OpenLog.unfinished = false }
             .task { await refreshShared() }
             #if !APPCLIP
             // Asked now, shown only after the verdict is in.
@@ -794,6 +797,7 @@ struct LogVisitView: View {
             #endif
             .onAppear {
                 late.cancelled = false
+                OpenLog.unfinished = changed || savedVisit != nil
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
                 Task { @MainActor in if baseline == nil { baseline = fingerprint } }
@@ -1148,6 +1152,7 @@ struct LogVisitView: View {
             // New people or a new bill go to the shared visit too.
             if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil || sentLink,
                merged.withIds != before.withIds || merged.with != before.with || bill != nil || sentLink { store.shareOuting(merged.id) }
+            store.saveNow()
             saving = false
             Haptics.verdictSaved()
             dismiss()
@@ -1254,6 +1259,8 @@ struct LogVisitView: View {
         late.saved(visit.id, store, change: store.newestChange)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
+        // On the phone before the next screen is drawn: closed within the second, the app had lost it.
+        store.saveNow()
         if let joining { OutingStore.shared.joined(joining.id) }
         // Tagged a friend: offer to link the older visits with them too, once this screen closes.
         let newlyTagged = tagged.filter { !(editing?.withIds ?? []).contains($0) }
@@ -1779,4 +1786,14 @@ enum VibeWords {
     static func isOccasion(_ v: String) -> Bool { occasionWords.contains(v) || oldOccasions.contains(v) || OwnWords.occasions.contains(v) }
     /// Every word we ever offer for this kind of spot, at any score.
     static func allSuggested(_ e: Experience) -> [String] { e.vibes + gripes(e) + Array(praise) }
+}
+
+/// A log half filled in is never swept away by an alert or a link: iOS shows one sheet at a time, so theirs waits until this one is saved or closed.
+@MainActor enum OpenLog {
+    static var unfinished = false
+    static func closed() async {
+        guard unfinished else { return }
+        while unfinished { try? await Task.sleep(for: .milliseconds(300)) }
+        try? await Task.sleep(for: .milliseconds(700))   // the sheet slides away first
+    }
 }

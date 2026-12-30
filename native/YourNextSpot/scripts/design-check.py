@@ -15,6 +15,7 @@ Checked in Sources/ (the phone app and the App Clip):
   ink3      words in Ember.ink3 (2.6:1 on cream): shapes only
   glow      a red gradient (Ember.band, Ember.hot, Ember.hotNight) outside fixed-size art
   loop      repeatForever on a screen that isn't waiting for something
+  narrow    a scrolling page that doesn't say it's as wide as the phone, so it shrinks when it runs empty
 
 One line can be let off with "// design-ok: why". Whole files are let off only in EXEMPT, with the reason.
 """
@@ -219,6 +220,31 @@ def check(sw):
         yield "glow", x.start(), x.group()
     for x in re.finditer(r"\brepeatForever\b|\.repeating\b", m):
         yield "loop", x.start(), x.group()
+    yield from narrow_pages(sw)
+
+
+# Always as wide as they're allowed, whatever is in them.
+WIDE = re.compile(r"\.readableColumn\(|maxWidth:\s*(\.infinity|\w+\s*,|\w+ \?)")
+
+
+def narrow_pages(sw):
+    """A page that scrolls up and down is only as wide as what's on it. With a few short words left it shrinks to a strip, and
+    takes its colour along. So what it holds says its own width: the modifiers straight on it, or on the scroll view."""
+    m = sw.mask
+    for x in re.finditer(r"\bScrollView\s*(\([^{}]*?\)\s*)?\{", m):
+        if x.group(1) and "horizontal" in x.group(1): continue
+        o = x.end() - 1; e = sw.match.get(o)
+        if e is None: continue
+        # Only what sits at the page's own level: a full-width button deep inside may be the very thing that goes away.
+        top, i = [], o + 1
+        while i < e:
+            if m[i] == "{" and i in sw.match: i = sw.match[i] + 1; continue
+            top.append(m[i]); i += 1
+        inside = "".join(top)
+        first = re.match(r"\s*(\w+)", inside)
+        if not first or first.group(1) not in ("VStack", "LazyVStack", "Group", "HStack", "ZStack", "ForEach", "EmberRowGroup"): continue
+        after = re.match(r"(\s*\.\w+(\([^\n]*\))?[^\n]*\n)*", m[e + 1:]).group()
+        if not (WIDE.search(inside) or WIDE.search(after)): yield "narrow", x.start(), "a page that shrinks when there's little on it: .frame(maxWidth: .infinity) or .readableColumn()"
 
 
 def main():

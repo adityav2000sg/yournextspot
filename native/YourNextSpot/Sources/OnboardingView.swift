@@ -548,6 +548,7 @@ private struct NameStep: View {
             } else {
                 ScrollView {
                     Group { if searching { results } else { tiles } }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.margin).padding(.top, 4).padding(.bottom, 16)
                 }
                 .scrollIndicators(.hidden)
@@ -864,6 +865,7 @@ private struct RevealStep: View {
                         .padding(.horizontal, 4)
                         .opacity(rest ? 1 : 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.bottom, 20)
             }
             .scrollIndicators(.hidden)

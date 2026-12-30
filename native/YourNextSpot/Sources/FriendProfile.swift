@@ -20,7 +20,7 @@ struct FriendProfile: Decodable {
             key = try c.decode(String.self, forKey: .key)
             name = loc(try c.decode(String.self, forKey: .name))
             card = try c.decodeIfPresent(ArchetypeStore.Archetype.Card.self, forKey: .card)
-            creds = (try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil
+            creds = ((try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil)?.map(\.spoken)
         }
     }
     struct Item: Decodable {

@@ -535,6 +535,7 @@ struct RootView: View {
             if Launch.has("-frameLog") { FrameLog.shared.start() }
             // Scale testing: -seedVisits 5000 adds that many synthetic visits on this phone (signed out or -demo only).
             if let n = Launch.value("-seedVisits").flatMap(Int.init), Launch.once("-seedVisits") { store.seedSynthetic(n) }
+            if Launch.once("-wrongArea") { store.seedWrongArea(); await AreaRepair.run(store) }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
             #endif
             if Launch.value("-showdown") != nil {

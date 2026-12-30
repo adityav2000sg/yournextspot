@@ -93,6 +93,24 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Where are you going?"].waitForExistence(timeout: 25)); shot("t18 no place")
     }
 
+    /// Straight after a trip is made: a place opens its own page, not planning from the start, and back lands on the trip.
+    func testAPlaceInATripJustMade() {
+        open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(3)
+        for turn in 0..<2 {
+            // The first time on the page the trip was made on, then once more from Trips.
+            if turn == 1 { app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); id("trips.next").tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 10)); sleep(1) }
+            let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee, ' OR label BEGINSWITH 'Lunch, ' OR label BEGINSWITH 'Dinner, '")).firstMatch
+            XCTAssertTrue(place.waitForExistence(timeout: 8), "No place in the trip"); scrollTo(place); place.tap()
+            let log = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Log it'")).firstMatch
+            XCTAssertTrue(log.waitForExistence(timeout: 10), "The place never opened"); shot("t25 place \(turn)")
+            XCTAssertFalse(app.staticTexts["Is this right?"].exists || app.staticTexts["Where are you going?"].exists, "Planning started again")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Back didn't land on the trip"); shot("t26 back \(turn)")
+            XCTAssertFalse(app.staticTexts["Is this right?"].exists)
+        }
+    }
+
     /// A week in Italy with nobody on Chili: trattorias, pizza and cafés, not a week of tasting menus.
     func testNobodyOnChili() {
         me = signIn("Solo " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }))

@@ -10,19 +10,21 @@ struct PlacePage: View {
     var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
-        case log, edit(Visit), visit(Visit), lists, web(URL), menu
+        case log, fullLog, edit(Visit), visit(Visit), lists, web(URL), menu, send
         var id: String {
             switch self {
             case .log: "log"
+            case .fullLog: "full-log"
             case .edit(let v): "edit-" + v.id
             case .visit(let v): "visit-" + v.id
             case .lists: "lists"
             case .web(let u): "web-" + u.absoluteString
             case .menu: "menu"
+            case .send: "send"
             }
         }
     }
-    @State private var sheet: Sheet? = Launch.once("-log") ? .log : Launch.once("-lists") ? .lists : Launch.once("-menu") ? .menu : nil
+    @State private var sheet: Sheet? = Launch.once("-log") ? .fullLog : Launch.once("-lists") ? .lists : Launch.once("-menu") ? .menu : nil
     @State private var lookupFailed = false
 
     @State private var item: MKMapItem?
@@ -53,6 +55,11 @@ struct PlacePage: View {
     @State private var allHad = false
     @State private var booking = false
     @State private var bookLink: BookingLink?
+    #if !APPCLIP
+    /// The table being booked here, or the one they have.
+    @State private var table: TableTalk?
+    @ObservedObject private var tables = Tables.shared
+    #endif
     /// Three or more people called it Obsessed: the venue has a Loved on Chili page to send them (G4).
     @State private var loved: LovedOnChili?
 
@@ -95,7 +102,11 @@ struct PlacePage: View {
             TidyStack(spacing: 0) {
                 hero
                 status.padding(.horizontal, Theme.margin).gapAbove(16)
+                theirPhotos.padding(.horizontal, Theme.margin)
                 roundActions.padding(.horizontal, Theme.margin).gapAbove(20)
+                #if !APPCLIP
+                tableRow.padding(.horizontal, Theme.margin).gapAbove(16)
+                #endif
                 if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(16).transition(.opacity) }
                 if let take { friendLead(take).padding(.horizontal, Theme.margin).gapAbove(32) }
                 standing.padding(.horizontal, Theme.margin).gapAbove(32)
@@ -150,6 +161,7 @@ struct PlacePage: View {
             }
             HeroBarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button("Send to a friend", systemImage: "paperplane") { sheet = .send }
                     Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
                         sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
                     }
@@ -192,7 +204,7 @@ struct PlacePage: View {
         .tint(pastHero ? Ember.ink : Ember.paper)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = .log }
+                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = Launch.has("-fullLog") ? .fullLog : .log }
                     // On the button, so the question opens by your thumb and not over the photo.
                     .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }
@@ -203,9 +215,13 @@ struct PlacePage: View {
             .bottomGround()
         }
         .mapItemDetailSheet(item: $placeCard)
+        #if !APPCLIP
+        .sheet(item: $table) { TableSheet(talk: $0) }
+        #endif
         .sheet(item: $sheet) { s in
             switch s {
-            case .log: LogVisitView(place: enriched)
+            case .log: QuickLogView(place: enriched)
+            case .fullLog: LogVisitView(place: enriched)
             case .edit(let v): LogVisitView(place: v.place, editing: v)
             case .visit(let v):
                 VisitDetailView(visit: store.visits.first { $0.id == v.id } ?? v,
@@ -214,6 +230,7 @@ struct PlacePage: View {
                                 onDelete: { after(sheetCloses: { withAnimation { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } }) })
             case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
+            case .send: SendPlaceSheet(place: enriched)
             case .menu: MenuSheet(place: place, had: HadDish.of(history), friends: friendDishes).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
         }
@@ -273,6 +290,16 @@ struct PlacePage: View {
         .parallax(height: Self.heroHeight)
         .clipped()
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// No photo of it here: the way to theirs, on their own site.
+    @ViewBuilder private var theirPhotos: some View {
+        if !heroPhoto, let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+            Button("See photos on their site") { sheet = .web(site) }
+                .buttonStyle(.textLink)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .transition(.opacity)
+        }
     }
 
     /// Open until when, and how far: one line under the name. Tap it for the week.
@@ -545,7 +572,13 @@ struct PlacePage: View {
             .disabled(menus.menu(place) == nil)
             .frame(maxWidth: .infinity)
             if place.experience != .coffee {
-                RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) { booking = true }
+                RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) {
+                    #if APPCLIP
+                    booking = true
+                    #else
+                    if Tables.isOn { openTable() } else { booking = true }
+                    #endif
+                }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
@@ -562,6 +595,37 @@ struct PlacePage: View {
         .modifier(RoundLabels(labels: [String(localized: "Directions"), String(localized: "Menu")]
             + (place.experience != .coffee ? [String(localized: "Book")] : []) + [String(localized: "Call")]))
     }
+
+    #if !APPCLIP
+    /// Free for everyone: only asking Chili to book counts. What the page already looked up isn't looked up again.
+    private func openTable(_ mine: BookedTable? = nil) {
+        let site = item?.url ?? Self.site(info), chat = (info?.tags?["contact:whatsapp"] ?? info?.tags?["whatsapp"]).flatMap { BookingChat.number(typed: $0) }
+        let ways = BookingWays(link: bookLink, whatsapp: TableBooking.cached(place)?.whatsapp ?? chat, phone: item?.phoneNumber ?? info?.phone, site: site,
+                               google: TableBooking.google(place, near: item?.placemark.locality ?? place.area), walkIns: info?.tags?["reservation"] == "no", hours: hours, zone: item?.timeZone ?? clock)
+        if let mine { table = TableTalk(mine, ways: ways, counts: false); return }
+        // Their page was opened for this place and nobody has said how it went: that comes first.
+        if let o = tables.waiting(place) { let t = TableTalk(o, ways: ways, counts: false, step: .details); t.ask(); table = t; return }
+        table = TableTalk(place: enriched, want: tables.begun(place), ways: ways, counts: false)
+    }
+    /// "Your table: Friday 1 January, 7 pm": tap to tell the others, change or cancel.
+    @ViewBuilder private var tableRow: some View {
+        if let t = tables.at(place) {
+            Button { openTable(t) } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Your table").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text(TableTalk.when(t)).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true)
+                }
+                .padding(.vertical, 12)
+            }
+            .buttonStyle(.row).accessibilityElement(children: .combine).accessibilityIdentifier("place.table")
+        }
+    }
+    #endif
 
     /// Many venues list only a social page as their "website": say which.
     private var siteLabel: String {

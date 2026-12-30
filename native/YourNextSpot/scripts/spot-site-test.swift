@@ -1,0 +1,50 @@
+import Foundation
+var bad = 0, n = 0
+func t(_ name: String, _ url: String, _ title: String, _ want: SpotSite.Page, area: String = "", city: String = "", h1: String = "") {
+    n += 1
+    let got = SpotSite(name: name, area: area, city: city).judge(URL(string: url)!, html: "<html><head><title>\(title)</title></head><body><h1>\(h1)</h1></body></html>")
+    if got != want { bad += 1; print("✗ \(name) \(url) «\(title)»: \(got), not \(want)") }
+}
+// Somebody else's site
+t("Cafebiz", "https://www.shangri-la.com/", "Shangri-La Hotels and Resorts | Official Site", .elsewhere)
+t("Cafebiz", "https://www.shangri-la.com/singapore/traders/", "Hotel in Orchard, Singapore | Traders Hotel", .elsewhere, area: "Tanglin", city: "Singapore")
+t("Shang Palace", "https://www.shangri-la.com/", "Shangri-La Hotels and Resorts", .elsewhere)
+t("Marriott Café", "https://www.marriott.com/", "Marriott Bonvoy Hotels", .elsewhere)
+t("Summer Palace", "https://www.regenthotels.com/regent-singapore", "Regent Singapore, a Regent Hotel", .elsewhere)
+t("Summer Palace", "https://hotel.com/dining/winter-palace", "Winter Palace", .elsewhere)
+t("Shoukouwa Shinjidai", "https://www.fullertonhotels.com/", "Fullerton Hotels", .elsewhere)
+t("The Coffee Bar", "https://www.mall.sg/", "The Mall: shops, bars and coffee", .elsewhere)
+t("Tanglin Café", "https://www.hoteljen.com/singapore/tanglin", "Hotel Jen Tanglin Singapore", .elsewhere, area: "Tanglin", city: "Singapore")
+t("Parkway Grill", "https://www.park.com/", "Park Hotels", .elsewhere)
+t("Atlas", "https://www.parkviewsquare.com/", "Parkview Square", .elsewhere)
+t("Odette", "https://www.nationalgallery.sg/", "National Gallery Singapore", .elsewhere)
+t("Zuma", "https://www.difc.ae/", "DIFC, Dubai's financial centre", .elsewhere)
+t("Cafebiz", "https://casino-news.xyz/", "Best online casinos", .elsewhere)
+t("Regent Grill", "https://www.regenttaipei.com/", "Regent Taipei | Luxury hotel", .elsewhere)
+t("Regent Grill", "https://www.regent.com/", "Regent Hotels", .elsewhere)
+// About the spot, on somebody else's
+t("Shang Palace", "https://www.shangri-la.com/singapore/shangrila/dining/restaurants/shang-palace/", "Shang Palace | Shangri-La Singapore", .about)
+t("Summer Palace", "https://www.regenthotels.com/regent-singapore/dining/summer-palace", "", .about)
+t("Odette", "https://www.nationalgallery.sg/visit/dining/odette", "Odette | National Gallery", .about)
+t("Colony", "https://www.ritzcarlton.com/en/hotels/sinrz/dining/", "Dining", .about, h1: "Colony")
+// Its own
+t("Burnt Ends", "https://www.burntends.com.sg/", "Home", .own)
+t("Odette", "https://www.odetterestaurant.com/", "", .own)
+t("Atlas", "https://atlasbar.sg/", "ATLAS Bar Singapore", .own)
+t("Chye Seng Huat Hardware", "https://www.cshhcoffee.com/", "", .own)
+t("Chye Seng Huat Hardware", "https://www.somethingelse.com/", "Chye Seng Huat Hardware | Coffee", .own)
+t("PS.Cafe at Harding Road", "https://www.pscafe.com/", "", .own)
+t("The Tippling Club", "https://www.tipplingclub.com/", "", .own)
+t("Joe's Pizza", "https://www.joespizzanyc.com/", "", .own)
+t("Joe’s Pizza", "https://order.example.com/", "Joe&#39;s Pizza", .own)
+t("Café de Flore", "https://cafedeflore.fr/", "", .own)
+t("Reif Japanese Kushiyaki", "https://www.reifkushiyaki.com/", "Reif Japanese Kushiyaki", .own)
+t("Zuma Dubai", "https://zumarestaurant.com/", "Zuma", .own, city: "Dubai")
+t("Starbucks", "https://www.starbucks.com.sg/", "", .own)
+t("COYA Dubai", "https://www.coyarestaurant.com/", "COYA", .own, area: "Jumeirah", city: "Dubai")
+t("Common Man Coffee Roasters", "https://commonmancoffeeroasters.com/", "", .own)
+t("شاي مخمخة", "https://makhmakha.example/", "شاي مخمخة | الرئيسية", .own)
+t("Tartine Bakery", "https://tartinebakery.com/", "", .own)
+t("The Coffee Bar", "https://www.thecoffeebar.com/", "", .own)
+t("Bo.lan", "https://www.bolan.co.th/", "", .own)
+print(bad == 0 ? "✓ \(n) of \(n)" : "\(bad) of \(n) wrong"); exit(bad == 0 ? 0 : 1)

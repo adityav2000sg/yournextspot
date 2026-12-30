@@ -114,7 +114,7 @@ struct VerdictButtons: View {
     var body: some View {
         // Accessibility sizes get a row each, so every word is readable.
         let tall = typeSize.isAccessibilitySize
-        let layout = tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let layout = tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(ByWidth())
         layout {
             ForEach(Rating.allCases) { r in
                 Button { pick(r) } label: { face(r, tall: tall) }
@@ -138,14 +138,37 @@ struct VerdictButtons: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 34, height: 28)
             // Bold keeps its room, so the row never shifts when you pick.
-            Text(r.short).scaledFont(tall ? 17 : 13, .bold, cap: 1.4).opacity(0)
-                .overlay { Text(r.short).scaledFont(tall ? 17 : 13, on ? .bold : .medium, cap: 1.4).foregroundStyle(Ember.ink) }
+            Text(r.short).scaledFont(tall ? 17 : 13, .bold, cap: tall ? 1.4 : 1.2).opacity(0)
+                .overlay { Text(r.short).scaledFont(tall ? 17 : 13, on ? .bold : .medium, cap: tall ? 1.4 : 1.2).foregroundStyle(Ember.ink) }
                 .lineLimit(1).minimumScaleFactor(0.7)
             if tall { Spacer(minLength: 0) }
         }
         .frame(maxWidth: .infinity, minHeight: tall ? 48 : 62)
         .opacity(picked == nil || on ? 1 : 0.28)
         .contentShape(Rectangle())
+    }
+}
+
+/// A row whose children get the room their words need, and an equal share of what's left. In equal columns "Obsessed" filled
+/// its own and touched "Go back". Too little room for all: each gives up the same part, so none is smaller than the rest.
+private struct ByWidth: Layout {
+    private func widths(_ subviews: Subviews, in total: CGFloat) -> [CGFloat] {
+        let own = subviews.map { $0.sizeThatFits(.unspecified).width }, all = own.reduce(0, +)
+        guard all > 0 else { return own }
+        return all > total ? own.map { $0 * total / all } : own.map { $0 + (total - all) / CGFloat(own.count) }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let own = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +)
+        let total = proposal.width.map { $0.isFinite ? $0 : own } ?? own
+        let w = widths(subviews, in: total)
+        return CGSize(width: total, height: zip(subviews, w).map { $0.sizeThatFits(.init(width: $1, height: nil)).height }.max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (s, w) in zip(subviews, widths(subviews, in: bounds.width)) {
+            s.place(at: CGPoint(x: x, y: bounds.minY), proposal: .init(width: w, height: bounds.height))
+            x += w
+        }
     }
 }
 
@@ -202,7 +225,7 @@ struct PlaceHero<Lead: View>: View {
             // Taller when a long name in large text needs it: at a fixed height the top of the name was cut off.
             .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
             .fixedSize(horizontal: false, vertical: true)
-            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize.isAccessibilitySize ? 0.9 : 0.45)) }
+            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3)) }
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()

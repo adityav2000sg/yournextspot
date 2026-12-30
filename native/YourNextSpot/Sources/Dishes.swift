@@ -81,6 +81,8 @@ struct DishListEditor: View {
     var tint: Color = Ember.ember
     /// A dish went in and the field is ready for the next: the page keeps it in view.
     var onNext: () -> Void = {}
+    /// Each letter of a dish that isn't on the list yet.
+    var onTyping: (String) -> Void = { _ in }
     static let nextField = "dish.next"
     @State private var draft = ""
     /// Goes up when the field is emptied from outside it.
@@ -132,6 +134,7 @@ struct DishListEditor: View {
         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         .animation(Weight.fade, value: items.count)
         .onChange(of: next) { _, _ in onNext() }
+        .onChange(of: draft) { _, d in onTyping(d) }
     }
 
     /// Marks a dish as a standout: an outline star when off, filled ember when on.

@@ -182,6 +182,7 @@ struct FriendsRanking<Actions: View>: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var profiles = FriendProfiles.shared
     @ObservedObject private var boards = Leaderboards.shared
+    @ObservedObject private var chats = Chats.shared
     @AppStorage("leaderboard.period") private var periodRaw = BoardPeriod.month.rawValue
     @AppStorage("leaderboard.metric") private var metricRaw = BoardMetric.newSpots.rawValue
     /// The page stays a page: past this many, See all has the rest.
@@ -193,7 +194,12 @@ struct FriendsRanking<Actions: View>: View {
     private var metric: BoardMetric { BoardMetric(rawValue: metricRaw) ?? .newSpots }
 
     private struct Row: Identifiable {
-        let friend: Friend, me: Bool, rank: Int?, count: Int?, line: String
+        let friend: Friend, me: Bool, rank: Int?, count: Int?
+        var line: String
+        /// Your chat is the newest thing about them: the row says it, and opens it.
+        var chat = false
+        /// And you haven't read it.
+        var new = false
         var id: String { me ? "me" : friend.id }
     }
 
@@ -213,7 +219,13 @@ struct FriendsRanking<Actions: View>: View {
             Row(friend: r.friend, me: false, rank: nil,
                 count: period.wrappedValue == .all && metric == .newSpots && r.summary.sharing ? r.summary.spots : nil, line: FriendListRow.line(r))
         }
-        return out
+        let went = Dictionary(known.map { ($0.friend.id, $0.last?.visitDate) }, uniquingKeysWith: { a, _ in a })
+        return out.map { r in
+            guard !r.me, let said = chats.line(r.friend.id, since: went[r.friend.id] ?? nil) else { return r }
+            var r = r
+            r.line = said.words; r.chat = true; r.new = said.new
+            return r
+        }
     }
 
     var body: some View {
@@ -224,7 +236,8 @@ struct FriendsRanking<Actions: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             LineTabs(options: BoardPeriod.allCases.map { ($0, $0.short) }, selection: period) { measure }
             VStack(spacing: 0) {
-                ForEach(all.prefix(Self.most)) { r in
+                // Somebody waiting for an answer is never hidden behind See all.
+                ForEach(Array(all.prefix(Self.most)) + all.dropFirst(Self.most).filter(\.new)) { r in
                     row(r).lineBelow()
                 }
             }
@@ -268,16 +281,16 @@ struct FriendsRanking<Actions: View>: View {
     }
 
     @ViewBuilder private func row(_ r: Row) -> some View {
-        let label = FriendRankRow(rank: r.rank, count: r.count, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1) {
+        let label = FriendRankRow(rank: r.rank, count: r.count, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1, unread: r.new ? max(1, chats.rows[r.friend.id]?.unread ?? 1) : 0) {
             if r.me { MyFace(size: 48) } else { Avatar(friend: r.friend, size: 48) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.new ? String(localized: "New message") : nil, r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         if r.me {
             Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.row).accessibilityHint("Opens your Passport")
         } else {
-            ZoomLink(value: Route.friend(r.friend)) { label }.buttonStyle(.row)
-                .accessibilityHint("Opens \(TasteMatch.first(r.friend.name))'s Passport")
+            ZoomLink(value: r.chat ? Route.chat(r.friend) : Route.friend(r.friend)) { label }.buttonStyle(.row)
+                .accessibilityHint(r.chat ? "Opens your chat with \(TasteMatch.first(r.friend.name))" : "Opens \(TasteMatch.first(r.friend.name))'s Passport")
                 .contextMenu { actions(r.friend) }
                 .friendActionDialogs(on: r.friend, blocking: $blocking, removing: $removing, reporting: $reporting)
         }
@@ -290,6 +303,9 @@ struct FriendRankRow<Face: View>: View {
     let rank: Int?, count: Int?
     let name: String, line: String
     var top = false
+    /// How many things they've said that you haven't read: the line is in ink, and that number stands where the count was.
+    var unread = 0
+    private var new: Bool { unread > 0 }
     @ViewBuilder var face: Face
     @ScaledMetric(relativeTo: .body) private var rankWidth: CGFloat = 27
 
@@ -301,11 +317,14 @@ struct FriendRankRow<Face: View>: View {
             face.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                if !line.isEmpty { Text(line).font(.system(.subheadline, weight: new ? .medium : .regular)).foregroundStyle(new ? Ember.ink : Ember.ink2).lineLimit(2) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading).words()
-            if let count {
+            if new {
+                Text(unread > 99 ? "99+" : "\(unread)").font(.system(.footnote, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.paper).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 8).frame(minWidth: 24, minHeight: 24).background(Ember.yes, in: Capsule()).accessibilityHidden(true)
+            } else if let count {
                 Text("\(count)").typo(.section).monospacedDigit().foregroundStyle(Ember.ink).lineLimit(1).fixedSize()
             }
         }

@@ -651,13 +651,14 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
 
     private static func vouch(_ v: SmartPicks.Vouch) -> ExploreVouch? {
+        // Google's rating may not stand beside Apple's map, and Explore is one.
+        guard v.kind != "crowd" else { return nil }
         let k: ExploreVouch.Kind = switch v.kind {
         case "favourite": .mine
         case "friend": .friend
         case "guide": .guide
         case "press", "instagram": .press
         case "chili": .chili
-        case "crowd": .crowd
         default: .people   // a kind this build doesn't know yet is still a vote
         }
         return ExploreVouch(kind: k, line: v.line, source: v.source, url: v.url)
@@ -707,7 +708,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let want = text == nil ? (kind == .coffee ? "coffee" : kind == .bar ? "bar" : "restaurant") : ""
         let picks = await SmartPicks.rank(cands, store: store, want: want, openNow: openNow, alsoSkip: Array(skipped),
                                           here: CLLocation(latitude: center.latitude, longitude: center.longitude),
-                                          radius: min(40_000, max(100, radius)), includeFound: true, strict: true, alsoLoved: groupLoved)
+                                          radius: min(40_000, max(100, radius)), includeFound: false, strict: true, alsoLoved: groupLoved)
         guard gen == generation, let picks else { return }
         lastRanked = picks
         assemble()
@@ -1137,6 +1138,7 @@ struct ExploreView: View {
                 }
                 if resolving { suggestionRow(icon: "mappin.and.ellipse", title: String(localized: "Finding the area"), subtitle: String(localized: "One moment")).redacted(reason: .placeholder) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
         }
         .scrollDismissesKeyboard(.immediately)
@@ -1326,6 +1328,7 @@ struct ExploreView: View {
                         }
                         Color.clear.frame(height: 40)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.margin)
                 }
                 .scrollIndicators(.hidden)

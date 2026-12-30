@@ -30,11 +30,15 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
               CLLocation(latitude: here.latitude, longitude: here.longitude)
                 .distance(from: CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) < 50_000
         else { return }
+        // One of the answers to "Where were you?" later on.
+        Headed.note(place)
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.
-            guard Notify.enabled(.howWasIt) else { return }
-            TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
+            guard NudgeBook.may(.howWasIt) else { return }
+            NudgeBook.add("nudge-" + place.id, .howWasIt, place: place.id, at: .now.addingTimeInterval(2.5 * 3600))
+            let ask = Say.howWas(place.name, friends: Said.names(at: place))
+            TripNudge.schedule(title: ask.title, body: ask.body, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
                                attachment: NotificationArt.howWasItArt(place))
         }
         // The old "on your way" Live Activity (builds before 1.3) is gone: clear any still on the Lock Screen.
@@ -50,7 +54,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     /// Logged it: no need to ask, and the trip is over.
     func logged(_ place: Place) {
-        TripNudge.cancel(placeID: place.id)
+        TripNudge.cancel(placeID: place.id); NudgeBook.remove("nudge-" + place.id)
         NotificationArt.cancelDwell(place.id)
         MorningAfter.cancel(placeID: place.id)
     }
@@ -62,8 +66,16 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         if notification.request.content.userInfo["kind"] as? String == "friends" {
             Task { @MainActor in await Store.shared.pullFriends() }
         }
+        // Something said in a chat: Friends catches up, and nothing drops over the chat you're reading it in.
+        let said = notification.request.content.userInfo["kind"] as? String == "chat" ? notification.request.content.userInfo["friendId"] as? String : nil
+        if let said {
+            Task { @MainActor in await Chats.shared.load(force: true); if Chats.shared.onScreen == said { await Chats.shared.refresh(said) } }
+        }
         // On the main thread, like the answer below.
-        DispatchQueue.main.async { done([.banner, .sound]) }
+        DispatchQueue.main.async {
+            let reading = said != nil && MainActor.assumeIsolated { Chats.shared.onScreen == said }
+            done(reading ? [] : [.banner, .sound])
+        }
     }
 
     // Not the `async` version of this: that one answers iOS off the main thread, and iOS then closes the app
@@ -84,6 +96,16 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String
         let action = response.actionIdentifier
+        let note = response.notification.request.identifier
+        await MainActor.run { NudgeBook.opened(note) }
+        // Answered on the alert itself: the words go, and nothing opens.
+        if kind == "chat", action == "reply" {
+            let who = response.notification.request.content.title, messageId = info["messageId"] as? String
+            if let words = (response as? UNTextInputNotificationResponse)?.userText, let id = info["friendId"] as? String, !id.isEmpty {
+                await Chats.shared.answer(words, to: id, name: who, after: messageId)
+            }
+            return
+        }
         // Answers from the banner itself (a verdict, snooze, take me there) open nothing in Chili.
         if !action.hasPrefix("rate-"), action != "snooze", action != "go" { await OpenLog.closed() }
         #if !APPCLIP
@@ -138,13 +160,9 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         #endif
-        // The evening check-in: straight to search, to log today's spot. Last week's note: your Passport.
+        // An older build's evening check-in, still on the lock screen: Log it, which knows where you were or asks.
         if kind == "checkin" {
-            await MainActor.run { AppRouter.shared.openSearch = true }
-            return
-        }
-        if kind == "week" {
-            await MainActor.run { AppRouter.shared.tab = "passport" }
+            await MainActor.run { AppRouter.shared.logNearest() }
             return
         }
         if kind == "recap" || kind == "friends" {
@@ -165,7 +183,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             await MainActor.run { Self.quickRate(place, r, on: date ?? .now) }
             return
         }
-        if kind == "friday" || kind == "logged" {
+        if kind == "place" || kind == "friday" || kind == "logged" {
             await MainActor.run { self.showPlace = place }
             return
         }

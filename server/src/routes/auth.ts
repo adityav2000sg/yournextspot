@@ -3,10 +3,11 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma.js";
 import { sendOtpEmail } from "../lib/email.js";
-import { env, canEmailAnyone, hasEmail } from "../env.js";
+import { env, hasEmail } from "../env.js";
 import { clearToken, issueToken, readToken } from "../lib/auth.js";
 import { ensureDefaultLockers } from "../lib/lockers.js";
-import { deleteAccount } from "../lib/account.js";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 export const authRouter = Router();
 
@@ -36,7 +37,7 @@ authRouter.post("/request-otp", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: "Enter a valid email." });
   }
-  if (env.isProd && !canEmailAnyone) {
+  if (env.isProd && !hasEmail) {
     return res.status(503).json({
       error: "Email sign-in is temporarily unavailable.",
     });
@@ -147,8 +148,23 @@ authRouter.patch("/me", async (req, res) => {
 authRouter.delete("/account", async (req, res) => {
   const auth = readToken(req);
   if (!auth) return res.status(401).json({ error: "Not signed in." });
-  const exists = await prisma.user.findUnique({ where: { id: auth.userId }, select: { id: true } });
-  if (exists) await deleteAccount(auth.userId);
+  const photos = await prisma.spotPhoto.findMany({
+    where: { userId: auth.userId },
+    select: { imageUrl: true },
+  });
+  await prisma.$transaction([
+    prisma.review.deleteMany({ where: { userId: auth.userId } }),
+    prisma.spotPhoto.deleteMany({ where: { userId: auth.userId } }),
+    prisma.user.delete({ where: { id: auth.userId } }),
+  ]);
+  await Promise.all(photos.map(async ({ imageUrl }) => {
+    const fileName = path.basename(new URL(imageUrl, "http://local").pathname);
+    try {
+      await fs.unlink(path.join(env.uploadDir, fileName));
+    } catch {
+      // Missing files should not prevent account deletion.
+    }
+  }));
   clearToken(res);
   res.status(204).end();
 });

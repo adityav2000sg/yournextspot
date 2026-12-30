@@ -30,7 +30,11 @@ enum NotificationArt {
             UNNotificationAction(identifier: "rate-\(r.rawValue)", title: r.word, options: [], icon: UNNotificationActionIcon(systemImageName: icon))
         }
         let howWas = UNNotificationCategory(identifier: TripNudge.category, actions: rate, intentIdentifiers: [], options: [])
-        AlertLine.categories([walk, trip, howWas])
+        // A friend's message: hold it and write back, without opening Chili. The name is the server's (server/src/lib/push.ts).
+        let answer = UNTextInputNotificationAction(identifier: "reply", title: String(localized: "Reply"), options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
+                                                   textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Message"))
+        let chat = UNNotificationCategory(identifier: "chat", actions: [answer], intentIdentifiers: [], options: [])
+        AlertLine.categories([walk, trip, howWas, chat])
     }
 
     /// The best picture we already have on the phone for a place. Never downloads anything (notifications fire in
@@ -59,59 +63,47 @@ enum NotificationArt {
 
     // MARK: Walk past
 
-    static func postWalkPast(_ p: Place, metres: Double?, savedOn: Date?) async {
+    static func postWalkPast(_ p: Place, metres: Double?) async {
         let mins = metres.map { max(1, Int(($0 / 80).rounded())) }
         let c = UNMutableNotificationContent()
-        let lines: [(String, String)] = [
-            (String(localized: "\(p.name) is right here"), String(localized: "It's on your hit list. Today could be the day.")),
-            (String(localized: "Psst. \(p.name) is round the corner"), String(localized: "You saved it for a reason. Go and find out why.")),
-            (String(localized: "You're steps from \(p.name)"), String(localized: "The one on your hit list. Got a minute?")),
-        ]
-        let pick = lines[Int(UInt(bitPattern: p.id.hashValue) % UInt(lines.count))]
-        c.title = pick.0
-        c.body = pick.1
-        c.subtitle = [p.realCuisine.map(loc), p.area.isEmpty ? nil : p.area, mins.map { String(localized: "\($0) min walk") }].compactMap { $0 }.joined(separator: " · ")
+        c.say(Say.nearby(p.name, minutes: mins, saved: HitSince.month(p.id), note: Said.note(p)))
+        c.subtitle = [p.realCuisine.map(loc), p.area.isEmpty ? nil : p.area].compactMap { $0 }.joined(separator: " · ")
         c.sound = .default
         c.categoryIdentifier = walkCategory
         c.threadIdentifier = "walk-past"
         c.relevanceScore = 0.8
         c.interruptionLevel = .active
         c.userInfo = ["kind": "walk", "placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
-        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: savedOn)
+        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: nil)
         c.attachments = attachment(file(art, name: "walk"))
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "walk-" + p.id, content: c, trigger: nil))
+        NudgeBook.add("walk-" + p.id, .walkPast, place: p.id)
     }
 
     /// An old favourite, when you're back in its city after a long while.
-    static func postFavourite(_ p: Place, rating: Rating, lastVisit: Date, metres: Double?) async {
+    static func postFavourite(_ p: Place, last: Visit, metres: Double?) async {
         let mins = metres.map { max(1, Int(($0 / 80).rounded())) }
-        let sameYear = Calendar.current.isDate(lastVisit, equalTo: .now, toGranularity: .year)
-        let since = lastVisit.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
         let c = UNMutableNotificationContent()
-        c.title = String(localized: "Long time no see")
-        c.body = String(localized: "You called \(p.name) \(rating.word) and haven't been back since \(since).")
-        c.subtitle = [p.area.isEmpty ? nil : p.area, mins.map { String(localized: "\($0) min walk") }].compactMap { $0 }.joined(separator: " · ")
+        c.say(Say.favourite(p.name, minutes: mins, last: Said.last(last)))
+        c.subtitle = p.area
         c.sound = .default
         c.categoryIdentifier = walkCategory
         c.threadIdentifier = "walk-past"
         c.relevanceScore = 0.7
         c.userInfo = ["kind": "walk", "placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
-        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: nil, badge: String(localized: "You said \(rating.word)"))
+        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: nil, badge: String(localized: "You said \(last.rating.word)"))
         c.attachments = attachment(file(art, name: "fav"))
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "walk-" + p.id, content: c, trigger: nil))
+        NudgeBook.add("walk-" + p.id, .favourites, place: p.id)
     }
 
     /// Still there 45 minutes later: you probably went in. Cancelled if you leave sooner or log it.
     static func scheduleDwell(_ p: Place, after seconds: TimeInterval = 45 * 60) {
         // Home asks too, in "Waiting on you", once the question is due.
         DwellLog.shared.record(p, at: Date.now.addingTimeInterval(max(60, seconds)))
+        guard NudgeBook.may(.howWasIt) else { return }
         let c = UNMutableNotificationContent()
-        c.title = String(localized: "So... how was \(p.name)?")
-        c.body = switch p.experience {
-        case .restaurant: String(localized: "Rate it before the food coma wins.")
-        case .coffee: String(localized: "Rate it while the caffeine's still talking.")
-        case .bar: String(localized: "Rate it while you still remember the order.")
-        }
+        c.say(Say.howWas(p.name, friends: Said.names(at: p)))
         c.sound = .default
         c.categoryIdentifier = TripNudge.category
         c.threadIdentifier = "nudges"
@@ -119,50 +111,41 @@ enum NotificationArt {
         c.attachments = attachment(howWasItArt(p))
         AlertLine.add(UNNotificationRequest(identifier: "dwell-" + p.id, content: c,
                                                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, seconds), repeats: false)))
+        NudgeBook.add("dwell-" + p.id, .howWasIt, place: p.id, at: .now.addingTimeInterval(max(60, seconds)))
     }
 
     static func cancelDwell(_ placeID: String) {
         DwellLog.shared.remove(placeID)
-        AlertLine.remove(["dwell-" + placeID])
+        AlertLine.remove(["dwell-" + placeID]); NudgeBook.remove("dwell-" + placeID)
     }
 
     // MARK: Landing somewhere new
 
-    /// Three versions: you've been before, friends have picks, or a blank map.
-    static func postArrival(city: String, trip: Social.Trip?, mine: [Visit], here: CLLocation, at when: Date?) async {
+    /// Somewhere you loved there, or somewhere your friends do. Neither: nothing is sent. Says whether it was.
+    @discardableResult static func postArrival(city: String, trip: Social.Trip?, mine: [Visit], here: CLLocation, at when: Date?) async -> Bool {
         let c = UNMutableNotificationContent()
         let spots = Set(mine.map(\.place.id)).count
-        let names = Array(Set((trip?.places ?? []).flatMap { $0.friends.map(\.first) })).sorted()
-        let who: String
-        switch names.count {
-        case 0: who = String(localized: "Your friends")
-        case 1: who = names[0]
-        case 2: who = String(localized: "\(names[0]) and \(names[1])")
-        default: who = String(localized: "\(names[0]) and \(names.count - 1) friends")
-        }
         var lines: [(String, Color, String)] = []
-        if spots > 0 {
-            let loved = Facts.spots(mine).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
-            let best = (loved.isEmpty ? mine.map(\.place) : loved)
-                .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
-            c.title = String(localized: "\(locCity(city)), round two.")
-            var body = [String(localized: "Your \(spots) spots are still here.")]
-            if let best {
-                let mins = Int((here.distance(from: CLLocation(latitude: best.lat, longitude: best.lng)) / 80).rounded())
-                body.append(mins <= 30 ? String(localized: "\(best.name) is \(max(1, mins)) minutes away.")
-                            : String(localized: "\(best.name) still has your name on it."))
-            }
-            if let trip { body.append(String(localized: "Plus \(trip.places.count) from \(who).")) }
-            c.body = body.joined(separator: " ")
-            var seen = Set<String>()
-            for v in mine where seen.insert(v.place.id).inserted && lines.count < 3 { lines.append((v.place.name, v.place.experience.color, v.rating.word)) }
-        } else if let trip {
-            c.title = String(localized: "Welcome to \(locCity(city)).")
-            c.body = String(localized: "\(who) left you \(trip.places.count) spots worth the trip. Your list is ready.")
+        // Obsessed first, then the nearest.
+        let loved = Said.loved(mine).sorted { a, b in
+            if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
+            return here.distance(from: CLLocation(latitude: a.place.lat, longitude: a.place.lng)) < here.distance(from: CLLocation(latitude: b.place.lat, longitude: b.place.lng))
+        }
+        let theirs = trip?.places.first { !ClosedPlaces.shared.isClosed($0.place.place) }
+        if let best = loved.first {
+            c.say(Say.backIn(locCity(city), loved: best.place.name, last: Said.last(best), more: trip?.places.count ?? 0))
+            for v in loved.prefix(3) { lines.append((v.place.name, v.place.experience.color, v.rating.word)) }
+        } else if let trip, let theirs {
+            // Those who are obsessed, or else those who'd go back.
+            let mad = theirs.friends.filter { $0.verdict == Rating.obsessed.rawValue }
+            let who = (mad.isEmpty ? theirs.friends : mad).map(\.first)
+            guard let line = Say.friendsIn(locCity(city), place: theirs.place.name, names: who, obsessed: !mad.isEmpty, kind: Said.kind(theirs.place.experience),
+                                           area: theirs.place.area, note: Say.Quote(theirs.friends.count == 1 ? who.first : nil, theirs.note),
+                                           more: trip.places.count - 1) else { return false }
+            c.say(line)
             for p in trip.places.prefix(3) { lines.append((p.place.name, p.place.experience.color, p.friends.first?.first ?? "")) }
         } else {
-            c.title = String(localized: "Landed in \(locCity(city)).")
-            c.body = String(localized: "Your map here is blank. Let's fix that.")
+            return false
         }
         c.sound = .default
         c.categoryIdentifier = tripCategory
@@ -176,6 +159,8 @@ enum NotificationArt {
             trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
         }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "arrival-" + city, content: c, trigger: trigger))
+        NudgeBook.add("arrival-" + city, .arrival, at: when ?? .now)
+        return true
     }
 
     // MARK: How was it

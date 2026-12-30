@@ -6,6 +6,9 @@ struct FriendsView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var router = AppRouter.shared
+    #if !APPCLIP
+    @ObservedObject private var tab = TabStore.shared
+    #endif
     /// A NavigationPath, not [Route]: a friend's menu pushes a FriendTake (the spot, with their take up top).
     @State private var path = NavigationPath()
     @State private var showProfile = false
@@ -78,6 +81,12 @@ struct FriendsView: View {
                                     PastVisitsRow().transition(.opacity)
                                     if !store.friendVisits.isEmpty { Hairline() }
                                 }
+                                #if !APPCLIP
+                                if tab.shows {
+                                    TabRow()
+                                    if !store.friendVisits.isEmpty { Hairline() }
+                                }
+                                #endif
                                 if !store.friendVisits.isEmpty {
                                     NavigationLink(value: FriendFeedPage()) {
                                         PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))
@@ -114,6 +123,15 @@ struct FriendsView: View {
                 store.seedRequests()
                 if Launch.once("-requestsPage") { try? await Task.sleep(for: .milliseconds(600)); path.append(RequestsPage()) }
             }
+            // -chat f-priya (with -tab friends): your chat with that friend.
+            .task {
+                guard let id = Launch.value("-chat"), Launch.once("-chat") else { return }
+                // The list may still be on its way.
+                for _ in 0..<60 where !store.friends.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let f = store.friends.first(where: { $0.id == id }) {
+                    try? await Task.sleep(for: .milliseconds(600)); path.append(Route.chat(f))
+                }
+            }
             // -friend f-priya (with -tab friends): opens that friend's profile, for screenshots.
             .task {
                 if let id = Launch.value("-friend"), Launch.once("-friend"), let f = store.friends.first(where: { $0.id == id }) {
@@ -124,7 +142,10 @@ struct FriendsView: View {
             }
             .pullToRefresh {
                 await ActivityStore.shared.load(force: true)
-                await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
+                await store.pullFriends(); await Chats.shared.load(force: true); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
+                #if !APPCLIP
+                await tab.load()
+                #endif
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
@@ -132,12 +153,20 @@ struct FriendsView: View {
             .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
             #endif
             .task(id: store.friends.map(\.id)) {
+                await Chats.shared.load()
                 if session.signedIn, !store.friends.isEmpty { await past.load() }
                 await profiles.loadAll(store.friends)
             }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
+            // A message push, or a place just sent: that chat, on top of Friends.
+            .onReceive(router.$openChat) { f in
+                guard let f else { return }
+                router.openChat = nil
+                guard Chats.isOn, Chats.shared.onScreen != f.id else { return }
+                path.append(Route.chat(store.friends.first { $0.id == f.id } ?? f))
+            }
             // A crew push (or -crew): open that crew on top of Friends.
             .onReceive(router.$openCrew) { ref in
                 guard let ref else { return }
@@ -155,6 +184,14 @@ struct FriendsView: View {
             .navigationDestination(for: RequestsPage.self) { _ in
                 RequestsView { f in path.append(Route.friend(f)) }
             }
+            #if !APPCLIP
+            .task(id: session.signedIn) { if session.signedIn || AppConfig.demo { await tab.load() } }
+            .onReceive(router.$openTab) { on in
+                guard on else { return }
+                router.openTab = false
+                path.append(Route.tab)
+            }
+            #endif
             .onReceive(router.$openRequests) { on in
                 guard on else { return }
                 router.openRequests = false
@@ -186,6 +223,7 @@ struct FriendsView: View {
     /// Held on a friend's row: their Passport, their latest spot, then mute, remove, report and block.
     @ViewBuilder private func friendActions(_ f: Friend) -> some View {
         Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
+        if Chats.isOn { Button("Message \(first(f.name))", systemImage: "bubble.left") { path.append(Route.chat(f)) } }
         if let v = store.friendVisits.filter({ $0.friend.id == f.id }).max(by: { $0.createdAt < $1.createdAt }) {
             Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
         }

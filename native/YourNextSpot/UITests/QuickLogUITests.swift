@@ -1,0 +1,250 @@
+import XCTest
+
+/// Log it in two taps: Log it, then how it was. Runs on the demo's spots with `-here` standing in for where you are;
+/// nothing reaches the server.
+///
+///     TEST_RUNNER_LOG_OUT=/some/folder keeps a picture of every step.
+final class QuickLogUITests: XCTestCase {
+    private var app: XCUIApplication!
+    override func setUp() { continueAfterFailure = false }
+
+    // MARK: Naming the place
+
+    /// At the table: it knows the place, the verdict saves it, Done goes home.
+    func testTwoTapsAtTheTable() {
+        launch(here: "cicheti")
+        logIt()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8), "It didn't name the place by itself")
+        sleep(1); shot("1-ask")
+        for v in ["Never again", "Meh", "Solid", "Would go back", "Obsessed"] { XCTAssertNotNil(onScreen(v), "\(v) isn't on the first screen") }
+        verdict("Would go back").tap()
+        done("2-saved")
+        XCTAssertTrue(app.buttons["Undo"].exists, "No way back on the finished card")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Log it"].firstMatch.waitForExistence(timeout: 8)); sleep(1)
+        XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("3-home")
+    }
+
+    /// Two on one spot: it asks which, and takes the one you say.
+    func testTwoPlacesOnOneSpot() {
+        launch(here: "cicheti,kiln")
+        logIt()
+        XCTAssertTrue(app.staticTexts["Which one are you at?"].waitForExistence(timeout: 8), "It guessed")
+        XCTAssertNil(onScreen("Would go back"), "A verdict before there's a place"); sleep(1); shot("mall")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kiln'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Kiln.'")).firstMatch.exists, "Not the one that was tapped")
+    }
+
+    /// On the sofa after dinner out: last night's booking is there to tap, and it's logged for last night.
+    func testWhereWereYou() {
+        launch(here: "none", ["-pending", "1"])
+        logIt()
+        XCTAssertTrue(app.staticTexts["Where were you?"].waitForExistence(timeout: 8)); sleep(1); shot("where")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Last night'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Yesterday'")).firstMatch.exists, "Not on the day it was"); shot("where-ask")
+    }
+
+    /// Nothing to go on: straight to the search, and closing that closes Log it.
+    func testNothingToGoOn() {
+        launch(here: "none")
+        logIt()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8), "No search"); shot("search")
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
+        XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable)
+    }
+
+    /// The wrong place: find another, and closing the search comes back to the question.
+    func testFindAnotherAndBack() {
+        launch(here: "cicheti")
+        logIt()
+        let other = app.buttons["Find another place"]
+        XCTAssertTrue(other.waitForExistence(timeout: 8))
+        for _ in 0..<3 where !other.isHittable { app.swipeUp() }
+        other.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5)); sleep(1); shot("another")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 5), "Closing the search lost the question")
+    }
+
+    // MARK: After the verdict
+
+    /// Undo on the card takes the visit back and asks again; the second verdict is the one that counts.
+    func testUndoAsksAgain() {
+        launch(here: "cicheti")
+        logIt()
+        verdict("Never again").tap()
+        done(nil)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8), "Undo didn't go back to the question")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You logged this today'")).firstMatch.exists, "It's still logged"); sleep(1); shot("undone")
+        verdict("Obsessed").tap()
+        done(nil)
+        XCTAssertTrue(app.staticTexts["Obsessed"].firstMatch.exists)
+    }
+
+    /// Logged already today: it says so before a verdict, and still lets you.
+    func testTwiceInOneDay() {
+        launch(here: "cicheti")
+        logIt()
+        verdict("Solid").tap()
+        done(nil); app.buttons["Done"].firstMatch.tap(); sleep(2)
+        logIt()
+        XCTAssertTrue(app.staticTexts["You logged this today. Add to that visit?"].waitForExistence(timeout: 8)); sleep(1); shot("twice")
+        XCTAssertNil(onScreen("Solid"), "It took a second verdict without asking")
+        app.buttons["Log separately"].tap()
+        XCTAssertTrue(verdict("Solid").exists)
+    }
+
+    /// Everything a form would ask, from the card: a friend, a dish, the bill, a photo. All of it on the visit after.
+    func testAddingOnTheCard() {
+        launch(here: "cicheti")
+        logIt()
+        verdict("Would go back").tap()
+        done(nil)
+        let face = app.buttons["Priya"].firstMatch
+        show(face); face.tap()
+        XCTAssertTrue(app.staticTexts["Priya will get a notification to add their own rating."].waitForExistence(timeout: 3)); XCTAssertTrue(face.isSelected); shot("friend")
+
+        let had = app.buttons["moment.had"]
+        show(had); had.tap()
+        let dish = app.textFields["Add a dish"].firstMatch
+        XCTAssertTrue(dish.waitForExistence(timeout: 5)); dish.tap(); dish.typeText("Burrata")
+        shot("dish")
+        app.navigationBars.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'moment.had' AND label CONTAINS 'Burrata'")).firstMatch.waitForExistence(timeout: 5), "The dish still being typed was lost")
+
+        let strip = app.descendants(matching: .any)["moment.photos"].firstMatch
+        show(strip); sleep(3); shot("photos")
+        // The first time, Apple says over the strip that only the ones you pick are shared.
+        let ok = app.buttons["OK"].firstMatch
+        if ok.waitForExistence(timeout: 5) { ok.tap(); sleep(2) }
+        strip.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["1 added"].waitForExistence(timeout: 20), "The photo didn't land"); shot("photo")
+
+        // The full card has all of it.
+        let full = app.buttons["Notes, vibe and ranking"]
+        show(full); full.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Verdict'")).firstMatch.waitForExistence(timeout: 8)); sleep(1); shot("full")
+        let kept = app.textFields.matching(NSPredicate(format: "value == 'Burrata'")).firstMatch
+        for _ in 0..<8 where !kept.exists { app.swipeUp() }
+        XCTAssertTrue(kept.exists, "The dish isn't on the visit")
+    }
+
+    // MARK: Half-way, twice, and no signal
+
+    /// Swiped away before a verdict: nothing is saved, and Log it opens on the question again.
+    func testSwipedAwaySavesNothing() {
+        launch(here: "cicheti")
+        logIt()
+        XCTAssertTrue(verdict("Solid").exists); sleep(1)
+        let bar = app.navigationBars["Log it"].firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForNonExistence(timeout: 5), "It didn't swipe away")
+        logIt()
+        XCTAssertTrue(verdict("Solid").exists, "Something was saved")
+        XCTAssertFalse(app.buttons["Log separately"].exists, "Something was saved")
+    }
+
+    /// Two quick taps on a verdict are one visit: one Undo and there's none.
+    func testTappedTwiceIsOneVisit() {
+        launch(here: "cicheti")
+        logIt()
+        verdict("Solid").doubleTap()
+        done(nil)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Log separately"].exists, "The second tap made a second visit")
+    }
+
+    /// Out to another app and back between the two taps: still the same question, and one visit.
+    func testLeavingBetweenTheTaps() {
+        launch(here: "cicheti")
+        logIt()
+        XCTAssertTrue(verdict("Solid").exists)
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()
+        verdict("Solid").tap()
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()   // and straight after the verdict
+        done(nil)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Log separately"].exists, "Leaving made a second visit")
+    }
+
+    /// No signal and nothing of yours around: the verdict is kept, and its name is asked for once you're back online.
+    func testNoSignal() {
+        launch(here: "nowhere", ["-offline"])
+        logIt()
+        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("offline")
+        verdict("Would go back").tap()
+        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
+        app.terminate()
+        launch(here: "nowhere")
+        let ask = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Which place was it?'")).firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 20), "The verdict was lost")
+        show(ask); ask.tap()
+        let forget = app.buttons["Forget it"]
+        XCTAssertTrue(app.staticTexts["Which one was it?"].waitForExistence(timeout: 20)); sleep(1); shot("named-later")
+        show(forget); forget.tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 8), "It's still asking")
+    }
+
+    // MARK: Large text
+
+    /// The largest text Chili shows: the verdicts stack, and both taps are still there.
+    func testLargestText() {
+        launch(here: "cicheti", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        logIt()
+        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8)); sleep(1); shot("large-ask")
+        for _ in 0..<4 where onScreen("Would go back") == nil { app.swipeUp(velocity: .slow) }
+        verdict("Would go back").tap()
+        done("large-saved")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.isHittable)
+        for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("large-\(i)") }
+    }
+
+    // MARK: -
+
+    private func launch(here: String, _ more: [String] = []) {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-here", here] + more
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launch()
+    }
+
+    private func logIt() {
+        let b = app.buttons["Log it"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 20), "Home never came"); sleep(1)
+        show(b); b.tap()
+    }
+
+    /// The verdict in front: Home can have a question of its own behind the sheet, with the same five.
+    private func onScreen(_ name: String) -> XCUIElement? {
+        app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.last(where: \.isHittable)
+    }
+    private func verdict(_ name: String) -> XCUIElement {
+        for _ in 0..<20 { if let b = onScreen(name) { return b }; usleep(500_000) }
+        XCTFail("\(name) never came")
+        return app.buttons[name].firstMatch
+    }
+
+    /// The finished card is up, and Done can be tapped.
+    private func done(_ name: String?) {
+        let b = app.buttons["Done"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 10), "The verdict didn't save it")
+        sleep(3); if let name { shot(name) }
+        XCTAssertTrue(b.isHittable)
+    }
+
+    private func show(_ e: XCUIElement) {
+        for _ in 0..<8 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.exists, "\(e) isn't there")
+    }
+
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+    }
+}

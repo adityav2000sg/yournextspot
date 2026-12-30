@@ -98,6 +98,12 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         }
     }
 
+    /// Apple says it's somewhere to eat or drink, or its name does. A games shop filed under something else isn't what you'd log.
+    static func serves(_ i: MKMapItem) -> Bool {
+        let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife, .foodMarket]
+        return i.pointOfInterestCategory.map(food.contains) ?? false || KindHints.serves(i.name ?? "")
+    }
+
     private static let grocers = ["mart", "minimart", "mini mart", "supermarket", "supermarkets", "hypermarket", "grocer", "grocers", "grocery", "groceries",
                                   "foodstuff", "foodstuffs", "butcher", "butchers", "butchery", "meat", "meats", "fishmonger", "convenience", "trading",
                                   "7-eleven", "gs25", "cu", "emart24", "ministop", "familymart", "lawson", "\u{C138}\u{BE10}\u{C77C}\u{B808}\u{BE10}", "\u{C774}\u{B9C8}\u{D2B8}24", "\u{BBF8}\u{B2C8}\u{C2A4}\u{D1B1}", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",

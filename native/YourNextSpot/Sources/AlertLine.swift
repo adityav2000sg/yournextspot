@@ -21,6 +21,16 @@ enum AlertLine {
             UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         }
     }
+    /// You're in that chat: what it already told you about goes from Notification Centre.
+    static func clearChat(_ friendId: String) {
+        line.async {
+            let centre = UNUserNotificationCenter.current()
+            centre.getDeliveredNotifications { all in
+                let ids = all.map(\.request).filter { $0.content.userInfo["kind"] as? String == "chat" && $0.content.userInfo["friendId"] as? String == friendId }.map(\.identifier)
+                if !ids.isEmpty { centre.removeDeliveredNotifications(withIdentifiers: ids) }
+            }
+        }
+    }
     static func categories(_ all: Set<UNNotificationCategory>) {
         line.async { UNUserNotificationCenter.current().setNotificationCategories(all) }
     }

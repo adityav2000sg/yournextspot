@@ -5,7 +5,7 @@ import XCTest
 /// at localhost:8099 (or TEST_RUNNER_CHILI_API) they're skipped. Every run makes its own Ana and Ben.
 ///
 /// The editor is the account /auth/dev makes for the name "Chilieditor", so start that server with
-/// ADMIN_EMAILS=apple-dev-chilieditor@users.yournextspot.app. Without it the editor's test is skipped.
+/// ADMIN_EMAILS=apple-dev-chilieditor@users.chili.invalid. Without it the editor's test is skipped.
 final class UsernameUITests: XCTestCase {
     private var app: XCUIApplication!
     private var ana: Someone!, ben: Someone!
@@ -98,7 +98,7 @@ final class UsernameUITests: XCTestCase {
 
     func testTheEditorSaysYesAndNo() throws {
         let editor = signIn("Chilieditor")
-        guard me(editor)["admin"] as? Bool == true else { throw XCTSkip("Start the server with ADMIN_EMAILS=apple-dev-chilieditor@users.yournextspot.app") }
+        guard me(editor)["admin"] as? Bool == true else { throw XCTSkip("Start the server with ADMIN_EMAILS=apple-dev-chilieditor@users.chili.invalid") }
         // Whatever an earlier run left open, so there's one row and one of each button.
         for r in requests(editor) { if let id = r["id"] as? String { XCTAssertEqual(raw("POST", "/admin/username-requests/\(id)/decline", editor, [:]).0, 200) } }
         let old = tag + "ben", new = tag + "benny", other = tag + "benno"

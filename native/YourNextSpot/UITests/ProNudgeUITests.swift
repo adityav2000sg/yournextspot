@@ -13,6 +13,19 @@ final class ProNudgeUITests: XCTestCase {
         let shot = app.screenshot(), a = XCTAttachment(screenshot: shot); a.name = n; a.lifetime = .keepAlways; add(a)
         if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(n.replacingOccurrences(of: " ", with: "-")).png")) }
     }
+    /// The brightest patch (0 to 255) between the top buttons and the words. The dark with no photo on it is about 6.
+    private func brightest() -> Int {
+        guard let all = app.screenshot().image.cgImage else { return 0 }
+        let w = CGFloat(all.width), h = CGFloat(all.height)
+        guard let part = all.cropping(to: CGRect(x: 0, y: h * 0.14, width: w, height: h * 0.2)) else { return 0 }
+        var px = [UInt8](repeating: 0, count: 256)
+        px.withUnsafeMutableBytes { b in
+            let c = CGContext(data: b.baseAddress, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 16, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            c?.interpolationQuality = .high
+            c?.draw(part, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+        }
+        return Int(px.max() ?? 0)
+    }
     private func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", s)).firstMatch }
     private func closesToHome() {
         let x = app.buttons["Close"].firstMatch
@@ -35,6 +48,7 @@ final class ProNudgeUITests: XCTestCase {
             launch(["-proNudge", "offer", "-proPromo", "\(i)"])
             let go = app.buttons["pro.promo.go"]
             XCTAssertTrue(go.waitForExistence(timeout: 15), "No picture \(i)"); sleep(1); look("promo \(i)")
+            XCTAssertGreaterThan(brightest(), 70, "Only the dark behind the words, no photo: \(i)")
             XCTAssertTrue(app.buttons["Close"].firstMatch.isHittable); go.tap()
             XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 8), "No plans after \(i)")
             if i == 0 { sleep(1); look("plans"); closesToHome() }

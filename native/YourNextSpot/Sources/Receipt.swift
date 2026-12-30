@@ -35,6 +35,13 @@ struct ReceiptRead: Hashable {
     var charges: [ReceiptItem] = []
 
     static let empty = ReceiptRead(items: [], total: nil, currency: "")
+    /// Typed in, with no photo behind it.
+    var typed = false
+    static func typed(in country: String) -> ReceiptRead {
+        var r = empty
+        r.typed = true; r.currency = Currency.symbol(Currency.code(forCountry: country) ?? Currency.home)
+        return r
+    }
     /// Almost nothing came through: no total and hardly any items.
     var unreadable: Bool { total == nil && items.count < 2 }
 }
@@ -248,6 +255,8 @@ struct ReceiptCamera: UIViewControllerRepresentable {
 /// "Snap the receipt" on the log screen: scan it or pick a photo taken earlier, then check and split in a sheet.
 struct ReceiptButton: View {
     var tint: Color
+    /// Where it was, for the money a bill typed by hand is in.
+    var country: String
     /// Everyone at the table, you included (1 when it's just your bill).
     var people: Int
     var shared: Bool
@@ -259,28 +268,13 @@ struct ReceiptButton: View {
     @State private var reading = false
     @State private var read: ReceiptRead?
     @State private var draft = ReceiptDraft(.empty)
+    @State private var ask: ProAsk?
     @State private var result: String?
     @State private var failed = false
 
     var body: some View {
         Button {
-            if AppConfig.demo {
-                open(DemoSpots.singapore
-                    ? ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
-                                          ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
-                                  total: 124.70, currency: "S$", subtotal: 104,
-                                  charges: [ReceiptItem(name: "Service charge 10%", price: 10.40), ReceiptItem(name: "GST 9%", price: 10.30)])
-                    : ReceiptRead(items: [ReceiptItem(name: "Cacio e pepe", price: 28), ReceiptItem(name: "Burrata", price: 22),
-                                          ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
-                                  total: 89.28, currency: "$", subtotal: 82,
-                                  charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)]))
-            } else if Self.blankForTests {
-                readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
-            } else if VNDocumentCameraViewController.isSupported {
-                choosing = true
-            } else {
-                showPhotos = true
-            }
+            if FreeRules.canScan { snap() } else { ask = .receipt }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text.viewfinder").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(tint)
@@ -328,7 +322,7 @@ struct ReceiptButton: View {
         }
         .confirmationDialog("We couldn't read that one", isPresented: $failed, titleVisibility: .visible) {
             Button("Try again") { if VNDocumentCameraViewController.isSupported { choosing = true } else { showPhotos = true } }
-            Button("Just enter the total") { open(.empty) }
+            Button("Just enter the total") { open(.typed(in: country)) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame.")
@@ -336,13 +330,38 @@ struct ReceiptButton: View {
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, draft: draft, people: people, shared: shared, tint: tint) { res in
                 read = nil
-                result = String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
+                result = res.items.isEmpty
+                    ? String(localized: "Added \(Money.exact(res.currency, res.yourCost)) for you.")
+                    : String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
                 onDone(res)
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .sensoryFeedback(.success, trigger: result)
+        .proAsk($ask, other: { open(.typed(in: country)) }, then: snap)
     }
+
+    private func snap() {
+        if AppConfig.demo {
+            FreeRules.scanned()
+            open(DemoSpots.singapore
+                ? ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
+                                      ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
+                              total: 124.70, currency: "S$", subtotal: 104,
+                              charges: [ReceiptItem(name: "Service charge 10%", price: 10.40), ReceiptItem(name: "GST 9%", price: 10.30)])
+                : ReceiptRead(items: [ReceiptItem(name: "Cacio e pepe", price: 28), ReceiptItem(name: "Burrata", price: 22),
+                                      ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
+                              total: 89.28, currency: "$", subtotal: 82,
+                              charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)]))
+        } else if Self.blankForTests {
+            readImages([UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1200)).image { UIColor.lightGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 1200)) }])
+        } else if VNDocumentCameraViewController.isSupported {
+            choosing = true
+        } else {
+            showPhotos = true
+        }
+    }
+
 
     /// UI tests: `-receiptBlank` hands over a picture with nothing on it, in place of the camera.
     #if DEBUG
@@ -359,7 +378,7 @@ struct ReceiptButton: View {
         Task {
             let r = await ReceiptReader.read(imgs)
             reading = false
-            if r.unreadable { failed = true } else { open(r) }
+            if r.unreadable { failed = true } else { FreeRules.scanned(); open(r) }
         }
     }
 
@@ -397,6 +416,7 @@ struct ReceiptSheet: View {
     let tint: Color
     var onSave: (ReceiptResult) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var leaving = false
 
     private var items: [ReceiptItem] { draft.items }
     private var charges: [ReceiptItem] { draft.charges }
@@ -417,7 +437,7 @@ struct ReceiptSheet: View {
     }
     private var unsureCount: Int { items.filter(\.unsure).count }
 
-    static func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
+    static func number(_ s: String) -> Double? { Money.number(s.trimmingCharacters(in: .whitespaces)) }
     static func plain(_ v: Double) -> String { String(format: "%.2f", v) }
 
     /// The receipt checking itself. Items should match the printed subtotal; without one, they can't be more than the total.
@@ -470,9 +490,9 @@ struct ReceiptSheet: View {
                         }
                         .onDelete { draft.items.remove(atOffsets: $0) }
                         Button { add() } label: {
-                            Label("Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
+                            Label(read.typed ? "Add a dish or a drink" : "Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
                         }
-                    } header: { Text("What's on the receipt").kicker().textCase(nil) } footer: { Text("Swipe left to remove a line. Tap a name or price to fix it.") }
+                    } header: { Text(read.typed ? "What you had" : "What's on the receipt").kicker().textCase(nil) } footer: { if !items.isEmpty { Text("Swipe left to remove a line. Tap a name or price to fix it.") } }
                     if !charges.isEmpty || leftover > 0.01 {
                         Section {
                             ForEach($draft.charges) { $c in
@@ -500,11 +520,11 @@ struct ReceiptSheet: View {
                             Text("Total").font(Typo.headline)
                             Spacer()
                             Text(cur).foregroundStyle(Ember.ink2)
-                            TextField("0.00", text: $draft.totalText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                                .font(Typo.headline.monospacedDigit()).frame(maxWidth: 110)
+                            TextField("0.00", text: $draft.totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                                .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                         }
                     } footer: {
-                        if read.total == nil {
+                        if read.total == nil, !read.typed {
                             Text("Couldn't read the total. Check the bottom of the receipt and type it in.").foregroundStyle(Theme.amberText)
                         }
                     }
@@ -557,11 +577,15 @@ struct ReceiptSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .keyboardDone()
-            .navigationTitle(step == 0 ? "Your receipt" : "Your share")
+            .navigationTitle(step == 1 ? "Your share" : read.typed ? "The bill" : "Your receipt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { draft.step = 0 } } else { dismiss() } }
+                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { draft.step = 0 } } else if draft.changed { leaving = true } else { dismiss() } }
+                        .confirmationDialog("Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { dismiss() }
+                            Button("Keep editing", role: .cancel) {}
+                        }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -581,7 +605,7 @@ struct ReceiptSheet: View {
             }
         }
         // Typed something: a swipe down doesn't throw it away. Cancel still closes it.
-        .interactiveDismissDisabled(draft.changed)
+        .interactiveDismissDisabled(draft.changed || !read.typed)
     }
 
     private func add() { draft.newRow(); draft.adding = true }
@@ -678,7 +702,7 @@ struct AddReceiptItem: View {
 
     private var name: String { draft.newName }
     private static let presets = ["Service charge", "GST", "VAT", "Tax", "Tip", "Discount"]
-    private var amount: Double? { Double(draft.newPrice.replacingOccurrences(of: ",", with: ".")) }
+    private var amount: Double? { ReceiptSheet.number(draft.newPrice) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

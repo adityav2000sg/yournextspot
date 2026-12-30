@@ -185,6 +185,10 @@ struct Outing: Decodable, Identifiable {
     let edited: Edited?
     var updatedAt: Date? = nil
     var guestVerdicts: [GuestVerdict]? = nil
+    /// Who paid the bill, who has paid them back, and who says they have (TheTab.swift keys). Nil: nobody has said, or an older server.
+    var paidBy: String? = nil
+    var paid: [String]? = nil
+    var claimed: [String]? = nil
     /// What you said on the web page before you had Chili: where your rating starts.
     var yourVerdict: Int? = nil
 
@@ -226,6 +230,8 @@ struct Outing: Decodable, Identifiable {
     }
     /// Everyone but you, as faces: people on Chili, then the names typed in.
     @MainActor var faces: [Friend] { people.map(\.friend) + guestNames.map { Friend(id: "contact-" + $0, name: $0) } }
+    /// Whose share it is, by first name.
+    @MainActor func seat(_ s: Share) -> String { s.userId.flatMap { id in people.first { $0.id == id }?.first } ?? s.name.map(OutingBillCard.shown) ?? String(localized: "Someone") }
     var inviterName: String { invitedBy.map { FirstName.of($0.name) } ?? String(localized: "A friend") }
 }
 
@@ -302,6 +308,9 @@ final class OutingStore: ObservableObject {
         toTurn.remove(mine(o.id))
         Reveal.offer(o)
     }
+
+    /// Shown at once; the server's copy follows.
+    func patch(_ id: String, _ change: (inout Outing) -> Void) { if var o = byId[id] { change(&o); byId[id] = o } }
 
     func get(_ id: String) async -> Outing? {
         if AppConfig.demo { loadDemo(); return byId[id] }
@@ -531,7 +540,7 @@ struct OutingInviteSheet: View {
         NavigationStack {
             ScrollView {
                 if let o = current {
-                    content(o).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
+                    content(o).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
@@ -749,9 +758,9 @@ struct TakeGrid: View {
 
 /// What the full logging card opens on.
 enum FullCard: Identifiable {
-    case joining(Outing), editing(Visit)
+    case joining(Outing), editing(Visit), logging(Place, Date)
     var id: String {
-        switch self { case .joining(let o): "joining-" + o.id; case .editing(let v): "editing-" + v.id }
+        switch self { case .joining(let o): "joining-" + o.id; case .editing(let v): "editing-" + v.id; case .logging(let p, _): "logging-" + p.id }
     }
 }
 
@@ -1018,10 +1027,13 @@ struct OutingBillCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let outing: Outing
     let bill: OutingBill
-    var body: some View { split(outing, bill) }
+    @ObservedObject private var outings = OutingStore.shared
+    /// As it is now: a tick shows before the page around it has loaded again.
+    private var now: Outing { outings.byId[outing.id] ?? outing }
+    var body: some View { split(now, now.bill ?? bill) }
 
     /// Anyone not named is saved as "Someone else" or "Someone else 2", in English: translated as it's drawn.
-    private static func shown(_ name: String) -> String {
+    static func shown(_ name: String) -> String {
         if name == "You" || name == "Someone else" { return loc(name) }
         if name.hasPrefix("Someone else "), let n = Int(name.dropFirst(13)) { return String(localized: "Someone else \(n)") }
         return name
@@ -1029,10 +1041,9 @@ struct OutingBillCard: View {
 
     private func split(_ o: Outing, _ bill: OutingBill) -> some View {
         let me = Session.shared.user?.id
-        let rows: [(String, Double)] = (o.shares ?? []).map { s in
-            let who = s.userId == me || (AppConfig.demo && s.userId == "me") ? String(localized: "You")
-                : (s.userId.flatMap { id in o.people.first { $0.id == id }?.first } ?? s.name.map(Self.shown) ?? String(localized: "Someone"))
-            return (who, s.amount)
+        let rows: [(String, Double, String)] = (o.shares ?? []).map { s in
+            let who = s.userId == me || (AppConfig.demo && s.userId == "me") ? String(localized: "You") : o.seat(s)
+            return (who, s.amount, TabKey.of(userId: s.userId, name: s.name))
         }
         return VStack(alignment: .leading, spacing: 12) {
             let head = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
@@ -1050,26 +1061,44 @@ struct OutingBillCard: View {
                     let part = Text(Money.exact(bill.currency, r.1, country: o.place.country ?? ""))
                         .font(.system(.body, weight: mine ? .semibold : .regular).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
                     // An amount never breaks in two: when both don't fit on a line, it goes under the name.
-                    ViewThatFits(in: .horizontal) {
-                        HStack { who.lineLimit(1); Spacer(minLength: 8); part }
-                        VStack(alignment: .leading, spacing: 4) { who; part.minimumScaleFactor(0.6) }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack { who.lineLimit(1); Spacer(minLength: 8); part }
+                                VStack(alignment: .leading, spacing: 4) { who; part.minimumScaleFactor(0.6) }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if let t = Self.state(o, r.2) { Text(t).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        #if !APPCLIP
+                        if let by = o.paidBy, by != r.2, r.1 > 0 { PaidTick(outing: o, key: r.2, name: r.0) }
+                        #endif
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .padding(.horizontal, 16).padding(.vertical, o.paidBy == nil || o.paidBy == r.2 || r.1 <= 0 ? 12 : Self.state(o, r.2) == nil ? 4 : 8).frame(minHeight: 48)
                     if i < rows.count - 1 { Hairline().padding(.leading, 16) }
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            #if !APPCLIP
+            if rows.count > 1 { BillTabRows(outing: o) }
+            #endif
         }
     }
 
+    /// Under a name: how their share stands, once somebody's down as paying.
+    private static func state(_ o: Outing, _ key: String) -> String? {
+        guard let by = o.paidBy else { return nil }
+        if by == key { return String(localized: "Paid the bill") }
+        if o.paid?.contains(key) == true { return String(localized: "Paid back") }
+        return o.claimed?.contains(key) == true ? String(localized: "Says it's paid") : nil
+    }
 }
 
 // MARK: - Splitting the bill
 
 /// Under "Whole table": evenly, by percentage or by amount, a row per person, and whether it adds up.
 struct BillSplitEditor: View {
-    struct Person: Identifiable, Hashable {
+    struct Person: Identifiable, Hashable, Codable {
         let id: String        // "me", "u:<friend id>", "n:<name>" or "x:<n>" for someone not named
         let label: String
         /// Named, but not one of your friends (they may well be on Chili): offered a link to the visit.

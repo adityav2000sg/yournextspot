@@ -26,6 +26,7 @@ PARTS = {  # target: where it sits in the app
     "ChiliWatch": "Watch/ChiliWatch.app",
     "ChiliWatchWidgets": "Watch/ChiliWatch.app/PlugIns/ChiliWatchWidgets.appex",
 }
+WORDLESS = set()  # shows no text of its own
 HERE = pathlib.Path(__file__).resolve().parent
 problems = []
 
@@ -130,6 +131,8 @@ def translations(app, derived):
                 continue
             for item in d.get("tables", {}).get("Localizable", []):
                 shown.setdefault(item["key"], f"{pathlib.Path(d['source']).name}:{item.get('location', {}).get('startingLine', '?')}")
+        if not shown and target in WORDLESS:
+            continue
         if not shown:
             bad(f"{target}: no list of texts in {derived} (is that this build's DerivedData?)")
             continue

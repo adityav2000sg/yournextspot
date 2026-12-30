@@ -70,6 +70,8 @@ struct ModerationAdminView: View {
                     }
                 }
             }
+            // Nothing left to look at is a few short words: without this the page shrinks to their width, cream and all.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32).readableColumn()
         }
         .background(Theme.ground)
@@ -79,16 +81,20 @@ struct ModerationAdminView: View {
         .task { if reports == nil { await load() } }
         .confirmationDialog(title, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { a in
             switch a {
-            case .remove(let r): Button("Delete for good", role: .destructive) { act(r, "POST", "/admin/reports/\(r.id)/hide") }
-            case .ban(let r): Button("Ban", role: .destructive) { if let u = r.reportedUser { act(r, "POST", "/admin/users/\(u.id)/ban", clearing: u.id) } }
+            case .remove(let r):
+                Button("Delete and tell them", role: .destructive) { act(r, "POST", "/admin/reports/\(r.id)/hide") }
+                Button("Delete without telling them", role: .destructive) { act(r, "POST", "/admin/reports/\(r.id)/hide", tell: false) }
+            case .ban(let r):
+                Button("Ban and tell them", role: .destructive) { ban(r) }
+                Button("Ban without telling them", role: .destructive) { ban(r, tell: false) }
             case .rename(let u): Button("Change it") { answer(u, yes: true) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { a in
             switch a {
-            case .remove(let r): Text(r.kind == "visit" ? "The whole visit is deleted from their account. This can't be undone." : "The comment is deleted. This can't be undone.")
+            case .remove(let r): Text((r.kind == "visit" ? "The whole visit is deleted from their account." : "The \(r.kind) is deleted.") + " This can't be undone. If the police may need to know, delete without telling them.")
             case .rename(let u): Text("@\(u.from) stays held, so nobody else can take it. Links to their city guides with the old name stop working.")
-            case .ban: Text("They can't use Chili until you lift it. Their open reports are closed.")
+            case .ban: Text("Nobody sees them, and they see nobody, until you lift it. They keep their own places. Their open reports are closed.")
             }
         }
         .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
@@ -96,7 +102,7 @@ struct ModerationAdminView: View {
 
     private var title: String {
         switch asking {
-        case .remove(let r): r.kind == "visit" ? "Delete this visit?" : "Delete this comment?"
+        case .remove(let r): r.kind == "visit" ? "Delete this visit?" : "Delete this \(r.kind)?"
         case .ban(let r): "Ban \(r.reportedUser?.name ?? "them")?"
         case .rename(let u): "Make @\(u.from) @\(u.to)?"
         case nil: ""
@@ -143,7 +149,7 @@ struct ModerationAdminView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text([r.kind.capitalized, r.reportedUser?.name].compactMap { $0 }.joined(separator: " by ")).font(Typo.headline).foregroundStyle(Ember.ink)
                 if let t = r.commentText, !t.isEmpty { Text("\u{201C}\(t)\u{201D}").font(Typo.body).foregroundStyle(Ember.ink) }
-                Text([r.reason, r.details].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                Text([r.reason == "illegal" ? "Illegal, look at this first" : r.reason, r.details].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Text(["\(r.reporters) \(r.reporters == 1 ? "person" : "people") reported it", r.date?.formatted(.relative(presentation: .named))].compactMap { $0 }.joined(separator: " · "))
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
@@ -162,13 +168,18 @@ struct ModerationAdminView: View {
         .padding(.vertical, 16)
     }
 
-    private func act(_ r: ModerationReport, _ method: String, _ path: String, clearing user: String? = nil, keep: Bool = false) {
+    private func ban(_ r: ModerationReport, tell: Bool = true) {
+        if let u = r.reportedUser { act(r, "POST", "/admin/users/\(u.id)/ban", clearing: u.id, tell: tell) }
+    }
+
+    /// They're emailed what went and how to object, unless `tell` is false.
+    private func act(_ r: ModerationReport, _ method: String, _ path: String, clearing user: String? = nil, keep: Bool = false, tell: Bool = true) {
         guard working == nil else { return }
         working = r.id
         Task {
             defer { working = nil }
             do {
-                let _: Done = try await API.call(method, path)
+                let _: Done = try await API.call(method, path, body: tell ? nil : (["tell": false] as [String: Bool]))
                 withAnimation(Weight.fade) {
                     if keep { for i in (reports ?? []).indices where reports?[i].reportedUser?.id == r.reportedUser?.id { reports?[i].reportedUser?.banned = false } }
                     else { reports?.removeAll { $0.id == r.id || (user != nil && $0.reportedUser?.id == user) } }

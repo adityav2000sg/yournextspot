@@ -40,6 +40,7 @@ struct AllFriendsView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)   // nobody found is a few words: the page stays as wide
             .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
@@ -165,7 +166,7 @@ private struct FriendActionDialogs: ViewModifier {
             }
             .confirmationDialog(reporting.map { "What's wrong with \(TasteMatch.first($0.name))'s account?" } ?? "",
                                 isPresented: shown($reporting), titleVisibility: .visible) {
-                ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                ForEach(ReportReason.all, id: \.1) { label, reason in
                     Button(label) { if let f = reporting { Task { await store.report(visit: nil, user: f, reason: reason) } } }
                 }
             }
@@ -199,6 +200,7 @@ struct AddFriendsSheet: View {
                         PhoneFindCard()
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .background(Theme.ground)

@@ -460,6 +460,7 @@ struct YearGoalSheet: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)

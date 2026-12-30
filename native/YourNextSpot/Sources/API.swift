@@ -27,6 +27,10 @@ enum Keychain {
     static func set(_ value: String?, for key: String) {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                    kSecAttrService as String: service, kSecAttrAccount as String: key]
+        #if !APPCLIP
+        // The card inside other apps sends with the same sign-in, and loses it at the same moment.
+        if key == "token" { ShareAccess.set(value) }
+        #endif
         SecItemDelete(base as CFDictionary)
         guard let value, let data = value.data(using: .utf8) else { return }
         var add = base
@@ -56,7 +60,7 @@ final class Connectivity: ObservableObject {
                 let was = Connectivity.shared.online
                 Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
                 if !was && path.status == .satisfied {
-                    await SignOutQueue.flush(); await Store.shared.flush()
+                    await SignOutQueue.flush(); await Store.shared.flush(); await Chats.shared.flush()
                     await Session.shared.refreshIfHalf()
                 }
             }
@@ -140,6 +144,7 @@ struct API {
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue(language, forHTTPHeaderField: "Accept-Language")
+        if path.hasPrefix("/chats"), let c = ChatCountry.known { req.setValue(c, forHTTPHeaderField: "X-Store-Country") }
         let sent = token
         if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {
@@ -242,10 +247,17 @@ struct MeUser: Codable, Equatable {
     var minVersion: String?
     /// The Pro card on Home: off, or in other words. nil: on, in its own.
     var proBanner: ProBannerSetting?
+    /// The account was made before free had limits (FreeRules). nil from an older server.
+    var early: Bool?
     /// The country their free trip went to. nil: not made yet, or an older server.
     var tripCountry: String?
+    /// Changes made to the free trip. Nil from a server that doesn't count them yet.
+    var tripChanges: Int?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
+    /// What Chili has to tell you: something of yours was taken down, or your account can't share. Only GET /me says.
+    var notices: [Notice]?
+    struct Notice: Codable, Equatable, Identifiable { var id: String; var title: String; var text: String }
     /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.
     var memberNo: Int?
     /// What people can find you by, when you've picked one.
@@ -261,6 +273,10 @@ struct MeUser: Codable, Equatable {
     var gift: Bool?
     /// How often Chili may bring up Pro when it opens: 1 every time, 5 every fifth, 0 never. nil: every time.
     var proAskEvery: Int?
+    /// Photos from places' own websites may be shown. Only true turns them on (PlaceImages.sites).
+    var sitePhotos: Bool?
+    /// Not in these countries, as "AE".
+    var sitePhotosNotIn: [String]?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// How many times a friend has loved a spot they first saw on yours.
@@ -278,7 +294,16 @@ struct AuthResponse: Decodable { let token: String; let user: MeUser }
 @MainActor
 final class Session: NSObject, ObservableObject {
     static let shared = Session()
-    @Published var user: MeUser? { didSet { PersonColour.me = user?.id } }
+    @Published var user: MeUser? {
+        didSet {
+            PersonColour.me = user?.id
+            #if !APPCLIP
+            if user != nil { UserDefaults.standard.set(true, forKey: AgeBand.hadAccount) }
+            #endif
+            UserDefaults.standard.set(user?.sitePhotos == true, forKey: PlaceImages.sitesKey)
+            UserDefaults.standard.set(user?.sitePhotosNotIn ?? [], forKey: PlaceImages.sitesNotIn)
+        }
+    }
     @Published var busy = false
     @Published var error: String?
     /// The Google sign-in sheet is up: a second tap mustn't open another.
@@ -327,6 +352,7 @@ final class Session: NSObject, ObservableObject {
             if u?.invitedCount == nil { u?.invitedCount = was.invitedCount }
             if u?.ledCount == nil { u?.ledCount = was.ledCount }
             if u?.signIns == nil { u?.signIns = was.signIns }
+            if u?.notices == nil { u?.notices = was.notices }
         }
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
@@ -342,7 +368,7 @@ final class Session: NSObject, ObservableObject {
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)
         #if !APPCLIP
-        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id) }
+        if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id); Tables.shared.back(for: id) }
         #endif
         if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
     }
@@ -436,6 +462,15 @@ final class Session: NSObject, ObservableObject {
             throw APIError.server(String(localized: "Google sign-in didn't finish. Try again."))
         }
         return idToken
+    }
+
+    /// Read. If this doesn't get there it comes up again next time, which is better than never having been told.
+    func sawNotice(_ id: String) {
+        guard var u = user else { return }
+        u.notices = u.notices?.filter { $0.id != id }
+        save(u)
+        guard !AppConfig.demo else { return }
+        Task { _ = try? await API.send("POST", "/me/notices/\(id)/seen") }
     }
 
     // Linking another sign-in (S4): POST /me/link {provider, idToken} -> {signIns}
@@ -635,6 +670,9 @@ enum LocalData {
         if let id { Store.shared.park(for: id) }
         Store.shared.wipeLocal()
         RateQueue.shared.wipe()
+        #if !APPCLIP
+        PastFinds.shared.wipe()
+        #endif
         WalletCard.shared.reset()
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
@@ -650,20 +688,28 @@ enum LocalData {
         FriendDishes.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
+        UnnamedLogs.shared.reset()
+        FormDrafts.reset()
+        Headed.reset()
         TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
+        Tables.shared.reset(parkFor: id); BookCount.shared.reset()
         GuideStore.shared.reset(parkFor: id)
         #endif
         Pro.shared.forgetAccount()
         #if !APPCLIP
+        TabStore.shared.reset()
         WidgetBridge.shared.wipe()
+        ShareCard.wipe()
+        ReelInbox.shared.reset()
         Critics.shared.reset()
         FirstPicks.shared.reset()
         #endif
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         Crews.shared.reset()
+        Chats.shared.reset()
         OutingStore.shared.reset()
         PastVisits.shared.reset()
         TasteTwins.shared.reset()
@@ -686,6 +732,7 @@ enum LocalData {
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
         AlertLine.removeAll()
+        NudgeBook.reset()
     }
 }
 

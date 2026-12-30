@@ -4,7 +4,7 @@
 import http from "node:http";
 const port = Number(process.argv[2] ?? 8098), server = new URL(process.argv[3] ?? "http://localhost:8099");
 const none = { intent: "memory", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0,
-  vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+  vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none" };
 /** How many questions each account has had read, so a test can see that a no sends nothing. */
 const read = {}, receipts = {};
 const year = new Date().getFullYear();
@@ -27,6 +27,8 @@ const answers = {
   "what's safe for a nut allergy?": { intent: "safety" },
   "will it rain tomorrow?": { intent: "offtopic" },
   "something nice": { intent: "vague" },
+  "move my table at odette to 9": { intent: "book", booking: "change", place: "Odette", time: "21:00" },
+  "cancel my table at odette": { intent: "book", booking: "cancel", place: "Odette" },
   "odette": { place: "Odette" },
 };
 http.createServer((req, res) => {

@@ -355,7 +355,7 @@ final class Session: NSObject, ObservableObject {
             if u?.notices == nil { u?.notices = was.notices }
         }
         user = u
-        // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
+        // The founder's card starts in the Scoville finish. Another can be picked under Card finish.
         if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
             UserDefaults.standard.set("scoville", forKey: InviteLadder.finishKey)
         }
@@ -370,7 +370,10 @@ final class Session: NSObject, ObservableObject {
         #if !APPCLIP
         if let id = u?.id { BuiltTrips.shared.back(for: id); GuideStore.shared.back(for: id); Tables.shared.back(for: id) }
         #endif
-        if let id = u?.id { TripPlans.shared.back(for: id); Parked.tasteBack(for: id) }
+        if let id = u?.id {
+            TripPlans.shared.back(for: id); Parked.tasteBack(for: id)
+            UnnamedLogs.shared.back(for: id); RateQueue.shared.back(for: id); Chats.shared.back(for: id)
+        }
     }
 
     /// Signed in, and the connection went before the whole profile came (your perks are in it): asked for again.
@@ -641,6 +644,19 @@ enum Parked {
         return d
     }
 
+    /// Small things kept in the settings and not in a file: verdicts still waiting for a name, unsent messages, imported places.
+    private static let bits = ["unnamed", "chat.outbox", "chat.drafts", "rate", "rate.stamps"]
+    private static func bit(_ name: String, _ id: String) -> String { "parked.\(name).\(id)" }
+    static func putBit<T: Encodable>(_ v: T, _ name: String, for id: String?) {
+        guard let id, !AppConfig.demo, let d = try? JSONEncoder().encode(v) else { return }
+        UserDefaults.standard.set(d, forKey: bit(name, id))
+    }
+    static func takeBit<T: Decodable>(_ type: T.Type, _ name: String, for id: String) -> T? {
+        guard !AppConfig.demo, let d = UserDefaults.standard.data(forKey: bit(name, id)) else { return nil }
+        UserDefaults.standard.removeObject(forKey: bit(name, id))
+        return try? JSONDecoder().decode(type, from: d)
+    }
+
     static let tasteKeys = ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe", "taste.rejected", "money.home"]
     private static func key(_ id: String) -> String { "parked.taste.\(id)" }
     static func taste(for id: String) {
@@ -659,6 +675,7 @@ enum Parked {
     /// The account is gone: nothing of it is kept.
     static func discard(_ id: String) {
         UserDefaults.standard.removeObject(forKey: key(id))
+        for b in bits { UserDefaults.standard.removeObject(forKey: bit(b, id)) }
         for f in ["trip-plans.json", "guides.json"] { try? FileManager.default.removeItem(at: url(URL(filePath: f), id)) }
     }
 }
@@ -669,7 +686,7 @@ enum LocalData {
     static func wipeAccount(parkFor id: String?) {
         if let id { Store.shared.park(for: id) }
         Store.shared.wipeLocal()
-        RateQueue.shared.wipe()
+        RateQueue.shared.wipe(parkFor: id)
         #if !APPCLIP
         PastFinds.shared.wipe()
         #endif
@@ -688,7 +705,8 @@ enum LocalData {
         FriendDishes.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
-        UnnamedLogs.shared.reset()
+        UnnamedLogs.shared.reset(parkFor: id)
+        FormDrafts.reset(keepFor: id)
         Headed.reset()
         TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP
@@ -708,7 +726,7 @@ enum LocalData {
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         Crews.shared.reset()
-        Chats.shared.reset()
+        Chats.shared.reset(parkFor: id)
         OutingStore.shared.reset()
         PastVisits.shared.reset()
         TasteTwins.shared.reset()

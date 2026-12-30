@@ -7,7 +7,7 @@ final class PastPhotosUITests: XCTestCase {
     private func go(_ args: [String], _ language: String = "en") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-import"] + args
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-import", "-pastOn"] + args
         app.launch()
         return app
     }
@@ -44,7 +44,8 @@ final class PastPhotosUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so we won'")).firstMatch.waitForExistence(timeout: 10), "It guessed in a crowded place"); sleep(1); shot("too many")
         reach(app.buttons["Find the place"], in: app, "Find the place"); app.buttons["Find the place"].tap()
         let field = app.textFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 10)); sleep(6); shot("find it")
-        app.buttons["Close"].firstMatch.tap()
+        app.navigationBars["Where was this?"].buttons["Close"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10), "The search didn't close")
         reach(app.buttons["pastSkip"].firstMatch, in: app, "Skip"); app.buttons["pastSkip"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["That's all of them."].waitForExistence(timeout: 10)); shot("done")
     }
@@ -75,6 +76,31 @@ final class PastPhotosUITests: XCTestCase {
         let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
         reach(open, in: app, "Your photos"); open.tap()
         XCTAssertTrue(said.waitForExistence(timeout: 10), "Closing the app lost the question")
+    }
+
+    /// Untidy entries in a real calendar: "Burnt Ends 8pm" and a booking in the notes are found. People and dentists aren't.
+    func testUntidyCalendar() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(en)", "-tab", "home", "-calendarCheck"]
+        app.launch()
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = phone.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow Full Access'")).firstMatch
+        if allow.waitForExistence(timeout: 40) { allow.tap() }
+        sleep(40)
+        app.launchArguments = app.launchArguments.filter { $0 != "-calendarCheck" } + ["-calendarList"]
+        app.terminate(); app.launch()
+        func has(_ word: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", word)).firstMatch }
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(has("Burnt Ends").waitForExistence(timeout: 30), "Missed the untidy title"); shot("calendar")
+        let zuma = has("Zuma")
+        for _ in 0..<4 where !zuma.exists { app.swipeUp() }
+        XCTAssertTrue(zuma.exists, "Missed the booking in the notes")
+        for wrong in ["Wilhelmina", "Grandpa", "Dentist"] {
+            // Only what's on this page: the people on Home, behind it, are there too.
+            let seen = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", wrong)).allElementsBoundByIndex
+            XCTAssertFalse(seen.contains { $0.isHittable }, "\(wrong) isn't a place")
+        }
     }
 
     /// Everything can be read and tapped at the largest text, and in the longest languages.
@@ -116,7 +142,8 @@ final class PastPhotosUITests: XCTestCase {
         let page = folder.appendingPathComponent("chili-check.html")
         for _ in 0..<36 where !FileManager.default.fileExists(atPath: page.path) { sleep(5) }
         let said = try String(contentsOf: page, encoding: .utf8).replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression)
-        XCTAssertTrue(said.contains("3 photos. Left out: 1 with no place or time, 0 with no food"), said)
+            .replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "<(style|script)>.*?</(style|script)>|<[^>]+>", with: " ", options: .regularExpression)
+        XCTAssertTrue(said.contains("3 photos. Left out: 1 with no place or time, 0 with nowhere to eat"), said)
         XCTAssertTrue(app.staticTexts["We read Odette in your photo."].waitForExistence(timeout: 20), said); shot("read from a file")
         reach(app.buttons["pastSkip"].firstMatch, in: app, "Skip"); app.buttons["pastSkip"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so we won'")).firstMatch.waitForExistence(timeout: 10), "It guessed in a mall: " + said)

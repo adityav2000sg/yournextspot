@@ -80,6 +80,17 @@ enum PhoneNumbers {
         return "+" + digits
     }
 
+    /// A contact's number every way it could be meant: people save "971 50 123 4567" with no plus, "+44 (0)7700 900123",
+    /// and in America "011 91 …" for abroad. An extra reading can only match somebody who has exactly that number.
+    static func readings(_ raw: String, defaultCode: String = homeCode) -> [String] {
+        let t = raw.replacingOccurrences(of: "(0)", with: "").trimmingCharacters(in: .whitespaces)
+        var out = [e164(t, defaultCode: defaultCode)].compactMap { $0 }
+        let digits = t.filter(\.isNumber)
+        if !t.hasPrefix("+"), !digits.hasPrefix("0"), digits.hasPrefix(defaultCode), (10...15).contains(digits.count) { out.append("+" + digits) }
+        if defaultCode == "1", !t.hasPrefix("+"), digits.hasPrefix("011"), let abroad = e164("+" + digits.dropFirst(3)) { out.append(abroad) }
+        return Array(Set(out)).sorted()
+    }
+
     static func hash(_ e164: String) -> String {
         SHA256.hash(data: Data(e164.utf8)).map { String(format: "%02x", $0) }.joined()
     }
@@ -114,8 +125,10 @@ struct PhoneVerifyView: View {
                 if verificationID == nil {
                     HStack(spacing: 12) {
                         Menu {
-                            Picker("Country", selection: $region) {
-                                ForEach(regions, id: \.self) { r in Text("\(flag(r)) \(name(r)) +\(PhoneNumbers.codes[r] ?? "")").tag(r) }
+                            MenuItems {
+                                Picker("Country", selection: $region) {
+                                    ForEach(regions, id: \.self) { r in Text("\(flag(r)) \(name(r)) +\(PhoneNumbers.codes[r] ?? "")").tag(r) }
+                                }
                             }
                         } label: {
                             Text("\(flag(region)) +\(cc)").font(Typo.headline).foregroundStyle(Theme.ink)

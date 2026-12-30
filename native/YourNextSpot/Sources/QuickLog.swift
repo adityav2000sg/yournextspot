@@ -42,7 +42,16 @@ final class UnnamedLogs: ObservableObject {
     }
     func add(_ l: UnnamedLog) { waiting.removeAll { $0.id == l.id }; waiting.insert(l, at: 0); save() }
     func remove(_ id: String) { waiting.removeAll { $0.id == id }; save() }
-    func reset() { waiting = []; save() }
+    /// Sign-out: a verdict you gave is put aside for you, and asks for its name again when you're back.
+    func reset(parkFor id: String? = nil) {
+        if !waiting.isEmpty { Parked.putBit(waiting, "unnamed", for: id) }
+        waiting = []; save()
+    }
+    func back(for id: String) {
+        guard let w = Parked.takeBit([UnnamedLog].self, "unnamed", for: id) else { return }
+        waiting += w.filter { l in !waiting.contains { $0.id == l.id } }
+        save()
+    }
     private func save() { if let d = try? JSONEncoder().encode(waiting) { UserDefaults.standard.set(d, forKey: Self.key) } }
 }
 

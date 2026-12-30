@@ -718,6 +718,8 @@ struct SignInButtons: View {
                 Task { await session.handleApple(result) }
             }
             .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+            // Apple's button keeps the colour it was first drawn in: a new one when the mode turns.
+            .id(scheme)
             .frame(height: 52)
             .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if !AppConfig.googleClientID.isEmpty {

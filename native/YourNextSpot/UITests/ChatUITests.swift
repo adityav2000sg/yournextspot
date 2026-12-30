@@ -80,6 +80,26 @@ final class ChatUITests: XCTestCase {
         sleep(1); shot("chat-words")
     }
 
+    /// The bill and the card's day load after the words. The chat still opens at its end, and stays there.
+    func testAChatWithABillOpensAtItsEnd() {
+        demo("-chat", "f-priya", "-chatPlan")
+        let last = app.buttons["Add to calendar"], box = app.descendants(matching: .any)["chat.box"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 20)); XCTAssertTrue(box.waitForExistence(timeout: 8))
+        XCTAssertTrue(says("owes you").waitForExistence(timeout: 20), "No bill in this chat")
+        sleep(3); shot("chat-opens-at-end")
+        XCTAssertTrue(last.isHittable && last.frame.maxY <= box.frame.minY + 1, "The end of the chat is behind the box")
+        let down = app.buttons["Go to the newest"], seen = app.descendants(matching: .any)["chat.howfar"].firstMatch
+        XCTAssertFalse(down.exists, "It says there's more below")
+        if seen.exists { XCTAssertLessThanOrEqual(seen.frame.maxY, box.frame.minY + 1, "The line under the last message is behind the box") }
+        app.swipeDown(); app.swipeDown(); sleep(2)
+        if down.exists {
+            down.tap(); XCTAssertTrue(down.waitForNonExistence(timeout: 4), "The arrow stays after going to the newest")
+            sleep(1); XCTAssertTrue(last.isHittable && last.frame.maxY <= box.frame.minY + 1, "The arrow stops short of the end")
+            if seen.exists { XCTAssertLessThanOrEqual(seen.frame.maxY, box.frame.minY + 1, "The arrow stops short of the last line") }
+        }
+        shot("chat-back-at-end")
+    }
+
     /// What you send is there to read, above the box, with the keyboard up and every time.
     func testWhatYouSendStaysInSight() {
         demo("-chat", "f-priya")
@@ -201,7 +221,7 @@ final class ChatUITests: XCTestCase {
         open(ana, "-chat", ben.id)
         XCTAssertTrue(says("You: Reply 28").waitForExistence(timeout: 25)); XCTAssertFalse(says("lantern").exists); shot("long")
         app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Search"]); app.buttons["Search"].tap()
-        let field = app.searchFields.firstMatch; ready(field); field.tap(); field.typeText("LANTERN")
+        let field = app.searchFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 10)); sleep(1); ready(field); field.tap(); field.typeText("LANTERN")
         let found = app.buttons["chat.found"].firstMatch; ready(found); shot("found"); found.tap()
         let far = says("Ben: The door code is under the lantern")
         until("the old message on screen") { far.exists && far.isHittable }
@@ -210,7 +230,8 @@ final class ChatUITests: XCTestCase {
         _ = raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": UUID().uuidString.lowercased(), "text": "Found it?"])
         let down = app.buttons["New messages below"]
         ready(down); XCTAssertTrue(far.isHittable, "It moved the page away"); shot("new-below"); down.tap()
-        until("his new line") { self.says("Ben: Found it?").isHittable }
+        let his = says("Ben: Found it?")
+        until("his new line") { his.exists && his.isHittable }
     }
 
     /// Ben sends a place and a line; Ana reads both, wants to go, answers. The server has all of it, and he can take his line back.
@@ -271,13 +292,14 @@ final class ChatUITests: XCTestCase {
         let (ana, ben) = try started()
         open(ana, "-chat", ben.id)
         let box = app.descendants(matching: .any)["chat.box"].firstMatch
-        ready(box); box.tap(); box.typeText("Shall we go on")
+        ready(box); focus(box); box.typeText("Shall we go on")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
         XCTAssertTrue(box.waitForNonExistence(timeout: 6), "The swipe didn't go back"); sleep(1)
         again(ana, "-chat", ben.id)
         ready(box); XCTAssertEqual(box.value as? String, "Shall we go on", "The words are gone"); shot("draft-back")
         XCTAssertFalse(messages(ben, ana).contains { $0["kind"] as? String == "text" }, "Sent by itself")
-        box.typeText(" Friday"); app.buttons["Send"].tap()
+        focus(box); sleep(1); box.typeText(" Friday")
+        XCTAssertEqual(box.value as? String, "Shall we go on Friday", "The new words went in the wrong place"); app.buttons["Send"].tap()
         until("the whole line with Ben") { self.lines(ben, ana) == ["Shall we go on Friday"] }
         again(ana, "-chat", ben.id); ready(box)
         XCTAssertNotEqual(box.value as? String, "Shall we go on Friday", "Sent, and still in the box")
@@ -417,7 +439,12 @@ final class ChatUITests: XCTestCase {
     }
     private func write(_ t: String) {
         let box = app.descendants(matching: .any)["chat.box"].firstMatch
-        ready(box); box.tap(); box.typeText(t); app.buttons["Send"].tap()
+        ready(box); focus(box); box.typeText(t); app.buttons["Send"].tap()
+    }
+    /// A tap that came while the page was still moving opens no keyboard, so it's tapped again until there is one.
+    private func focus(_ box: XCUIElement) {
+        for _ in 0..<4 { box.tap(); if app.keyboards.firstMatch.waitForExistence(timeout: 3) { return } }
+        XCTFail("No keyboard")
     }
     private func until(_ what: String, _ t: TimeInterval = 20, line: UInt = #line, _ ok: () -> Bool) {
         let end = Date.now + t

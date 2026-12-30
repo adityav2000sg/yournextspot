@@ -204,8 +204,13 @@ final class Chats: ObservableObject {
         outbox = outbox.map { var o = $0; o.failed = true; return o }
     }
 
-    /// Sign-out: nothing said on the last account stays here.
-    func reset() {
+    /// Sign-out: nothing said on the last account stays here. What you'd written and not sent is put aside for you.
+    func reset(parkFor id: String? = nil) {
+        if let id {
+            let mine = outbox.filter { $0.owner == id }
+            if !mine.isEmpty { Parked.putBit(mine, "chat.outbox", for: id) }
+            if !drafts.isEmpty { Parked.putBit(drafts, "chat.drafts", for: id) }
+        }
         rows = [:]; canChat = nil; rooms = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
         seen = [:]; receipts = true; readUpTo = [:]; typedAt = [:]
         drafts = [:]
@@ -213,6 +218,17 @@ final class Chats: ObservableObject {
         UserDefaults.standard.removeObject(forKey: Self.draftKey)
         Store.shared.chatsWaiting = 0
         ShareRowFaces.forgetAll()
+    }
+
+    /// Signed in again: half-written words are in their chats, and unsent messages wait to go, as after a restart.
+    func back(for id: String) {
+        if let d = Parked.takeBit([String: String].self, "chat.drafts", for: id) {
+            drafts.merge(d) { now, _ in now }
+            UserDefaults.standard.set(drafts, forKey: Self.draftKey)
+        }
+        if let o = Parked.takeBit([ChatOutgoing].self, "chat.outbox", for: id) {
+            keep(o.filter { p in !outbox.contains { $0.id == p.id } }.map { var x = $0; x.failed = true; return x } + outbox)
+        }
     }
 
     /// Blocked or removed: gone from here straight away. The server hides it from both sides too.

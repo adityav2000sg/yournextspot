@@ -22,12 +22,11 @@ PARTS = {  # target: where it sits in the app
     "ChiliWidgets": "PlugIns/ChiliWidgets.appex",
     "ChiliShare": "PlugIns/ChiliShare.appex",
     "ChiliMessages": "PlugIns/ChiliMessages.appex",
-    "ChiliAlerts": "PlugIns/ChiliAlerts.appex",
     "ChiliClip": "AppClips/ChiliClip.app",
     "ChiliWatch": "Watch/ChiliWatch.app",
     "ChiliWatchWidgets": "Watch/ChiliWatch.app/PlugIns/ChiliWatchWidgets.appex",
 }
-WORDLESS = {"ChiliAlerts"}  # shows no text of its own
+WORDLESS = set()  # shows no text of its own
 HERE = pathlib.Path(__file__).resolve().parent
 problems = []
 

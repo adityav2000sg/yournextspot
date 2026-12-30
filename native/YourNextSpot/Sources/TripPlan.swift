@@ -166,7 +166,7 @@ struct TripPlanView: View {
         .groundBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() } } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
+                Menu { MenuItems { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() }.tint(.red) } } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More")
             }
         }

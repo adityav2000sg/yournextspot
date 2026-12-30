@@ -35,8 +35,8 @@ check("just past the city line", at(25.2, 55.27, 360, was: .city), .city)
 check("well past it", at(25.2, 55.27, 700, was: .city), .country("AE"))
 check("just past the world line", at(40, -98, 27_000, was: .continent("019")), .continent("019"))
 check("Fiji, on the date line", at(-17.8, 178, 500), .country("FJ"))
-// The same words in the other four languages, with a capital.
-for (l, want) in [("en", "World"), ("es", "Mundo"), ("pt-BR", "Mundo"), ("pt-PT", "Mundo"), ("pl", "Świat")] {
-    let got = MapLevel.world.name(Locale(identifier: l)); if got != want { bad += 1; print("BAD  \(l): \(got ?? "nothing")") }
+// Out of a country's own name, with a capital. ("Worldwide" is the app's own word, in its string table.)
+for (l, want) in [("en", "France"), ("es", "Francia"), ("pl", "Francja")] {
+    let got = MapLevel.country("FR").name(Locale(identifier: l)); if got != want { bad += 1; print("BAD  \(l): \(got ?? "nothing")") }
 }
 print(bad == 0 ? "all passed" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)

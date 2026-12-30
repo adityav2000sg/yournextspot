@@ -205,7 +205,16 @@ struct OpeningHours {
         let names = ["mo", "tu", "we", "th", "fr", "sa", "su"]
         let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
         var any = false
-        for rule in s.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !rule.isEmpty {
+        // "Mo-Fr 09:00-17:00, Sa 10:00-14:00": a comma before a day starts a rule that adds to the ones before it, where a
+        // semicolon's replaces them. Words in quotes, and what comes after "||", are notes.
+        let plain = (s.components(separatedBy: "||").first ?? s)
+            .replacingOccurrences(of: #""[^"]*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?<=[\d+]),\s*(?=(?i:mo|tu|we|th|fr|sa|su|ph|sh)\b)"#, with: ";&", options: .regularExpression)
+        for part in plain.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !part.isEmpty {
+            let adds = part.hasPrefix("&")
+            // "PH,Mo-Su": public holidays, and every day as well.
+            let rule = (adds ? String(part.dropFirst()) : part).trimmingCharacters(in: .whitespaces)
+                .replacingOccurrences(of: #"^(?i:(ph|sh)\s*,\s*)+(?=[a-zA-Z])"#, with: "", options: .regularExpression)
             let lower = rule.lowercased()
             if lower.hasPrefix("ph") || lower.hasPrefix("sh") || months.contains(where: { lower.hasPrefix($0) }) { continue }
             // Split into the day part and the time part at the first digit or "off"/"closed".
@@ -240,7 +249,7 @@ struct OpeningHours {
                 ranges.append(a...b)
             }
             guard !ranges.isEmpty else { continue }
-            for d in days { week[d] = ranges }
+            for d in days { week[d] = adds ? (week[d] + ranges).sorted { $0.lowerBound < $1.lowerBound } : ranges }
             any = true
         }
         if !any { return nil }
@@ -352,6 +361,9 @@ final class PlaceImages {
         return img
     }
 
+    /// Off since 30 Dec 2026: taken near a place and named after it isn't the same as a picture of it. Dishoom Shoreditch got
+    /// a street with a van and a bin.
+    static let commons = false
     /// Photos from places' own websites are shown. Off unless the server says on (SITE_PHOTOS), so also signed out and with
     /// a server that doesn't say. -sitePhotos: as if it had said on.
     static var sites: Bool { UserDefaults.standard.bool(forKey: sitesKey) || Launch.has("-sitePhotos") }
@@ -370,7 +382,7 @@ final class PlaceImages {
         switch stored(p) {
         case .own?: .own
         case .website?: credited && Self.sites(p) && credit(p) != nil ? .website : nil
-        case .wikimedia?: credited && credit(p) != nil ? .wikimedia : nil
+        case .wikimedia?: Self.commons && credited && credit(p) != nil ? .wikimedia : nil
         case nil: nil
         }
     }
@@ -463,7 +475,7 @@ final class PlaceImages {
             if Task.isCancelled { return nil }
         }
         // 2. Wikimedia Commons: openly licensed, taken right there, and named after the place.
-        if let (w, by) = await Self.commonsImage(p) {
+        if Self.commons, let (w, by) = await Self.commonsImage(p) {
             let img = save(w, p, size, .wikimedia, by)
             return credited ? img : nil
         }

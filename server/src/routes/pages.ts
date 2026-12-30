@@ -172,6 +172,8 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
+<h2>Your age</h2>
+<p>Accounts are for people aged 16 and over. When you sign in we keep that you said so, the day, and whether it was your own word or came from your Apple Account. We never get your birthday or your exact age. If your iPhone asks to share your age range, the range stays on your phone; all we get is whether you're 16 or over. We use it for nothing else.</p>
 <h2>Your photos</h2>
 <p>Photos you add to a visit are backed up to your account so they follow you to a new phone. They're stored privately with Cloudflare R2. Friends you've accepted see them only if you set your account to Public (or turn on photo sharing in an older version of the app); otherwise only you can see them. Your profile photo is visible to you, your friends, people you've sent a request to or had one from, and people who can see you in a Public friend's friend list.</p>
 <h2>Receipts</h2>

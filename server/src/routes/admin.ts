@@ -1,3 +1,4 @@
+import { weight } from "../lib/reportReasons.js";
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { removeMessage } from "../lib/chats.js";
@@ -122,7 +123,7 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
     const key = r.messageId ? `m:${r.messageId}` : r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
     said.set(key, [...(said.get(key) ?? []), by(r.reporter)]);
     const cur = rows.get(key);
-    if (cur) { cur.reporters++; if (r.reason === "illegal") cur.reason = r.reason; continue; }
+    if (cur) { cur.reporters++; if (weight(r.reason) > weight(cur.reason)) cur.reason = r.reason; continue; }
     rows.set(key, {
       id: r.id, kind, reason: r.reason, details: r.details, commentText: r.commentText, visitId: r.visitId,
       reportedUser: r.reportedUser ? { id: r.reportedUser.id, name: r.reportedUser.displayName ?? "Someone", banned: !!r.reportedUser.bannedAt } : null,
@@ -130,9 +131,8 @@ adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
     });
   }
   for (const [key, row] of rows) row.details = [row.details, `Reported by ${[...new Set(said.get(key))].slice(0, 5).join(", ")}`].filter(Boolean).join(" · ");
-  // Anything somebody called illegal comes first.
-  const urgent = (r: { reason: string }) => (r.reason === "illegal" ? 0 : 1);
-  res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()].sort((a, b) => urgent(a) - urgent(b)) });
+  // A child in danger first, then anything somebody called illegal.
+  res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()].sort((a, b) => weight(b.reason) - weight(a.reason)) });
 });
 
 /** Every open report about the same thing as this one. */

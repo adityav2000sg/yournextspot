@@ -3,6 +3,7 @@ import { env } from "../env.js";
 import { firstToday } from "./onceADay.js";
 import { pushToUser } from "./push.js";
 import type { Alert } from "./pushText.js";
+import { urgentTitle } from "./reportReasons.js";
 
 /** A push to the phones of Chili's editors (ADMIN_EMAILS). True when it reached one. Never throws. */
 export async function pushToEditors(alert: Alert, collapseId: string): Promise<boolean> {
@@ -20,8 +21,8 @@ export async function pushToEditors(alert: Alert, collapseId: string): Promise<b
 export function reportAlert(kind: "message" | "comment" | "post" | "person", reason: string, waiting: number): Alert {
   const what = { message: "a message", comment: "a comment", post: "a post", person: "a person" }[kind];
   return {
-    title: reason === "illegal" ? "Reported as illegal: look first" : `Someone reported ${what}`,
-    body: `${reason === "illegal" ? `It's ${what}. ` : ""}${waiting === 1 ? "1 report is waiting" : `${waiting} reports are waiting`} in Profile > Reports.`,
+    title: urgentTitle(reason) ?? `Someone reported ${what}`,
+    body: `${urgentTitle(reason) ? `It's ${what}. ` : ""}${waiting === 1 ? "1 report is waiting" : `${waiting} reports are waiting`} in Profile > Reports.`,
   };
 }
 

@@ -18,7 +18,7 @@ struct FriendProfile: Decodable {
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             key = try c.decode(String.self, forKey: .key)
-            name = try c.decode(String.self, forKey: .name)
+            name = loc(try c.decode(String.self, forKey: .name))
             card = try c.decodeIfPresent(ArchetypeStore.Archetype.Card.self, forKey: .card)
             creds = (try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil
         }

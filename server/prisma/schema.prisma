@@ -122,6 +122,8 @@ model User {
   giftSeenAt             DateTime?
   // The country (ISO) their one free trip went to. Set once and kept: deleting the trip or the app doesn't give another.
   tripCountry            String?
+  /// Changes made to the free trip without Pro: two, then more are Pro's.
+  tripChanges            Int       @default(0)
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]

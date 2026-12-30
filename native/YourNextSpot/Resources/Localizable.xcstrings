@@ -135620,6 +135620,35 @@
           }
         }
       }
+    },
+    "Photo: %@, %@, cropped": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@, %@, recortada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@, %@, recortada"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@, %@, recortada"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie: %@, %@, przycięte"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

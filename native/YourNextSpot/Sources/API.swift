@@ -265,6 +265,8 @@ struct MeUser: Codable, Equatable {
     var gift: Bool?
     /// How often Chili may bring up Pro when it opens: 1 every time, 5 every fifth, 0 never. nil: every time.
     var proAskEvery: Int?
+    /// Photos from places' own websites may be shown. Only true turns them on (PlaceImages.sites).
+    var sitePhotos: Bool?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// How many times a friend has loved a spot they first saw on yours.

@@ -705,9 +705,9 @@ struct SignInButtons: View {
         buttons
         #endif
     }
-    /// The terms only count for people who were told about them before they signed in.
-    private static var agreeing: AttributedString {
-        let s = String(localized: "You need to be 16 or over to use Chili. By continuing you agree to the [Terms](\(AppConfig.apiBase.appendingPathComponent("terms").absoluteString)).")
+    /// Said before anyone signs in, with the terms one tap away.
+    private var agreement: AttributedString {
+        let s = String(localized: "By continuing, you say you're 16 or older and agree to the [Terms](\(AppConfig.apiBase.appendingPathComponent("terms").absoluteString)).")
         return (try? AttributedString(markdown: s)) ?? AttributedString(s)
     }
     private var buttons: some View {
@@ -735,8 +735,7 @@ struct SignInButtons: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text(Self.agreeing)
-                .font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Ember.ink).multilineTextAlignment(.center)
+            Text(agreement).font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Theme.primaryText).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             if session.busy { ProgressView().padding(.top, 4) }
         }

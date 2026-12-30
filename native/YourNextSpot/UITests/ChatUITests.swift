@@ -108,7 +108,7 @@ final class ChatUITests: XCTestCase {
         XCTAssertTrue(says("Sent to Ben").waitForExistence(timeout: 15), "The card doesn't say it went"); shot("card-sent")
         until("the place with Ben") { self.places(ben, ana).first?["placeKey"] as? String == "demo-burnt" }
         XCTAssertEqual(messages(ben, ana).count, 1, "Sent twice")
-        app.launchArguments = ["-onboarded", "YES", "-api", Self.api, "-whatsnew.seen", "9"]; app.terminate(); app.launch()
+        again(ana)
         sleep(6)
         XCTAssertEqual(messages(ben, ana).count, 1, "Sent again by the app")
         until("it on her Hit list") { self.chat(ben, ana, "places").first?["wants"] as? [String] == [ana.id] }
@@ -125,6 +125,59 @@ final class ChatUITests: XCTestCase {
         until("the words back in the box") { (box.value as? String)?.contains("stfu") == true }
         shot("two-refused")
         XCTAssertFalse(messages(ben, ana).contains { ($0["text"] as? String)?.contains("stfu") == true })
+    }
+
+    /// Swiped away in the middle of a message: the words are still there, and still there after a restart. Nothing was sent.
+    func testLeavingMidMessageKeepsTheWords() throws {
+        let (ana, ben) = try started()
+        open(ana, "-chat", ben.id)
+        let box = app.descendants(matching: .any)["chat.box"].firstMatch
+        ready(box); box.tap(); box.typeText("Shall we go on")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
+        XCTAssertTrue(box.waitForNonExistence(timeout: 6), "The swipe didn't go back"); sleep(1)
+        again(ana, "-chat", ben.id)
+        ready(box); XCTAssertEqual(box.value as? String, "Shall we go on", "The words are gone"); shot("draft-back")
+        XCTAssertFalse(messages(ben, ana).contains { $0["kind"] as? String == "text" }, "Sent by itself")
+        box.typeText(" Friday"); app.buttons["Send"].tap()
+        until("the whole line with Ben") { self.lines(ben, ana) == ["Shall we go on Friday"] }
+        again(ana, "-chat", ben.id); ready(box)
+        XCTAssertNotEqual(box.value as? String, "Shall we go on Friday", "Sent, and still in the box")
+    }
+
+    /// No signal: it says so and keeps both lines, through a restart, and they go in order when there is one.
+    func testSentWithNoSignalGoesLater() throws {
+        let (ana, ben) = try started()
+        open(ana, "-chat", ben.id, "-chatPost", "none")
+        write("First"); XCTAssertTrue(says("Not sent. Tap to try again.").waitForExistence(timeout: 8)); shot("no-signal")
+        write("Second"); sleep(2)
+        XCTAssertEqual(lines(ben, ana), [])
+        again(ana, "-chat", ben.id)
+        until("both, in order") { self.lines(ben, ana) == ["First", "Second"] }
+        until("nothing left waiting") { !self.says("Not sent. Tap to try again.").exists }
+        sleep(5); XCTAssertEqual(lines(ben, ana), ["First", "Second"], "Sent twice")
+    }
+
+    /// The server has it but its answer got lost: trying again doesn't send it twice.
+    func testAnAnswerThatGotLostDoesntSendTwice() throws {
+        let (ana, ben) = try started()
+        open(ana, "-chat", ben.id, "-chatPost", "lost")
+        write("Only once")
+        let retry = says("Not sent. Tap to try again.")
+        XCTAssertTrue(retry.waitForExistence(timeout: 10)); retry.tap()
+        until("sent") { !retry.exists }
+        sleep(5)
+        XCTAssertEqual(lines(ben, ana), ["Only once"])
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'You: Only once'")).count + app.otherElements.matching(NSPredicate(format: "label == 'You: Only once'")).count, 1, "Twice on her screen")
+    }
+
+    /// Chili closed the moment Send was pressed: it still gets there, once.
+    func testClosedTheMomentItsSent() throws {
+        let (ana, ben) = try started()
+        open(ana, "-chat", ben.id)
+        write("On my way"); app.terminate()
+        again(ana, "-chat", ben.id)
+        until("it with Ben") { self.lines(ben, ana) == ["On my way"] }
+        sleep(5); XCTAssertEqual(lines(ben, ana), ["On my way"], "Sent twice")
     }
 
     /// Blocked from the chat: gone for both.
@@ -150,6 +203,19 @@ final class ChatUITests: XCTestCase {
         app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + args + extra
         app.launch()
     }
+    /// Closed and opened again, still signed in, with everything it had.
+    private func again(_ p: Someone, _ args: String...) {
+        app.terminate()
+        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + args + extra
+        app.launch()
+    }
+    /// Ben has sent Ana a place, so the two can talk.
+    private func started() throws -> (Someone, Someone) {
+        let (ana, ben) = try two()
+        XCTAssertLessThan(raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": UUID().uuidString.lowercased(), "placeKey": "test-bar", "place": Self.bar, "want": true]).0, 300)
+        return (ana, ben)
+    }
+    private func lines(_ p: Someone, _ with: Someone) -> [String] { messages(p, with).filter { $0["kind"] as? String == "text" }.compactMap { $0["text"] as? String } }
     private func says(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
     private func ready(_ e: XCUIElement, _ t: TimeInterval = 20, line: UInt = #line) {
         XCTAssertTrue(e.waitForExistence(timeout: t), "\(e) never came", line: line)

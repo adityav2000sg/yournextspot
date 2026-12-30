@@ -37,7 +37,11 @@ struct ChatView: View {
     var body: some View {
         page
             .toolbar { header }
-            .onAppear { chats.onScreen = friend.id }
+            .onAppear {
+                chats.onScreen = friend.id
+                if draft.isEmpty { draft = chats.draft(friend.id) }
+                takeBack(chats.refused)   // turned down after you'd left
+            }
             .onDisappear { if chats.onScreen == friend.id { chats.onScreen = nil } }
             .task(id: phase) { await watch() }
             .onChange(of: waiting.count) { _, _ in withAnimation(Weight.settle) { position.scrollTo(edge: .bottom) } }
@@ -284,6 +288,7 @@ struct ChatView: View {
                         .padding(.vertical, 12)
                         .accessibilityIdentifier("chat.box")
                         .onChange(of: draft) { _, new in
+                            chats.keepDraft(new, for: friend.id)
                             if why != nil, new != turnedDown { withAnimation(Weight.fade) { why = nil } }
                             if new.count > 1000 { draft = String(new.prefix(1000)) }
                         }

@@ -126,7 +126,15 @@ final class Chats: ObservableObject {
     /// The friend whose chat is on screen: their alerts stay quiet, because you're reading them.
     var onScreen: String?
 
-    private static let boxKey = "chats.outbox"
+    private static let boxKey = "chats.outbox", draftKey = "chats.drafts"
+    /// Typed and not sent, by friend: still there after a swipe back, a call or a restart.
+    private var drafts: [String: String] = UserDefaults.standard.dictionary(forKey: "chats.drafts") as? [String: String] ?? [:]
+    func draft(_ friendId: String) -> String { drafts[friendId] ?? "" }
+    func keepDraft(_ text: String, for friendId: String) {
+        guard draft(friendId) != text else { return }
+        drafts[friendId] = text.isEmpty ? nil : text
+        if !AppConfig.demo { UserDefaults.standard.set(drafts, forKey: Self.draftKey) }
+    }
     private var sending: Set<String> = []
     private var loadedAt: Date?
     private var me: String { Session.shared.user?.id ?? "me" }
@@ -140,7 +148,9 @@ final class Chats: ObservableObject {
     /// Sign-out: nothing said on the last account stays here.
     func reset() {
         rows = [:]; canChat = nil; rooms = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
+        drafts = [:]
         UserDefaults.standard.removeObject(forKey: Self.boxKey)
+        UserDefaults.standard.removeObject(forKey: Self.draftKey)
         Store.shared.chatsWaiting = 0
         ShareRowFaces.forgetAll()
     }
@@ -148,6 +158,7 @@ final class Chats: ObservableObject {
     /// Blocked or removed: gone from here straight away. The server hides it from both sides too.
     func drop(_ id: String) {
         rows[id] = nil; rooms[id] = nil; canChat?.remove(id)
+        keepDraft("", for: id)
         keep(outbox.filter { $0.friendId != id })
         count()
         ShareRowFaces.forget(id)
@@ -277,7 +288,8 @@ final class Chats: ObservableObject {
 
     private func put(_ o: ChatOutgoing) {
         refused = nil
-        keep(outbox + [o])
+        // Anything stuck before it goes again first, so nothing arrives out of order.
+        keep(outbox.map { var x = $0; if x.friendId == o.friendId { x.failed = false }; return x } + [o])
         Task { await pump(o.friendId) }
     }
 
@@ -312,6 +324,18 @@ final class Chats: ObservableObject {
     private enum Answer { case sent, refused(String), later }
     private func post(_ o: ChatOutgoing) async -> Answer {
         if AppConfig.demo { demoPost(o); return .sent }
+        #if DEBUG
+        // Tests: "none" never reaches the server. "lost" does, but its answer never comes back, the first time.
+        if Launch.value("-chatPost") == "none" { return .later }
+        if Launch.value("-chatPost") == "lost", !lost.contains(o.id) { lost.insert(o.id); _ = await really(o); return .later }
+        #endif
+        return await really(o)
+    }
+    #if DEBUG
+    private var lost: Set<String> = []
+    #endif
+
+    private func really(_ o: ChatOutgoing) async -> Answer {
         struct Say: Encodable { let id: String; let text: String }
         struct Send: Encodable { let id: String; let placeKey: String; let place: PlaceDTO; let link: String?; let want: Bool }
         struct R: Decodable { let message: ChatMessage?; let place: ChatCard?; let error: String? }

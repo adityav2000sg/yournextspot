@@ -97,7 +97,7 @@ enum AreaRepair {
     }
 
     static func run(_ store: Store) async {
-        guard !AppConfig.demo, !running else { return }
+        guard !AppConfig.demo || Launch.has("-wrongArea"), !running else { return }
         running = true
         defer { running = false }
         // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey", and Apple's "Bur Dubai" becomes "Al Wasl", straight away.

@@ -44,11 +44,13 @@ final class ProPriceUITests: XCTestCase {
         XCTAssertTrue(tile("Yearly").label.contains("49.99"), tile("Yearly").label); XCTAssertTrue(tile("Yearly").label.contains("30"), "No saving: \(tile("Yearly").label)")
         XCTAssertTrue(tile("Yearly").isSelected, "Yearly isn't picked to begin with")
         XCTAssertTrue(tile("Monthly").label.contains("5.99")); XCTAssertTrue(tile("For good").label.contains("149.99"))
-        XCTAssertTrue(app.buttons["Try a week free"].isHittable)
-        tile("Monthly").tap(); sleep(1); XCTAssertTrue(app.buttons["pro.buy"].isHittable); look("p2 monthly")
+        XCTAssertTrue(app.buttons["Try a month free"].isHittable)
+        XCTAssertTrue(tile("Yearly").label.contains("First month free"), tile("Yearly").label); XCTAssertTrue(tile("Monthly").label.contains("First month free"), tile("Monthly").label)
+        tile("Monthly").tap(); sleep(1); XCTAssertTrue(app.buttons["Try a month free"].isHittable, "No free month on monthly"); look("p2 monthly")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '5.99 a month'")).firstMatch.exists, "Doesn't say what it costs after")
         tile("For good").tap(); sleep(1); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'never renews'")).firstMatch.exists); look("p3 for good")
     }
-    func testBuyingYearly() { open(); offer(); app.buttons["Try a week free"].tap(); goingPro(); bought("The yearly plan didn't turn Pro on") }
+    func testBuyingYearly() { open(); offer(); app.buttons["Try a month free"].tap(); goingPro(); bought("The yearly plan didn't turn Pro on") }
     func testBuyingMonthly() { open(); offer(); tile("Monthly").tap(); app.buttons["pro.buy"].tap(); goingPro(); bought("The monthly plan didn't turn Pro on") }
     func testBuyingForGoodLastsAndIsRestored() {
         open(); offer(); tile("For good").tap(); app.buttons["pro.buy"].tap(); goingPro(); bought("Lifetime didn't turn Pro on")

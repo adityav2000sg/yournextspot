@@ -89,7 +89,7 @@ final class ProNudgeUITests: XCTestCase {
             XCTAssertTrue(text(says).waitForExistence(timeout: i == 0 ? 15 : 8), "No scene with: \(says)"); usleep(1_800_000); look("film \(i + 1)")
             if app.buttons["proFilm.scene"].exists, text(says).exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap() }
         }
-        XCTAssertTrue(text("Imagine a year").waitForExistence(timeout: 8)); sleep(3); look("film end")
+        XCTAssertTrue(text("What a month").waitForExistence(timeout: 8)); sleep(3); look("film end")
         XCTAssertTrue(text("Change your mind any time before").exists)
         XCTAssertTrue(app.buttons["Not this time"].isHittable)
         app.buttons["week.keep"].tap()

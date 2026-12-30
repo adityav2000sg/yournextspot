@@ -237,7 +237,7 @@ final class FirstOpenUITests: XCTestCase {
     func testBuyingRightAfterSetup() {
         app.launch()
         finishSetup(["% Arabica"], offered: false)
-        app.buttons["Try a week free"].waitThenTap()
+        app.buttons["Try a month free"].waitThenTap()
         XCTAssertTrue(app.buttons["goingPro.go"].waitForExistence(timeout: 40), "Bought, and nothing happened")
         look("bought after setup"); sleep(1)
         app.buttons["goingPro.go"].tap()

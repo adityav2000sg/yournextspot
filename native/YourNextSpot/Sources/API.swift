@@ -673,6 +673,7 @@ enum LocalData {
         TabStore.shared.reset()
         WidgetBridge.shared.wipe()
         ShareCard.wipe()
+        ReelInbox.shared.reset()
         Critics.shared.reset()
         FirstPicks.shared.reset()
         #endif

@@ -4,6 +4,9 @@ import AuthenticationServices
 import UniformTypeIdentifiers
 
 struct ProfileView: View {
+    #if !APPCLIP
+    @ObservedObject private var reels = ReelInbox.shared
+    #endif
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -118,6 +121,11 @@ struct ProfileView: View {
                     }
                     EmberSection(title: String(localized: "Your data")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
+                        #if !APPCLIP
+                        if reels.on {
+                            page("play.rectangle.fill", String(localized: "Instagram"), reels.connected ? String(localized: "Connected") : String(localized: "Send Reels to @chili.app")) { ReelInboxPage(close: { dismiss() }) }
+                        }
+                        #endif
                         Link(destination: ShareLinks.writeReview) {
                             EmberRowLabel(icon: "star.fill", title: String(localized: "Rate Chili"), subtitle: String(localized: "Leave a review on the App Store"))
                         }

@@ -173,6 +173,14 @@ final class ShareIn: ObservableObject {
         if !things.isEmpty { ShareCard.refresh() }
     }
 
+    /// Reels sent to @chili.app, on the same sheet.
+    func take(_ things: [SharedThing]) {
+        queue += things.filter { t in t.reel != current?.reel && !queue.contains { $0.reel == t.reel } }
+        if current == nil, Trips.shared.logPlace == nil { next() }
+    }
+    /// Its place is settled: it stops waiting.
+    func settled() { if let r = current?.reel { ReelInbox.shared.done(r) } }
+
     func next() {
         guard !queue.isEmpty else { return }
         let t = queue.removeFirst()
@@ -200,14 +208,14 @@ final class ShareIn: ObservableObject {
     }
 
     /// "I've been": the log card for it, once this sheet is out of the way.
-    func log(_ p: Place) { logNext = p; LinkPlaces.say(link, p) }
+    func log(_ p: Place) { logNext = p; LinkPlaces.say(link, p); settled() }
     /// Sent to them: their chat, once this sheet is out of the way.
-    func talk(to f: Friend) { talkNext = f }
+    func talk(to f: Friend) { talkNext = f; settled() }
 
     private func find(_ t: SharedThing) async {
-        phase = .reading; caption = nil; city = nil; linkOnly = false
+        phase = .reading; caption = nil; city = t.city; linkOnly = false
         let url = t.url.flatMap(URL.init(string:))
-        source = SpotFinder.source(url: url, image: t.image != nil)
+        source = t.reel != nil ? "From Instagram" : SpotFinder.source(url: url, image: t.image != nil)
         var names: [String] = []
         var near: CLLocationCoordinate2D?
         if let url {
@@ -228,7 +236,7 @@ final class ShareIn: ObservableObject {
                 source = SpotFinder.source(url: url, kind: r.kind)
                 caption = r.caption.isEmpty ? nil : r.caption
                 names = r.names + SpotFinder.names(in: r.caption)
-                city = r.city
+                city = r.city ?? t.city
             }
         }
         if names.isEmpty {
@@ -444,6 +452,7 @@ struct ShareInSheet: View {
         WantReasons.shared.set(p.id, friend: model.source.hasPrefix("From ") ? String(model.source.dropFirst(5)) : model.source)
         store.undoable(String(localized: "Added \(p.name) to your Hit list")) { store.setHitList(p, on: true) }
         LinkPlaces.say(model.link, p)
+        model.settled()
         dismiss()
     }
 }

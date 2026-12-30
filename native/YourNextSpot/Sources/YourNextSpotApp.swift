@@ -369,7 +369,7 @@ struct RootView: View {
                 }
                 #if !APPCLIP
                 // A link or screenshot shared to Chili while it was away: find the spot and ask.
-                if onboarded && !onboarding { shareIn.check() }
+                if onboarded && !onboarding { shareIn.check(); Task { await ReelInbox.shared.load() } }
                 #endif
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
@@ -411,7 +411,7 @@ struct RootView: View {
         .sheet(item: Binding(get: { shareIn.current }, set: { if $0 == nil { shareIn.finished() } })) { _ in
             ShareInSheet().environmentObject(store)
         }
-        .task { if !onboarding { shareIn.check() } }
+        .task { if !onboarding { shareIn.check(); await ReelInbox.shared.load() } }
         #endif
         .sheet(isPresented: $past.presented) { PastVisitsSheet().environmentObject(store).environmentObject(session) }
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.

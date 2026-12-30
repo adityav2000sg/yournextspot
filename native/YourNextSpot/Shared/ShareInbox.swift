@@ -29,6 +29,9 @@ struct SharedThing: Codable, Identifiable, Hashable {
     /// The message's id, the same on the card and in the app, so it can never arrive twice. `went`: the server has it.
     var message: String? = nil
     var went: Bool? = nil
+    /// A Reel sent to @chili.app as a message: its id there, and the city its title names (ReelInbox).
+    var reel: String? = nil
+    var city: String? = nil
 
     enum Choice: String, Codable { case want, been, sent }
 }

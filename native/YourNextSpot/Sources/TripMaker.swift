@@ -375,6 +375,8 @@ final class TripMaker: ObservableObject {
             await scene.settle(c, chosen: so.flatMap(\.meals).compactMap { m in m.city == c ? m.spot : nil })
         }
         guard !Task.isCancelled else { return }
+        // No answer for any city: only their own hit list to go on, so it would be a trip of empty days.
+        guard reached else { return fail(String(localized: "No connection. Nothing was lost, so try again when you're back online.")) }
         var days = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
         // Shut on the day it's planned for, where OpenStreetMap knows: that meal is chosen again.
         for _ in 0..<2 {
@@ -387,7 +389,7 @@ final class TripMaker: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard days.contains(where: { !$0.meals.isEmpty }) else {
-            return fail(reached ? String(localized: "There aren't enough places with a vote behind them there yet.") : String(localized: "No connection. Nothing was lost, so try again when you're back online."))
+            return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
         await scene.route(t)

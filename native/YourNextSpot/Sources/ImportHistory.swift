@@ -685,6 +685,7 @@ struct ImportHistoryView: View {
                 if Launch.once("-importFile"), let path = Launch.value("-importFile"),
                    let d = try? Data(contentsOf: URL(fileURLWithPath: path)) { openFile(d, name: path) }
                 #if !APPCLIP
+                StallLog.start()
                 // -import -pastDemo: three made-up nights waiting for an answer. -import -pastPhotos: the start of it.
                 if Launch.once("-pastDemo") { past.seedDemo(store.wantToGo.count >= 5 ? store.wantToGo : store.places); pastPhotos = true }
                 if Launch.once("-pastFolder"), let path = Launch.value("-pastFolder") { await past.check(folder: URL(fileURLWithPath: path)); pastPhotos = true }

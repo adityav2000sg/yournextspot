@@ -378,6 +378,32 @@ final class PastFinds: ObservableObject {
     #endif
 }
 
+#if DEBUG
+/// Tests: -stallLog <file> writes down every time the app's main thread is stuck for over a second, so a test that times out can
+/// say whether the app was frozen or the Mac was slow.
+enum StallLog {
+    static func start() {
+        guard Launch.once("-stallLog"), let path = Launch.value("-stallLog") else { return }
+        try? "".write(toFile: path, atomically: true, encoding: .utf8)
+        Thread.detachNewThread {
+            let turn = DispatchSemaphore(value: 0)
+            while true {
+                let asked = Date.now
+                DispatchQueue.main.async { turn.signal() }
+                turn.wait()
+                let stuck = Date.now.timeIntervalSince(asked)
+                if stuck > 1, let h = FileHandle(forWritingAtPath: path) {
+                    h.seekToEndOfFile()
+                    h.write(Data("\(asked.formatted(date: .omitted, time: .standard)) \(String(format: "%.1f", stuck))s; ".utf8))
+                    try? h.close()
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+    }
+}
+#endif
+
 /// One photo: when, where and the words in it. All on the phone.
 enum PhotoReader {
     enum Result { case photo(PastPhoto), blind, unreadable }

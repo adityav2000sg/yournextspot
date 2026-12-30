@@ -54,7 +54,8 @@ export async function billsOf(userId: string, only?: string[]): Promise<TabBill[
     const debts = debtsOf(bill, country, now(o.paidBy!), o.tabMarks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })));
     return [{
       outingId: o.id, clientKey: o.members.find((m) => m.userId === userId)?.visitClientKey ?? null, place: place?.name ?? "", country, visitDate: o.visitDate,
-      currency: bill.currency, pot: pot(bill.currency, country), people, names: [...bill.parts.map((p) => p.name).filter((n): n is string => Boolean(n)), ...o.guests], debts,
+      // Someone who took the visit off their own phone is still who owes it: "Someone" owed AED 408 before.
+      currency: bill.currency, pot: pot(bill.currency, country), people: o.members.map((m) => m.user), names: [...bill.parts.map((p) => p.name).filter((n): n is string => Boolean(n)), ...o.guests], debts,
     }];
   });
 }

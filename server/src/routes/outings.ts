@@ -132,7 +132,13 @@ async function outingView(outingId: string, viewerId: string) {
   const yourVerdict = links.find((l) => l.claimedById === viewerId)?.verdict;
   // Said yes, not rated yet: the bill too, or the form opens empty and theirs is typed over the one that's there.
   const bill = (joined || (mine.status === "invited" && mine.acceptedAt)) && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
-  const split = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
+  const amounts = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
+  // Someone who has since taken it off their own phone keeps their name on the bill.
+  const split = amounts?.map((s) => {
+    const m = s.userId && !shown.some((x) => x.userId === s.userId) && !blocked.has(s.userId) ? o.members.find((x) => x.userId === s.userId) : null;
+    const called = m?.user.displayName?.trim().split(/\s+/)[0];
+    return called ? { ...s, name: called } : s;
+  }) ?? null;
   const editor = o.editedById ? o.members.find((m) => m.userId === o.editedById)?.user : null;
   const inviter = mine.invitedById ? o.members.find((m) => m.userId === mine.invitedById)?.user : null;
 

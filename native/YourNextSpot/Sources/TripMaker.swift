@@ -594,7 +594,15 @@ final class TripMaker: ObservableObject {
     enum Found: Sendable { case here(Place), nowhere, cut }
     /// What was found, for as long as the app is open: trying again or changing the trip doesn't ask for it twice.
     /// And for a week after that, so the next trip there doesn't run into Apple's limit.
-    private static var seen: [String: Place] = (try? Data(contentsOf: seenFile)).flatMap { try? JSONDecoder().decode(Seen.self, from: $0) }.flatMap { $0.since > .now.addingTimeInterval(-7 * 86_400) ? $0.places : nil } ?? [:]
+    private static var seen: [String: Place] = forgets ? [:] : (try? Data(contentsOf: seenFile)).flatMap { try? JSONDecoder().decode(Seen.self, from: $0) }.flatMap { $0.since > .now.addingTimeInterval(-7 * 86_400) ? $0.places : nil } ?? [:]
+    /// The tests that cut or slow the line need it to be asked.
+    private static var forgets: Bool {
+        #if DEBUG
+        Launch.has("-tripCut") || Launch.has("-tripSlow")
+        #else
+        false
+        #endif
+    }
     private struct Seen: Codable { let since: Date; let places: [String: Place] }
     private static var seenFile: URL { URL.cachesDirectory.appending(path: "trip-places.json") }
     private static var seenSince = (try? Data(contentsOf: seenFile)).flatMap { try? JSONDecoder().decode(Seen.self, from: $0).since }.flatMap { $0 > .now.addingTimeInterval(-7 * 86_400) ? $0 : nil } ?? .now

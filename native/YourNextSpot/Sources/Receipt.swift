@@ -126,15 +126,19 @@ enum ReceiptReader {
 
     /// Whole words only: "Vegetable Biryani" has "table" in it, "Cashew Chicken" has "cash" and "Cardamom Tea" has "card".
     private static let skipWords: Set<String> = ["change", "cash", "card", "visa", "mastercard", "amex", "balance", "table", "guest", "guests",
-                                                 "receipt", "invoice", "tel", "phone", "date", "time", "amount", "due", "paid", "payment", "thank"]
+                                                 "receipt", "invoice", "tel", "phone", "date", "time", "amount", "due", "paid", "payment", "thank",
+                                                 // The same in Spanish, Portuguese and Polish.
+                                                 "efectivo", "tarjeta", "cambio", "entregado", "fecha", "hora", "mesa", "factura", "importe",
+                                                 "dinheiro", "troco", "cartão", "pagamento", "gotówka", "karta", "reszta", "stolik", "paragon", "zapłacono"]
     /// On a bill with no cents a number on its own could be anything, so more is left out.
     private static let looseWords: Set<String> = ["covers", "pax", "order", "bill", "no", "token", "kot", "server", "cashier", "check", "gstin", "trn", "fssai", "pin", "qty", "items"]
     private static func words(_ lower: String) -> Set<String> { Set(lower.components(separatedBy: CharacterSet.letters.inverted)) }
     /// Lines the bill adds or takes off after the food: each one is kept and shown on its own.
     /// Matched anywhere in the label (distinct enough not to appear in a dish name).
-    private static let chargeWords = ["service", "gst", "gratuity", "surcharge", "cover charge", "discount", "rounding", "round adj", "round off", "roundoff"]
+    private static let chargeWords = ["service", "gst", "gratuity", "surcharge", "cover charge", "discount", "rounding", "round adj", "round off", "roundoff",
+                                      "descuento", "desconto", "rabat", "pb1"]
     /// Matched only as whole words, so "Tipsy Cake" or "Promo Set Lunch" stay dishes.
-    private static let chargeWholeWords: Set<String> = ["svc", "vat", "tax", "tip", "tips", "promo", "coperto"]
+    private static let chargeWholeWords: Set<String> = ["svc", "vat", "tax", "tip", "tips", "promo", "coperto", "iva", "ptu", "mwst", "propina", "servicio", "serviço", "napiwek", "serwis"]
     private static func isCharge(_ lower: String) -> Bool {
         if chargeWords.contains(where: { lower.contains($0) }) { return true }
         return !words(lower).isDisjoint(with: chargeWholeWords) && !lower.contains("set")
@@ -144,9 +148,51 @@ enum ReceiptReader {
 
     static func parse(_ lines: [String]) -> ReceiptRead { parse(lines.map { ReceiptLine(text: $0, confidence: 1) }) }
 
+    /// "TOTAL" as other countries print it. Whole words, so "Consuma" isn't one.
+    private static let totalWords: Set<String> = ["suma", "razem", "summe", "gesamt", "gesamtbetrag", "totale", "totaal", "toplam"]
+    private static func isTotal(_ lower: String) -> Bool {
+        lower.contains("total") || lower.contains("amount due") || lower.contains("do zapłaty") || lower.contains("合計") || words(lower) == ["grand"] || !words(lower).isDisjoint(with: totalWords)
+    }
+    /// Thousands as they're printed elsewhere, made into the "1,240" the rest reads: "12'500.00" in Zurich, and in
+    /// Warsaw "1 240,50". With a space only on a total: on a dish, "1 240,50" is as likely one of something for 240,50.
+    private static func grouped(_ line: String, every: Bool = false) -> String {
+        var t = line.replacingOccurrences(of: #"(?<=\d)['’\x{00A0}\x{202F}](?=\d{3}(?!\d))"#, with: ",", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?<=\d),(\d{3}),(\d{2})(?!\d)"#, with: "$1,$2", options: .regularExpression)
+        if every || isTotal(t.lowercased()) { t = t.replacingOccurrences(of: #"(?<![\d.,])(\d{1,3}) (\d{3}),(\d{2})(?!\d)"#, with: "$1$2,$3", options: .regularExpression) }
+        return t
+    }
+    /// "Rp 45.000" and "85.000đ": dots between thousands, where nobody uses cents. Kuwait, Bahrain, Oman, Jordan and
+    /// Tunisia print three decimals ("4.750"), so a bill that could be theirs is left to be typed in.
+    private static func dotted(_ lines: [ReceiptLine]) -> [ReceiptLine] {
+        let threes = #"(?<![\d.,])0\.\d{3}(?!\d)|(?<![A-Za-z])(?:KD|KWD|BD|BHD|OMR|R\.?O|JD|JOD|DT|TND)(?![A-Za-z])"#
+        guard !lines.contains(where: { $0.text.range(of: threes, options: .regularExpression) != nil }) else { return lines }
+        return lines.map { l in
+            var t = l.text
+            while let r = t.range(of: #"(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])"#, options: .regularExpression) { t.replaceSubrange(r, with: t[r].replacingOccurrences(of: ".", with: ",")) }
+            return ReceiptLine(text: t, confidence: l.confidence)
+        }
+    }
+
     static func parse(_ lines: [ReceiptLine]) -> ReceiptRead {
+        let read = settled(parseLines(lines.map { ReceiptLine(text: grouped($0.text), confidence: $0.confidence) }))
+        guard let t = read.total, !adds(read, to: t) else { return read }
+        // It doesn't add up, and would if "1 250,00" on a dish were over a thousand: then it is.
+        let all = settled(parseLines(lines.map { ReceiptLine(text: grouped($0.text, every: true), confidence: $0.confidence) }))
+        return all.total.map { adds(all, to: $0) } == true ? all : read
+    }
+    private static func adds(_ r: ReceiptRead, to t: Double) -> Bool { abs((r.items + r.charges).map(\.price).reduce(0, +) - t) < 0.02 }
+    /// It comes to the total without the tax line: that says what's inside the prices, and adds nothing.
+    private static func settled(_ r: ReceiptRead) -> ReceiptRead {
+        var untaxed = r
+        untaxed.charges.removeAll { $0.price > 0 && isTax($0.name.lowercased()) }
+        return r.total.map { adds(untaxed, to: $0) } == true ? untaxed : r
+    }
+    private static func isTax(_ lower: String) -> Bool { lower.contains("gst") || !words(lower).isDisjoint(with: ["vat", "tax", "iva", "ptu", "mwst"]) }
+
+    private static func parseLines(_ lines: [ReceiptLine]) -> ReceiptRead {
         let (read, cents) = parse(lines, loose: false)
         guard !cents else { return read }
+        let lines = dotted(lines)
         // Not one price with cents: yen, or rupees in round numbers. Then a number at the end of a line is a price, as long
         // as there's a total and nothing on the list costs more than it (a postcode does).
         var whole = parse(lines, loose: true).read
@@ -158,7 +204,7 @@ enum ReceiptReader {
     /// Before the number, or after it ("12,50 €", "1.234,50 zł", "45.00 AED").
     private static let signs = #"(?:S\$|HK\$|R\$|A\$|NZ\$|C\$|NT\$|MX\$|[£$€₹¥₩฿₱₫₺]|(?<![A-Za-z])(?:RM|Rs\.?|Rp\.?|Dhs?\.?|zł|AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF))"#
     /// After it: the currency, a tax letter ("12.50 A"), and a minus or a bracket that takes it off the bill.
-    private static let tail = #"\s{0,2}(?:([£€₹円元]|zł|(?:AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF|Dhs?)\b\.?)|(?!AM|PM)[A-Z*]{1,2}(?![A-Za-z]))?\s{0,2}(/-|-|\))?\s*$"#
+    private static let tail = #"\s{0,2}(?:([£€₹円元đ₫]|zł|(?:AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF|VND|KRW|COP|CLP|Dhs?)\b\.?)|(?!AM|PM)[A-Z*]{1,2}(?![A-Za-z]))?\s{0,2}(/-|-|\))?\s*$"#
     // "1,412.00", "1,25,000.00", "1.234,50" and "38.00". Without cents only right after the currency ("Rs. 650", "¥1,200"):
     // a number on its own is as often a quantity or a table. Never the end of a longer number: 1,412.00 isn't 412.00.
     private static let priceRe = try! NSRegularExpression(pattern: "(" + signs + #")?\s{0,3}(?<![\d.,])(\d{1,3}(?:,\d{2,3})+\.\d{2}|\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,6}[.,]\d{2})"# + tail)
@@ -181,19 +227,19 @@ enum ReceiptReader {
             guard let m = priced ?? wholeRe.firstMatch(in: line, range: all) ?? (loose ? looseRe.firstMatch(in: line, range: all) : nil) else { continue }
             let sym = part(m, 1).isEmpty ? part(m, 3) : part(m, 1)
             // "Rs" is rupees in four countries: the spot's own country says which.
-            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym }
+            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym == "đ" ? "₫" : sym }
             let amount = Money.number(part(m, 2)) ?? 0
             let label = ns.substring(to: m.range.location).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             let lower = label.lowercased(), spoken = words(lower)
-            let isTax = lower.contains("gst") || !spoken.isDisjoint(with: ["vat", "tax"])
-            let isTotal = lower.contains("total") || lower.contains("amount due") || spoken == ["grand"]
+            let isTax = isTax(lower)
+            let isTotal = isTotal(lower)
             let food = items.map(\.price).reduce(0, +)
             if includedWords.contains(where: { lower.contains($0) }), isTax {
                 // "Total incl. GST 124.70" is the total. "Total includes GST 9.17" and "Incl. VAT" are tax already inside the prices.
                 if isTotal, food > 0, amount > food * 0.75 { total = amount }
                 continue
             }
-            if lower.contains("subtotal") || lower.contains("sub total") || lower.contains("sub-total") {
+            if lower.contains("subtotal") || lower.contains("sub total") || lower.contains("sub-total") || lower.contains("小計") || lower.contains("suma częściowa") {
                 subtotal = amount
                 continue
             }
@@ -209,7 +255,7 @@ enum ReceiptReader {
             let lone = figure.dropLast().last.map { !$0.isLetter && !$0.isNumber } ?? true
             let off = last == "-" && lone || last == "\u{2212}" || last == "(" && part(m, 4) == ")" || part(m, 4) == "-"
             if isCharge(lower) || off {
-                let negative = off || ["discount", "promo"].contains { lower.contains($0) }
+                let negative = off || ["discount", "promo", "descuento", "desconto", "rabat"].contains { lower.contains($0) }
                 // Keep the rate ("GST 9%"), so only trim spaces and separators.
                 let printed = before.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "-\u{2212}:(")))
                 let name = printed.isEmpty ? String(localized: "Charge") : (printed == printed.uppercased() ? printed.capitalized : printed)

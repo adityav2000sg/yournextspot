@@ -30,9 +30,6 @@
  "FriendProfile.swift": {
   "design-ok": 2
  },
- "GoingPro.swift": {
-  "gap": 2
- },
  "GrowthAdmin.swift": {
   "design-ok": 3
  },
@@ -78,25 +75,20 @@
   "design-ok": 1
  },
  "ProAsk.swift": {
-  "button": 2,
-  "computed": 1,
   "design-ok": 1
  },
  "ProFilm.swift": {
-  "button": 1,
   "computed": 7,
-  "gap": 4,
+  "gap": 2,
   "sum": 1,
   "text": 1,
   "title": 6
  },
  "ProPromo.swift": {
-  "button": 1,
-  "computed": 3,
+  "computed": 1,
   "title": 2
  },
  "ProViews.swift": {
-  "button": 1,
   "design-ok": 3
  },
  "ProfileView.swift": {
@@ -117,9 +109,6 @@
  },
  "TasteMatch.swift": {
   "design-ok": 5
- },
- "TheTab.swift": {
-  "button": 6
  },
  "Trips.swift": {
   "design-ok": 3

@@ -44,6 +44,14 @@ test("a guide in someone's name: free shows five in one city, Pro shows it all, 
     assert.match(p.html, /Get the laksa/);
     assert.equal((await put(a, { city: "Dubai", places: twelve })).status, 402, "a second city needs Pro");
 
+    // Where Pro isn't on sale: any city, whole, and it stays whole when it's saved again after Pro is.
+    const eu = (await put(b, { city: "Warsaw", places: twelve, noShop: true }).then((r) => r.json())) as { shown: number; whole: boolean };
+    assert.deepEqual([eu.shown, eu.whole], [12, true]);
+    assert.equal((await put(b, { city: "Porto", places: twelve, noShop: true })).status, 200, "a second city");
+    const again = (await put(b, { city: "Warsaw", places: twelve }).then((r) => r.json())) as { shown: number; whole: boolean };
+    assert.deepEqual([again.shown, again.whole], [12, true], "it shrank once Pro went on sale");
+    assert.equal((await put(b, { city: "Rome", places: twelve })).status, 402, "a new one needs Pro now");
+
     await prisma.user.update({ where: { id: a.id }, data: { proUntil: new Date(Date.now() + 1e9) } });
     p = await open(`/g/${saved.token}`);
     assert.match(p.html, /7 more, on your own map/);

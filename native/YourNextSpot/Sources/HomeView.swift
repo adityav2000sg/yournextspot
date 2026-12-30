@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 
 struct HomeView: View {
     @EnvironmentObject var store: Store
@@ -637,6 +638,8 @@ struct FullMapView: View {
     @State private var press = PinHold.Press()
     @State private var several: StreetList?
     @State private var searching = false
+    /// Near me was tapped with location refused.
+    @State private var locationOff = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
     var opening: MKCoordinateRegion? = nil
     /// Map points per point on screen, as the map last came to rest: how close together pins are.
@@ -723,6 +726,10 @@ struct FullMapView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(isPresented: $searching) { SearchAddView() }
+        .alert("Location is off for Chili. Turn it on in Settings to find spots near you.", isPresented: $locationOff) {
+            Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+            Button("Not now", role: .cancel) {}
+        }
         .sheet(item: $several) { StreetListSheet(list: $0) { selected = $0 } }
         .onChange(of: tapped) { _, t in
             guard let t else { return }
@@ -897,8 +904,14 @@ struct FullMapView: View {
     private var hereButton: some View {
         Button {
             taps += 1
+            // Refused before: iOS won't ask again, so the way there is Settings.
+            if [.denied, .restricted].contains(CLLocationManager().authorizationStatus) { locationOff = true; return }
             Task {
-                guard let here = await Here.shared.coordinate(ask: true) else { return }
+                guard let here = await Here.shared.coordinate(ask: true) else {
+                    // A no to the question just now needs no answer back.
+                    if CLLocationManager().authorizationStatus != .denied { store.fail(String(localized: "Your phone can't tell where you are right now. Try again in a moment.")) }
+                    return
+                }
                 selected = nil
                 withAnimation(.smooth(duration: 0.9)) { position = .region(MKCoordinateRegion(center: here, latitudinalMeters: 1100, longitudinalMeters: 1100)) }
             }

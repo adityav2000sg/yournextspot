@@ -219,13 +219,15 @@ final class StreetPins: ObservableObject {
         var boxes = Boxes()
         for c in pins.map(at).map(screen) { boxes.add(CGRect(x: c.x - 17, y: c.y - 17, width: 34, height: 34)) }
         for g in groups { let c = screen(g.drawn); boxes.add(CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)) }
-        let labels = groups.map { g -> StreetName? in
+        var labels: [StreetName?] = Array(repeating: nil, count: groups.count)
+        // The biggest numbers first, then in the order they came.
+        for i in groups.indices.sorted(by: { (groups[$0].places.count, $1) > (groups[$1].places.count, $0) }) {
+            let g = groups[i]
             let c = screen(g.drawn), size = StreetName.size(g.places[0].name, g.places.count - 1)
             for side in [StreetName.Side.below, .right, .left, .above] {
                 let box = StreetName.box(side, size, c)
-                if boxes.free(box) { boxes.add(box); return StreetName(text: g.places[0].name, more: g.places.count - 1, side: side, size: size) }
+                if boxes.free(box) { boxes.add(box); labels[i] = StreetName(text: g.places[0].name, more: g.places.count - 1, side: side, size: size); break }
             }
-            return nil
         }
         let out = zip(groups, labels).map { g, label in
             Mark(places: g.places, at: g.drawn == g.real ? g.places[0].coordinate : .init(latitude: g.drawn.y * cell, longitude: g.drawn.x * across), label: label)
@@ -309,9 +311,10 @@ final class StreetPins: ObservableObject {
         var whole = await fill(r, deep: false)
         // Up close, the word searches too: they know places the list leaves out.
         guard Self.point(r) < 0.000011, !Task.isCancelled else { return whole }
-        let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
+        let view = max(120, r.span.latitudeDelta * 111_000 / 2), radius = (view * 1.35 / 50).rounded(.up) * 50
         let centre = CLLocation(latitude: r.center.latitude, longitude: r.center.longitude)
-        if !Self.asked.contains(where: { $0.at.distance(from: centre) < radius / 3 && abs($0.radius - radius) < 60 }) {
+        // Again only when the last one didn't reach all of what's in view (or was asked from much further out, where answers are cut short).
+        if !Self.asked.contains(where: { $0.at.distance(from: centre) + view <= $0.radius && $0.radius < view * 2.2 }) {
             let more = await PlaceSearch.everything(around: r.center, radius: radius, forMap: true)
             if more.whole { Self.asked.append((centre, radius)) } else { whole = false }
             // Kept by piece, so they stay when you zoom back out.
@@ -465,8 +468,12 @@ struct StreetName {
         let box = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             let base: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: line]
-            let halo = base.merging([.strokeColor: (dark ? ink : cream).withAlphaComponent(0.9), .strokeWidth: 26]) { $1 }
-            (words as NSString).draw(with: box, options: .usesLineFragmentOrigin, attributes: halo, context: nil)
+            // The halo is the words themselves, moved a little all the way round: a drawn outline shoots out at sharp corners.
+            let halo = base.merging([.foregroundColor: dark ? ink : cream]) { $1 }
+            for turn in 0..<12 {
+                let a = Double(turn) * .pi / 6
+                (words as NSString).draw(with: box.offsetBy(dx: cos(a) * 1.4, dy: sin(a) * 1.4), options: .usesLineFragmentOrigin, attributes: halo, context: nil)
+            }
             (words as NSString).draw(with: box, options: .usesLineFragmentOrigin, attributes: base.merging([.foregroundColor: dark ? cream : ink]) { $1 }, context: nil)
         }
         Self.pictures.setObject(image, forKey: key)

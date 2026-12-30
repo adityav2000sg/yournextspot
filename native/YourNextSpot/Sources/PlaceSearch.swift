@@ -99,9 +99,17 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             " " + s.lowercased().replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "\u{2019}", with: "")
                 .split { !($0.isLetter || $0.isNumber) }.joined(separator: " ") + " "
         }
+        // The words are the same few lists every time, so each is made plain once.
+        func word(_ w: String) -> String {
+            if let k = plainWords.object(forKey: w as NSString) { return k as String }
+            let p = plain(w)
+            plainWords.setObject(p as NSString, forKey: w as NSString)
+            return p
+        }
         let n = plain(name)
-        return words.contains { n.contains(plain($0)) }
+        return words.contains { n.contains(word($0)) }
     }
+    nonisolated(unsafe) private static let plainWords = NSCache<NSString, NSString>()
 
     func setRegion(center: CLLocationCoordinate2D, span: Double) {
         // "Anywhere" is a whole-world span; MapKit wants a real one (latitude under 180, longitude under 360).
@@ -366,15 +374,26 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// Apple sometimes lists one venue twice (two map entries, or once from each search), one with a full
     /// address and one without. The same Apple ID, or the same name within 80 m, is one place: keep the fuller entry.
     static func merged(_ items: [MKMapItem]) -> [MKMapItem] {
-        var out: [MKMapItem] = []
+        var out: [(look: Look, item: MKMapItem)] = []
         for i in items {
-            if let j = out.firstIndex(where: { sameVenue($0, i) }) {
-                if detail(i) > detail(out[j]) { out[j] = i }
+            let look = Look(i)
+            if let j = out.firstIndex(where: { same($0.look, look) }) {
+                if look.detail > out[j].look.detail { out[j] = (look, i) }
             } else {
-                out.append(i)
+                out.append((look, i))
             }
         }
-        return out
+        return out.map(\.item)
+    }
+
+    /// What two entries are compared by, worked out once each: comparing every pair from scratch held the screen up.
+    private struct Look {
+        let id: String?, at: CLLocationCoordinate2D, phone: String?, name: String, folded: String, core: String, detail: Int
+        @MainActor init(_ i: MKMapItem) {
+            id = i.identifier?.rawValue; at = i.placemark.coordinate
+            phone = PlaceSearch.digits(i.phoneNumber); name = i.name ?? ""
+            folded = PlaceSearch.fold(name); core = PlaceSearch.core(name); detail = PlaceSearch.detail(i)
+        }
     }
 
     /// "PS.Cafe", "PS Cafe" and "ps café" read the same.
@@ -382,29 +401,30 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         SpotNames.plain(s ?? "").filter { $0.isLetter || $0.isNumber }
     }
 
-    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool {
-        if let x = a.identifier?.rawValue, let y = b.identifier?.rawValue, x == y { return true }
-        let ca = a.placemark.coordinate, cb = b.placemark.coordinate
-        let d = CLLocation(latitude: ca.latitude, longitude: ca.longitude).distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude))
+    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool { same(Look(a), Look(b)) }
+    private static func same(_ a: Look, _ b: Look) -> Bool {
+        if let x = a.id, x == b.id { return true }
+        guard abs(a.at.latitude - b.at.latitude) < 0.003 else { return false }   // over 300 m
+        let d = CLLocation(latitude: a.at.latitude, longitude: a.at.longitude).distance(from: CLLocation(latitude: b.at.latitude, longitude: b.at.longitude))
         // One phone number, one venue, even when Apple names the two entries differently.
         // (Not a hotel's three restaurants, which share the front desk's number.)
-        if let p = digits(a.phoneNumber), p.count >= 7, p == digits(b.phoneNumber), d < 300 {
-            let x = fold(a.name), y = fold(b.name)
-            if !x.isEmpty, !y.isEmpty, x.contains(y) || y.contains(x) || SpotNames.otherScript(a.name ?? "", than: b.name ?? "") { return true }
+        if let p = a.phone, p.count >= 7, p == b.phone, d < 300 {
+            let x = a.folded, y = b.folded
+            if !x.isEmpty, !y.isEmpty, x.contains(y) || y.contains(x) || SpotNames.otherScript(a.name, than: b.name) { return true }
         }
         // Apple often has a venue twice: once with an address, once pinned to the building or street.
-        return sameName(a.name, b.name) && d < 200
+        return !a.core.isEmpty && a.core == b.core && d < 200
     }
 
     /// "Baker & Cook", "Baker and Cook" and "Baker & Cook - Dempsey" are one name; the branch suffix doesn't count.
     nonisolated static func sameName(_ a: String?, _ b: String?) -> Bool {
-        func core(_ s: String?) -> String {
-            var n = (s ?? "").replacingOccurrences(of: " and ", with: " & ", options: .caseInsensitive)
-            for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
-            return fold(n)
-        }
         let x = core(a), y = core(b)
         return !x.isEmpty && x == y
+    }
+    nonisolated private static func core(_ s: String?) -> String {
+        var n = (s ?? "").replacingOccurrences(of: " and ", with: " & ", options: .caseInsensitive)
+        for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
+        return fold(n)
     }
 
     private static func digits(_ s: String?) -> String? {

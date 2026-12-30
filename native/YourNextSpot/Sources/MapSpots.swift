@@ -96,6 +96,13 @@ final class StreetPins: ObservableObject {
     @Published private var places: [Place] = []
     private var region = MKCoordinateRegion()
     private var task: Task<Void, Never>?
+    /// The size of the steps the pins were last laid out by.
+    private var shown = (cell: 0.0, across: 0.0, close: false)
+    private static func steps(_ r: MKCoordinateRegion) -> (cell: Double, across: Double, close: Bool) {
+        let point = point(r), close = point < 0.0000038
+        let cell = pow(2, (log2(point) * 2).rounded() / 2) * (close ? 32 : 50)
+        return (cell, cell / max(0.2, cos((r.center.latitude * 10).rounded() / 10 * .pi / 180)), close)
+    }
     /// The last answer, kept: the maps ask on every redraw.
     private var kept: (key: Int, marks: [Mark])?
 
@@ -130,9 +137,7 @@ final class StreetPins: ObservableObject {
         let span = region.span
         guard !places.isEmpty, span.latitudeDelta > 0, span.longitudeDelta > 0 else { return [] }
         // Measured in steps, and from the globe and not the screen, so moving the map a little leaves every pin as it was.
-        let point = Self.point(region), close = point < 0.0000038
-        let cell = pow(2, (log2(point) * 2).rounded() / 2) * (close ? 32 : 50)
-        let across = cell / max(0.2, cos((region.center.latitude * 10).rounded() / 10 * .pi / 180))
+        let (cell, across, close) = Self.steps(region)
         func at(_ p: CLLocationCoordinate2D) -> CGPoint { CGPoint(x: p.longitude / across, y: p.latitude / cell) }
         var h = Hasher()
         h.combine(cell); h.combine(across); h.combine(kind)
@@ -234,7 +239,7 @@ final class StreetPins: ObservableObject {
                 guard !Task.isCancelled else { return }
                 if !more.isEmpty { Self.asked.append((centre, radius)) }
                 // Kept by piece, so they stay when you zoom back out.
-                for p in Self.sorted(more) {
+                for p in await Self.sorted(more) {
                     let piece = Piece.holding(p)
                     if Self.extras[piece, default: []].contains(where: { $0.id == p.id }) { continue }
                     Self.extras[piece, default: []].append(p)
@@ -258,7 +263,7 @@ final class StreetPins: ObservableObject {
                 for q in next {
                     g.addTask { @MainActor in
                         if let found = await PlaceSearch.listed(q.centre, radius: q.radius) {
-                            Self.pieces[q] = (Self.sorted(found.items), found.full)
+                            Self.pieces[q] = (await Self.sorted(found.items), found.full)
                         }
                     }
                 }
@@ -271,13 +276,17 @@ final class StreetPins: ObservableObject {
         }
     }
 
-    private static func sorted(_ items: [MKMapItem]) -> [Place] {
-        items.map { i in
+    /// A few at a time, with a breath between: the map may be moving under a finger.
+    private static func sorted(_ items: [MKMapItem]) async -> [Place] {
+        var out: [Place] = []
+        for (n, i) in items.enumerated() {
+            if n % 8 == 7 { await Task.yield() }
             let p = Place(item: i)
             if PlaceSearch.isGrocer(i) { grocers.insert(p.id) }
             if turns[p.id] == nil { turns[p.id] = turns.count + (PlaceSearch.unsure(i) ? 1_000_000 : 0) }
-            return p
+            out.append(p)
         }
+        return out
     }
 
     private func show(_ r: MKCoordinateRegion) {
@@ -285,7 +294,9 @@ final class StreetPins: ObservableObject {
         var seen = Set<String>()
         let all = (here.flatMap { Self.pieces[$0]?.places ?? [] } + here.flatMap { Self.extras[$0] ?? [] }).filter { seen.insert($0.id).inserted }
             .sorted { Self.turns[$0.id, default: 0] < Self.turns[$1.id, default: 0] }
-        if all.map(\.id) != places.map(\.id) { places = all } else { objectWillChange.send() }
+        // Only when something would look different: every word of this draws the map's pins again.
+        let size = Self.steps(r)
+        if all.map(\.id) != places.map(\.id) { shown = size; places = all } else if shown != size { shown = size; objectWillChange.send() }
     }
 
     /// The pieces that make up what's on screen, big ones first. `deep`: with the quarters of any that came back full.

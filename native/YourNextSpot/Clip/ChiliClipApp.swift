@@ -92,7 +92,7 @@ struct ClipRoot: View {
         } message: { Text(sd.error ?? "") }
     }
 
-    private func field(_ title: String, text: Binding<String>) -> some View {
+    private func field(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
         TextField(title, text: text)
             .font(Typo.headline).autocorrectionDisabled()
             .padding(.horizontal, 16).frame(minHeight: 52)

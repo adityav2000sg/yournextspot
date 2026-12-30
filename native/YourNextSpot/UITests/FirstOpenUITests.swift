@@ -295,22 +295,24 @@ private extension XCUIElement {
     func waitForIt(_ t: TimeInterval = 12) { XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came") }
     func waitThenTap(_ t: TimeInterval = 12) {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
-        // While a page is still sliding in, asking whether its button can be tapped fails the test outright.
-        // So wait until it has a place on the screen and has stopped moving.
-        let screen = XCUIApplication().frame
-        var last = CGRect.null
-        for _ in 0..<Int(t * 4) {
-            let f = frame
-            if !f.isEmpty, f == last, screen.contains(CGPoint(x: f.midX, y: f.midY)) { break }
-            last = f
-            usleep(250_000)
+        // While a page is still sliding in, only asking whether its button can be tapped fails the test outright ("activation
+        // point invalid"). That answer means not yet, so it's asked again until it's yes.
+        func free(_ seconds: TimeInterval) -> Bool {
+            let end = Date.now.addingTimeInterval(seconds)
+            let o = XCTExpectedFailure.Options(); o.isStrict = false
+            o.issueMatcher = { $0.compactDescription.contains("hittability") }
+            while Date.now < end {
+                var yes = false
+                XCTExpectFailure("Still sliding in", options: o) { yes = isHittable }
+                if yes { return true }
+                usleep(400_000)
+            }
+            return false
         }
-        let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
-        if XCTWaiter().wait(for: [x], timeout: t) != .completed {
+        if !free(t) {
             // What was in the way, and whether it was only slow.
             if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/in-the-way.png")) }
-            let more = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)], timeout: 30)
-            XCTFail("\(self) can't be tapped after \(Int(t)) s\(more == .completed ? ", but could be later" : ", nor 30 s after that")")
+            XCTFail("\(self) can't be tapped after \(Int(t)) s\(free(30) ? ", but could be later" : ", nor 30 s after that")")
         }
         // The middle, where a finger goes. tap() picks any point it thinks is free, sometimes beside the button.
         coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

@@ -222,7 +222,7 @@ private struct NameOnLight<Words: View>: View {
                         let tall = whole ? min(g.size.height, g.size.width * 1.5 / max(0.1, shape)) : g.size.height
                         let short = tall < g.size.height - 1
                         Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: tall).clipped()
-                            .overlay { PhotoShade(from: (r?.minY ?? g.size.height / 2) / max(1, tall)) }
+                            .overlay { PhotoShade(from: min(1, (r?.minY ?? g.size.height / 2) / max(1, tall))) }
                             .mask { LinearGradient(stops: [.init(color: .black, location: short ? 0.66 : 1), .init(color: short ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
                             .frame(width: g.size.width, height: g.size.height, alignment: .top)
                             // What it runs out into: the kind's own colour, deep enough for the name.

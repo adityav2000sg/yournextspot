@@ -226,6 +226,7 @@ struct FindFriendsView: View {
 
             if !model.others.isEmpty {
                 Section {
+                    if others.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).listRowBackground(Theme.card) }
                     ForEach(others.prefix(300)) { c in
                         HStack {
                             Text(c.name).font(Typo.body).foregroundStyle(Ember.ink)

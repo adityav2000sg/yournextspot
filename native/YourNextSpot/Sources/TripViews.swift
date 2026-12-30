@@ -253,6 +253,7 @@ private struct TripCalendarSheet: View {
                     TextLink(title: dated ? String(localized: "Not now") : String(localized: "I'll pick the dates"), chevron: false) { Task { await done(false) } }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
             // As tall as its words, which run longer in some languages.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = max(300, $0) }
@@ -499,7 +500,7 @@ struct TripDaysView: View {
                 case .spot(let s):
                     let v = went[s.id], p = v?.place ?? place(s, m.city)
                     NavigationLink(value: Route.place(p)) {
-                        row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first?.line ?? "", s, went: v != nil)
+                        row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "", s, went: v != nil)
                     }
                     .buttonStyle(.plain)
                     .contextMenu { if d.day <= today { Button("Log a visit", systemImage: "square.and.pencil") { Trips.shared.logPlace = p } } }

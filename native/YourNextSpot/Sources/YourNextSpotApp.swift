@@ -369,10 +369,13 @@ struct RootView: View {
                 }
                 #if !APPCLIP
                 // A link or screenshot shared to Chili while it was away: find the spot and ask.
-                if onboarded && !onboarding { shareIn.check() }
+                if onboarded && !onboarding { shareIn.check(); Task { await ReelInbox.shared.load() } }
                 #endif
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
+            #if !APPCLIP
+            if p == .background { ShareCard.refresh() }
+            #endif
             if p == .background && onboarded {
                 #if !APPCLIP
                 ShareNote.schedule(visits: store.visits)
@@ -408,7 +411,7 @@ struct RootView: View {
         .sheet(item: Binding(get: { shareIn.current }, set: { if $0 == nil { shareIn.finished() } })) { _ in
             ShareInSheet().environmentObject(store)
         }
-        .task { if !onboarding { shareIn.check() } }
+        .task { if !onboarding { shareIn.check(); await ReelInbox.shared.load() } }
         #endif
         .sheet(isPresented: $past.presented) { PastVisitsSheet().environmentObject(store).environmentObject(session) }
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
@@ -492,6 +495,9 @@ struct RootView: View {
             if Launch.once("-crewAsk") { try? await Task.sleep(for: .seconds(1)); pendingInvite = InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
+            #if !APPCLIP
+            if let link = Launch.value("-tryAlert"), Launch.once("-tryAlert") { await TryAlert.send(link) }
+            #endif
             if Launch.once("-pushList") { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "list", info: ["listId": "demo-l5"], title: "") }
             if Launch.once("-joined") { try? await Task.sleep(for: .seconds(1)); router.openJoined = JoinedRef(id: "demo-joined", name: "Sam") }
             if Launch.once("-pushComment"), let v = store.friendVisits.first { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "comment", info: ["visitId": v.id], title: "") }
@@ -512,6 +518,16 @@ struct RootView: View {
             }
             #if !APPCLIP
             if let v = Launch.value("-shareIn"), Launch.once("-shareIn") { try? await Task.sleep(for: .seconds(1)); shareIn.seedDemo(v) }
+            // -shareCard one|which|ask: the iPhone's own share sheet on a page that stands for a Reel, to press Chili in it.
+            if let v = Launch.value("-shareCard"), Launch.once("-shareCard") {
+                await Chats.shared.load(force: true)
+                try? await Task.sleep(for: .seconds(1))
+                ShareCard.refresh()
+                let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+                let sheet = UIActivityViewController(activityItems: [URL(string: "https://example.com/?chili=\(v)")!], applicationActivities: nil)
+                sheet.popoverPresentationController?.sourceView = top?.view
+                (top?.presentedViewController ?? top)?.present(sheet, animated: true)
+            }
             #endif
             // Screenshots: -showBest bar (or restaurant, coffee, or a cuisine like Japanese) opens what Siri's "Show my best" opens.
             if Launch.once("-showBest") {
@@ -531,6 +547,7 @@ struct RootView: View {
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
+        .modifier(NoticeAlert())
         .sheet(isPresented: $askPhotos, onDismiss: { UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey) }) {
             PhotoShareAsk { yes in
                 UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey)
@@ -584,6 +601,7 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        if OpenLog.unfinished { Task { await OpenLog.closed(); handle(url) }; return }
         #if !APPCLIP
         ProNudge.shared.take()
         #endif
@@ -969,9 +987,11 @@ private struct TextCap: UIViewRepresentable {
 struct BannerStack: View {
     @ObservedObject private var store = Store.shared
     @ObservedObject private var net = Connectivity.shared
+    /// Said once each time the signal goes. Left up, it sat over the title and the X of every sheet.
+    @State private var saidOffline = false
     var body: some View {
         VStack(spacing: 8) {
-            if !net.online {
+            if !net.online, !saidOffline {
                 Toast(icon: "wifi.slash", text: String(localized: "You're offline. Keep logging, we'll sync when you're back."))
             }
             if let u = store.undoOffer {
@@ -991,6 +1011,12 @@ struct BannerStack: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ToastWindow.shared.banners = $0 }
         .padding(.horizontal, 16)
+        .task(id: net.online) {
+            saidOffline = false
+            guard !net.online else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation(Weight.settle) { saidOffline = true } }
+        }
         .animation(Weight.settle, value: net.online)
         .animation(Weight.settle, value: store.banner)
         .animation(Weight.settle, value: store.undoOffer)
@@ -1000,5 +1026,17 @@ struct BannerStack: View {
         .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }
         #endif
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// Something of yours was taken down: said once, before anything else, in words the server wrote in your language.
+/// Its own modifier, because RootView's body is as long as the compiler will take.
+private struct NoticeAlert: ViewModifier {
+    @EnvironmentObject private var session: Session
+    private var notice: MeUser.Notice? { session.user?.notices?.first }
+    func body(content: Content) -> some View {
+        content.alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { _ in }), presenting: notice) { n in
+            Button("OK", role: .cancel) { session.sawNotice(n.id) }
+        } message: { Text($0.text) }
     }
 }

@@ -129,7 +129,11 @@ struct MomentExtras: View {
                 }
                 .scrollClipDisabled()
                 if !v.withIds.isEmpty {
-                    Text("They'll hear about it when you tap Done.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                    // The same words as on the full form. It goes when you tap Done.
+                    let told = store.friends.filter { v.withIds.contains($0.id) }.map { FirstName.of($0.name, beside: v.with) }
+                    Text(told.count == 1 && v.withIds.count == 1 ? "\(told[0]) will get a notification to add their own rating."
+                         : told.count == v.withIds.count && told.count < 4 ? "\(Outing.list(told)) will each get a notification to add their own rating."
+                         : "They'll each get a notification to add their own rating.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true).transition(.opacity)
                 }
             }
@@ -197,6 +201,7 @@ struct PhotoStrip: View {
     let change: UUID
     @EnvironmentObject var store: Store
     @StateObject private var mine = Picks()
+    @State private var settled = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -206,6 +211,14 @@ struct PhotoStrip: View {
                 if !mine.loading.isEmpty { ProgressView().accessibilityLabel("Loading") }
                 else if !mine.files.isEmpty { Text("\(mine.files.count) added").font(.system(.subheadline)).foregroundStyle(Ember.ink2).contentTransition(.numericText()) }
             }
+            // At the largest text settings Apple's row is one photo, zoomed until it's a blur: a button to the whole library instead.
+            if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
+                PhotosPicker(selection: $mine.picks, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images, photoLibrary: .shared()) {
+                    Text("Add").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Photos").accessibilityIdentifier("moment.photos")
+            } else {
             PhotosPicker(selection: $mine.picks, maxSelectionCount: 10, selectionBehavior: .continuous, matching: .images, preferredItemEncoding: .automatic, photoLibrary: .shared()) {
                 Text("Photos")
             }
@@ -213,8 +226,13 @@ struct PhotoStrip: View {
             .photosPickerDisabledCapabilities([.selectionActions, .collectionNavigation, .stagingArea])
             .photosPickerAccessoryVisibility(.hidden, edges: .all)
             .frame(height: 88)
+            // Apple's row opens as a white box with a spinner. The card's own colour stays over it for its first moments.
+            .overlay { Ember.plateBack.opacity(settled ? 0 : 1).allowsHitTesting(false) }
+            .task { try? await Task.sleep(for: .seconds(1.5)); withAnimation(Weight.settle) { settled = true } }
             .clipShape(Corner.shape(Corner.small))
+            .dynamicTypeSize(.large)
             .accessibilityIdentifier("moment.photos")
+            }
             if mine.failed {
                 Text("That photo couldn't be added. Try another.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .fixedSize(horizontal: false, vertical: true).transition(.opacity)

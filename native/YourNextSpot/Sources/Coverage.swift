@@ -212,6 +212,7 @@ struct CoverageView: View {
                     .padding(.bottom, 24)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
             .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar

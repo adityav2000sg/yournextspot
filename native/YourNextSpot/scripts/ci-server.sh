@@ -10,7 +10,7 @@ export DATABASE_URL=postgresql://postgres@localhost:5432/chili PORT=8099 UPLOAD_
 # No price screen comes up by itself in the middle of a test about something else. Ask's own tests turn it on (ask-stub.mjs).
 export PRO_ASK_EVERY=0
 # The made-up editor that UsernameUITests signs in as.
-export ADMIN_EMAILS=apple-dev-chilieditor@users.yournextspot.app
+export ADMIN_EMAILS=apple-dev-chilieditor@users.chili.invalid
 mkdir -p "$UPLOAD_DIR"
 here="${0:A:h}"
 cd "$1"

@@ -305,6 +305,7 @@ struct MySpotsView: View {
                     if visits.isEmpty { empty } else { visitList(visits) }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
             .animation(Weight.fade, value: mode)
             .animation(Weight.fade, value: picked?.word)

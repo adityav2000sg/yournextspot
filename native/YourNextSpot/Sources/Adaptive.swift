@@ -15,9 +15,11 @@ private struct ReadableColumn: ViewModifier {
     var width: CGFloat
     func body(content: Content) -> some View {
         if Pad.isPad && size == .regular {
-            content.frame(maxWidth: width).frame(maxWidth: .infinity)
+            content.frame(maxWidth: width, alignment: .leading).frame(maxWidth: .infinity)
         } else {
-            content
+            // A page is as wide as the phone whatever is on it: with only a few short words left, a scroll view shrinks to
+            // their width and takes the page's colour with it.
+            content.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

@@ -688,6 +688,7 @@ struct WaitingAllView: View {
                         .transition(.opacity)
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .animation(Weight.fade, value: items.isEmpty)
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 16)

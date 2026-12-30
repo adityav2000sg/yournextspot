@@ -229,6 +229,7 @@ struct MoneyView: View {
                     }
                 } else if let cur { page(cur, approx: false) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .padding(.bottom, 24)
         }

@@ -29,7 +29,7 @@ enum ProTiming {
 
     // MARK: The free week's end
 
-    /// Which reminder a free week is due inside Chili: 1 on its fifth day, 2 on its sixth. Leaving has to be done a day before
+    /// Which reminder free time is due inside Chili: 1 with three days left, 2 with two. Leaving has to be done a day before
     /// it ends, so on the last day there's nothing to say to someone it carries on for.
     static func reminder(ends: Date, renews: Bool, now: Date) -> Int? {
         let left = ends.timeIntervalSince(now) / 3600

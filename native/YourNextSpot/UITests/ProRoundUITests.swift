@@ -61,7 +61,7 @@ final class ProRoundUITests: XCTestCase {
         XCTAssertEqual(got.count, 2, "Not two alerts: \(got)")
         for (a, at) in zip(got, due(ends)) { XCTAssertEqual(a.at.timeIntervalSince(at), 0, accuracy: 90, "Wrong time: \(a), due \(at)") }
         for a in got {
-            XCTAssertEqual(a.title, "One week of Pro. Imagine a year.")
+            XCTAssertEqual(a.title, "One month of Pro. Imagine a year.")
             XCTAssertTrue(a.body.contains(says), a.body); XCTAssertFalse(a.body.contains(never), a.body)
             // Nothing they've logged ever goes, so nothing may sound like it does.
             for w in ["lose", "losing", "lost", "delete", "erase", "wipe", "gone", "remove", "disappear"] {
@@ -81,8 +81,8 @@ final class ProRoundUITests: XCTestCase {
         XCTAssertTrue(alerts("Alerts before there's a free week") { $0 == "none" }.isEmpty)
 
         app.buttons["Surprise"].tap()
-        XCTAssertTrue(app.buttons["Try a week free"].waitForExistence(timeout: 15), "The offer never came"); sleep(1)
-        app.buttons["Try a week free"].tap()
+        XCTAssertTrue(app.buttons["Try a month free"].waitForExistence(timeout: 15), "The offer never came"); sleep(1)
+        app.buttons["Try a month free"].tap()
         let on = app.buttons["goingPro.go"]
         XCTAssertTrue(on.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); on.tap()
         XCTAssertTrue(app.buttons["Another"].waitForExistence(timeout: 25), "The free week didn't turn Pro on"); close()

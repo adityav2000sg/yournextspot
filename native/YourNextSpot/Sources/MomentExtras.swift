@@ -201,6 +201,7 @@ struct PhotoStrip: View {
     let change: UUID
     @EnvironmentObject var store: Store
     @StateObject private var mine = Picks()
+    @State private var settled = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -225,6 +226,9 @@ struct PhotoStrip: View {
             .photosPickerDisabledCapabilities([.selectionActions, .collectionNavigation, .stagingArea])
             .photosPickerAccessoryVisibility(.hidden, edges: .all)
             .frame(height: 88)
+            // Apple's row opens as a white box with a spinner. The card's own colour stays over it for its first moments.
+            .overlay { Ember.plateBack.opacity(settled ? 0 : 1).allowsHitTesting(false) }
+            .task { try? await Task.sleep(for: .seconds(1.5)); withAnimation(Weight.settle) { settled = true } }
             .clipShape(Corner.shape(Corner.small))
             .dynamicTypeSize(.large)
             .accessibilityIdentifier("moment.photos")

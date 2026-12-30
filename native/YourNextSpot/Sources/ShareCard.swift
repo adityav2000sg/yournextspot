@@ -14,7 +14,8 @@ enum ShareLinks {
     /// Chili on the App Store. Every App Store link in the app comes from here, tagged with where it was shared.
     static func appStore(_ source: Source) -> URL {
         var c = URLComponents(string: "https://apps.apple.com/app/id6843389615")!
-        c.queryItems = [URLQueryItem(name: "ct", value: source.rawValue)]
+        // Apple counts a campaign only with the provider token beside it. Public: it's in every campaign link.
+        c.queryItems = [URLQueryItem(name: "pt", value: "128683636"), URLQueryItem(name: "ct", value: source.rawValue), URLQueryItem(name: "mt", value: "8")]
         return c.url!
     }
 
@@ -31,6 +32,7 @@ enum ShareLinks {
     static func clipOverlay(_ source: Source) -> SKOverlay.AppClipConfiguration {
         let c = SKOverlay.AppClipConfiguration(position: .bottom)
         c.campaignToken = source.rawValue
+        c.providerToken = "128683636"
         return c
     }
 

@@ -84,7 +84,7 @@ enum ReceiptReader {
             // The model tidies names; Vision still knows which lines were hard to read, and the rules find the subtotal.
             for i in smart.items.indices {
                 let price = String(format: "%.2f", smart.items[i].price)
-                let source = lines.first { $0.text.contains(price) || $0.text.contains(price.replacingOccurrences(of: ".", with: ",")) }
+                let source = lines.first { $0.text.replacingOccurrences(of: ",", with: "").contains(price) || $0.text.contains(price.replacingOccurrences(of: ".", with: ",")) }
                 smart.items[i].unsure = source == nil || (source?.confidence ?? 1) < sureEnough
             }
             smart.subtotal = basic.subtotal
@@ -124,7 +124,7 @@ enum ReceiptReader {
                                "receipt", "invoice", "tel", "phone", "date", "time", "total", "amount", "due", "paid", "payment", "thank"]
     /// Lines the bill adds or takes off after the food: each one is kept and shown on its own.
     /// Matched anywhere in the label (distinct enough not to appear in a dish name).
-    private static let chargeWords = ["service", "gst", "vat", "gratuity", "surcharge", "cover charge", "discount", "rounding", "round adj"]
+    private static let chargeWords = ["service", "gst", "vat", "gratuity", "surcharge", "cover charge", "discount", "rounding", "round adj", "round off", "roundoff"]
     /// Matched only as whole words, so "Tipsy Cake" or "Promo Set Lunch" stay dishes.
     private static let chargeWholeWords: Set<String> = ["svc", "tax", "tip", "tips", "promo"]
     private static func isCharge(_ lower: String) -> Bool {
@@ -138,7 +138,11 @@ enum ReceiptReader {
     static func parse(_ lines: [String]) -> ReceiptRead { parse(lines.map { ReceiptLine(text: $0, confidence: 1) }) }
 
     static func parse(_ lines: [ReceiptLine]) -> ReceiptRead {
-        let priceRe = try! NSRegularExpression(pattern: #"([£$€₹¥]|S\$|RM|AED|HK\$)?\s?(\d{1,5}[.,]\d{2})\s*$"#)
+        // "1,412.00", "1,25,000.00", "1.234,50" and "38.00". Without cents only right after the currency ("Rs. 650", "¥1,200"):
+        // a number on its own is as often a quantity or a table. Never the end of a longer number: 1,412.00 isn't 412.00.
+        let money = #"(\d{1,3}(?:,\d{2,3})+\.\d{2}|\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,6}[.,]\d{2})"#
+        let priceRe = try! NSRegularExpression(pattern: #"([£$€₹¥]|S\$|RM|AED|HK\$|Rs\.?|INR)?\s{0,3}(?<![\d.,])"# + money + #"\s*(?:/-)?\s*$"#)
+        let wholeRe = try! NSRegularExpression(pattern: #"([£$€₹¥]|S\$|RM|AED|HK\$|Rs\.?|INR)\s{0,3}(\d{1,3}(?:,\d{2,3})+|\d{1,6})\s*(?:/-)?\s*$"#)
         var items: [ReceiptItem] = []
         var charges: [ReceiptItem] = []
         var total: Double?
@@ -147,10 +151,12 @@ enum ReceiptReader {
         for raw in lines {
             let line = raw.text.trimmingCharacters(in: .whitespaces)
             let ns = line as NSString
-            guard let m = priceRe.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { continue }
+            let whole = NSRange(location: 0, length: ns.length)
+            guard let m = priceRe.firstMatch(in: line, range: whole) ?? wholeRe.firstMatch(in: line, range: whole) else { continue }
             let sym = m.range(at: 1).location != NSNotFound ? ns.substring(with: m.range(at: 1)) : ""
-            if !sym.isEmpty { currency = sym }
-            let amount = Double(ns.substring(with: m.range(at: 2)).replacingOccurrences(of: ",", with: ".")) ?? 0
+            // "Rs" is rupees in four countries: the spot's own country says which.
+            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym }
+            let amount = Money.number(ns.substring(with: m.range(at: 2))) ?? 0
             let label = ns.substring(to: m.range.location).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             let lower = label.lowercased()
             // "Total includes GST 9.17" or "Incl. VAT": tax already inside the prices, not a total and not a charge.

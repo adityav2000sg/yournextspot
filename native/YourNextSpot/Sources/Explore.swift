@@ -1210,6 +1210,7 @@ struct ExploreView: View {
         }
         .mapStyle(.standard(pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
+        .onMapCameraChange(frequency: .continuous) { street.moving($0.region) }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
             street.look(at: ctx.region, height: detent == .low ? height : nil)

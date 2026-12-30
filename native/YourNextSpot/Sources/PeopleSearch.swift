@@ -364,11 +364,12 @@ struct UsernameCard: View {
                 .transition(.opacity)
             }
         }
-        .sheet(isPresented: $picking) {
+        .sheetClearOfPull(isPresented: $picking) {
             NavigationStack {
                 UsernamePage()
                     .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { picking = false } } }
             }
+            .presentationBackground(Theme.ground)
         }
     }
 }

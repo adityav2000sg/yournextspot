@@ -573,6 +573,8 @@ struct Dish: Identifiable {
     var spots: [String]
     /// Where you have it most.
     var topPlace: String = ""
+    /// As often somewhere else: then it isn't "mostly" anywhere.
+    var tied = false
 }
 
 enum Dishes {
@@ -614,6 +616,8 @@ enum Dishes {
             }
         }
         for (k, places) in at {
+            let most = places.values.max() ?? 0
+            out[k]?.tied = places.values.count { $0 == most } > 1
             out[k]?.topPlace = places.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
         }
         for (k, sp) in spellings {
@@ -644,7 +648,7 @@ struct AllDishesView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(d.name).font(Typo.headline)
-                            Text(d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
+                            Text(d.places > 1 && d.tied ? "\(d.places) spots" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(d.count)×").typo(.group).foregroundStyle(Theme.primaryText)
@@ -682,7 +686,10 @@ struct AllAreasSheet: View {
                         Text("\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
                     }
                 }
+                .listRowBackground(emberRow)
             }
+            .scrollContentBackground(.hidden).background(Theme.ground)
+            .groundBar()
             .navigationTitle("Your areas")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }

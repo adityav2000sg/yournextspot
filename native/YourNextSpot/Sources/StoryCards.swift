@@ -444,8 +444,9 @@ struct StoryShareSheet: View {
                             }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .shadow(color: .black.opacity(0.25), radius: 18, y: 10)
-                        .padding(.horizontal, 36).padding(.vertical, 8)
+                        // The pages cut off whatever reaches past them, so the shadow is small enough to fit.
+                        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                        .padding(.horizontal, 36).padding(.top, 16).padding(.bottom, 24)
                         .tag(k)
                         .accessibilityLabel("\(k.name) card")
                     }

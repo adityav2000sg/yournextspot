@@ -418,7 +418,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     private func run(_ gen: Int) async {
         let c = center, r = radius, k = kind, t = text
         async let items = apple(kind: k, text: t, center: c, radius: r)
-        async let mark = try? CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude)).first
+        async let mark = try? CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude), preferredLocale: .theirs).first
         let (found, pm) = await (items, mark)
         guard gen == generation, !Task.isCancelled else { return }
         if let pm {

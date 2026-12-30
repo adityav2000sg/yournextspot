@@ -3,9 +3,9 @@ import SwiftUI
 
 // MARK: - Pro, when Chili opens
 //
-// One still picture, there at once and gone with one tap: four take turns, so it's never the same one twice in a row. Its
+// One still picture, there at once and gone with one tap: three take turns, so it's never the same one twice in a row. Its
 // button goes to the plans. (No film here: Boss, 29 December 2026.) When it comes up is ProNudge's business.
-// See them: -demo -onboarded YES -proNudge offer, with -proPromo 0, 1, 2 or 3 for a certain one.
+// See them: -demo -onboarded YES -proNudge offer, with -proPromo 0, 1 or 2 for a certain one.
 
 struct ProPromo: Equatable {
     /// The photo behind it (docs/brand/IMAGES.md: each has one job), and how far it's lifted, on a 390 pt wide screen, so the words stay clear of the food.
@@ -16,9 +16,7 @@ struct ProPromo: Equatable {
     var lines: Int? { size < 80 ? nil : max(big.split(separator: "\n").count, big.contains(where: \.isWhitespace) ? 2 : 1) }
 
     @MainActor static var all: [ProPromo] {
-        [.init(photo: "scallops", up: 118, big: String(localized: "One\ndinner."), size: 112,
-               then: String(localized: "That's what a whole year costs."), line: String(localized: "Every trip, pick and answer is in it.")),
-         .init(photo: "nigiri", up: 30, big: String(localized: "Tokyo"), size: 140,
+        [.init(photo: "nigiri", up: 30, big: String(localized: "Tokyo"), size: 140,
                then: String(localized: "Every day, planned."), line: String(localized: "Say where and when. Chili does the rest.")),
          .init(photo: "fried-chicken", up: 50, big: String(localized: "“Rooftop, four of us, nothing fancy.”"), size: 62,
                then: nil, line: String(localized: "Ask Chili. It knows what you like.")),

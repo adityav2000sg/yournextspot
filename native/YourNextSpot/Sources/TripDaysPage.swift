@@ -184,7 +184,7 @@ struct TripDaysView: View {
                             }
                         }
                     if swaps, !first {
-                        IconCircle(icon: "arrow.left.arrow.right", label: String(localized: "Swap \(s.name)"), size: 36) { swapping = Swapping(day: d, meal: m) }.accessibilityIdentifier("trip.swap")
+                        IconCircle(icon: "arrow.left.arrow.right", label: String(localized: "Swap \(s.name)"), size: 44) { swapping = Swapping(day: d, meal: m) }.accessibilityIdentifier("trip.swap")
                     }
                 }
                 if first, v == nil {
@@ -308,7 +308,7 @@ private struct TripSwapSheet: View {
                     Image(systemName: picked?.id == s.id ? "checkmark.circle.fill" : "circle").scaledFont(22, .regular, cap: 1.3).foregroundStyle(picked?.id == s.id ? Ember.ink : Ember.ink3).accessibilityHidden(true)
                 }
                 .padding(.vertical, 12).frame(minHeight: 76)
-                Hairline().padding(.leading, 68)   // design-ok: where the words start
+                HStack(spacing: 16) { Color.clear.frame(width: 52, height: 0); Hairline() }
             }
             .contentShape(Rectangle())
         }

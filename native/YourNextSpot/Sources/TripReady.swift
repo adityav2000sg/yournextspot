@@ -26,7 +26,7 @@ struct TripReady: View {
                     VStack(spacing: 0) {
                         ForEach(told) { e in
                             row(e, zone)
-                            if e.id != told.last?.id { Hairline().padding(.leading, 40) }   // design-ok: where the words start
+                            if e.id != told.last?.id { HStack(spacing: 16) { Color.clear.frame(width: 24, height: 0); Hairline() } }
                         }
                     }
                 }
@@ -107,8 +107,8 @@ struct TripNightsBar: View {
             HStack(spacing: 0) {
                 ForEach(Array(legs.enumerated()), id: \.offset) { i, l in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(l.city.shown).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                        Text("\(l.nights) nights").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(l.city.shown).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8)
+                        Text("\(l.nights) nights").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.9)
                     }
                     .padding(.horizontal, 12)
                     .frame(width: least + one * CGFloat(l.nights - 1), height: g.size.height, alignment: .leading)
@@ -118,12 +118,12 @@ struct TripNightsBar: View {
                 }
             }
         }
-        .frame(height: 64)
+        .frame(height: 76)
         .animation(Weight.settle, value: legs.map(\.nights))
         .sensoryFeedback(.selection, trigger: legs.map(\.nights))
     }
     private func handle(_ i: Int, _ one: CGFloat) -> some View {
-        Capsule().fill(Ember.ink).frame(width: 4, height: 28).frame(width: gap, height: 64).contentShape(Rectangle().inset(by: -12))
+        Capsule().fill(Ember.ink).frame(width: 4, height: 28).frame(width: gap, height: 76).contentShape(Rectangle().inset(by: -12))
             .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                 .onChanged { d in
                     let n = Int((d.translation.width / max(24, one)).rounded())

@@ -31,7 +31,8 @@ struct ProAsk: Identifiable, Equatable {
     }
     static func past(_ where_: String?) -> ProAsk {
         .init(id: "past", photo: "old-fashioned", up: 40, big: where_.map { String(localized: "That place in \($0).") } ?? String(localized: "That place you went to once."),
-              line: String(localized: "Chili looks through your older plans and photos for where you ate and drank. Adding a place by hand is free, however long ago it was."),
+              line: PastFinds.on ? String(localized: "Chili looks through your older plans and photos for where you ate and drank. Adding a place by hand is free, however long ago it was.")
+                : String(localized: "Chili looks through your older plans for where you ate and drank. Adding a place by hand is free, however long ago it was."),
               free: String(localized: "The last 12 months are free."), from: .past)
     }
     static func tab(_ first: String?) -> ProAsk {
@@ -93,13 +94,12 @@ struct ProAskView: View {
                         Text(ask.line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.ask")
-                    .padding(.horizontal, 4)
-                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "See the prices"), height: 56, action: go)
-                        .accessibilityIdentifier("pro.ask.go").padding(.top, 28 * u)
+                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "See the prices"), action: go)
+                        .accessibilityIdentifier("pro.ask.go").padding(.top, 32)
                     if let o = ask.other {
-                        Button(o, action: other).buttonStyle(QuietButtonStyle(height: 56)).accessibilityIdentifier("pro.ask.other").padding(.top, 12)
+                        Button(o, action: other).buttonStyle(QuietButtonStyle(height: 52)).accessibilityIdentifier("pro.ask.other").padding(.top, 12)
                     }
-                    Text(terms).font(.system(.footnote)).foregroundStyle(Ember.ink.opacity(0.7)).multilineTextAlignment(.center)
+                    Text(terms).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.76)).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.top, 12).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: 560, maxHeight: size.height - g.safeAreaInsets.top - 64, alignment: .bottomLeading)

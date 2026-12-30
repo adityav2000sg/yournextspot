@@ -239,8 +239,8 @@ final class CalendarWatch: ObservableObject {
     /// the way a real calendar is read, Apple Maps included.
     private func seedCalendar() async {
         guard (try? await events.requestFullAccessToEvents()) == true, let cal = events.defaultCalendarForNewEvents else { return }
-        for (n, title, notes) in [(9, "Burnt Ends 8pm", ""), (12, "Catch up", "Your reservation at Zuma is confirmed"), (15, "Dinner with Priya", ""),
-                                  (18, "Dinner Mum", ""), (21, "Dentist 9am", ""), (24, "Team sync", "Join https://zoom.us/j/1")] {
+        for (n, title, notes) in [(9, "Burnt Ends 8pm", ""), (12, "Catch up", "Your reservation at Zuma is confirmed"), (15, "Dinner with Wilhelmina", ""),
+                                  (18, "Dinner Grandpa", ""), (21, "Dentist 9am", ""), (24, "Team sync", "Join https://zoom.us/j/1")] {
             let e = EKEvent(eventStore: events)
             e.title = title; e.notes = notes; e.calendar = cal
             e.startDate = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: .now.addingTimeInterval(-86400 * Double(n))) ?? .now

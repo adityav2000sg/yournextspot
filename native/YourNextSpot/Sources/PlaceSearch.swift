@@ -164,13 +164,25 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     @Published var items: [MKMapItem] = []
     @Published var loading = false
+    /// Still looking after a good few seconds: time to offer another way on.
+    @Published var slow = false
+    /// Nothing came back because nothing got through, not because there's no such place. iOS can call a dead line online.
+    @Published var unheard = false
+    private static var gotThrough = Date.distantPast, failed = Date.distantPast
+    private var slowTask: Task<Void, Never>?
 
     /// Search as you type: wait for a pause, then ask Apple Maps.
     private func scheduleLive() {
-        liveTask?.cancel()
+        liveTask?.cancel(); slowTask?.cancel()
+        slow = false; unheard = false
         let q = query.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2 else { items = []; loading = false; return }
         loading = true
+        slowTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled, let self, self.loading else { return }
+            self.slow = true
+        }
         liveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
@@ -185,6 +197,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// (your location, or a city named in the query). So "saddle" finds every outlet, wherever you are.
     func search(_ text: String) async {
         loading = true
+        let began = Date.now
         let expanded = SearchWords.expand(text)
         let found = SearchWords.area(in: expanded)
         async let near = run(expanded, region: region)
@@ -279,7 +292,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         }
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }
         items = ordered(all, for: expanded, from: origin)
-        loading = false
+        unheard = all.isEmpty && Self.failed >= began && Self.gotThrough < began
+        loading = false; slow = false
     }
 
     /// The places called what was typed go first: on your own streets, then the exact name, then the nearest. Everything
@@ -509,12 +523,15 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// Nil when Apple gave no answer, which isn't the same as nothing being there.
     private static func answer(forMap: Bool = false, _ search: () -> MKLocalSearch) async -> [MKMapItem]? {
+        // -deadLine: bars, and nothing gets through.
+        if Launch.has("-deadLine") { try? await Task.sleep(for: .seconds(3)); failed = .now; return nil }
         for wait in [1.5, 4, 0] {
             if forMap { guard await mapsTurn() else { return nil } } else { personAsked = .now }
             questions.append(.now)
-            do { return try await search().start().mapItems } catch {
+            do { let found = try await search().start().mapItems; gotThrough = .now; return found } catch {
                 let code = (error as? MKError)?.code
-                if code == .placemarkNotFound { return [] }
+                if code == .placemarkNotFound { gotThrough = .now; return [] }
+                if code != .loadingThrottled, !Task.isCancelled { failed = .now }
                 // No network: Apple never heard it.
                 if code != .loadingThrottled, !Task.isCancelled, !questions.isEmpty { questions.removeLast() }
                 guard code == .loadingThrottled, wait > 0, !Task.isCancelled else { return nil }

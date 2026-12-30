@@ -262,8 +262,10 @@ struct FriendsRanking<Actions: View>: View {
     /// What the numbers count. The menu says it in full.
     private var measure: some View {
         Menu {
-            Section(metric.explain(period.wrappedValue)) {
-                Picker("Count", selection: $metricRaw) { ForEach(BoardMetric.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) } }
+            MenuItems {
+                Section(metric.explain(period.wrappedValue)) {
+                    Picker("Count", selection: $metricRaw) { ForEach(BoardMetric.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) } }
+                }
             }
         } label: {
             HStack(spacing: 8) {
@@ -291,7 +293,7 @@ struct FriendsRanking<Actions: View>: View {
         } else {
             ZoomLink(value: r.chat ? Route.chat(r.friend) : Route.friend(r.friend)) { label }.buttonStyle(.row)
                 .accessibilityHint(r.chat ? "Opens your chat with \(TasteMatch.first(r.friend.name))" : "Opens \(TasteMatch.first(r.friend.name))'s Passport")
-                .contextMenu { actions(r.friend) }
+                .contextMenu { MenuItems { actions(r.friend) } }
                 .friendActionDialogs(on: r.friend, blocking: $blocking, removing: $removing, reporting: $reporting)
         }
     }

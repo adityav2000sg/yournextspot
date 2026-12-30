@@ -95,7 +95,9 @@ enum HistoryImport {
         guard s.count >= 3, s.count <= 60, s.contains(where: \.isLetter) else { return nil }
         if noise.contains(lower) { return nil }
         // Google Maps list rows: ratings, review counts, price, hours, distance, "Restaurant · Tiong Bahru".
-        if lower.range(of: #"^\d|★|\(\d[\d,.]*\)|\$\$|·|\d+\s?(km|mi|m|min)\b|\b\d{1,2}(:\d{2})?\s?(am|pm)\b|^(open|closed|opens|closes)\b"#, options: .regularExpression) != nil { return nil }
+        // A name can start with a number too ("3 Fils", "11 Madison Park"): only a bare number, a count or a street address goes.
+        if lower.range(of: #"^\d[\d.,:/+-]*$|^\d[\d.,]*\+?\s*(k|reviews?|places?|spots?|saved|photos?|people|friends?|followers?|items?|results?|lists?|stars?|hours?|hrs?|mins?|minutes?|days?|weeks?|months?|years?)\b|^\d+[a-z]?([-/]\d+)?,?\s.*\b(st|street|rd|road|ave|avenue|blvd|boulevard|dr|drive|ln|lane|way|sq|square|crescent|terrace|marg|nagar)\b\.?$"#, options: .regularExpression) != nil { return nil }
+        if lower.range(of: #"★|\(\d[\d,.]*\)|\$\$|·|\d+\s?(km|mi|m|min)\b|\b\d{1,2}(:\d{2})?\s?(am|pm)\b|^(open|closed|opens|closes)\b"#, options: .regularExpression) != nil { return nil }
         // Phone status bar, times, percentages.
         if lower.range(of: #"^\d{1,2}:\d{2}$|%$"#, options: .regularExpression) != nil { return nil }
         // Sentences are notes, not names.
@@ -1054,7 +1056,7 @@ struct ImportHistoryView: View {
                             if row.kind == k {
                                 ImportRowView(row: $row, already: !row.asking && row.place.map { known.contains($0.id) } ?? false)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row) }
-                                    .contextMenu { moveButton($row) }
+                                    .contextMenu { MenuItems { moveButton($row) } }
                             }
                         }
                     } header: {
@@ -1107,15 +1109,17 @@ struct ImportHistoryView: View {
     /// Everything that isn't the main action lives here, not in a row of loose links under the button.
     private var reviewMenu: some View {
         Menu {
-            Button("Tick all", systemImage: "checkmark.circle") { taps += 1; for i in rows.indices where !rows[i].asking { rows[i].on = true } }
-            Button("Untick all", systemImage: "circle") { taps += 1; for i in rows.indices { rows[i].on = false } }
-            if mixed {
+            MenuItems {
+                Button("Tick all", systemImage: "checkmark.circle") { taps += 1; for i in rows.indices where !rows[i].asking { rows[i].on = true } }
+                Button("Untick all", systemImage: "circle") { taps += 1; for i in rows.indices { rows[i].on = false } }
+                if mixed {
+                    Divider()
+                    Button("All to Been", systemImage: "fork.knife") { taps += 1; for i in rows.indices { rows[i].kind = .been } }
+                    Button("All to Want to try", systemImage: "bookmark") { taps += 1; for i in rows.indices { rows[i].kind = .want } }
+                }
                 Divider()
-                Button("All to Been", systemImage: "fork.knife") { taps += 1; for i in rows.indices { rows[i].kind = .been } }
-                Button("All to Want to try", systemImage: "bookmark") { taps += 1; for i in rows.indices { rows[i].kind = .want } }
+                Button("Start again", systemImage: "arrow.counterclockwise") { taps += 1; withAnimation { step = .source } }
             }
-            Divider()
-            Button("Start again", systemImage: "arrow.counterclockwise") { taps += 1; withAnimation { step = .source } }
         } label: {
             Image(systemName: "ellipsis").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.ink)
                 .frame(width: 32, height: 32).contentShape(Rectangle()).tapTarget()
@@ -1314,17 +1318,19 @@ private struct ImportRowView: View {
             .disabled(row.asking).accessibilityHidden(row.asking)
             if let p = row.place {
                 Menu {
-                    ForEach(row.options.indices, id: \.self) { i in
-                        let o = row.options[i]
-                        Button { row.pick = i; row.asking = false; row.on = true } label: {
-                            Label("\(o.name ?? String(localized: "Place")), \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
-                                  systemImage: i == row.pick && !row.asking ? "checkmark" : "mappin")
+                    MenuItems {
+                        ForEach(row.options.indices, id: \.self) { i in
+                            let o = row.options[i]
+                            Button { row.pick = i; row.asking = false; row.on = true } label: {
+                                Label("\(o.name ?? String(localized: "Place")), \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
+                                      systemImage: i == row.pick && !row.asking ? "checkmark" : "mappin")
+                            }
                         }
-                    }
-                    // Still a question: leaving it unanswered leaves it out.
-                    if !row.asking {
-                        Divider()
-                        Button("Not this place", role: .destructive) { row.on = false }
+                        // Still a question: leaving it unanswered leaves it out.
+                        if !row.asking {
+                            Divider()
+                            Button("Not this place", role: .destructive) { row.on = false }
+                        }
                     }
                 } label: {
                     if row.asking { question(p) } else { found(p) }
@@ -1389,8 +1395,10 @@ private struct ImportRowView: View {
             HStack(spacing: 8) {
                 // The chip is a choice: a score that landed on the wrong side of a line can be moved.
                 Menu {
-                    ForEach(Rating.allCases.reversed()) { r in
-                        Button { row.candidate.verdict = r } label: { Label(r.word, systemImage: r == v ? "checkmark" : r.symbol) }
+                    MenuItems {
+                        ForEach(Rating.allCases.reversed()) { r in
+                            Button { row.candidate.verdict = r } label: { Label(r.word, systemImage: r == v ? "checkmark" : r.symbol) }
+                        }
                     }
                 } label: {
                     Text(v.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ember).accessibilityLabel(v.word)

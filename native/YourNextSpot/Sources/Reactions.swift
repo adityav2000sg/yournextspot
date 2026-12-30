@@ -372,15 +372,17 @@ struct VisitConversation: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .contextMenu {
-            if c.deletable {
-                Button("Delete comment", systemImage: "trash", role: .destructive) { Task { await reactions.delete(c, on: visitId) } }
-            }
-            if !c.mine {
-                Menu {
-                    ForEach(ReportReason.forWords, id: \.1) { label, reason in
-                        Button(label) { Task { await reactions.report(c, on: visitId, reason: reason) } }
-                    }
-                } label: { Label("Report comment", systemImage: "flag") }
+            MenuItems {
+                if c.deletable {
+                    Button("Delete comment", systemImage: "trash", role: .destructive) { Task { await reactions.delete(c, on: visitId) } }.tint(.red)
+                }
+                if !c.mine {
+                    Menu {
+                        ForEach(ReportReason.forWords, id: \.1) { label, reason in
+                            Button(label) { Task { await reactions.report(c, on: visitId, reason: reason) } }
+                        }
+                    } label: { Label("Report comment", systemImage: "flag") }
+                }
             }
         }
     }

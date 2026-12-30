@@ -7,7 +7,7 @@ final class PastPhotosUITests: XCTestCase {
     private func go(_ args: [String], _ language: String = "en") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-import"] + args
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-import", "-pastOn"] + args
         app.launch()
         return app
     }
@@ -96,8 +96,10 @@ final class PastPhotosUITests: XCTestCase {
         let zuma = has("Zuma")
         for _ in 0..<4 where !zuma.exists { app.swipeUp() }
         XCTAssertTrue(zuma.exists, "Missed the booking in the notes")
-        for wrong in ["Priya", "Mum", "Dentist"] {
-            XCTAssertFalse(has(wrong).exists, "\(wrong) isn't a place")
+        for wrong in ["Wilhelmina", "Grandpa", "Dentist"] {
+            // Only what's on this page: the people on Home, behind it, are there too.
+            let seen = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", wrong)).allElementsBoundByIndex
+            XCTAssertFalse(seen.contains { $0.isHittable }, "\(wrong) isn't a place")
         }
     }
 
@@ -141,7 +143,7 @@ final class PastPhotosUITests: XCTestCase {
         for _ in 0..<36 where !FileManager.default.fileExists(atPath: page.path) { sleep(5) }
         let said = try String(contentsOf: page, encoding: .utf8).replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression)
             .replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "<(style|script)>.*?</(style|script)>|<[^>]+>", with: " ", options: .regularExpression)
-        XCTAssertTrue(said.contains("3 photos. Left out: 1 with no place or time, 0 with no food"), said)
+        XCTAssertTrue(said.contains("3 photos. Left out: 1 with no place or time, 0 with nowhere to eat"), said)
         XCTAssertTrue(app.staticTexts["We read Odette in your photo."].waitForExistence(timeout: 20), said); shot("read from a file")
         reach(app.buttons["pastSkip"].firstMatch, in: app, "Skip"); app.buttons["pastSkip"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so we won'")).firstMatch.waitForExistence(timeout: 10), "It guessed in a mall: " + said)

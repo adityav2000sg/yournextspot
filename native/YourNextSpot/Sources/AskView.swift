@@ -422,28 +422,36 @@ struct AskView: View {
 
     private var field: some View {
         let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return VStack(spacing: 0) {
-            Hairline()
-            HStack(spacing: 12) {
-                TextField(text: $text, prompt: Text("Ask").foregroundStyle(Ember.ink2)) { Text("Ask") }
-                    .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
-                    .focused($writing).submitLabel(.send).onSubmit { send(text) }
-                    .frame(minHeight: 48).accessibilityIdentifier("ask.field")
-                    .onChange(of: text) { _, t in
-                        if t.count > 300 { text = String(t.prefix(300)) }
-                        guard !t.isEmpty else { return }
-                        typed += 1
-                    }
-                Button { send(text) } label: {
-                    Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(AskShapeView.ground)
-                        .frame(width: 44, height: 44).background(Ember.ink, in: Circle())
+        // A box you can see, with its button always in it, so it's plain that this is where you type.
+        return HStack(spacing: 8) {
+            TextField("", text: $text)
+                .hint("Ask Chili a question", empty: text.isEmpty, short: "Ask")
+                .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
+                .focused($writing).submitLabel(.send).onSubmit { send(text) }
+                .frame(minHeight: 52).accessibilityIdentifier("ask.field")
+                .onChange(of: text) { _, t in
+                    if t.count > 300 { text = String(t.prefix(300)) }
+                    guard !t.isEmpty else { return }
+                    typed += 1
                 }
-                .buttonStyle(.pressable).opacity(empty ? 0 : 1).disabled(empty).accessibilityHidden(empty)
-                .accessibilityLabel("Send").accessibilityIdentifier("ask.send")
-                .animation(Weight.fade, value: empty)
+            Button { send(text) } label: {
+                Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(empty ? Ember.ink2 : AskShapeView.ground)
+                    .frame(width: 36, height: 36).background(empty ? Ember.ink.opacity(0.12) : Ember.ink, in: Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+            .buttonStyle(.pressable).disabled(empty).accessibilityHidden(empty)
+            .accessibilityLabel("Send").accessibilityIdentifier("ask.send")
+            .animation(Weight.fade, value: empty)
         }
+        .padding(.leading, 20).padding(.trailing, 4)
+        .background {
+            let box = RoundedRectangle(cornerRadius: 26, style: .continuous)
+            box.fill(Ember.ink.opacity(0.1)).overlay(box.strokeBorder(Ember.ink.opacity(writing ? 0.45 : 0.22), lineWidth: 1))
+                // Anywhere on the box starts typing, not only on the words.
+                .contentShape(box).onTapGesture { writing = true }.accessibilityHidden(true)
+        }
+        .animation(Weight.fade, value: writing)
+        .padding(.horizontal, Theme.margin).padding(.vertical, 8)
         .background(AskShapeView.ground)
     }
 

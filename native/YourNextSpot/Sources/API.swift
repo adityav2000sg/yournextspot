@@ -355,7 +355,7 @@ final class Session: NSObject, ObservableObject {
             if u?.notices == nil { u?.notices = was.notices }
         }
         user = u
-        // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
+        // The founder's card starts in the Scoville finish. Another can be picked under Card finish.
         if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
             UserDefaults.standard.set("scoville", forKey: InviteLadder.finishKey)
         }

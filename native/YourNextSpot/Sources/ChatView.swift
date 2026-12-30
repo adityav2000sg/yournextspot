@@ -39,6 +39,11 @@ struct ChatView: View {
     /// second time nothing moved and what you'd just sent stayed behind the keyboard.
     @State private var ends = 0
     @State private var gliding = false
+    /// You're at the newest and haven't scrolled away. Whatever arrives or changes height, the page stays there: a bill that
+    /// loads late, a card that grows, the keyboard. Only your own finger, or going to an older message, lets go of it.
+    @State private var following = true
+    @State private var opened = Date.now
+    @State private var sentToEnd = Date.distantPast
     private static let bottom = "chat.bottom"
     @FocusState private var typing: Bool
 
@@ -66,9 +71,9 @@ struct ChatView: View {
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
                 guard let m = room?.messages.last else { return }
-                if old == nil || atEnd { toEnd(gliding: old != nil) } else if !m.mine { below += 1 }
+                if old == nil || atEnd || following { toEnd(gliding: old != nil) } else if !m.mine { below += 1 }
             }
-            .onChange(of: typing) { _, on in if on, atEnd { toEnd() } }
+            .onChange(of: typing) { _, on in if on, atEnd || following { toEnd() } }
             // Taken back while you were answering it: your words still go, on their own.
             .onChange(of: room?.messages.map(\.id)) { _, ids in
                 if let a = answering, ids?.contains(a.id) == false { withAnimation(Weight.fade) { answering = nil } }
@@ -95,7 +100,7 @@ struct ChatView: View {
         chats.refused = nil
     }
 
-    private func toEnd(gliding: Bool = true) { below = 0; self.gliding = gliding; ends += 1 }
+    private func toEnd(gliding: Bool = true) { below = 0; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
 
     /// To a message that may be further back than what's here.
     private func go(to id: String) {
@@ -120,11 +125,11 @@ struct ChatView: View {
             .onChange(of: ends) { _, _ in
                 withAnimation(gliding ? Weight.settle : nil) { reader.scrollTo(Self.bottom, anchor: .bottom) }
                 // Once more when the keyboard is up and the new words have their height.
-                Task { try? await Task.sleep(for: .milliseconds(400)); if jump == nil, lit == nil { withAnimation(gliding ? Weight.settle : nil) { reader.scrollTo(Self.bottom, anchor: .bottom) } } }
+                Task { try? await Task.sleep(for: .milliseconds(400)); if following { withAnimation(gliding ? Weight.settle : nil) { reader.scrollTo(Self.bottom, anchor: .bottom) } } }
             }
             .onChange(of: jump) { _, id in
                 guard let id else { return }
-                jump = nil
+                jump = nil; following = false
                 withAnimation(Weight.settle) { reader.scrollTo(id, anchor: .center); lit = id }
                 Task { try? await Task.sleep(for: .seconds(1.6)); if lit == id { withAnimation(Weight.fade) { lit = nil } } }
             }
@@ -164,6 +169,9 @@ struct ChatView: View {
         .onScrollGeometryChange(for: Bool.self) { g in
             g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom < 240
         } action: { _, now in withAnimation(Weight.fade) { atEnd = now; if now { below = 0 } } }
+        .modifier(KeepsToTheEnd(changed: { if following { toEnd(gliding: Date.now.timeIntervalSince(opened) > 2) } },
+                                touched: { following = false },
+                                settled: { near, byHand in if byHand || Date.now.timeIntervalSince(sentToEnd) > 1 { following = near } }))
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
         #if !APPCLIP
@@ -905,5 +913,27 @@ struct PlaceChooser: View {
         .buttonStyle(.plain)
         .listRowBackground(emberRow)
         .accessibilityLabel("Send \(p.name) to \(first)")
+    }
+}
+
+/// Tells a chat when what's in it, or the room it has, changes height, and when a finger moves the page.
+private struct KeepsToTheEnd: ViewModifier {
+    struct Heights: Equatable { let content, room: CGFloat }
+    let changed: () -> Void
+    let touched: () -> Void
+    /// The page has come to rest: whether that's at the end, and whether a finger brought it there.
+    let settled: (Bool, Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Heights.self) { g in
+                Heights(content: g.contentSize.height.rounded(), room: (g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom).rounded())
+            } action: { _, _ in changed() }
+            .onScrollPhaseChange { old, new, context in
+                if new == .interacting { touched() }
+                guard new == .idle else { return }
+                let g = context.geometry
+                settled(g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom < 40, old == .interacting || old == .decelerating)
+            }
     }
 }

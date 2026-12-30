@@ -97,16 +97,21 @@ enum AreaRepair {
     }
 
     static func run(_ store: Store) async {
-        guard !AppConfig.demo, !running else { return }
+        guard !AppConfig.demo || Launch.has("-wrongArea"), !running else { return }
         running = true
         defer { running = false }
-        // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey" straight away.
+        // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey", and Apple's "Bur Dubai" becomes "Al Wasl", straight away.
         for p in store.places {
-            if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area { store.setArea(precinct, forPlace: p.id) }
+            if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area {
+                store.setArea(precinct, forPlace: p.id)
+            } else if case let plain = Precinct.plain(p.area, country: p.country), plain != p.area {
+                store.setArea(plain, forPlace: p.id)
+            }
         }
         await fixCities(store)
         var tried = Set(UserDefaults.standard.stringArray(forKey: triedKey) ?? [])
-        let todo = store.places.filter { $0.areaName != $0.area && !tried.contains($0.id) }
+        // Hong Kong's were saved with their building's name for an area, so each is looked at once.
+        let todo = store.places.filter { ($0.areaName != $0.area || $0.country == "HK") && !tried.contains($0.id) }
         guard !todo.isEmpty else { return }
         let geocoder = CLGeocoder()
         for p in todo.prefix(40) {
@@ -121,8 +126,8 @@ enum AreaRepair {
                 break     // offline or rate-limited: try again next launch
             }
             let area = found.isEmpty ? (p.areaName ?? "") : found
-            // Nothing better found: keep what it has rather than blank it.
-            if !area.isEmpty, area != p.area { store.setArea(area, forPlace: p.id) }
+            // Nothing better found: keep what it has rather than blank it, unless it's wrong ("Bur Dubai" across town).
+            if !area.isEmpty || Precinct.tooWide(p.area, at: p.coordinate), area != p.area { store.setArea(area, forPlace: p.id) }
             tried.insert(p.id)
             UserDefaults.standard.set(Array(tried), forKey: triedKey)
             try? await Task.sleep(for: .seconds(1.2))   // Apple allows about one lookup a second

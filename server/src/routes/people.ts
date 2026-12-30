@@ -9,6 +9,7 @@ import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { cleanUsername, usernameIdeas, usernameProblem } from "../lib/usernames.js";
 import { tellEditors, usernameTaken } from "../lib/usernameRequests.js";
 import { foundingGrant } from "../lib/foundingCreators.js";
+import { refreshPro } from "../lib/pro.js";
 import { isObjectionable } from "../lib/wordFilter.js";
 import { pushToUser } from "../lib/push.js";
 import { pushText } from "../lib/pushText.js";
@@ -354,6 +355,7 @@ peopleRouter.post("/admin/founder", requireAuth, async (req, res) => {
   const mine = await prisma.user.findUnique({ where: { id: userId }, select: { memberNo: true } });
   if (!mine) return res.status(401).json({ error: "Account not found." });
   const holder = await prisma.user.findUnique({ where: { memberNo: 1 }, select: { id: true } });
+  const before = await prisma.user.findMany({ where: { founder: true, id: { not: userId } }, select: { id: true } });
   await prisma.$transaction([
     prisma.user.updateMany({ where: { founder: true, id: { not: userId } }, data: { founder: false } }),
     ...(holder && holder.id !== userId
@@ -364,5 +366,7 @@ peopleRouter.post("/admin/founder", requireAuth, async (req, res) => {
         ]
       : [prisma.user.update({ where: { id: userId }, data: { memberNo: 1, founder: true } })]),
   ]);
+  // Pro for good goes with being the founder, so it leaves whoever was before.
+  for (const id of [userId, ...before.map((u) => u.id)]) await refreshPro(id);
   res.json({ memberNo: 1, founder: true });
 });

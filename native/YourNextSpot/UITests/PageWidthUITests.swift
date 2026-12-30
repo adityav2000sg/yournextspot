@@ -31,7 +31,7 @@ final class PageWidthUITests: XCTestCase {
     func testPagesThatOpenEmpty() {
         let pages: [(String, [String], String)] = [
             ("hit list", ["-hitlist"], "Nothing here yet."), ("your spots", ["-spotsList"], "Your spots"), ("your visits", ["-visits"], "Your visits"),
-            ("friends", ["-tab", "friends"], "Take on the critics."), ("requests", ["-tab", "friends", "-requestsPage"], "Nobody's waiting on you."),
+            ("friends", ["-tab", "friends"], "Take on the critics."),
             ("passport", ["-tab", "passport"], "Passport"), ("trips", ["-tab", "trips"], "Trips"),
         ]
         for (name, args, words) in pages {

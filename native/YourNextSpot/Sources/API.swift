@@ -242,6 +242,8 @@ struct MeUser: Codable, Equatable {
     var minVersion: String?
     /// The Pro card on Home: off, or in other words. nil: on, in its own.
     var proBanner: ProBannerSetting?
+    /// The account was made before free had limits (FreeRules). nil from an older server.
+    var early: Bool?
     /// The country their free trip went to. nil: not made yet, or an older server.
     var tripCountry: String?
     /// Changes made to the free trip. Nil from a server that doesn't count them yet.

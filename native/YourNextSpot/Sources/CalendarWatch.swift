@@ -74,7 +74,7 @@ final class CalendarWatch: ObservableObject {
     var rangeLabel: String { Self.ranges.first { $0.months == monthsBack }?.label ?? String(localized: "1 year") }
     /// What it reads, as a whole sentence for the range picked.
     var rangeLine: String {
-        let months = Self.ranges.contains { $0.months == monthsBack } ? monthsBack : 12
+        let months = Self.ranges.contains { $0.months == monthsBack } ? FreeRules.monthsBack(monthsBack) : 12
         return months < 12
             ? String(localized: "Chili reads the last \(months) months of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts.")
             : String(localized: "Chili reads the last \(months / 12) years of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts.")
@@ -157,7 +157,7 @@ final class CalendarWatch: ObservableObject {
     }
 
     private func candidates() async -> [Candidate] {
-        let ek = events, months = monthsBack
+        let ek = events, months = FreeRules.monthsBack(monthsBack)
         let all = await Task.detached(priority: .utility) { CalendarWatch.fetch(ek, monthsBack: months) }.value
         // A repeating event (a standing Friday lunch) is one event with many occurrences. Keep its latest past one
         // and its next upcoming one, each under its own id, so a new week's lunch shows up without flooding the list.
@@ -694,9 +694,7 @@ struct CalendarFindsView: View {
                 }
 
                 Section {
-                    Picker("Look back", selection: $watch.monthsBack) {
-                        ForEach(CalendarWatch.ranges, id: \.months) { Text($0.label).tag($0.months) }
-                    }
+                    LookBackPicker()
                     .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 8) {

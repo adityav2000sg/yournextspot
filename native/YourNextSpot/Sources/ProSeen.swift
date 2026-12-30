@@ -4,7 +4,7 @@ import Foundation
 // MARK: - Counting the Chili Pro screen: opened, a free week started, bought, and from where
 // A count on the server, never who. Nothing waits for it, nothing shows if it fails, and it isn't tried again.
 
-enum ProFrom: String { case trip, picks, guide, ask, hottakes, setup, settings, open, answer, home, friends, other }
+enum ProFrom: String { case trip, picks, guide, ask, hottakes, setup, settings, open, answer, home, friends, receipt, list, filter, past, tab, other }
 
 enum ProSeen {
     enum Did: String { case seen, trial, bought }

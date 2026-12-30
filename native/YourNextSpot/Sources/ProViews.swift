@@ -144,6 +144,9 @@ struct ChiliProView: View {
         case .picks: String(localized: "Get my pick")
         case .guide: String(localized: "Back to the guide")
         case .ask: String(localized: "Show me the answer")
+        case .receipt: String(localized: "Read my receipt")
+        case .list: String(localized: "Name my list")
+        case .hottakes: String(localized: "Show me")
         default: String(localized: "Carry on")
         }
     }

@@ -68,7 +68,7 @@ struct ProPromoView: View {
             let size = CGSize(width: g.size.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing, height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
             let u = min(size.width / 390, size.height / 844, 1.5)
             ZStack(alignment: .bottom) {
-                art(size)
+                PhotoBehind(photo: promo.photo, up: promo.up, size: size)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(tight: promo.big, -0.045 * promo.size * u).font(Typo.fixedDisplay(promo.size * u))
@@ -113,17 +113,5 @@ struct ProPromoView: View {
 
     private var yearly: Pro.Plan? { pro.plans.first(where: \.yearly) }
     private var trial: Bool { yearly?.trial == true }
-    /// Drawn for a tall iPhone (390 by 847). A shorter screen lifts it by part of what's missing; a wide one (iPad) fills its width.
-    private func art(_ size: CGSize) -> some View {
-        let w = size.width, h = w * 2868 / 1320, u = min(w / 390, size.height / 844)
-        let y = min(promo.up * u + max(0, h - size.height) * (w > 600 ? 0.18 : 0.42), max(0, h - size.height * 0.6))
-        return Image("Photo-\(promo.photo)").resizable().interpolation(.high).frame(width: w, height: h).offset(y: -y)
-            .frame(width: size.width, height: size.height, alignment: .top).clipped()
-            .overlay {
-                LinearGradient(stops: [.init(color: Self.dark.opacity(0.28), location: 0), .init(color: .clear, location: 0.16), .init(color: .clear, location: 0.26),
-                                       .init(color: Self.dark.opacity(0.8), location: 0.54), .init(color: Self.dark, location: 0.8)], startPoint: .top, endPoint: .bottom)
-            }
-            .accessibilityHidden(true)
-    }
 }
 #endif

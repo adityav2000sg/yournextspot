@@ -27,6 +27,7 @@ struct YourNextSpotApp: App {
         }
         #endif
         UITabBarItem.appearance().badgeColor = UIColor(Ember.ember)   // our red, not the system's
+        FreeRules.start()
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
@@ -119,6 +120,10 @@ enum Route: Hashable {
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
     case yearHabits
+    /// Hot Takes for any year and city (Chili Pro).
+    case hotTakes
+    /// Places found in your calendar and photos (Chili Pro past the last year).
+    case yourPast
 }
 
 struct RootView: View {
@@ -890,12 +895,13 @@ extension View {
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
-                case .yearHabits:
-                    #if APPCLIP
-                    EmptyView()
-                    #else
-                    YearHabitsView()
-                    #endif
+                #if APPCLIP
+                case .yearHabits, .hotTakes, .yourPast: EmptyView()
+                #else
+                case .yearHabits: YearHabitsView()
+                case .hotTakes: HotTakesShelf()
+                case .yourPast: YourPastView()
+                #endif
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)

@@ -70,7 +70,7 @@ final class PickCount: ObservableObject {
         let c = date
         return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
     }
-    private static var month: Int { (date.year ?? 0) * 12 + (date.month ?? 0) }
+    static var month: Int { (date.year ?? 0) * 12 + (date.month ?? 0) }
     /// Always the Gregorian calendar, so switching the phone's calendar doesn't look like another month.
     private static var date: DateComponents {
         var cal = Calendar(identifier: .gregorian)

@@ -1478,8 +1478,10 @@ final class Store: ObservableObject {
         enqueue(.putList(list.id))
     }
 
+    /// A friend's trip, kept as a list.
     func addList(_ name: String, emoji: String, with p: Place) {
         let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: emoji, places: [p])
+        SavedLists.add(l.id)
         lists.insert(l, at: 0)
         enqueue(.putList(l.id))
     }
@@ -1499,6 +1501,7 @@ final class Store: ObservableObject {
         var seen = Set<String>()
         let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: "",
                          places: ps.filter { seen.insert($0.id).inserted })
+        SavedLists.add(l.id)
         lists.insert(l, at: 0)
         enqueue(.putList(l.id))
         return l.id

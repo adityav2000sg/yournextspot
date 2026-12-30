@@ -5,6 +5,7 @@ import CoreLocation
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @State private var namingList = false
+    @State private var ask: ProAsk?
     @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : Self.debugPath)
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
@@ -48,7 +49,7 @@ struct HomeView: View {
             HStack {
                 EmberTitle(title: String(localized: "Your lists"))
                 Spacer()
-                Button { namingList = true } label: {
+                Button { if FreeRules.canMakeList(store.lists) { namingList = true } else { ask = .list(nil) } } label: {
                     Label("New list", systemImage: "plus").labelStyle(TightLabel()).frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.textLink)
@@ -76,6 +77,7 @@ struct HomeView: View {
             .scrollClipDisabled()
         }
         .gapAbove(Self.section)
+        .proAsk($ask, then: { namingList = true })
         .sheet(isPresented: $namingList) {
             ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                 let id = store.newList(name)

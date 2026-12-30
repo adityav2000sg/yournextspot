@@ -2,98 +2,141 @@
 import ActivityKit
 import CoreLocation
 import Foundation
+import UIKit
 
-/// The app's side of "Out at" (Shared/OutNow.swift): when to start it, and what a verdict from the Lock Screen does.
+/// The app's side of a table on the Lock Screen (Shared/OutNow.swift): when it goes up, and what a verdict there does.
 @MainActor
 enum OutNow {
-    /// How close counts as "you're there".
+    /// How close two finds of one place can be.
     private static let near: CLLocationDistance = 120
     private static let lasts: TimeInterval = 4 * 3600
-
-    /// Off, Boss's choice of 30 Dec 2026: iOS can't start one as you walk in, so it only ever came to people already in Chili.
-    /// Only a booked table gets one, from 1.3.7. Any still up from an older build goes by the same rules.
-    private static let startsAtPlaces = false
 
     /// At launch: verdicts from the Lock Screen log through the same one-tap path as Home's "Waiting on you".
     static func install() {
         OutNowBridge.onRate = { id, v in
-            guard let r = Rating(rawValue: v), let p = Store.shared.place(id) ?? kept.flatMap({ $0.id == id ? $0 : nil }) else { return false }
+            guard let r = Rating(rawValue: v), let p = place(id) else { return false }
             // Already logged another way, on another phone say: one visit, not two.
-            guard !logged(p, since: .now) else { return true }
-            Trips.quickRate(p, r, on: .now, notify: false)
+            let table = Activity<OutNowAttributes>.activities.first { $0.attributes.placeID == id }?.attributes.table
+            guard !logged(p, at: table ?? .now) else { return true }
+            // Tapped after midnight, it's still last night's dinner.
+            Trips.quickRate(p, r, on: table.map { min($0, .now) } ?? .now, notify: false)
             NotificationArt.cancelDwell(id)
             Store.shared.banner = String(localized: "\(p.name): \(r.word). Add photos and dishes any time.")
             return true
         }
     }
 
-    /// Opening a place you're standing in: put it on the Lock Screen. Once a day per place, never for one you've
-    /// already logged today, and only one at a time.
-    static func placeOpened(_ p: Place) {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    // MARK: Putting a table up
+
+    private struct Coming { let place: Place; let at: Date; let clock: String }
+
+    /// The next table still to come, from the ones booked through Chili and the ones in the calendar.
+    private static func next() -> Coming? {
         #if DEBUG
-        // Stands in for being there. Everything else goes as it does for real.
-        if AppConfig.demo, Launch.has("-outNow") { if !logged(p, since: .now) { start(p) }; return }
+        // -outTable 90: a table in the demo, that many seconds from launch.
+        if AppConfig.demo {
+            guard let p = Store.shared.place("level33"), let at = demoTable, at > .now else { return nil }
+            return logged(p, at: at) ? nil : Coming(place: p, at: at, clock: at.formatted(date: .omitted, time: .shortened))
+        }
         #endif
-        guard startsAtPlaces else { return }
-        guard !AppConfig.demo, let here = Here.shared.last else { return }
-        let d = CLLocation(latitude: here.latitude, longitude: here.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng))
-        guard d <= near else { return }
-        guard !logged(p, since: .now) else { return }
-        let k = "outnow-" + p.id
-        if let last = UserDefaults.standard.object(forKey: k) as? Date, Calendar.current.isDateInToday(last) { return }
-        UserDefaults.standard.set(Date.now, forKey: k)
-        start(p)
+        let mine = Tables.shared.all.map { t -> Coming in
+            var f = Date.FormatStyle(date: .omitted, time: .shortened); f.timeZone = t.tz
+            return Coming(place: t.place, at: t.date, clock: t.date.formatted(f))
+        }
+        let calendar = TableTonight.coming.map { Coming(place: $0.place, at: $0.start, clock: $0.start.formatted(date: .omitted, time: .shortened)) }
+        // Chili's own first: the same table can be in the calendar too.
+        return (mine + calendar).filter { $0.at > .now && !logged($0.place, at: $0.at) && !ClosedPlaces.shared.isClosed($0.place) }
+            .min { $0.at < $1.at }
+    }
+    #if DEBUG
+    private static let demoTable: Date? = Launch.value("-outTable").flatMap(Double.init).map { Date.now.addingTimeInterval($0) }
+    #endif
+
+    private static let before: TimeInterval = 3600
+    /// Tables already put up, so one that was swiped away stays away.
+    private static var shown: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "outnow-tables") ?? [] }
+        set { UserDefaults.standard.set(Array(newValue.suffix(20)), forKey: "outnow-tables") }
     }
 
-    /// The place on the Lock Screen, for a verdict on one that isn't saved anywhere yet. Kept on the phone, as iOS may
-    /// have closed Chili by the time it's tapped.
-    private static var kept: Place? {
-        get { UserDefaults.standard.data(forKey: "outnow-place").flatMap { try? JSONDecoder().decode(Place.self, from: $0) } }
-        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "outnow-place") }
+    /// The Lock Screen follows the bookings: a new one is set, one that moved or went is taken down. Safe to call any time;
+    /// iOS only lets a new one be set while Chili is open.
+    static func tables() {
+        let coming = next()
+        var standing = false
+        for a in Activity<OutNowAttributes>.activities {
+            // Once its time has come it's no longer about the booking: tidy() decides.
+            guard let at = a.attributes.table, at > .now, a.activityState != .ended, a.activityState != .dismissed else { continue }
+            if let c = coming, c.place.id == a.attributes.placeID, c.at == at { standing = true }
+            else {
+                shown.removeAll { $0 == key(a.attributes.placeID, at) }
+                Task { await a.end(nil, dismissalPolicy: .immediate) }
+            }
+        }
+        guard !standing, let c = coming, UIApplication.shared.applicationState != .background,
+              ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let k = key(c.place.id, c.at)
+        guard !shown.contains(k) else { return }
+        let p = c.place, starts = c.at.addingTimeInterval(-before)
+        let attrs = OutNowAttributes(placeID: p.id, name: p.name, area: p.area, kind: p.experience.rawValue, since: max(.now, starts), table: c.at, clock: c.clock)
+        // Out of date at the time of the table: iOS draws it again then, without Chili running, and it asks how it is.
+        let content = ActivityContent(state: OutNowAttributes.ContentState(verdict: nil), staleDate: c.at)
+        do {
+            if starts > .now {
+                // Before iOS 26 it can't be set for later. Opening Chili in the last hour still puts it up.
+                guard #available(iOS 26.0, *) else { return }
+                _ = try Activity.request(attributes: attrs, content: content, pushType: nil, style: .standard,
+                                         alertConfiguration: AlertConfiguration(title: "\(p.name) at \(c.clock)", body: "Your table is in an hour.", sound: .default),
+                                         start: starts)
+            } else {
+                _ = try Activity.request(attributes: attrs, content: content, pushType: nil)
+            }
+            keep(p)
+            shown.append(k)
+        } catch { }   // Too many on the phone already, or switched off: the usual notification still asks.
     }
+    private static func key(_ id: String, _ at: Date) -> String { id + "@" + String(Int(at.timeIntervalSince1970)) }
+
+    // MARK: The place it's about
+
+    /// Places on the Lock Screen, for a verdict on one that isn't saved anywhere yet. Kept on the phone, as iOS may have
+    /// closed Chili by the time it's tapped.
+    private static var kept: [Place] {
+        get { UserDefaults.standard.data(forKey: "outnow-places").flatMap { try? JSONDecoder().decode([Place].self, from: $0) } ?? [] }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "outnow-places") }
+    }
+    private static func keep(_ p: Place) { kept = kept.filter { $0.id != p.id }.suffix(5) + [p] }
+    private static func place(_ id: String) -> Place? { Store.shared.place(id) ?? kept.first { $0.id == id } }
 
     /// The same place, also when it came from another search and has another id. Another outlet of the brand isn't.
     private static func same(_ a: Place, _ b: Place) -> Bool {
         a.id == b.id || (Outlet.same(a, b) && CLLocation(latitude: a.lat, longitude: a.lng).distance(from: CLLocation(latitude: b.lat, longitude: b.lng)) <= near)
     }
 
-    /// From the start of the day it was six hours before: at ten past midnight, tonight's dinner is dated yesterday.
-    private static func evening(of d: Date) -> Date { Calendar.current.startOfDay(for: d.addingTimeInterval(-6 * 3600)) }
-
-    private static func logged(_ p: Place, since: Date) -> Bool {
-        let from = evening(of: since)
-        return Store.shared.visits.contains { $0.visitDate >= from && same($0.place, p) }
-    }
+    /// A visit from two hours before the table on is that table. Lunch there doesn't answer for dinner.
+    private static func counts(_ v: Visit, for table: Date) -> Bool { v.visitDate >= table.addingTimeInterval(-2 * 3600) }
+    private static func logged(_ p: Place, at table: Date) -> Bool { Store.shared.visits.contains { counts($0, for: table) && same($0.place, p) } }
 
     /// A visit was just saved, from anywhere in Chili: nothing left to ask, so it goes before you've left the app.
     static func saved(_ v: Visit) {
         for a in Activity<OutNowAttributes>.activities where a.attributes.placeID != OutNowBridge.rating {
-            let it = a.attributes.placeID == v.place.id || (kept.map { $0.id == a.attributes.placeID && same($0, v.place) } ?? false)
-            if it, v.visitDate >= evening(of: a.attributes.since) { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+            let it = a.attributes.placeID == v.place.id || (place(a.attributes.placeID).map { same($0, v.place) } ?? false)
+            if it, counts(v, for: a.attributes.table ?? a.attributes.since) { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         }
     }
 
     /// Signed out: a verdict from the Lock Screen would go to whoever signs in next.
     static func reset() {
-        kept = nil
+        kept = []; shown = []
         for a in Activity<OutNowAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
-    private static func start(_ p: Place) {
-        kept = p
-        // One at a time: a new spot replaces the last.
-        for a in Activity<OutNowAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-        let attrs = OutNowAttributes(placeID: p.id, name: p.name, area: p.area, kind: p.experience.rawValue, since: .now)
-        _ = try? Activity.request(attributes: attrs, content: ActivityContent(state: .init(verdict: nil), staleDate: .now.addingTimeInterval(lasts)),
-                                  pushType: nil)
-    }
-
-    /// Back in the app: logged it some other way, or it's gone stale. Either way it leaves the Lock Screen.
+    /// Whenever Chili runs: logged some other way, or the evening is over. Either way it leaves the Lock Screen.
     static func tidy() {
         for a in Activity<OutNowAttributes>.activities {
-            let p = Store.shared.place(a.attributes.placeID) ?? kept.flatMap { $0.id == a.attributes.placeID ? $0 : nil }
-            if p.map({ logged($0, since: a.attributes.since) }) ?? false || Date.now.timeIntervalSince(a.attributes.since) > lasts || a.activityState == .stale {
+            let at = a.attributes.table ?? a.attributes.since
+            guard Date.now >= at else { continue }
+            if Date.now.timeIntervalSince(at) > lasts || (place(a.attributes.placeID).map { logged($0, at: at) } ?? false) {
                 Task { await a.end(nil, dismissalPolicy: .immediate) }
             }
         }

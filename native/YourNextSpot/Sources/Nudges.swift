@@ -179,11 +179,15 @@ enum TableTonight {
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: key) }
     }
 
+    /// The ones still to come, for the Lock Screen.
+    static var coming: [(place: Place, start: Date)] { tables.filter { $0.start > .now }.map { ($0.place, $0.start) } }
+
     static func plan(_ p: Place, booking: String, event: String, start: Date, end: Date) {
         guard start > .now else { return }
         let was = tables.first { $0.id == booking }, t = Table(id: booking, event: event, place: p, start: start, end: end)
         tables = tables.filter { $0.id != booking } + [t]
         schedule(t)
+        lockScreen()
         // Moved: "How was it?" moves with it.
         if let was, was.start != start || was.end != end { ask(p, booking: booking, start: start, end: end) }
     }
@@ -215,9 +219,16 @@ enum TableTonight {
     private static func drop(_ t: Table) {
         tables = tables.filter { $0.id != t.id }
         guard t.start > .now else { return }
+        lockScreen()
         AlertLine.remove([prefix + t.id]); NudgeBook.remove(prefix + t.id)
         // Cancelled: nobody went, so nobody's asked, unless there's another table there.
         if !tables.contains(where: { $0.place.id == t.place.id }) { unask(t.place.id) }
+    }
+
+    private static func lockScreen() {
+        #if !APPCLIP
+        OutNow.tables()
+        #endif
     }
 
     private static func schedule(_ t: Table) {

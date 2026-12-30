@@ -137125,6 +137125,35 @@
           }
         }
       }
+    },
+    "Your table is in an hour.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu mesa es dentro de una hora."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua mesa é daqui a uma hora."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua mesa é daqui a uma hora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój stolik czeka za godzinę."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

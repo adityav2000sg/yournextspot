@@ -18,19 +18,23 @@ struct OutNowLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(ctx.state.verdict == nil ? "Out at" : "Logged").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        OutLine(ctx: ctx).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                         Text(ctx.attributes.name).font(WEmber.display(19)).lineLimit(1).foregroundStyle(.white)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    OutVerdicts(ctx: ctx).padding(.top, 6)
+                    if ctx.waiting == nil { OutVerdicts(ctx: ctx).padding(.top, 6) } else { OutCountdown(ctx: ctx).padding(.top, 6) }
                 }
             } compactLeading: {
                 OutMark(kind: ctx.attributes.kind, size: 22, glows: false)
             } compactTrailing: {
                 if let v = ctx.state.verdict { Image(systemName: OutStyle.symbol(v)).foregroundStyle(OutStyle.colour(v)) }
-                else {
+                else if let at = ctx.waiting {
+                    // Wide enough for "59:59" and no wider: a timer left to itself takes all the room there is.
+                    Text(timerInterval: Date.now...at, countsDown: true).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                        .multilineTextAlignment(.trailing).frame(width: 42).foregroundStyle(OutStyle.ember)
+                } else {
                     // A mark, never the name: there's room for about six letters beside the camera, and anything wider stretches the Island.
                     Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(OutStyle.ember)
                         .accessibilityLabel(Text(ctx.attributes.name))
@@ -51,21 +55,52 @@ private struct OutNowLock: View {
             HStack(spacing: 12) {
                 OutMark(kind: ctx.attributes.kind, size: 44)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(ctx.state.verdict == nil ? "How is it?" : "Logged").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                    OutLine(ctx: ctx).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                     Text(ctx.attributes.name).font(WEmber.display(22)).lineLimit(1).foregroundStyle(.white)
                 }
                 Spacer(minLength: 0)
-                if ctx.state.verdict == nil {
+                if ctx.state.verdict == nil, ctx.attributes.table == nil {
                     Text(ctx.attributes.since, style: .relative).font(.system(size: 13, weight: .medium)).monospacedDigit()
                         .foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.trailing).frame(maxWidth: 80)
                 }
             }
-            OutVerdicts(ctx: ctx)
+            if ctx.waiting == nil { OutVerdicts(ctx: ctx) } else { OutCountdown(ctx: ctx) }
         }
         .padding(16)
         .background(alignment: .topLeading) {
             // A low ember glow behind the mark.
             RadialGradient(colors: [OutStyle.ember.opacity(0.45), .clear], center: UnitPoint(x: 0.08, y: 0.15), startRadius: 0, endRadius: 220)
+        }
+    }
+}
+
+private extension ActivityViewContext where Attributes == OutNowAttributes {
+    /// The table, while it's still to come. iOS draws this again at that time (its stale date), and then it's nil.
+    var waiting: Date? { attributes.table.flatMap { state.verdict == nil && !isStale && $0 > .now ? $0 : nil } }
+}
+
+/// The small line over the name.
+private struct OutLine: View {
+    let ctx: ActivityViewContext<OutNowAttributes>
+    var body: some View {
+        if ctx.state.verdict != nil { Text("Logged") }
+        else if ctx.waiting != nil { Text("Your table at \(ctx.attributes.clock ?? "")") }
+        else { Text("How is it?") }
+    }
+}
+
+/// How long until the table.
+private struct OutCountdown: View {
+    let ctx: ActivityViewContext<OutNowAttributes>
+    var body: some View {
+        if let at = ctx.waiting {
+            HStack(alignment: .firstTextBaseline) {
+                Text(timerInterval: Date.now...at, countsDown: true).font(WEmber.display(30)).monospacedDigit().foregroundStyle(.white)
+                Spacer(minLength: 12)
+                if !ctx.attributes.area.isEmpty {
+                    Text(ctx.attributes.area).font(.system(size: 13, weight: .medium)).lineLimit(1).foregroundStyle(.white.opacity(0.6))
+                }
+            }
         }
     }
 }

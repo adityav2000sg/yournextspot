@@ -1,41 +1,51 @@
 import XCTest
 
-/// The Live Activity for a place you're at (Shared/OutNow.swift), read off the phone's own Lock Screen. `-outNow` stands
-/// in for being there; nothing reaches the server.
+/// The Live Activity for a booked table (Shared/OutNow.swift), read off the phone's own Lock Screen. `-outTable 90` is a
+/// table that many seconds from launch; nothing reaches the server.
 final class OutNowUITests: XCTestCase {
     private var app: XCUIApplication!
     private let ios = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
     override func tearDown() { XCUIDevice.shared.press(.home) }
 
-    /// It's there while you're out, and gone the moment you log the place in Chili: it never asks what you've answered.
-    func testLoggingInChiliTakesItDown() {
-        open()
-        lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 15), "It never started"); shot("out-lock")
-        XCUIDevice.shared.press(.home); sleep(2); shot("out-island")
-        app.activate()
-        log("Would go back")
-        // Straight out of the app from the finished card, as someone does at the table.
-        lockScreen(); XCTAssertFalse(asks.waitForExistence(timeout: 6), "Still asking about a place that's logged"); shot("out-gone")
-    }
-
-    /// A verdict on the Lock Screen is saved, once, and says so before it goes.
-    func testAVerdictOnTheLockScreen() {
-        open()
-        lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 15), "It never started")
+    /// It counts down to the table, then asks at the time of it with Chili closed away, and a verdict there is saved once.
+    func testCountsDownThenAsks() {
+        open(table: 75)
+        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 20), "It never started"); shot("table-lock")
+        XCTAssertFalse(asks.exists, "Asking before the table")
+        XCUIDevice.shared.press(.home); sleep(2); shot("table-island")
+        lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 120), "The time came and it didn't ask"); shot("table-asks")
         let solid = ios.buttons.matching(NSPredicate(format: "label CONTAINS 'Solid'")).firstMatch
         XCTAssertTrue(solid.waitForExistence(timeout: 5)); solid.tap()
-        XCTAssertTrue(ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 6), "It left without the word"); shot("out-logged")
+        XCTAssertTrue(ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 6), "It left without the word"); shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
         XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice")
+    }
+
+    /// Logged in Chili: gone straight away, so it never asks what's been answered.
+    func testLoggingInChiliTakesItDown() {
+        open(table: 900)
+        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 20), "It never started")
+        XCUIDevice.shared.press(.home); app.activate()
+        log("Would go back")
+        lockScreen(); sleep(4)
+        XCTAssertFalse(waiting.exists || asks.exists, "Still up for a place that's logged"); shot("table-gone")
+    }
+
+    /// Set for later: not there yet, then up by itself an hour before the table without Chili being opened.
+    func testItComesUpByItself() {
+        open(table: 3660)
+        lockScreen(); XCTAssertFalse(waiting.exists, "Up too early")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 150), "It never came up by itself"); shot("table-by-itself")
     }
 
     // MARK: Steps
 
     private var asks: XCUIElement { ios.staticTexts["How is it?"].firstMatch }
+    private var waiting: XCUIElement { ios.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your table at'")).firstMatch }
 
-    private func open() {
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-place", "level33", "-outNow"]
+    private func open(table seconds: Int) {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-place", "level33", "-outTable", "\(seconds)"]
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
         XCTAssertTrue(app.buttons["I've been! Log it"].firstMatch.waitForExistence(timeout: 20), "No place page"); sleep(2)

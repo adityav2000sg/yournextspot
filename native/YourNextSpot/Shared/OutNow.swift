@@ -2,10 +2,10 @@ import ActivityKit
 import AppIntents
 import Foundation
 
-/// "Out at": while you're at a spot, the Dynamic Island holds a glowing Chili mark, and the Lock Screen offers the
-/// five verdicts. One tap logs it and the activity bows out with your word on it. Started by the app when you open a
-/// place you're standing in (Live Activities can only start in the foreground); ends on a verdict, on logging it any
-/// other way, or the next time Chili is opened once four hours are up (iOS itself takes it down after eight).
+/// A table you've booked, on the Lock Screen and in the Dynamic Island. iOS puts it up an hour before (it can start one at a
+/// set time, not when you walk in), it counts down, and at the time of the table it offers the five verdicts. One tap logs
+/// it. Ends on a verdict, on logging it any other way, when the table goes, or the first time Chili runs once the evening is
+/// over (iOS itself takes it down after eight hours).
 struct OutNowAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         /// 1-5 once rated (Rating's raw value); nil while you're still there.
@@ -17,6 +17,10 @@ struct OutNowAttributes: ActivityAttributes {
     /// "restaurant", "coffee" or "bar": picks the finish.
     let kind: String
     let since: Date
+    /// When the table is. Nil only on ones left over from 1.3.6, which started when you opened a place you were at.
+    var table: Date?
+    /// "19:30" on the wall there, in the phone's own style.
+    var clock: String?
 }
 
 /// A verdict tapped on the Lock Screen or in the expanded Island. Runs in the app's process (LiveActivityIntent),

@@ -156,8 +156,8 @@ struct CardLogo: View {
     let ink: Color
     var k: CGFloat = 1
     var body: some View {
-        HStack(spacing: 4 * k) {
-            CrispImage(name: "CardGlyph", template: true).frame(width: 26 * k * 272 / 312, height: 26 * k)
+        HStack(spacing: 2 * k) {
+            CrispImage(name: "CardGlyph", template: true).frame(width: 26 * k * 320 / 312, height: 26 * k)
             Text(verbatim: "Chili").font(Typo.fixedDisplay(20 * k)).tracking(-0.4 * k)
         }
         .foregroundStyle(ink)

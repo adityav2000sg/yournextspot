@@ -112,6 +112,50 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10), "Log it didn't open")
     }
 
+    /// The first screen, after its film and again without it: nothing touches anything else, in every language, at the largest
+    /// text, with an invite or a copied link on it, and both ways in answer.
+    func testTheOpeningFits() {
+        app.launch()
+        let start = app.buttons["hook.start"]
+        start.waitForIt()
+        sleep(3)   // the globe comes to rest
+        opening("after the film")
+        app.buttons["Sign in"].waitThenTap()
+        XCTAssertTrue(app.staticTexts["Welcome back."].waitForExistence(timeout: 6), "Sign in didn't open")
+        look("sign in")
+
+        let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var ways: [(String, [String])] = [("large text", big), ("light", ["-appearance", "1"]), ("invite", ["-crewInvite"]), ("paste row", ["-pasteRow"]),
+                                          ("invite large text", ["-crewInvite"] + big), ("paste row large text", ["-pasteRow"] + big)]
+        for l in ["es", "pt-BR", "pt-PT", "pl"] { ways.append((l, ["-pasteRow", "-AppleLanguages", "(\(l))"])); ways.append((l + " invite large text", ["-crewInvite", "-AppleLanguages", "(\(l))"] + big)) }
+        for (name, args) in ways {
+            app.terminate()
+            app.launchArguments = ["-demo", "-onboarding"] + args
+            app.launch()
+            start.waitForIt()
+            sleep(2)
+            opening(name)
+        }
+        // A tap during the film goes straight to the end of it.
+        app.terminate()
+        app.launchArguments = ["-demo", "-onboarding", "-film"]
+        app.launch()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        start.waitThenTap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "The button didn't go anywhere after a skip")
+    }
+
+    private func opening(_ name: String) {
+        look("opening " + name)
+        let line = app.descendants(matching: .any)["hook.line"].firstMatch, start = app.buttons["hook.start"], signIn = app.buttons["hook.signIn"]
+        XCTAssertTrue(line.exists && start.isHittable && signIn.isHittable, "\(name): something is missing or covered")
+        let screen = app.frame
+        for e in [line, start, signIn] { XCTAssertTrue(screen.contains(e.frame), "\(name): \(e.identifier) runs off the screen \(e.frame)") }
+        XCTAssertGreaterThan(line.frame.minY, signIn.frame.maxY, "\(name): the words reach Sign in")
+        XCTAssertGreaterThan(start.frame.minY, line.frame.maxY, "\(name): the words reach the button")
+        XCTAssertGreaterThanOrEqual(signIn.frame.height, 44, "\(name): Sign in is too small to tap")
+    }
+
     /// Search: a pick empties the field and leaves the keyboard up for the next one.
     func testSearchStaysReadyForTheNextName() {
         app.launch()

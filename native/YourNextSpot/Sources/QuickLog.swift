@@ -81,6 +81,21 @@ enum PlacesHere {
         var fix: CLLocation?
         var guess = WhereYouAre.Guess.none
         var places: [String: Place] = [:]
+        /// Apple's map couldn't be asked: no signal, or bars on the phone and nothing getting through.
+        var unanswered = false
+    }
+
+    /// How long Apple's map gets. Bars with nothing behind them (a basement, a packed bar) look online to iOS, and it can wait a minute.
+    private static let patience = Duration.seconds(10)
+    private struct Heard: @unchecked Sendable { let items: [MKMapItem], whole: Bool }
+    private static func ask(_ c: CLLocationCoordinate2D) async -> (items: [MKMapItem], unanswered: Bool) {
+        guard Connectivity.shared.online else { return ([], true) }
+        let (answers, first) = AsyncStream.makeStream(of: Heard?.self)
+        let asked = Task { @MainActor in let r = await PlaceSearch.everything(around: c, radius: 150); first.yield(Heard(items: r.items, whole: r.whole)); first.finish() }
+        let clock = Task { try? await Task.sleep(for: patience); first.yield(nil); first.finish() }
+        defer { asked.cancel(); clock.cancel() }
+        for await a in answers { return (a?.items ?? [], a.map { $0.items.isEmpty && !$0.whole } ?? true) }
+        return ([], true)
     }
 
     static func look() async -> Found {
@@ -90,7 +105,7 @@ enum PlacesHere {
         if let ids = Launch.value("-here")?.split(separator: ",").map(String.init) {
             let there = ids.compactMap { id in store.place(id) ?? [DemoSpots.place(id)].first { $0.id == id } }
             // -here nowhere: a fix, and nothing of yours around it.
-            if ids == ["nowhere"] { return Found(fix: CLLocation(latitude: 1.2838, longitude: 103.8431)) }
+            if ids == ["nowhere"] { return Found(fix: CLLocation(latitude: 1.2838, longitude: 103.8431), unanswered: !Connectivity.shared.online || Launch.has("-deadLine")) }
             return Found(fix: there.first.map { CLLocation(latitude: $0.lat, longitude: $0.lng) },
                          guess: WhereYouAre.guess(there.map { .init(id: $0.id, metres: 8) }, accuracy: 8),
                          places: Dictionary(there.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
@@ -105,7 +120,7 @@ enum PlacesHere {
         let store = Store.shared, now = Date.now
         func metres(_ p: Place) -> Double { CLLocation(latitude: p.lat, longitude: p.lng).distance(from: fix) }
         // Apple's, then yours it leaves out (or can't be asked for with no signal). One you have is always your copy of it.
-        let apple = Connectivity.shared.online ? await PlaceSearch.around(fix.coordinate, radius: 150) : []
+        let (apple, unanswered) = await ask(fix.coordinate)
         let near = store.places.filter { metres($0) <= 150 }
         // Not clearly somewhere to eat or drink: never named, and last among the ones it could be.
         var places: [Place] = [], unlikely: [Place] = []
@@ -130,7 +145,7 @@ enum PlacesHere {
         case .which(let ids): guess = .which(Array((ids + rest).prefix(6)))
         case .none: if !rest.isEmpty { guess = .which(Array(rest.prefix(6))) }
         }
-        return Found(fix: fix, guess: guess, places: Dictionary((places + unlikely).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
+        return Found(fix: fix, guess: guess, places: Dictionary((places + unlikely).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), unanswered: unanswered)
     }
 }
 
@@ -150,6 +165,8 @@ struct QuickLogView: View {
     @State private var place: Place?
     @State private var near: [Place] = []
     @State private var fix: CLLocation?
+    /// The map couldn't be asked, whatever iOS says about the signal.
+    @State private var unanswered = false
     /// You're at it now, so the day is today.
     @State private var there = false
     @State private var date = Date.now
@@ -261,7 +278,7 @@ struct QuickLogView: View {
             title(start.unnamed == nil ? String(localized: "Which one are you at?") : String(localized: "Which one was it?"))
             rows(near)
         }
-        if start.unnamed == nil, near.isEmpty || !net.online {
+        if start.unnamed == nil, fix != nil, near.isEmpty || !net.online || unanswered {
             // No signal: how it was can't wait, its name can.
             VStack(alignment: .leading, spacing: 8) {
                 Text("No signal, no problem").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
@@ -471,6 +488,7 @@ struct QuickLogView: View {
     /// `searched`: back from a search that was closed, so it never opens by itself again.
     private func land(_ found: PlacesHere.Found, searched: Bool = false) {
         withAnimation(Weight.fade) {
+            unanswered = found.unanswered
             switch found.guess {
             case .sure(let id, let others) where start.unnamed == nil:
                 near = ([id] + others).compactMap { found.places[$0] }
@@ -480,7 +498,7 @@ struct QuickLogView: View {
                 near = names(found)
                 step = .which
             case .none:
-                if start.unnamed != nil || !net.online && found.fix != nil { step = .which }
+                if start.unnamed != nil || (!net.online || found.unanswered) && found.fix != nil { step = .which }
                 else if !earlierSpots.isEmpty { step = .earlier }
                 // Nothing to offer: the search is the screen, and closing it closes Log it.
                 else if searched { dismiss() }
@@ -495,6 +513,7 @@ struct QuickLogView: View {
         withAnimation(Weight.fade) { step = .finding; there = false; place = nil; near = []; pickingDate = false; momentTouched = false }
         Task {
             let found = await PlacesHere.look()
+            fix = found.fix
             guard step == .finding else { late = found; return }
             land(found)
         }

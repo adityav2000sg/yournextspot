@@ -18,8 +18,9 @@ extension SharedPlace {
         }
         let city = [state, pm.locality, pm.subAdministrativeArea, pm.administrativeArea].map(readable).first { !$0.isEmpty } ?? ""
         // "Sector 15" or "3" is no name to show.
-        let district = readable(pm.subLocality)
-        let area = Precinct.name(at: c, street: pm.thoroughfare) ?? (district.contains(where: \.isNumber) || district == city ? "" : district)
+        let town = state.map { (pm.subLocality ?? "").isEmpty && !(pm.locality ?? "").hasPrefix($0) } ?? false   // "Wan Chai", in Hong Kong
+        let district = Precinct.plain(readable(town ? pm.locality : pm.subLocality), country: cc)
+        let area = Precinct.name(at: c, street: pm.thoroughfare) ?? (district.contains(where: \.isNumber) || district == city || Precinct.tooWide(district, at: c) ? "" : district)
         self.init(id: item.identifier?.rawValue ?? "\(name.isEmpty ? "place" : name)@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))",
                   name: name.isEmpty ? "Place" : name, kind: KindHints.experience(name: name, category: item.pointOfInterestCategory).rawValue,
                   area: area, city: city, country: cc, lat: c.latitude, lng: c.longitude)

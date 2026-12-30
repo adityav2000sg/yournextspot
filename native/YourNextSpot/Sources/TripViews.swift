@@ -9,6 +9,7 @@ extension TripDay {
     private var label: Date { at(12, TimeZone(identifier: "UTC")!) }
     private func say(_ f: Date.FormatStyle) -> String { var f = f; f.timeZone = TimeZone(identifier: "UTC")!; return label.formatted(f) }
     var short: String { say(.dateTime.day().month(.abbreviated)) }
+    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
     /// "3–8 Mar", with the year when it isn't this one.
@@ -17,7 +18,6 @@ extension TripDay {
         let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
         return (last.y == y && self.y == y ? style : style.year()).format(at(12, .current)..<last.at(12, .current))
     }
-    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     /// A line of its own. Spanish, Portuguese and Polish write days with a small letter, but not at the start of one.
     var heading: String { full.lineStart }
 }
@@ -45,6 +45,8 @@ struct TripMakeView: View {
     @State private var picking = false
     @State private var picked = Set<TripDay>()
     @State private var asking = false
+    /// The days have taken the map's place.
+    @State private var there = false
     var body: some View {
         ZStack {
             if maker.needsAccount {
@@ -54,7 +56,7 @@ struct TripMakeView: View {
                 }
                 .transition(.opacity)
             } else if maker.step == .building || maker.step == .done || (maker.step == .reading && maker.early) {
-                TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
+                TripBuildView(maker: maker, scene: maker.scene, solid: there).transition(.opacity)
             } else {
                 ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
                     .transition(.opacity)
@@ -74,6 +76,9 @@ struct TripMakeView: View {
         .onChange(of: session.user?.id) { _, id in if id != nil { maker.signedIn() } }
         .onChange(of: maker.step) { _, s in
             asking = s == .calendar
+            there = false
+            // The bar turns solid once the map has faded: sooner, it cuts a dark strip off its top.
+            if s == .done { Task { try? await Task.sleep(for: .seconds(0.5)); if maker.step == .done { there = true } } }
             if case .nights(let d) = s { picked = Set(d) }
         }
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in await pick(c) } }
@@ -82,7 +87,7 @@ struct TripMakeView: View {
         }
     }
 
-    private var mapping: Bool { !maker.needsAccount && (maker.step == .building || (maker.step == .reading && maker.early)) }
+    private var mapping: Bool { !maker.needsAccount && (maker.step == .building || (maker.step == .done && !there) || (maker.step == .reading && maker.early)) }
 
     private func pick(_ c: HereCity) async {
         if case .nights = maker.step { await maker.answer(picked.sorted(), TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)) } else { await maker.place(c) }
@@ -302,6 +307,7 @@ enum TripWords {
 struct TripBuildView: View {
     @ObservedObject var maker: TripMaker
     @ObservedObject var scene: TripSceneModel
+    var solid = true
     @State private var landed = false
     @State private var foot: CGFloat = 220
     @State private var slow = false
@@ -310,7 +316,7 @@ struct TripBuildView: View {
     var body: some View {
         ZStack {
             if landed, let t = maker.trip {
-                TripDaysView(trip: t).transition(scene.still ? .opacity : .opacity.combined(with: .offset(y: 32)))
+                TripDaysView(trip: t, solid: solid).transition(scene.still ? .opacity : .opacity.combined(with: .offset(y: 32)))
             } else {
                 GeometryReader { g in
                     ZStack(alignment: .bottom) {
@@ -336,9 +342,14 @@ struct TripBuildView: View {
                     TextLink(title: String(localized: "Cancel"), chevron: false) { maker.cancel() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
+            // Its licence asks for this wherever an outline shows. Its line is kept while the trip has one, so the words never jump.
+            if !scene.shapes.isEmpty {
+                Text("City outline © OpenStreetMap contributors").scaledFont(11, cap: 1.35).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trip.outline." + (scene.at?.name ?? ""))
+                    .opacity(scene.outline == nil ? 0 : 1).accessibilityHidden(scene.outline == nil).animation(Weight.fade, value: scene.outline == nil)
+            }
         }
         .readableColumn()
-        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, maker.problem == nil ? 8 : 24)
         .frame(maxWidth: .infinity)
         .background {
             LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.27), .init(color: Theme.ground, location: 0.5)], startPoint: .top, endPoint: .bottom)
@@ -407,9 +418,10 @@ struct TripBuildView: View {
 
 /// The days, all of them open for everyone. What Pro adds is more trips and more changes (TripRules).
 struct TripDaysView: View {
-    static let mapHeight: CGFloat = 220
+    private static var mapHeight: CGFloat { UIScreen.main.bounds.height < 700 ? 220 : 260 }
     let trip: BuiltTrip
-    @StateObject private var own = TripSceneModel()
+    /// False while it takes the building map's place.
+    var solid = true
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
@@ -426,7 +438,7 @@ struct TripDaysView: View {
         ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                TripScene(model: own).frame(height: Self.mapHeight)
+                TripMap(trip: trip, went: went).frame(height: Self.mapHeight).clipShape(Corner.shape(Corner.card)).padding(.horizontal, Theme.margin)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
@@ -447,7 +459,6 @@ struct TripDaysView: View {
             .readableColumn()
         }
         .task {
-            own.show(trip)
             // Under way: it opens on today.
             guard !off, trip.first < today, today <= trip.last, let d = trip.days.first(where: { $0.day == today }) else { return }
             try? await Task.sleep(for: .seconds(0.4))
@@ -455,7 +466,7 @@ struct TripDaysView: View {
         }
         }
         .background(Theme.ground)
-        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(solid ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -491,7 +502,7 @@ struct TripDaysView: View {
                 case .booked(_, let name, let at):
                     row(m, name, String(localized: "Already booked, \(time(at, m.city))"), nil)
                 case .spot(let s):
-                    let v = went[s.id], p = v?.place ?? place(s, m.city)
+                    let v = went[s.id], p = v?.place ?? s.place(in: m.city)
                     NavigationLink(value: Route.place(p)) {
                         row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "", s, went: v != nil)
                     }
@@ -524,9 +535,5 @@ struct TripDaysView: View {
             .offset(x: 4, y: 4).accessibilityHidden(true)
     }
     private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }
-    private func place(_ s: TripSpot, _ c: TripCity) -> Place {
-        let e = Experience(rawValue: s.kind) ?? .restaurant
-        return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
-    }
 }
 #endif

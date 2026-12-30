@@ -155,11 +155,16 @@ test("a report outlives whoever made it, without their name", { skip }, async ()
     const mine = async () => ((await editor.call("GET", "/admin/reports")).reports as Json[]).filter((r) => r.reportedUser?.id === bad.id);
     assert.deepEqual((await mine()).map((r) => [r.reason, r.reporters]), [["illegal", 1]]);
 
+    // The editor sees who said so. The person reported can't get at it, and nobody else can open the list.
+    assert.match((await mine())[0].details, /he does this a lot · Reported by Pia$/);
+    for (const someone of [bad, other]) assert.equal((await someone.raw("GET", "/admin/reports")).status, 403);
+
     await pal.call("DELETE", "/me");
     const kept = await t.prisma.contentReport.findFirstOrThrow({ where: { commentId: comment.id } });
     assert.deepEqual([kept.reporterId, kept.status, kept.details], [null, "open", `${t.tag} he does this a lot`]);
     const [row] = await mine();
     assert.equal(row.commentText, `${t.tag} nasty`);
+    assert.match(row.details, /Reported by someone who has left Chili$/);
 
     // Dealt with: what they wrote about it goes too, and the day it was dealt with is what the year counts from.
     await editor.call("POST", `/admin/reports/${row.id}/hide`, { tell: false });

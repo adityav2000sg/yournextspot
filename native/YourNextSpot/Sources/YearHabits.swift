@@ -75,7 +75,7 @@ struct YearHabitsRow: View {
     @ObservedObject private var pro = Pro.shared
     var body: some View {
         ZoomLink(value: Route.yearHabits) {
-            PlainRowLabel(title: String(localized: "Year on year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.works)
+            PlainRowLabel(title: String(localized: "This year and last year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.works)
         }
         .buttonStyle(.row)
     }

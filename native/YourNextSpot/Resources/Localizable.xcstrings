@@ -98009,35 +98009,6 @@
         }
       }
     },
-    "Your habits, year on year": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus hábitos, año tras año"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus hábitos, ano a ano"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus hábitos, ano a ano"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje zwyczaje rok do roku"
-          }
-        }
-      }
-    },
     "As many trips as you like": {
       "extractionState": "manual",
       "localizations": {
@@ -98846,35 +98817,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jeśli zrezygnujesz, wszystkie wpisy i podróże zostają. Karta i ikona wracają do zwykłych."
-          }
-        }
-      }
-    },
-    "Year on year": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Año tras año"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ano a ano"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ano a ano"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rok do roku"
           }
         }
       }
@@ -137009,6 +136951,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zapytaj o coś Chili"
+          }
+        }
+      }
+    },
+    "This year and last year": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este año y el anterior"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ano e o anterior"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ano e o anterior"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rok i poprzedni"
           }
         }
       }

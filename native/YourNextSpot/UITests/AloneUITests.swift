@@ -162,7 +162,7 @@ final class AloneUITests: XCTestCase {
     func testWorthSharingOpensTheCard() {
         launch(["-worthSharing"])
         XCTAssertTrue(text("Bar Cicheti").waitForExistence(timeout: 20)); sleep(3); shot("worth-sharing")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Share' OR label CONTAINS 'Send'")).firstMatch.exists, "No way to share it")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Share' OR label CONTAINS 'Send'")).firstMatch.waitForExistence(timeout: 12), "No way to share it")
     }
 
     /// It has its own switch, and Growth counts who shares.

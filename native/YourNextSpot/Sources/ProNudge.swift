@@ -7,7 +7,7 @@ import StoreKit
 // One thing each time Chili opens, once there's a page to see and nothing in the way, and never when it was opened for
 // something (a link, an alert, a widget) or What's new just played. Opening: a fresh start, or back after five minutes away.
 //  - a picture that sells Pro, then the plans (ProPromo, without Pro) and Apple's own rating request taking turns (ProTiming),
-//  - in a free week: on its fifth and sixth day, what it did for them and when it ends (ProFilm).
+//  - in the free time (a month): two days before it ends and one, what it did for them and when it ends (ProFilm).
 // See them: -demo -onboarded YES -proNudge offer (or renewing, or leaving), with -proTally full.
 
 @MainActor

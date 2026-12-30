@@ -52,7 +52,7 @@
             "internalID": "6C1F0A11",
             "numberOfPeriods": 1,
             "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
+            "subscriptionPeriod": "P1M"
           },
           "localizations": [
             {
@@ -75,7 +75,13 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6C1F0A02",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "displayPrice": "",
+            "internalID": "6C1F0A12",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
           "localizations": [
             {
               "description": "Every card finish and icon, habits year on year, and as many trips as you like.",

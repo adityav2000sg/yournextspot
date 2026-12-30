@@ -113266,64 +113266,6 @@
         }
       }
     },
-    "That was one week.\nImagine a year.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eso fue una semana.\nImagina un año."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isso foi uma semana.\nImagine um ano."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isto foi uma semana.\nImagina um ano."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To był tydzień.\nWyobraź sobie rok."
-          }
-        }
-      }
-    },
-    "One week of Pro. Imagine a year.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una semana de Pro. Imagina un año."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma semana de Pro. Imagine um ano."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma semana de Pro. Imagina um ano."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tydzień z Pro. Wyobraź sobie rok."
-          }
-        }
-      }
-    },
     "And counting.": {
       "extractionState": "manual",
       "localizations": {
@@ -125506,31 +125448,205 @@
         }
       }
     },
-    "%@ all want to try": {
+    "Try a month free": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: antojo en común"
+            "value": "Prueba un mes gratis"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ querem conhecer"
+            "value": "Teste um mês grátis"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ também querem experimentar"
+            "value": "Experimenta um mês grátis"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ mają to na liście"
+            "value": "Wypróbuj miesiąc za darmo"
+          }
+        }
+      }
+    },
+    "First month free.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primer mes gratis."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro mês grátis."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro mês grátis."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pierwszy miesiąc za darmo."
+          }
+        }
+      }
+    },
+    "Keep Pro": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir con Pro"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar com o Pro"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar com o Pro"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostaję przy Pro"
+          }
+        }
+      }
+    },
+    "Free until %@, then %@ a month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratis hasta el %1$@, después %2$@ al mes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grátis até %1$@, depois %2$@ por mês."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grátis até %1$@, depois %2$@ por mês."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za darmo do %1$@, potem %2$@ miesięcznie."
+          }
+        }
+      }
+    },
+    "%@ a month for all of it, from %@. Change your mind any time before %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ al mes por todo, desde el %2$@. Puedes cambiar de idea antes del %3$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ por mês por tudo, a partir de %2$@. Você pode mudar de ideia antes de %3$@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ por mês por tudo, a partir de %2$@. Podes mudar de ideias antes de %3$@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ miesięcznie za wszystko, od %2$@. Możesz zmienić zdanie przed %3$@."
+          }
+        }
+      }
+    },
+    "What a month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaya mes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que mês!"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que mês."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co za miesiąc."
+          }
+        }
+      }
+    },
+    "What a week.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaya semana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que semana!"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que semana."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co za tydzień."
           }
         }
       }
@@ -125560,6 +125676,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nikt nie jest zablokowany."
+          }
+        }
+      }
+    },
+    "%@ all want to try": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: antojo en común"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ querem conhecer"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também querem experimentar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mają to na liście"
           }
         }
       }

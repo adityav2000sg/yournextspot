@@ -422,8 +422,8 @@ final class TripMaker: ObservableObject {
             let got = await withTaskCancellationHandler { await jobs[n].value } onCancel: { jobs.forEach { $0.cancel() } }
             guard !Task.isCancelled else { return }
             reached = reached || got.guide != nil
-            // The line went before this city had a single place: its days would be empty.
-            cut = cut || (got.cut && got.spots.isEmpty)
+            // The line went before this city had enough: its days would be empty.
+            cut = cut || (got.guide == nil ? got.spots.isEmpty : got.cut)
             for d in got.guide?.dishes ?? [] where !dishes.contains(where: { $0.dish == d.dish }) { dishes.append(TripDish(dish: d.dish, times: d.times, loved: d.loved)) }
             looked += got.spots.count
             pools[c] = got.spots
@@ -540,7 +540,7 @@ final class TripMaker: ObservableObject {
         }
         sort()
         let began = Date.now
-        var cut = false
+        var missed = 0
         func have(_ kind: String) -> Int { out.count { $0.kind == kind } }
         await withTaskGroup(of: (Int, Found).self) { g in
             var next = 0
@@ -550,22 +550,29 @@ final class TripMaker: ObservableObject {
                 let given = s.place?.place, at = s.hint.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
                 g.addTask { if let given, given.lat != 0 { return (i, .here(given)) }; return (i, await Self.look(s.name, town, centre, at)) }
             }
+            // Looked at every half second too: when Apple Maps asks for a pause no answer comes in to look at it.
+            func tick() { g.addTask { try? await Task.sleep(for: .seconds(0.5)); return (-1, .nowhere) } }
+            tick()
             for _ in 0..<width { ask() }
-            while let (i, f) = await g.next() {
+            var open = min(width, todo.count)
+            while open > 0, let (i, f) = await g.next() {
                 if Task.isCancelled { break }
+                if i >= 0 { open -= 1 }
                 switch f {
                 case .here(let p): got[i] = p; sort()
                 case .nowhere: break
-                case .cut: cut = true
+                case .cut: missed += 1
                 }
                 // Once there's enough to choose from, the trip goes on with that. On a slow line it waits longer for enough.
                 let spent = Date.now.timeIntervalSince(began)
-                if spent > 25 || (spent > 10 && out.count >= days * 2) || (spent > 4 && have("restaurant") > days * 2 && have("coffee") >= days) { break }
-                ask()
+                let paused = Self.quietUntil > .now
+                if spent > 25 || (spent > 10 && out.count >= days * 2) || (spent > 5 && paused && out.count >= days * 3) || (spent > 4 && have("restaurant") > days * 2 && have("coffee") >= days) { break }
+                if i < 0 { tick() } else if next < todo.count { ask(); open += 1 }
             }
             g.cancelAll()
         }
-        return (out, cut)
+        // Most of them unanswered and too few to fill the days: the line went.
+        return (out, missed > got.count && out.count < days * 2)
     }
 
     /// `cut`: no answer at all, so asking again may well find it.
@@ -609,12 +616,19 @@ final class TripMaker: ObservableObject {
         for await a in answers { return a }
         return nil
     }
+    #if DEBUG
+    private static var asked = 0
+    #endif
     private enum Answer: Sendable { case found(Place), nowhere, slowDown, noAnswer }
     private nonisolated static func search(_ name: String, _ city: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Answer {
         let r = MKLocalSearch.Request()
         r.naturalLanguageQuery = name
         r.resultTypes = .pointOfInterest
         r.region = MKCoordinateRegion(center: hint ?? centre, latitudinalMeters: hint == nil ? 30_000 : 1_500, longitudinalMeters: hint == nil ? 30_000 : 1_500)
+        #if DEBUG
+        // -tripCut: the signal goes after four searches, and is back a while later.
+        if Launch.has("-tripCut") { let n = await MainActor.run { asked += 1; return asked }; if n > 4, n <= 40 { return .noAnswer } }
+        #endif
         do {
             let items = try await MKLocalSearch(request: r).start().mapItems
             // The same name, or a near one standing right where the server says it is.

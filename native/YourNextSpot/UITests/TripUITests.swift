@@ -120,6 +120,24 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["New Delhi and Mumbai"].waitForExistence(timeout: 90) && id("trip.more").waitForExistence(timeout: 60), "The trip never finished")
         print("TRIPTIME \(Date.now.timeIntervalSince(from))"); XCTAssertLessThan(Date.now.timeIntervalSince(from), 40); sleep(2); shot("t40 india")
     }
+    /// The signal goes in the middle: it says so, nothing half made is kept, and trying again finishes it.
+    func testSignalLostHalfway() {
+        open("india", "India food trip", also: ["-tripCut"])
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts["That didn't finish."].waitForExistence(timeout: 60)); shot("t42 cut")
+        for _ in 0..<4 where app.buttons["Try again"].exists {
+            app.buttons["Try again"].tap(); if id("trip.more").waitForExistence(timeout: 30) { break }
+        }
+        XCTAssertTrue(id("trip.more").exists, "Trying again never finished"); sleep(1); shot("t43 made after all")
+        app.navigationBars.buttons.firstMatch.tap(); let rule = id("trips.rule"); scrollTo(rule); XCTAssertTrue(rule.label.contains("two changes left"), rule.label)
+    }
+    /// A free person's trip from before this version, when its later days were shut: every day is open.
+    func testAnEarlierFreeTripIsWhole() {
+        open("none", nil, also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20)); id("trips.next").tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 10)); shot("t44 earlier trip")
+        for i in 0..<6 { app.swipeUp(); if i % 2 == 0 { shot("t44 earlier trip \(i)") } }
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'with Chili Pro'")).firstMatch.exists, "A day is shut")
+    }
     /// Cancel, early and late, goes back to what they asked for: nothing is kept, no change is used up, and it can be made again.
     func testCancelThenAgain() {
         open("none", "Milan next week")

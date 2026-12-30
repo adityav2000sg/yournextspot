@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
+import { langFrom } from "../lib/pushText.js";
+import { voteIn } from "../lib/voteText.js";
 import { guideFor } from "../lib/guide.js";
 import { serializeVisit } from "./native.js";
 import { closedKeys } from "./visitsSocial.js";
@@ -71,10 +73,14 @@ discoverRouter.get("/hot", requireAuth, async (req, res) => {
   });
 });
 
+const POPULAR = "Popular on Chili";
+const popularIn = { en: POPULAR, es: "Popular en Chili", "pt-BR": "Popular no Chili", "pt-PT": "Popular no Chili", pl: "Popularne w Chili" };
+
 /** R4: up to 24 places someone new in this city has likely been to: guide favourites first, then Chili's most-logged. */
 discoverRouter.get("/starter", requireAuth, async (req, res) => {
   const city = String(req.query.city ?? "").trim().slice(0, 80);
   if (!city) return res.status(400).json({ error: "Which city?" });
+  const lang = langFrom(req.headers["accept-language"]);
   const guide = guideFor(city).slice(0, 40);
   const popular = await prisma.$queryRaw<{ name: string; kind: string | null; area: string | null; n: number }[]>(Prisma.sql`
     SELECT "customName" AS name, MAX("customCategory"::text) AS kind, MAX("customArea") AS area, COUNT(DISTINCT "userId")::int AS n
@@ -92,8 +98,8 @@ discoverRouter.get("/starter", requireAuth, async (req, res) => {
   };
   // Mix the two so the grid isn't all fine dining: alternate guide picks with places locals log.
   for (let i = 0; out.length < 24 && (i < guide.length || i < popular.length); i++) {
-    if (popular[i]) add(popular[i].name, popular[i].kind ?? "restaurant", popular[i].area, "Popular on Chili");
+    if (popular[i]) add(popular[i].name, popular[i].kind ?? "restaurant", popular[i].area, POPULAR);
     if (guide[i]) add(guide[i].name, guide[i].kind, null, guide[i].line);
   }
-  res.set("Cache-Control", "private, max-age=3600").json({ city, places: out });
+  res.set("Cache-Control", "private, max-age=3600").vary("Accept-Language").json({ city, places: out.map((p) => ({ ...p, why: p.why === POPULAR ? popularIn[lang] : voteIn(p.why, lang) })) });
 });

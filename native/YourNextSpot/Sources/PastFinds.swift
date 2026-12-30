@@ -379,24 +379,33 @@ final class PastFinds: ObservableObject {
 }
 
 #if DEBUG
-/// Tests: -stallLog <file> writes down every time the app's main thread is stuck for over a second, so a test that times out can
-/// say whether the app was frozen or the Mac was slow.
+/// Tests: -stallLog <file> writes down every time the app's main thread is stuck for over three seconds and what it was doing, so
+/// a test that times out can say whether the app was frozen or the Mac was slow.
 enum StallLog {
-    static func start() {
+    nonisolated(unsafe) fileprivate static var out: Int32 = -1
+
+    @MainActor static func start() {
         guard Launch.once("-stallLog"), let path = Launch.value("-stallLog") else { return }
-        try? "".write(toFile: path, atomically: true, encoding: .utf8)
+        out = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard out >= 0 else { return }
+        let main = pthread_self()
+        // Runs on the stuck thread itself: where it is, function by function.
+        signal(SIGUSR2) { _ in
+            var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 80)
+            let n = backtrace(&frames, 80)
+            backtrace_symbols_fd(&frames, n, StallLog.out)
+        }
         Thread.detachNewThread {
-            let turn = DispatchSemaphore(value: 0)
+            func note(_ s: String) { _ = s.withCString { write(out, $0, strlen($0)) } }
             while true {
-                let asked = Date.now
+                let turn = DispatchSemaphore(value: 0), asked = Date.now
                 DispatchQueue.main.async { turn.signal() }
-                turn.wait()
-                let stuck = Date.now.timeIntervalSince(asked)
-                if stuck > 1, let h = FileHandle(forWritingAtPath: path) {
-                    h.seekToEndOfFile()
-                    h.write(Data("\(asked.formatted(date: .omitted, time: .standard)) \(String(format: "%.1f", stuck))s; ".utf8))
-                    try? h.close()
+                var looks = 0
+                while turn.wait(timeout: .now() + 3) == .timedOut {
+                    looks += 1
+                    if looks <= 3 { note("STUCK at \(asked.formatted(date: .omitted, time: .standard))\n"); pthread_kill(main, SIGUSR2); Thread.sleep(forTimeInterval: 0.5) }
                 }
+                if looks > 0 { note("FREE after \(Int(Date.now.timeIntervalSince(asked)))s\n") }
                 Thread.sleep(forTimeInterval: 0.25)
             }
         }

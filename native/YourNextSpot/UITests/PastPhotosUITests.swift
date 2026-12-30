@@ -55,7 +55,11 @@ final class PastPhotosUITests: XCTestCase {
         let stalls = NSTemporaryDirectory() + "stalls.txt"
         // Where the time goes, and whether the app itself was stuck: this one has timed out on GitHub's Macs.
         func step(_ s: String) { print("STREET past \(Date.now.formatted(date: .omitted, time: .standard)) \(s)") }
-        addTeardownBlock { step("app stuck: " + ((try? String(contentsOfFile: stalls, encoding: .utf8)) ?? "no log")) }
+        addTeardownBlock {
+            let log = ((try? String(contentsOfFile: stalls, encoding: .utf8)) ?? "no log").split(separator: "\n")
+            step("app stuck \(log.count { $0.hasPrefix("STUCK") }) times")
+            for l in log.prefix(260) { print("STREET   " + l.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ").prefix(220)) }
+        }
         let app = go(["-pastDemo", "-stallLog", stalls])
         let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is in your photo, and in your calendar'")).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 30)); sleep(1)

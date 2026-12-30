@@ -840,7 +840,8 @@ struct FullMapView: View {
             named.rest(ctx.camera)
             withAnimation(Weight.fade) { scale = v.scale }
             let faces = level == .far ? [] : Set(placesVisited.filter { v.seen.holds($0.coordinate) }.prefix(12).map(\.id))
-            if faces != photos { photos = faces }
+            // Only ever more of them: each change here draws the whole map again, so a pan back and forth makes none.
+            if !faces.isSubset(of: photos) { photos = photos.count > 60 ? faces : photos.union(faces) }
             if !still, !press.down, let to = lean.next(ctx.camera) { withAnimation(.smooth(duration: 0.7)) { position = .camera(to) } }
         }
         .onMapCameraChange(frequency: .continuous) { ctx in

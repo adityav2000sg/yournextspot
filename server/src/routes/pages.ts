@@ -226,9 +226,10 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>What we don't do</h2>
 <p>We don't sell your data, show ads, or track you across other apps or websites.</p>
 <h2>Deleting your data</h2>
-<p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away.</p>
-<p>One thing stays: reports, so that something harmful isn't forgotten because an account was deleted. A report you made loses your name, and what you wrote on it goes once we've dealt with it. A report about something you wrote keeps those words, without your name. Reports we've dealt with are deleted after a year.</p>
-<p>If we take something of yours down, the note in the app that tells you why is kept for a year too, or until you delete your account.</p>
+<p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away, apart from what the next lines say.</p>
+<p>Reports stay, so that something harmful isn't forgotten because an account was deleted. A report you made loses your name, and what you wrote on it goes once we've dealt with it. A report about something you wrote keeps those words, without your name. Reports we've dealt with are deleted after a year.</p>
+<p>If we take something of yours down, the note in the app that tells you why is kept for a year too, or until you delete your account. We keep what we took down for 30 days, so it can go back if you object and you're right.</p>
+<p>Very rarely, something reported to us may be evidence of a crime, such as harm to a child. Then we keep a copy of it, with whose account it came from, for up to a year for the police, even if the account is deleted. For a message, that includes the messages around it. We keep it only for that, and delete it afterwards.</p>
 <h2>Contact</h2><p>${writeTo()}</p>`));
 });
 
@@ -242,6 +243,31 @@ ${termsBody(writeTo())}
 <p><a class="inline" href="${APPLE_LICENCE}">Apple's standard licence</a>. How we handle what you store is in the <a class="inline" href="/privacy">privacy policy</a>.</p>`));
 });
 
+pagesRouter.get("/parents", (_req, res) => {
+  res.type("html").send(page("For parents", `
+<h1>For parents</h1>
+<p>Chili is where people keep the restaurants, cafés and bars they've been to, and share them with friends. This page says what it shows and how to set limits.</p>
+<h2>Who it's for</h2>
+<p>Accounts are for people aged 16 and over. If a child younger than that has one, write to ${writeTo()} with their name or @username on Chili. We'll look at it within 48 hours, and sooner if a child may be in danger.</p>
+<h2>What they can see</h2>
+<p>Places to eat and drink, including bars, and what other people wrote about them. That can include photos, comments and, in some countries, chats. There are no ads.</p>
+<h2>Who can see them</h2>
+<p>Friends they've said yes to, and other people on Chili if their account is public. They can change that in Profile, then Privacy. A single visit can be set to "Just me", and visits can be hidden from everyone there too.</p>
+<h2>Setting limits on an iPhone</h2>
+<ul>
+<li>In Settings, open Screen Time and choose your child's name. App Limits sets how long Chili can be used each day, and Downtime when it can't be opened at all.</li>
+<li>The same place lets you decide which age ratings of apps can be installed, and whether your child asks you before getting one.</li>
+<li>With Family Sharing, you can also choose whether your child's age range is shared with apps. Chili asks for it when somebody new signs up. We only learn whether they're 16 or over, never a birthday.</li>
+</ul>
+<p>Apple's own guide: <a class="inline" href="https://support.apple.com/108806">Use Screen Time on your iPhone and iPad</a>.</p>
+<h2>If something is wrong</h2>
+<p>Any post, comment, message or person can be reported in the app, and one reason is "A child is being harmed". We look at those before anything else. They can also block somebody, who then can't see them or write to them.</p>
+<p>If a child is in danger now, call the police first. In the UAE, that's 999, and the Ministry of Interior's child protection line is 116111.</p>
+<h2>If it's getting too much</h2>
+<p>Alerts can be turned off one kind at a time in Profile, then Notifications. An account can be deleted in Profile at any time, straight away.</p>
+<p><a href="/privacy">Privacy policy</a> · <a href="/support">Support</a></p>`));
+});
+
 pagesRouter.get("/support", (_req, res) => {
   res.type("html").send(page("Support", `
 <h1>Support</h1>
@@ -251,7 +277,7 @@ pagesRouter.get("/support", (_req, res) => {
 <p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>
 <p><b>How do I report or block someone?</b> Press and hold their post in the Friends feed, then choose Report or Block. Manage blocked people in Profile.</p>
 <p><b>How do I delete my account?</b> Profile, then Delete account. It's immediate and permanent.</p>
-<p><a href="/privacy">Privacy policy</a>${termsFrom() ? ` · <a href="/terms">Terms</a>` : ""}</p>`));
+<p><a href="/parents">For parents</a> · <a href="/privacy">Privacy policy</a>${termsFrom() ? ` · <a href="/terms">Terms</a>` : ""}</p>`));
 });
 
 // The picture WhatsApp, iMessage and others show under an invite link.

@@ -1,3 +1,4 @@
+import { keep, keptList, letGo, putBack } from "../lib/kept.js";
 import { weight } from "../lib/reportReasons.js";
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
@@ -152,6 +153,8 @@ adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
   const t = await sameTarget(req.params.id);
   if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  // Kept for 30 days, so it can be put back if they object and are right.
+  await keep(t.r, false);
   const visit = !t.r.messageId && !t.r.commentId && t.r.visitId
     ? await prisma.visitEntry.findUnique({ where: { id: t.r.visitId }, select: { userId: true, customName: true } }) : null;
   if (t.r.messageId) await removeMessage(t.r.messageId);
@@ -165,6 +168,42 @@ adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
   const told = !!kind && req.body?.tell !== false
     && await tellThem(visit?.userId ?? t.r.reportedUserId, { kind, name: kind === "visit" ? visit?.customName?.trim() || "a spot" : t.r.commentText ?? "" });
   res.json({ ok: true, reports: done.count, told });
+});
+
+/**
+ * Keep for the police: nobody else sees it, a copy is held for a year even if the account is deleted, and its owner isn't
+ * told and sees nothing change. Nothing here sends it anywhere.
+ */
+adminRouter.post("/admin/reports/:id/keep", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const t = await sameTarget(req.params.id);
+  if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  const kept = await keep(t.r, true);
+  if (!kept) return res.status(409).json({ error: "There's nothing left to keep: it has been deleted. The report stays, with the words on it." });
+  const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "held" } });
+  res.json({ ok: true, reports: done.count, photos: kept.photos, missed: kept.missed });
+});
+
+/** What's being kept, newest first: whose it is, and the start of the words. Photos are only counted, never shown. */
+adminRouter.get("/admin/kept", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  res.set("Cache-Control", "private, no-store").json({ kept: await keptList() });
+});
+
+/** They objected, and were right: back as it was, and they're told. */
+adminRouter.post("/admin/kept/:id/restore", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const r = await putBack(req.params.id);
+  if (r === "gone") return res.status(409).json({ error: "It can't go back: what it was on, or the account, isn't there any more." });
+  if (r === "none") return res.status(404).json({ error: "That isn't being kept any more." });
+  res.json({ ok: true });
+});
+
+/** The police are done with it. The copy goes, and the report opens again so an editor can delete or dismiss it. */
+adminRouter.post("/admin/kept/:id/release", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  if (!(await letGo(req.params.id))) return res.status(404).json({ error: "That isn't being kept any more." });
+  res.json({ ok: true });
 });
 
 adminRouter.post("/admin/reports/:id/dismiss", requireAuth, async (req, res) => {

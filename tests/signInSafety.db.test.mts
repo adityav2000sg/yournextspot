@@ -139,8 +139,9 @@ test("a new column holding somebody's id is either cleared with their account or
     WHERE c.table_schema = 'public' AND c.column_name ~* '(user|owner|by|friend|viewer|follower|followee|blocker|blocked|reporter|creator|member|muted|requester|addressee|sender|author)id$'
       AND NOT EXISTS (SELECT 1 FROM information_schema.key_column_usage k JOIN information_schema.table_constraints t ON t.constraint_name = k.constraint_name AND t.constraint_type = 'FOREIGN KEY'
         WHERE k.table_name = c.table_name AND k.column_name = c.column_name) ORDER BY 1`;
-  // Each of these is cleared by hand in deleteAccount (lib/account.ts). Add a new one there, to the test above, and here.
-  assert.deepEqual(loose.map((l) => l.c).sort(), ["ActivityNote.byId", "ActivityNote.userId", "AppDiagnostic.userId", "CrewPlace.addedById", "FriendMute.mutedId", "FriendMute.userId", "Outing.creatorId", "Outing.editedById", "OutingGuest.claimedById", "OutingGuest.invitedById", "OutingMember.invitedById", "TabMark.byId"]);
+  // KeptThing: what was taken down goes; what is kept for the police stays on purpose, for a year (lib/kept.ts).
+  // Each of the others is cleared by hand in deleteAccount (lib/account.ts). Add a new one there, to the test above, and here.
+  assert.deepEqual(loose.map((l) => l.c).sort(), ["ActivityNote.byId", "ActivityNote.userId", "AppDiagnostic.userId", "CrewPlace.addedById", "FriendMute.mutedId", "FriendMute.userId", "KeptThing.ownerId", "Outing.creatorId", "Outing.editedById", "OutingGuest.claimedById", "OutingGuest.invitedById", "OutingMember.invitedById", "TabMark.byId"]);
 });
 
 test("every open route that reads who's asking checks the sign-in still counts", async () => {

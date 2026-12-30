@@ -1,5 +1,6 @@
 import { prisma } from "../prisma.js";
 import { pruneRevokedTokens } from "./auth.js";
+import { pruneKept } from "./kept.js";
 import { pruneReports } from "./moderation.js";
 import { attachHitStore, namedLimiters, replayHit } from "./rateLimit.js";
 
@@ -48,5 +49,6 @@ export async function startRateStore(): Promise<void> {
   // Cancelled sign-ins past their expiry: nothing left to refuse.
   setInterval(() => { void pruneRevokedTokens().catch(() => {}); }, 3_600_000).unref();
   // Reports dealt with a year ago.
+  setInterval(() => { void pruneKept().catch((e) => console.warn("Kept things not cleared:", (e as Error).message)); }, 3_600_000).unref();
   setInterval(() => { void pruneReports().catch((e) => console.warn("Old reports not cleared:", (e as Error).message)); }, 3_600_000).unref();
 }

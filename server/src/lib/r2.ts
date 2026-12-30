@@ -1,4 +1,4 @@
-import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { CopyObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env, hasR2 } from "../env.js";
 
@@ -62,6 +62,17 @@ export async function removePrefix(prefix: string) {
       return;
     }
   } while (token);
+}
+
+/** A second copy of an object, for when the first may be deleted. False when it couldn't be made. */
+export async function copyObject(from: string, to: string): Promise<boolean> {
+  try {
+    await r2().send(new CopyObjectCommand({ Bucket: env.r2Bucket, CopySource: `${env.r2Bucket}/${from.split("/").map(encodeURIComponent).join("/")}`, Key: to }));
+    return true;
+  } catch (err) {
+    console.error("R2 copy failed", err);
+    return false;
+  }
 }
 
 /** Writes one object (server-side files such as the nightly backup). */

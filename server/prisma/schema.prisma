@@ -1080,6 +1080,27 @@ model Notice {
   @@index([createdAt])
 }
 
+/// What an editor took down (30 days, to put back after an objection) or is keeping for the police (a year). See lib/kept.ts.
+/// No relations: it has to outlive the account and the report.
+model KeptThing {
+  id        String   @id @default(cuid())
+  police    Boolean  @default(false)
+  /// "visit", "comment", "message" or "user".
+  kind      String
+  thingId   String
+  ownerId   String?
+  reportId  String
+  reason    String
+  data      Json
+  /// Copies in R2, under kept/<id>/. Only for the police.
+  photoKeys String[] @default([])
+  createdAt DateTime @default(now())
+  until     DateTime
+
+  @@index([ownerId])
+  @@index([until])
+}
+
 /// Small bits of server state that must survive a restart, by name (for example "showdown": live Showdown rooms).
 model ServerState {
   key       String   @id

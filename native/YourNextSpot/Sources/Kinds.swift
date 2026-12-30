@@ -21,7 +21,14 @@ enum KindHints {
     private static func has(_ name: String, _ words: [String]) -> Bool {
         let n = name.lowercased()
         return words.contains { w in
-            n.range(of: "(^|[^\\p{L}])" + NSRegularExpression.escapedPattern(for: w) + "($|[^\\p{L}])", options: .regularExpression) != nil
+            // The whole word, with no letter on either side. Looked for by hand: a pattern for each of a hundred words, for
+            // each of fifty places at once, held the map up.
+            var from = n.startIndex
+            while let r = n.range(of: w, options: .literal, range: from..<n.endIndex) {
+                if r.lowerBound == n.startIndex || !n[n.index(before: r.lowerBound)].isLetter, r.upperBound == n.endIndex || !n[r.upperBound].isLetter { return true }
+                from = n.index(after: r.lowerBound)
+            }
+            return false
         }
     }
     private static func chain(_ name: String) -> Bool {
@@ -31,7 +38,7 @@ enum KindHints {
 
     /// "Teahouse" and "Tea Bar" are cafés; "Steak House" isn't.
     static func looksLikeCafe(_ name: String) -> Bool {
-        chain(name) || has(name, cafeWords) || name.lowercased().range(of: "tea(house|room|s)?\\b", options: .regularExpression) != nil && !has(name, ["steak"])
+        chain(name) || has(name, cafeWords) || name.lowercased().contains("tea") && name.lowercased().range(of: "tea(house|room|s)?\\b", options: .regularExpression) != nil && !has(name, ["steak"])
     }
     /// Apple files some cafés as a "food market", next to the grocers: شاي مخمخة in Dubai is one. Its name says it serves.
     static func serves(_ name: String) -> Bool { looksLikeCafe(name) || isBar(name) || has(name, eatWords) }

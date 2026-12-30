@@ -132,13 +132,13 @@ enum MonthRecap {
         // Each month's note has its own id. Opening the app on the 1st before 10am used to cancel last month's
         // note (same id) and then find nothing new to say, so that month's recap never came.
         let id = "chili-recap-\(cal.component(.year, from: month.start))-\(cal.component(.month, from: month.start))"
-        center.removePendingNotificationRequests(withIdentifiers: [id])
+        AlertLine.remove([id])
         // Older builds' single-id note, if it's this month's: replaced below, so it doesn't arrive twice.
         Task {
             let old = await center.pendingNotificationRequests().filter {
                 $0.identifier == legacyID && ((($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()) ?? .distantPast) >= nextMonth
             }
-            if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: [legacyID]) }
+            if !old.isEmpty { AlertLine.remove([legacyID]) }
         }
         guard Notify.enabled(.recap) else { return }
         let this = visits.filter { month.contains($0.visitDate) }
@@ -178,7 +178,7 @@ enum MonthRecap {
         c.userInfo = ["kind": "recap"]
         guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth) else { return }
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-        center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+        AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
     }
 }
 
@@ -192,8 +192,7 @@ enum WeekNotes {
 
     @MainActor static func schedule(store: Store) {
         guard !AppConfig.demo else { return }
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [fridayID, lastCallID])
+        AlertLine.remove([fridayID, lastCallID])
         let cal = Calendar.current
 
         // Friday plan: the next Friday at 5pm, only with something on the hit list in your city that's still open.
@@ -209,7 +208,7 @@ enum WeekNotes {
             c.threadIdentifier = "plans"
             if let data = try? JSONEncoder().encode(pick) { c.userInfo = ["kind": "friday", "place": data.base64EncodedString()] }
             let t = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: friday), repeats: false)
-            center.add(UNNotificationRequest(identifier: fridayID, content: c, trigger: t))
+            AlertLine.add(UNNotificationRequest(identifier: fridayID, content: c, trigger: t))
         }
 
         // Hot Takes last call: 30 December at 6pm, only when this year's Hot Takes are ready.
@@ -224,7 +223,7 @@ enum WeekNotes {
             c.threadIdentifier = "recap"
             c.userInfo = ["kind": "recap"]
             let t = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-            center.add(UNNotificationRequest(identifier: lastCallID, content: c, trigger: t))
+            AlertLine.add(UNNotificationRequest(identifier: lastCallID, content: c, trigger: t))
         }
     }
 }
@@ -456,10 +455,10 @@ enum MorningAfter {
         c.threadIdentifier = "nudges"
         c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": booked.timeIntervalSince1970, "booking": booking]
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "morning-" + place.id, content: c, trigger: trigger))
+        AlertLine.add(UNNotificationRequest(identifier: "morning-" + place.id, content: c, trigger: trigger))
     }
 
     static func cancel(placeID: String) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["morning-" + placeID])
+        AlertLine.remove(["morning-" + placeID])
     }
 }

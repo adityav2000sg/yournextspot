@@ -666,6 +666,9 @@ struct BlockedView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.ground)
+        .overlay {
+            if store.blocked.isEmpty { Text("You haven't blocked anyone.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.horizontal, Theme.margin) }
+        }
         .navigationTitle("Blocked")
     }
 }

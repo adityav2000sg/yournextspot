@@ -135,14 +135,17 @@ final class ArchetypeStore: ObservableObject {
             if current == nil {
                 // Its facts are worked out from the demo's own visits, as the server does for a real person.
                 let s = Store.shared, m = Facts.mix(s.visits).map { Double($0.visits) }, all = max(1, m.reduce(0, +))
-                current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
+                // -typeKey street -typeName "The Street Food Purist" -typeLine "…" shows another type; -typePlain leaves "Also:" out.
+                let key = Launch.value("-typeKey") ?? "explorer"
+                current = Archetype(key: key, title: Launch.value("-typeName") ?? "The Explorer",
+                                    line: Launch.value("-typeLine") ?? "Rarely the same place twice, always somewhere new.",
                                     mix: .init(restaurant: m[0] / all, coffee: m[1] / all, bar: m[2] / all),
                                     facts: ["\(s.spotCount) spots in \(s.stamps.count) areas", "\(s.newSpots(in: Facts.thisYear).count) of them new this year", "\(s.cityCount) cities and counting"],
                                     peak: Facts.peak(s.visits)?.label, goTo: s.goTo?.name,
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
-                                                hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
-                                                heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"),
-                                    creds: Cred.demo).spoken
+                                                hero: AppConfig.apiBase.absoluteString + "/brand/cards/\(key)-hero@3x.jpg",
+                                                heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/\(key)-herolight@3x.jpg"),
+                                    creds: Launch.has("-typePlain") ? [] : Cred.demo).spoken
             }
             return current
         }

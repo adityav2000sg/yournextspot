@@ -50,6 +50,13 @@ struct FriendsView: View {
                         if store.friends.isEmpty && store.friendsLoadFailed {
                             LoadFailedRow(title: String(localized: "Couldn't load your friends.")) { await store.pullFriends() }
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
+                        } else if store.friends.isEmpty, !store.friendsLoaded, !AppConfig.demo {
+                            // Not known yet, on a new phone say: "Nobody here" would be wrong to someone with eleven friends.
+                            ProgressView().frame(maxWidth: .infinity, minHeight: 160).gapAbove(24)
+                                .task {
+                                    try? await Task.sleep(for: .seconds(6))
+                                    if !Task.isCancelled, !store.friendsLoaded, !store.friendsLoadFailed { await store.pullFriends() }
+                                }
                         } else if store.friends.isEmpty {
                             #if !APPCLIP
                             CriticsCard().padding(.horizontal, Theme.margin).gapAbove(24)
@@ -62,8 +69,7 @@ struct FriendsView: View {
                             clinkCard.gapAbove(24)
                         } else {
                             // Everyone once, ranked, with what they did last. Then the quickest way to add someone.
-                            FriendsRanking { f in friendActions(f) }
-                                .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reportingFriend)
+                            FriendsRanking(blocking: $blocking, removing: $removing, reporting: $reportingFriend) { f in friendActions(f) }
                                 .padding(.horizontal, Theme.margin).gapAbove(16).id("board")
                             clinkCard.gapAbove(24)
                             VStack(spacing: 0) {
@@ -93,9 +99,6 @@ struct FriendsView: View {
                 .padding(.bottom, 32)
                 .readableColumn()
             }
-            #if !APPCLIP
-            .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
-            #endif
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
             // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the invite ladder.
@@ -125,6 +128,9 @@ struct FriendsView: View {
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
+            #if !APPCLIP
+            .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
+            #endif
             .task(id: store.friends.map(\.id)) {
                 if session.signedIn, !store.friends.isEmpty { await past.load() }
                 await profiles.loadAll(store.friends)

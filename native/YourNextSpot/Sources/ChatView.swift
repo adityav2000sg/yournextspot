@@ -69,6 +69,7 @@ struct ChatView: View {
             }
             .onDisappear { if chats.onScreen == friend.id { chats.onScreen = nil } }
             .task(id: phase) { await watch() }
+            .task { await bills() }
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
                 guard let m = room?.messages.last else { return }
@@ -235,15 +236,22 @@ struct ChatView: View {
         }
     }
 
+    /// What's open between you, at the same time as the messages and not after them: a slow answer, or a question from iOS over
+    /// the chat, would leave a bill out.
+    private func bills() async {
+        async let shared: Void = OutingStore.shared.load()
+        #if !APPCLIP
+        await tab.load()
+        #endif
+        await shared
+    }
+
     /// New things turn up while you're looking: every few seconds, slower once it's gone quiet.
     private func watch() async {
         guard phase == .active else { return }
         await chats.refresh(friend.id)
         await chats.read(friend.id)
-        await OutingStore.shared.load()
-        #if !APPCLIP
-        await tab.load()
-        #endif
+        if settledIn { await bills() }   // back from another app; the first time they come on their own, below
         var quiet = 0, looks = 0
         while !Task.isCancelled, !AppConfig.demo {
             try? await Task.sleep(for: .seconds(quiet < 20 ? 2.5 : quiet < 60 ? 5 : 12))
@@ -252,7 +260,7 @@ struct ChatView: View {
             looks += 1
             #if !APPCLIP
             // A share ticked off on the other phone turns up here too.
-            if looks % 8 == 0 { await tab.load() }
+            if looks % 8 == 0 || !tab.loaded { await tab.load() }
             #endif
         }
     }

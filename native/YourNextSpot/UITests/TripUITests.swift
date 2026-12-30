@@ -111,6 +111,43 @@ final class TripUITests: XCTestCase {
         }
     }
 
+    /// The credit its licence asks for is there exactly while an outline is: that's how these tests know, since the map itself is hidden from them.
+    private var outline: XCUIElement { app.staticTexts["City outline © OpenStreetMap contributors"] }
+    private func build(_ sentence: String, also: [String] = []) {
+        open("none", sentence, also: also); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Building your trip"].waitForExistence(timeout: 5) || id("trip.more").exists)
+    }
+    /// Delhi in its own outline, then Mumbai in its own.
+    func testEachCityHasItsOutline() {
+        build("New Delhi and Mumbai, 10 to 15 January")
+        XCTAssertTrue(id("trip.outline.Delhi").waitForExistence(timeout: 6), "Delhi has no outline"); shot("t70 delhi")
+        XCTAssertTrue(id("trip.outline.Mumbai").waitForExistence(timeout: 40), "Mumbai has no outline"); shot("t70 mumbai")
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60)); XCTAssertFalse(outline.exists, "An outline on the finished trip")
+    }
+    /// Small, wide, by the sea and with islands far off: each in its own outline, and the trip is made.
+    func testOutlineDubai() { inOutline("Dubai") }
+    func testOutlineSingapore() { inOutline("Singapore") }
+    func testOutlineLondon() { inOutline("London") }
+    func testOutlineMilan() { inOutline("Milan") }
+    func testOutlineTokyo() { inOutline("Tokyo") }
+    private func inOutline(_ c: String) {
+        build("\(c), 10 to 12 January", also: ["-tripSlow"]); XCTAssertTrue(outline.waitForExistence(timeout: 6), "\(c) has no outline")
+        for i in 0..<4 { shot("t73 \(c) \(i)"); usleep(500_000) }
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60), "\(c) never finished")
+    }
+    /// No outline of this one: its streets, nothing bigger.
+    func testACityWithoutAnOutline() {
+        build("Jaipur, 10 to 12 January")
+        let until = Date.now.addingTimeInterval(60); while Date.now < until, !id("trip.more").exists { XCTAssertFalse(outline.exists, "Jaipur has an outline"); usleep(200_000) }
+        XCTAssertTrue(id("trip.more").exists || app.staticTexts["There aren't enough places with a vote behind them there yet."].exists, "It never finished"); shot("t71 jaipur")
+    }
+    /// The places lie elsewhere: the outline goes, for good, and the trip is made all the same.
+    func testPlacesOutsideTheOutline() {
+        build("Milan, 10 to 12 January", also: ["-tripOutside", "-tripSlow"])   // slow, so the outline is there before the places are
+        XCTAssertTrue(outline.waitForExistence(timeout: 4), "Milan has no outline"); XCTAssertTrue(outline.waitForNonExistence(timeout: 20), "The outline stayed"); shot("t72 outside")
+        while app.staticTexts["Building your trip"].exists { XCTAssertFalse(outline.exists, "The outline came back"); usleep(200_000) }
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 60))
+    }
     /// The finished trip's map: a pin says what it is, its label opens the place, and full screen shows one day at a time.
     func testTheTripsMap() {
         open("none", nil, also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20)); id("trips.next").tap()
@@ -233,7 +270,7 @@ final class TripUITests: XCTestCase {
     }
     /// Cancel, early and late, goes back to what they asked for: nothing is kept, no change is used up, and it can be made again.
     func testCancelThenAgain() {
-        open("none", "Milan next week")
+        open("none", "Milan next week", also: ["-tripSlow"])   // remembered places make a trip in three seconds, over before the test looks
         // The late one first: the places are remembered, so the next one is quicker.
         for wait in [1, 0, 0] as [UInt32] {
             XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
@@ -629,7 +666,7 @@ final class TripUITests: XCTestCase {
     private func head(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
     private func say(_ s: String) { let f = id("tripSentence"); XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); f.tap(); f.typeText(s) }
-    private func ask(_ q: String) { let f = id("ask.field"); XCTAssertTrue(f.waitForExistence(timeout: 12)); f.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5); f.typeText(q + "\n") }
+    private func ask(_ q: String) { let f = id("ask.field"); XCTAssertTrue(f.waitForExistence(timeout: 12)); f.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5)); app.typeText(q + "\n") }   // into what has the keyboard: the name is also on the hint inside the box
     private func tokyo(_ name: String) {
         say("Tokyo, 3 to 8 April"); (app.buttons["Change my trip"].exists ? app.buttons["Change my trip"] : app.buttons["Plan my trip"]).tap()
         XCTAssertTrue(app.buttons["See Chili Pro"].waitForExistence(timeout: 15), "A second country was free"); shot(name)

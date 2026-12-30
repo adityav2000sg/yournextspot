@@ -32013,31 +32013,31 @@
         }
       }
     },
-    "City counts, opening hours and spot details © OpenStreetMap contributors.": {
+    "City outlines, city counts, opening hours and spot details © OpenStreetMap contributors. City outlines also from Overture Maps, Esri and geoBoundaries.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuentos por ciudad, horarios y datos de los sitios © colaboradores de OpenStreetMap."
+            "value": "Contornos y recuentos por ciudad, horarios y datos de los sitios © colaboradores de OpenStreetMap. Los contornos también son de Overture Maps, Esri y geoBoundaries."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, horários e detalhes dos lugares © colaboradores do OpenStreetMap."
+            "value": "Contornos e contagens por cidade, horários e detalhes dos lugares © colaboradores do OpenStreetMap. Os contornos também são de Overture Maps, Esri e geoBoundaries."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens por cidade, horários e detalhes dos sítios © contribuidores do OpenStreetMap."
+            "value": "Contornos e contagens por cidade, horários e detalhes dos sítios © contribuidores do OpenStreetMap. Os contornos também são de Overture Maps, Esri e geoBoundaries."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liczba miejsc w miastach, godziny otwarcia i szczegóły © autorzy OpenStreetMap."
+            "value": "Kontury miast, liczba miejsc w miastach, godziny otwarcia i szczegóły © autorzy OpenStreetMap. Kontury miast także z Overture Maps, Esri i geoBoundaries."
           }
         }
       }
@@ -137238,6 +137238,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pokaż wszystko"
+          }
+        }
+      }
+    },
+    "City outline © OpenStreetMap contributors": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno de la ciudad © colaboradores de OpenStreetMap"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno da cidade © colaboradores do OpenStreetMap"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contorno da cidade © contribuidores do OpenStreetMap"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontur miasta © autorzy OpenStreetMap"
           }
         }
       }

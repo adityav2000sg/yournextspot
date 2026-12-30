@@ -64,6 +64,7 @@ extension View {
 private struct FieldHint: ViewModifier {
     let hint: LocalizedStringKey
     let empty: Bool
+    let short: LocalizedStringKey
     func body(content: Content) -> some View {
         content
             .accessibilityLabel(Text(hint))
@@ -71,7 +72,7 @@ private struct FieldHint: ViewModifier {
                 if empty {
                     ViewThatFits(in: .horizontal) {
                         Text(hint)
-                        Text("Search")
+                        Text(short)
                     }
                     .lineLimit(1).foregroundStyle(Ember.ink2)
                     .allowsHitTesting(false).accessibilityHidden(true)
@@ -81,7 +82,8 @@ private struct FieldHint: ViewModifier {
 }
 
 extension View {
-    func hint(_ hint: LocalizedStringKey, empty: Bool) -> some View { modifier(FieldHint(hint: hint, empty: empty)) }
+    /// `short` is what it says when the hint doesn't fit.
+    func hint(_ hint: LocalizedStringKey, empty: Bool, short: LocalizedStringKey = "Search") -> some View { modifier(FieldHint(hint: hint, empty: empty, short: short)) }
 }
 
 extension UIViewController {

@@ -1,5 +1,6 @@
 import { PlaceIndex, type MatchPlace } from "./placeMatch.js";
 import { cityKey } from "./guide.js";
+import type { Lang } from "./pushText.js";
 
 /**
  * "Where should we go?": a few places that suit everyone picked. Pure (no database) so tests can load it on its own.
@@ -32,6 +33,8 @@ export type TogetherOptions = {
   city?: string;
   radiusKm?: number;
   max?: number;
+  /** The language `why` is written in. English when left out. */
+  lang?: Lang;
 };
 
 type Mark = { who: string; verdict?: number; at?: Date; saved?: boolean };
@@ -69,6 +72,30 @@ function loveLine(loved: { id: string; verdict: number }[], people: TogetherPers
     return l.verdict === 5 ? `${n}'s obsessed with it` : `${n} would go back`;
   }
   return `${cap(names(loved.map((l) => l.id), people, viewerId))} loved it`;
+}
+
+/** The same facts as the English lines, in the other languages. Lists of names go after a colon where a verb would need to know who they are. */
+function whyIn(l: Exclude<Lang, "en">, wants: string[], loved: { id: string; verdict: number }[], been: number, people: TogetherPerson[], viewerId: string): string {
+  const T = {
+    es: { you: "tú", and: "y", want: "Con ganas de ir", love: "Lo recomiendan", obsessed: "Obsesión", back: "Volvería", youWant: "Quieres probarlo", youBack: "Tú volverías", youObsessed: "Es una de tus obsesiones", allWant: "Todo el grupo quiere probarlo", allLove: "Le encantó a todo el grupo", none: "Nadie del grupo ha ido todavía" },
+    "pt-BR": { you: "você", and: "e", want: "Com vontade de ir", love: "Quem amou", obsessed: "Obsessão", back: "Voltaria", youWant: "Você quer experimentar", youBack: "Você voltaria", youObsessed: "É uma das suas obsessões", allWant: "Todo o grupo quer experimentar", allLove: "Todo o grupo amou", none: "Ninguém do grupo foi ainda" },
+    "pt-PT": { you: "tu", and: "e", want: "Com vontade de ir", love: "Quem adorou", obsessed: "Obsessão", back: "Voltava lá", youWant: "Queres experimentar", youBack: "Tu voltavas lá", youObsessed: "É uma das tuas obsessões", allWant: "Todo o grupo quer experimentar", allLove: "Todo o grupo adorou", none: "Ainda ninguém do grupo lá foi" },
+    pl: { you: "ty", and: "i", want: "Na liście życzeń", love: "Polecają", obsessed: "Obsesja", back: "Chętnie wróci", youWant: "Chcesz tu zajrzeć", youBack: "Chętnie tu wrócisz", youObsessed: "To jedna z twoich obsesji", allWant: "Cała grupa chce tu zajrzeć", allLove: "Poleca cała grupa", none: "Dla całej grupy to nowe miejsce" },
+  }[l];
+  const who = (ids: string[]) => {
+    const all = [...ids.filter((id) => id !== viewerId).map((id) => first(people.find((p) => p.id === id)?.name ?? "")), ...(ids.includes(viewerId) ? [T.you] : [])];
+    return all.length <= 1 ? all.join("") : `${all.slice(0, -1).join(", ")} ${T.and} ${all.at(-1)}`;
+  };
+  const everyone = (ids: string[]) => people.length > 1 && ids.length === people.length;
+  const parts: string[] = [];
+  if (wants.length) parts.push(everyone(wants) ? T.allWant : wants.length === 1 && wants[0] === viewerId ? T.youWant : `${T.want}: ${who(wants)}`);
+  if (loved.length) {
+    const ids = loved.map((x) => x.id), top = loved[0].verdict === 5;
+    parts.push(everyone(ids) ? T.allLove : loved.length > 1 ? `${T.love}: ${who(ids)}`
+      : ids[0] === viewerId ? (top ? T.youObsessed : T.youBack) : `${top ? T.obsessed : T.back}: ${who(ids)}`);
+  }
+  if (been === 0 && people.length > 1 && parts.length < 2) parts.push(T.none);
+  return parts.join(". ") + ".";
 }
 
 export function pickTogether(people: TogetherPerson[], viewerId: string, opts: TogetherOptions = {}): TogetherPick[] {
@@ -112,7 +139,9 @@ export function pickTogether(people: TogetherPerson[], viewerId: string, opts: T
     if (wants.length) parts.push(wantLine(wants, people, viewerId));
     if (loved.length) parts.push(loveLine(loved, people, viewerId));
     if (been === 0 && people.length > 1 && parts.length < 2) parts.push("None of you have been");
-    picks.push({ place, why: parts.slice(0, 2).join(". ") + ".", wants, loved, been, score });
+    const lang = opts.lang ?? "en";
+    const why = lang === "en" ? parts.slice(0, 2).join(". ") + "." : whyIn(lang, wants, loved, been, people, viewerId);
+    picks.push({ place, why, wants, loved, been, score });
   }
   picks.sort((a, b) => b.score - a.score || b.wants.length - a.wants.length || a.place.name.localeCompare(b.place.name));
   return picks.slice(0, opts.max ?? 6);

@@ -7,6 +7,7 @@ import { pushFollowEvent, pushFriendEvent } from "../lib/push.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { blockedIds, mutedIds } from "../lib/social.js";
 import { passportFor, person, requestOrAccept, takeFor } from "./native.js";
+import { langFrom } from "../lib/pushText.js";
 
 /**
  * Following, the Instagram way (lib/follows.ts), mounted under /native. New paths only: apps from before it keep
@@ -133,7 +134,7 @@ followsRouter.get("/people/:id", requireAuth, async (req, res) => {
     const spots = places && distinctPlaces(places);
     return res.json({ ...head, ...numbers, sharing: false, spots });
   }
-  const passport = await passportFor(viewer, owner, near, req.query.tz);
+  const passport = await passportFor(viewer, owner, near, req.query.tz, langFrom(req.get("accept-language")));
   res.json({ ...head, ...numbers, sharing: true, spots: passport.stats.spots, ...passport });
 });
 

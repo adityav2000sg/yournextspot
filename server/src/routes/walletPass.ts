@@ -15,6 +15,7 @@ import { CARD_2 } from "../lib/cardColours2.js";
 import { foundingGrant } from "../lib/foundingCreators.js";
 import { latestFirst, latestPerSpot, saidSelect } from "../lib/friendStats.js";
 import { brandKey } from "../lib/placeMatch.js";
+import { langFrom } from "../lib/pushText.js";
 
 /**
  * The Chili card for Apple Wallet: your eating type's finish (the Chili C as a twist of light in its colour,
@@ -148,7 +149,8 @@ export function zip(files: [string, Buffer][]) {
 /** Your eating type, for the app (Passport and Profile). ?tz=<IANA zone> sets which weekday "Usually out" uses. */
 walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   const userId = me(req).userId;
-  const { a, spots, cities, creds } = await archetypeFor(userId, await timeZoneFor(userId, req.query.tz));
+  // Creds in the language Chili is showing. The Wallet pass below stays English, like the rest of its back.
+  const { a, spots, cities, creds } = await archetypeFor(userId, await timeZoneFor(userId, req.query.tz), { lang: langFrom(req.get("accept-language")) });
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { proUntil: true, cardFinish: true } });
   res.json({
     key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities,

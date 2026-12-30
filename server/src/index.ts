@@ -57,6 +57,7 @@ import { showdownRouter } from "./routes/showdown.js";
 import { peopleRouter } from "./routes/people.js";
 import { followsRouter } from "./routes/follows.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
+import { refusalsInTheirLanguage } from "./lib/refusalText.js";
 import { primeAppVersion } from "./lib/appVersion.js";
 import { startRateStore } from "./lib/rateStore.js";
 import { startGrowthSnapshots } from "./lib/growth.js";
@@ -127,6 +128,7 @@ api.get("/places", requireAuth, async (req, res) => {
   const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, `user:${userId}`);
   res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
 });
+api.use("/native", refusalsInTheirLanguage);
 api.use("/native/showdown", showdownRouter);
 api.use("/native", friendMatchesRouter);
 api.use("/native", nativeRouter);

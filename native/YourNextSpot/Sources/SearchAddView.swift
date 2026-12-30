@@ -627,6 +627,20 @@ extension Place {
                   city: Place.cityState(country: pm.isoCountryCode ?? "", lat: c.latitude, lng: c.longitude)
                       ?? pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "",
                   country: pm.isoCountryCode ?? "")
+        // "Hello, 渋谷区." on an English phone: "Tokyo" until PlacePage has asked for the names it can read.
+        if Place.unreadable(area) { area = "" }
+        if Place.unreadable(city) {
+            #if APPCLIP
+            city = ""
+            #else
+            city = [pm.locality, pm.subAdministrativeArea, pm.administrativeArea].compactMap { $0.flatMap(AskDiary.english) }.first ?? ""
+            #endif
+        }
+    }
+
+    /// Letters a phone set to English, Polish and so on doesn't use. Phones set to Japanese, Korean, Arabic… read them as they are.
+    static func unreadable(_ s: String) -> Bool {
+        Locale.current.language.script == .latin && s.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value >= 0x370 && !(0x1E00...0x1EFF).contains($0.value) }
     }
 }
 

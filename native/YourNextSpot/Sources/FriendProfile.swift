@@ -248,7 +248,7 @@ struct FriendProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header(s)
-                if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
+                if !store.friends.contains(where: { $0.id == friend.id }) && (!store.friends.isEmpty || store.friendsLoaded) {
                     typeHero(s)
                     if store.incoming.contains(where: { $0.id == friend.id }) {
                         note(String(localized: "\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots."))

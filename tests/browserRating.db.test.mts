@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AddressInfo } from "node:net";
 
-// Rating without the app, verdicts kept sealed until you've rated, and "because of you", through the real routes.
+// The page someone at the table gets without the app, verdicts kept sealed until you've rated, and "because of you", through the real routes.
 // Skipped without a database; CI has one.
 const place = { key: "I1", name: "Orto", experience: "coffee", city: "Dubai", country: "AE", lat: 25.2, lng: 55.25, applePlaceId: "I1" };
 
-test("rating in the browser, sealed verdicts and because of you", { skip: !process.env.DATABASE_URL }, async (t) => {
+test("the guest page, sealed verdicts and because of you", { skip: !process.env.DATABASE_URL }, async (t) => {
   process.env.JWT_SECRET ??= "test-secret-test-secret-test-secret";
   const express = (await import("../node_modules/express/index.js")).default;
   const { prisma } = await import("../server/src/prisma.ts");
@@ -33,42 +33,67 @@ test("rating in the browser, sealed verdicts and because of you", { skip: !proce
   };
   const visit = (over: object = {}) => ({ place, visitDate: new Date().toISOString(), verdict: 5, vibes: [], answers: {}, withNames: [], ...over });
   const page = async (token: string, ua = "iPhone") => { const r = await fetch(`${base}/o/${token}`, { headers: { "user-agent": ua } }); return { status: r.status, html: await r.text() }; };
-  const rate = async (token: string, verdict: unknown) => {
-    const r = await fetch(`${base}/o/${token}/rate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ verdict }) });
-    return { status: r.status, body: await r.json() };
-  };
   try {
     const ana = await user("Ana"), ben = await user("Ben"), cat = await user("Cat");
     await befriend(ana.id, ben.id);
+    for (const [u, n] of [[ana, 1], [ben, 2]] as const) await prisma.user.update({ where: { id: u.id }, data: { friendCode: `T${Date.now().toString(36).toUpperCase()}${n}` } });
 
-    await t.test("rate in the browser", async () => {
+    await t.test("the page sends you to the app, and the visit comes along", async () => {
       const key = `${tag}-1`;
       const sent = await ana.call("POST", `/outings/by-visit/${key}/guest-link`, { name: "Zed", place });
-      const token = sent.body.url.split("/o/")[1];
-      // Before Ana has saved hers there's nothing to show, and the page doesn't pretend.
-      assert.equal((await rate(token, 9)).status, 400);
-      assert.equal((await page(token)).html.includes("Obsessed"), true, "the five verdicts to pick from");
+      const token = sent.body.url.split("/o/")[1], android = "Mozilla/5.0 (Linux; Android 15)";
+      // Not saved yet: who and where, no day, and nothing about a rating that isn't there.
+      const early = (await page(token)).html;
+      assert.ok(early.includes("Orto") && !early.includes("<dt>When</dt>") && !early.includes("has rated it"));
       await ana.call("PUT", `/visits/${key}`, visit({ withNames: ["Zed"] }));
-      await ana.call("PUT", `/outings/by-visit/${key}`, { friendIds: [], guests: ["Zed"] });
-      const before = await page(token);
-      assert.ok(!before.html.includes('class="pair"'), "her verdict isn't in the page before you pick");
-      const done = await rate(token, 4);
-      assert.deepEqual([done.status, done.body.verdict, done.body.theirs], [200, 4, 5]);
-      assert.deepEqual([(await rate(token, 1)).body.verdict], [4], "the first answer stands");
-      assert.ok((await page(token)).html.includes('class="pair"'));
-      assert.ok(!(await page(token, "Mozilla/5.0 (Linux; Android 15)")).html.includes('id="get"'), "no App Store button on Android");
-      assert.equal((await rate("AAAAAAAAAAAAAAAA", 4)).status, 404);
+      const bill = { currency: "AED", total: 100, mode: "even", parts: [{ userId: ana.id }, { name: "Zed" }] };
+      await ana.call("PUT", `/outings/by-visit/${key}`, { friendIds: [], guests: ["Zed"], bill });
+      let html = (await page(token)).html;
+      assert.ok(html.includes("<dt>When</dt>") && html.includes("has rated it") && html.includes('id="get"'));
+      assert.ok(!html.includes("Obsessed") && !html.includes("<form"), "her verdict stays in the app, and so does yours");
+      assert.match(html, /<dt>Your share<\/dt><dd>50\.00 AED/);
+      const { id } = await prisma.outing.findFirstOrThrow({ where: { creatorId: ana.id } });
+      await prisma.outing.update({ where: { id }, data: { paidBy: `u:${ana.id}` } });
+      html = (await page(token)).html;
+      assert.match(html, /<dt>You owe Ana<\/dt><dd>50\.00 AED/);
+      // What a chat app draws from the link: no day, no money.
+      const preview = [...html.matchAll(/<meta property="og:[^>]*>/g)].join("");
+      assert.ok(!preview.includes("AED") && !/day \d/.test(preview));
+      // Android: what they owe, and no button that goes nowhere.
+      const droid = (await page(token, android)).html;
+      assert.ok(droid.includes("You owe Ana") && !droid.includes("apps.apple.com") && !droid.includes("tap Paste"));
+      await prisma.tabMark.create({ data: { outingId: id, debtor: "n:zed", payer: `u:${ana.id}`, cents: 5000, claimed: false, batch: "b1" } });
+      assert.ok(!(await page(token)).html.includes("AED"), "paid: nothing left to say");
+      const other = await fetch(`${base}/o/${token}/rate`, { method: "POST" });
+      assert.equal(other.status, 404, "no rating in the browser");
 
+      // The copied link, as 1.3.5's first screen reads it: an invite with the link's token as its key.
+      const copied = /var link="([^"]+)"/.exec(html)![1];
+      const old = /https?:\/\/\S+\/invite\/([A-Za-z0-9]+)\?k=([A-Za-z0-9_-]{16})/.exec(copied)!, now = /https?:\/\/[^\s/]+\/o\/([A-Za-z0-9_-]{16})(?![A-Za-z0-9_-])/.exec(copied)!;
+      assert.deepEqual([old[2], now[1]], [token, token]);
+      const back = await fetch(copied, { redirect: "manual" });
+      assert.deepEqual([back.status, back.headers.get("location")], [302, `/o/${token}`]);
+      // Somebody who rated on the page while it still took ratings keeps that.
+      await prisma.outingGuest.update({ where: { token }, data: { verdict: 4 } });
       let mine = (await ana.call("GET", "/outings")).body.outings[0];
       assert.deepEqual(mine.guestVerdicts, [{ name: "Zed", verdict: 4 }]);
-      // Joining brings it along for the app to start from, and the name isn't listed twice.
-      const claimed = await cat.call("POST", `/outings/claim/${token}`);
-      assert.deepEqual([claimed.body.yourVerdict, claimed.body.outing.yourVerdict], [4, 4]);
-      assert.equal((await cat.call("GET", "/outings")).body.invites[0].yourVerdict, 4);
+      const joined = await cat.call("POST", "/friends/invite", { code: old[1], key: old[2] });
+      assert.deepEqual([joined.status, joined.body.status, joined.body.friend.id], [200, "friends", ana.id]);
+      const invite = (await cat.call("GET", "/outings")).body.invites[0];
+      assert.deepEqual([invite.id, invite.yourVerdict], [id, 4], "the visit is there to say yes to");
+      assert.equal((await cat.call("POST", `/outings/claim/${token}`)).status, 200, "the same person again is fine");
       mine = (await ana.call("GET", `/outings/${mine.id}`)).body.outing;
       assert.equal(mine.guestVerdicts, undefined);
       assert.deepEqual([mine.people[0].was, mine.people[0].rated, mine.people[0].verdict], ["Zed", false, undefined]);
-      assert.equal((await rate(token, 2)).status, 404, "used up");
+      // Used: nobody else gets in with it, as a link or as an invite's key, and the page says so.
+      const dan = await user("Dan");
+      assert.equal((await dan.call("POST", "/friends/invite", { code: old[1], key: old[2] })).body.status, "requested", "a used one is an ordinary request");
+      assert.equal((await dan.call("GET", "/friends")).body.friends.length, 0);
+      assert.equal((await dan.call("GET", "/outings")).body.invites.length, 0);
+      assert.equal((await page(token)).status, 404);
+      // Somebody else's code with that key is an ordinary request, not a way in.
+      const { friendCode: code } = await prisma.user.findUniqueOrThrow({ where: { id: ben.id } });
+      assert.equal((await dan.call("POST", "/friends/invite", { code, key: old[2] })).body.status, "requested");
     });
 
     await t.test("sealed until you've rated", async () => {

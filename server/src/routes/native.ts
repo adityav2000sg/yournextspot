@@ -42,7 +42,7 @@ import { firstOf, langFrom, pushText, type Lang } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { nowFriends } from "../lib/waitingNames.js";
-import { joinOuting, claimedNames, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
+import { joinOuting, claimLink, claimedNames, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { usernameTaken } from "../lib/usernameRequests.js";
 import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
@@ -1332,6 +1332,15 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   if (!inviter) return noOne();
   if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
   if ((await blockedIds(userId)).has(inviter.id)) return noOne();
+  // A visit's own link, carried through the App Store as an invite (routes/pages.ts): 1.3.5 can't read any other kind on its
+  // first screen. Its key is that link's one-use token, so this does what opening the link does, and the visit is there.
+  // Used up, run out or somebody else's: below, it's an ordinary request that needs a yes.
+  const key = req.body?.key;
+  if (typeof key === "string" && /^[A-Za-z0-9_-]{16}$/.test(key) && (await prisma.outingGuest.count({ where: { token: key, invitedById: inviter.id } }))) {
+    const got = await claimLink(userId, key);
+    // 409: friends, and the visit turns up here once it's been saved.
+    if (got.status === 200 || got.status === 409) return res.json({ friend: person(inviter), status: "friends" });
+  }
   if (inviter.friendCode === DEMO_FRIEND_CODE || validInviteKey(inviter.id, req.body?.key)) {
     // Their own link: no yes needed from them, so they hear "<Name> added you on Chili" instead.
     const added = await befriend(inviter.id, userId);

@@ -186,17 +186,6 @@ export const pushText = {
       pl: { title: `${who} był(a) z tobą w ${p}`, body: "Ty też to zapisałeś. Jedno dotknięcie połączy wizyty." },
     }, l);
   },
-  /** Someone rated on the web page. Only sent to whoever sent the link, and only once they've rated it themselves. */
-  guestRated: (who: string, place: string, verdict: number, l: Lang) => {
-    const p = short(place, l), said = verdictWord(verdict, l);
-    return pick({
-      en: { title: `${who} rated ${p}`, body: `Their verdict: ${said}.` },
-      es: { title: `${who} ha puntuado ${p}`, body: `Su veredicto: ${said}.` },
-      "pt-BR": { title: `${who} avaliou ${p}`, body: `O veredito: ${said}.` },
-      "pt-PT": { title: `${who} avaliou ${p}`, body: `O veredicto: ${said}.` },
-      pl: { title: `${who} ocenił(a) ${p}`, body: `Werdykt: ${said}.` },
-    }, l);
-  },
   /** A friend loved somewhere they first saw on yours. */
   because: (who: string, place: string, l: Lang) => {
     const p = short(place, l);

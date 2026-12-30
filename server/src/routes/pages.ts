@@ -12,11 +12,8 @@ import { crewLinkPeek } from "./crews.js";
 import { crewToken } from "../lib/crewLinks.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
-import { guestLinkExpired } from "../lib/outings.js";
-import { VERDICT_WORDS } from "../lib/export.js";
-import { slidingWindow } from "../lib/rateLimit.js";
-import { pushToUser } from "../lib/push.js";
-import { pushText, type Lang } from "../lib/pushText.js";
+import { guestLinkExpired, shares, type Bill } from "../lib/outings.js";
+import { debtsOf, nameKey, shareKey, showMoney, toCents, userKey } from "../lib/tab.js";
 import { APPLE_LICENCE, termsBody, termsFrom } from "../lib/terms.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
@@ -205,7 +202,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>Just me visits, usernames and search</h2>
 <p>A visit marked "Just me" is never shown to anyone else or counted anywhere they can see: not on your Passport for friends, the friends feed, leaderboards, picks, shared visits or public pages. If you pick a username (once you confirm it, you can't change it yourself, but you can ask us to), people signed in to Chili can find you by it or by your name and send you a friend request. They see your name and username, nothing else until you accept. Without a username you don't appear in search. If you ask for a change, we keep what you asked for and your reason until you delete your account. Muting a friend hides their visits from your feed and stops their alerts; they aren't told.</p>
 <p>When you open a friend's take on a place, we remember that you saw it for up to 180 days. If you then go there for the first time and love it, that friend is told it was thanks to them. A "Just me" visit never does this, and neither does any visit while your visits are hidden from friends.</p>
-<p>If a friend sends you a link to a visit you shared, you can rate it in your browser without an account. We keep the verdict you tap with the name your friend typed for you, and your friend and the others who were there can see it. It's deleted with the visit, or when your friend takes your name off it.</p>
+<p>If a friend sends you a link to a visit you shared, its page shows who sent it, the place, the day and your part of the bill if there is one, so keep the link to yourself. It works for one person, and stops after 60 days. Until 30 December 2026 you could also rate the visit on that page. If you did, we keep that verdict with the name your friend typed for you, and your friend and the others who were there can see it. It's deleted with the visit, or when your friend takes your name off it.</p>
 <h2>Likes, comments, crews and shared lists</h2>
 <p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed. Whoever at Chili deals with a report can see who sent it. The person it's about is never told.</p>
 <h2>Messages between friends</h2>
@@ -316,58 +313,70 @@ ${!crew && spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logge
 });
 
 /**
- * A guest link from a shared visit (routes/outings.ts guest-link): someone logged a place with you and you're not
- * on Chili yet. You can rate it right here; only then do you see what they thought. Shows who and where only: never
- * the date, the others at the table, photos or the bill.
+ * A guest link from a shared visit (routes/outings.ts guest-link): someone logged a place with you and you're not on
+ * Chili yet. The page has one job, getting you the app, where the rating, the photos and the bill are. It says who, where
+ * and when, and your own part of the bill, which nobody should need an account to see. Never the others at the table,
+ * their verdicts or photos. The preview a chat app draws from the link leaves out the day and the money.
  */
-const rateTries = slidingWindow(40, 3_600_000, "pages.rateTries");
 const GUEST_TOKEN = /^[A-Za-z0-9_-]{16}$/;
 
 /** The link if it still works, and who sent it. */
 async function openGuestLink(raw: string, ip: string) {
   const link = GUEST_TOKEN.test(raw) && inviteMisses.allowed(ip)
-    ? await prisma.outingGuest.findUnique({ where: { token: raw }, include: { outing: { select: { place: true } } } }).catch(() => null)
+    ? await prisma.outingGuest.findUnique({
+        where: { token: raw },
+        include: { outing: { select: { place: true, visitDate: true, bill: true, paidBy: true, tabMarks: true } } },
+      }).catch(() => null)
     : null;
   if (!link) inviteMisses.hit(ip);
-  const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true, bannedAt: true } }).catch(() => null) : null;
-  return !link || !inviter || inviter.bannedAt || link.claimedById || guestLinkExpired(link) ? null : { link, first: firstNameOf(inviter.displayName) };
+  const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true, bannedAt: true, friendCode: true, inviteCode: true } }).catch(() => null) : null;
+  return !link || !inviter || inviter.bannedAt || link.claimedById || guestLinkExpired(link) ? null
+    : { link, first: firstNameOf(inviter.displayName), code: inviter.friendCode ?? inviter.inviteCode };
+}
+type GuestLink = NonNullable<Awaited<ReturnType<typeof openGuestLink>>>["link"];
+
+/** Whoever sent the link has rated it themselves. Which way stays in the app. */
+async function senderRated(link: GuestLink) {
+  return Boolean(link.outingId && await prisma.visitEntry.count({ where: { userId: link.invitedById, outingId: link.outingId, justMe: false, ...NOT_REPORTED, verdict: { not: null } } }));
 }
 
-/** What whoever sent the link thought of it, once they've saved it. */
-async function sendersVerdict(link: { invitedById: string; outingId: string | null }) {
-  if (!link.outingId) return null;
-  return (await prisma.visitEntry.findFirst({ where: { userId: link.invitedById, outingId: link.outingId, justMe: false, ...NOT_REPORTED, verdict: { not: null } }, select: { verdict: true } }))?.verdict ?? null;
-}
-
-const both = (yours: number, theirs: number) =>
-  yours === theirs ? (yours >= 4 ? "You two should eat together more." : "At least you agree.")
-    : Math.abs(yours - theirs) >= 3 ? "Were you at the same table?"
-      : yours >= 4 && theirs >= 4 ? "Going back, then?" : "Close, but not the same.";
-
-/** Your verdict next to theirs. `who` is already escaped. */
-function revealHtml(yours: number, theirs: number | null, who: string) {
-  const card = (name: string, v: number) => `<div class="v"><span>${name}</span><b>${VERDICT_WORDS[v]}</b></div>`;
-  return `<div class="reveal" role="status"><div class="pair">${card("You", yours)}${theirs ? card(who, theirs) : ""}</div>
-<p>${theirs ? both(yours, theirs) : `${who} hasn't saved theirs yet. Yours is with them.`}</p></div>`;
+/** Your part of the bill, and whether it's owed to whoever sent the link. Null when there's nothing left to pay. */
+function guestShare(link: GuestLink) {
+  const o = link.outing, bill = o?.bill as unknown as Bill | null | undefined;
+  if (!o || !bill) return null;
+  const mine = nameKey(link.name), country = (o.place as { country?: string | null } | null)?.country;
+  if (o.paidBy) {
+    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine);
+    return d && d.cents > 0 ? { sum: showMoney(bill.currency, d.cents, country), toSender: o.paidBy === userKey(link.invitedById), said: d.claimed } : null;
+  }
+  const cents = shares(bill, country).filter((x) => shareKey(x) === mine).reduce((n, x) => n + toCents(x.amount), 0);
+  return cents > 0 ? { sum: showMoney(bill.currency, cents, country), toSender: false, said: false } : null;
 }
 
 pagesRouter.get("/o/:token", async (req, res) => {
-  const token = String(req.params.token);
-  const open = await openGuestLink(token, req.ip || "unknown");
+  const token = String(req.params.token), ip = req.ip || "unknown";
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }).type("html");
+  const open = await openGuestLink(token, ip);
+  // No Android app yet: a button to the App Store would go nowhere.
+  const android = /android/i.test(req.get("user-agent") ?? "");
   if (!open) {
-    return res.status(404).set("Cache-Control", "no-store").type("html").send(brandPage("Chili", `
+    return res.status(404).send(brandPage("Chili", `
 <p class="kick">Chili</p>
 <h1>This invite's been <span class="hot">used</span></h1>
-<p>Ask whoever sent it for a new link. Chili keeps every restaurant, café and bar you love, rated your way.</p>
-<a class="btn ember" href="${storeLink("guest")}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
+<p>Ask whoever sent it for a new link. Chili keeps every restaurant, café and bar you love, rated your way.</p>${android ? "" : `
+<a class="btn ember" href="${storeLink("guest")}">Get Chili on the App Store</a>`}`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
   }
-  const { link, first } = open;
-  const who = first ? esc(first) : "A friend";
+  const { link, first, code } = open;
+  const who = first ? esc(first) : "A friend", them = first ? who : "your friend";
   const p = (link.outing?.place ?? link.place ?? {}) as Record<string, unknown>;
-  const place = typeof p.name === "string" && p.name.trim() ? esc(p.name.trim()) : "a spot";
+  const words = (k: string) => (typeof p[k] === "string" ? (p[k] as string).trim() : "");
+  const place = words("name") ? esc(words("name")) : "a spot";
+  const where = [...new Set([words("area"), words("city")].filter(Boolean))].map(esc).join(", ");
+  const when = link.outing?.visitDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const share = guestShare(link);
   const appLink = `yournextspot://outing/${token}`;
   const title = `${who} logged ${place} with you`;
-  const desc = "What did you think? Tap your verdict and see theirs.";
+  const desc = "It's waiting for you in Chili. Say what you thought and see if you agree.";
   const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
   const meta = `
 <meta property="og:site_name" content="Chili">
@@ -377,85 +386,47 @@ pagesRouter.get("/o/:token", async (req, res) => {
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:type" content="website"><meta property="og:url" content="${base}/o/${token}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="robots" content="noindex">
-<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
-  // No Android app yet: a button to the App Store would go nowhere.
-  const android = /android/i.test(req.get("user-agent") ?? "");
-  // Something to do next for the people a store button can't help, once the eating type page is on (routes/typePage.ts).
-  const typeLink = process.env.TYPE_PAGE === "1" ? `\n<a class="btn glass" href="/type">Name three places you love, see your eating type</a>` : "";
-  const keep = android
-    ? `<p class="keep">Chili is on iPhone for now. Your verdict's saved with ${first ? who : "your friend"}.</p>${typeLink}`
-    : `<p class="keep">Chili keeps every spot you love, so you never lose one. Get it and your verdict's there to start from.</p>
-<a class="btn ember" id="get" href="${storeLink("guest")}">Keep it on Chili</a>
-<a class="btn glass" href="${appLink}">I have Chili, open it</a>
+<meta name="robots" content="noindex">${android ? "" : `
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`}`;
+  const row = (name: string, value: string) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+  const facts = [
+    when ? row("When", when) : "", where ? row("Where", where) : "",
+    share ? row(share.toSender ? `You owe ${them}` : "Your share", `${esc(share.sum)}${share.said ? "<small>You've said it's paid</small>" : ""}`) : "",
+  ].join("");
+  const why = await senderRated(link)
+    ? `${who} has rated it. Now it's your turn: rate it in Chili and see if you two agree.`
+    : `It's waiting for you in Chili. Rate it, add your photos, and never lose the place.`;
+  // Both the versions out there read this one link after the install (first screen, Paste). From 1.3.6 the app knows
+  // the /o/ part; 1.3.5 only knows invites, and its key is this same one-use token (POST /friends/invite).
+  const carry = `${base}/o/${token}${code ? `/invite/${encodeURIComponent(code)}?k=${token}` : ""}`;
+  const go = android
+    ? `<p>Chili is on iPhone for now, so there's nothing to install on this phone.${share ? ` Settle up with ${them} however you usually do.` : ""}</p>`
+    : `<p>${why}</p>
+<a class="btn ember" id="get" href="${storeLink("guest")}">Get Chili, it's free</a>
 <ol class="how">
-<li><span>Get Chili from the App Store. It's free, and the button copies this link.</span></li>
-<li><span>Open Chili and tap Paste on the first screen, or come back and tap this link again.</span></li>
-<li><span>You and ${first ? who : "your friend"} are friends on Chili from then on.</span></li>
-</ol>${copyOnGet(`${base}/o/${token}`)}`;
-  const rate = link.verdict ? "" : `<form id="rate"><fieldset><legend>What did you think?</legend>
-${[5, 4, 3, 2, 1].map((v) => `<button type="button" class="pick" value="${v}" aria-pressed="false">${VERDICT_WORDS[v]}</button>`).join("\n")}
-</fieldset><button class="btn ember" type="submit" disabled>See what ${first ? who : "they"} said</button><p class="oops" role="alert"></p></form>
-<script>
-(function(){var f=document.getElementById("rate"),oops=f.querySelector(".oops"),b=f.querySelector("[type=submit]"),on=0;
-f.querySelectorAll(".pick").forEach(function(x,_,all){x.addEventListener("click",function(){on=Number(x.value);b.disabled=false;
-  all.forEach(function(y){y.setAttribute("aria-pressed",String(y===x))})})});
-f.addEventListener("submit",function(e){e.preventDefault();
-  if(!on)return;b.disabled=true;oops.textContent="";
-  fetch(location.pathname+"/rate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({verdict:on})})
-  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error);return j})})
-  .then(function(j){var d=document.createElement("div");d.innerHTML=j.html;f.replaceWith(d.firstElementChild);
-    document.getElementById("after").hidden=false;document.querySelector(".have").hidden=true;window.scrollTo(0,0)})
-  .catch(function(x){b.disabled=false;oops.textContent=x instanceof TypeError||!x.message?"That didn't go through. Try again.":x.message})})})()
-</script>`;
-  res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `${GUEST_STYLE}
+<li><span>Open Chili and tap Paste. The button above copied your invite.</span></li>
+<li><span>Make your account. The visit's there, and so is ${them}.</span></li>
+</ol>
+<a class="btn glass" href="${appLink}">I have Chili, open it</a>
+<p class="note">No Paste button? Come back and tap this link again once Chili's on your iPhone. On a computer, open the link on your iPhone.</p>${copyOnGet(carry)}`;
+  res.send(brandPage(title, `${GUEST_STYLE}
 <p class="kick">From ${who}</p>
 <h1>${who} logged <span class="hot">${place}</span> with you</h1>
-${link.verdict ? revealHtml(link.verdict, await sendersVerdict(link), who) : rate}
-<div id="after"${link.verdict ? "" : " hidden"}>${keep}</div>${link.verdict ? "" : `
-<p class="have"><a href="${appLink}">I have Chili, open it</a></p>`}`, meta));
+${facts ? `<dl>${facts}</dl>` : ""}
+${go}`, meta));
 });
 
+/** What Get Chili copies, opened in a browser after all: the same page. */
+pagesRouter.get("/o/:token/invite/:code", (req, res) => res.redirect(302, `/o/${encodeURIComponent(String(req.params.token))}`));
+
+// The button is on the first screen of the smallest iPhone, under the longest names.
 const GUEST_STYLE = `<style>
-  fieldset{border:0;margin:22px 0 0;padding:0} legend{padding:0;margin:0 0 12px;font-size:19px;font-weight:600;color:#F7EEE6}
-  .pick{display:block;width:100%;margin-top:10px;padding:16px 20px;border:0;border-radius:18px;text-align:left;font-family:inherit;font-size:18px;line-height:1.4;font-weight:600;color:#F7EEE6;cursor:pointer;
-    background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
-  .pick[aria-pressed=true]{background:rgba(240,67,58,.20);box-shadow:inset 0 0 0 2px #FF8A5C}
-  .pick:focus-visible{outline:3px solid #FFB08A;outline-offset:2px}
-  button.btn{width:100%;border:0;font-family:inherit;cursor:pointer} button.btn:disabled{opacity:.6}
-  .oops{color:#FFB08A;margin:12px 0 0;min-height:1.5em}
-  .pair{display:flex;gap:12px;margin:24px 0 16px}
-  .v{flex:1;min-width:0;padding:18px;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);animation:in .5s cubic-bezier(.2,.9,.3,1) both}
-  .v+.v{animation-delay:.35s} .v span{display:block;font-size:15px;color:rgba(247,238,230,.72);overflow-wrap:anywhere}
-  .v b{display:block;margin-top:6px;font-family:Bric,-apple-system,sans-serif;font-size:clamp(19px,6.2vw,25px);line-height:1.1}
-  .reveal p{font-size:19px;color:#F7EEE6} .keep{margin-top:28px} .have{text-align:center;margin-top:20px} .have a{color:rgba(247,238,230,.8)}
-  [hidden]{display:none}
-  @keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  @media (prefers-reduced-motion:reduce){.v{animation:none}}
+  main{padding-top:28px} .icon{width:60px;height:60px;border-radius:14px;margin-bottom:18px} h1{font-size:clamp(28px,9vw,38px);overflow-wrap:anywhere}
+  dl{margin:18px 0;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);padding:2px 18px}
+  dl div{display:flex;gap:16px;justify-content:space-between;align-items:baseline;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)} dl div:first-child{border-top:0}
+  dt{flex:none;max-width:50%;color:rgba(247,238,230,.72);overflow-wrap:anywhere} dd{margin:0;text-align:right;font-weight:600;color:#F7EEE6;min-width:0;overflow-wrap:anywhere}
+  dd small{display:block;font-weight:400;font-size:14px;color:rgba(247,238,230,.72)} .btn.ember{margin-top:20px} ol.how{margin-top:24px} .note{font-size:15px;margin-top:18px}
 </style>`;
-
-/** A verdict from someone without the app. Once per link, so nobody changes theirs after seeing the other one. */
-pagesRouter.post("/o/:token/rate", async (req, res) => {
-  const ip = req.ip || "unknown";
-  res.set("Cache-Control", "no-store");
-  const verdict = Number(req.body?.verdict);
-  if (!Number.isInteger(verdict) || verdict < 1 || verdict > 5) return res.status(400).json({ error: "Pick a verdict first." });
-  if (!rateTries.take(ip)) return res.status(429).json({ error: "That's a lot of ratings. Try again in an hour." });
-  const token = String(req.params.token);
-  const open = await openGuestLink(token, ip);
-  if (!open) return res.status(404).json({ error: "This invite has run out. Ask whoever sent it for a new link." });
-  const took = await prisma.outingGuest.updateMany({ where: { token, verdict: null, claimedById: null }, data: { verdict, ratedAt: new Date() } });
-  const link = await prisma.outingGuest.findUnique({ where: { token }, include: { outing: { select: { place: true } } } });
-  if (!link?.verdict) return res.status(404).json({ error: "This invite has run out. Ask whoever sent it for a new link." });
-  const theirs = await sendersVerdict(link);
-  res.json({ verdict: link.verdict, theirs, html: revealHtml(link.verdict, theirs, open.first ? esc(open.first) : "Your friend") });
-  // Not before they've rated it themselves: it would give yours away.
-  if (took.count && theirs && link.outingId) {
-    const name = String((link.outing?.place as { name?: unknown } | null)?.name ?? "");
-    void pushToUser(link.invitedById, (l: Lang) => pushText.guestRated(link.name, name, verdict, l),
-      { thread: "outings", kind: "outing", collapseId: `guest-${token}`, data: { outingId: link.outingId } }).catch(() => undefined);
-  }
-});
 
 pagesRouter.get("/showdown/:code", (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();

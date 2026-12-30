@@ -591,7 +591,10 @@ struct PlacePage: View {
         let site = item?.url ?? Self.site(info), chat = (info?.tags?["contact:whatsapp"] ?? info?.tags?["whatsapp"]).flatMap { BookingChat.number(typed: $0) }
         let ways = BookingWays(link: bookLink, whatsapp: TableBooking.cached(place)?.whatsapp ?? chat, phone: item?.phoneNumber ?? info?.phone, site: site,
                                google: TableBooking.google(place, near: item?.placemark.locality ?? place.area), walkIns: info?.tags?["reservation"] == "no", hours: hours, zone: item?.timeZone ?? clock)
-        table = mine.map { TableTalk($0, ways: ways, counts: false) } ?? TableTalk(place: enriched, want: TableWant(), ways: ways, counts: false)
+        if let mine { table = TableTalk(mine, ways: ways, counts: false); return }
+        // Their page was opened for this place and nobody has said how it went: that comes first.
+        if let o = tables.waiting(place) { let t = TableTalk(o, ways: ways, counts: false, step: .details); t.ask(); table = t; return }
+        table = TableTalk(place: enriched, want: tables.begun(place), ways: ways, counts: false)
     }
     /// "Your table: Friday 1 January, 7 pm": tap to tell the others, change or cancel.
     @ViewBuilder private var tableRow: some View {

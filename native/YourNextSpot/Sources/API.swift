@@ -317,6 +317,9 @@ final class Session: NSObject, ObservableObject {
         Keychain.set(r.token, for: "token")
         Store.shared.adopt(owner: r.user.id)
         save(r.user)
+        #if !APPCLIP
+        Tables.shared.load()
+        #endif
         // What you said in onboarding goes up now; otherwise your account's copy comes down.
         Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
@@ -662,6 +665,7 @@ enum LocalData {
         TripPlans.shared.reset(parkFor: id)
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
+        Tables.shared.reset(parkFor: id); BookCount.shared.reset()
         GuideStore.shared.reset(parkFor: id)
         #endif
         Pro.shared.forgetAccount()

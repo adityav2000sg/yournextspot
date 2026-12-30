@@ -21,6 +21,8 @@ final class StreetUITests: XCTestCase {
         guard l.count >= 3 else { return (0, 0, 0, []) }
         return (Int(l[0]) ?? 0, Int(l[1]) ?? 0, Int(l[2]) ?? 0, Array(l.dropFirst(3)))
     }
+    /// Apple turns the phone away for a while when the test before asked a lot, so give the first pins their time.
+    private func pinsCame() { let t = Date(); while seen().pins == 0, Date().timeIntervalSince(t) < 100 { sleep(1) } }
     private func say(_ s: String) { print("STREET " + s) }
 
     /// Every name Apple's own map left out, reachable by zooming alone.
@@ -30,7 +32,8 @@ final class StreetUITests: XCTestCase {
                                   ("Istiklal", "41.0345,28.9780,0.6", ["Noveli", "Ayla", "tçü"])] {
             let app = open(at)
             sleep(6); let first = seen()
-            sleep(24); let last = seen()
+            pinsCame(); sleep(24); let last = seen()
+            XCTAssertGreaterThan(last.pins, 0, "\(city) has no pins")
             let hit = names.filter { n in last.names.contains { $0.localizedCaseInsensitiveContains(n) } }
             say("\(city): after 6 s \(first.pins) pins for \(first.places) places; after 30 s \(last.pins) pins for \(last.places), most in one \(last.most); found \(hit)")
             app.terminate()
@@ -46,7 +49,9 @@ final class StreetUITests: XCTestCase {
     private func pans(_ named: String, _ more: [String]) {
         for (what, extra) in [("without", ["-noStreet"]), ("with", [])] {
             let app = open("35.6595,139.7005,0.6", extra + more)
+            if extra.isEmpty { pinsCame() }
             sleep(30)
+            if extra.isEmpty { XCTAssertGreaterThan(seen().pins, 0, "No pins, so this checked nothing") }
             try? FileManager.default.removeItem(atPath: frames)
             let map = big(app)
             for i in 0..<5 { pan(map, up: i % 2 == 0); sleep(2) }
@@ -173,7 +178,7 @@ final class StreetUITests: XCTestCase {
     /// Odette is on the demo's hit list, in a building full of places: it keeps a pin of its own, and isn't in anyone's number.
     func testYourOwnSpotKeepsItsPin() {
         let app = open("1.2903,103.8515,0.4")
-        sleep(25)
+        pinsCame(); sleep(25)
         XCTAssertGreaterThan(seen().places, 0, "No pins around it, so this checked nothing")
         let mine = app.buttons["Odette"].firstMatch
         XCTAssertTrue(mine.exists && mine.isHittable, "Your spot has no pin")
@@ -269,7 +274,7 @@ final class StreetUITests: XCTestCase {
             app.terminate()
         }
         let app = open("35.6595,139.7005,0.6")
-        sleep(15)
+        pinsCame(); sleep(3)
         XCTAssertGreaterThan(seen().pins, 0, "No pins up close, so this checked nothing")
         for _ in 0..<6 { big(app).twoFingerTap(); sleep(1) }
         sleep(4)

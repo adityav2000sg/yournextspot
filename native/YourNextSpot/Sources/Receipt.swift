@@ -35,6 +35,13 @@ struct ReceiptRead: Hashable {
     var charges: [ReceiptItem] = []
 
     static let empty = ReceiptRead(items: [], total: nil, currency: "")
+    /// Typed in, with no photo behind it.
+    var typed = false
+    static func typed(in country: String) -> ReceiptRead {
+        var r = empty
+        r.typed = true; r.currency = Currency.symbol(Currency.code(forCountry: country) ?? Currency.home)
+        return r
+    }
     /// Almost nothing came through: no total and hardly any items.
     var unreadable: Bool { total == nil && items.count < 2 }
 }
@@ -248,6 +255,8 @@ struct ReceiptCamera: UIViewControllerRepresentable {
 /// "Snap the receipt" on the log screen: scan it or pick a photo taken earlier, then check and split in a sheet.
 struct ReceiptButton: View {
     var tint: Color
+    /// Where it was, for the money a bill typed by hand is in.
+    var country: String
     /// Everyone at the table, you included (1 when it's just your bill).
     var people: Int
     var shared: Bool
@@ -312,7 +321,7 @@ struct ReceiptButton: View {
         }
         .confirmationDialog("We couldn't read that one", isPresented: $failed, titleVisibility: .visible) {
             Button("Try again") { if VNDocumentCameraViewController.isSupported { choosing = true } else { showPhotos = true } }
-            Button("Just enter the total") { read = .empty }
+            Button("Just enter the total") { read = .typed(in: country) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame.")
@@ -326,7 +335,7 @@ struct ReceiptButton: View {
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .sensoryFeedback(.success, trigger: result)
-        .proAsk($ask, other: { read = .empty }, then: snap)
+        .proAsk($ask, other: { read = .typed(in: country) }, then: snap)
     }
 
     private func snap() {
@@ -456,9 +465,9 @@ struct ReceiptSheet: View {
                         }
                         .onDelete { items.remove(atOffsets: $0) }
                         Button { adding = true } label: {
-                            Label("Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
+                            Label(read.typed ? "Add a dish or a drink" : "Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
                         }
-                    } header: { Text("What's on the receipt").kicker().textCase(nil) } footer: { Text("Swipe left to remove a line. Tap a name or price to fix it.") }
+                    } header: { Text(read.typed ? "What you had" : "What's on the receipt").kicker().textCase(nil) } footer: { if !items.isEmpty { Text("Swipe left to remove a line. Tap a name or price to fix it.") } }
                     if !charges.isEmpty || leftover > 0.01 {
                         Section {
                             ForEach($charges) { $c in
@@ -490,7 +499,7 @@ struct ReceiptSheet: View {
                                 .font(Typo.headline.monospacedDigit()).frame(maxWidth: 110)
                         }
                     } footer: {
-                        if read.total == nil {
+                        if read.total == nil, !read.typed {
                             Text("Couldn't read the total. Check the bottom of the receipt and type it in.").foregroundStyle(Theme.amberText)
                         }
                     }

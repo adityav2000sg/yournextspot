@@ -2840,7 +2840,15 @@ enum Money {
         var d = Currency.digits(symbol, country: country)
         // "¥" with no country could be yuan, which has cents.
         if d == 0, symbol == "¥", country.isEmpty, v != v.rounded() { d = 2 }
-        return join(symbol, String(format: "%.\(d)f", v))
+        return join(symbol, grouped(String(format: "%.\(d)f", v)))
+    }
+
+    /// 21400 → 21,400. `parse` reads it back.
+    private static func grouped(_ n: String) -> String {
+        let whole = n.prefix { $0 != "." }, sign = whole.hasPrefix("-") ? "-" : "", figures = Array(whole.drop { $0 == "-" })
+        guard figures.count > 3 else { return n }
+        let out = figures.enumerated().map { i, c in (i > 0 && (figures.count - i) % 3 == 0 ? "," : "") + String(c) }.joined()
+        return sign + out + n.dropFirst(whole.count)
     }
 
     /// What a cost is saved as: to the cent, and no decimals on a round number.

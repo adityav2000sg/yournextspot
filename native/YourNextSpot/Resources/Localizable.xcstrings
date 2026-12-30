@@ -122168,6 +122168,35 @@
           }
         }
       }
+    },
+    "These are around you, in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Están cerca de ti, en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de você, em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de ti, em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Są w twojej okolicy: %@."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

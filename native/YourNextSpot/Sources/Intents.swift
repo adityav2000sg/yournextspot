@@ -163,6 +163,8 @@ final class AppRouter: ObservableObject {
     @Published var openWeb: WebRef?
     /// A crew push ("Sam put you in Thursday dinner lot"): Friends, then that crew.
     @Published var openCrew: CrewRef?
+    /// A message, or a place just sent: Friends, then that chat.
+    @Published var openChat: Friend?
     /// A friend-request push: Friends, then Requests.
     @Published var openRequests = false
     /// A chili or comment push about your own visit: the place page opens it once it's up (by client key).

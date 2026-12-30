@@ -63,6 +63,8 @@ targets:
           - CFBundleURLName: firebase-phone
             CFBundleURLSchemes: [app-1-592380280028-ios-5c13ae45f478e60a09c819]
         ITSAppUsesNonExemptEncryption: false
+        # Friends you've sent a place to can show in the iPhone's share row (ShareRowFaces).
+        NSUserActivityTypes: [INSendMessageIntent]
         # Google Maps Timeline (JSON) and Swarm check-ins or lists (JSON, CSV): "Open in Chili" from Files, Mail or the share sheet.
         # Copied in, not opened in place: ImportHistory reads the copy and deletes it.
         LSSupportsOpeningDocumentsInPlace: false
@@ -166,6 +168,8 @@ targets:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
+            # Opens from a friend's face in the share row too, knowing whose it was.
+            IntentsSupported: [INSendMessageIntent]
             NSExtensionActivationRule:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsText: true

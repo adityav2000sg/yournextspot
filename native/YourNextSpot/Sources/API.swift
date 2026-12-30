@@ -56,7 +56,7 @@ final class Connectivity: ObservableObject {
                 let was = Connectivity.shared.online
                 Connectivity.shared.online = path.status == .satisfied && !Launch.has("-offline")
                 if !was && path.status == .satisfied {
-                    await SignOutQueue.flush(); await Store.shared.flush()
+                    await SignOutQueue.flush(); await Store.shared.flush(); await Chats.shared.flush()
                     await Session.shared.refreshIfHalf()
                 }
             }
@@ -664,6 +664,7 @@ enum LocalData {
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         Crews.shared.reset()
+        Chats.shared.reset()
         OutingStore.shared.reset()
         PastVisits.shared.reset()
         TasteTwins.shared.reset()

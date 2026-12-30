@@ -177,6 +177,10 @@ final class ShareIn: ObservableObject {
     var link: URL? { current?.url.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil } }
     /// What opens once this has closed: the log card, for "I've been".
     private var logNext: Place?
+    /// Or the chat, after sending it to a friend.
+    private var talkNext: Friend?
+    /// Who it's for, when their face was tapped in the iPhone's share row.
+    var to: Friend? { current?.to.flatMap { id in Store.shared.friends.first { $0.id == id } }.flatMap { Chats.shared.canChat?.contains($0.id) == true ? $0 : nil } }
     private var queue: [SharedThing] = []
     private var city: String?
 
@@ -202,12 +206,20 @@ final class ShareIn: ObservableObject {
             Task { try? await Task.sleep(for: .seconds(0.45)); Trips.shared.logDate = nil; Trips.shared.logPlace = p }
             return
         }
+        if let f = talkNext {
+            talkNext = nil
+            // Any page or sheet that was open stays under it: the chat is on Friends.
+            Task { try? await Task.sleep(for: .seconds(0.3)); AppRouter.shared.tab = "friends"; AppRouter.shared.openChat = f }
+            guard !queue.isEmpty else { return }
+        }
         // The next one after the sheet has gone.
         if !queue.isEmpty { Task { try? await Task.sleep(for: .seconds(0.6)); next() } }
     }
 
     /// "I've been": the log card for it, once this sheet is out of the way.
     func log(_ p: Place) { logNext = p }
+    /// Sent to them: their chat, once this sheet is out of the way.
+    func talk(to f: Friend) { talkNext = f }
 
     private func find(_ t: SharedThing) async {
         phase = .reading; caption = nil; city = nil; linkOnly = false
@@ -365,12 +377,18 @@ struct ShareInSheet: View {
                 Text(p.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 captionLine
             }
+            // Their face was tapped in the iPhone's share row: sending it to them comes first.
+            if let f = model.to {
+                EmberButton(title: String(localized: "Send it to \(FirstName.of(f.name))"), icon: "paperplane.fill") {
+                    Chats.shared.send(p, link: model.link, to: f); model.talk(to: f); dismiss()
+                }
+            }
             layout {
                 EmberButton(title: saved ? String(localized: "On your Hit list") : String(localized: "I want to go"), icon: saved ? "checkmark" : nil) { add(p) }
                     .disabled(saved)
                 Button("I've been") { model.log(p); dismiss() }.buttonStyle(.quiet)
             }
-            SendRow(place: p, link: model.link)
+            SendRow(place: p, link: model.link) { f in model.talk(to: f); dismiss() }
             anotherPlace
         }
     }

@@ -281,6 +281,7 @@ struct FriendProfileView: View {
             if store.friends.contains(where: { $0.id == friend.id }) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        NavigationLink(value: Route.chat(friend)) { Label("Message \(TasteMatch.first(friend.name))", systemImage: "bubble.left") }
                         MuteButton(friend: friend)
                         Button("Report", systemImage: "flag") { reporting = true }
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }

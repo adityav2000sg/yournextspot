@@ -10,7 +10,7 @@ struct PlacePage: View {
     var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
-        case log, edit(Visit), visit(Visit), lists, web(URL), menu
+        case log, edit(Visit), visit(Visit), lists, web(URL), menu, send
         var id: String {
             switch self {
             case .log: "log"
@@ -19,6 +19,7 @@ struct PlacePage: View {
             case .lists: "lists"
             case .web(let u): "web-" + u.absoluteString
             case .menu: "menu"
+            case .send: "send"
             }
         }
     }
@@ -150,6 +151,7 @@ struct PlacePage: View {
             }
             HeroBarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button("Send to a friend", systemImage: "paperplane") { sheet = .send }
                     Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
                         sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
                     }
@@ -214,6 +216,7 @@ struct PlacePage: View {
                                 onDelete: { after(sheetCloses: { withAnimation { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } }) })
             case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
+            case .send: SendPlaceSheet(place: enriched)
             case .menu: MenuSheet(place: place, had: HadDish.of(history), friends: friendDishes).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
         }

@@ -1992,6 +1992,35 @@
           }
         }
       }
+    },
+    "Open Chili to send it to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Chili para enviárselo a %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o Chili para enviar para %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o Chili para enviar a %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz Chili, aby wysłać do: %@."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

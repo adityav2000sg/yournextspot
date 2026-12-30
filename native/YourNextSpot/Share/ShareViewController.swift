@@ -2,6 +2,7 @@ import UIKit
 import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
+import Intents
 
 /// Share a TikTok, an Instagram post, any link or a screenshot to Chili. The extension only hands it over: it drops
 /// what was shared in the app group and says so. The app finds the place the next time it opens (link reader,
@@ -30,11 +31,15 @@ final class HandOver: ObservableObject {
     private let context: NSExtensionContext?
     init(context: NSExtensionContext?) { self.context = context }
 
+    /// Opened from a friend's face in the share row: who, as the app told iOS (ShareRowFaces).
+    private var chat: INSendMessageIntent? { context?.intent as? INSendMessageIntent }
+    var friend: String? { chat?.speakableGroupName?.spokenPhrase }
+
     func close() { context?.completeRequest(returningItems: nil) }
 
     func run() async {
         let (url, text, image) = await shared()
-        let ok = ShareInbox.append(url: url?.absoluteString, text: text, imageData: image)
+        let ok = ShareInbox.append(url: url?.absoluteString, text: text, imageData: image, to: chat?.conversationIdentifier)
         phase = ok ? .saved : .nothing
         try? await Task.sleep(for: .seconds(ok ? 2.6 : 3.2))
         close()
@@ -105,7 +110,7 @@ struct HandOverSheet: View {
                     case .saved:
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Sent to Chili.").font(SE.display).foregroundStyle(SE.ink)
-                            Text("Open Chili to keep it, log it or send it to a friend.")
+                            Text(model.friend.map { "Open Chili to send it to \($0)." } ?? "Open Chili to keep it, log it or send it to a friend.")
                                 .font(.body).foregroundStyle(SE.ink2).fixedSize(horizontal: false, vertical: true)
                         }
                     case .nothing:

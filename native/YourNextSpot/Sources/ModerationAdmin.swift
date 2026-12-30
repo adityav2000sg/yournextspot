@@ -86,7 +86,7 @@ struct ModerationAdminView: View {
             Button("Cancel", role: .cancel) {}
         } message: { a in
             switch a {
-            case .remove(let r): Text(r.kind == "visit" ? "The whole visit is deleted from their account. This can't be undone." : "The comment is deleted. This can't be undone.")
+            case .remove(let r): Text(r.kind == "visit" ? "The whole visit is deleted from their account. This can't be undone." : "The \(r.kind) is deleted. This can't be undone.")
             case .rename(let u): Text("@\(u.from) stays held, so nobody else can take it. Links to their city guides with the old name stop working.")
             case .ban: Text("They can't use Chili until you lift it. Their open reports are closed.")
             }
@@ -96,7 +96,7 @@ struct ModerationAdminView: View {
 
     private var title: String {
         switch asking {
-        case .remove(let r): r.kind == "visit" ? "Delete this visit?" : "Delete this comment?"
+        case .remove(let r): r.kind == "visit" ? "Delete this visit?" : "Delete this \(r.kind)?"
         case .ban(let r): "Ban \(r.reportedUser?.name ?? "them")?"
         case .rename(let u): "Make @\(u.from) @\(u.to)?"
         case nil: ""

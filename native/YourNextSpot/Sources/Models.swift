@@ -685,6 +685,8 @@ final class Store: ObservableObject {
     }
     @Published private(set) var syncing = false
     /// A short message at the top of the screen. A new one replaces the last and gets its own few seconds.
+    /// Friends with something in their chat you haven't read: counted on the Friends tab.
+    @Published var chatsWaiting = 0
     @Published var banner: String? { didSet { bannerIsError = false } }
     /// The banner is something that went wrong: shown with a warning mark, not a tick.
     @Published private(set) var bannerIsError = false
@@ -1661,6 +1663,7 @@ final class Store: ObservableObject {
         friendVisits.removeAll { $0.friend.id == f.id }
         enqueue(.unfriend(f.id))
         Leaderboards.shared.drop(f.id)
+        Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
     }
 
@@ -1692,6 +1695,7 @@ final class Store: ObservableObject {
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
         Leaderboards.shared.drop(f.id)
+        Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
         Task { await Social.shared.refresh() }
         banner = String(localized: "Blocked \(f.name). They can't see your visits and you won't see theirs.")

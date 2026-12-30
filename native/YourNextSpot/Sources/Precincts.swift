@@ -2,7 +2,7 @@ import CoreLocation
 
 /// Dining precincts people know better than the planning district Apple Maps gives: a café on Harding Road is
 /// "Dempsey", not "Tanglin". A spot belongs to one when its street is one of the precinct's streets, or when it sits
-/// within the precinct's radius (nearest centre wins). Dubai has its neighbourhoods' real edges (DubaiEdges.swift), because
+/// within the precinct's radius (nearest centre wins). New York has its neighbourhoods drawn (NewYorkEdges.swift), and Dubai has its neighbourhoods' real edges (DubaiEdges.swift), because
 /// Apple's district there is "Sector", inside a "Bur Dubai" that runs to Downtown: a café on Al Wasl Road is "Al Wasl".
 enum Precinct {
     private struct Zone {
@@ -38,6 +38,7 @@ enum Precinct {
     /// The precinct for a spot, or nil when it isn't in one (then Apple's own area stands).
     static func name(at c: CLLocationCoordinate2D, street: String?) -> String? {
         if inDubai(c) { return dubai(at: c) }
+        if inNewYork(c) { return drawn(at: c, in: newYork, north: 40.5, east: -74.1, slack: 5) }
         guard inSingapore(c) else { return nil }
         if let s = street?.lowercased(), !s.isEmpty, let z = singapore.first(where: { $0.streets.contains { s.hasPrefix($0) } }) {
             return z.name
@@ -56,15 +57,20 @@ enum Precinct {
         return parts.last { !$0.contains(where: \.isNumber) } ?? parts.last ?? district
     }
 
-    // MARK: Dubai
+    // MARK: Dubai and New York, by their real edges
 
     private static func inDubai(_ c: CLLocationCoordinate2D) -> Bool {
         (24.95...25.35).contains(c.latitude) && (55.0...55.5).contains(c.longitude)
     }
 
+    /// Apple has "Manhattan" or "Brooklyn" for all of it. What isn't drawn (NewYorkEdges.swift) stays that way.
+    private static func inNewYork(_ c: CLLocationCoordinate2D) -> Bool {
+        (40.60...40.88).contains(c.latitude) && (-74.03...(-73.88)).contains(c.longitude)
+    }
+
     private struct Shape {
         let name: String
-        let y: [Double], x: [Double]        // ten-thousandths of a degree north of 24.9 and east of 55
+        let y: [Double], x: [Double]        // ten-thousandths of a degree from the city's own corner
         let north: ClosedRange<Double>, east: ClosedRange<Double>
 
         init(_ name: String, _ edge: String) {
@@ -86,7 +92,7 @@ enum Precinct {
 
         /// How far outside, in ten-thousandths of a degree north (about 11 m each).
         func off(_ py: Double, _ px: Double) -> Double {
-            let k = 0.905       // a degree east is that much of a degree north in Dubai
+            let k = 0.85        // a degree east is about that much of a degree north: 0.905 in Dubai, 0.76 in New York
             var best = Double.infinity, j = y.count - 1
             for i in y.indices {
                 let ay = y[j] - py, ax = (x[j] - px) * k, dy = y[i] - y[j], dx = (x[i] - x[j]) * k
@@ -106,14 +112,21 @@ enum Precinct {
         ("Al Barsha", 25.1080, 55.2010, 1700), ("Dubai Sports City", 25.0400, 55.2190, 1100),
     ]
 
-    private static func dubai(at c: CLLocationCoordinate2D) -> String? {
-        let y = (c.latitude - 24.9) * 10_000, x = (c.longitude - 55) * 10_000
+    private static let newYork = NewYorkEdges.all.map { Shape($0.name, $0.edge) }
+
+    /// The shape a spot is in, or the nearest one within the slack (about 11 m each): a gap along a big road, a beach kiosk.
+    private static func drawn(at c: CLLocationCoordinate2D, in shapes: [Shape], north: Double, east: Double, slack: Double) -> String? {
+        let y = (c.latitude - north) * 10_000, x = (c.longitude - east) * 10_000
         if let s = shapes.first(where: { $0.holds(y, x) }) { return s.name }
+        guard slack > 0, let near = shapes.map({ ($0.name, $0.off(y, x)) }).min(by: { $0.1 < $1.1 }), near.1 <= slack else { return nil }
+        return near.0
+    }
+
+    private static func dubai(at c: CLLocationCoordinate2D) -> String? {
+        if let s = drawn(at: c, in: shapes, north: 24.9, east: 55, slack: 0) { return s }
         let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
         if let round = circles.first(where: { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) <= $0.radius }) { return round.name }
-        // A beach kiosk, or a gap along a big road: the neighbourhood within 300 m.
-        guard let near = shapes.map({ ($0.name, $0.off(y, x)) }).min(by: { $0.1 < $1.1 }), near.1 <= 27 else { return nil }
-        return near.0
+        return drawn(at: c, in: shapes, north: 24.9, east: 55, slack: 27)
     }
 
     /// Apple's halves of Dubai, given for a spot that is in neither Bur Dubai nor Deira proper, and the islands whole cities

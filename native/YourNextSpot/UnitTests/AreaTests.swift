@@ -38,7 +38,6 @@ final class AreaTests: XCTestCase {
         XCTAssertNil(area(1.3040, 103.8318), "Orchard")
         XCTAssertNil(area(28.6003, 77.2270), "Khan Market, Delhi")
         XCTAssertNil(area(19.0600, 72.8300), "Bandra, Mumbai")
-        XCTAssertNil(area(40.7336, -74.0027), "Greenwich Village, New York")
         XCTAssertNil(area(24.4539, 54.3773), "Abu Dhabi")
     }
 
@@ -61,5 +60,22 @@ final class AreaTests: XCTestCase {
         XCTAssertEqual(Precinct.plain("DLF Cyber City, Sector 24", country: "IN"), "DLF Cyber City")
         XCTAssertEqual(Precinct.plain("Sector 29", country: "IN"), "Sector 29")
         XCTAssertEqual(Precinct.plain("Soho, London", country: "GB"), "Soho, London")
+    }
+
+    func testNewYork() {
+        // Where Apple Maps has them.
+        XCTAssertEqual(area(40.7223509, -73.9873196), "Lower East Side", "Katz's")
+        XCTAssertEqual(area(40.742206, -74.0059762), "Chelsea", "Los Tacos No. 1, Chelsea Market")
+        XCTAssertEqual(area(40.7098083, -73.9625144), "Williamsburg", "Peter Luger")
+        XCTAssertEqual(area(40.6818474, -74.0003963), "Carroll Gardens", "Lucali")
+        XCTAssertEqual(area(40.7332, -74.0036), "West Village", "Via Carota")
+        XCTAssertEqual(area(40.7305, -74.0021), "West Village", "Joe's Pizza")
+        XCTAssertEqual(area(40.7262, -74.0025), "SoHo", "Raoul's")
+        XCTAssertEqual(area(40.8128, -73.9446), "Harlem", "Sylvia's")
+        XCTAssertEqual(area(40.7143, -73.9982), "Chinatown", "Nom Wah")
+        XCTAssertEqual(area(40.7033, -73.9893), "DUMBO", "Time Out Market")
+        XCTAssertEqual(area(40.7560, -73.9720), "Midtown East", "Midtown East")
+        XCTAssertNil(area(40.6415, -73.9594), "Flatbush stays Brooklyn")
+        XCTAssertNil(area(40.7440, -74.0324), "Hoboken")
     }
 }

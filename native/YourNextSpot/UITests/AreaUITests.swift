@@ -22,6 +22,14 @@ final class AreaUITests: XCTestCase {
         XCTAssertFalse(any(app, "Lune Lounge", "Bur Dubai").exists)
     }
 
+    /// All Apple has here is "Manhattan".
+    func testNewYorkHasNeighbourhoods() {
+        let app = go(["-search"])
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap(); field.typeText("Katz's Delicatessen New York")
+        XCTAssertTrue(any(app, "Katz", "Lower East Side").waitForExistence(timeout: 30), "Katz's isn't on the Lower East Side")
+    }
+
     /// Logged before the fix: right by itself once the app has been opened.
     func testSavedSpotsCorrectThemselves() {
         let app = go(["-spotsList", "-wrongArea"])

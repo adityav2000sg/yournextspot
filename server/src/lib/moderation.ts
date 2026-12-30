@@ -1,9 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
-import { env } from "../env.js";
+import { canEmailAnyone, env } from "../env.js";
 import { deliverPlain } from "./email.js";
 import { isRealEmail } from "./placeholderEmail.js";
-import type { Lang } from "./pushText.js";
+import { pushToUser } from "./push.js";
+import { asLang, type Lang } from "./pushText.js";
 
 /**
  * What a ban stops, how long a report is kept, and what somebody is told when something of theirs is taken down.
@@ -55,6 +56,7 @@ export const REPORT_KEEP_DAYS = 365;
 /** Old, finished reports go. One that's still open stays until somebody has looked at it. */
 export async function pruneReports(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - REPORT_KEEP_DAYS * 86_400_000);
+  await prisma.notice.deleteMany({ where: { createdAt: { lt: before } } });
   return (await prisma.contentReport.deleteMany({ where: { status: { not: "open" }, updatedAt: { lt: before } } })).count;
 }
 
@@ -77,9 +79,18 @@ export type Removed = { kind: "visit" | "comment" | "message"; name: string } | 
 
 const clip = (s: string) => (s.length > 200 ? `${s.slice(0, 197)}...` : s);
 
-/** Plain words, in their language: what went, why, and how to ask for another look. Never who reported it. */
-export function removalEmail(r: Removed, lang: Lang): { subject: string; text: string } {
-  const again: Record<Lang, string> = {
+/**
+ * Plain words, in their language: what went, why, and how to ask for another look. Never who reported it.
+ * `write`: the address to write to, for the notice inside the app. Without it, it's an email they can answer.
+ */
+export function removalEmail(r: Removed, lang: Lang, write?: string): { subject: string; text: string } {
+  const again: Record<Lang, string> = write ? {
+    en: `If you think we got this wrong, write to ${write} and tell us why. A person will look at it again and write back.`,
+    es: `Si crees que nos hemos equivocado, escribe a ${write} y cuéntanos por qué. Una persona lo revisará de nuevo y te contestará.`,
+    "pt-BR": `Se você acha que erramos, escreva para ${write} e conte por quê. Uma pessoa vai olhar de novo e responder.`,
+    "pt-PT": `Se achas que nos enganámos, escreve para ${write} e diz-nos porquê. Uma pessoa vai ver outra vez e responder.`,
+    pl: `Jeśli uważasz, że to pomyłka, napisz na ${write} i wyjaśnij dlaczego. Ktoś z nas sprawdzi to jeszcze raz i odpisze.`,
+  } : {
     en: "If you think we got this wrong, reply to this email and tell us why. A person will look at it again and write back.",
     es: "Si crees que nos hemos equivocado, responde a este correo y cuéntanos por qué. Una persona lo revisará de nuevo y te contestará.",
     "pt-BR": "Se você acha que erramos, responda a este e-mail e conte por quê. Uma pessoa vai olhar de novo e responder.",
@@ -107,7 +118,17 @@ export function removalEmail(r: Removed, lang: Lang): { subject: string; text: s
   return { subject: say[lang][0], text: `${say[lang][1]}\n\n${again[lang]}` };
 }
 
-/** Emails whoever it was. True when it went. Never throws: what was taken down stays down either way. */
+/** On the lock screen: why, but not what they wrote. Makes sense on an older Chili too, which can't show the notice. */
+const WHY: Record<Lang, string> = {
+  en: "Somebody reported it, and we found it broke Chili's rules.", es: "Hubo una denuncia y vimos que no cumplía las normas de Chili.",
+  "pt-BR": "Houve uma denúncia, e vimos que não seguia as regras do Chili.", "pt-PT": "Houve uma denúncia, e vimos que não cumpria as regras do Chili.",
+  pl: "Było zgłoszenie i okazało się, że to łamie zasady Chili.",
+};
+
+/**
+ * Tells whoever it was: a notice the app shows when it opens (1.3.6 and newer), a push that says to look, and an email
+ * once Chili has a domain to send from. True when it's waiting for them. Never throws: what was taken down stays down.
+ */
 export async function tellThem(userId: string | null | undefined, r: Removed): Promise<boolean> {
   if (!userId) return false;
   try {
@@ -115,15 +136,23 @@ export async function tellThem(userId: string | null | undefined, r: Removed): P
       where: { id: userId },
       select: { email: true, pushTokens: { where: { locale: { not: null } }, orderBy: { updatedAt: "desc" }, take: 1, select: { locale: true } } },
     });
-    if (!u || !isRealEmail(u.email)) return false;
-    if (!env.supportEmail) {
-      console.error("removal email not sent: SUPPORT_EMAIL is empty, so nobody would read the answer.");
-      return false;
+    if (!u) return false;
+    const lang = asLang(u.pushTokens[0]?.locale);
+    const said = removalEmail(r, lang, env.supportEmail || "@chili.app (Instagram)");
+    const notice = await prisma.notice.create({ data: { userId, title: said.subject, text: said.text } });
+    void pushToUser(userId, (l) => ({ title: removalEmail(r, l).subject, body: WHY[l] }), { thread: "chili", kind: "notice", collapseId: `notice-${notice.id}`, anyPhone: true })
+      .catch((e) => console.warn("Notice push failed:", (e as Error).message));
+    if (canEmailAnyone && env.supportEmail && isRealEmail(u.email)) {
+      const { subject, text } = removalEmail(r, lang);
+      await deliverPlain(u.email, subject, text, env.supportEmail).catch((e) => console.error("removal email", (e as Error).message));
     }
-    const { subject, text } = removalEmail(r, (u.pushTokens[0]?.locale as Lang) ?? "en");
-    return (await deliverPlain(u.email, subject, text, env.supportEmail)).delivered;
+    return true;
   } catch (e) {
-    console.error("removal email", (e as Error).message);
+    console.error("removal notice", (e as Error).message);
     return false;
   }
 }
+
+/** What's waiting to be read, oldest first. */
+export const noticesFor = (userId: string) =>
+  prisma.notice.findMany({ where: { userId, seenAt: null }, orderBy: { createdAt: "asc" }, take: 5, select: { id: true, title: true, text: true } });

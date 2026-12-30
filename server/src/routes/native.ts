@@ -1,4 +1,4 @@
-import { NOT_REPORTED } from "../lib/moderation.js";
+import { NOT_REPORTED, noticesFor } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import crypto from "node:crypto";
@@ -414,7 +414,7 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   // Followers and following, with friends in both. Same rule: a failure keeps the numbers the app had.
   const people = await Promise.all([followerIds(user.id), followingIds(user.id)])
     .then(([a, b]) => ({ followerCount: a.length, followingCount: b.length })).catch((e) => { console.error("follow counts failed", e); return {}; });
-  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), ...people, invitedCount, ledCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
+  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), ...people, invitedCount, ledCount, signIns: await signInsOf(user.id), notices: await noticesFor(user.id).catch(() => []) }, ...(token ? { token } : {}) });
 });
 
 const accountTries = slidingWindow(10, 24 * 3_600_000, "native.accountTries"); // switching public and private
@@ -1027,6 +1027,7 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
   }
   const said = await prisma.chatMessage.findMany({ where: { userId: me(req).userId }, orderBy: { createdAt: "asc" }, include: { card: { select: { place: true, link: true } } } });
   const sent = await prisma.sentReel.findMany({ where: { userId, doneAt: null }, orderBy: { createdAt: "asc" } });
+  const told = await prisma.notice.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { createdAt: true, title: true, text: true } });
   const named = await prisma.linkPlace.findMany({ where: { userId }, orderBy: { at: "asc" } });
   res.set("Content-Disposition", `attachment; filename="chili-${stamp}.json"`);
   res.json({
@@ -1037,9 +1038,16 @@ nativeRouter.get("/me/export", requireAuth, async (req, res) => {
     lists: lists.map((l) => ({ name: l.name, places: l.items.map((i) => i.place) })),
     // Your side of your chats. What friends wrote is theirs.
     reels: sent.map((r) => ({ at: r.createdAt, names: r.names, city: r.city, link: r.link })),
+    notices: told.map((n) => ({ at: n.createdAt, title: n.title, text: n.text })),
     posts: named.map((n) => ({ at: n.at, link: n.link, place: n.name })),
     messages: said.map((m) => ({ at: m.createdAt, kind: m.kind, text: m.text, place: placeNameOf(m.card?.place) || null, link: m.card?.link ?? null })),
   });
+});
+
+/** Read: it doesn't come up again. */
+nativeRouter.post("/me/notices/:id/seen", requireAuth, async (req, res) => {
+  await prisma.notice.updateMany({ where: { id: req.params.id, userId: me(req).userId, seenAt: null }, data: { seenAt: new Date() } });
+  res.json({ ok: true });
 });
 
 nativeRouter.get("/me/taste-twin", requireAuth, async (req, res) => {

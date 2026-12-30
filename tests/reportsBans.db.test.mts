@@ -110,6 +110,16 @@ test("a ban cuts someone off from everyone, and leaves them their own diary, exp
       assert.ok(next.id !== bad.id && next.id !== showing.id);
     }
 
+    // They're told why, in the app, until they've read it. Nobody else can mark it read.
+    const { notices } = (await bad.call("GET", "/me")).user;
+    assert.equal(notices.length, 1);
+    assert.match(notices[0].title, /can't share/);
+    assert.match(notices[0].text, /Your own places are still yours[\s\S]+tell us why/);
+    await pal.call("POST", `/me/notices/${notices[0].id}/seen`);
+    assert.equal((await bad.call("GET", "/me")).user.notices.length, 1);
+    await bad.call("POST", `/me/notices/${notices[0].id}/seen`);
+    assert.equal((await bad.call("GET", "/me")).user.notices.length, 0);
+
     // Their own things still work.
     await t.visit(bad, "Quiet Corner");
     assert.match(names(await bad.call("GET", "/me/export")), /Quiet Corner/);
@@ -121,6 +131,7 @@ test("a ban cuts someone off from everyone, and leaves them their own diary, exp
     assert.match(names(await bad.call("GET", "/feed")), /Pia Place/);
 
     await editor.call("POST", `/admin/users/${bad.id}/ban`, { tell: false });
+    assert.equal((await bad.call("GET", "/me")).user.notices.length, 0, "told, though the editor said not to");
     assert.equal((await bad.raw("DELETE", "/me")).status < 300, true);
     assert.equal(await t.prisma.user.count({ where: { id: bad.id } }), 0);
   } finally { await t.done(); }

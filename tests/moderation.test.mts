@@ -22,6 +22,7 @@ test("and nothing that reaches anyone else", () => {
 test("whoever loses something is told what, why and how to object, in their language", () => {
   for (const lang of ["en", "es", "pt-BR", "pt-PT", "pl"] as const) {
     for (const r of [{ kind: "comment", name: "rude words" }, { kind: "message", name: "rude words" }, { kind: "visit", name: "rude words" }, { kind: "ban" }] as const) {
+      assert.match(removalEmail(r, lang, "a@example.com").text, /a@example\.com/);
       const { subject, text } = removalEmail(r, lang);
       assert.ok(subject.length > 10 && text.split("\n\n").length >= 2);
       if ("name" in r) assert.match(text, /rude words/);

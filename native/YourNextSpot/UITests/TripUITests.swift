@@ -158,6 +158,35 @@ final class TripUITests: XCTestCase {
         id("trip.map.all").tap(); sleep(2); XCTAssertFalse(id("trip.map.all").exists, "Not back to all of it")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Close didn't land on the trip")
     }
+    /// Several cities: from afar their names and the way between, a tap goes in, pinching in turns dots into pictures, and coming back from a place leaves the map where it was.
+    func testTheMapOfTwoCities() {
+        open("none", nil, also: ["-tripsMade", "many"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20)); shot("t65 card"); id("trips.next").tap()
+        let milan = app.buttons["Milan"].firstMatch, pins = app.buttons.matching(identifier: "trip.map.pin")
+        XCTAssertTrue(milan.waitForExistence(timeout: 10)); sleep(3); shot("t65 both"); XCTAssertEqual(pins.count, 0); XCTAssertFalse(id("trip.map.all").exists, "Moved before anyone touched it")
+        milan.tap(); XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 5), "The city's name opened nothing"); sleep(2); shot("t65 milan")
+        let few = pins.count, map = app.maps.firstMatch, wide = pins.allElementsBoundByIndex.map(\.frame.midX).reduce((CGFloat.infinity, -CGFloat.infinity)) { (min($0.0, $1), max($0.1, $1)) }
+        map.pinch(withScale: 1.8, velocity: 1.5); sleep(2); shot("t65 pinched"); let after = pins.allElementsBoundByIndex.map(\.frame.midX).reduce((CGFloat.infinity, -CGFloat.infinity)) { (min($0.0, $1), max($0.1, $1)) }
+        XCTAssertTrue(pins.count < few || after.1 - after.0 > wide.1 - wide.0 + 8, "Pinching did nothing")
+        XCTAssertTrue(id("trip.map.all").waitForExistence(timeout: 5)); id("trip.map.all").tap(); sleep(2); XCTAssertTrue(milan.exists, "Not back to both"); XCTAssertFalse(id("trip.map.all").exists)
+        id("trip.map.full").tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8)); sleep(3); shot("t66 full both")
+        app.buttons.matching(identifier: "trip.map.day").element(boundBy: 1).tap(); sleep(2); shot("t66 one day"); XCTAssertGreaterThan(pins.count, 0); XCTAssertLessThan(pins.count, 5)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.8)).doubleTap(); sleep(2); shot("t66 double tap"); XCTAssertTrue(id("trip.map.all").exists, "A double tap did nothing")
+        // Every one of them says its own name, however close they stand.
+        for i in 0..<pins.count where pins.element(boundBy: i).isHittable {
+            let p = pins.element(boundBy: i), name = p.label.components(separatedBy: ", ")[0]; if id("trip.map.label").exists, id("trip.map.label").label.contains(name) { continue }
+            p.tap(); XCTAssertTrue(id("trip.map.label").waitForExistence(timeout: 4)); XCTAssertTrue(id("trip.map.label").label.contains(name), "Tapped \(name), got \(id("trip.map.label").label)")
+        }
+        let where_ = pins.firstMatch.frame; id("trip.map.label").tap(); sleep(3); app.navigationBars.buttons.firstMatch.tap(); sleep(2); shot("t66 back")
+        XCTAssertEqual(pins.firstMatch.frame.midX, where_.midX, accuracy: 3, "The map moved while they were away"); app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8))
+    }
+    /// Over, or called off: the same map.
+    func testTheMapOfPastTrips() {
+        for (kind, city) in [("done", "Rome"), ("cancelled", "Milan")] {
+            open("none", nil, also: ["-tripsMade", kind]); let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS 'spot'", city)).firstMatch; scrollTo(r); r.tap()
+            let pin = app.buttons.matching(identifier: "trip.map.pin").firstMatch; XCTAssertTrue(pin.waitForExistence(timeout: 10), kind); sleep(2); pin.tap()
+            XCTAssertTrue(id("trip.map.label").waitForExistence(timeout: 5), kind); shot("t67 \(kind)")
+        }
+    }
     /// Two cities whose places all have to be found on Apple Maps: always in words what it's doing, and done without a long wait.
     func testDelhiThenMumbai() {
         open("india", "India food trip", pro: true)

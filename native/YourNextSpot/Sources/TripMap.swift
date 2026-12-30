@@ -22,6 +22,9 @@ struct TripMap: View {
     /// Map points in one point of the screen: how far out it is. 0 until the map has settled once.
     @State private var scale = 0.0
     @State private var strayed = false
+    /// What's on the map now, and whether it has ever stood right: the page is still opening the first time, and Apple's map lands a little low.
+    @State private var seen = MKMapRect.null
+    @State private var settled = false
     @State private var picked: String?
     @State private var day: TripDay?
     @State private var opened = false
@@ -45,7 +48,7 @@ struct TripMap: View {
             Map(position: $camera, interactionModes: full ? [.pan, .zoom] : .zoom) {
                 if !far.isEmpty {
                     ForEach(Array(zip(points, points.dropFirst()).enumerated()), id: \.offset) { _, w in
-                        MapPolyline(points: TripBuildMap.way(w.0.1, w.1.1)).stroke(Ember.ink, style: TripBuildMap.dotted)
+                        MapPolyline(points: TripBuildMap.way(w.0.1, w.1.1)).stroke(Ember.ink, style: full ? TripBuildMap.dotted : StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))   // small, Apple blows the dots up to blobs
                     }
                 }
                 ForEach(Array(points.enumerated()).filter { far.contains($0.element.0) }, id: \.offset) { _, p in
@@ -73,6 +76,8 @@ struct TripMap: View {
                 let now = c.rect.width / g.size.width, then = home.width / g.size.width
                 if scale == 0 || abs(now / scale - 1) > 0.02 { withAnimation(Weight.fade) { scale = now } }
                 let off = abs(now / then - 1) > 0.15 || abs(c.rect.midX - home.midX) > home.width * 0.12 || abs(c.rect.midY - home.midY) > home.height * 0.12
+                seen = c.rect
+                if !settled { if off { settled = true; camera = .rect(home); return }; settled = true }
                 if off != strayed { withAnimation(Weight.fade) { strayed = off } }
             }
             .onChange(of: g.size, initial: true) { _, size in
@@ -90,10 +95,12 @@ struct TripMap: View {
                 }
                 .padding(12)
             }
-            // Clear of Apple's mark: at the top on the page, above it full screen.
-            .overlay(alignment: full ? .bottomLeading : .topLeading) {
+            // Never over the pin it's about: across from it, clear of Apple's mark and of the buttons.
+            .overlay {
                 if let s = shown.first(where: { $0.id == picked }) {
-                    label(s).frame(maxWidth: g.size.width - (full ? 24 : 80), alignment: .leading).padding(12).padding(.bottom, full ? 24 : 0).transition(.opacity)
+                    let low = seen.isNull || MKMapPoint(s.spot.at).y > seen.midY
+                    label(s).frame(maxWidth: g.size.width - (low ? 80 : 24), alignment: .leading).padding(12).padding(.bottom, low ? 0 : 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: low ? .topLeading : .bottomLeading).transition(.opacity).id(s.id)
                 }
             }
         }
@@ -131,7 +138,7 @@ struct TripMap: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { day = nil } label: { Chip(text: String(localized: "All"), selected: day == nil) }
-                ForEach(days, id: \.self) { d in Button { day = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading) }
+                ForEach(days, id: \.self) { d in Button { day = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day") }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.margin).padding(.vertical, 8)

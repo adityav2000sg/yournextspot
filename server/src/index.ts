@@ -94,6 +94,9 @@ app.use((_req, res, next) => {
 });
 app.use("/api", tooFast);
 app.use(express.json({ limit: "6mb",
+  // Characters Postgres can't store (an empty byte or half an emoji, in something pasted): one in a note was refused on
+  // every try, and the app saves in order, so nothing after it was backed up either.
+  reviver: (_key: string, v: unknown) => (typeof v === "string" ? v.replaceAll("\0", "").replace(/\p{Surrogate}/gu, "\uFFFD") : v),
   // Meta signs the exact bytes it sends, so those are kept for that one address (lib/instagram.ts).
   verify: (req, _res, buf) => { if (req.url?.startsWith("/api/instagram/webhook")) (req as typeof req & { raw?: Buffer }).raw = buf; } }));
 app.use(tooManyPieces);

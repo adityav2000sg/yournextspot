@@ -167,7 +167,7 @@ struct KindLightArt: View {
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
                 let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || photo != nil ? .large : .poster)
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
-                NameOnLight(kind: place.experience, photo: photo, side: side, foot: foot) {
+                NameOnLight(kind: place.experience, photo: photo, whole: credit != nil, side: side, foot: foot) {
                     VStack(alignment: .leading, spacing: 12) {
                         BigName(name: place.name, fit: fit).foregroundStyle(Ember.paper)
                         if below > 0 {
@@ -204,6 +204,8 @@ struct KindLightArt: View {
 private struct NameOnLight<Words: View>: View {
     let kind: Experience
     let photo: UIImage?
+    /// Somebody else's photo: at least two thirds of it shows, so a wide one sits at the top and runs out into the dark.
+    var whole = false
     let side: CGFloat
     let foot: CGFloat
     @ViewBuilder var words: Words
@@ -216,7 +218,12 @@ private struct NameOnLight<Words: View>: View {
                 GeometryReader { g in
                     let r = a.map { g[$0] }
                     if let photo {
-                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
+                        let shape = photo.size.width / max(1, photo.size.height)
+                        let tall = whole ? min(g.size.height, g.size.width * 1.5 / max(0.1, shape)) : g.size.height
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: tall).clipped()
+                            .mask { LinearGradient(stops: [.init(color: .black, location: tall < g.size.height ? 0.72 : 1), .init(color: tall < g.size.height ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
+                            .frame(width: g.size.width, height: g.size.height, alignment: .top)
+                            .background(whole ? kind.flat : .clear)
                             .overlay { PhotoShade(from: (r?.minY ?? g.size.height / 2) / max(1, g.size.height)) }
                     } else {
                         KindLight(kind: kind, words: r)

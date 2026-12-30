@@ -356,13 +356,20 @@ final class PlaceImages {
     /// a server that doesn't say. -sitePhotos: as if it had said on.
     static var sites: Bool { UserDefaults.standard.bool(forKey: sitesKey) || Launch.has("-sitePhotos") }
     nonisolated static let sitesKey = "site-photos"
+    /// Countries the server keeps them out of: for the spots there, and for phones set to that region.
+    nonisolated static let sitesNotIn = "site-photos-not-in"
+    private static func sites(_ p: Place) -> Bool {
+        guard sites else { return false }
+        let out = UserDefaults.standard.stringArray(forKey: sitesNotIn) ?? []
+        return !out.contains(p.country.uppercased()) && !out.contains(Locale.current.region?.identifier ?? "")
+    }
 
     /// Where the photo we may show for a place came from. Nil: there is none, or not one for here: a website's while those
-    /// are off, or Wikimedia's on a screen that doesn't write who took it (`credited`: this one does).
+    /// are off, or a website's or Wikimedia's on a screen that doesn't write whose it is (`credited`: this one does).
     func source(_ p: Place, credited: Bool = false) -> Source? {
         switch stored(p) {
         case .own?: .own
-        case .website?: Self.sites ? .website : nil
+        case .website?: credited && Self.sites(p) && credit(p) != nil ? .website : nil
         case .wikimedia?: credited && credit(p) != nil ? .wikimedia : nil
         case nil: nil
         }
@@ -424,14 +431,14 @@ final class PlaceImages {
         // The same photo, cut for this size.
         if let src = source(p, credited: credited), let full = UIImage(contentsOfFile: Self.cover(p).path) { return keep(full, p, size, src) }
         // Nothing we could find would be shown here.
-        if !credited, !Self.sites || stored(p) == .wikimedia { return nil }
+        if !credited { return nil }
         let big = open ?? (size.width >= 600)
         guard !Self.gaveUp(p, big: big) else { return nil }
         guard big || net.wifi else { return nil }
         // A website's photo we know of: straight from their server, or as it came a moment ago.
-        if Self.sites, stored(p) == .website, let c = credit(p), let at = c.picture {
+        if Self.sites(p), stored(p) == .website, let c = credit(p), let at = c.picture {
             if let full = theirs.object(forKey: p.id as NSString) { return keep(full, p, size, .website) }
-            switch await SitePhotos.again(at, from: c.page) {
+            switch await SitePhotos.again(at) {
             case .got(let img):
                 let full = UIImage(cgImage: img)
                 theirs.setObject(full, forKey: p.id as NSString)
@@ -449,7 +456,7 @@ final class PlaceImages {
 
         // 1. The spot's own website: Apple's address for it, then OpenStreetMap's, because Apple's can be missing or long gone.
         var answered = true, told = true
-        if Self.sites {
+        if Self.sites(p) {
             let (found, a, t) = await sitePhoto(p, item: item, big: big)
             if let found { return save(UIImage(cgImage: found.image), p, size, .website, Credit(by: Self.name(of: found.site), licence: "", page: found.site, picture: found.url)) }
             answered = a; told = t
@@ -526,7 +533,8 @@ final class PlaceImages {
         return keep(full, p, size, src)
     }
     private func keep(_ full: UIImage, _ p: Place, _ size: CGSize, _ src: Source) -> UIImage {
-        let img = Self.fill(full, size), k = key(p, size), new = stored(p) != src
+        // Somebody else's photo is never cut here: the screen shows as much of it as fits (NameOnLight).
+        let img = src == .own ? Self.fill(full, size) : full, k = key(p, size), new = stored(p) != src
         memory.setObject(img, forKey: k as NSString)
         defer { if new { changed.send(p.id) } }
         UserDefaults.standard.set(src.rawValue, forKey: "img7-src-" + p.id)
@@ -554,12 +562,6 @@ final class PlaceImages {
         theirs.removeObject(forKey: p.id as NSString)
         for f in [Self.cover(p), Self.cover(p).appendingPathExtension("from"), Self.cover(p).appendingPathExtension("credit")] { try? FileManager.default.removeItem(at: f) }
     }
-    /// The same, but nil for a website's photo: those stay on Chili's own screens, and go into no file, widget, alert or card.
-    func toKeep(_ p: Place, size: CGSize) async -> UIImage? {
-        let img = await image(for: p, size: size)
-        return source(p) == .website ? nil : img
-    }
-
     /// Fetches photos ahead of time, so a card has its picture the moment it shows.
     func prefetch(_ places: [Place], size: CGSize) async { for p in places { _ = await image(for: p, size: size, open: true) } }
 
@@ -608,7 +610,7 @@ final class PlaceImages {
                 && page.imageinfo?.first.flatMap { $0.extmetadata?.credit($0.descriptionurl) } != nil
         }
         guard let info = hit?.imageinfo?.first, let by = info.extmetadata?.credit(info.descriptionurl), let s = info.thumburl, let u = URL(string: s),
-              let (data, _) = try? await URLSession.shared.data(from: u), let img = UIImage(data: data) else { return nil }
+              let (data, _) = try? await URLSession.shared.data(from: u), let img = UIImage(data: data), img.size.width >= img.size.height else { return nil }
         return (img, by)
     }
 

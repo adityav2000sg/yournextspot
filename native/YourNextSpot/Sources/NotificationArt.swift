@@ -40,8 +40,6 @@ enum NotificationArt {
     /// The best picture we already have on the phone for a place. Never downloads anything (notifications fire in
     /// the background, with seconds to spare).
     static func cachedPhoto(_ p: Place) -> UIImage? {
-        // A website's photo is never written to a file, and an alert's picture is one.
-        guard PlaceImages.shared.source(p) != .website else { return nil }
         for s in [CGSize(width: 900, height: 600), CGSize(width: 720, height: 460), CGSize(width: 300, height: 200), CGSize(width: 200, height: 200)] {
             if let img = PlaceImages.shared.cached(p, size: s) { return img }
         }

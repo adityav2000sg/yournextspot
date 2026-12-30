@@ -60,7 +60,7 @@ enum SitePhotos {
             let whose = ours != nil && ours == page.url.host() ? .own : spot.judge(page.url, html: page.text)
             if whose == .own { ours = page.url.host() }
             trace("read \(page.url), \(whose), \(pictures(in: page.text, base: page.url).count) pictures")
-            var found = whose == .elsewhere ? [] : pictures(in: page.text, base: page.url, previews: true)
+            var found = whose == .elsewhere || refusesPictures(page.text) ? [] : pictures(in: page.text, base: page.url, previews: true)
             if whose == .about, !found.isEmpty {
                 if shared == nil, let front = URL(string: "/", relativeTo: page.url)?.absoluteURL {
                     let f = robots.allows(front) ? await html(front) : nil
@@ -72,7 +72,7 @@ enum SitePhotos {
                 guard tried.count < read * picturesPerPage, Date() < end, !Task.isCancelled else { break }
                 tried.insert(u.absoluteString)
                 if u.host() == page.url.host(), !robots.allows(u) { continue }
-                let got = await picture(u, from: page.url)
+                let got = await picture(u)
                 if got == nil { trace("  no picture, or the wrong shape: \(u)") }
                 if let img = got, await isGood(img) { return .found(Found(image: img, url: u, page: kind, pageNumber: read, site: page.url)) }
             }
@@ -89,12 +89,14 @@ enum SitePhotos {
 
     enum Again { case got(CGImage), gone, unreachable }
     /// The same picture once more, straight from their server. `gone`: it isn't there any more, so look again.
-    static func again(_ picture: URL, from page: URL) async -> Again {
+    static func again(_ picture: URL) async -> Again {
         var r = URLRequest(url: secure(picture))
         r.setValue("image/webp,image/jpeg,image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
-        r.setValue(agent, forHTTPHeaderField: "User-Agent"); r.setValue(page.absoluteString, forHTTPHeaderField: "Referer")
-        guard let (data, resp) = try? await session.data(for: r), let code = (resp as? HTTPURLResponse)?.statusCode else { return .unreachable }
-        guard code == 200, data.count <= 20_000_000, let img = image(data) else { return code == 200 || code == 403 || code == 404 || code == 410 ? .gone : .unreachable }
+        r.setValue(agent, forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await session.data(for: r), let http = resp as? HTTPURLResponse else { return .unreachable }
+        let code = http.statusCode
+        if refuses(http) { return .gone }
+        guard code == 200, data.count <= 20_000_000, let img = image(data) else { return [200, 401, 403, 404, 410, 451].contains(code) ? .gone : .unreachable }
         return .got(img)
     }
 
@@ -116,14 +118,31 @@ enum SitePhotos {
     }
 
     /// Also how MenuReader fetches, so both keep the same manners. `modified` is the server's Last-Modified, as it wrote it.
-    static func get(_ url: URL, accept: String, referer: URL? = nil, limit: Int) async -> (data: Data, url: URL, type: String, modified: String?)? {
+    static func get(_ url: URL, accept: String, picture: Bool = false, limit: Int) async -> (data: Data, url: URL, type: String, modified: String?)? {
         var r = URLRequest(url: secure(url))
         r.setValue(accept, forHTTPHeaderField: "Accept")
         r.setValue(agent, forHTTPHeaderField: "User-Agent")
-        if let referer { r.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }
+        // No Referer: a site that keeps its pictures from other apps should see that we're one.
         guard let (data, resp) = try? await session.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200, data.count <= limit else { return nil }
         let http = resp as? HTTPURLResponse
+        if picture, http.map(refuses) == true { trace("  they keep it to themselves: \(url)"); return nil }
         return (data, resp.url ?? url, http?.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? "", http?.value(forHTTPHeaderField: "Last-Modified"))
+    }
+
+    /// The site says its pictures aren't for others: kept to its own pages, or out of picture searches.
+    private static func refuses(_ r: HTTPURLResponse) -> Bool {
+        ["same-origin", "same-site"].contains((r.value(forHTTPHeaderField: "Cross-Origin-Resource-Policy") ?? "").trimmingCharacters(in: .whitespaces).lowercased())
+            || refuses(r.value(forHTTPHeaderField: "X-Robots-Tag") ?? "")
+    }
+    private static func refuses(_ robots: String) -> Bool {
+        let l = robots.lowercased().filter { !$0.isWhitespace }
+        return l.contains("noimageindex") || l.contains("max-image-preview:none")
+    }
+    /// The same, said in the page itself.
+    static func refusesPictures(_ html: String) -> Bool {
+        matches("<meta\\b([^>]*)>", in: html).contains { g in
+            ["robots", "chiliapp"].contains((attr("name", in: g[0]) ?? "").lowercased()) && refuses(attr("content", in: g[0]) ?? "")
+        }
     }
 
     enum Loaded { case got(Data, url: URL, type: String, modified: String?), tooBig, failed }
@@ -150,20 +169,20 @@ enum SitePhotos {
     }
 
     private static func html(_ url: URL) async -> (text: String, url: URL)? {
-        guard let r = await get(url, accept: "text/html,application/xhtml+xml", limit: 12_000_000), isTheirs(r.url) else { return nil }
+        guard let r = await get(url, accept: "text/html,application/xhtml+xml", picture: true, limit: 12_000_000), isTheirs(r.url) else { return nil }
         return (String(decoding: r.data.prefix(2_000_000), as: UTF8.self), r.url)
     }
 
-    private static func picture(_ url: URL, from page: URL) async -> CGImage? {
-        guard let r = await get(url, accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", referer: page, limit: 20_000_000) else { return nil }
+    private static func picture(_ url: URL) async -> CGImage? {
+        guard let r = await get(url, accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", picture: true, limit: 20_000_000) else { return nil }
         return image(r.data)
     }
     private static func image(_ data: Data) -> CGImage? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil),
               let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double else { return nil }
-        // Big enough for the top of a page on a phone, and not a banner strip.
-        guard max(w, h) >= 640, min(w, h) >= 360, (0.55...2.6).contains(w / h) else { return nil }
+        // Big enough for the top of a page on a phone, not a banner strip, and wide enough that no more than a third is cut off.
+        guard max(w, h) >= 640, min(w, h) >= 360, (1.0...2.6).contains(w / h) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                                            kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary)
     }

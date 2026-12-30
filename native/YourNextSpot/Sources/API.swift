@@ -274,6 +274,8 @@ struct MeUser: Codable, Equatable {
     var proAskEvery: Int?
     /// Photos from places' own websites may be shown. Only true turns them on (PlaceImages.sites).
     var sitePhotos: Bool?
+    /// Not in these countries, as "AE".
+    var sitePhotosNotIn: [String]?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// How many times a friend has loved a spot they first saw on yours.
@@ -298,6 +300,7 @@ final class Session: NSObject, ObservableObject {
             if user != nil { UserDefaults.standard.set(true, forKey: AgeBand.hadAccount) }
             #endif
             UserDefaults.standard.set(user?.sitePhotos == true, forKey: PlaceImages.sitesKey)
+            UserDefaults.standard.set(user?.sitePhotosNotIn ?? [], forKey: PlaceImages.sitesNotIn)
         }
     }
     @Published var busy = false

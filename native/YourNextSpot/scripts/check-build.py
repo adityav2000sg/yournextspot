@@ -10,10 +10,11 @@
    (SWIFT_EMIT_LOC_STRINGS). English on purpose goes in scripts/english-only.txt.
 
 4. This version has a what's new entry (Sources/WhatsNew.swift).
+5. An archive is really signed with everything YourNextSpot.entitlements asks Apple for (an old profile can leave one out).
 
 Prints each problem and exits 1 if there are any. Archive with scripts/archive.sh, which runs this for you.
 """
-import argparse, json, pathlib, plistlib, re, sys
+import argparse, json, pathlib, plistlib, re, subprocess, sys
 
 LANGS = ["en", "es", "pt-BR", "pt-PT", "pl"]
 PARTS = {  # target: where it sits in the app
@@ -70,6 +71,17 @@ def whats_new(version):
     listed = re.findall(r'NewsRelease\(version: "([\d.]+)"', src)
     if version and version not in listed:
         bad(f"What's new has nothing for {version}. Add it to NewsRelease.all in Sources/WhatsNew.swift")
+
+
+def entitlements(app):
+    want = plist(HERE.parent / "YourNextSpot.entitlements") or {}
+    out = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True).stdout
+    try:
+        got = plistlib.loads(out)
+    except Exception:
+        return bad("The app isn't signed, or what it's signed with can't be read")
+    for key in sorted(set(want) - set(got)):
+        bad(f"The app is signed without {key}: Xcode needs a fresh profile (Settings, Accounts)")
 
 
 def permissions(app):
@@ -149,6 +161,8 @@ def main():
     app = find_app(a.build)
     version, build = versions(app)
     whats_new(version)
+    if a.build.suffix == ".xcarchive":
+        entitlements(app)
     n = permissions(app)
     t = translations(app, a.derived) if a.derived else None
     for x in problems:

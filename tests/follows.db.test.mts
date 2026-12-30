@@ -51,9 +51,10 @@ const each = (name: string, run: (w: Awaited<ReturnType<typeof world>>) => Promi
   test(name, { skip }, async () => { const w = await world(); try { await run(w); } finally { await w.done(); } });
 test.after(async () => { if (!skip) await (await import("../server/src/prisma.ts")).prisma.$disconnect(); });
 
-/** Nothing anywhere in the answer says which day. */
+/** Nothing anywhere in the answer says which day. Our own ids start with the moment they were made, so none of a visit's may show. */
 const noDay = (o: unknown) => {
   const t = JSON.stringify(o);
+  for (const m of t.matchAll(/"(visitId|key|nextBefore)":"([^"]+)"/g)) assert.ok(!/^c[a-z0-9]{24}$/.test(m[2]) && !/^\d{4}-/.test(m[2]), `${m[1]} says when: ${m[2]}`);
   assert.ok(!/2026-12-(?!01T00:00:00)\d\d/.test(t), `a day leaked: ${t}`);
 };
 
@@ -107,6 +108,10 @@ each("a public account: anyone sees it by month, without money or company", asyn
   const feed = await b.call("GET", "/feed?following=1");
   assert.equal(feed.items.length, 1);
   noDay(feed.items);
+  noDay(feed);
+  // The unreadable id works for liking and reporting, and a like taken back is gone.
+  assert.equal((await b.call("POST", `/visits/${feed.items[0].visitId}/chili`, {})).chilis, 1);
+  assert.equal((await b.call("DELETE", `/visits/${feed.items[0].visitId}/chili`)).chilis, 0);
   // Today's feed is friends only, and today's lists don't change.
   assert.equal((await b.call("GET", "/feed")).items.length, 0);
   assert.deepEqual(await a.old(), { friends: [], incoming: [], outgoing: [] });
@@ -144,6 +149,39 @@ each("a private account: numbers only until they say yes, and yes is one way", a
   await a.call("DELETE", `/followers/${b.id}`, undefined, 204);
   await a.call("POST", `/followers/${b.id}/accept`, {}, 404);
   assert.equal((await b.follow(a)).status, "requested");
+});
+
+each("a long feed goes on to its end without saying when", async ({ join }) => {
+  const a = await join("Ann", "public"), b = await join("Ben", "public");
+  for (let i = 0; i < 45; i++) await a.log(`q${i}`);
+  await b.follow(a);
+  const first = await b.call("GET", "/feed?following=1");
+  assert.equal(first.items.length, 40);
+  noDay(first);
+  const rest = await b.call("GET", `/feed?following=1&before=${encodeURIComponent(first.nextBefore)}`);
+  assert.deepEqual([rest.items.length, rest.nextBefore], [5, null]);
+  assert.equal(new Set([...first.items, ...rest.items].map((i: Json) => i.visitId)).size, 45);
+});
+
+each("switched off in Railway, every account is friends only again", async ({ join }) => {
+  const { env } = await import("../server/src/env.ts");
+  const a = await join("Ann", "public"), b = await join("Ben", "public");
+  await a.log("p1"); await b.follow(a);
+  env.follows = false;
+  try {
+    assert.deepEqual([(await b.see(a)).sees, (await b.call("GET", "/feed?following=1")).items.length, (await b.call("GET", "/me")).user.follows], ["none", 0, false]);
+  } finally { env.follows = true; }
+  assert.equal((await b.see(a)).sees, "follower");
+});
+
+each("reporting a stranger's visit by its unreadable id reaches the editors as the real one", async ({ join, prisma }) => {
+  const a = await join("Ann", "public"), b = await join("Ben", "public");
+  await a.log("p1");
+  const visitId = (await b.see(a)).visits[0].visitId, real = (await a.call("GET", "/visits")).visits[0].id;
+  assert.notEqual(visitId, real);
+  await b.call("POST", "/reports", { visitId, reason: "spam" }, 201);
+  assert.equal(await prisma.contentReport.count({ where: { visitId: real, reportedUserId: a.id } }), 1);
+  await prisma.contentReport.deleteMany({ where: { visitId: real } });
 });
 
 each("friends: one stops, the other goes on", async ({ join }) => {

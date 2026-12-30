@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream";
 import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env, hasR2 } from "../env.js";
@@ -73,6 +74,13 @@ export async function putObject(key: string, body: Buffer, contentType: string) 
 export async function getObject(key: string): Promise<Buffer> {
   const out = await r2().send(new GetObjectCommand({ Bucket: env.r2Bucket, Key: key }));
   return Buffer.from(await out.Body!.transformToByteArray());
+}
+
+/** Part of an object as it arrives, and how big the whole thing is. */
+export async function readRange(key: string, from: number, to: number): Promise<{ total: number; body: Readable }> {
+  const out = await r2().send(new GetObjectCommand({ Bucket: env.r2Bucket, Key: key, Range: `bytes=${from}-${to}` }));
+  const total = Number(/\/(\d+)$/.exec(out.ContentRange ?? "")?.[1] ?? out.ContentLength ?? 0);
+  return { total, body: out.Body as Readable };
 }
 
 /** Keys under a prefix, up to `max`. */

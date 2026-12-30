@@ -2,6 +2,7 @@ import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { closeness } from "../lib/follows.js";
+import { mask, unmask } from "../lib/mask.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
@@ -18,6 +19,9 @@ import { firstOf, pushText, yourSpot } from "../lib/pushText.js";
  */
 export const visitsSocialRouter = Router();
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
+
+// People who aren't friends know a visit and its comments by an unreadable id (lib/mask.ts).
+for (const p of ["visitId", "id"]) visitsSocialRouter.param(p, (req, _res, next, v: string) => { req.params[p] = unmask(v); next(); });
 
 const commentTries = slidingWindow(100, 24 * 3_600_000, "social.commentTries");
 const chiliTries = slidingWindow(300, 24 * 3_600_000, "social.chiliTries");
@@ -136,7 +140,7 @@ visitsSocialRouter.get("/visits/:visitId/comments", requireAuth, async (req, res
   const near = await closeness(userId, v.userId), close = near === "self" || near === "friend";
   res.json({
     comments: rows.filter((c) => !blocked.has(c.userId) && !hide.has(c.id) && !c.user.bannedAt).map((c) => ({
-      id: c.id, by: person(c.user), text: c.text, ...(close ? { createdAt: c.createdAt, editedAt: c.editedAt } : {}),
+      id: close ? c.id : mask(c.id), by: person(c.user), text: c.text, ...(close ? { createdAt: c.createdAt, editedAt: c.editedAt } : {}),
       mine: c.userId === userId, canDelete: c.userId === userId || v.userId === userId,
     })),
   });
@@ -163,7 +167,9 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
   const quote = body.data.text.length > 90 ? `${body.data.text.slice(0, 87)}...` : body.data.text;
   for (const t of to) {
     if (blocked.has(t) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
-    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id }, from: userId,
+    const near = await closeness(t, v.userId);
+    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${near === "self" || near === "friend" ? v.id : mask(v.id)}`.slice(0, 64),
+      data: { visitId: near === "self" || near === "friend" ? v.id : mask(v.id), ownerId: v.userId }, from: userId,
       // Only when it's their own visit they're talking about, so the picture is always the named friend's.
       ...(userId === v.userId ? { photoOf: v.id } : {}) });
   }

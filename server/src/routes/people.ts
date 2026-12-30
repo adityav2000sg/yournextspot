@@ -1,6 +1,7 @@
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { mask } from "../lib/mask.js";
 import { env } from "../env.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { asAccount, relations } from "../lib/follows.js";
@@ -131,9 +132,12 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
   const byIds = [...new Set(lists.flat().map((i) => i.by.id))];
   const banned = new Set((await prisma.user.findMany({ where: { id: { in: byIds }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
   const items = mergeActivity(lists, blocked, banned);
+  // A reply on the visit of somebody you only follow: its id would say which day (lib/mask.ts).
+  const rel = await relations(userId, [...new Set(items.flatMap((i) => (i.visitOwnerId && i.visitOwnerId !== userId ? [i.visitOwnerId] : [])))]);
+  const idFor = (i: Item) => (i.visitId && i.visitOwnerId && rel.get(i.visitOwnerId)?.friends === false ? mask(i.visitId) : i.visitId);
   const seen = self.activitySeenAt?.getTime() ?? 0;
   res.set("Cache-Control", "private, no-store").json({
-    items: items.map(({ by, ...i }) => ({ ...i, by: person(by) })),
+    items: items.map(({ by, ...i }) => ({ ...i, visitId: idFor({ by, ...i }), by: person(by) })),
     unseen: before ? 0 : items.filter((i) => i.createdAt.getTime() > seen).length,
     nextBefore: items.length === PAGE ? items[items.length - 1].createdAt : null,
   });

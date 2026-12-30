@@ -30,6 +30,14 @@ final class AreaUITests: XCTestCase {
         XCTAssertTrue(any(app, "Katz", "Lower East Side").waitForExistence(timeout: 30), "Katz's isn't on the Lower East Side")
     }
 
+    /// It had the building's name.
+    func testHongKongHasTowns() {
+        let app = go(["-search"])
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap(); field.typeText("Kam's Roast Goose Wan Chai")
+        XCTAssertTrue(any(app, "Kam's Roast Goose", "Wan Chai").waitForExistence(timeout: 30), "Kam's isn't in Wan Chai")
+    }
+
     /// Logged before the fix: right by itself once the app has been opened.
     func testSavedSpotsCorrectThemselves() {
         let app = go(["-spotsList", "-wrongArea"])

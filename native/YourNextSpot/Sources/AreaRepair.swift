@@ -110,7 +110,8 @@ enum AreaRepair {
         }
         await fixCities(store)
         var tried = Set(UserDefaults.standard.stringArray(forKey: triedKey) ?? [])
-        let todo = store.places.filter { $0.areaName != $0.area && !tried.contains($0.id) }
+        // Hong Kong's were saved with their building's name for an area, so each is looked at once.
+        let todo = store.places.filter { ($0.areaName != $0.area || $0.country == "HK") && !tried.contains($0.id) }
         guard !todo.isEmpty else { return }
         let geocoder = CLGeocoder()
         for p in todo.prefix(40) {

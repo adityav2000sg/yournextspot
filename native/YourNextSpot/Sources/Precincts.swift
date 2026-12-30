@@ -132,7 +132,7 @@ enum Precinct {
     /// Apple's halves of Dubai, given for a spot that is in neither Bur Dubai nor Deira proper, and the islands whole cities
     /// stand on: no name is better than those.
     static func tooWide(_ area: String, at c: CLLocationCoordinate2D) -> Bool {
-        if ["singapore island", "long island"].contains(area.lowercased()) { return true }
+        if ["singapore island", "long island", "hong kong island"].contains(area.lowercased()) { return true }
         guard inDubai(c), ["bur dubai", "bar dubai", "deira"].contains(area.trimmingCharacters(in: .whitespaces).lowercased()) else { return false }
         return dubai(at: c)?.caseInsensitiveCompare(area) != .orderedSame
     }

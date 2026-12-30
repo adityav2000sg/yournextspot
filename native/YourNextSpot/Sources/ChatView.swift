@@ -72,6 +72,7 @@ struct ChatView: View {
             .onDisappear { if chats.onScreen == friend.id { chats.onScreen = nil } }
             .task(id: phase) { await watch() }
             .task { await bills() }
+            .modifier(GoesWithTheAccount())
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
                 guard let m = room?.messages.last else { return }
@@ -995,5 +996,20 @@ private extension UIResponder {
     @objc func chatCursorToEnd(_ sender: Any?) {
         guard let words = self as? UITextInput else { return }
         words.selectedTextRange = words.textRange(from: words.endOfDocument, to: words.endOfDocument)
+    }
+}
+
+/// Signed out with a chat open, by you on another phone or by the server: there's nothing left to load, so the page goes instead
+/// of waiting for messages that can't come.
+private struct GoesWithTheAccount: ViewModifier {
+    @ObservedObject private var session = Session.shared
+    @Environment(\.dismiss) private var dismiss
+    func body(content: Content) -> some View {
+        content.task(id: session.user == nil) {
+            guard session.user == nil, !AppConfig.demo else { return }
+            // A page still on its way in can't be sent back.
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { dismiss() }
+        }
     }
 }

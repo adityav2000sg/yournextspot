@@ -167,7 +167,8 @@ final class PastVisits: ObservableObject {
         Task {
             try? await Task.sleep(for: .milliseconds(700))
             for _ in 0..<40 {
-                if Store.shared.undoOffer == nil, Store.shared.banner == nil, Reveal.free { presented = true; return }
+                if Store.shared.undoOffer == nil, Store.shared.banner == nil, Reveal.free,
+                   await ByItself.open(if: { Reveal.free }, { self.presented = true }) { return }
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }

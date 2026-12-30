@@ -598,11 +598,11 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         reach(app.buttons.matching(identifier: "Add photos, dishes and the bill")).tapWhenReady()
+        pickVerdict()   // at the top of the form, so before scrolling to the bill
         find(app.textFields["share.You"])
         XCTAssertEqual(share("You"), "70.00"); XCTAssertEqual(share(ana.name), "110.00")
         XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), 180)
         shot("the form after yes, on Ana's split")
-        pickVerdict()
         reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
         until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
         sleep(3)
@@ -621,6 +621,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["Save changes"].tapWhenReady()
         XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
         sleep(2)
+        toCard()   // saving goes back to the place's page
         app.buttons["Edit"].firstMatch.tapWhenReady()
         find(app.textFields["share.You"])
         XCTAssertEqual(outings(ana).count, 0, "Shared before the link, so this didn't check a split that's only on the phone")
@@ -631,6 +632,7 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
         sleep(3)
         XCTAssertEqual(savedShares(ana).sorted(), [30, 50])
+        toCard()
         app.buttons["Edit"].firstMatch.tapWhenReady()
         find(app.textFields["share.You"])
         XCTAssertEqual(share("You"), "50.00"); XCTAssertEqual(share("Yan"), "30.00")
@@ -1074,6 +1076,11 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
         // The place's page, then the visit's card on it. Its day is "29 Dec" or "Dec 29", as the phone's region writes it.
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+        toCard(moment: moment)
+    }
+
+    /// From the place's page to the visit, by its card.
+    private func toCard(moment: String? = "Dinner") {
         find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)

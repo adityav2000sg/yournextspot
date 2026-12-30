@@ -136954,6 +136954,35 @@
           }
         }
       }
+    },
+    "Picked up where you left off.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí sigue lo que habías empezado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuando de onde você parou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A continuar de onde ficaste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu kończymy to, co zaczęte."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

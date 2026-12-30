@@ -317,7 +317,7 @@ struct RootView: View {
             guard let min = session.user?.minVersion else { return false }
             return AppNews.newer(min, than: AppNews.version)
         }, set: { _ in })) { UpdateRequiredView() }
-        .task { await session.refresh(); await store.pullEverything(); await ClosedPlaces.shared.refresh(store) }
+        .task { FormDrafts.tidy(); await session.refresh(); await store.pullEverything(); await ClosedPlaces.shared.refresh(store) }
         .task(id: session.user?.id) {
             if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() }
             await Attribution.sendIfNeeded(userID: session.user?.id)

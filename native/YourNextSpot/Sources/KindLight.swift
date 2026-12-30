@@ -154,6 +154,14 @@ struct KindLightArt: View {
 
     @Environment(\.dynamicTypeSize) private var type
 
+    @ViewBuilder private var creditLine: some View {
+        if let credit {
+            let words = Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8))
+                .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            if let creditPage { Link(destination: creditPage) { words.frame(minHeight: 44).contentShape(Rectangle()) }.padding(.vertical, -12) } else { words }
+        }
+    }
+
     var body: some View {
         GeometryReader { g in
             let small = g.size.width < 220, thumb = min(g.size.width, g.size.height) < 88
@@ -165,7 +173,7 @@ struct KindLightArt: View {
             } else {
                 let width = g.size.width - side * 2
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
-                let below: CGFloat = (detail != nil || onAddPhoto != nil || credit != nil) && !small
+                let below: CGFloat = (detail != nil || onAddPhoto != nil || (credit != nil && !many)) && !small
                     ? (type.isAccessibilitySize ? max(48, min(160, g.size.height * 0.3)) : 48) : 0   // the line wraps in the largest text
                 let room = g.size.height - topInset - foot - below - (small ? 12 : 16)
                 let top: TypoStep = step ?? (small ? .group : g.size.width < 320 || pictured ? .large : .poster)
@@ -180,11 +188,7 @@ struct KindLightArt: View {
                                         .fixedSize(horizontal: false, vertical: true).allowsHitTesting(!many)
                                 }
                                 Spacer(minLength: clearing)
-                                if let credit {
-                                    let words = Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8))
-                                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                                    if let creditPage { Link(destination: creditPage) { words.frame(minHeight: 44).contentShape(Rectangle()) }.padding(.vertical, -12) } else { words }
-                                }
+                                if !many { creditLine }
                                 if let onAddPhoto {
                                     Button(action: onAddPhoto) {
                                         Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
@@ -198,7 +202,19 @@ struct KindLightArt: View {
                         }
                     }
                 }
-                .overlay(alignment: .bottom) { if let album, many { HeroDots(count: album.pages.count, at: album.at).padding(.bottom, 12 + bottomInset) } }
+                // Whose photo it is comes and goes as you swipe. Beside the dots it has a line of its own, so the name never moves.
+                .overlay(alignment: .bottom) {
+                    if let album, many {
+                        HStack(spacing: 16) {
+                            HeroDots(count: album.pages.count, at: album.at)
+                            Spacer(minLength: 0)
+                            creditLine.padding(.vertical, -4)
+                        }
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .frame(height: 6)
+                        .padding(.horizontal, side).padding(.bottom, 12 + bottomInset)
+                    }
+                }
             }
         }
     }

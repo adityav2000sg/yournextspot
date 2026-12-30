@@ -294,7 +294,7 @@ struct EmberHeroNumbers: View {
         return d.spots
     }
     private var words: String {
-        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "spots,\nand a lot\nof opinions.")
+        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))),\nand a lot\nof opinions.")
     }
     private var opinions: some View {
         Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
@@ -375,7 +375,8 @@ struct EmberCritic: View {
         let maxC = max(1, d.critic.max() ?? 1), total = d.critic.reduce(0, +)
         let word = top.word.lowercased()
         VStack(alignment: .leading, spacing: 0) {
-            Text(top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
+            // Two of five is no kind of person: it takes half of them.
+            Text(d.critic[top.rawValue - 1] * 2 < total ? "Your verdicts so far" : top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
                 .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text("\(d.critic[top.rawValue - 1]) of your \(total) verdicts were \(top.word).")
@@ -592,7 +593,9 @@ struct EmberAreas: View {
         let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home."))
+            // Home is somewhere you keep going back to.
+            Poster(line: (ranked.first?.n ?? 0) >= 3 ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
+                   : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
             FlowLayout(spacing: 8) {
                 ForEach(Array(ranked.prefix(18).enumerated()), id: \.element.stamp.id) { i, a in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: a.stamp.area, areaCity: a.stamp.city))) {

@@ -61,7 +61,7 @@ enum RichShare {
     }
 
     /// Opens the share sheet over whatever is on screen.
-    @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String) {
+    @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String, counts what: ShareWhat? = nil, alert: Bool = false) {
         var items: [Any] = []
         if let image {
             // Instagram can't take a link, but its Link sticker offers whatever is on the clipboard: put the link there.
@@ -74,10 +74,22 @@ enum RichShare {
         if let url { items.append(LinkItem(url, title: title, icon: image ?? UIImage(named: "Logo"))) }
         if !text.isEmpty { items.append(TextItem(text)) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let what { vc.count(what, alert: alert) }
         guard var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
         while let p = top.presentedViewController { top = p }
         vc.anchorPopover(in: top.view)   // iPad: a share sheet needs a place to sit, or the app stops
         top.present(vc, animated: true)
+    }
+}
+
+extension UIActivityViewController {
+    /// Counts the card once it has really gone somewhere: closing the sheet isn't sharing.
+    func count(_ what: ShareWhat, alert: Bool = false) {
+        completionWithItemsHandler = { type, done, _, _ in
+            guard done else { return }
+            let kept = type == .saveToCameraRoll || type == .copyToPasteboard
+            Task { @MainActor in ShareSeen.count(what, kept ? .saved : .sent, alert: alert) }
+        }
     }
 }
 
@@ -87,8 +99,10 @@ struct RichShareButton<Label: View>: View {
     var url: URL?
     var text: String
     var title: String
+    var counts: ShareWhat? = nil
+    var alert = false
     @ViewBuilder var label: () -> Label
     var body: some View {
-        Button { RichShare.present(image: image(), url: url, text: text, title: title) } label: { label() }
+        Button { RichShare.present(image: image(), url: url, text: text, title: title, counts: counts, alert: alert) } label: { label() }
     }
 }

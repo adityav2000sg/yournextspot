@@ -109,31 +109,15 @@ struct CurrentIcon: View {
     }
 }
 
-/// App icon sets aren't loadable as images, so previews are drawn from the same finish the icon uses.
+/// App icon sets aren't loadable as images, so each has a small copy of its own picture (tools/logo/make.py makes them):
+/// what you see here is exactly what lands on the Home Screen.
 private struct IconPreview: View {
     let name: String
     var corner: CGFloat = 15
-    private var stops: [UInt32] {
-        switch name {
-        case "AppIcon-Night": [0x4A0F08, 0x1A0807, 0x0B0807]
-        case "AppIcon-Ember": [0xFF8A5C, 0xE5303F, 0x7A0E1A]
-        case "AppIcon-Honey": [0xE09A2A, 0xA86210, 0x4A2A06]
-        case "AppIcon-Volt": [0x8FC81F, 0x3F6E0A, 0x142603]
-        case "AppIcon-Emerald": [0x3FA86E, 0x1E6B45, 0x0A2A1A]
-        case "AppIcon-Titanium": [0x8A8078, 0x4A423C, 0x1C1816]
-        default: [0x870E1D, 0x870E1D, 0x870E1D]
-        }
-    }
     var body: some View {
-        GeometryReader { g in
-            ZStack {
-                RadialGradient(colors: stops.map(Ember.c), center: UnitPoint(x: 0.3, y: 0.1), startRadius: 0, endRadius: g.size.width * 1.05)
-                Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit()
-                    .foregroundStyle(Ember.cream).padding(g.size.width * 0.24)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .shadow(color: Ember.shadow.opacity(0.2), radius: 6, y: 3)
+        Image("Look-\(name)").resizable().scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .shadow(color: Ember.shadow.opacity(0.2), radius: 6, y: 3)
     }
 }
 #endif

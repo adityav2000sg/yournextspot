@@ -298,7 +298,8 @@ final class ChatUITests: XCTestCase {
         again(ana, "-chat", ben.id)
         ready(box); XCTAssertEqual(box.value as? String, "Shall we go on", "The words are gone"); shot("draft-back")
         XCTAssertFalse(messages(ben, ana).contains { $0["kind"] as? String == "text" }, "Sent by itself")
-        focus(box); box.typeText(" Friday"); app.buttons["Send"].tap()
+        focus(box); sleep(1); box.typeText(" Friday")
+        XCTAssertEqual(box.value as? String, "Shall we go on Friday", "The new words went in the wrong place"); app.buttons["Send"].tap()
         until("the whole line with Ben") { self.lines(ben, ana) == ["Shall we go on Friday"] }
         again(ana, "-chat", ben.id); ready(box)
         XCTAssertNotEqual(box.value as? String, "Shall we go on Friday", "Sent, and still in the box")

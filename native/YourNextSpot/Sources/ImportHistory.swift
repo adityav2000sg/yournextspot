@@ -95,7 +95,9 @@ enum HistoryImport {
         guard s.count >= 3, s.count <= 60, s.contains(where: \.isLetter) else { return nil }
         if noise.contains(lower) { return nil }
         // Google Maps list rows: ratings, review counts, price, hours, distance, "Restaurant · Tiong Bahru".
-        if lower.range(of: #"^\d|★|\(\d[\d,.]*\)|\$\$|·|\d+\s?(km|mi|m|min)\b|\b\d{1,2}(:\d{2})?\s?(am|pm)\b|^(open|closed|opens|closes)\b"#, options: .regularExpression) != nil { return nil }
+        // A name can start with a number too ("3 Fils", "11 Madison Park"): only a bare number, a count or a street address goes.
+        if lower.range(of: #"^\d[\d.,:/+-]*$|^\d[\d.,]*\+?\s*(k|reviews?|places?|spots?|saved|photos?|people|friends?|followers?|items?|results?|lists?|stars?|hours?|hrs?|mins?|minutes?|days?|weeks?|months?|years?)\b|^\d+[a-z]?([-/]\d+)?,?\s.*\b(st|street|rd|road|ave|avenue|blvd|boulevard|dr|drive|ln|lane|way|sq|square|crescent|terrace|marg|nagar)\b\.?$"#, options: .regularExpression) != nil { return nil }
+        if lower.range(of: #"★|\(\d[\d,.]*\)|\$\$|·|\d+\s?(km|mi|m|min)\b|\b\d{1,2}(:\d{2})?\s?(am|pm)\b|^(open|closed|opens|closes)\b"#, options: .regularExpression) != nil { return nil }
         // Phone status bar, times, percentages.
         if lower.range(of: #"^\d{1,2}:\d{2}$|%$"#, options: .regularExpression) != nil { return nil }
         // Sentences are notes, not names.

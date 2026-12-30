@@ -31,7 +31,8 @@ struct ProAsk: Identifiable, Equatable {
     }
     static func past(_ where_: String?) -> ProAsk {
         .init(id: "past", photo: "old-fashioned", up: 40, big: where_.map { String(localized: "That place in \($0).") } ?? String(localized: "That place you went to once."),
-              line: String(localized: "Chili looks through your older plans and photos for where you ate and drank. Adding a place by hand is free, however long ago it was."),
+              line: PastFinds.on ? String(localized: "Chili looks through your older plans and photos for where you ate and drank. Adding a place by hand is free, however long ago it was.")
+                : String(localized: "Chili looks through your older plans for where you ate and drank. Adding a place by hand is free, however long ago it was."),
               free: String(localized: "The last 12 months are free."), from: .past)
     }
     static func tab(_ first: String?) -> ProAsk {

@@ -41,6 +41,8 @@ final class StarterModel: ObservableObject {
         }
         if !store.city.id.isEmpty, !store.city.name.isEmpty { return (store.city.name, store.city.center) }
         let zone = TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? ""
+        // India has one time zone, named after Kolkata: from Delhi or Mumbai it says nothing about the city. Better none than the wrong one.
+        if ["Kolkata", "Calcutta"].contains(zone) { return ("", nil) }
         let centre = zone.isEmpty ? nil : try? await CLGeocoder().geocodeAddressString(zone).first?.location?.coordinate
         return (zone, centre)
     }

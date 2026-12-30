@@ -229,6 +229,7 @@ pagesRouter.get("/og/invite.png", (_req, res) => {
 });
 // The same picture as a small JPEG: WhatsApp skips preview pictures over about 300 KB.
 pagesRouter.get("/og/invite.jpg", brandAsset("og-invite.jpg"));
+pagesRouter.get("/og/creators.jpg", brandAsset("og-creators.jpg"));
 
 pagesRouter.get("/invite/:code", async (req, res) => {
   const code = cleanInviteCode(req.params.code);

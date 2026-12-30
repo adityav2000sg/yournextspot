@@ -42,7 +42,7 @@ creatorsRouter.get("/creators", (req: Request, res) => {
 </ol>
 <p class="sign">Aditya, founder of Chili</p>`, css + `
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:type" content="website"><meta property="og:url" content="${base}/creators"><meta property="og:image" content="${base}/og/invite.jpg">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/creators"><meta property="og:image" content="${base}/og/creators.jpg">
 <meta name="twitter:card" content="summary_large_image"><meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${base}/creators"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
 });

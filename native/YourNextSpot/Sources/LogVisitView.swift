@@ -784,6 +784,10 @@ struct LogVisitView: View {
             // Cancelled: the clips written for this log go too (saved ones belong to the visit).
             .onDisappear { if !clipsSaved { Videos.discard(videos); late.cancelled = true } }
             .task { await refreshShared() }
+            #if !APPCLIP
+            // Asked now, shown only after the verdict is in.
+            .task(id: spot.experience) { await Critics.shared.learn([spot]) }
+            #endif
             .onAppear {
                 late.cancelled = false
                 prefill()

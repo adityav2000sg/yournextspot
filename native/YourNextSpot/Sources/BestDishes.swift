@@ -113,10 +113,12 @@ struct BestDish: Identifiable {
 /// The Passport section: your top dishes, each opening the places you had it.
 struct EmberBestDishes: View {
     let dishes: [BestDish]
+    /// Too soon to call one the best.
+    var early = false
     static let shown = 5
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            EmberTitle(title: String(localized: "Your best dishes")).padding(.bottom, 8)
+            EmberTitle(title: early ? String(localized: "What you've had") : String(localized: "Your best dishes")).padding(.bottom, 8)
             VStack(spacing: 0) {
                 ForEach(Array(dishes.prefix(Self.shown).enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }

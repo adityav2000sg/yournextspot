@@ -432,6 +432,7 @@ extension YearVideo {
     /// The share sheet with the file, over whatever is on top.
     @MainActor static func share(_ file: URL) {
         let vc = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        vc.count(.hottakes)
         guard var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
         while let p = top.presentedViewController { top = p }
         vc.anchorPopover(in: top.view)   // iPad: a share sheet needs a place to sit, or the app stops

@@ -466,6 +466,7 @@ struct WormholeView: View {
 
 /// Full screen: the reveal, then the spot. Home's Surprise and Find a spot's Surprise me both open this.
 struct SurpriseReveal: View {
+    @ObservedObject private var net = Connectivity.shared
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -703,7 +704,8 @@ struct SurpriseReveal: View {
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here.")
+                Text(!net.online ? "You're offline, and picks need a signal." : store.friends.isEmpty ? "Save a spot you want to try, and it can turn up here."
+                     : "When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here.")
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.7))
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -207,15 +207,20 @@ struct NewsOpening: View {
             let t = min(hold, clock?.time(at: tl.date) ?? 0)
             // Settled: the clock has stopped, and the date it stopped on may be a frame or more behind.
             let list: Double = done ? 9 : skipped.map { max(0, tl.date.timeIntervalSince($0)) } ?? (t - NewsFilm.list)
-            // Skipped: whatever was on screen goes out where it stands.
+            // Skipped: the page comes up over whatever was on screen, as one piece, and the list is already rising on it.
             let shown = skipped == nil ? 1 : 1 - Ease.part(list, 0, 0.22)
             ZStack {
-                NewsList(features: show.features, time: still ? 9 : list, landing: skipped == nil && !still ? show.features.last : nil, insets: s.insets, thumbs: $thumbs) { f in seen(); close(f) }
+                NewsList(features: show.features, time: still ? 9 : skipped == nil ? list : list + 0.25, landing: skipped == nil && !still ? show.features.last : nil, insets: s.insets, thumbs: $thumbs) { f in seen(); close(f) }
                     .opacity(still ? Ease.part(list, 0, 0.3) : 1)
                     .allowsHitTesting(list > 0.5)
                     .accessibilityHidden(list <= 0)
+                    .zIndex(skipped == nil || still ? 0 : 1)
                 if shown > 0, !still, !done {
-                    scenes(t, s).opacity(shown).allowsHitTesting(false).accessibilityHidden(true)
+                    ZStack {
+                        scenes(t, s)
+                        if shown < 1 { Ember.char.opacity(1 - shown) }
+                    }
+                    .allowsHitTesting(false).accessibilityHidden(true)
                 }
                 if list < 0 {
                     Color.clear.contentShape(Rectangle()).onTapGesture { next() }.accessibilityHidden(true)

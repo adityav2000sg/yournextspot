@@ -228,7 +228,7 @@ struct TripDaysView: View {
     }
     private func event(_ name: String, _ line: String, _ icon: String, over: String? = nil) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon).scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true)
+            Image(systemName: icon).scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Corner.shape(Corner.small)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 if let over { Text(over).font(Typo.caption).foregroundStyle(Ember.ink2) }
                 Text(name).font(Typo.headline).foregroundStyle(Ember.ink)

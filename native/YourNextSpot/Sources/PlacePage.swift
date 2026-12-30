@@ -583,9 +583,9 @@ struct PlacePage: View {
 
     private var smallMap: some View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))) {
-            Annotation(place.name, coordinate: place.coordinate, anchor: .center) { Pin(experience: place.experience) }
+            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) { StandingPin(face: .been(place.experience), size: 36) }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .frame(height: 150)
         .allowsHitTesting(false)
     }

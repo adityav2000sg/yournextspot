@@ -47,11 +47,11 @@ final class StreetUITests: XCTestCase {
     func testTheMapMovesAsWellWith500SpotsOfYourOwn() { pans("500 of your own, ", ["-seedVisits", "1500"]) }
 
     private func pans(_ named: String, _ more: [String]) {
-        for (what, extra) in [("without", ["-noStreet"]), ("with", [])] {
+        for (what, extra) in [("without", ["-noStreet"]), ("with", []), ("with, straight down", ["-noLean"])] {
             let app = open("35.6595,139.7005,0.35", extra + more)
-            if extra.isEmpty { pinsCame() }
+            if !extra.contains("-noStreet") { pinsCame() }
             sleep(30)
-            if extra.isEmpty { XCTAssertGreaterThan(seen().pins, 0, "No pins, so this checked nothing") }
+            if !extra.contains("-noStreet") { XCTAssertGreaterThan(seen().pins, 0, "No pins, so this checked nothing") }
             try? FileManager.default.removeItem(atPath: frames)
             let map = big(app)
             for i in 0..<5 { pan(map, up: i % 2 == 0); sleep(2) }

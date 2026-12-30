@@ -31,7 +31,7 @@ struct GuideMap: View {
         if !pins.isEmpty {
             Map(initialPosition: .region(Self.region(pins.compactMap(\.coordinate))), interactionModes: [.pan, .zoom]) {
                 ForEach(pins) { p in
-                    Annotation(p.name, coordinate: p.coordinate!, anchor: .center) { Pin(experience: p.experience) }
+                    Annotation(p.name, coordinate: p.coordinate!, anchor: .bottom) { StandingPin(face: .been(p.experience), size: 28) }
                         .annotationTitles(pins.count > 12 ? .hidden : .automatic)
                 }
             }

@@ -699,10 +699,10 @@ private struct NamedMap: View {
         GeometryReader { g in
             Map(initialPosition: .rect(PinFrame.rect(places.map(\.coordinate), in: g.size, clear: CGRect(origin: .zero, size: g.size).insetBy(dx: 56, dy: 64)))) {
                 ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
-                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { NamedPin(place: p, delay: 0.25 + 0.16 * Double(i)) }
+                    Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { NamedPin(place: p, delay: 0.25 + 0.16 * Double(i)) }
                 }
             }
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
             .allowsHitTesting(false)
             .id(Int(g.size.width))
@@ -718,7 +718,7 @@ private struct NamedPin: View {
     @State private var on = false
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        EmberPin(experience: place.experience, rating: .goBack).scaleEffect(1.3)
+        StandingPin(face: .been(place.experience), size: 34)
             .offset(y: on || still ? 0 : -46)
             .opacity(on ? 1 : 0)
             .onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.7).delay(still ? 0 : delay)) { on = true } }
@@ -951,11 +951,11 @@ private struct SaveStep: View {
             ZStack(alignment: .bottom) {
                 Map(position: $camera) {
                     ForEach(places.prefix(40), id: \.id) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, rating: .goBack) }
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .been(p.experience), size: 26) }
                             .annotationTitles(.hidden)
                     }
                 }
-                .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+                .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 .mapControlVisibility(.hidden)
                 .allowsHitTesting(false)
                 .ignoresSafeArea()
@@ -995,7 +995,7 @@ private struct SaveStep: View {
             }
             .onChange(of: leaving) { _, l in
                 guard l, !main.isEmpty else { return }
-                withAnimation(.easeInOut(duration: 0.9)) { camera = .rect(PinFrame.rect(main, in: size, clear: PinFrame.home(size, top: top))) }
+                withAnimation(.easeInOut(duration: 0.9)) { camera = .rect(PinFrame.rect(main, in: size, clear: PinFrame.home(size, top: top, card: false))) }
             }
         }
     }

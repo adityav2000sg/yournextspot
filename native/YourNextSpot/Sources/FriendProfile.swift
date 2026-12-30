@@ -281,13 +281,14 @@ struct FriendProfileView: View {
             if store.friends.contains(where: { $0.id == friend.id }) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        NavigationLink(value: Route.chat(friend)) { Label("Message \(TasteMatch.first(friend.name))", systemImage: "bubble.left") }
                         MuteButton(friend: friend)
                         Button("Report", systemImage: "flag") { reporting = true }
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
                     } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More for \(friend.name)")
                     .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
-                        ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                        ForEach(ReportReason.all, id: \.1) { label, reason in
                             Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
                         }
                     }

@@ -164,6 +164,7 @@ struct SocialHooks: ViewModifier {
                 Push.register()
                 await SignOutQueue.flush()
                 await store.pullFriends()
+                await Chats.shared.load()
                 await social.refresh()
                 FriendWatch.announce(store: store)
                 FriendWatch.markSeen(store: store, social: social)

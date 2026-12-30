@@ -183,7 +183,7 @@ final class Reactions: ObservableObject {
         guard ok else { return }
         withAnimation(Weight.fade) { comments[visitId]?.removeAll { $0.id == c.id } }
         if var s = counts[visitId] { s.comments = max(0, s.comments - 1); counts[visitId] = s }
-        Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
+        Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
     }
 
     // MARK: Demo (-demo): believable chilis and a short back-and-forth
@@ -377,7 +377,7 @@ struct VisitConversation: View {
             }
             if !c.mine {
                 Menu {
-                    ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
+                    ForEach(ReportReason.forWords, id: \.1) { label, reason in
                         Button(label) { Task { await reactions.report(c, on: visitId, reason: reason) } }
                     }
                 } label: { Label("Report comment", systemImage: "flag") }

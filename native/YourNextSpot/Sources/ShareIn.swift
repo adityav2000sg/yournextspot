@@ -36,6 +36,14 @@ enum SpotFinder {
         return source.hasPrefix("From ") ? String(localized: "From \(String(source.dropFirst(5)))") : loc(source)
     }
 
+    /// Instagram, Facebook and Threads don't let apps read their pages, so Chili never opens one: from there, it goes by the
+    /// words that came with the link, a screenshot, or the name you type.
+    static func isMeta(_ url: URL) -> Bool {
+        let h = url.host()?.lowercased() ?? ""
+        return ["instagram.com", "instagr.am", "ig.me", "facebook.com", "fb.com", "fb.watch", "fb.me", "threads.net", "threads.com"]
+            .contains { h == $0 || h.hasSuffix("." + $0) }
+    }
+
     /// Words a caption uses that are never a place's name.
     private static let stop: Set<String> = ["the", "a", "best", "top", "my", "new", "this", "food", "foodie", "eats", "date night", "must try",
         "hidden gem", "brunch", "coffee", "cafe", "café", "bar", "bars", "restaurant", "restaurants", "spot", "spots", "fyp", "foryou",
@@ -133,6 +141,7 @@ enum SpotFinder {
 
     /// When the server's reader can't help: the page's own title (og:title, then <title>).
     static func pageTitle(_ url: URL) async -> String? {
+        guard !isMeta(url) else { return nil }
         var req = URLRequest(url: url, timeoutInterval: 6)
         req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
         guard let (data, _) = try? await URLSession.shared.data(for: req), let html = String(data: data.prefix(300_000), encoding: .utf8) else { return nil }
@@ -162,6 +171,16 @@ final class ShareIn: ObservableObject {
     @Published var source = "Shared with Chili"
     /// The caption or the screenshot's best line, shown small under the title.
     @Published var caption: String?
+    /// Only a link came, from an app that keeps the words to itself: the name has to come from you.
+    @Published var linkOnly = false
+    /// The Reel, post or page itself, sent along with the place.
+    var link: URL? { current?.url.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil } }
+    /// What opens once this has closed: the log card, for "I've been".
+    private var logNext: Place?
+    /// Or the chat, after sending it to a friend.
+    private var talkNext: Friend?
+    /// Who it's for, when their face was tapped in the iPhone's share row.
+    var to: Friend? { current?.to.flatMap { id in Store.shared.friends.first { $0.id == id } }.flatMap { Chats.shared.canChat?.contains($0.id) == true ? $0 : nil } }
     private var queue: [SharedThing] = []
     private var city: String?
 
@@ -181,12 +200,29 @@ final class ShareIn: ObservableObject {
     func finished() {
         if let t = current { ShareInbox.remove(imageOf: t) }
         current = nil
+        if let p = logNext {
+            // The rest of the queue waits until the log card has closed (RootView checks again then).
+            logNext = nil
+            Task { try? await Task.sleep(for: .seconds(0.45)); Trips.shared.logDate = nil; Trips.shared.logPlace = p }
+            return
+        }
+        if let f = talkNext {
+            talkNext = nil
+            // Any page or sheet that was open stays under it: the chat is on Friends.
+            Task { try? await Task.sleep(for: .seconds(0.3)); AppRouter.shared.tab = "friends"; AppRouter.shared.openChat = f }
+            guard !queue.isEmpty else { return }
+        }
         // The next one after the sheet has gone.
         if !queue.isEmpty { Task { try? await Task.sleep(for: .seconds(0.6)); next() } }
     }
 
+    /// "I've been": the log card for it, once this sheet is out of the way.
+    func log(_ p: Place) { logNext = p }
+    /// Sent to them: their chat, once this sheet is out of the way.
+    func talk(to f: Friend) { talkNext = f }
+
     private func find(_ t: SharedThing) async {
-        phase = .reading; caption = nil; city = nil
+        phase = .reading; caption = nil; city = nil; linkOnly = false
         let url = t.url.flatMap(URL.init(string:))
         source = SpotFinder.source(url: url, image: t.image != nil)
         var names: [String] = []
@@ -219,27 +255,24 @@ final class ShareIn: ObservableObject {
             names = SpotFinder.names(in: text)
         }
         names = names.reduce(into: [String]()) { acc, n in if !acc.contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { acc.append(n) } }
-        guard !names.isEmpty else { phase = .nothing; return }
+        guard !names.isEmpty else {
+            linkOnly = t.image == nil && (caption ?? "").isEmpty && url.map(SpotFinder.isMeta) == true
+            phase = .nothing; return
+        }
         if near == nil { near = await SpotFinder.centre(city: city, store: Store.shared) }
         let items = await SpotFinder.search(names, near: near)
         guard current?.id == t.id else { return }
         phase = items.isEmpty ? .nothing : .found(items)
     }
 
-    /// A name typed by hand when nothing matched.
-    func search(_ name: String) async {
-        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !n.isEmpty else { return }
-        phase = .reading
-        let near = await SpotFinder.centre(city: city, store: Store.shared)
-        let items = await SpotFinder.search([n], near: near)
-        phase = items.isEmpty ? .nothing : .found(items)
-    }
-
     #if DEBUG
-    /// -shareIn demo: the confirm sheet with three made-up matches, no network. -shareIn <link or text>: the real thing.
+    /// -shareIn demo: the confirm sheet with three made-up matches, no network; -shareIn one: just one, so it's sure;
+    /// -shareIn reel: an Instagram link with nothing else. -shareIn <link or text>: the real thing.
     func seedDemo(_ value: String) {
-        if value == "demo" {
+        if value == "reel" {
+            current = SharedThing(url: "https://www.instagram.com/reel/abc/")
+            source = "From Instagram"; caption = nil; linkOnly = true; phase = .nothing
+        } else if value == "demo" || value == "one" {
             func item(_ name: String, _ lat: Double, _ lng: Double, _ cat: MKPointOfInterestCategory) -> MKMapItem {
                 let i = MKMapItem(placemark: MKPlacemark(coordinate: .init(latitude: lat, longitude: lng),
                                                          addressDictionary: ["City": "Singapore", "SubLocality": "Dempsey"]))
@@ -251,6 +284,7 @@ final class ShareIn: ObservableObject {
             caption = "The smoked pulled pork brioche at 📍Burnt Ends is worth the queue. Then drinks at Atlas."
             phase = .found([item("Burnt Ends", 1.3053, 103.8103, .restaurant), item("Atlas", 1.3005, 103.8590, .nightlife),
                             item("Burnt Ends Bakery", 1.3049, 103.8099, .bakery)])
+            if value == "one", case .found(let all) = phase { phase = .found([all[0]]) }
         } else {
             let isURL = URL(string: value)?.scheme?.hasPrefix("http") == true
             queue.append(SharedThing(url: isURL ? value : nil, text: isURL ? nil : value))
@@ -260,14 +294,25 @@ final class ShareIn: ObservableObject {
     #endif
 }
 
+/// What was shared, turned into a place: keep it, log it or send it on. Sure of it, it says so; not sure, it asks.
 struct ShareInSheet: View {
     @EnvironmentObject var store: Store
     @ObservedObject var model = ShareIn.shared
+    @StateObject private var search = PlaceSearch()
     @Environment(\.dismiss) private var dismiss
-    @State private var picked = 0
-    @State private var typed = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Chosen from the list, or found by typing.
+    @State private var chosen: Place?
+    /// "Another place": the box to type its name.
     @State private var searching = false
     @FocusState private var typing: Bool
+
+    private var sure: Place? {
+        if searching { return nil }
+        if let chosen { return chosen }
+        if case .found(let items) = model.phase, items.count == 1 { return Place(item: items[0]) }
+        return nil
+    }
 
     var body: some View {
         ScrollView {
@@ -282,51 +327,75 @@ struct ShareInSheet: View {
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
         .background(Theme.ground)
         .animation(Weight.fade, value: model.phase)
+        .animation(Weight.fade, value: chosen)
+        .animation(Weight.fade, value: searching)
         .presentationDetents([.medium, .large])
         .padSheet()   // iPad: a centred form, not a page-wide sheet
         .presentationBackground(Theme.ground)
-        .onChange(of: model.phase) { _, _ in picked = 0; searching = false }
+        .onChange(of: model.phase) { _, _ in chosen = nil; searching = false; search.query = "" }
     }
 
     @ViewBuilder private var content: some View {
-        switch model.phase {
-        case .reading:
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Finding the spot…").typo(.title).foregroundStyle(Ember.ink)
-                captionLine
-                ProgressView().tint(Ember.ink)
-            }
-        case .found(let items):
-            VStack(alignment: .leading, spacing: 16) {
-                Text(items.count == 1 ? "Is this the one?" : "Which one is it?").typo(.title).foregroundStyle(Ember.ink)
-                captionLine
-                VStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                        if i > 0 { Hairline().padding(.leading, 16) }
-                        matchRow(item, on: i == picked) { picked = i }
-                    }
+        if let p = sure {
+            found(p)
+        } else if searching {
+            asking(title: String(localized: "Which place is it?"), text: nil)
+        } else {
+            switch model.phase {
+            case .reading:
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Finding the spot…").typo(.title).foregroundStyle(Ember.ink)
+                    captionLine
+                    ProgressView().tint(Ember.ink)
                 }
-                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .sensoryFeedback(.selection, trigger: picked)
-                let p = Place(item: items[min(picked, items.count - 1)])
-                let saved = store.wantToGo.contains(p)
-                EmberButton(title: saved ? String(localized: "Already on your Hit list") : String(localized: "I want to go"), icon: saved ? "checkmark" : "plus") { add(p) }
-                    .disabled(saved)
-                    .padding(.top, 4)
-                Button("None of these") { withAnimation(Weight.fade) { searching = true }; typing = true }
-                    .buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
-                if searching { searchField }
-            }
-        case .nothing:
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Couldn't spot a place in that.").typo(.title).foregroundStyle(Ember.ink)
-                captionLine
-                Text("Type the name and we'll look it up.").font(.body).foregroundStyle(Ember.ink2)
-                searchField
+            case .found(let items):
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Which one is it?").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    captionLine
+                    rows(items.map { Place(item: $0) })
+                    anotherPlace
+                }
+            case .nothing:
+                asking(title: model.linkOnly ? String(localized: "Which place is it?") : String(localized: "Couldn't spot a place in that."),
+                       text: model.linkOnly ? String(localized: "Only the link came across, not the words. Type the name here, or share a screenshot of the post and Chili reads it off that.")
+                                            : String(localized: "Type the name and we'll look it up."))
             }
         }
+    }
+
+    /// Sure of the place: its name, and the three things to do with it.
+    private func found(_ p: Place) -> some View {
+        let saved = store.wantToGo.contains(p)
+        // Side by side, or one under the other when the words are large.
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                FullName(p.name, step: .large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text(p.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                captionLine
+            }
+            // Their face was tapped in the iPhone's share row: sending it to them comes first.
+            if let f = model.to {
+                EmberButton(title: String(localized: "Send it to \(FirstName.of(f.name))"), icon: "paperplane.fill") {
+                    Chats.shared.send(p, link: model.link, to: f); model.talk(to: f); dismiss()
+                }
+            }
+            layout {
+                EmberButton(title: saved ? String(localized: "On your Hit list") : String(localized: "I want to go"), icon: saved ? "checkmark" : nil) { add(p) }
+                    .disabled(saved)
+                Button("I've been") { model.log(p); dismiss() }.buttonStyle(.quiet)
+            }
+            SendRow(place: p, link: model.link) { f in model.talk(to: f); dismiss() }
+            anotherPlace
+        }
+    }
+
+    private var anotherPlace: some View {
+        Button("Another place") { chosen = nil; searching = true; typing = true }
+            .buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
     }
 
     @ViewBuilder private var captionLine: some View {
@@ -335,37 +404,52 @@ struct ShareInSheet: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 12) {
-            TextField("", text: $typed).hint("Restaurant, café or bar", empty: typed.isEmpty)
+    /// The name, typed. Places turn up as you type.
+    private func asking(title: String, text: String?) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title).typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            captionLine
+            if let text { Text(text).font(.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+            TextField("", text: $search.query).hint("Restaurant, café or bar", empty: search.query.isEmpty)
                 .focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .padding(.horizontal, 16).frame(minHeight: 48)
                 .quiet(Capsule())
-                .onSubmit { Task { await model.search(typed) } }
-            GlassButton(title: String(localized: "Search"), height: 48) { Task { await model.search(typed) } }
-                .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityIdentifier("sharein.name")
+            if search.query.trimmingCharacters(in: .whitespaces).count >= 2 {
+                if !search.items.isEmpty {
+                    rows(search.items.prefix(6).map { Place(item: $0) })
+                } else if search.loading {
+                    ProgressView().tint(Ember.ink)
+                } else {
+                    Text("No restaurants, cafés or bars by that name. Try fewer words.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
-    private func matchRow(_ item: MKMapItem, on: Bool, tap: @escaping () -> Void) -> some View {
-        let p = Place(item: item)
-        return Button(action: tap) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                    Text(p.kindLine)
-                        .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
+    private func rows(_ places: [Place]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(places.enumerated()), id: \.offset) { i, p in
+                Button { typing = false; searching = false; chosen = p } label: {
+                    HStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4)
+                            Text(p.kindLine).font(.subheadline).foregroundStyle(Ember.ink2)
+                        }
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        EmberChevron()
+                    }
+                    .padding(.vertical, 12).frame(minHeight: 56).contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(on ? Ember.ember : Ember.ink3)
-                    .accessibilityHidden(true)
+                .buttonStyle(.row)
+                .lineAbove(i > 0)
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(minHeight: 56)
         }
-        .buttonStyle(.row)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .padding(.horizontal, 16)
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .sensoryFeedback(.selection, trigger: chosen)
     }
 
     private func add(_ p: Place) {

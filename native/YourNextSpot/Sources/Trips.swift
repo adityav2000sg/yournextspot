@@ -66,8 +66,16 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         if notification.request.content.userInfo["kind"] as? String == "friends" {
             Task { @MainActor in await Store.shared.pullFriends() }
         }
+        // Something said in a chat: Friends catches up, and nothing drops over the chat you're reading it in.
+        let said = notification.request.content.userInfo["kind"] as? String == "chat" ? notification.request.content.userInfo["friendId"] as? String : nil
+        if let said {
+            Task { @MainActor in await Chats.shared.load(force: true); if Chats.shared.onScreen == said { await Chats.shared.refresh(said) } }
+        }
         // On the main thread, like the answer below.
-        DispatchQueue.main.async { done([.banner, .sound]) }
+        DispatchQueue.main.async {
+            let reading = said != nil && MainActor.assumeIsolated { Chats.shared.onScreen == said }
+            done(reading ? [] : [.banner, .sound])
+        }
     }
 
     // Not the `async` version of this: that one answers iOS off the main thread, and iOS then closes the app

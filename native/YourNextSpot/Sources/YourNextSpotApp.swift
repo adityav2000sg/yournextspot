@@ -110,6 +110,8 @@ enum Route: Hashable {
     case whereNow
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
+    /// You and a friend, about places.
+    case chat(Friend)
     /// Your verdicts beside the published best lists.
     case critics
     /// Trip mode: your trips, and one of them.
@@ -295,7 +297,7 @@ struct RootView: View {
             Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
             #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
-                .badge(store.incoming.count)
+                .badge(store.incoming.count + store.chatsWaiting)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
@@ -338,7 +340,7 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
+                if API.token != nil { await store.pullFriends(); await Chats.shared.load(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
             }
         }
         // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).
@@ -362,7 +364,7 @@ struct RootView: View {
                     Task { await session.refresh() }
                 }
                 Task {
-                    await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount)
+                    await store.flush(); await store.pullFriends(); await Chats.shared.load(force: true); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount)
                     await ClosedPlaces.shared.refresh(store)   // at most once a day per place
                 }
                 #if !APPCLIP
@@ -392,7 +394,13 @@ struct RootView: View {
                 .environment(\.zoomSpace, zoomSpace).environment(\.zoomSources, zoomSources)
         }
         .task { await showdown.listenForSharePlay() }
-        .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
+        .sheet(item: $trips.logPlace, onDismiss: {
+            trips.logDate = nil
+            #if !APPCLIP
+            // More was shared to Chili than the one just logged.
+            shareIn.check()
+            #endif
+        }) { p in
             QuickLogView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
         .sheet(item: $router.quickLog) { s in QuickLogView(start: s).environmentObject(store).environmentObject(session) }
@@ -913,6 +921,7 @@ extension View {
                 case .friendsOf(let f): FriendsOfFriendView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
+                case .chat(let f): ChatView(friend: f)
                 case .critics:
                     #if APPCLIP
                     EmptyView()

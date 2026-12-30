@@ -51,6 +51,12 @@ type Person = { id: string; displayName: string | null; avatarAt: Date | null };
 const person = (u: Person) => ({ id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null });
 const personSelect = { id: true, displayName: true, avatarAt: true } as const;
 
+/** The same split, whatever order its people are in. */
+function sameBill(a: Bill, b: Bill): boolean {
+  const flat = (x: Bill) => stableJson({ ...x, parts: x.parts.map((p) => stableJson(p)).sort() });
+  return flat(a) === flat(b);
+}
+
 async function friendIdsOf(userId: string): Promise<Set<string>> {
   const rows = await prisma.friendship.findMany({
     where: { status: "accepted", OR: [{ requesterId: userId }, { addresseeId: userId }] },
@@ -261,6 +267,12 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   const now = await prisma.outing.findUnique({ where: { id: outingId }, select: { bill: true, guests: true } });
   const billKept = Boolean(body.data.newBill && bill && now?.bill && stableJson(bill) !== stableJson(now.bill));
   if (billKept) bill = undefined;
+  // An app before 1.3.6 (it sends no `takenOff`) sends its bill along with every edit, and never hears of a friend's
+  // newer one. The very bill it sent last time isn't a change to the bill.
+  const raw = body.data.clearBill ? undefined : body.data.bill;
+  const last = raw ? (await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } }, select: { sentBill: true } }))?.sentBill : null;
+  const again = Boolean(raw && last && sameBill(last as unknown as Bill, raw));
+  if (again && takenOff === undefined) bill = undefined;
   const what: SharedPart[] = [];
   if (bill !== undefined && stableJson(bill) !== stableJson(now?.bill)) what.push("bill");
   if ((guests !== undefined && stableJson(guests) !== stableJson(now?.guests ?? [])) || add.length || remove.length) what.push("who");
@@ -275,6 +287,9 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
       },
     });
   }
+
+  // Only once it's in: sent again because the first try failed, it still has to count.
+  if (raw && !again) await prisma.outingMember.updateMany({ where: { outingId, userId }, data: { sentBill: raw as unknown as Prisma.InputJsonValue } });
 
   // A guest taken off the table loses their unused link.
   if (guests !== undefined) {

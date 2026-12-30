@@ -442,3 +442,49 @@ test("a bill typed by somebody who never saw there was one doesn't replace it", 
     for (let i = 0; i < 2; i++) { const r = await cleo.tag("c2", first); assert.equal(r.billKept, undefined); assert.equal(r.outing.bill.total, 90); }
   } finally { await t.done(); }
 });
+
+test("an app before 1.3.6 sending its old bill again doesn't undo a friend's newer one", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), cleo = await t.join("Cleo Ong");
+    await t.befriend(a, cleo);
+    const bill = (c: number, n: number) => ({ currency: "S$", total: c + n, mode: "amount", parts: [{ userId: cleo.id, value: c }, { userId: a.id, value: n }] });
+    const old = { friendIds: [a.id], guests: [] };
+    const now = { takenOff: [], namesOff: [] };
+    await cleo.log("o1");
+    const one = (await cleo.tag("o1", { ...old, bill: bill(30, 60) })).outing;
+    await a.log("o2", { outingId: one.id });
+    const total = async () => (await a.call("GET", `/outings/${one.id}`)).outing.shares.find((s: Json) => s.userId === cleo.id)?.amount;
+    // Ana puts it right on 1.3.6. Cleo's older app only changes a rating, and sends its bill along, in any order.
+    await a.tag("o2", { friendIds: [cleo.id], guests: [], bill: bill(70, 20), ...now });
+    await cleo.tag("o1", { ...old, bill: { ...bill(30, 60), parts: [...bill(30, 60).parts].reverse() } });
+    assert.equal(await total(), 70);
+    // Really changed there: that counts, and so does putting the first one back after it.
+    await cleo.tag("o1", { ...old, bill: bill(50, 40) });
+    assert.equal(await total(), 50);
+    await cleo.tag("o1", { ...old, bill: bill(30, 60) });
+    assert.equal(await total(), 30);
+    // From 1.3.6 a bill is only sent when it was changed, so the same one twice is meant.
+    await a.tag("o2", { friendIds: [cleo.id], guests: [], bill: bill(50, 40), ...now });
+    await cleo.tag("o1", { ...old, bill: bill(30, 60), ...now });
+    assert.equal(await total(), 30);
+  } finally { await t.done(); }
+});
+
+test("your part of a bill keeps the table's total beside it, so it goes on following the bill", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee");
+    await a.log("p1", { answers: { _day: "2026-12-29" } });
+    // The phone worked out S$60 of S$90 by itself and never sent it. Now the split is changed: only `cost` is new to it.
+    await a.log("p1", { answers: { _day: "2026-12-29", cost: "S$20", costTable: "S$90" }, changed: [], changedAnswers: ["cost"] });
+    const answers = async () => (await a.visits())[0].answers;
+    assert.deepEqual(await answers(), { _day: "2026-12-29", cost: "S$20", costTable: "S$90" });
+    // An amount typed for yourself after that has no table to it.
+    await a.log("p1", { answers: { _day: "2026-12-29", cost: "S$25" }, changed: [], changedAnswers: ["cost"] });
+    assert.deepEqual(await answers(), { _day: "2026-12-29", cost: "S$25" });
+    // Something else changed: neither is touched.
+    await a.log("p1", { answers: { _day: "2026-12-29", order: "Noodles" }, changed: [], changedAnswers: ["order"] });
+    assert.equal((await answers()).cost, "S$25");
+  } finally { await t.done(); }
+});

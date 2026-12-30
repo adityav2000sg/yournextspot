@@ -23,7 +23,11 @@ export function pickEdit<T extends { answers: Record<string, string>; withNames:
   for (const f of edit.changed) for (const k of FIELDS[f] ?? []) if (k in data) out[k] = (data as Record<string, unknown>)[k];
   if (edit.changedAnswers?.length) {
     const answers = { ...((now.answers ?? {}) as Record<string, string>) };
-    for (const k of edit.changedAnswers) {
+    // Your part and the table's total are one thing: with only one of them new, the app takes your part for an amount you
+    // typed yourself, and it stops following the bill.
+    const cost = ["cost", "costTable"];
+    const keys = edit.changedAnswers.some((k) => cost.includes(k)) ? new Set([...edit.changedAnswers, ...cost]) : edit.changedAnswers;
+    for (const k of keys) {
       if (k in data.answers) answers[k] = data.answers[k];
       else delete answers[k];
     }

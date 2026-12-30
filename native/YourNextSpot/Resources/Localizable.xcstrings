@@ -74954,31 +74954,31 @@
         }
       }
     },
-    "Thanks. We'll look at it within 24 hours.": {
+    "Thanks. We'll look at it within 24 to 48 hours.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gracias. Lo revisaremos en menos de 24 horas."
+            "value": "Gracias. Lo revisaremos en un plazo de 24 a 48 horas."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obrigado pelo aviso. Vamos analisar em até 24 horas."
+            "value": "Obrigado pelo aviso. Vamos analisar em 24 a 48 horas."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obrigado. Vamos ver isto nas próximas 24 horas."
+            "value": "Obrigado. Vamos ver isto nas próximas 24 a 48 horas."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dzięki. Przyjrzymy się temu w ciągu 24 godzin."
+            "value": "Dzięki. Przyjrzymy się temu w ciągu 24–48 godzin."
           }
         }
       }

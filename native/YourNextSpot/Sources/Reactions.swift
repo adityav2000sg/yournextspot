@@ -183,7 +183,7 @@ final class Reactions: ObservableObject {
         guard ok else { return }
         withAnimation(Weight.fade) { comments[visitId]?.removeAll { $0.id == c.id } }
         if var s = counts[visitId] { s.comments = max(0, s.comments - 1); counts[visitId] = s }
-        Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
+        Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
     }
 
     // MARK: Demo (-demo): believable chilis and a short back-and-forth

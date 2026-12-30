@@ -3,6 +3,7 @@ import path from "node:path";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { forgetAccount } from "./auth.js";
+import { tidyCrewChats } from "./chats.js";
 import { forgetReporter } from "./moderation.js";
 import { removePrefix } from "./r2.js";
 import { deleteCloudPhotos } from "../routes/cloudPhotos.js";
@@ -33,6 +34,8 @@ export async function deleteAccount(userId: string) {
     prisma.user.deleteMany({ where: { id: userId } }),   // deleteMany: a second tap finds nothing and doesn't throw
   ]);
   forgetAccount(userId);
+  // A crew's chat goes on without them, and without what they said.
+  await tidyCrewChats(rooms.map((r) => r.roomId));
   await dropIfEmpty(outings.map((o) => o.outingId));
   await prisma.outing.updateMany({ where: { creatorId: userId }, data: { creatorId: null } });
   await prisma.outing.updateMany({ where: { editedById: userId }, data: { editedById: null, editedAt: null } });

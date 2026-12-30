@@ -26,7 +26,7 @@ async function table() {
     const token = signToken({ userId: user.id, email: user.email! });
     const raw = async (method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: Json }> => {
       const res = await fetch(base + path, {
-        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...more },
+        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-store-country": "SGP", "x-time-zone": "Asia/Singapore", ...more },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const text = await res.text();

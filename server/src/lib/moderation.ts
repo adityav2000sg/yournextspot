@@ -24,7 +24,7 @@ export const CUT_OFF = {
 const STILL_THEIRS = [
   /^me(\/|$)/, /^auth\//,                                  // settings, signing out, deleting the account (with DELETE)
   /^visits\/[^/]+$/, /^visits\/[^/]+\/photos$/, /^photos\/[^/]+\/done$/, /^rankings$/, /^calendar\//,
-  /^lists\/[^/]+$/, /^lists\/by-id\/[^/]+\/leave$/, /^crews\/[^/]+\/leave$/, /^outings\/[^/]+\/decline$/,
+  /^lists\/[^/]+$/, /^lists\/by-id\/[^/]+\/leave$/, /^crews\/[^/]+\/leave$/, /^chats\/crews\/[^/]+\/leave$/, /^outings\/[^/]+\/decline$/,
   /^friends\/[^/]+\/mute$/, /^blocks\//, /^reports$/, /^activity\/seen$/,
   /^recs\//, /^ask\//, /^critics$/, /^receipt\/read$/, /^place-photo\//, /^links\/read$/, /^links\/place\/find$/, /^pro\/seen$/, /^shared$/, /^instagram\//,
 ];
@@ -75,7 +75,7 @@ export async function forgetGoneReporters() {
 
 // ---------- Telling them ----------
 
-export type Removed = { kind: "visit" | "comment" | "message"; name: string } | { kind: "ban" };
+export type Removed = { kind: "visit" | "comment" | "message" | "crew"; name: string } | { kind: "ban" };
 
 const clip = (s: string) => (s.length > 200 ? `${s.slice(0, 197)}...` : s);
 
@@ -109,11 +109,11 @@ export function removalEmail(r: Removed, lang: Lang, write?: string): { subject:
   }
   const what = clip(r.name);
   const say: Record<Lang, [string, string]> = {
-    en: ["We took something of yours down on Chili", { visit: `We removed your visit to ${what}.`, comment: `We removed your comment: "${what}"`, message: `We removed your message: "${what}"` }[r.kind] + " Somebody reported it, and we found it broke Chili's rules."],
-    es: ["Hemos retirado algo tuyo en Chili", { visit: `Hemos retirado tu visita a ${what}.`, comment: `Hemos retirado tu comentario: "${what}"`, message: `Hemos retirado tu mensaje: "${what}"` }[r.kind] + " Alguien lo denunció y vimos que no cumplía las normas de Chili."],
-    "pt-BR": ["Removemos algo seu no Chili", { visit: `Removemos sua visita a ${what}.`, comment: `Removemos seu comentário: "${what}"`, message: `Removemos sua mensagem: "${what}"` }[r.kind] + " Alguém denunciou, e vimos que não seguia as regras do Chili."],
-    "pt-PT": ["Removemos algo teu no Chili", { visit: `Removemos a tua visita a ${what}.`, comment: `Removemos o teu comentário: "${what}"`, message: `Removemos a tua mensagem: "${what}"` }[r.kind] + " Alguém denunciou, e vimos que não cumpria as regras do Chili."],
-    pl: ["Usunęliśmy coś twojego z Chili", { visit: `Usunęliśmy twoją wizytę: ${what}.`, comment: `Usunęliśmy twój komentarz: "${what}"`, message: `Usunęliśmy twoją wiadomość: "${what}"` }[r.kind] + " Ktoś to zgłosił i okazało się, że łamie to zasady Chili."],
+    en: [r.kind === "crew" ? "We took a crew you were in down on Chili" : "We took something of yours down on Chili", { visit: `We removed your visit to ${what}.`, comment: `We removed your comment: "${what}"`, message: `We removed your message: "${what}"`, crew: `We removed the crew "${what}" and its chat.` }[r.kind] + " Somebody reported it, and we found it broke Chili's rules."],
+    es: [r.kind === "crew" ? "Hemos retirado una pandilla en la que estabas" : "Hemos retirado algo tuyo en Chili", { visit: `Hemos retirado tu visita a ${what}.`, comment: `Hemos retirado tu comentario: "${what}"`, message: `Hemos retirado tu mensaje: "${what}"`, crew: `Hemos retirado la pandilla "${what}" y su chat.` }[r.kind] + " Alguien lo denunció y vimos que no cumplía las normas de Chili."],
+    "pt-BR": [r.kind === "crew" ? "Removemos uma turma em que você estava" : "Removemos algo seu no Chili", { visit: `Removemos sua visita a ${what}.`, comment: `Removemos seu comentário: "${what}"`, message: `Removemos sua mensagem: "${what}"`, crew: `Removemos a turma "${what}" e a conversa dela.` }[r.kind] + " Alguém denunciou, e vimos que não seguia as regras do Chili."],
+    "pt-PT": [r.kind === "crew" ? "Removemos um grupo em que estavas" : "Removemos algo teu no Chili", { visit: `Removemos a tua visita a ${what}.`, comment: `Removemos o teu comentário: "${what}"`, message: `Removemos a tua mensagem: "${what}"`, crew: `Removemos o grupo "${what}" e a conversa dele.` }[r.kind] + " Alguém denunciou, e vimos que não cumpria as regras do Chili."],
+    pl: [r.kind === "crew" ? "Usunęliśmy ekipę, do której należysz" : "Usunęliśmy coś twojego z Chili", { visit: `Usunęliśmy twoją wizytę: ${what}.`, comment: `Usunęliśmy twój komentarz: "${what}"`, message: `Usunęliśmy twoją wiadomość: "${what}"`, crew: `Usunęliśmy ekipę „${what}” i jej czat.` }[r.kind] + " Ktoś to zgłosił i okazało się, że łamie to zasady Chili."],
   };
   return { subject: say[lang][0], text: `${say[lang][1]}\n\n${again[lang]}` };
 }

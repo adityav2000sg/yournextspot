@@ -18,8 +18,8 @@ export async function pushToEditors(alert: Alert, collapseId: string): Promise<b
 }
 
 /** What an editor's phone says about a new report. Shown on a lock screen, so no names and none of the words. */
-export function reportAlert(kind: "message" | "comment" | "post" | "person", reason: string, waiting: number): Alert {
-  const what = { message: "a message", comment: "a comment", post: "a post", person: "a person" }[kind];
+export function reportAlert(kind: "message" | "comment" | "post" | "person" | "crew", reason: string, waiting: number): Alert {
+  const what = { message: "a message", comment: "a comment", post: "a post", person: "a person", crew: "a crew" }[kind];
   return {
     title: urgentTitle(reason) ?? `Someone reported ${what}`,
     body: `${urgentTitle(reason) ? `It's ${what}. ` : ""}${waiting === 1 ? "1 report is waiting" : `${waiting} reports are waiting`} in Profile > Reports.`,
@@ -27,9 +27,9 @@ export function reportAlert(kind: "message" | "comment" | "post" | "person", rea
 }
 
 /** Tells the editors about a report just in. Nobody can be told: that goes in the log, because somebody has to look. */
-export async function tellEditorsOfReport(r: { id: string; reason: string; visitId: string | null; commentId: string | null; messageId: string | null }) {
+export async function tellEditorsOfReport(r: { id: string; reason: string; visitId: string | null; commentId: string | null; messageId: string | null; crewId?: string | null }) {
   const waiting = await prisma.contentReport.count({ where: { status: "open" } }).catch(() => 1);
-  const kind = r.messageId ? "message" : r.commentId ? "comment" : r.visitId ? "post" : "person";
+  const kind = r.crewId ? "crew" : r.messageId ? "message" : r.commentId ? "comment" : r.visitId ? "post" : "person";
   if (!(await pushToEditors(reportAlert(kind, r.reason, Math.max(1, waiting)), `report-${r.id}`))) {
     console.error(`[report] ${r.id} (${r.reason}) reached no editor's phone. ${waiting} waiting.`);
   }

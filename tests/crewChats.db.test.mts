@@ -154,6 +154,8 @@ test("a trip: places and days only, friends add to it, and it follows its owner'
     const after = await b.call("GET", at);
     assert.deepEqual([after.trips[0].trip.title, after.trips[0].stops.length, after.messages.at(-1).kind], ["Porto", 1, "tripnew"]);
     assert.equal((await b.call("PUT", "/chats/my-trips/trip-bbbb", { trip: null })).chats, 0);
+    assert.deepEqual((await a.call("GET", "/chats/my-trips/trip-bbbb")).stops.map((s: Json) => [s.place.name, s.name]), [["Red Frog", "Ben"]]);
+    assert.deepEqual((await b.call("GET", "/chats/my-trips/trip-bbbb")).stops, []);
     await a.call("DELETE", `/chats/trips/${card}/stops/${red.placeKey}`);
     assert.equal((await b.call("GET", at)).messages.filter((m: Json) => m.kind === "stop").length, 0);
     await a.call("PUT", "/chats/my-trips/trip-bbbb", { trip: null });

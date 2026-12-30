@@ -48,6 +48,11 @@ final class Tables: ObservableObject {
         let k = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
         all = k.all; open = k.open; tried = k.tried; draft = nil
     }
+    /// Signed in. Tables kept before there was an account are theirs; otherwise the ones they left here come back.
+    func back(for id: String) {
+        guard owner != id else { return }
+        if owner == nil, !all.isEmpty || open != nil { UserDefaults.standard.removeObject(forKey: key); owner = id; save() } else { load() }
+    }
     /// Signed out: put away under their name, or gone with a deleted account. Nothing about their evenings stays on screen.
     func reset(parkFor id: String?) {
         all.forEach(quiet)

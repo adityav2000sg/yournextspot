@@ -194,6 +194,20 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual(visits(mia).count, 1)
     }
 
+    /// A visit's link tapped with no signal: it says so, keeps the link, and the friend and the visit are there once there's signal.
+    func testAVisitsLinkOpenedWithNoSignalTurnsUpLater() {
+        let mia = person("Mia"), key = log(ana, Self.cafe, with: ["Mia"], tag: [], guests: ["Mia"])
+        let token = URL(string: link(from: ana, "Mia", key: key))?.lastPathComponent ?? ""
+        open(as: mia, "-noSignal", "25")
+        app.open(URL(string: "yournextspot://outing/" + token)!)
+        XCTAssertTrue(shows("Check your connection", 12), "Nothing said there was no signal")
+        XCTAssertEqual(outings(mia).count + invites(mia).count, 0)
+        shot("no signal")
+        until("the link gone up by itself", 50) { self.invites(mia).count + self.outings(mia).count == 1 }
+        XCTAssertTrue(shows("Tanjong Beans", 15), "The visit didn't turn up on Mia's phone")
+        shot("signal again")
+    }
+
     private func joinByLink(_ p: Someone, of inviter: Someone) {
         let me = (raw("GET", "/me", inviter).1 as? [String: Any])?["user"] as? [String: Any]
         let u = URLComponents(string: me?["inviteUrl"] as? String ?? "")

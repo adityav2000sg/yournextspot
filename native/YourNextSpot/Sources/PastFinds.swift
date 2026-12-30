@@ -106,7 +106,7 @@ final class PastFinds: ObservableObject {
         before?.cancel()
         task = Task {
             await before?.value
-            await read(items)
+            await read(items.map { i in { try? await i.loadTransferable(type: Data.self) } })
             await look()
         }
     }
@@ -119,15 +119,15 @@ final class PastFinds: ObservableObject {
         task = Task { await before?.value; await look() }
     }
 
-    private func read(_ items: [PhotosPickerItem]) async {
+    private func read(_ items: [() async -> Data?]) async {
         var got: [PastPhoto] = [], gone = Left()
         let dir = Self.folder
         let have = Set(finds.flatMap(\.files) + waiting.flatMap { $0.photos.map(\.id) })
         // One at a time: thirty full photos at once is more memory than an iPhone gives an app.
-        for (n, item) in items.enumerated() {
+        for (n, load) in items.enumerated() {
             guard !Task.isCancelled else { Self.forget(got.map(\.id).filter { !have.contains($0) }); return }
             reading = (n, items.count)
-            guard let data = try? await item.loadTransferable(type: Data.self) else { gone.unread += 1; continue }
+            guard let data = await load() else { gone.unread += 1; continue }
             let one = await Task.detached(priority: .userInitiated) { PhotoReader.read(data, into: dir) }.value
             switch one {
             case .photo(let p): if !have.contains(p.id), !got.contains(where: { $0.id == p.id }) { got.append(p) }
@@ -291,6 +291,36 @@ final class PastFinds: ObservableObject {
     }
 
     #if DEBUG
+    /// scripts/past-check.sh, on a Mac: -demo -import -pastFolder <folder> reads a folder of real photos exactly as picked ones
+    /// are, and writes chili-check.html beside them, to mark right or wrong. No account, so nothing goes to Chili's server.
+    func check(folder: URL) async {
+        wipe()
+        let kinds: Set<String> = ["heic", "heif", "jpg", "jpeg", "png"]
+        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { kinds.contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        reading = (0, files.count)
+        await read(files.map { f in { try? Data(contentsOf: f) } })
+        while !waiting.isEmpty { await look(); if stalled { stalled = false; try? await Task.sleep(for: .seconds(30)) } }
+        func safe(_ s: String) -> String { s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
+        let cards = finds.enumerated().map { n, f -> String in
+            let shots = f.files.prefix(4).compactMap { Self.image($0)?.preparingThumbnail(of: CGSize(width: 480, height: 480))?.jpegData(compressionQuality: 0.7)?.base64EncodedString() }
+                .map { "<img src='data:image/jpeg;base64,\($0)'>" }.joined()
+            let named = f.options.first.map { !$0.clues.isEmpty } ?? false
+            let kind = named ? "named" : f.options.isEmpty ? "blank" : "asked"
+            let list = f.options.map { "<li>\(safe($0.place.name)) <small>\(safe($0.place.area)) \($0.clues.map(\.rawValue).sorted().joined(separator: ", "))</small></li>" }.joined()
+            let marks = kind == "blank" ? "" : ["right": named ? "The first one is right" : "It's in this list", "wrong": named ? "The first one is wrong" : "It's not in this list"].sorted { $0.key < $1.key }
+                .map { "<label><input type=radio name=q\(n) value=\($0.key) data-k=\(kind)> \($0.value)</label>" }.joined()
+            return "<section><div>\(shots)</div><p>\(safe(PastPhotosView.when(f.date)))</p>\(list.isEmpty ? "<p><b>Too many places, or too vague: Chili asks you to find it.</b></p>" : "<ul>\(list)</ul>")\(marks)</section>"
+        }.joined()
+        let blank = finds.count { $0.options.isEmpty }
+        let page = """
+        <!doctype html><meta charset=utf-8><title>Was Chili right?</title><style>body{font:17px -apple-system;max-width:720px;margin:32px auto;padding:0 16px 120px}section{border-top:1px solid #ccc;padding:20px 0}img{height:200px;border-radius:12px;margin-right:8px}label{display:block;padding:8px 0}footer{position:fixed;bottom:0;left:0;right:0;background:#8E0F1E;color:#fff;padding:16px;text-align:center}</style>
+        <h1>Was Chili right?</h1><p>\(files.count) photos. Left out: \(left.blind) with no place or time, \(left.other) with no food, drink, menu or bill, \(left.unread) that wouldn't open.</p>\(cards)<footer id=f></footer>
+        <script>const g=(k,v)=>document.querySelectorAll(`input[data-k=${k}][value=${v}]:checked`).length;function s(){f.textContent=`Named: ${g('named','right')} right, ${g('named','wrong')} wrong. Asked: ${g('asked','right')} in the list, ${g('asked','wrong')} not. Left to you: \(blank).`}document.onchange=s;s()</script>
+        """
+        try? page.write(to: folder.appendingPathComponent("chili-check.html"), atomically: true, encoding: .utf8)
+    }
+
     /// Screenshots and tests: -import -pastDemo opens three made-up nights, one with its name in the photo, one with three
     /// places around, one with too many.
     func seedDemo(_ places: [Place]) {
@@ -360,12 +390,17 @@ enum PhotoReader {
         // Names aren't dictionary words: correcting them turns "Koyo" into "Kayo".
         words.usesLanguageCorrection = false
         let kinds = VNClassifyImageRequest()
+        #if targetEnvironment(simulator)
+        // The simulator has no Neural Engine: without this it can't say what's in a picture at all.
+        if let cpu = (try? kinds.supportedComputeStageDevices)?[.main]?.first(where: { if case .cpu = $0 { true } else { false } }) { kinds.setComputeDevice(cpu, for: .main) }
+        #endif
         let handler = VNImageRequestHandler(cgImage: cg)
         try? handler.perform([words])
-        try? handler.perform([kinds])
+        // You picked this photo. If the phone can't say what's in it, ask about it rather than leave it out.
+        let looked = (try? handler.perform([kinds])) != nil
         let lines = (words.results ?? []).sorted { $0.boundingBox.height > $1.boundingBox.height }
             .compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.4 }.map(\.string)
-        let food = (kinds.results ?? []).contains { $0.confidence > 0.35 && foodLabels.contains($0.identifier) }
+        let food = !looked || (kinds.results ?? []).contains { $0.confidence > 0.35 && foodLabels.contains($0.identifier) }
         return (Array(lines.prefix(60)), food)
     }
 

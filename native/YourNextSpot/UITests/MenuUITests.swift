@@ -1,0 +1,125 @@
+import XCTest
+
+/// The spot's page and its menu: on the page, in full, picked from while logging, and when there isn't one. Runs on the
+/// demo, whose one menu is made up; nothing reaches a restaurant's website.
+final class MenuUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(_ args: [String], place: String = "cicheti") {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-place", place] + args
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launch()
+    }
+
+    /// TEST_RUNNER_LOG_OUT=/some/folder keeps a picture of every step.
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+    }
+
+    private func has(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+    /// Scrolls until it's on screen, clear of the button at the bottom.
+    private func find(_ e: XCUIElement, _ name: String, line: UInt = #line) {
+        for _ in 0..<14 where !(e.exists && e.frame.maxY < app.frame.height - 130 && e.frame.minY > 90) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.exists, "\(name) isn't on the page", line: line)
+    }
+    /// Nothing runs off the side of the screen.
+    private func fits(line: UInt = #line) {
+        let w = app.frame.width
+        for t in app.staticTexts.allElementsBoundByIndex.prefix(60) where t.exists {
+            let f = t.frame
+            guard f.minY > 0, f.maxY < app.frame.height, f.width > 0 else { continue }
+            XCTAssertTrue(f.width <= w + 1, "Too wide: \(t.label)", line: line)
+        }
+    }
+
+    func testThePageAfterAVisit() {
+        launch([])
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Menu"].wait(for: \.isEnabled, toEqual: true, timeout: 10), "The menu button never came on")
+        shot("1-top")
+        find(has("What you've had"), "What you've had")
+        find(has("Your standout"), "Your standout")
+        find(has("last changed"), "How old the menu is"); fits(); shot("2-menu")
+        find(app.buttons["Visit options"].firstMatch, "A visit"); shot("3-visits")
+        find(has("Address"), "The address"); shot("4-details")
+    }
+
+    func testTheWholeMenu() {
+        launch([])
+        let menu = app.buttons["Menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        XCTAssertTrue(menu.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        menu.tap()
+        let search = app.textFields["Find a dish"]
+        XCTAssertTrue(search.waitForExistence(timeout: 8), "The menu didn't open")
+        XCTAssertTrue(has("Marinated Olives").exists)
+        sleep(1); fits(); shot("5-sheet")
+        app.buttons["Sweet"].tap()
+        XCTAssertTrue(has("Lemon Tart").waitForExistence(timeout: 4), "Sweet doesn't show the sweets")
+        XCTAssertFalse(has("Marinated Olives").exists, "Sweet still shows the starters")
+        search.tap(); search.typeText("negr")
+        XCTAssertTrue(has("Negroni").waitForExistence(timeout: 4), "Search only looks in one part")
+        app.buttons["Clear search"].tap()
+        search.typeText("zzz")
+        XCTAssertTrue(has("Nothing on the menu by that name.").waitForExistence(timeout: 4)); shot("6-nothing")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Directions"].wait(for: \.isHittable, toEqual: true, timeout: 8), "Not back on the page")
+    }
+
+    func testLogFromTheMenu() {
+        launch(["-log"])
+        let pick = app.buttons["Pick from the menu"]
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 15))
+        find(pick, "Pick from the menu"); shot("7-form")
+        pick.tap()
+        let burrata = app.buttons["Add Burrata"]
+        XCTAssertTrue(burrata.waitForExistence(timeout: 8), "Nothing to pick from")
+        burrata.tap()
+        XCTAssertTrue(app.buttons["One more"].waitForExistence(timeout: 4), "Burrata wasn't added")
+        app.buttons["One more"].tap()
+        XCTAssertTrue(has("52 on the menu").waitForExistence(timeout: 4), "Two at 26 isn't 52")
+        app.buttons["Use as the bill"].tap()
+        sleep(1); fits(); shot("8-picked")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(pick.waitForExistence(timeout: 6))
+        let cost = app.textFields["cost"]
+        for _ in 0..<8 where !cost.exists { app.swipeDown(velocity: .slow) }
+        XCTAssertEqual(cost.value as? String, "52", "The bill wasn't filled in"); shot("9-bill")
+    }
+
+    /// Before a visit, with a friend who loved it and no menu online.
+    func testNoMenu() {
+        launch([], place: "candlenut")
+        XCTAssertTrue(has("Mei is obsessed.").waitForExistence(timeout: 15), "The friend who went isn't up top"); shot("10-before")
+        XCTAssertFalse(app.buttons["Menu"].isEnabled, "A menu button with no menu")
+        find(has("What friends had"), "What friends had")
+        find(app.buttons["Photograph the menu"], "Photograph the menu"); fits(); shot("11-none")
+    }
+
+    /// There is one, but only as a picture.
+    func testMenuToOpen() {
+        launch(["-menuPicture"])
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15))
+        find(app.buttons["Open their menu"], "Open their menu"); shot("12-open")
+        XCTAssertFalse(has("See all").exists, "Offers dishes nobody could read")
+    }
+
+    func testBiggestTextInPolish() {
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleLanguages", "(pl)", "-AppleLocale", "pl_PL"])
+        let menu = app.buttons["Menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        XCTAssertTrue(menu.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        shot("13-pl"); fits()
+        find(has("Twoje dania"), "What you've had, in Polish"); fits(); shot("14-pl")
+        find(has("ostatnia zmiana"), "How old the menu is, in Polish"); fits(); shot("15-pl")
+    }
+}

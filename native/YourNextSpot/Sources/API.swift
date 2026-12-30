@@ -646,6 +646,8 @@ enum LocalData {
         Social.shared.reset()
         ActivityStore.shared.reset()
         TotalSurprise.reset()
+        MenuStore.shared.reset()
+        FriendDishes.reset()
         BeenThere.shared.reset()
         WaitingAnswers.shared.reset()
         TripPlans.shared.reset(parkFor: id)

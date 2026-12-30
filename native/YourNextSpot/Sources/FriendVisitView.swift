@@ -462,7 +462,7 @@ struct FriendVisitView: View {
     }
 
     /// Demo mode has no server: a believable visit from what the feed already has.
-    private static func demo(_ v: FriendVisit) -> FriendVisitDetail.Body {
+    static func demo(_ v: FriendVisit) -> FriendVisitDetail.Body {
         FriendVisitDetail.Body(visitId: v.id, place: nil, verdict: v.rating.rawValue, visitDate: v.visitDate, moment: "Dinner",
                                vibes: ["With friends", "Worth the wait"],
                                dishes: DemoSpots.singapore

@@ -115,7 +115,7 @@ final class BookCount: ObservableObject {
         if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: Self.name) }
     }
     /// With no plan to buy nothing locks, as for picks.
-    private static var free: Bool { Pro.shared.active || PickCount.off || !Pro.shared.canBuy }
+    private static var free: Bool { Pro.shared.works || PickCount.off || !Pro.shared.canBuy }
     private var used: UUID? { kept.month >= Self.month ? kept.key : nil }
     /// This month's one has gone to another booking.
     func isGone(for key: UUID) -> Bool { !Self.free && used != nil && used != key }
@@ -126,7 +126,7 @@ final class BookCount: ObservableObject {
     private struct Out: Decodable { var ok: Bool?; var key: String? }
     private struct Body: Encodable { let key: String, month: String }
     func refresh() async {
-        guard Self.signedIn, !Pro.shared.active, let o: Out = try? await API.call("GET", "/ask/bookings", query: ["month": Self.month], timeout: 6) else { return }
+        guard Self.signedIn, !Pro.shared.works, let o: Out = try? await API.call("GET", "/ask/bookings", query: ["month": Self.month], timeout: 6) else { return }
         // What this phone knows and the account doesn't was used without a signal: it stays used.
         if let k = o.key.flatMap(UUID.init(uuidString:)) { set(k) }
     }

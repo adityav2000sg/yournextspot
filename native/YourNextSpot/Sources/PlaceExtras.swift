@@ -308,6 +308,8 @@ struct OpeningHours {
 final class PlaceImages {
     static let shared = PlaceImages()
     private let memory = NSCache<NSString, UIImage>()
+    /// Photos from places' websites, whole, while Chili is open. They're never written to the phone.
+    private let theirs: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 12; return c }()
     private let net = Net()
     /// A place's photo turned up, or changed: every picture of it on screen follows, so no two screens disagree.
     let changed = PassthroughSubject<String, Never>()
@@ -368,7 +370,11 @@ final class PlaceImages {
 
     /// Who took a Wikimedia photo, under which licence, and its page there (most of those licences ask for it beside the
     /// photo). For a website's: its name, no licence, and the page the photo is on.
-    struct Credit: Codable { let by: String, licence: String, page: URL }
+    struct Credit: Codable {
+        let by: String, licence: String, page: URL
+        /// A website's photo stays on their server: this is where, and it's fetched from there each time.
+        var picture: URL? = nil
+    }
     func credit(_ p: Place) -> Credit? {
         (try? Data(contentsOf: Self.cover(p).appendingPathExtension("credit"))).flatMap { try? JSONDecoder().decode(Credit.self, from: $0) }
     }
@@ -380,6 +386,7 @@ final class PlaceImages {
     /// setting, which left one screen with the photo and the next, at another size, without.
     private static func kept(_ p: Place) -> Source? {
         let c = cover(p)
+        if (try? String(contentsOf: c.appendingPathExtension("from"), encoding: .utf8)) == Source.website.rawValue { return .website }
         guard FileManager.default.fileExists(atPath: c.path) else { return nil }
         return (try? String(contentsOf: c.appendingPathExtension("from"), encoding: .utf8)).flatMap(Source.init(rawValue:)) ?? .website
     }
@@ -421,6 +428,19 @@ final class PlaceImages {
         let big = open ?? (size.width >= 600)
         guard !Self.gaveUp(p, big: big) else { return nil }
         guard big || net.wifi else { return nil }
+        // A website's photo we know of: straight from their server, or as it came a moment ago.
+        if Self.sites, stored(p) == .website, let c = credit(p), let at = c.picture {
+            if let full = theirs.object(forKey: p.id as NSString) { return keep(full, p, size, .website) }
+            switch await SitePhotos.again(at, from: c.page) {
+            case .got(let img):
+                let full = UIImage(cgImage: img)
+                theirs.setObject(full, forKey: p.id as NSString)
+                return keep(full, p, size, .website)
+            case .unreachable: return nil
+            case .gone: forget(p); drop(p)
+            }
+            if Task.isCancelled { return nil }
+        }
         if big { await Turn.shared.front() } else { await Turn.shared.wait() }
         defer { Turn.shared.done(front: big) }
         // A row that scrolled away gives its turn straight back.
@@ -431,7 +451,7 @@ final class PlaceImages {
         var answered = true, told = true
         if Self.sites {
             let (found, a, t) = await sitePhoto(p, item: item, big: big)
-            if let found { return save(UIImage(cgImage: found.image), p, size, .website, Credit(by: Self.name(of: found.site), licence: "", page: found.site)) }
+            if let found { return save(UIImage(cgImage: found.image), p, size, .website, Credit(by: Self.name(of: found.site), licence: "", page: found.site, picture: found.url)) }
             answered = a; told = t
             if Task.isCancelled { return nil }
         }
@@ -492,10 +512,13 @@ final class PlaceImages {
 
     private func save(_ full: UIImage, _ p: Place, _ size: CGSize, _ src: Source, _ by: Credit? = nil) -> UIImage {
         // Cuts of a photo from somewhere else (a website's, now off) go: they'd carry the wrong credit.
-        forget(p)
-        try? FileManager.default.removeItem(at: Self.cover(p).appendingPathExtension("credit"))
+        forget(p); drop(p)
         if let by, let d = try? JSONEncoder().encode(by) { try? d.write(to: Self.cover(p).appendingPathExtension("credit"), options: .atomic) }
-        if let d = full.jpegData(compressionQuality: 0.88) {
+        if src == .website {
+            // Theirs: only where it is and whose, never the picture.
+            theirs.setObject(full, forKey: p.id as NSString)
+            try? src.rawValue.write(to: Self.cover(p).appendingPathExtension("from"), atomically: true, encoding: .utf8)
+        } else if let d = full.jpegData(compressionQuality: 0.88) {
             try? d.write(to: Self.cover(p))
             try? src.rawValue.write(to: Self.cover(p).appendingPathExtension("from"), atomically: true, encoding: .utf8)
         }
@@ -508,7 +531,7 @@ final class PlaceImages {
         defer { if new { changed.send(p.id) } }
         UserDefaults.standard.set(src.rawValue, forKey: "img7-src-" + p.id)
         UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "img7-cuts-" + p.id) ?? []).filter { $0 != k } + [k], forKey: "img7-cuts-" + p.id)
-        if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
+        if src != .website, let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
         return img
     }
     /// Your photo of it changed or went: every cut made from the old one goes too.
@@ -524,6 +547,17 @@ final class PlaceImages {
         }
         for k in ["img7-cuts-", "img7-src-", "img-own-"] { UserDefaults.standard.removeObject(forKey: k + id) }
         // The photo we found before yours, if we ever did, is still good: `source` reads it from the phone.
+    }
+
+    /// What we found for a place before goes, the picture and whose it was.
+    private func drop(_ p: Place) {
+        theirs.removeObject(forKey: p.id as NSString)
+        for f in [Self.cover(p), Self.cover(p).appendingPathExtension("from"), Self.cover(p).appendingPathExtension("credit")] { try? FileManager.default.removeItem(at: f) }
+    }
+    /// The same, but nil for a website's photo: those stay on Chili's own screens, and go into no file, widget, alert or card.
+    func toKeep(_ p: Place, size: CGSize) async -> UIImage? {
+        let img = await image(for: p, size: size)
+        return source(p) == .website ? nil : img
     }
 
     /// Fetches photos ahead of time, so a card has its picture the moment it shows.

@@ -461,8 +461,7 @@ struct ShareComposer: View {
                 withAnimation { appear = true }
                 // A photo from the place's website stays in Chili, beside whose it is: it doesn't go out on your card.
                 if content.photo == nil {
-                    let found = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
-                    venuePhoto = PlaceImages.shared.source(content.place) == .website ? nil : found
+                    venuePhoto = await PlaceImages.shared.toKeep(content.place, size: CGSize(width: 900, height: 810))
                 }
                 render()
             }

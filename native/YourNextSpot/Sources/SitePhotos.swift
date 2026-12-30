@@ -87,6 +87,17 @@ enum SitePhotos {
         return read == 0 && robots.allows(start) ? .unreachable : .nothing
     }
 
+    enum Again { case got(CGImage), gone, unreachable }
+    /// The same picture once more, straight from their server. `gone`: it isn't there any more, so look again.
+    static func again(_ picture: URL, from page: URL) async -> Again {
+        var r = URLRequest(url: secure(picture))
+        r.setValue("image/webp,image/jpeg,image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        r.setValue(agent, forHTTPHeaderField: "User-Agent"); r.setValue(page.absoluteString, forHTTPHeaderField: "Referer")
+        guard let (data, resp) = try? await session.data(for: r), let code = (resp as? HTTPURLResponse)?.statusCode else { return .unreachable }
+        guard code == 200, data.count <= 20_000_000, let img = image(data) else { return code == 200 || code == 403 || code == 404 || code == 410 ? .gone : .unreachable }
+        return .got(img)
+    }
+
     // MARK: Fetching
 
     /// Named honestly, so a site that doesn't want us can say so.
@@ -144,8 +155,11 @@ enum SitePhotos {
     }
 
     private static func picture(_ url: URL, from page: URL) async -> CGImage? {
-        guard let r = await get(url, accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", referer: page, limit: 20_000_000),
-              let src = CGImageSourceCreateWithData(r.data as CFData, nil),
+        guard let r = await get(url, accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", referer: page, limit: 20_000_000) else { return nil }
+        return image(r.data)
+    }
+    private static func image(_ data: Data) -> CGImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
               let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double else { return nil }
         // Big enough for the top of a page on a phone, and not a banner strip.

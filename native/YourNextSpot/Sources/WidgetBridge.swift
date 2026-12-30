@@ -66,7 +66,7 @@ final class WidgetBridge {
     /// A small copy of the spot's picture for the widget. None: the widget shows the spot's colour.
     private func photo(_ p: Place, _ name: String) async -> (String?, String?) {
         let size = CGSize(width: 160, height: 160)
-        guard let dir = ChiliGroup.folder, let img = await PlaceImages.shared.image(for: p, size: size) else { return (nil, nil) }
+        guard let dir = ChiliGroup.folder, let img = await PlaceImages.shared.toKeep(p, size: size) else { return (nil, nil) }
         guard let d = img.preparingThumbnail(of: CGSize(width: 480, height: 480 * img.size.height / max(1, img.size.width)))?.jpegData(compressionQuality: 0.8),
               (try? d.write(to: dir.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil else { return (nil, nil) }
         return (name, nil)

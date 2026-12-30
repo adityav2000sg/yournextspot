@@ -27,6 +27,8 @@ final class TripSceneModel: ObservableObject {
     /// Cities whose places turned out to lie elsewhere: their plain street map, for good.
     private var misfits: Set<String> = []
     private var tracing: Task<Void, Never>?
+    /// The map can be seen: before that the line would run where nobody sees it.
+    var visible = false
 
     private(set) var country = ""
     private(set) var cities: [TripCity] = []
@@ -56,6 +58,7 @@ final class TripSceneModel: ObservableObject {
         outline = Drawn(shape: s)
         tracing = Task {
             if !still { try? await Task.sleep(for: .seconds(0.25)) }
+            for _ in 0..<50 where !visible && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(30)) }
             let from = Date.now
             var closed = still
             while !Task.isCancelled, outline != nil {
@@ -448,6 +451,7 @@ struct TripBuildMap: View {
             }
             .clipped()
             // Before the first city is known there's nothing to look at yet, least of all the wrong place.
+            .onChange(of: drawn, initial: true) { model.visible = $1 }
             .opacity(model.cities.first?.lat == nil || !drawn ? 0 : 1).animation(.easeOut(duration: 0.3), value: drawn)
             .task(id: "\(model.cities.first?.key ?? "")\(model.cities.first?.lat != nil)\(Int(g.size.width))") { await draw(clear) }
             .animation(.smooth(duration: model.still ? 0.25 : 0.65), value: model.leg)

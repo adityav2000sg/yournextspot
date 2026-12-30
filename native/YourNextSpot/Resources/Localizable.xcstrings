@@ -85412,64 +85412,6 @@
         }
       }
     },
-    "Your first trip is free, and you can change it as often as you like.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu primer viaje es gratis y puedes cambiarlo cuantas veces quieras."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sua primeira viagem é grátis e você pode mudar quantas vezes quiser."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua primeira viagem é grátis e podes mudá-la as vezes que quiseres."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pierwsza podróż jest za darmo i możesz ją zmieniać, ile chcesz."
-          }
-        }
-      }
-    },
-    "Your free trip is %@. Change it as often as you like. Anywhere else comes with Chili Pro.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu viaje gratis: %@. Cámbialo cuantas veces quieras. Cualquier otro sitio viene con Chili Pro."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sua viagem grátis: %@. Mude quantas vezes quiser. Qualquer outro lugar vem com o Chili Pro."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua viagem grátis: %@. Muda-a as vezes que quiseres. Qualquer outro sítio vem com o Chili Pro."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja darmowa podróż: %@. Zmieniaj ją, ile chcesz. Każde inne miejsce jest w Chili Pro."
-          }
-        }
-      }
-    },
     "Your free trip is %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -85495,35 +85437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoja darmowa podróż: %@."
-          }
-        }
-      }
-    },
-    "Change it as often as you like. %@ comes with Chili Pro.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cámbialo cuantas veces quieras. %@ viene con Chili Pro."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mude quantas vezes quiser. %@ vem com o Chili Pro."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muda-a as vezes que quiseres. %@ vem com o Chili Pro."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zmieniaj ją, ile chcesz. %@: to już w Chili Pro."
           }
         }
       }
@@ -125647,6 +125560,230 @@
           "stringUnit": {
             "state": "translated",
             "value": "Co za tydzień."
+          }
+        }
+      }
+    },
+    "Your first trip is free, with two changes if you want them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu primer viaje es gratis, con dos cambios si los quieres."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua primeira viagem é grátis, com duas mudanças se você quiser."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua primeira viagem é grátis, com duas alterações se quiseres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pierwsza podróż jest za darmo, z dwiema zmianami, jeśli zechcesz."
+          }
+        }
+      }
+    },
+    "Your free trip is %@, with two changes left. Other trips come with Chili Pro.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu viaje gratis: %@. Te quedan dos cambios. Los demás viajes vienen con Chili Pro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua viagem grátis: %@. Restam duas mudanças. Outras viagens vêm com o Chili Pro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua viagem grátis: %@. Restam duas alterações. Outras viagens vêm com o Chili Pro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja darmowa podróż: %@. Zostały dwie zmiany. Inne podróże są w Chili Pro."
+          }
+        }
+      }
+    },
+    "Your free trip is %@, with one change left. Other trips come with Chili Pro.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu viaje gratis: %@. Te queda un cambio. Los demás viajes vienen con Chili Pro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua viagem grátis: %@. Resta uma mudança. Outras viagens vêm com o Chili Pro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua viagem grátis: %@. Resta uma alteração. Outras viagens vêm com o Chili Pro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja darmowa podróż: %@. Została jedna zmiana. Inne podróże są w Chili Pro."
+          }
+        }
+      }
+    },
+    "%@ is yours to keep. More changes, and other trips, come with Chili Pro.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: tu viaje se queda contigo. Más cambios y otros viajes vienen con Chili Pro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: a viagem continua sua. Mais mudanças e outras viagens vêm com o Chili Pro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: a viagem continua tua. Mais alterações e outras viagens vêm com o Chili Pro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: ta podróż zostaje twoja. Kolejne zmiany i inne podróże są w Chili Pro."
+          }
+        }
+      }
+    },
+    "Third time's the charm.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A la tercera va la vencida."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A terceira é a que vale."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À terceira é de vez."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do trzech razy sztuka."
+          }
+        }
+      }
+    },
+    "Your plan stays as it is. With Chili Pro, change it as often as you like.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan se queda como está. Con Chili Pro, cámbialo cuantas veces quieras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu plano fica como está. Com o Chili Pro, mude quantas vezes quiser."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu plano fica como está. Com o Chili Pro, muda-o as vezes que quiseres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój plan zostaje bez zmian. Z Chili Pro zmieniasz go, ile chcesz."
+          }
+        }
+      }
+    },
+    "It stays yours. %@ comes with Chili Pro.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se queda contigo. %@ viene con Chili Pro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ela continua sua. %@ vem com o Chili Pro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua a ser tua. %@ vem com o Chili Pro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostaje twoja. %@: to już w Chili Pro."
+          }
+        }
+      }
+    },
+    "Change it with Pro": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cámbialo con Pro"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar com o Pro"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar com o Pro"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmień z Pro"
           }
         }
       }

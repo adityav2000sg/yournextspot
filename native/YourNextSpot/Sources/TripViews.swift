@@ -91,9 +91,11 @@ struct TripMakeView: View {
             LateSpinner().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
         case .pro:
             let mine = TripWords.country(TripRules.mine ?? ""), there = TripWords.country(maker.country ?? "")
-            ask(String(localized: "Your free trip is \(mine)."), String(localized: "Change it as often as you like. \(there) comes with Chili Pro.")) {
+            let again = TripRules.mine == maker.country
+            ask(again ? String(localized: "Third time's the charm.") : String(localized: "Your free trip is \(mine)."),
+                again ? String(localized: "Your plan stays as it is. With Chili Pro, change it as often as you like.") : String(localized: "It stays yours. \(there) comes with Chili Pro.")) {
                 VStack(spacing: 8) {
-                    EmberButton(title: String(localized: "See Chili Pro")) { offering = true }
+                    EmberButton(title: again ? String(localized: "Change it with Pro") : String(localized: "See Chili Pro")) { offering = true }
                     TextLink(title: String(localized: "Not now"), chevron: false) { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }

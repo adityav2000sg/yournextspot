@@ -18,9 +18,9 @@ struct FriendProfile: Decodable {
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             key = try c.decode(String.self, forKey: .key)
-            name = try c.decode(String.self, forKey: .name)
+            name = loc(try c.decode(String.self, forKey: .name))
             card = try c.decodeIfPresent(ArchetypeStore.Archetype.Card.self, forKey: .card)
-            creds = (try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil
+            creds = ((try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil)?.map(\.spoken)
         }
     }
     struct Item: Decodable {
@@ -298,7 +298,7 @@ struct FriendProfileView: View {
             }
         }
         .task { await profiles.load(friend) }
-        .refreshable { await profiles.load(friend, force: true) }
+        .pullToRefresh { await profiles.load(friend, force: true) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in
             TasteSharePreview(card: c.card) { present(c.card) }.environmentObject(store).environmentObject(session)
@@ -339,7 +339,7 @@ struct FriendProfileView: View {
         let v = TasteMatch.verdict(card.agreement)
         RichShare.present(image: TasteShareCard.image(card), url: nil,
                           text: String(localized: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name)."),
-                          title: String(localized: "Our taste match"))
+                          title: String(localized: "Our taste match"), counts: .taste)
     }
 
     private func header(_ s: FriendSummary) -> some View {
@@ -482,7 +482,7 @@ struct FriendProfileView: View {
                             HStack(spacing: 4) {
                                 let flag = City.flag(c.country ?? "")
                                 if !flag.isEmpty { Text(flag) }
-                                Text(c.name).font(.system(.subheadline, weight: .semibold))
+                                Text(locCity(c.name)).font(.system(.subheadline, weight: .semibold))
                                 Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Ember.selectedText.opacity(0.8) : .secondary)
                             }
                             .foregroundStyle(on ? Ember.selectedText : Theme.ink)
@@ -491,7 +491,7 @@ struct FriendProfileView: View {
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityHint(on ? "Shows every city again" : "Shows only spots in \(c.name)")
+                        .accessibilityHint(on ? "Shows every city again" : "Shows only spots in \(locCity(c.name))")
                     }
                 }
             }
@@ -526,9 +526,9 @@ struct FriendProfileView: View {
     private func recent(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             let visits = s.visits.filter { inCity($0.place) }
-            SectionHeader(title: city.map { String(localized: "Recent in \($0)") } ?? String(localized: "Recent spots"))
+            SectionHeader(title: city.map { String(localized: "Recent in \(locCity($0))") } ?? String(localized: "Recent spots"))
             if visits.isEmpty {
-                Text(city == nil ? "Nothing logged yet." : "Nothing in \(city ?? "") yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                Text(city == nil ? "Nothing logged yet." : "Nothing in \(locCity(city ?? "")) yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             } else {
                 VStack(spacing: 0) {
                     let shown = showAll ? visits : Array(visits.prefix(8))
@@ -638,7 +638,7 @@ struct BothBeenRow: View {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 4) {
                 Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)

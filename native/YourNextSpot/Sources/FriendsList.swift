@@ -54,7 +54,7 @@ struct AllFriendsView: View {
         }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
         .searchable(text: $query, prompt: "Find a friend")
-        .refreshable { await store.pullFriends(); await profiles.loadAll(store.friends) }
+        .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .task { await profiles.loadAll(store.friends) }
     }
 }
@@ -404,7 +404,7 @@ struct RequestsView: View {
                             HStack(spacing: 12) {
                                 Avatar(friend: f, size: 48)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                                     Text("Waiting for a yes").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
                                 .words()
@@ -430,7 +430,7 @@ struct RequestsView: View {
         .navigationTitle("Requests")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
-        .refreshable { await store.pullFriends() }
+        .pullToRefresh { await store.pullFriends() }
         .task { await store.pullFriends() }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
     }

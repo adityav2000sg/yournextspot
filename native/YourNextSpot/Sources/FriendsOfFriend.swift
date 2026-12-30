@@ -64,7 +64,7 @@ struct FriendsOfFriendView: View {
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .modifier(SearchWhenLong(on: (people?.count ?? 0) > 8, query: $query))
-        .refreshable { await load() }
+        .pullToRefresh { await load() }
         .task { if people == nil { await load() } }
     }
 

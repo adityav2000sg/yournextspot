@@ -133,6 +133,8 @@ final class AppRouter: ObservableObject {
     @Published var openCalendar = false
     /// A friend logged somewhere with you: open their invite.
     @Published var openOuting: OutingRef?
+    /// The weekly "worth sharing" note: that visit's card, ready to send.
+    @Published var shareVisit: ShareRef?
     /// Everyone's verdicts, turned over together once yours is in.
     @Published var reveal: OutingRef?
     /// The full card from a Waiting on you row: a friend's visit you're adding yours to, or one you rated with a tap.
@@ -171,6 +173,7 @@ struct JoinedRef: Identifiable { let id: String; let name: String }
 
 struct FileRef: Identifiable { let id = UUID(); let url: URL }
 struct ListRef: Identifiable { let id: String }
+struct ShareRef: Identifiable { let id: String }
 struct BestRef: Identifiable { let id = UUID(); var kind: Experience?; var cuisine: String? }
 
 // MARK: - "Show my best <kind or cuisine>"

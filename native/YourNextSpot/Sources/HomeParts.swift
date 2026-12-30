@@ -30,7 +30,7 @@ struct HomeHero: View {
     private func kindChips(_ kinds: [Experience], spacing: CGFloat, inset: CGFloat) -> some View {
         HStack(spacing: spacing) {
             Button { withAnimation(Weight.settle) { kind = nil } } label: {
-                Chip(text: String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true, inset: inset)
+                Chip(text: store.spotCount == 0 ? String(localized: "All") : String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true, inset: inset)
             }
             .buttonStyle(.pressable)
             .accessibilityAddTraits(kind == nil ? .isSelected : [])
@@ -837,7 +837,7 @@ struct BestOfCard: View {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall.prefix(3))
             let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, store.verdict(p)?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
-            let title = store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)")
+            let title = store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(locCity(store.city.name))")
             // Every spot, not just the top three: the full list, sortable and searchable.
             let full = NavigationLink(value: Route.ranking(current)) {
                 LinkLabel(title: String(localized: "Full ranking")).padding(.vertical, -12)

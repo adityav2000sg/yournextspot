@@ -265,6 +265,7 @@ struct SDLobbyScreen: View {
     @State private var pickingCity = false
     @State private var askingStart = false
     @Environment(\.scenePhase) private var scene
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var nearby = Nearby.shared
     @StateObject private var faceTime = GroupStateObserver()
 
@@ -348,7 +349,7 @@ struct SDLobbyScreen: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("This Showdown is for").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                        Text(city.name).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(locCity(city.name)).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 8)
@@ -359,8 +360,8 @@ struct SDLobbyScreen: View {
                 if unsettled(room) {
                     Hairline()
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Not everyone's in \(city.name)").font(Typo.headline).foregroundStyle(Ember.ink)
-                        Text("\(awayLine(room)) Every spot will be in \(city.name). Play for \(city.name) anyway?")
+                        Text("Not everyone's in \(locCity(city.name))").font(Typo.headline).foregroundStyle(Ember.ink)
+                        Text("\(awayLine(room)) Every spot will be in \(locCity(city.name)). Play for \(locCity(city.name)) anyway?")
                             .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     EmberButton(title: String(localized: "Continue"), height: 44) { playAnyway(room) }
@@ -413,7 +414,8 @@ struct SDLobbyScreen: View {
                     Button { inviting = true } label: { Label("Invite friends", systemImage: "person.2.fill").lineLimit(1).minimumScaleFactor(0.8) }
                         .buttonStyle(EmberButtonStyle(height: 48, wide: true))
                 }
-                HStack(spacing: 12) {
+                let sideBySide = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                sideBySide {
                     ShareLink(item: url, message: Text("Where are we going? Join my Chili Showdown, code \(room.code)")) {
                         Label("Send link", systemImage: "paperplane.fill").lineLimit(1).minimumScaleFactor(0.8)
                     }
@@ -444,19 +446,19 @@ struct SDLobbyScreen: View {
                     ForEach(room.players) { p in
                         VStack(spacing: 8) {
                             SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.ember : nil)
-                            Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium)).lineLimit(1)
-                            Text(p.away == true ? (p.city ?? String(localized: "Away")) : p.offered == 0 ? String(localized: "Picking…") : String(localized: "\(p.offered) in")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium)).lineLimit(1).fixedSize()
+                            Text(p.away == true ? (p.city.map(locCity) ?? String(localized: "Away")) : p.offered == 0 ? String(localized: "Picking…") : String(localized: "\(p.offered) in")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
                         }
-                        .frame(width: 68)
+                        .frame(minWidth: 68)
                         .transition(.opacity)
                     }
                     VStack(spacing: 8) {
                         Circle().fill(Ember.wash)
                             .frame(width: 56, height: 56)
                             .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink2))
-                        Text("Waiting").font(Typo.caption).foregroundStyle(Ember.ink2)
+                        Text("Waiting").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
                     }
-                    .frame(width: 68)
+                    .frame(minWidth: 68)
                 }
                 .padding(.vertical, 8).padding(.horizontal, 4)
             }
@@ -522,7 +524,7 @@ struct SDLobbyScreen: View {
                                 PlaceThumb(place: p, size: CGSize(width: 48, height: 48), corner: 12).frame(width: 48, height: 48)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
@@ -980,10 +982,12 @@ struct SDFaceOff: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(mine ? Ember.ember : .clear, lineWidth: 5))
+            // A cream line inside the red one: on a red card without a photo, red alone doesn't show.
+            .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).inset(by: 5).strokeBorder(mine ? Ember.cream : .clear, lineWidth: 2))
             .overlay(alignment: .topTrailing) {
                 if mine {
-                    Label("Your vote", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 8).emberFill(Capsule()).padding(16)
+                    Label("Your vote", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.emberLo)
+                        .padding(.horizontal, 12).padding(.vertical, 8).background(Ember.cream, in: Capsule()).padding(16)
                         .transition(.opacity)
                 }
             }
@@ -1088,12 +1092,8 @@ struct SDWinnerScreen: View {
             bigButton(String(localized: "Directions"), icon: "arrow.triangle.turn.up.right.diamond.fill", filled: false) {
                 mapItem(place).openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
             }
-            HStack {
-                Spacer()
-                Button("Done") { sd.close() }
-            }
-            .buttonStyle(.textLink)
-            .padding(.top, 8)
+            Button { sd.close() } label: { Text("Done").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(.textLink)
         }
         .padding(.horizontal, Theme.margin)
         .appStoreOverlay(isPresented: $getChili) { ShareLinks.clipOverlay(.showdown) }
@@ -1178,7 +1178,7 @@ struct SDInviteSheet: View {
                         Button { if on { picked.remove(f.id) } else { picked.insert(f.id) } } label: {
                             HStack(spacing: 12) {
                                 Avatar(friend: f, size: 40)
-                                Text(f.name).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
+                                Text(f.name).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
                                     .scaledFont(14, .bold, cap: 1.8).foregroundStyle(Ember.ink)

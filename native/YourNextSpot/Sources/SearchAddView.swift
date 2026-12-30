@@ -67,6 +67,7 @@ struct SearchAddView: View {
                         if askedNear, apple.locationDenied {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
                                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                            TextLink(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                         }
                         emptyState
                         if !store.cityWants.isEmpty && near.isEmpty {
@@ -143,7 +144,7 @@ struct SearchAddView: View {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
                 .foregroundStyle(focused ? Ember.ink : Ember.ink2)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)   // design-ok: searching
-            TextField("A spot, a city, or a dish you had", text: $apple.query)
+            TextField("", text: $apple.query).hint("A spot, a city, or a dish you had", empty: apple.query.isEmpty)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
                 Button { withAnimation(Weight.settle) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ember.ink3) }
@@ -152,7 +153,7 @@ struct SearchAddView: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: 54)
+        .frame(minHeight: 54)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(focused ? Ember.ink : .clear, lineWidth: 1.5))
         .animation(Weight.fade, value: focused)
@@ -250,7 +251,8 @@ struct SearchAddView: View {
         }
         var out: [(String, [OutletGroup])] = []
         if !near.isEmpty { out.append((String(localized: "Near you"), groups(near))) }
-        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : "In \(c)", groups(byCity[c]!))) }
+        // A city, or the country when Apple gives no city.
+        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : String(localized: "In \(loc(locCity(c)))"), groups(byCity[c]!))) }
         return out
     }
 
@@ -336,7 +338,7 @@ struct SearchAddView: View {
         let sections = self.sections
         let groups = sections.flatMap(\.groups)
         if apple.loading && groups.isEmpty {
-            SearchingPulse(city: store.city.id.isEmpty ? nil : store.city.name)
+            SearchingPulse(city: store.city.id.isEmpty ? nil : locCity(store.city.name))
         } else if !groups.isEmpty {
           ForEach(sections, id: \.title) { section in
             ResultGroup(title: section.title) {
@@ -697,7 +699,7 @@ struct ResultRow: View {
                 .quiet(Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
-                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }

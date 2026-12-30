@@ -210,6 +210,8 @@ struct Visit: Identifiable, Hashable, Codable {
             ? visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
             : visitDate.formatted(.dateTime.day().month(.abbreviated).year())
     }
+    /// "Sat 6 Dec, Dinner", or only the date when there's no time of day.
+    var dayAndMeal: String { [date, loc(moment)].filter { !$0.isEmpty }.joined(separator: ", ") }
     /// The answer to one of the experience's questions, wherever an older build may have saved it.
     func answer(_ key: String) -> String? {
         let q = place.experience.questions.first { $0.key == key }
@@ -1656,7 +1658,12 @@ final class Store: ObservableObject {
         friends.removeAll { $0.id == f.id }
         friendVisits.removeAll { $0.friend.id == f.id }
         enqueue(.unfriend(f.id))
+        Leaderboards.shared.drop(f.id)
+        Social.shared.drop(f.id)
     }
+
+    /// Blocked, or removed and the server hasn't heard yet: what it sends back may still have them.
+    var hiddenPeople: Set<String> { Set(pending.compactMap(\.hidesFriend)).union(blocked.map(\.id)) }
 
     /// Keeps a friend, without their visits in your feed or alerts about them.
     func setMuted(_ f: Friend, _ on: Bool) async {
@@ -1682,6 +1689,8 @@ final class Store: ObservableObject {
         if !blocked.contains(where: { $0.id == f.id }) { blocked.append(f) }
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
+        Leaderboards.shared.drop(f.id)
+        Social.shared.drop(f.id)
         Task { await Social.shared.refresh() }
         banner = String(localized: "Blocked \(f.name). They can't see your visits and you won't see theirs.")
     }
@@ -2187,6 +2196,7 @@ final class Store: ObservableObject {
             lists = lr.lists.items.filter { !($0.clientKey == Self.hitListKey && !$0.isEditor) && !waiting.contains("l:" + $0.localID) }
                 .map(\.spotList) + local
             await pullFriends()
+            guard owner == who else { return }   // the same again: what follows is the last person's
             if let order, !waiting.contains(PendingOp.putRankings.target) { takeRankings(order.rankings ?? [:]) }
             rebuildRankings()
             // The server has never had your order (or lost it): it gets this phone's.
@@ -2208,7 +2218,7 @@ final class Store: ObservableObject {
         let br: BR? = try? await API.call("GET", "/blocks")
         // Signed out or switched account while these were loading: they belong to someone else now.
         guard owner == who, API.token != nil else { return }
-        friendsLoadFailed = fr == nil
+        if fr != nil || !Task.isCancelled { friendsLoadFailed = fr == nil }
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
         // The same for someone blocked, removed or unblocked while this was loading.

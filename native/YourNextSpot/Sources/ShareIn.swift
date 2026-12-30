@@ -337,7 +337,7 @@ struct ShareInSheet: View {
 
     private var searchField: some View {
         HStack(spacing: 12) {
-            TextField("Restaurant, café or bar", text: $typed)
+            TextField("", text: $typed).hint("Restaurant, café or bar", empty: typed.isEmpty)
                 .focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .padding(.horizontal, 16).frame(minHeight: 48)
                 .quiet(Capsule())

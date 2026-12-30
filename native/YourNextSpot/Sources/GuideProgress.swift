@@ -345,7 +345,7 @@ struct GuideBookView: View {
                     .frame(minWidth: 28, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(r.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text(subtitle(r)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(subtitle(r)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if opening == r.id {

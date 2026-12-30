@@ -13,6 +13,10 @@ struct MySpotsView: View {
     @State private var filter = SpotFilter()
     @State private var filtering = false
     @State private var query = ""
+    /// Logging a first one, from an empty page.
+    @State private var adding = false
+    /// Friends picked from the bubbles: two can share a name.
+    @State private var named: [Friend] = []
     @State private var group: GroupBy = .none
     @FocusState private var searching: Bool
     /// Bumped by every chip tap, for its haptic.
@@ -102,7 +106,12 @@ struct MySpotsView: View {
             (kind == nil || v.place.experience == kind) && filter.admits(v, verdict: verdict(of: v), visitsHere: counts[Outlet.key(v.place)] ?? 1)
         }
         // "that ramen in Tokyo", "the bar with Sam", "cocktails last month"
-        return HistorySearch.matching(q, pool, names: Dictionary(store.friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
+        let found = HistorySearch.matching(q, pool, names: Dictionary(store.friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
+        // Picked by hand, and another friend has the same name: only the one they meant.
+        let meant = named.filter { f in
+            FriendTyping.fold(q).contains(FriendTyping.fold(f.name)) && store.friends.contains { $0.id != f.id && FriendTyping.fold($0.name) == FriendTyping.fold(f.name) }
+        }
+        return meant.isEmpty ? found : found.filter { v in meant.allSatisfy { v.withIds.contains($0.id) } }
     }
 
     /// One row per spot: its verdict, every visit counted, and the outlet you went to last.
@@ -162,8 +171,8 @@ struct MySpotsView: View {
         return d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
     }
 
-    /// A city as it's shown: its name, or "Elsewhere" in your language.
-    static func cityShown(_ key: String) -> String { key == "Elsewhere" ? loc(key) : key }
+    /// A city as it's shown: its name in your language ("Singapur"), or "Elsewhere".
+    static func cityShown(_ key: String) -> String { locCity(key) }
 
     static func dayTitle(_ d: Date) -> String {
         let cal = Calendar.current
@@ -245,6 +254,12 @@ struct MySpotsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 searchField
+                if searching {
+                    // Edge to edge, so names slide off the side of the screen and not off the margin.
+                    FriendBubbles(text: $query, beenOutWith: true) { f in
+                        named.removeAll { FriendTyping.fold($0.name) == FriendTyping.fold(f.name) }; named.append(f)
+                    }.padding(.horizontal, -Theme.margin)
+                }
                 if kinds.count > 1 { pills }
                 if !filter.isEmpty || picked != nil { activeChips }
 
@@ -267,7 +282,7 @@ struct MySpotsView: View {
                         ForEach(sections(list), id: \.title) { s in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(s.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(s.title).typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 8)
                                     Text("\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
@@ -287,6 +302,8 @@ struct MySpotsView: View {
             .animation(Weight.fade, value: country)
             .readableColumn()
         }
+        // Out here, where it outlives the empty page: the first log ends that one.
+        .fullScreenCover(isPresented: $adding) { SearchAddView().environmentObject(store).chosenAppearance() }
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
         .sensoryFeedback(.selection, trigger: taps)
@@ -341,7 +358,7 @@ struct MySpotsView: View {
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        .refreshable { await store.refresh() }
+        .pullToRefresh { await store.refresh() }
     }
 
     // MARK: Select mode
@@ -400,7 +417,8 @@ struct MySpotsView: View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 .accessibilityHidden(true)
-            TextField("", text: $query, prompt: Text(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}").foregroundStyle(Ember.ink2))
+            TextField("", text: $query)
+                .hint(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}", empty: query.isEmpty)
                 .font(.system(.body)).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .focused($searching).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
@@ -422,13 +440,19 @@ struct MySpotsView: View {
 
     /// Spots or visits, then how many: the segment on the left, the count on the right.
     private func header(_ count: String) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode)
-            Spacer(minLength: 8)
-            Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.numericText())
+        // Large text: the count goes under the switch rather than into a sliver beside it.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) { modes; Spacer(minLength: 8); howMany(count, .trailing).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 8) { modes; howMany(count, .leading) }
         }
         .padding(.top, 4)
+    }
+
+    private var modes: some View { Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode) }
+
+    private func howMany(_ count: String, _ side: TextAlignment) -> some View {
+        Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(side).fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.numericText())
     }
 
     struct Section_: Identifiable { var id: String { title }; let title: String; let rows: [Row] }
@@ -517,8 +541,13 @@ struct MySpotsView: View {
     }
 
     private var empty: some View {
-        Text(store.visits.isEmpty ? "No spots yet. Log your first one from Search." : "Nothing matches that. Loosen a filter or two.")
-            .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 4)
+        VStack(alignment: .leading, spacing: 16) {
+            Text(store.visits.isEmpty ? "No spots yet. The first one takes about 20 seconds." : !query.isEmpty && filter.isEmpty ? "Nothing of yours matches \u{201C}\(query)\u{201D}." : "Nothing matches that. Loosen a filter or two.")
+                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            if store.visits.isEmpty { EmberButton(title: String(localized: "Log your first spot")) { adding = true } }
+            else if !query.isEmpty, filter.isEmpty { TextLink(title: String(localized: "Clear search")) { query = "" } }
+        }
+        .padding(.top, 4)
     }
 
     /// "3 spots in Singapore": how many, and which country's ranking this is.
@@ -560,7 +589,7 @@ struct MySpotsView: View {
             ForEach(all) { day in
                 if !day.title.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(day.title).typo(.group).foregroundStyle(Ember.ink).lineLimit(1)
+                        Text(day.title).typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
                         if day.visits.count > 1 { Text("\(day.visits.count) visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                     }

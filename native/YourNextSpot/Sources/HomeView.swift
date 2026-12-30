@@ -124,6 +124,9 @@ struct HomeView: View {
                         // A friend tagged you before you'd logged anything: it waits here too, above the invitation to start.
                         OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(24)
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
+                        #if !APPCLIP
+                        FirstPicksShelf().gapAbove(32)
+                        #endif
                         NextUpCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, listsAsked: true).padding(.horizontal, Theme.margin)
                         listsShelf
                     } else {
@@ -172,6 +175,14 @@ struct HomeView: View {
                         }
                         .gapAbove(Self.section)
                     }
+
+                    #if !APPCLIP
+                    // Just starting, with nobody here yet: three vouched places near you, and your verdicts beside the critics'.
+                    if store.justStarted, store.friends.isEmpty {
+                        FirstPicksShelf().gapAbove(Self.section)
+                        CriticsRow().padding(.horizontal, Theme.margin).gapAbove(24)
+                    }
+                    #endif
 
                     // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
                     OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)

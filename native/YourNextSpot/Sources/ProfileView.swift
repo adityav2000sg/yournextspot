@@ -648,7 +648,7 @@ struct AboutPage: View {
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
             } footer: {
-                // OpenStreetMap's licence asks for this credit wherever its data shows. City counts, neighbourhoods in Dubai and
+                // OpenStreetMap's licence asks for this credit wherever its data shows. City counts, neighbourhoods in Dubai, London and
                 // New York, opening hours and the "good to know" details come from it.
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City counts, neighbourhoods, opening hours and spot details © OpenStreetMap contributors.")

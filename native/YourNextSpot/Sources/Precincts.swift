@@ -39,6 +39,7 @@ enum Precinct {
     static func name(at c: CLLocationCoordinate2D, street: String?) -> String? {
         if inDubai(c) { return dubai(at: c) }
         if inNewYork(c) { return drawn(at: c, in: newYork, north: 40.5, east: -74.1, slack: 5) }
+        if (51.40...51.60).contains(c.latitude), (-0.33...0.03).contains(c.longitude) { return london(at: c) }
         guard inSingapore(c) else { return nil }
         if let s = street?.lowercased(), !s.isEmpty, let z = singapore.first(where: { $0.streets.contains { s.hasPrefix($0) } }) {
             return z.name
@@ -55,6 +56,12 @@ enum Precinct {
         guard country.uppercased() == "IN", district.contains(",") else { return district }
         let parts = district.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         return parts.last { !$0.contains(where: \.isNumber) } ?? parts.last ?? district
+    }
+
+    private static func london(at c: CLLocationCoordinate2D) -> String? {
+        let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        return LondonAreas.all.map { ($0.name, here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) / $0.reach) }
+            .filter { $0.1 <= 1 }.min { $0.1 < $1.1 }?.0
     }
 
     // MARK: Dubai and New York, by their real edges

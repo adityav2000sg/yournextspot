@@ -15,6 +15,7 @@ for k,(g,cl) in raw.items():
     s=math.sqrt(h.area); e=min(.0015,s*.01)
     if k[0]=='Singapore': e=.007
     if k[0]=='Dubai': e=.003
+    if k[0]=='London': e=.008   # the boundary runs up the Thames
     h=h.buffer(e).buffer(-e); q=s*.012; h2=h.buffer(-q).buffer(q*1.02,join_style='mitre',mitre_limit=2).intersection(h.buffer(q*.1)); h=h2 if h2.area>.9*h.area and k[0] not in('Dubai','Santorini','Hoi An') else h
     ps=sorted(allp(h),key=lambda p:-p.area); m=ps[0]
     if k[0] in('Tenerife',): keep=[m]

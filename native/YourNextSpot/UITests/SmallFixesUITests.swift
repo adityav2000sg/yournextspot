@@ -1,0 +1,137 @@
+import XCTest
+
+/// Boss's small fixes of 30 December: menu colours read off the screen pixel by pixel, areas as rows, the year's video seen first,
+/// a box on Ask, no switch for a finish, and Home saying where its map is.
+/// Demo data, so it needs no server. No picture leaves the test.
+final class SmallFixesUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private func open(_ args: [String]) {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9"] + args
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launch()
+    }
+
+    /// The menu under "…" on a visit.
+    func testAVisitsMenu() {
+        open(["-place"])
+        let more = app.buttons["Visit options"].firstMatch
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 25))
+        for _ in 0..<10 where !(more.exists && more.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
+        sleep(1); more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        plain("Edit this visit"); red("Delete this visit")
+    }
+
+    /// The menu that comes when you hold a row.
+    func testAHeldRow() {
+        open(["-dayTwo", "-hitlist"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Odette'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25)); row.press(forDuration: 1.2)
+        plain("Add to another list"); red("Remove from Hit list")
+    }
+
+    func testAnAreaOpensYourSpotsThere() {
+        open(["-tab", "passport"])
+        let rows = app.buttons.matching(identifier: "area.row"), first = rows.firstMatch
+        XCTAssertTrue(app.buttons["Profile"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
+        for _ in 0..<20 where !(first.exists && first.frame.midY < app.frame.height * 0.7) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(first.exists, "No areas on Passport"); sleep(1)
+        XCTAssertLessThanOrEqual(rows.count, 5)
+        XCTAssertGreaterThan(first.frame.width, app.frame.width * 0.8, "Not a full row: \(first.frame)")
+        XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+        XCTAssertTrue(first.label.contains("visit"), "Doesn't say how often: \(first.label)")
+        let name = first.label.components(separatedBy: ",")[0]
+        first.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(name) didn't open")
+    }
+
+    func testTheVideoIsSeenFirst() {
+        open(["-tab", "passport"])
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'My year on the map'")).firstMatch
+        XCTAssertTrue(app.buttons["Profile"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
+        for _ in 0..<30 where !(row.exists && row.frame.midY < app.frame.height * 0.75) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.exists, "No way to the video on Passport"); sleep(1); row.tap()
+        let share = app.buttons["Share video"].firstMatch, sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 10), "The page didn't open"); XCTAssertFalse(share.isEnabled, "Nothing to share yet")
+        let before = share.frame
+        XCTAssertTrue(app.staticTexts["Your video is ready"].waitForExistence(timeout: 300), "Never finished"); sleep(3)
+        XCTAssertFalse(sheet.exists, "It went straight to sharing")
+        XCTAssertTrue(share.isEnabled && share.isHittable); XCTAssertEqual(share.frame.minY, before.minY, accuracy: 2, "The page jumped")
+        XCTAssertLessThanOrEqual(share.frame.maxY, app.frame.maxY - 8, "The button runs off the bottom")
+        share.tap(); XCTAssertTrue(sheet.waitForExistence(timeout: 20), "Nothing to share with")
+    }
+
+    /// Ask has a box to type in, as wide as the page, with its button in it. Its words change nothing's place.
+    func testAskHasABox() {
+        open(["-tab", "ask"])
+        let field = app.textFields["ask.field"], send = app.buttons["ask.send"]
+        XCTAssertTrue(field.waitForExistence(timeout: 30)); sleep(3)
+        XCTAssertEqual(field.label, "Ask Chili a question")
+        XCTAssertGreaterThanOrEqual(field.frame.height, 44); XCTAssertGreaterThan(field.frame.width, app.frame.width * 0.6)
+        field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "No keyboard")
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "The keyboard covers it")
+        app.typeText("Best coffee"); XCTAssertEqual(field.value as? String, "Best coffee")
+        XCTAssertTrue(send.waitForExistence(timeout: 4) && send.isEnabled && send.isHittable, "Nothing to send it with")
+        XCTAssertGreaterThanOrEqual(send.frame.minX, field.frame.maxX, "The words run under the button"); XCTAssertLessThan(send.frame.maxX, app.frame.width - 8)
+    }
+
+    /// No switch for a card's finish on Friends: the way to it opens every finish.
+    func testNoSwitchForTheFinish() {
+        open(["-tab", "friends", "-invited", "10"])
+        let title = app.staticTexts["Scoville finish"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30)); sleep(3)
+        for _ in 0..<12 where !(title.isHittable && title.frame.maxY < app.frame.height - 140) { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(app.switches.count, 0, "There's still a switch")
+        let ways = app.buttons.matching(identifier: "See it"); XCTAssertEqual(ways.count, 2)
+        ways.element(boundBy: 1).tap(); XCTAssertTrue(app.staticTexts["Pick your finish."].waitForExistence(timeout: 8), "The finishes didn't open")
+    }
+
+    /// Home says what its map shows, over the search bar, and the page under it still clears the tab bar.
+    func testHomeSaysWhere() {
+        open(["-tab", "home"])
+        let name = app.staticTexts["home.place"], search = app.buttons["Search and add"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.label)")
+        XCTAssertTrue(name.label.contains("Singapore"), "It says \(name.label)")
+        XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 40)
+        XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
+    }
+
+    private typealias Ink = (r: Double, g: Double, b: Double)
+    private func plain(_ name: String) {
+        let (icon, word) = inks(name)
+        XCTAssertLessThan(apart(icon, word), 0.2, "\(name): the icon is \(icon), the word \(word)")
+        XCTAssertLessThan(max(icon.r, icon.g, icon.b) - min(icon.r, icon.g, icon.b), 0.2, "\(name): the icon has a colour, \(icon)")
+    }
+    private func red(_ name: String) {
+        let (icon, word) = inks(name)
+        XCTAssertLessThan(apart(icon, word), 0.12, "\(name): the icon is \(icon), the word \(word)")
+        for i in [icon, word] { XCTAssertGreaterThan(i.r - max(i.g, i.b), 0.35, "\(name) isn't red: \(i)") }
+    }
+    private func apart(_ a: Ink, _ b: Ink) -> Double { ((a.r - b.r) * (a.r - b.r) + (a.g - b.g) * (a.g - b.g) + (a.b - b.b) * (a.b - b.b)).squareRoot() }
+
+    /// The colour of a menu row's icon and of its word: the few pixels furthest from the row's own ground, on each side.
+    private func inks(_ name: String) -> (Ink, Ink) {
+        let e = app.buttons[name].firstMatch
+        XCTAssertTrue(e.waitForExistence(timeout: 8), "No \(name) in the menu"); sleep(2)
+        let shot = e.screenshot().image, cg = shot.cgImage!, w = cg.width, h = cg.height, scale = Double(w) / e.frame.width
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func at(_ x: Int, _ y: Int) -> Ink { let i = (y * w + x) * 4; return (Double(px[i]) / 255, Double(px[i + 1]) / 255, Double(px[i + 2]) / 255) }
+        func ink(_ xs: Range<Int>) -> Ink {
+            var all: [Ink] = []
+            for y in (h / 5)..<(h * 4 / 5) { for x in xs { all.append(at(x, y)) } }
+            func middle(_ v: [Double]) -> Double { v.sorted()[v.count / 2] }
+            let ground: Ink = (middle(all.map(\.r)), middle(all.map(\.g)), middle(all.map(\.b)))
+            let far = all.sorted { apart($0, ground) > apart($1, ground) }.prefix(max(6, all.count / 200))
+            return (middle(far.map(\.r)), middle(far.map(\.g)), middle(far.map(\.b)))
+        }
+        // The icon has the first 50 points to itself, the words start after it.
+        let split = Int(50 * scale)
+        let found = (ink(Int(6 * scale)..<split), ink(split..<(w - Int(12 * scale))))
+        print("MENU \(name): icon \(found.0), word \(found.1)")
+        return found
+    }
+}

@@ -116,6 +116,7 @@ const brandAsset = (file: string) => (_req: unknown, res: import("express").Resp
   res.set("Cache-Control", "public, max-age=604800").sendFile(f);
 };
 pagesRouter.get("/brand/icon.jpg", brandAsset("app-icon.jpg"));
+pagesRouter.get("/brand/chili-logo.png", brandAsset("pass/cards-2/primaryLogo@3x.png"));
 pagesRouter.get("/brand/bricolage.ttf", brandAsset("bricolage-semibold.ttf"));
 /**
  * The Chili card art for each eating type: wide (the You sheet's card), poster and strip (Wallet), and hero /
@@ -228,6 +229,7 @@ pagesRouter.get("/og/invite.png", (_req, res) => {
 });
 // The same picture as a small JPEG: WhatsApp skips preview pictures over about 300 KB.
 pagesRouter.get("/og/invite.jpg", brandAsset("og-invite.jpg"));
+pagesRouter.get("/og/creators.jpg", brandAsset("og-creators.jpg"));
 
 pagesRouter.get("/invite/:code", async (req, res) => {
   const code = cleanInviteCode(req.params.code);

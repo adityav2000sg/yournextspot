@@ -49,8 +49,9 @@ struct ProOpening: View {
 /// Big words on two or three lines, as one block. (A line spacing below nought does nothing, so before iOS 26 they're a little looser.)
 private struct SetClose: ViewModifier {
     let size: CGFloat
+    var under = true
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.lineHeight(.multiple(factor: 0.96)).padding(.bottom, 0.16 * size) } else { content }
+        if #available(iOS 26, *) { content.lineHeight(.multiple(factor: 0.96)).padding(.bottom, under ? 0.16 * size : 0) } else { content }
     }
 }
 
@@ -74,17 +75,16 @@ struct ProPromoView: View {
                             .lineLimit(promo.lines).minimumScaleFactor(0.4).foregroundStyle(Ember.cream).fixedSize(horizontal: false, vertical: promo.size < 80)
                             .frame(maxWidth: 342 * u, alignment: .leading)
                         if let then = promo.then {
-                            Text(tight: then, -1.3 * u).font(Typo.fixedDisplay(42 * u)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 10 * u)
+                            Text(tight: then, -1.2 * u).font(Typo.fixedDisplay(40 * u)).modifier(SetClose(size: 40 * u, under: false)).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(Ember.ink).padding(.top, 12)
                                 .frame(maxWidth: 342 * u, alignment: .leading)
                         }
                         Text(promo.line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.76)).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.promo")
-                    .padding(.horizontal, 4)
-                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "Pick your Pro"), height: 56, action: go).accessibilityIdentifier("pro.promo.go").padding(.top, 28 * u)
+                    EmberButton(title: trial ? yearly?.free.button ?? Pro.FreeTime.month.button : String(localized: "Pick your Pro"), action: go).accessibilityIdentifier("pro.promo.go").padding(.top, 32)
                     if let y = yearly {
                         Text(trial ? String(localized: "Then \(y.price) a year. Change your mind any time.") : String(localized: "\(y.price) a year. Change your mind any time."))
-                            .font(.system(.footnote)).foregroundStyle(Ember.ink.opacity(0.66)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12)
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.76)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

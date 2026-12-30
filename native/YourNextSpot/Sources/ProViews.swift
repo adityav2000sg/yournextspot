@@ -368,9 +368,9 @@ struct ChiliProView: View {
                 Text("Asked. Pro turns on by itself once they say yes.").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 52)
             } else if let plan {
-                EmberButton(title: word(plan), height: short ? 52 : 56) { Task { await buy(plan) } }
+                EmberButton(title: word(plan), height: 52) { Task { await buy(plan) } }
                     .disabled(busy).accessibilityIdentifier("pro.buy")
-                Text(terms(plan)).font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                Text(terms(plan)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             let links = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 24))

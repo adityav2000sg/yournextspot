@@ -372,7 +372,9 @@ struct NewsOpening: View {
             .lineLimit(1).minimumScaleFactor(0.7)
             .padding(.horizontal, 16).padding(.vertical, 12)
             .frame(width: 236, alignment: .leading)
-            .background(Ember.solidGlass, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            // At night the usual card is the map's own brown: a step lighter, with an edge.
+            .background(scheme == .dark ? Ember.deckB : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay { if scheme == .dark { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.ink.opacity(0.16), lineWidth: 1) } }
             .shadow(color: Ember.shadow.opacity(0.3), radius: 22, y: 14)
             .dynamicTypeSize(.large)   // a picture of the map's own card: it stays in proportion
             .scaleEffect(Ease.mix(0.2, 1, q) * Ease.mix(1, 0.3, Ease.inOut(t, NewsFilm.list - 0.05, NewsFilm.list + 0.4)), anchor: UnitPoint(x: 0.5, y: 32.0 / 160))

@@ -102,7 +102,9 @@ The people, notes and visits below are made up. The real line uses the person's 
 
 ## Lines Boss has settled
 
-**Yes:** One dinner. That's what a whole year costs. / Where tonight? / "Rooftop, four of us, nothing fancy." / Tokyo. Every day, planned. /
+**No (30 December 2026: "what the frick is this nonsense"):** One dinner. That's what a whole year costs. Never sell the year by comparing its price to a meal.
+
+**Yes:** Where tonight? / "Rooftop, four of us, nothing fancy." / Tokyo. Every day, planned. /
 What are you craving? Tell Chili. It knows a place. / You had taste before Chili. / Pick your Pro.
 
 **No:** short teasers that could go to anyone ("Who had the oysters?", "Japan next?", "Kinoya won the week.", "Been anywhere good

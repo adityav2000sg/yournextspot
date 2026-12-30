@@ -392,7 +392,7 @@ struct SearchAddView: View {
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                if !Connectivity.shared.online {
+                if !Connectivity.shared.online || apple.unheard {
                     // Offline, Apple Maps can't search: don't pretend the place doesn't exist.
                     Text("You're offline").typo(.section)
                     Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -403,7 +403,7 @@ struct SearchAddView: View {
             }
             .padding(.top, 8)
             .transition(.opacity)
-            if Connectivity.shared.online { HStack(spacing: 12) { linkAndPhoto }.fixedSize(horizontal: false, vertical: true).padding(.top, 8).transition(.opacity) }
+            if Connectivity.shared.online, !apple.unheard { HStack(spacing: 12) { linkAndPhoto }.fixedSize(horizontal: false, vertical: true).padding(.top, 8).transition(.opacity) }
         }
         // A filter shouldn't make a spot vanish: "Dishoom" with Coffee on still finds it, just flagged as not a café.
         if let filter, !apple.loading {
@@ -451,8 +451,8 @@ struct SearchAddView: View {
                 }
             }
         }
-        // Always there once a search is done: whatever the maps are missing can still be logged.
-        if !apple.loading && apple.query.trimmingCharacters(in: .whitespaces).count >= 2 {
+        // Always there once a search is done, or takes too long: whatever the maps are missing can still be logged.
+        if !apple.loading || apple.slow, apple.query.trimmingCharacters(in: .whitespaces).count >= 2 {
             ResultGroup(title: String(localized: "Can't find it?")) {
                 Button {
                     focused = false

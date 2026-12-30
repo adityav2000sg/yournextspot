@@ -429,7 +429,7 @@ struct YearGoalSheet: View {
     }
 
     private static func quick(_ year: Int) -> [Int] { [12, YearGoal.number(year), 52] }
-    private var own: Int? { Int(typed.trimmingCharacters(in: .whitespaces)) }
+    private var own: Int? { Int(typed.figures.trimmingCharacters(in: .whitespaces)) }
     private var valid: Bool { typed.isEmpty || own.map(YearGoal.range.contains) == true }
 
     var body: some View {

@@ -156,7 +156,7 @@ targets:
   ChiliShare:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/ShareInbox.swift, Shared/BrandFace.swift, Resources/Fonts/BricolageChili30-SemiBold.ttf, L10n/Extensions]
+    sources: [Share, Shared/ShareInbox.swift, Sources/SpotWords.swift, Sources/KindHints.swift, Sources/Precincts.swift, Shared/BrandFace.swift, Resources/Fonts/BricolageChili30-SemiBold.ttf, L10n/Extensions]
     entitlements:
       path: Share/ChiliShare.entitlements
       properties:

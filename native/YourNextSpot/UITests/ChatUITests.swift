@@ -98,6 +98,22 @@ final class ChatUITests: XCTestCase {
         until("read") { ((self.raw("GET", "/chats", ana).1 as? [String: Any])?["chats"] as? [[String: Any]])?.first?["unread"] as? Int == 0 }
     }
 
+    /// From the card over another app, without opening Chili: Ben has the place, and it's on Ana's Hit list next time.
+    func testSentFromTheShareCard() throws {
+        let (ana, ben) = try two()
+        open(ana, "-shareCard", "one")
+        ShareSheet.openChili(app)
+        let face = app.buttons["Send it to \(ben.name)"].firstMatch
+        ready(face, 30); shot("card-faces"); face.tap()
+        XCTAssertTrue(says("Sent to Ben").waitForExistence(timeout: 15), "The card doesn't say it went"); shot("card-sent")
+        until("the place with Ben") { self.places(ben, ana).first?["placeKey"] as? String == "demo-burnt" }
+        XCTAssertEqual(messages(ben, ana).count, 1, "Sent twice")
+        app.launchArguments = ["-onboarded", "YES", "-api", Self.api, "-whatsnew.seen", "9"]; app.terminate(); app.launch()
+        sleep(6)
+        XCTAssertEqual(messages(ben, ana).count, 1, "Sent again by the app")
+        until("it on her Hit list") { self.chat(ben, ana, "places").first?["wants"] as? [String] == [ana.id] }
+    }
+
     /// Words the filter won't take come back into the box with the reason, and Ben never sees them.
     func testRefusedWordsComeBack() throws {
         let (ana, ben) = try two()

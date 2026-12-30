@@ -373,6 +373,9 @@ struct RootView: View {
                 #endif
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
+            #if !APPCLIP
+            if p == .background { ShareCard.refresh() }
+            #endif
             if p == .background && onboarded {
                 #if !APPCLIP
                 ShareNote.schedule(visits: store.visits)
@@ -512,6 +515,16 @@ struct RootView: View {
             }
             #if !APPCLIP
             if let v = Launch.value("-shareIn"), Launch.once("-shareIn") { try? await Task.sleep(for: .seconds(1)); shareIn.seedDemo(v) }
+            // -shareCard one|which|ask: the iPhone's own share sheet on a page that stands for a Reel, to press Chili in it.
+            if let v = Launch.value("-shareCard"), Launch.once("-shareCard") {
+                await Chats.shared.load(force: true)
+                try? await Task.sleep(for: .seconds(1))
+                ShareCard.refresh()
+                let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+                let sheet = UIActivityViewController(activityItems: [URL(string: "https://example.com/?chili=\(v)")!], applicationActivities: nil)
+                sheet.popoverPresentationController?.sourceView = top?.view
+                (top?.presentedViewController ?? top)?.present(sheet, animated: true)
+            }
             #endif
             // Screenshots: -showBest bar (or restaurant, coffee, or a cuisine like Japanese) opens what Siri's "Show my best" opens.
             if Launch.once("-showBest") {

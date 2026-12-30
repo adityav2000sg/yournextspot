@@ -27,6 +27,10 @@ enum Keychain {
     static func set(_ value: String?, for key: String) {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                    kSecAttrService as String: service, kSecAttrAccount as String: key]
+        #if !APPCLIP
+        // The card inside other apps sends with the same sign-in, and loses it at the same moment.
+        if key == "token" { ShareAccess.set(value) }
+        #endif
         SecItemDelete(base as CFDictionary)
         guard let value, let data = value.data(using: .utf8) else { return }
         var add = base
@@ -668,6 +672,7 @@ enum LocalData {
         #if !APPCLIP
         TabStore.shared.reset()
         WidgetBridge.shared.wipe()
+        ShareCard.wipe()
         Critics.shared.reset()
         FirstPicks.shared.reset()
         #endif

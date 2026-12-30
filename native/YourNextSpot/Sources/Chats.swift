@@ -181,6 +181,9 @@ final class Chats: ObservableObject {
         if let on = onScreen { rows[on]?.unread = 0 }
         canChat = Set(r.canChat ?? [])
         count()
+        #if !APPCLIP
+        ShareCard.refresh()
+        #endif
         await flush()
     }
 
@@ -254,9 +257,15 @@ final class Chats: ObservableObject {
     /// it isn't put on your Hit list.
     func send(_ place: Place, link: URL?, to friend: Friend) {
         let store = Store.shared, been = store.visited(place)
+        ShareRowFaces.offer(friend)
         put(ChatOutgoing(id: UUID().uuidString.lowercased(), friendId: friend.id, owner: me, place: PlaceDTO(place), link: link?.absoluteString, want: !been, at: .now))
         if !been, !store.wantToGo.contains(place) { store.setHitList(place, on: true) }
-        ShareRowFaces.offer(friend)
+    }
+
+    /// Chosen on the share card, which couldn't reach the server: it goes now, under the id the card gave it.
+    func finish(_ id: String, _ place: Place, link: String?, to friendId: String) {
+        guard !outbox.contains(where: { $0.id == id }) else { return }
+        put(ChatOutgoing(id: id, friendId: friendId, owner: me, place: PlaceDTO(place), link: link, want: !Store.shared.visited(place), at: .now))
     }
 
     func retry(_ friendId: String) {

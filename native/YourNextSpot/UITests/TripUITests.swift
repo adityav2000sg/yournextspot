@@ -111,6 +111,31 @@ final class TripUITests: XCTestCase {
         }
     }
 
+    /// Two cities whose places all have to be found on Apple Maps: always in words what it's doing, and done without a long wait.
+    func testDelhiThenMumbai() {
+        open("india", "India food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Building your trip"].waitForExistence(timeout: 3)); let from = Date.now
+        for i in 0..<14 { usleep(900_000); shot("t40 india \(i)") }
+        XCTAssertTrue(app.staticTexts["New Delhi and Mumbai"].waitForExistence(timeout: 90) && id("trip.more").waitForExistence(timeout: 60), "The trip never finished")
+        print("TRIPTIME \(Date.now.timeIntervalSince(from))"); XCTAssertLessThan(Date.now.timeIntervalSince(from), 40); sleep(2); shot("t40 india")
+    }
+    /// Cancel, early and late, goes back to what they asked for: nothing is kept, no change is used up, and it can be made again.
+    func testCancelThenAgain() {
+        open("none", "Milan next week")
+        for wait in [0, 2, 4] as [UInt32] {
+            XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+            XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5)); sleep(wait)
+            if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
+        }
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 5)); sleep(8); shot("t41 cancelled")
+        XCTAssertTrue(app.staticTexts["Is this right?"].exists, "It went on after Cancel")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(app.staticTexts["Going somewhere?"].waitForExistence(timeout: 8), "A cancelled trip was kept")
+        say("Milan next week"); app.buttons["Plan my trip"].tap(); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "It couldn't be made again")
+        app.navigationBars.buttons.firstMatch.tap(); let rule = id("trips.rule"); scrollTo(rule); XCTAssertTrue(rule.label.contains("two changes left"), rule.label)
+    }
+
     /// Under way, on the last night in Milan with Rome still to come: planned again, every city keeps its own days.
     func testTwoCitiesUnderWayKeepTheirDays() {
         open("full", "Italy food trip", pro: true)

@@ -71,8 +71,18 @@ struct HomeHero: View {
 
     /// What the camera was last set for, as one word to compare.
     private func seen(_ few: [Place], _ city: String, _ fitted: Bool, _ width: CGFloat, _ top: CGFloat) -> String {
-        let on = fitted ? few.map(\.id).joined(separator: "|") : city + "|" + String(where_.nearby == true)
+        let on = fitted ? few.map(\.id).joined(separator: "|") : city + "|" + String(where_.nearby == true) + "|" + String(few.count)
         return on + "|" + String(Int(width)) + "|" + String(Int(top))
+    }
+
+    /// Many spots, all in one part of a city: framed on them (and on you, when you're there), or they'd sit in a corner
+    /// under the buttons. Spread wider than the city's own frame, it's the city.
+    private static func many(_ spots: [CLLocationCoordinate2D], _ city: MKCoordinateRegion, _ size: CGSize, _ top: CGFloat) -> MKMapRect {
+        // The city's frame in the map's own shape, as the map would show it.
+        let r = PinFrame.rect(city), scale = max(r.width / max(1, size.width), r.height / max(1, size.height))
+        let whole = MKMapRect(x: r.midX - size.width * scale / 2, y: r.midY - size.height * scale / 2, width: size.width * scale, height: size.height * scale)
+        let close = PinFrame.rect(spots, in: size, clear: PinFrame.home(size, top: top))
+        return close.width < whole.width ? close : whole
     }
 
     private static func spoken(_ p: Place, _ r: Rating?) -> String { r.map { p.name + ", " + $0.word } ?? p.name }
@@ -96,7 +106,8 @@ struct HomeHero: View {
         let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
                                         span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span))
         GeometryReader { g in
-        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top)) : PinFrame.rect(region)
+        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top))
+            : Self.many(few.map(\.coordinate) + (where_.nearby == true ? [centre] : []), region, g.size, top)
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
@@ -121,8 +132,7 @@ struct HomeHero: View {
                 // The size is part of it: the first pass can come before there is one.
                 .onChange(of: seen(few, city.id, fitted, g.size.width, top), initial: true) {
                     guard g.size.width > 0 else { return }
-                    camera = fitted ? .rect(rect)
-                        : .region(region)
+                    camera = .rect(rect)
                 }
                 // Night only: a little darkness under the status bar. By day the map runs clean to the top.
                 .overlay(alignment: .top) {
@@ -827,17 +837,25 @@ struct BestOfCard: View {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall.prefix(3))
             let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, store.verdict(p)?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+            let title = store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)")
+            // Every spot, not just the top three: the full list, sortable and searchable.
+            let full = NavigationLink(value: Route.ranking(current)) {
+                LinkLabel(title: String(localized: "Full ranking")).padding(.vertical, -12)
+            }
+            .buttonStyle(.textLink)
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    EmberTitle(title: store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)"))
-                    Spacer(minLength: 8)
-                    if store.spotCount > top.count {
-                        // Every spot, not just the top three: the full list, sortable and searchable.
-                        NavigationLink(value: Route.ranking(current)) {
-                            LinkLabel(title: String(localized: "Full ranking")).padding(.vertical, -12)
-                        }
-                        .buttonStyle(.textLink)
+                // The city whole: with a long name or large text, "Full ranking" goes underneath.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        EmberTitle(title: title).fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 8)
+                        if store.spotCount > top.count { full }
                     }
+                    VStack(alignment: .leading, spacing: 12) {
+                        EmberTitle(title: title)
+                        if store.spotCount > top.count { full }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, Theme.margin)
                 if kinds.count > 1 {
@@ -875,7 +893,7 @@ struct BestOfCard: View {
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                                    Text(caption(p)).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                                    Text(caption(p)).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 0)
                             }

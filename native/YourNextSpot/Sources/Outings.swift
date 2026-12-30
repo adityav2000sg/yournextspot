@@ -98,8 +98,13 @@ struct OutingTagBody: Encodable {
     let friendIds: [String]
     let guests: [String]
     let bill: OutingBill?
-    /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
+    /// The bill comes off for everyone: "Just mine" while nobody else has rated it, or Undo of adding one.
     let clearBill: Bool?
+    /// There was no bill on it when this one was typed: if there is one by now, that one stays.
+    let newBill: Bool?
+    /// Who was taken off, by id and by typed name. Only they go; anyone else left out stays.
+    let takenOff: [String]
+    let namesOff: [String]
 }
 
 /// One shared visit, as the server shows it to you.
@@ -124,7 +129,7 @@ struct Outing: Decodable, Identifiable {
             PastVisits.sameName(typed, name) || was?.caseInsensitiveCompare(typed.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
         }
         var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
-        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var first: String { FirstName.of(name) }
         var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
         var joined: Bool { status == "joined" }
         /// Their verdict is in, whether or not you may see it yet.
@@ -221,7 +226,7 @@ struct Outing: Decodable, Identifiable {
     }
     /// Everyone but you, as faces: people on Chili, then the names typed in.
     @MainActor var faces: [Friend] { people.map(\.friend) + guestNames.map { Friend(id: "contact-" + $0, name: $0) } }
-    var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? String(localized: "A friend") }
+    var inviterName: String { invitedBy.map { FirstName.of($0.name) } ?? String(localized: "A friend") }
 }
 
 extension Outing {
@@ -246,10 +251,13 @@ extension Outing {
 
     /// Asked before deleting your visit to a shared one: yours goes, theirs stay.
     @MainActor static func deleteQuestion(_ v: Visit) -> String {
-        guard v.outingId != nil else { return String(localized: "Delete this visit and its photos?") }
-        let joined = OutingStore.shared.byId[v.outingId ?? ""]?.people.filter(\.joined).map(\.first) ?? []
-        let others = joined.isEmpty ? Store.shared.companyNames(v) : joined
-        if others.isEmpty { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
+        let plain = String(localized: "Delete this visit and its photos?")
+        guard let id = v.outingId else { return plain }
+        // Not loaded yet: who else has it isn't known, so nobody is named.
+        guard let o = OutingStore.shared.byId[id] else { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
+        // Only invited so far: they have nothing to keep, and the invitation goes with your visit.
+        let others = o.people.filter(\.joined).map(\.first)
+        if others.isEmpty { return plain }
         return others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
             : String(localized: "Delete your visit? \(list(others)) keep theirs.")
     }
@@ -266,31 +274,60 @@ final class OutingStore: ObservableObject {
     @Published private var skipped = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.skipped") ?? [])
     @Published private(set) var byId: [String: Outing] = [:]
 
+    /// Sign-out: visits the last person was tagged on. What they answered stays, under their own account.
+    func reset() { invites = []; byId = [:] }
+
     func load() async {
         if AppConfig.demo { loadDemo(); return }
         guard API.token != nil else { return }
         struct R: Decodable { let invites: Lossy<Outing>; let outings: Lossy<Outing> }
-        guard let r: R = try? await API.call("GET", "/outings") else { return }
+        let asked = Store.shared.changeMark, who = Store.shared.owner
+        guard let r: R = try? await API.call("GET", "/outings"), Store.shared.owner == who else { return }
         // Answered here and still on its way up: done, whatever the server's copy says.
         let answered = Set(Store.shared.visits.compactMap(\.outingId))
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
-        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o) }
+        FirstName.meet((r.invites.items + r.outings.items).flatMap { $0.faces })
+        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o); Store.shared.takeShare(from: o, asked: asked); turnOver(o) }
+    }
+
+    /// Rated, and the others' verdicts not turned over yet: rated with no internet, that's once yours has gone up, even if
+    /// Chili was closed in between. Each with whose account it was.
+    private var toTurn = Set(UserDefaults.standard.stringArray(forKey: "outing.reveal.waiting") ?? []) {
+        didSet { UserDefaults.standard.set(Array(toTurn), forKey: "outing.reveal.waiting") }
+    }
+    private func turnOver(_ o: Outing) {
+        guard !o.invited, toTurn.contains(mine(o.id)) else { return }
+        toTurn.remove(mine(o.id))
+        Reveal.offer(o)
     }
 
     func get(_ id: String) async -> Outing? {
         if AppConfig.demo { loadDemo(); return byId[id] }
         struct R: Decodable { let outing: Outing }
-        guard let r: R = try? await API.call("GET", "/outings/\(id)") else { return byId[id] }
+        let asked = Store.shared.changeMark, who = Store.shared.owner
+        guard let r: R = try? await API.call("GET", "/outings/\(id)"), Store.shared.owner == who else { return byId[id] }
+        FirstName.meet(r.outing.faces)
         byId[id] = r.outing
         Store.shared.nameGuests(from: r.outing)
+        Store.shared.takeShare(from: r.outing, asked: asked)
         if !r.outing.invited { invites.removeAll { $0.id == id } }
         return r.outing
     }
 
     private func mine(_ id: String) -> String { (Session.shared.user?.id ?? "") + "|" + id }
     func saidYes(_ id: String) -> Bool { yes.contains(mine(id)) }
+
+    /// The bill on a visit you've said yes to, for the form. The yes goes along again: the first may still be on its way,
+    /// and until it's there the bill isn't shown.
+    func billAfterYes(_ id: String) async -> OutingBill? {
+        guard !AppConfig.demo else { return byId[id]?.bill }
+        struct R: Decodable { let outing: Outing }
+        let who = Store.shared.owner
+        guard let r: R = try? await API.call("POST", "/outings/\(id)/accept"), Store.shared.owner == who else { return nil }
+        return r.outing.bill
+    }
 
     private func sendYes(_ id: String) {
         guard !AppConfig.demo else { return }
@@ -355,6 +392,7 @@ final class OutingStore: ObservableObject {
         invites.removeAll { $0.id == id }
         byId[id] = nil
         guard !AppConfig.demo else { return }
+        toTurn.insert(mine(id))
         // What the others said was held back until yours was in: once it's sent, their visits come back to the feed.
         Task { @MainActor in
             let store = Store.shared
@@ -363,7 +401,7 @@ final class OutingStore: ObservableObject {
                 if !store.visitWaiting(v.id) { break }
                 try? await Task.sleep(for: .milliseconds(500))
             }
-            if let o = await get(id) { Reveal.offer(o) }
+            if let o = await get(id) { turnOver(o) }
             await store.pullFriends()
         }
     }
@@ -373,7 +411,7 @@ final class OutingStore: ObservableObject {
     /// The server's own sentence from an error answer, written for people.
     private static func message(_ data: Data, or fallback: String) -> String {
         struct E: Decodable { let error: String? }
-        return (try? JSONDecoder().decode(E.self, from: data))?.error ?? fallback
+        return (try? JSONDecoder().decode(E.self, from: data))?.error.map(loc) ?? fallback
     }
 
     /// A link that puts someone who isn't one of your friends yet on the visit, on Chili already or not. It can be made
@@ -384,7 +422,7 @@ final class OutingStore: ObservableObject {
             return ("I logged this with you on Chili. Add your own rating here: \(url?.absoluteString ?? "")", url, nil)
         }
         struct B: Encodable { struct P: Encodable { let name: String }; let name: String; let place: P }
-        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String }; let outing: O? }
+        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String; let bill: OutingBill? }; let outing: O? }
         guard let (status, data) = try? await API.sendReading("POST", "/outings/by-visit/\(visitID)/guest-link", body: B(name: name, place: .init(name: place))) else {
             return (nil, nil, String(localized: "Couldn't make the link. Check your connection and try again."))
         }
@@ -395,6 +433,8 @@ final class OutingStore: ObservableObject {
             forget(o.id)
             if let i = Store.shared.visits.firstIndex(where: { $0.id == visitID }), Store.shared.visits[i].outingId == nil {
                 Store.shared.link(visitID, toOuting: o.id)
+                // Shared by this link, and until now the split was only on this phone: it goes along.
+                if o.bill == nil, Store.shared.visits[i].bill != nil { Store.shared.shareOuting(visitID) }
             }
         }
         return (r.text, URL(string: r.url), nil)
@@ -417,7 +457,7 @@ final class OutingStore: ObservableObject {
         // Opened before they'd saved the visit: friends already, and it turns up here by itself.
         if let e = try? JSONDecoder.api.decode(Early.self, from: data), e.pending {
             await Store.shared.pullFriends()
-            let first = e.friend.name.split(separator: " ").first.map(String.init) ?? e.friend.name
+            let first = FirstName.of(e.friend.name)
             Store.shared.banner = String(localized: "You and \(first) are friends now. Their visit shows up here once they've saved it.")
             return (nil, nil)
         }
@@ -478,6 +518,9 @@ struct OutingInviteSheet: View {
     @State private var saidYes = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picked: Rating?
+    /// In the largest text the answers stay at the bottom, and the sheet is as tall as what's in it.
+    @State private var words: CGFloat = 0
+    @State private var answers: CGFloat = 0
     /// The shared visit whose full form is open. Held here, so the form always saves to the visit it was opened for.
     @State private var form: OutingRef?
 
@@ -488,7 +531,7 @@ struct OutingInviteSheet: View {
         NavigationStack {
             ScrollView {
                 if let o = current {
-                    content(o)
+                    content(o).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
@@ -505,6 +548,13 @@ struct OutingInviteSheet: View {
                 }
             }
             .background(Theme.ground)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if typeSize.isAccessibilitySize, let o = current, asking(o) {
+                    buttons(o).padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity).background(Theme.ground)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { answers = $0 }
+                }
+            }
             .navigationTitle("Added by a friend")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -523,7 +573,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
+        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? (typeSize > .large || UIScreen.main.bounds.height < 750 ? .large : .fraction(0.9)) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
@@ -533,9 +583,17 @@ struct OutingInviteSheet: View {
         }
     }
 
+    /// Still "Were you there?".
+    private func asking(_ o: Outing) -> Bool { !(!o.invited && picked == nil) && !(saidYes || o.accepted) }
+
+    private var largeText: PresentationDetent {
+        guard let o = current, asking(o), words > 0, answers > 0 else { return .large }
+        return .height(words + answers + 64)   // the bar with Close above them
+    }
+
     @ViewBuilder private func content(_ o: Outing) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: 260) {
+            PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: typeSize.isAccessibilitySize ? 180 : 260) {
                 if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
             .clipShape(Corner.shape(Corner.hero))
@@ -558,6 +616,10 @@ struct OutingInviteSheet: View {
             Text(o.names.count > 1 ? String(localized: "\(o.inviterName) added you, with \(others(o)).") : String(localized: "\(o.inviterName) added you."))
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
+        if !typeSize.isAccessibilitySize { buttons(o) }
+    }
+
+    private func buttons(_ o: Outing) -> some View {
         HStack(spacing: 12) {
             Button("Wasn't me") {
                 Task { await outings.decline(o.id); dismiss() }
@@ -769,6 +831,13 @@ extension Store {
             else { add(Friend(id: "contact-" + c.name, name: c.name)) }
         }
         for m in members { add(m.friend) }
+        // A guest a friend added. Not while yours is on its way up: you may have just taken them off.
+        // Somebody who has left the shared visit since is still who you went with.
+        if let o = outing, !v.isJustMe, !sharedPartWaiting(v.id) {
+            for g in o.guestNames where !out.contains(where: { $0.name.caseInsensitiveCompare(g) == .orderedSame }) {
+                add(friend(named: g) ?? Friend(id: "contact-" + g, name: g))
+            }
+        }
         return out
     }
 }
@@ -809,7 +878,10 @@ struct TogetherSection: View {
             if let id = visit.outingId { _ = await outings.get(id) }
         }
         .sheet(item: $take) { fv in
-            NavigationStack { FriendVisitView(visit: fv).appDestinations() }.environmentObject(store)
+            NavigationStack {
+                FriendVisitView(visit: fv, inSheet: true).appDestinations()
+            }
+            .environmentObject(store)
         }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media(outing), start: o.index)
@@ -875,17 +947,21 @@ struct TogetherSection: View {
     }
 
     private func guestRow(_ g: String, _ o: Outing, mark: Bool) -> some View {
-        HStack(spacing: 12) {
-            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
-                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+        // Typed as a name by somebody else, and a friend of yours: not a stranger to send a link to.
+        let known = store.friend(named: g)
+        return HStack(spacing: 12) {
+            if let known { Avatar(friend: known, size: 40) } else {
+                Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                    .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 // Rated it on the web page their link opens: that says more than who they aren't.
-                Text(o.rating(ofGuest: g)?.word ?? String(localized: "Not in your friends yet")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text(o.rating(ofGuest: g)?.word ?? (known == nil ? String(localized: "Not in your friends yet") : String(localized: "Hasn't rated it yet"))).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             Spacer()
             if mark, let r = o.rating(ofGuest: g) { RatingMark(rating: r, size: 26) }
-            GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+            if known == nil { GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -900,6 +976,9 @@ struct TogetherSection: View {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         let m = all.first { $0.id == item.id }
                         let who = m?.mine == true ? String(localized: "You") : (o.people.first { $0.id == m?.userId }?.first ?? "")
+                        let film = item.kind == .video
+                        let said: String = m?.mine == true ? (film ? String(localized: "Your video") : String(localized: "Your photo"))
+                            : who.isEmpty ? String(localized: "Photo") : film ? String(localized: "\(who)'s video") : String(localized: "\(who)'s photo")
                         Button { opening = i } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Color.clear.frame(width: 120, height: 150)
@@ -920,7 +999,7 @@ struct TogetherSection: View {
                                 Button("Report", systemImage: "flag") { reporting = m }
                             }
                         }
-                        .accessibilityLabel(who.isEmpty ? "Photo" : item.kind == .video ? "\(who)'s video" : "\(who)'s photo")
+                        .accessibilityLabel(said)
                     }
                 }
             }
@@ -932,6 +1011,7 @@ struct TogetherSection: View {
 
 /// The bill on a shared visit: the total, how it was split, and everyone's part (yours in bold).
 struct OutingBillCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let outing: Outing
     let bill: OutingBill
     var body: some View { split(outing, bill) }
@@ -951,20 +1031,25 @@ struct OutingBillCard: View {
             return (who, s.amount)
         }
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            let head = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            head {
                 Text("The bill").typo(.group).foregroundStyle(Ember.ink)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(Money.exact(bill.currency, bill.total, country: o.place.country ?? "") + ", " + (bill.mode == .even ? String(localized: "split evenly")
                      : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                    HStack {
-                        Text(r.0).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular)).foregroundStyle(Ember.ink)
-                        Spacer()
-                        Text(Money.exact(bill.currency, r.1, country: o.place.country ?? "")).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular).monospacedDigit())
-                            .foregroundStyle(Ember.ink)
+                    let mine = r.0 == String(localized: "You")
+                    let who = Text(r.0).font(.system(.body, weight: mine ? .semibold : .regular)).foregroundStyle(Ember.ink)
+                    let part = Text(Money.exact(bill.currency, r.1, country: o.place.country ?? ""))
+                        .font(.system(.body, weight: mine ? .semibold : .regular).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
+                    // An amount never breaks in two: when both don't fit on a line, it goes under the name.
+                    ViewThatFits(in: .horizontal) {
+                        HStack { who.lineLimit(1); Spacer(minLength: 8); part }
+                        VStack(alignment: .leading, spacing: 4) { who; part.minimumScaleFactor(0.6) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     if i < rows.count - 1 { Hairline().padding(.leading, 16) }
@@ -1006,12 +1091,22 @@ struct BillSplitEditor: View {
     @State private var taps = 0
     /// Names being typed for people who don't have one yet. The form holds them, so saving mid-word still counts them.
     @Binding var names: [String: String]
+    /// Told when the line saying whether it adds up comes on and off the screen.
+    var onSeen: (Bool) -> Void = { _ in }
     @FocusState private var naming: String?
     @FocusState private var typing: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Room for "100.00" and more, growing with the text: at a fixed width large text read "3…".
+    @ScaledMetric(relativeTo: .body) private var box: CGFloat = 84
+
+    /// In the largest text each thing gets a line of its own.
+    private func line(_ spacing: CGFloat) -> AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: spacing))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            line(8).callAsFunction {
                 ForEach(OutingBill.Mode.allCases, id: \.self) { m in
                     Button {
                         taps += 1
@@ -1030,30 +1125,31 @@ struct BillSplitEditor: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                    HStack(spacing: 12) {
+                    line(12).callAsFunction {
                         who(p)
-                        Spacer(minLength: 8)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         if mode == .even {
                             Text(even.map { i < $0.count ? Money.exact(currency, $0[i], country: country) : "" } ?? "1/\(people.count)")
                                 .font(.system(.body).monospacedDigit()).foregroundStyle(Ember.ink2)
                         } else {
                             HStack(spacing: 4) {
-                                if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }
                                 TextField(mode == .amount && Currency.digits(currency, country: country) > 0 ? "0.00" : "0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { onEdit(p.id, $0) } }))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
-                                    .frame(width: 84)
+                                    .frame(minWidth: typeSize.isAccessibilitySize ? 0 : box, maxWidth: typeSize.isAccessibilitySize ? .infinity : box)
                                     .focused($typing, equals: p.id)
                                     .accessibilityIdentifier("share." + p.label)
-                                if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }
                             }
                             .padding(.horizontal, 12).frame(minHeight: 36)
                             .background(Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .accessibilityLabel("\(p.label)'s share")
+                            .accessibilityLabel(p.id == "me" ? String(localized: "Your share") : String(localized: "\(p.label)'s share"))
                         }
                     }
-                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .padding(.horizontal, 16).padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     if i < people.count - 1 { Hairline().padding(.leading, 16) }
                 }
                 if people.count < 20 {
@@ -1083,6 +1179,8 @@ struct BillSplitEditor: View {
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(problem == nil ? Ember.good : Ember.ember)
                 .animation(Weight.settle, value: problem)
+                .onScrollVisibilityChange(threshold: 0.9) { onSeen($0) }
+                .onDisappear { onSeen(false) }
             }
         }
         .sensoryFeedback(.selection, trigger: taps)

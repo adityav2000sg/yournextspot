@@ -284,6 +284,7 @@ struct VisitConversation: View {
                     chiliLine
                     Text("Comments").typo(.group).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 12)
                     if reactions.failed.contains(visitId) && list.isEmpty {
                         LoadFailedRow(title: String(localized: "Couldn't load the comments.")) { await reactions.loadComments(visitId) }
                     } else {
@@ -322,7 +323,7 @@ struct VisitConversation: View {
         let n = social.chilis
         if n == 0 { return own ? "" : String(localized: "No likes yet. Be the first.") }
         let you = String(localized: "You")
-        let names = people.map { $0.id == Session.shared.user?.id || $0.name == you ? you : ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
+        let names = people.map { $0.id == Session.shared.user?.id || $0.name == you ? you : FirstName.of($0.name) }
         if names.isEmpty { return String(localized: "\(n) likes") }
         let shown = Array(names.prefix(2))
         let more = max(0, n - shown.count)

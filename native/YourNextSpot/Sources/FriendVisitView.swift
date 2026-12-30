@@ -64,11 +64,16 @@ enum MediaFetch {
 struct FriendVisitView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let visit: FriendVisit
+    /// In a sheet the clock sits over the page behind it, not over this picture.
+    var inSheet = false
     @EnvironmentObject var store: Store
     @State private var detail: FriendVisitDetail.Body?
     @State private var failed = false
     @State private var opening: Int?
+    /// The place has a real photo at the top, when the visit has none.
+    @State private var heroPhoto = false
     @State private var scrolled = false
+    @Environment(\.dismiss) private var dismiss
     /// Bumped by the comment count up top: scrolls down to the conversation.
     @State private var jump = 0
     @ObservedObject private var outings = OutingStore.shared
@@ -79,7 +84,7 @@ struct FriendVisitView: View {
     private var together: Bool { outingId != nil }
     private var myId: String? { Session.shared.user?.id }
 
-    private var name: String { visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name }
+    private var name: String { FirstName.of(visit.friend.name) }
     private var media: [MediaItem] {
         // Together: everyone's photos from the table (theirs and yours), when the server has them for you.
         if together, let all = outing?.media, !all.isEmpty {
@@ -114,7 +119,7 @@ struct FriendVisitView: View {
                 } else {
                     // No photos of their own: the place's picture, with its name on it.
                     ZoomLink(value: Route.place(visit.place)) {
-                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80)
+                        SpotHero(place: visit.place, size: CGSize(width: 800, height: 600), detail: visit.place.kindLine, topInset: 80, hasPhoto: $heroPhoto)
                             // Room for the name and the line under it at the largest text.
                             .frame(height: typeSize.isAccessibilitySize ? 460 : 300).clipped()
                     }
@@ -178,6 +183,25 @@ struct FriendVisitView: View {
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(scrolled ? .visible : .hidden, for: .navigationBar)
         .solidTopEdge(scrolled)
+        // Over the picture the clock and the buttons are light on dark, whatever the mode, as on a place's page.
+        .toolbarColorScheme(scrolled ? nil : .dark, for: .navigationBar)
+        .lightClock(!scrolled && !inSheet, shade: !media.isEmpty || heroPhoto)
+        // The same back button as on a place's page: the system's was hard to see over a pale photo.
+        .navigationBarBackButtonHidden(!inSheet)
+        .background { if !inSheet { SwipeBack() } }
+        .toolbar {
+            HeroBarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: { HeroBarLabel(icon: inSheet ? "xmark" : "chevron.left", quiet: media.isEmpty && !heroPhoto && !scrolled, past: scrolled) }
+                    .accessibilityLabel(inSheet ? Text("Close") : Text("Back"))
+                    .offset(x: -HeroBarLabel.inset)
+            }
+            // Once the picture is gone, the bar says where you are, as on a place's page.
+            ToolbarItem(placement: .principal) {
+                Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(width: min(UIScreen.main.bounds.width - 160, 320))
+                    .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(scrolled ? 1 : 0)
+            }
+        }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)
         }
@@ -237,7 +261,9 @@ struct FriendVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(rating.word).typo(.section).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.85)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    // One line where it nearly fits; larger text takes the lines it needs.
+                    .lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(typeSize > .large ? 1 : 0.8).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -306,7 +332,7 @@ struct FriendVisitView: View {
 
     private var togetherTitle: String {
         let n = others
-        if n.count > 3 { return String(localized: "You and \(n.count) friends") }
+        if n.count > 3 { return String(localized: "You and \(n.count) others") }
         return String(localized: "You and \(Outing.list(n))")
     }
 

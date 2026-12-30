@@ -10,7 +10,9 @@ import MapKit
 struct TripsTab: View {
     var isOn: Bool
     @ObservedObject private var desk = TripDesk.shared
-    @State private var path = NavigationPath()
+    /// The trip being made is a page in here like any other, so a place opened from it lies on top of it.
+    @State private var path = TripsTab.start(TripDesk.shared.order)
+    @State private var making = TripDesk.shared.order?.id
     /// Made for the first time by a trip out of Ask: closed from its very first frame.
     @State private var open: CGFloat = TripDesk.shared.arrivals > 0 ? 0 : 1
     @Environment(\.accessibilityReduceMotion) private var still
@@ -20,7 +22,7 @@ struct TripsTab: View {
             TripsView(isOn: isOn && path.isEmpty && desk.order == nil)
                 .toolbarVisibility(.hidden, for: .navigationBar)
                 .appDestinations()
-                .navigationDestination(item: $desk.order) { TripMakeView(order: $0).id($0.id) }
+                .navigationDestination(for: TripOrder.self) { TripMakeView(order: $0).id($0.id) }
         }
         .clipShape(Opening(t: open))
         .background {
@@ -32,14 +34,26 @@ struct TripsTab: View {
         .overlay { Opening(t: open).stroke(Ember.ember, lineWidth: 3).opacity(open < 1 ? Double(1 - open) : 0).allowsHitTesting(false) }
         .onChange(of: desk.arrivals, initial: true) { _, n in
             guard n > 0 else { return }
-            path = NavigationPath()
+            make(desk.order)
             guard !still else { open = 1; return }
             open = 0
             // Fast off the mark: the first frame already shows it.
             withAnimation(.timingCurve(0.16, 0.6, 0.3, 1, duration: 0.7)) { open = 1 }
         }
+        .onChange(of: desk.order) { _, o in make(o) }
+        // Back out of it: it's gone, and that stops the build.
+        .onChange(of: path.isEmpty) { _, none in if none, making != nil { making = nil; desk.order = nil } }
         .onChange(of: desk.closes) { _, _ in path = NavigationPath() }
         .task(id: Session.shared.user?.id) { await TripRules.sync() }
+    }
+
+    private static func start(_ o: TripOrder?) -> NavigationPath { var p = NavigationPath(); if let o { p.append(o) }; return p }
+    private func make(_ o: TripOrder?) {
+        guard o?.id != making else { return }
+        making = o?.id
+        // Out of Ask it's already open when the circle opens: nothing slides in inside it.
+        var t = Transaction(); t.disablesAnimations = desk.behind != nil
+        withTransaction(t) { path = Self.start(o) }
     }
 }
 
@@ -75,10 +89,13 @@ struct TripsView: View {
         guard !s.isEmpty else { typing = true; return }
         typing = false; sentence = ""
         // Free, everything said here is about the one trip. With Pro it's a new one, unless it says it changes something.
-        desk.order = TripOrder(sentence: s, changes: !pro.active || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
+        let said = TripAsk.read(s, today: TripDay(.now, .current))
+        let moves = !said.hasPlace && (said.shift != nil || said.grow != nil)   // "A day later": than the one they have.
+        desk.order = TripOrder(sentence: s, changes: !pro.active || moves || TripRules.isChange(s) ? next?.id : nil, goes: next != nil)
     }
 
     var body: some View {
+        ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 20) {
@@ -107,6 +124,14 @@ struct TripsView: View {
             .readableColumn()
         }
         .scrollDismissesKeyboard(.interactively)
+        // Once the keyboard is up, the button under the field stands clear of it.
+        .task(id: typing) {
+            guard typing else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            withAnimation(Weight.settle) { page.scrollTo("trips.go", anchor: .bottom) }
+        }
+        }
         .background(Theme.ground)
         // Nothing scrolls up under the clock.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top) }
@@ -116,6 +141,7 @@ struct TripsView: View {
         VStack(alignment: .leading, spacing: 12) {
             TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
             EmberButton(title: title) { make() }
+                .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
             if !pro.active { Text(rule).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }
@@ -195,16 +221,13 @@ extension BuiltTrip {
     var isOver: Bool { last < TripDay(.now, .current) }
     /// "3–8 Mar", and the year once it isn't this one. The phone's region decides the order: "Mar 3 – 8" in the US.
     var dates: String {
-        let y = TripDay(.now, .current).y
-        guard first < last else { return first.short + (last.y == y ? "" : " \(String(last.y))") }
-        let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
-        return (last.y == y && first.y == y ? style : style.year()).format(first.at(12, .current)..<last.at(12, .current))
+        first < last ? first.through(last) : first.short + (last.y == TripDay(.now, .current).y ? "" : " \(String(last.y))")
     }
     /// The plan as words, to send to whoever is coming along. Only the days that are open.
     func words(_ shows: (TripDayPlan) -> Bool) -> String {
         var out = ["\(title), \(dates)"]
         for d in days where shows(d) && !d.meals.isEmpty {
-            out.append(([d.day.full] + d.meals.map { m in
+            out.append(([d.day.heading] + d.meals.map { m in
                 switch m.what { case .spot(let s): "\(TripWords.slot(m.slot, s.kind)): \(s.name)"; case .booked(_, let n, _): "\(TripWords.slot(m.slot, nil)): \(n)" }
             }).joined(separator: "\n"))
         }
@@ -304,7 +327,7 @@ private struct NextTripCard: View {
     @StateObject private var scene = TripSceneModel()
     private var when: String {
         let n = TripDay(.now, .current).days(to: trip.first)
-        return n < 0 ? String(localized: "You're there now") : n == 0 ? String(localized: "It starts today") : n == 1 ? String(localized: "It starts tomorrow") : String(localized: "\(n) days to go")
+        return n < 0 ? String(localized: "You're there now") : n == 0 ? String(localized: "It starts today") : n == 1 ? String(localized: "It starts tomorrow") : String(localized: "\(n) days to go").lineStart
     }
     var body: some View {
         NavigationLink(value: Route.built(trip.id)) {

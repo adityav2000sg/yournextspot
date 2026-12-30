@@ -308,6 +308,8 @@ struct AskDiary {
         ["Tokyo", "東京", "東京都"], ["Osaka", "大阪", "大阪市"], ["Kyoto", "京都", "京都市"], ["Seoul", "서울", "서울특별시"], ["Bangkok", "กรุงเทพมหานคร", "Krung Thep Maha Nakhon"], ["Ho Chi Minh City", "Saigon"], ["Taipei", "台北", "臺北市"], ["Dubai", "دبي"],
         ["New York", "New York City", "NYC", "Manhattan", "Brooklyn"], ["United Kingdom", "UK", "England"], ["United States", "USA", "America"], ["United Arab Emirates", "UAE"],
     ]
+    /// 東京都 is "Tokyo", for a phone that doesn't read Japanese. Nil when the list hasn't got it.
+    static func english(_ city: String) -> String? { cityNames.first { $0.contains(city) }?.first }
     private static func otherNames(of place: String) -> [String] { cityNames.first { $0.contains { fold($0) == fold(place) } } ?? [] }
 }
 
@@ -325,5 +327,46 @@ enum AskGuess {
         if says(["where", "near me", "nearby", "best", "somewhere", "tonight", "dónde", "cerca", "mejor", "onde", "perto", "melhor", "gdzie", "blisko", "najlepszy", "najlepsza"]) { return .places }
         return .memory
     }
+
+    /// Somewhere to go, as far as the words say it by themselves: the city, a café or a bar, and the dish.
+    static func places(_ question: String) -> AskFilters {
+        var f = AskFilters()
+        f.intent = .places
+        f.where = city(question)
+        let words = TripCities.fold(question).split(separator: " ").map(String.init)
+        let dishes = ["ramen", "sushi", "pizza", "pasta", "burger", "burgers", "taco", "tacos", "curry", "laksa", "pho", "noodles", "falafel", "shawarma", "hummus", "paella", "gelato", "tiramisu", "croissant", "croissants", "matcha"]
+        if let d = words.first(where: dishes.contains) { f.dishes = [d] }
+        else if words.contains(where: ["coffee", "cafe", "cafes", "kawa", "kawe", "kawiarnia", "kawiarnie"].contains) { f.kind = "cafe" }
+        else if words.contains(where: ["bar", "bars", "bares", "cocktail", "cocktails", "coctel", "cocteles", "drinks", "copas", "drinki", "koktajle"].contains) { f.kind = "bar" }
+        return f
+    }
+
+    private static let into: Set<String> = ["in", "en", "em", "w", "we", "around", "near", "cerca", "perto", "kolo"]
+    /// The city or country they named, or "" when it's wherever they are. Without it "Where should I eat in Rome" was answered
+    /// with places around the person asking.
+    static func city(_ question: String) -> String {
+        let words = question.split { !($0.isLetter || $0.isNumber || $0 == "'" || $0 == "-") }.map(String.init)
+        // One Chili knows, wherever it stands. "Nice" and "Bath" only after "in": "somewhere nice" isn't a city.
+        let folded = words.map(TripCities.fold)
+        // Cut the very way find(in:) cuts it, as its places in the sentence are looked up here.
+        let flat = TripCities.fold(question).split(separator: " ").map(String.init)
+        let here = ["near me", "near here", "nearby", "around here", "around me", "cerca de mi", "cerca de aqui", "aqui cerca", "perto de mim", "aqui perto", "blisko mnie", "w poblizu", "niedaleko"].contains { (" " + flat.joined(separator: " ") + " ").contains(" \($0) ") }
+        let hits = TripCities.find(in: question)
+        if let h = hits.last(where: { h in h.range.lowerBound > 0 && into.contains(flat[h.range.lowerBound - 1]) }) ?? (here ? nil : hits.last(where: \.sure)) { return h.city.name }
+        for i in words.indices.dropLast() where into.contains(folded[i]) {
+            // "In Italy": which city is asked next.
+            for n in stride(from: min(3, words.count - i - 1), through: 1, by: -1) {
+                let said = words[(i + 1)...(i + n)].joined(separator: " ")
+                if let c = TripAsk.countryIn(said), TripAsk.countryIn(words[i + 1]) != nil || n > 1 { return Locale(identifier: "en").localizedString(forRegionCode: c) ?? said }
+            }
+            // A town it doesn't know, written as a name: "in Hallstatt".
+            var name: [String] = []
+            for w in words[(i + 1)...] { guard w.first?.isUppercase == true, w.count > 1, !days.contains(TripCities.fold(w)) else { break }; name.append(w) }
+            if !name.isEmpty { return name.joined(separator: " ") }
+        }
+        return ""
+    }
+    private static let days: Set<String> = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+                                            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "christmas", "ramadan", "easter"]
 }
 #endif

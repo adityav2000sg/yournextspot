@@ -84,7 +84,16 @@ final class AskTalk: ObservableObject {
         let understood = await Self.understand(q, last)
         guard me == run else { return }
         var f = understood ?? AskFilters()
-        if understood == nil { f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q) }
+        if understood == nil {
+            f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q)
+            if f.intent == .places { f = AskGuess.places(q) }
+            if f.intent == .friends { f.where = AskGuess.city(q) }
+            // The two offered under picks mean the ones on screen.
+            if let was = asked, was.intent == .places {
+                if q == String(localized: "Cheaper") { f = was; f.price = "cheap" }
+                else if q == String(localized: "Somewhere new") { f = was; f.isNew = true }
+            }
+        }
         let rest = halfTrip
         halfTrip = nil
         var said = q
@@ -195,7 +204,7 @@ final class AskTalk: ObservableObject {
             }
             return AskReply(pose: .holding(.suitcase), title: String(localized: "\(place), then."),
                             lines: [String(localized: "I'll plan where to eat and drink each day, with a vote behind every place.")], action: (.plan(q), String(localized: "Plan the trip")))
-        case .places: return await places(f, q, s)
+        case .places: return await places(f, q, s, guessed: guessed)
         case .friends: return await friends(f, s)
         case .opinion: return opinion(f, s)
         case .memory, .count, .order: return own(f, q, guessed: guessed, s)
@@ -320,7 +329,7 @@ final class AskTalk: ObservableObject {
                             more: [f.dishes.first.map { String(localized: "Best \($0) in \(f.where)") } ?? String(localized: "Where should I eat in \(f.where)?")])
         }
         let most = Float(max(best.1, 1))
-        return AskReply(pose: .people(top.map { Float($0.1) / most }), title: String(localized: "Ask \(best.0.name.split(separator: " ").first.map(String.init) ?? best.0.name)."),
+        return AskReply(pose: .people(top.map { Float($0.1) / most }), title: String(localized: "Ask \(FirstName.of(best.0.name))."),
                         lines: [String(localized: "\(best.1) places they'd go back to in \(f.where).")], faces: top.map { .init(friend: $0.0, count: $0.1) },
                         more: [String(localized: "Where should I eat in \(f.where)?")], counts: true)
     }
@@ -354,7 +363,7 @@ final class AskTalk: ObservableObject {
     /// The closest city that has an answer, only when this one has none.
     private struct Near: Decodable { let city: String; let country: String }
 
-    private func places(_ f: AskFilters, _ q: String, _ s: Store, country: String? = nil) async -> AskReply {
+    private func places(_ f: AskFilters, _ q: String, _ s: Store, country: String? = nil, guessed: Bool = false) async -> AskReply {
         guard Connectivity.shared.online else { return offline() }
         guard API.token != nil else { return AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")]) }
         var f = f
@@ -369,7 +378,9 @@ final class AskTalk: ObservableObject {
             }
         } else {
             f.nearMe = false
-            let m = await Self.town(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where)
+            // On a slow line Apple Maps can take minutes to say no. The server knows most cities by name, so it's asked anyway.
+            let named = country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where
+            let m = await TripMaker.within(8) { await Self.town(named) }
             // A country has many cities, and one is never picked for them.
             if country == nil, let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for votes there.")])
@@ -392,6 +403,8 @@ final class AskTalk: ObservableObject {
                             more: f.dishes.isEmpty ? [] : [String(localized: "Where should I eat in \(there)?")])
         }
         var lines = [best.spot.vote.line]
+        // Read without Claude, a town it doesn't know could have been in the words: say where these are.
+        if guessed, f.nearMe, !there.isEmpty { lines.append(String(localized: "These are around you, in \(there).")) }
         if picks.count < 3 { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
@@ -434,7 +447,10 @@ final class AskTalk: ObservableObject {
         if let lat, let lng {
             found = await TripMaker.lookup(s.name, b.city, CLLocationCoordinate2D(latitude: lat, longitude: lng), s.hint.flatMap { h in h.lat.flatMap { a in h.lng.map { CLLocationCoordinate2D(latitude: a, longitude: $0) } } })
         }
-        if found == nil { found = await GuideProgress.find(.init(s.name, b.city, nil, s.kind)) }
+        if found == nil {
+            let name = s.name, city = b.city, kind = s.kind
+            found = await TripMaker.within(8) { await GuideProgress.find(.init(name, city, nil, kind)) }
+        }
         // The same name in another city is another place.
         if let p = found, let lat, let lng,
            CLLocation(latitude: lat, longitude: lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) > (s.hint?.lat == nil ? 40_000 : 1_000) { return nil }

@@ -82,8 +82,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     private static let grocers = ["mart", "minimart", "mini mart", "supermarket", "supermarkets", "hypermarket", "grocer", "grocers", "grocery", "groceries",
                                   "foodstuff", "foodstuffs", "butcher", "butchers", "butchery", "meat", "meats", "fishmonger", "convenience", "trading",
-                                  "7-eleven", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",
-                                  "co-op", "spar", "familymart", "family mart", "lawson", "circle k", "lidl", "aldi",
+                                  "7-eleven", "gs25", "cu", "emart24", "ministop", "familymart", "lawson", "\u{C138}\u{BE10}\u{C77C}\u{B808}\u{BE10}", "\u{C774}\u{B9C8}\u{D2B8}24", "\u{BBF8}\u{B2C8}\u{C2A4}\u{D1B1}", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",
+                                  "co-op", "spar", "family mart", "circle k", "lidl", "aldi",
                                   "mini market", "minimarket", "s\u{00FC}permarket", "bakkal", "kasap", "et \u{00FC}r\u{00FC}nleri", "a101", "bim", "migros", "macrocenter",
                                   "بقالة", "سوبرماركت", "سوبر ماركت", "هايبرماركت", "هايبر ماركت", "ملحمة", "لحوم", "تموينات"]
     /// Apple files grocers and some cafés together, as food markets. A name that serves food or drink wins.
@@ -181,7 +181,9 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         func close(_ i: MKMapItem) -> Bool { away(i) < 50_000 }
         func named(_ i: MKMapItem) -> Bool { SearchWords.nameMatches(i.name ?? "", expanded) }
         if found == nil, !all.contains(where: { named($0) && close($0) }) {
-            for (spot, rest) in await anchors(expanded).prefix(3) {
+            // "Odette Singapore" is Odette, in Singapore: the town the results are in is never the name of the place.
+            let towns = Set(all.flatMap { [$0.placemark.locality, $0.placemark.administrativeArea, $0.placemark.country] }.compactMap { $0.map(Self.plain) })
+            for (spot, rest) in await anchors(expanded).filter({ !towns.contains(Self.plain($0.1)) }).prefix(3) {
                 let there = await run(rest, region: MKCoordinateRegion(center: spot, latitudinalMeters: 3000, longitudinalMeters: 3000))
                 guard text == query.trimmingCharacters(in: .whitespaces) else { return }
                 let c = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
@@ -262,7 +264,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                 first.append((d < 3000 ? (exact ? 0 : 1) : (exact ? 2 : 3), d, i))
             } else { rest.append(i) }
         }
-        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest + doubtful
+        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest.filter { !Self.isGrocer($0) } + rest.filter(Self.isGrocer) + doubtful
     }
 
     private static let services = ["bank", "banks", "atm", "pharmacy", "chemist", "hospital", "clinic", "school", "university", "insurance",
@@ -307,6 +309,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             return item
         }
     }
+
+    private static func plain(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
 
     private func inArea(_ f: (area: SearchWords.Area, rest: String)?) async -> [MKMapItem] {
         guard let f, !f.rest.isEmpty else { return [] }
@@ -484,6 +488,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         let items = unsureLast(merged(found.filter { metres($0) <= radius }).sorted { metres($0) < metres($1) })
         if !items.isEmpty { aroundCache = (centre, radius, .now, items) }
         return items
+    }
+
+    /// One question to Apple: what's listed around here. The sure ones first. Fast, but cut short in busy places: `around` asks more.
+    static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+        let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
+        r.pointOfInterestFilter = nearFilter
+        return unsureLast(merged(await ask { MKLocalSearch(request: r) }))
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.

@@ -128,6 +128,10 @@ enum TripCities {
         "tokio": "Tokyo", "toquio": "Tokyo", "seul": "Seoul", "pekin": "Beijing", "pequim": "Beijing", "singapur": "Singapore", "singapura": "Singapore", "dubaj": "Dubai",
         "nueva york": "New York", "nova york": "New York", "nova iorque": "New York", "nowy jork": "New York", "ciudad de mexico": "Mexico City", "cidade do mexico": "Mexico City", "cdmx": "Mexico City",
         "marrakech": "Marrakesh", "marraquexe": "Marrakesh", "el cairo": "Cairo", "saigon": "Ho Chi Minh City", "bangalore": "Bengaluru", "bombay": "Mumbai", "denpasar": "Bali",
+        // Polish says cities differently after "w": "gdzie zjeść w Rzymie".
+        "rzymie": "Rome", "mediolanie": "Milan", "wenecji": "Venice", "florencji": "Florence", "neapolu": "Naples", "madrycie": "Madrid", "barcelonie": "Barcelona", "lizbonie": "Lisbon", "paryzu": "Paris", "londynie": "London",
+        "berlinie": "Berlin", "wiedniu": "Vienna", "pradze": "Prague", "budapeszcie": "Budapest", "atenach": "Athens", "stambule": "Istanbul", "warszawie": "Warsaw", "krakowie": "Krakow", "gdansku": "Gdansk", "wroclawiu": "Wroclaw",
+        "poznaniu": "Poznan", "dubaju": "Dubai", "singapurze": "Singapore", "bangkoku": "Bangkok", "nowym jorku": "New York",
         "nova deli": "Delhi", "new delhi": "Delhi", "nueva delhi": "Delhi", "banguecoque": "Bangkok",
     ]
 

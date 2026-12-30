@@ -72,10 +72,12 @@ final class ProNudge: ObservableObject {
         guard calm() else { return }
         await Pro.shared.refresh()
         if let w = week, let n = ProTiming.reminder(ends: w.ends, renews: w.renews, now: .now) {
-            guard reminded != mark(w, n), calm() else { return }
-            reminded = mark(w, n)
-            used = true
-            ending = w
+            guard reminded != mark(w, n) else { return }
+            await ByItself.open(if: { calm() }) {
+                reminded = mark(w, n)
+                used = true
+                ending = w
+            }
             return
         }
         guard Store.shared.spotCount >= ProTiming.places else { return }
@@ -88,9 +90,10 @@ final class ProNudge: ObservableObject {
         let now = turn
         switch now {
         case .offer:
-            guard Pro.shared.canBuy else { return }
-            used = true
-            offering = true
+            guard Pro.shared.canBuy, await ByItself.open(if: { calm() }, {
+                used = true
+                offering = true
+            }) else { return }
         case .rate:
             guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return }
             // Apple decides whether it shows, and never says.

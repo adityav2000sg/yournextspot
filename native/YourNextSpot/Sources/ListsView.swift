@@ -45,8 +45,8 @@ struct SaveToListSheet: View {
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)
-            .navigationTitle("Save \(place.name) to…")
-            .toolbar { ToolbarItem(placement: .principal) { Text("Save \(place.name) to…").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
+            .navigationTitle("Save to a list")
+            .toolbar { ToolbarItem(placement: .principal) { Text("Save to a list").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
@@ -446,7 +446,7 @@ struct ListSpotRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 if let reason {
                     Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
@@ -468,8 +468,10 @@ struct ListSpotRow: View {
     }
 
     private var what: String {
-        let area = (place.areaName ?? place.area).ifEmpty(place.city)
-        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: ", ")
+        // As in Your spots: "Italian restaurant in Keong Saik".
+        var p = place
+        p.area = place.areaName ?? place.area
+        return p.kindLine
     }
 
     /// "Open until 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
@@ -504,21 +506,22 @@ struct ListSpotRow: View {
         let fact = h == nil ? (info ?? PlaceInfoStore.shared.cached(place))?.facts.first.map { loc($0.text) } : nil
         let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance, fact].compactMap { $0 }
         if been || h != nil || !rest.isEmpty {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if been {
                     Label("Been", systemImage: "checkmark").labelStyle(TightLabel())
-                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
+                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize()
+                    if h != nil || !rest.isEmpty { dot }
                 }
+                // One run of words, so a long one goes on to a second line instead of being cut.
                 if let h {
-                    if been { dot }
-                    Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink2)
-                }
-                ForEach(Array(rest.enumerated()), id: \.offset) { i, t in
-                    if i > 0 || been || h != nil { dot }
-                    Text(t).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                    (Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink2)
+                     + Text(verbatim: rest.map { " · " + $0 }.joined()).font(.system(.footnote)).foregroundStyle(Ember.ink2))
+                } else if !rest.isEmpty {
+                    Text(verbatim: rest.joined(separator: " · ")).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
             }
-            .lineLimit(1)
+            .multilineTextAlignment(.leading)
+            .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             .padding(.top, 0)
         }
     }
@@ -547,7 +550,7 @@ struct AddSpotsSheet: View {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)

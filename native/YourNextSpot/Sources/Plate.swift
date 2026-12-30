@@ -77,7 +77,7 @@ struct QuietButtonStyle: ButtonStyle {
             .scaledFont(17, .semibold, cap: 1.6)
             .foregroundStyle(tint)
             .lineLimit(2).minimumScaleFactor(0.8)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 16).padding(.vertical, 8)   // two lines at large text keep off the edges
             .frame(maxWidth: .infinity, minHeight: height)
             .quiet(Capsule())
             .contentShape(Capsule())
@@ -190,18 +190,19 @@ struct PlaceHero<Lead: View>: View {
     let subtitle: String
     var height: CGFloat = 216
     @ViewBuilder var lead: Lead
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: 0.45))
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    lead.padding(.bottom, 4)
-                    FullName(title, step: .large).foregroundStyle(Ember.paper)
-                    Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(Ember.paper.opacity(0.9))
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 20).padding(.bottom, 16)
-            }
-            .frame(height: height)
+        VStack(alignment: .leading, spacing: 4) {
+            lead.padding(.bottom, 4)
+            FullName(title, step: .large).foregroundStyle(Ember.paper)
+            Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(Ember.paper.opacity(0.9))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            // Taller when a long name in large text needs it: at a fixed height the top of the name was cut off.
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
+            .fixedSize(horizontal: false, vertical: true)
+            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize.isAccessibilitySize ? 0.9 : 0.45)) }
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()

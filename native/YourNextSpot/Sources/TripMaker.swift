@@ -138,6 +138,8 @@ final class TripMaker: ObservableObject {
 
     private var ask = TripAsk()
     private var calendarRead = false
+    /// The days are known without the calendar: from the sentence, or from the trip being changed.
+    var saidWhen: Bool { (ask.first != nil && ask.last != nil) || carried?.last != nil }
     private var home: TimeZone { .current }
     private var today: TripDay { TripDay(.now, home) }
     private var work: Task<Void, Never>?
@@ -189,20 +191,30 @@ final class TripMaker: ObservableObject {
     /// What they didn't say stays as it was.
     private func carry(_ t: BuiltTrip) {
         old = t
-        let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil
-        if !said { avoid = Set(t.days.flatMap(\.meals).compactMap { $0.spot?.id }) }
-        let a = max(ask.first ?? t.first, today)
-        let b = max(a, ask.last ?? (ask.length.map { a.adding($0 - 1) } ?? (ask.first == nil ? t.last : a.adding(long))))
+        let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil || ask.shift != nil || ask.grow != nil
+        // Said nothing else: other places than now. And never yesterday's dinner again tonight.
+        avoid = Set(t.days.filter { !said || $0.day < today }.flatMap(\.meals).compactMap { $0.spot?.id })
+        let move = ask.first == nil ? ask.shift ?? 0 : 0, more = ask.grow ?? 0
+        let a = max(ask.first ?? t.first.adding(move), today)
+        // Moved, it's as long as it was. One already under way still ends when it did, and "five days" counts the days they've had.
+        let end = ask.first != nil || (move != 0 && t.first >= today) ? a.adding(long) : t.last.adding(move)
+        let b = max(a, ask.last ?? ask.length.map { (ask.first == nil && t.first < today ? t.first : a).adding($0 - 1) } ?? end.adding(more))
+        // Under way, the cities keep their own days: counted from today again, Milan came back in the middle of Rome.
+        let along = ask.first == nil && t.first < today ? move : t.first.days(to: a)
         ask.country = t.country; ask.first = a; ask.last = b
+        // "Add a day in Florence": the days they had stay where they were, and the new ones are there.
+        let extra = more > 0 && ask.city != nil && !t.cities.contains { $0.name == ask.city?.name } ? ask.city : nil
+        if extra != nil { ask.city = nil }
         guard let c = ask.city else {
-            if t.cities.count == 1 { ask.city = t.cities[0]; return }
+            if t.cities.count == 1, extra == nil { ask.city = t.cities[0]; return }
             // The same nights in the same cities, moved along with the dates. Longer or shorter: the new nights are asked about.
             var f = TripFound(country: t.country, first: a, last: b)
             TripCalendar.place(&f, home: home)
             for d in t.days where d.day < t.last {
-                let on = a.adding(t.first.days(to: d.day))
-                if on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
+                let on = d.day.adding(along)
+                if on >= a, on < b, let c = d.cities.last { f = TripCalendar.answer(f, [on], c) }
             }
+            if let extra, let e = f.gaps.last { f = TripCalendar.answer(f, e, extra) }
             carried = f
             return
         }
@@ -373,6 +385,8 @@ final class TripMaker: ObservableObject {
             await scene.settle(c, chosen: so.flatMap(\.meals).compactMap { m in m.city == c ? m.spot : nil })
         }
         guard !Task.isCancelled else { return }
+        // No answer for any city: only their own hit list to go on, so it would be a trip of empty days.
+        guard reached else { return fail(String(localized: "No connection. Nothing was lost, so try again when you're back online.")) }
         var days = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
         // Shut on the day it's planned for, where OpenStreetMap knows: that meal is chosen again.
         for _ in 0..<2 {
@@ -385,7 +399,7 @@ final class TripMaker: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard days.contains(where: { !$0.meals.isEmpty }) else {
-            return fail(reached ? String(localized: "There aren't enough places with a vote behind them there yet.") : String(localized: "No connection. Nothing was lost, so try again when you're back online."))
+            return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
         await scene.route(t)

@@ -48615,7 +48615,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Link"
+            "value": "Połącz"
           }
         }
       }
@@ -52975,31 +52975,31 @@
         }
       }
     },
-    "Names stay on your phone. Only the first name is saved with the visit.": {
+    "Names stay on your phone. The visit keeps the first name, and an initial if it needs one.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los nombres se quedan en tu teléfono. Con la visita solo se guarda el nombre de pila."
+            "value": "Los nombres se quedan en tu teléfono. Con la visita se guarda el nombre de pila, y una inicial si hace falta."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nomes ficam no seu celular. Só o primeiro nome é salvo com a visita."
+            "value": "Os nomes ficam no seu celular. A visita guarda o primeiro nome e, se precisar, uma inicial."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nomes ficam no teu telemóvel. Só o primeiro nome é guardado com a visita."
+            "value": "Os nomes ficam no teu telemóvel. A visita guarda o primeiro nome e, se for preciso, uma inicial."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nazwiska zostają w telefonie. Z wizytą zapisujemy tylko imię."
+            "value": "Nazwiska zostają w telefonie. Z wizytą zapisujemy imię, a w razie potrzeby także inicjał."
           }
         }
       }
@@ -70356,6 +70356,35 @@
         }
       }
     },
+    "Sign out? Some changes aren't backed up yet. They stay on this phone and go up when you sign in here again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cerrar sesión? Algunos cambios aún no tienen copia. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión aquí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair da conta? Algumas alterações ainda não têm backup. Elas ficam neste celular e sobem quando você entrar de novo aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar sessão? Algumas alterações ainda não estão guardadas na conta. Ficam neste telemóvel e são enviadas quando voltares a iniciar sessão aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wylogować się? Niektóre zmiany nie mają jeszcze kopii. Zostaną na tym telefonie i wyślą się, gdy znów się tu zalogujesz."
+          }
+        }
+      }
+    },
     "Sign out? Your visits are backed up and come back when you sign in.": {
       "extractionState": "manual",
       "localizations": {
@@ -73693,7 +73722,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuwaj dookoła"
+            "value": "Runda przesuwania"
           }
         }
       }
@@ -75008,6 +75037,1050 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie udało się. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open Showdown first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay ninguna partida con ese código. Puede que haya terminado o que el código esté mal. Si es de alguien que conoces, pídele que abra Showdown primero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há jogo com esse código agora. Talvez já tenha terminado, ou o código esteja errado. Se for de alguém que você conhece, peça para abrir o Showdown primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhum jogo com esse código agora. Pode já ter terminado, ou o código está errado. Se for de alguém que conheces, pede-lhe que abra o Showdown primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pod tym kodem nie ma teraz żadnej gry. Mogła się skończyć albo kod jest błędny. Jeśli to kod kogoś znajomego, poproś o otwarcie Showdown."
+          }
+        }
+      }
+    },
+    "This game is full.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta partida está completa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo está cheio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo está cheio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tej grze nie ma już miejsc."
+          }
+        }
+      }
+    },
+    "This round already started. Ask them to start another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ronda ya ha empezado. Pide que empiecen otra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rodada já começou. Peça para começarem outra."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ronda já começou. Pede que comecem outra."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta runda już trwa. Poproś o rozpoczęcie następnej."
+          }
+        }
+      }
+    },
+    "Need at least two spots to play. Add some from your hit list or pick a vibe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacen falta al menos dos sitios para jugar. Añade alguno de tu lista de antojos o elige un ambiente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São precisos pelo menos dois lugares para jogar. Adicione alguns da sua lista de desejos ou escolha um clima."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São precisos pelo menos dois sítios para jogar. Junta alguns da tua lista de desejos ou escolhe um ambiente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do gry potrzeba co najmniej dwóch miejsc. Dodaj coś z listy życzeń albo wybierz klimat."
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in a minute.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Prueba otra vez en un minuto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Tente de novo em um minuto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Tenta de novo daqui a um minuto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Spróbuj ponownie za minutę."
+          }
+        }
+      }
+    },
+    "Easy there. Try again in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con calma. Prueba otra vez en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calma aí. Tente de novo em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calma. Tenta de novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spokojnie. Spróbuj ponownie za kilka minut."
+          }
+        }
+      }
+    },
+    "That's a lot of invites. Try again in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchas invitaciones. Prueba otra vez en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitos convites. Tente de novo em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitos convites. Tenta de novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo zaproszeń. Spróbuj ponownie za kilka minut."
+          }
+        }
+      }
+    },
+    "%@ had %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pidió %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pediu %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pediu %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "That code isn't right. Check the email and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código no es correcto. Mira el correo y prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não está certo. Confira o e-mail e tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não está certo. Vê o email e tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten kod się nie zgadza. Sprawdź e-mail i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That code has expired. Ask for a new one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código ha caducado. Pide uno nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código expirou. Peça um novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código expirou. Pede um novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten kod wygasł. Poproś o nowy."
+          }
+        }
+      }
+    },
+    "Enter the 6-digit code from the email.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el código de 6 dígitos del correo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite o código de 6 dígitos do e-mail."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escreve o código de 6 dígitos do email."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz 6-cyfrowy kod z e-maila."
+          }
+        }
+      }
+    },
+    "Enter a valid email.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un correo válido."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite um e-mail válido."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escreve um email válido."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz poprawny adres e-mail."
+          }
+        }
+      }
+    },
+    "Too many tries. Ask for a new code in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Pide un código nuevo en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Peça um novo código em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Pede um código novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Poproś o nowy kod za kilka minut."
+          }
+        }
+      }
+    },
+    "Too many codes asked for. Try again in an hour.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados códigos pedidos. Prueba otra vez en una hora."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Códigos demais pedidos. Tente de novo em uma hora."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados códigos pedidos. Tenta de novo daqui a uma hora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo próśb o kod. Spróbuj ponownie za godzinę."
+          }
+        }
+      }
+    },
+    "We couldn't send the email. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos enviar el correo. Prueba otra vez en un momento."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para enviar o e-mail. Tente de novo daqui a pouco."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos enviar o email. Tenta de novo daqui a pouco."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wysłać e-maila. Spróbuj ponownie za chwilę."
+          }
+        }
+      }
+    },
+    "Apple sign-in could not be verified. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comprobar tu sesión de Apple. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar o login da Apple. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar o início de sessão da Apple. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić logowania przez Apple. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Google sign-in could not be verified. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comprobar tu sesión de Google. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar o login do Google. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar o início de sessão da Google. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić logowania przez Google. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That sign-in couldn't be verified. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comprobar esa sesión. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar esse login. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar esse início de sessão. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić tego logowania. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That code couldn't be confirmed. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar ese código. Prueba otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar esse código. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar esse código. Tenta de novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić tego kodu. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "That number couldn't be confirmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar ese número."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para confirmar esse número."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos confirmar esse número."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się potwierdzić tego numeru."
+          }
+        }
+      }
+    },
+    "That username is taken. Try another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese nombre de usuario ya está cogido. Prueba otro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse nome de usuário já tem dono. Tente outro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse nome de utilizador já está ocupado. Tenta outro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta nazwa użytkownika jest zajęta. Spróbuj innej."
+          }
+        }
+      }
+    },
+    "That has words Chili doesn't allow. Try saying it another way.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene palabras que Chili no permite. Dilo de otra forma."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem palavras que o Chili não permite. Diga de outro jeito."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem palavras que o Chili não permite. Diz de outra forma."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Są tu słowa, na które Chili nie pozwala. Napisz to inaczej."
+          }
+        }
+      }
+    },
+    "That code doesn't look right. It's a name and a number, like MAYA4821.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código no parece correcto. Es un nombre y un número, como MAYA4821."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não parece certo. É um nome e um número, como MAYA4821."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse código não parece certo. É um nome e um número, como MAYA4821."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten kod wygląda na błędny. To imię i liczba, na przykład MAYA4821."
+          }
+        }
+      }
+    },
+    "No one has that code. Check the spelling and the number.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie tiene ese código. Revisa las letras y el número."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem esse código. Confira as letras e o número."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem esse código. Confirma as letras e o número."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikt nie ma takiego kodu. Sprawdź litery i liczbę."
+          }
+        }
+      }
+    },
+    "That's your own code. Send it to a friend.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese es tu propio código. Envíaselo a alguien."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse é o seu próprio código. Mande para alguém."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse é o teu próprio código. Envia-o a alguém."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To twój własny kod. Wyślij go komuś."
+          }
+        }
+      }
+    },
+    "That request is no longer open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa solicitud ya no está abierta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa solicitação não está mais aberta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse pedido já não está aberto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta prośba jest już nieaktualna."
+          }
+        }
+      }
+    },
+    "That person isn't on Chili any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa persona ya no está en Chili."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa pessoa não está mais no Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa pessoa já não está no Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tej osoby nie ma już w Chili."
+          }
+        }
+      }
+    },
+    "That crew isn't there any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa pandilla ya no existe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa turma não existe mais."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse grupo já não existe."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tej ekipy już nie ma."
+          }
+        }
+      }
+    },
+    "This crew link has run out. Ask whoever sent it for a new one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace de la pandilla ha caducado. Pide uno nuevo a quien te lo envió."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este link da turma expirou. Peça um novo a quem mandou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este link do grupo expirou. Pede um novo a quem o enviou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten link do ekipy wygasł. Poproś o nowy osobę, która go wysłała."
+          }
+        }
+      }
+    },
+    "This invite has run out. Ask whoever sent it for a new link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta invitación ha caducado. Pide un enlace nuevo a quien te la envió."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este convite expirou. Peça um link novo a quem mandou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este convite expirou. Pede um link novo a quem o enviou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To zaproszenie wygasło. Poproś o nowy link osobę, która je wysłała."
+          }
+        }
+      }
+    },
+    "Someone else changed this list. Here's the latest.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona cambió esta lista. Aquí tienes la última versión."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra pessoa mudou esta lista. Aqui está a mais recente."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra pessoa mudou esta lista. Aqui está a mais recente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ktoś inny zmienił tę listę. Oto najnowsza wersja."
+          }
+        }
+      }
+    },
+    "That list isn't shared with you any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa lista ya no se comparte contigo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa lista não é mais compartilhada com você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa lista já não é partilhada contigo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta lista nie jest już ci udostępniana."
+          }
+        }
+      }
+    },
+    "Too many tries. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Prueba más tarde."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Tente mais tarde."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Tenta mais tarde."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Spróbuj później."
+          }
+        }
+      }
+    },
+    "That's a lot of trips for one day. Try again tomorrow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchos viajes para un día. Prueba otra vez mañana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas viagens para um dia. Tente de novo amanhã."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas viagens para um dia. Tenta de novo amanhã."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo podróży jak na jeden dzień. Spróbuj ponownie jutro."
+          }
+        }
+      }
+    },
+    "That's a lot of questions for one day. Try again tomorrow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchas preguntas para un día. Prueba otra vez mañana."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas perguntas para um dia. Tente de novo amanhã."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitas perguntas para um dia. Tenta de novo amanhã."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo pytań jak na jeden dzień. Spróbuj ponownie jutro."
+          }
+        }
+      }
+    },
+    "The game's already started.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La partida ya ha empezado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo já começou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo já começou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta gra już trwa."
           }
         }
       }
@@ -77212,35 +78285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Każda z tych osób dostanie powiadomienie, żeby dodać swoją ocenę."
-          }
-        }
-      }
-    },
-    "They'll get a notification to add their own rating.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recibirá una notificación para añadir su valoración."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A pessoa recebe uma notificação para dar a própria avaliação."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Essa pessoa recebe uma notificação para dar a sua avaliação."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Druga strona dostanie powiadomienie, żeby dodać swoją ocenę."
           }
         }
       }
@@ -89638,64 +90682,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoja nowa ulubiona restauracja."
-          }
-        }
-      }
-    },
-    "Your new photos, notes and dishes go on your %@ visit. Its verdict stays.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus nuevas fotos, notas y platos van a tu visita de %@. Su veredicto se queda."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suas novas fotos, notas e pratos entram na sua visita de %@. O veredito dela continua."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As tuas novas fotos, notas e pratos ficam na visita que já tens (%@). O veredito mantém-se."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nowe zdjęcia, notatki i dania trafią do wizyty: %@. Jej werdykt zostaje."
-          }
-        }
-      }
-    },
-    "Your new photos, notes and dishes go on your earlier visit. Its verdict stays.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus nuevas fotos, notas y platos van a tu visita anterior. Su veredicto se queda."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suas novas fotos, notas e pratos entram na sua visita anterior. O veredito dela continua."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As tuas novas fotos, notas e pratos ficam na visita anterior. O veredito mantém-se."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nowe zdjęcia, notatki i dania trafią do twojej wcześniejszej wizyty. Jej werdykt zostaje."
           }
         }
       }
@@ -104161,6 +105147,34 @@
         }
       }
     },
+    "Anything booked already?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Tienes algo reservado?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tem algo reservado?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tens algo reservado?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz już jakieś rezerwacje?"
+          }
+        }
+      }
+    },
     "Your calendar knows when.": {
       "localizations": {
         "es": {
@@ -116994,35 +118008,6 @@
         }
       }
     },
-    "Where they've been, newest first": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dónde han estado, lo más nuevo primero"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aonde eles foram, mais recentes primeiro"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Onde estiveram, mais recentes primeiro"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdzie byli, od najnowszych"
-          }
-        }
-      }
-    },
     "Add photo": {
       "extractionState": "manual",
       "localizations": {
@@ -120778,31 +121763,901 @@
         }
       }
     },
-    "Adds their name": {
+    "What you've added here goes on your earlier visit. Its verdict stays.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade su nombre"
+            "value": "Lo que has añadido aquí va a tu visita anterior. Su veredicto se queda."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adiciona o nome"
+            "value": "O que você adicionou aqui entra na sua visita anterior. O veredito dela continua."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adiciona o nome"
+            "value": "O que adicionaste aqui fica na visita anterior. O veredito mantém-se."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dodaje imię"
+            "value": "To, co tu dodano, trafi do twojej wcześniejszej wizyty. Jej werdykt zostaje."
+          }
+        }
+      }
+    },
+    "What you've added here goes on your %@ visit. Its verdict stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que has añadido aquí va a tu visita de %@. Su veredicto se queda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que você adicionou aqui entra na sua visita de %@. O veredito dela continua."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que adicionaste aqui fica na visita que já tens (%@). O veredito mantém-se."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To, co tu dodano, trafi do wizyty: %@. Jej werdykt zostaje."
+          }
+        }
+      }
+    },
+    "Where they've been, as they log it": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dónde han estado, según lo registran"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aonde eles foram, conforme registram"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde estiveram, à medida que registam"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdzie byli, w kolejności zapisywania"
+          }
+        }
+      }
+    },
+    "%@ will get a notification to add their own rating.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recibirá una notificación para añadir su valoración."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vai receber uma notificação para dar a própria avaliação."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vai receber uma notificação para dar a sua avaliação."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dostanie powiadomienie, żeby dodać swoją ocenę."
+          }
+        }
+      }
+    },
+    "%@ will each get a notification to add their own rating.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recibirán una notificación para añadir su valoración."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vão receber uma notificação para dar a própria avaliação."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vão receber uma notificação para dar a sua avaliação."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dostaną powiadomienie, żeby dodać swoją ocenę."
+          }
+        }
+      }
+    },
+    "%@ isn't in your friends yet. Your link puts them on this visit, whether they have Chili or not.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ aún no está entre tus amigos. Tu enlace añade a la persona a esta visita, tenga Chili o no."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ainda não está entre seus amigos. Seu link coloca a pessoa nesta visita, com ou sem Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ainda não está nos teus amigos. O teu link junta a pessoa a esta visita, tenha ou não o Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ nie jest jeszcze w twoich znajomych. Twój link dodaje tę osobę do wizyty, z Chili czy bez."
+          }
+        }
+      }
+    },
+    "This bill leaves out %@. You can change the split on the visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cuenta no incluye a %@. Puedes cambiar el reparto en la visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta não inclui %@. Você pode mudar a divisão na visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta não inclui %@. Podes mudar a divisão na visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rachunek nie obejmuje: %@. Podział możesz zmienić w wizycie."
+          }
+        }
+      }
+    },
+    "%@ has this visit too, so they stay on it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ también tiene esta visita, así que sigue en ella."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também tem esta visita, então continua nela."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também tem esta visita, por isso continua nela."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ też ma tę wizytę, więc na niej zostaje."
+          }
+        }
+      }
+    },
+    "Your video": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu vídeo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu vídeo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu vídeo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój film"
+          }
+        }
+      }
+    },
+    "This replaces the %@ already on it. Log separately to keep both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye a los %@ que ya tiene. Apunta por separado para conservar las dos cuentas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui os %@ que já estão nela. Registre à parte para manter as duas contas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui os %@ que já lá estão. Regista à parte para manter as duas contas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zastąpi zapisane tam %@. Zapisz osobno, aby zachować oba rachunki."
+          }
+        }
+      }
+    },
+    "The %@ bill already on it stays. Log separately to keep both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuenta de %@ que ya tiene se queda. Apunta por separado para conservar las dos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta de %@ que já está nela continua. Registre à parte para manter as duas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta de %@ que já lá está mantém-se. Regista à parte para manter as duas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek %@ zapisany tam zostaje. Zapisz osobno, aby zachować oba."
+          }
+        }
+      }
+    },
+    "You and %lld others": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú y %lld más"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você e mais %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu e mais %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ty i jeszcze %lld"
+          }
+        }
+      }
+    },
+    "The bill was split already, so that one stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuenta ya estaba repartida, así que se queda esa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta já estava dividida, então fica essa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta já estava dividida, por isso fica essa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek był już podzielony, więc zostaje tamten."
+          }
+        }
+      }
+    },
+    "Only what you spent changes. The bill stays for everyone else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cambia lo que gastaste tú. La cuenta se queda igual para los demás."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só muda o que você gastou. A conta continua igual para os outros."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só muda o que tu gastaste. A conta fica igual para os outros."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmienia się tylko twoja kwota. Rachunek zostaje bez zmian dla reszty."
+          }
+        }
+      }
+    },
+    "These are around you, in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Están cerca de ti, en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de você, em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficam perto de ti, em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Są w twojej okolicy: %@."
+          }
+        }
+      }
+    },
+    "A few spots in. The good part starts now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unos pocos sitios ya. Ahora empieza lo bueno."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já são alguns lugares. A parte boa começa agora."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tens alguns sítios. A parte boa começa agora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilka miejsc już jest. Teraz zaczyna się najlepsze."
+          }
+        }
+      }
+    },
+    "Your best meals start when the kitchen's nearly closed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus mejores comidas empiezan cuando la cocina está a punto de cerrar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas melhores refeições começam quando a cozinha está quase fechando."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas melhores refeições começam quando a cozinha está quase a fechar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje najlepsze posiłki zaczynają się tuż przed zamknięciem kuchni."
+          }
+        }
+      }
+    },
+    "Eggs, good light and nowhere to be.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huevos, buena luz y ninguna prisa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovos, luz boa e nenhuma pressa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovos, boa luz e pressa nenhuma."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jajka, dobre światło i zero pośpiechu."
+          }
+        }
+      }
+    },
+    "Same cup, right time, every single day.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La misma taza, a la misma hora, todos los días."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mesma xícara, na mesma hora, todo santo dia."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mesma chávena, à mesma hora, todos os dias."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta sama filiżanka, ta sama pora, dzień w dzień."
+          }
+        }
+      }
+    },
+    "Never the same flat white twice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca el mismo flat white dos veces."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca o mesmo flat white duas vezes."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca o mesmo flat white duas vezes."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nigdy dwa razy to samo flat white."
+          }
+        }
+      }
+    },
+    "You know the bartender's name and the off-menu drink.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabes cómo se llama quien está en la barra y qué se bebe fuera de carta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você sabe o nome de quem está no bar e o drink fora do cardápio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabes o nome de quem está ao balcão e a bebida que não vem na carta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znasz imię osoby za barem i drinka spoza karty."
+          }
+        }
+      }
+    },
+    "If the room isn't beautiful, you're not staying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si el sitio no es bonito, no te quedas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o lugar não é bonito, você não fica."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o espaço não é bonito, não ficas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeśli wnętrze nie jest piękne, nie zostajesz."
+          }
+        }
+      }
+    },
+    "Tasting menus, a proper wine list, no regrets.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menús degustación, una buena carta de vinos y ningún remordimiento."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu degustação, uma boa carta de vinhos e nenhum arrependimento."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menus de degustação, uma boa carta de vinhos e nenhum arrependimento."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu degustacyjne, porządna karta win i zero żalu."
+          }
+        }
+      }
+    },
+    "Plastic stools, perfect food.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taburetes de plástico, comida perfecta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banquinho de plástico, comida perfeita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bancos de plástico, comida perfeita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plastikowe stołki, idealne jedzenie."
+          }
+        }
+      }
+    },
+    "You found it before it had a queue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo descubriste antes de que hubiera cola."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você descobriu antes de ter fila."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descobriste-o antes de haver fila."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znasz to miejsce z czasów, gdy nie było kolejki."
+          }
+        }
+      }
+    },
+    "A new neighbourhood every time you're hungry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un barrio nuevo cada vez que tienes hambre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um bairro novo a cada fome."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um bairro novo sempre que tens fome."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowa dzielnica za każdym razem, gdy dopada cię głód."
+          }
+        }
+      }
+    },
+    "More cities on your map than most people's holidays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más ciudades en tu mapa que en las vacaciones de cualquiera."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais cidades no seu mapa do que nas férias da maioria."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais cidades no teu mapa do que nas férias da maioria."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Więcej miast na mapie niż inni mają na wakacjach."
+          }
+        }
+      }
+    },
+    "When you find the one, you go back. Again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando encuentras tu sitio, vuelves. Y vuelves."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando acha o lugar certo, você volta. De novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando encontras o tal, voltas. Outra vez."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy trafisz na to jedno miejsce, wracasz. I znowu."
+          }
+        }
+      }
+    },
+    "Top marks are earned, not given.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nota más alta se gana, no se regala."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota máxima se conquista, não se ganha de graça."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A nota máxima conquista-se, não se oferece."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na najwyższą ocenę trzeba zasłużyć."
+          }
+        }
+      }
+    },
+    "Every meal's a good one when you're this keen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con tantas ganas, toda comida es buena."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com tanta vontade, toda refeição é boa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com tanta vontade, todas as refeições são boas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przy takim apetycie każdy posiłek jest dobry."
+          }
+        }
+      }
+    },
+    "Rarely the same place twice, always somewhere new.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Casi nunca el mismo sitio, siempre algo nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quase nunca o mesmo lugar, sempre um novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quase nunca o mesmo sítio, sempre um novo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rzadko dwa razy to samo, zawsze coś nowego."
           }
         }
       }
@@ -120836,6 +122691,35 @@
         }
       }
     },
+    "You'd go back. Your card's ready to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volverías. Tu tarjeta está lista para enviar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrócisz tam. Karta jest gotowa do wysłania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você voltaria. Seu cartão está pronto para enviar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltavas lá. O teu cartão está pronto a enviar."
+          }
+        }
+      }
+    },
     "Once a week at most: a place you loved, its card ready to send. Never one you kept to yourself.": {
       "extractionState": "manual",
       "localizations": {
@@ -120861,35 +122745,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No máximo uma vez por semana: um sítio que adoraste, com o cartão pronto a enviar. Nunca um que guardaste só para ti."
-          }
-        }
-      }
-    },
-    "%@ deserves a crowd.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ merece un lleno total."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: tu powinny być tłumy."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ merece casa cheia."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ merece casa cheia."
           }
         }
       }
@@ -120952,31 +122807,60 @@
         }
       }
     },
-    "You'd go back. Your card's ready to send.": {
+    "%@ deserves a crowd.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Volverías. Tu tarjeta está lista para enviar."
+            "value": "%@ merece un lleno total."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrócisz tam. Karta jest gotowa do wysłania."
+            "value": "%@: tu powinny być tłumy."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você voltaria. Seu cartão está pronto para enviar."
+            "value": "%@ merece casa cheia."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voltavas lá. O teu cartão está pronto a enviar."
+            "value": "%@ merece casa cheia."
+          }
+        }
+      }
+    },
+    "Adds their name": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade su nombre"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adiciona o nome"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adiciona o nome"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaje imię"
           }
         }
       }

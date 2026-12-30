@@ -125,7 +125,7 @@ struct MomentHeadline: Equatable {
             default: return f.experience == .bar ? String(localized: "Drinks") : f.experience == .coffee ? String(localized: "Coffee") : String(localized: "A good feed")
             }
         }()
-        let names = f.with.map { $0.split(separator: " ").first.map(String.init) ?? $0 }.filter { !$0.isEmpty }
+        let names = f.with.map { FirstName.of($0) }.filter { !$0.isEmpty }
         switch names.count {
         case 0:
             if f.vibes.contains("Date night") { return String(localized: "Date night, sorted.") }

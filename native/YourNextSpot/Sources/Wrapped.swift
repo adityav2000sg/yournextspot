@@ -113,6 +113,8 @@ struct WrappedSlide: Identifiable {
     let content: AnyView
     /// A photo slide: its words sit at the bottom, clear of the top row by themselves.
     var full = false
+    /// It has a button of its own, so it lies over the tap areas.
+    var hasButton = false
 }
 
 /// A soft ember light behind a slide. Breathes slowly unless Reduce Motion is on.
@@ -212,6 +214,8 @@ struct WrappedView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .id(slide.id)
                 .transition(.opacity)
+                // The page with the share button lies over the tap areas, or they'd take its taps.
+                .zIndex(slide.hasButton ? 1 : 0)
             // Tap left to go back, right to go on. Hold to pause.
             HStack(spacing: 0) {
                 Color.clear.contentShape(Rectangle()).onTapGesture { go(-1, count: s.count) }
@@ -290,8 +294,8 @@ struct WrappedView: View {
 
     private func makeSlides() -> [WrappedSlide] {
         var out: [WrappedSlide] = []
-        func add<B: View, V: View>(full: Bool = false, @ViewBuilder _ backdrop: () -> B, @ViewBuilder _ v: () -> V) {
-            out.append(WrappedSlide(id: out.count, backdrop: AnyView(backdrop().frame(maxWidth: .infinity, maxHeight: .infinity)), content: AnyView(v()), full: full))
+        func add<B: View, V: View>(full: Bool = false, hasButton: Bool = false, @ViewBuilder _ backdrop: () -> B, @ViewBuilder _ v: () -> V) {
+            out.append(WrappedSlide(id: out.count, backdrop: AnyView(backdrop().frame(maxWidth: .infinity, maxHeight: .infinity)), content: AnyView(v()), full: full, hasButton: hasButton))
         }
 
         // 1. The year, rising out of the glow.
@@ -460,7 +464,7 @@ struct WrappedView: View {
         }
 
         // 8. The poster to share, on the wine band.
-        add({
+        add(hasButton: true, {
             ZStack {
                 Ember.band
                 HTGlow(at: .top, color: Ember.ember, radius: 460, strength: 0.4)
@@ -471,6 +475,7 @@ struct WrappedView: View {
                 // The preview is the share card itself, at its own 9:16 shape, scaled down: nothing cut off.
                 poster.frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
+                    .allowsHitTesting(false)   // taps on the poster still go back or on
                 Button {
                     let r = ImageRenderer(content: posterView(HotTakesLink.cached(d.year)).frame(width: 360, height: 640))
                     r.scale = 3

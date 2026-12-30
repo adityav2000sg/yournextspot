@@ -24,6 +24,27 @@ final class TripAskTests: XCTestCase {
         check("Jadę do Włoch w przyszłym tygodniu", "IT", nil, TripDay(2027, 1, 4), TripDay(2027, 1, 10))
         check("Del 3 al 10 de enero en Sevilla", "ES", "Seville", TripDay(2027, 1, 3), TripDay(2027, 1, 10))
     }
+    /// Later, earlier, longer and shorter are measured against the trip they have. None of them is a trip of one day.
+    func testAgainstTheTripTheyHave() {
+        func moved(_ s: String, _ n: Int, line: UInt = #line) { let r = ask(s); XCTAssertEqual(r.shift, n, s, line: line); XCTAssertNil(r.grow, s, line: line); XCTAssertNil(r.length, s, line: line); XCTAssertNil(r.first, s, line: line) }
+        func longer(_ s: String, _ n: Int, line: UInt = #line) { let r = ask(s); XCTAssertEqual(r.grow, n, s, line: line); XCTAssertNil(r.shift, s, line: line); XCTAssertNil(r.length, s, line: line) }
+        moved("Start a day later", 1); moved("start two days earlier.", -2); moved("a week later", 7); moved("push it back two days", 2); moved("bring it forward a day", -1)
+        moved("Empieza un día después", 1); moved("un día más tarde", 1); moved("dos días antes", -2)
+        moved("Comece um dia depois", 1); moved("Começa um dia mais tarde", 1); moved("dois dias mais cedo", -2)
+        moved("Zacznij dzień później", 1); moved("dwa dni wcześniej", -2); moved("przesuń o dzień", 1); moved("o jeden dzień później", 1)
+        longer("a day longer", 1); longer("Two more days", 2); longer("add a day", 1); longer("another day please", 1); longer("a day shorter", -1); longer("one less day", -1)
+        longer("come home a day later", 1); longer("end it a day earlier", -1)
+        longer("un día más", 1); longer("dos días menos", -2); longer("vuelve un día antes", -1); longer("mais um dia", 1); longer("um dia a mais", 1); longer("volta um dia depois", 1)
+        longer("dzień dłużej", 1); longer("dwa dni krócej", -2); longer("dodaj dzień", 1); longer("wracam dzień później", 1)
+        // The hint itself, both halves at once.
+        for s in ["Make it five days, or start a day later.", "Que sean cinco días, o empieza un día después.", "Que sejam cinco dias, ou comece um dia depois.", "Niech będzie pięć dni albo zacznij dzień później."] {
+            XCTAssertEqual(ask(s).length, 5, s); XCTAssertEqual(ask(s).shift, 1, s)
+        }
+        // Still a length.
+        XCTAssertEqual(ask("Make it five days").length, 5); XCTAssertEqual(ask("Make it one day").length, 1); XCTAssertEqual(ask("three days, more coffee").length, 3)
+        for s in ["Make it five days", "Italy for 5 days", "move the dinner", "more days"] { XCTAssertNil(ask(s).shift, s); XCTAssertNil(ask(s).grow, s) }
+        check("Tokyo 3 to 10 January", "JP", "Tokyo", TripDay(2027, 1, 3), TripDay(2027, 1, 10))
+    }
     /// What isn't said isn't made up.
     func testMissingThingsStayMissing() {
         check("Take me to Italy", "IT"); check("A food trip next week", nil, nil, TripDay(2027, 1, 4), TripDay(2027, 1, 10))

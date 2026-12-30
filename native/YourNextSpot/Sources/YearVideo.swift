@@ -190,7 +190,11 @@ enum YearVideo {
         let total = Int(seconds * Double(fps))
         let drawer = FrameDrawer(plan: plan, maps: maps, points: points, end: end, segments: segs)
         for i in 0..<total {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(4)) }
+            while !input.isReadyForMoreMediaData {
+                // Stopped by the phone (Chili left halfway, say): it's never ready again, so say so rather than wait for ever.
+                guard writer.status == .writing else { throw Failure.writer }
+                try await Task.sleep(for: .milliseconds(4))
+            }
             guard let pool = adaptor.pixelBufferPool else { throw Failure.writer }
             var buf: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buf)

@@ -110,4 +110,22 @@ final class AloneUITests: XCTestCase {
         log.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)); shot("spots-none-search")
     }
+
+    /// The weekly note, tapped: the card of the newest place they loved, ready to send.
+    func testWorthSharingOpensTheCard() {
+        launch(["-worthSharing"])
+        XCTAssertTrue(text("Bar Cicheti").waitForExistence(timeout: 20)); sleep(3); shot("worth-sharing")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Share' OR label CONTAINS 'Send'")).firstMatch.exists, "No way to share it")
+    }
+
+    /// It has its own switch, and Growth counts who shares.
+    func testSharingHasItsSwitchAndItsCount() {
+        launch(["-profile"])
+        let alerts = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Notifications'")).firstMatch
+        XCTAssertTrue(alerts.waitForExistence(timeout: 20)); reach(alerts, "No notifications page"); alerts.tap()
+        reach(text("Worth sharing"), "No switch for the weekly note"); shot("worth-sharing-switch")
+        app.terminate()
+        launch(["-profile", "-growthAdmin"])
+        sleep(3); reach(text("Who shares a card"), "Growth doesn't count cards"); shot("growth-shares")
+    }
 }

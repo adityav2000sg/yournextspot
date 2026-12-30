@@ -184,8 +184,10 @@ final class StreetPins: ObservableObject {
 
         for p in places where (kind == nil || p.experience == kind) && (close || !Self.grocers.contains(p.id)) {
             let same = mine.contains { m in
-                // Close by only: the same café's next branch is another place.
-                m.id == p.id || (abs(m.lat - p.lat) < 0.0005 && abs(m.lng - p.lng) < 0.0006 && PlaceSearch.sameName(m.name, p.name))
+                // Close by only: the same café's next branch is another place. A spot that didn't come from Apple can sit a
+                // little off, so it's given more room.
+                let near = m.id.count > 10 && m.id.first == "I" && m.id.dropFirst().allSatisfy(\.isHexDigit) ? 0.0005 : 0.0018
+                return m.id == p.id || (abs(m.lat - p.lat) < near && abs(m.lng - p.lng) < near * 1.2 && PlaceSearch.sameName(m.name, p.name))
             }
             if same { continue }
             let c = at(p.coordinate)

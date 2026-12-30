@@ -150,7 +150,7 @@ final class StreetPins: ObservableObject {
         for p in mine { h.combine(p.id) }
         for p in pins { h.combine(p.latitude); h.combine(p.longitude) }
         let key = h.finalize()
-        if let kept, kept.key == key { return kept.marks }
+        if let kept, kept.key == key { return inTurn(kept.marks) }
 
         struct Square: Hashable { let x: Int, y: Int }
         func square(_ c: CGPoint) -> Square { Square(x: Int((c.x / 1.3).rounded(.down)), y: Int((c.y / 1.3).rounded(.down))) }
@@ -209,7 +209,28 @@ final class StreetPins: ObservableObject {
             try? words.joined(separator: "\n").write(toFile: to, atomically: true, encoding: .utf8)
         }
         #endif
-        return out
+        return inTurn(out)
+    }
+
+    /// New pins come a few at a time: thirty in one go made the map miss a beat.
+    private var drawn: Set<String> = []
+    private var adding: Task<Void, Never>?
+    private func inTurn(_ all: [Mark]) -> [Mark] {
+        let there = all.filter { drawn.contains($0.id) }
+        if there.count < all.count, adding == nil {
+            adding = Task {
+                while !places.isEmpty {
+                    let next = (kept?.marks ?? []).map(\.id).filter { !drawn.contains($0) }.prefix(5)
+                    if next.isEmpty { break }
+                    objectWillChange.send()
+                    drawn.formUnion(next)
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                if let kept { drawn.formIntersection(kept.marks.map(\.id)) }
+                adding = nil
+            }
+        }
+        return there
     }
 
     /// Degrees of latitude to a point of screen, by the map's width.
@@ -232,7 +253,7 @@ final class StreetPins: ObservableObject {
         // Everywhere else Apple writes most places on its map, but not all: 14 in one spot in Istanbul, three with a
         // name. So the last of the zoom has Chili's pins in every city.
         guard Self.point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) else {
-            if !places.isEmpty { places = [] }
+            if !places.isEmpty { places = []; drawn = [] }
             return
         }
         // Kept while you're around here. Far more than a screenful, the rest can go.

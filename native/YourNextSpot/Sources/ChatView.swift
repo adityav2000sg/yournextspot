@@ -491,7 +491,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(mine ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.wash), in: Corner.shape(Corner.tile))
-            .overlay { Corner.shape(Corner.tile).strokeBorder(Ember.link, lineWidth: 2).opacity(lit ? 1 : 0) }
+            .overlay { Corner.shape(Corner.tile).strokeBorder(Ember.mark, lineWidth: 2).opacity(lit ? 1 : 0) }
             .contentShape(.contextMenuPreview, Corner.shape(Corner.tile))
             if !mine { Spacer(minLength: 48) }
         }
@@ -539,7 +539,7 @@ struct ChatView: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let why {
-                Label(why, systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
+                Label(why, systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.mark)
                     .fixedSize(horizontal: false, vertical: true).transition(.opacity)
             }
             if let m = editing {

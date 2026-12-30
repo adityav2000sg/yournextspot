@@ -147,7 +147,7 @@ struct MoneyEntryCard: View {
                                 .fill(m == peak && months[m] > 0 ? Ember.yes : months[m] > 0 ? Ember.yes.opacity(0.4) : Ember.ink.opacity(0.12))
                                 .frame(height: 6 + 84 * months[m] / maxM)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, m == peak ? .semibold : .regular, cap: 1.3)
-                                .foregroundStyle(m == peak ? Ember.link : Ember.ink2)
+                                .foregroundStyle(m == peak ? Ember.mark : Ember.ink2)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -289,7 +289,7 @@ struct MoneyView: View {
                 }
                 if rows.count > 5 {
                     Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(Weight.settle) { allCountries.toggle() } }
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                 }
             }
         }

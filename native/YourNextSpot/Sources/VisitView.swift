@@ -363,7 +363,7 @@ struct VisitDetailView: View {
                         HStack(spacing: 12) {
                             Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 50))
                             // Asked right here, on the button you pressed, before the visit closes.
-                            Button("Delete") { deleting = true }.buttonStyle(QuietButtonStyle(height: 50, tint: Ember.link))
+                            Button("Delete") { deleting = true }.buttonStyle(QuietButtonStyle(height: 50, tint: .red))
                                 .confirmationDialog(Outing.deleteQuestion(visit), isPresented: $deleting, titleVisibility: .visible) {
                                     Button("Delete", role: .destructive) { onDelete() }
                                 }

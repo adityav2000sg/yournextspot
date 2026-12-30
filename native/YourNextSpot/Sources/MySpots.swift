@@ -352,7 +352,7 @@ struct MySpotsView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { filtering = true } label: {
                     Image(systemName: filter.isEmpty && picked == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                        .foregroundStyle(filter.isEmpty && picked == nil ? Ember.ink : Ember.kicker)
+                        .foregroundStyle(Ember.ink)
                 }
                 .sensoryFeedback(.impact(weight: .light), trigger: filtering) { _, new in new }
                 .accessibilityLabel(filter.isEmpty && picked == nil ? "Filter and sort" : "Filter and sort, \(filter.count + (picked == nil ? 0 : 1)) on")

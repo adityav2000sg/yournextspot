@@ -151,7 +151,7 @@ struct PhoneVerifyView: View {
                     PrimaryButton(title: busy ? String(localized: "Checking…") : String(localized: "Confirm"), icon: "checkmark") { Task { await confirm() } }
                         .disabled(busy || code.filter(\.isNumber).count != 6).opacity(busy || code.filter(\.isNumber).count != 6 ? 0.5 : 1)
                     Button("Use a different number") { verificationID = nil; code = "" }
-                        .font(Typo.caption).tint(Theme.primaryText)
+                        .font(Typo.caption).tint(Ember.link)
                 }
                 if let error { Text(error).font(Typo.secondary).foregroundStyle(.red) }
                 Spacer()

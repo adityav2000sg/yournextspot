@@ -31,6 +31,24 @@ final class SmallFixesUITests: XCTestCase {
         plain("Add to another list"); red("Remove from Hit list")
     }
 
+    /// "Change" on the goal and a friend's "…" menu, in light and in dark: red only for what blocks.
+    func testRedIsOnlyForDeleting() {
+        defer { XCUIDevice.shared.appearance = .light }
+        for look in [XCUIDevice.Appearance.light, .dark] {
+            XCUIDevice.shared.appearance = look
+            open(["-goal", "27", "-goalPage"])
+            let change = app.navigationBars.buttons["Change"].firstMatch
+            XCTAssertTrue(change.waitForExistence(timeout: 30)); sleep(2)
+            let word = ink(of: change); print("CHANGE \(word)")
+            XCTAssertLessThan(max(word.r, word.g, word.b) - min(word.r, word.g, word.b), 0.2, "Change has a colour: \(word)")
+            app.terminate()
+            open(["-tab", "friends", "-friend", "f-priya"])
+            let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'More for'")).firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 30)); sleep(2); more.tap()
+            plain("Report"); red("Block"); app.terminate()
+        }
+    }
+
     func testAnAreaOpensYourSpotsThere() {
         open(["-tab", "passport"])
         let rows = app.buttons.matching(identifier: "area.row"), first = rows.firstMatch
@@ -143,12 +161,19 @@ final class SmallFixesUITests: XCTestCase {
     private func inks(_ name: String) -> (Ink, Ink) {
         let e = app.buttons[name].firstMatch
         XCTAssertTrue(e.waitForExistence(timeout: 8), "No \(name) in the menu"); sleep(2)
+        // The icon has the first 50 points to itself, the words start after it.
+        let found = (ink(of: e, 6, 50), ink(of: e, 50, Double(e.frame.width) - 12))
+        print("MENU \(name): icon \(found.0), word \(found.1)")
+        return found
+    }
+    /// The colour of what's drawn on a view between two points across it.
+    private func ink(of e: XCUIElement, _ from: Double = 4, _ to: Double? = nil) -> Ink {
         let shot = e.screenshot().image, cg = shot.cgImage!, w = cg.width, h = cg.height, scale = Double(w) / e.frame.width
         var px = [UInt8](repeating: 0, count: w * h * 4)
         let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         func at(_ x: Int, _ y: Int) -> Ink { let i = (y * w + x) * 4; return (Double(px[i]) / 255, Double(px[i + 1]) / 255, Double(px[i + 2]) / 255) }
-        func ink(_ xs: Range<Int>) -> Ink {
+        func read(_ xs: Range<Int>) -> Ink {   // the middle of the pixels furthest from the ground
             var all: [Ink] = []
             for y in (h / 5)..<(h * 4 / 5) { for x in xs { all.append(at(x, y)) } }
             func middle(_ v: [Double]) -> Double { v.sorted()[v.count / 2] }
@@ -156,10 +181,6 @@ final class SmallFixesUITests: XCTestCase {
             let far = all.sorted { apart($0, ground) > apart($1, ground) }.prefix(max(6, all.count / 200))
             return (middle(far.map(\.r)), middle(far.map(\.g)), middle(far.map(\.b)))
         }
-        // The icon has the first 50 points to itself, the words start after it.
-        let split = Int(50 * scale)
-        let found = (ink(Int(6 * scale)..<split), ink(split..<(w - Int(12 * scale))))
-        print("MENU \(name): icon \(found.0), word \(found.1)")
-        return found
+        return read(Int(from * scale)..<Int((to ?? Double(e.frame.width) - 4) * scale))
     }
 }

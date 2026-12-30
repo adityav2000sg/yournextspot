@@ -110,7 +110,7 @@ struct TalkedAboutShelf: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
                     Button { article = url } label: {
-                        Text(credit).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(Ember.kicker).lineLimit(1)
+                        Text(credit).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(Ember.link).lineLimit(1)
                     }
                     .buttonStyle(.textLink)
                     .accessibilityHint("Opens the article")
@@ -180,7 +180,7 @@ struct WordOnTheStreet: View {
                     Text(msg).font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Spacer(minLength: 0)
                     Button("Try again") { Task { await fetch() } }
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
                 }
             case .done(let w):
                 if !w.found {
@@ -193,7 +193,7 @@ struct WordOnTheStreet: View {
                             ForEach(w.sources.prefix(3), id: \.self) { s in
                                 if let u = URL(string: s.uri) {
                                     Button { open = u } label: {
-                                        Label(s.title, systemImage: "link").font(Typo.caption).lineLimit(1).foregroundStyle(Theme.primaryText)
+                                        Label(s.title, systemImage: "link").font(Typo.caption).lineLimit(1).foregroundStyle(Ember.link)
                                     }
                                     .buttonStyle(.plain)
                                 }

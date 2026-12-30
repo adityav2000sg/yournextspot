@@ -240,7 +240,7 @@ struct CurrencyPicker: View {
                     Text(note.map { "\(c), \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
-                if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }
+                if c == selected { Image(systemName: "checkmark").foregroundStyle(Ember.link).fontWeight(.semibold) }
             }
         }
         .listRowBackground(emberRow)

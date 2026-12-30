@@ -59,7 +59,7 @@ struct ReactionMarks: View {
                     ForEach(known.map { $0.what }) { $0.mark }
                 }
             }
-            .foregroundStyle(Ember.ember)
+            .foregroundStyle(Ember.ember)   // design-ok: the marks people leave, chilis among them
             .padding(.horizontal, 12).frame(minHeight: 28)
             .background(Ember.solidGlass, in: Capsule())
             .overlay(Capsule().strokeBorder(Ember.line))

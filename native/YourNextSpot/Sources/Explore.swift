@@ -1147,7 +1147,7 @@ struct ExploreView: View {
 
     private func suggestionRow(icon: String, title: String, subtitle: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 24)
+            Image(systemName: icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link).frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
                 if !subtitle.isEmpty { Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2) }
@@ -1492,7 +1492,7 @@ struct ExploreTopPick: View {
                     }
                 }
             } else {
-                Image(systemName: v.icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 26)
+                Image(systemName: v.icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link).frame(width: 26)
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1575,7 +1575,7 @@ struct ExploreRow: View {
             Button(action: onSave) {
                 Image(systemName: saved ? "bookmark.fill" : "bookmark")
                     .font(.system(.body, weight: .semibold))
-                    .foregroundStyle(saved ? Ember.kicker : Ember.ink2)
+                    .foregroundStyle(saved ? Ember.ink : Ember.ink2)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }

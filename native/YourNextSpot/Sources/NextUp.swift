@@ -74,8 +74,8 @@ struct NextUpCard: View {
             HStack(spacing: 0) {
                 Button { act(s) } label: {
                     HStack(spacing: 16) {
-                        Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
-                            .frame(width: 42, height: 42).background(Ember.ember.opacity(0.12), in: Circle())
+                        Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.link)
+                            .frame(width: 42, height: 42).background(Ember.wash, in: Circle())
                         VStack(alignment: .leading, spacing: 4) {
                             Text(title).font(.headline).foregroundStyle(Ember.ink)
                             Text(sub).font(.subheadline).foregroundStyle(Ember.ink2)

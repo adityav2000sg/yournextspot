@@ -52,7 +52,7 @@ struct AllFriendsView: View {
         .groundBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Add friends", systemImage: "person.badge.plus") { adding = true }.labelStyle(.iconOnly).tint(Theme.primaryText)
+                Button("Add friends", systemImage: "person.badge.plus") { adding = true }.labelStyle(.iconOnly).tint(Ember.link)
             }
         }
         .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
@@ -329,7 +329,7 @@ struct RequestsCard: View {
                 NavigationLink(value: RequestsPage()) {
                     HStack {
                         Text(n > 0 ? "See all requests" : "\(store.outgoing.count) requests sent")
-                            .font(.system(.body, weight: .semibold)).foregroundStyle(n > 0 ? Ember.kicker : Ember.ink)
+                            .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         Spacer(minLength: 8)
                         EmberChevron()
                     }

@@ -387,7 +387,7 @@ struct NotificationSettings: View {
                 Button("Turned off. Tap to allow it in Settings") {
                     if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
                 }
-                .foregroundStyle(Theme.primaryText)
+                .foregroundStyle(Ember.link)
             }
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
                 Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if !$0 { NudgeBook.off(k) }; if k == .friends { Task { await Push.upload() } } })) {

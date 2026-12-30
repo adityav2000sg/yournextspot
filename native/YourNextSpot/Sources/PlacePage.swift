@@ -136,7 +136,7 @@ struct PlacePage: View {
         }
         .background(Theme.ground)
         // The cream tint below is for the bar over the picture: on the page it made Apple Maps and Google Maps unreadable by day.
-        .tint(Theme.primaryText)
+        .tint(Ember.link)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
@@ -353,7 +353,7 @@ struct PlacePage: View {
                     Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink2 : Ember.ink)
                 }
                 .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
-                .foregroundStyle(i == today ? Ember.link : Ember.ink2)
+                .foregroundStyle(i == today ? Ember.mark : Ember.ink2)
             }
             Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)

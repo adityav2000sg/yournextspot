@@ -1088,7 +1088,7 @@ struct ImportHistoryView: View {
         return Button { withAnimation { row.wrappedValue.kind = to } } label: {
             Label(to == .been ? "Move to Been" : "Move to Want to try", systemImage: to == .been ? "fork.knife" : "bookmark")
         }
-        .tint(Ember.emberLo)
+        .tint(Ember.stem)
     }
 
     /// Everything that isn't the main action lives here, not in a row of loose links under the button.
@@ -1221,7 +1221,7 @@ struct ImportHistoryView: View {
     }
 
     private func doneLine(_ icon: String, _ text: String) -> some View {
-        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(Ember.ember) }
+        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(Ember.link) }
             .font(Typo.body).foregroundStyle(Theme.ink)
     }
 }
@@ -1271,7 +1271,7 @@ private struct ImportRowView: View {
         HStack(spacing: 12) {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.asking ? "questionmark.circle" : row.on ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(22).foregroundStyle(row.on ? Ember.ember : Ember.ink3)
+                    .scaledFont(22).foregroundStyle(row.on ? Ember.ember : Ember.ink3)   // design-ok: a tick
                     .frame(width: 32, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1293,7 +1293,7 @@ private struct ImportRowView: View {
                         // Still a question: leaving it unanswered leaves it out.
                         if !row.asking {
                             Divider()
-                            Button("Not this place", role: .destructive) { row.on = false }
+                            Button("Not this place", role: .destructive) { row.on = false }.tint(.red)
                         }
                     }
                 } label: {
@@ -1365,9 +1365,9 @@ private struct ImportRowView: View {
                         }
                     }
                 } label: {
-                    Text(v.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ember).accessibilityLabel(v.word)
+                    Text(v.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.link).accessibilityLabel(v.word)
                         .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Ember.ember.opacity(0.12), in: Capsule())
+                        .background(Ember.wash, in: Capsule())
                         .lineLimit(1).fixedSize()
                 }
                 .sensoryFeedback(.selection, trigger: row.candidate.verdict)

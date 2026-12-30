@@ -712,7 +712,7 @@ struct CalendarFindsView: View {
                     Section {
                         ForEach(matching(watch.logged)) { b in
                             HStack(spacing: 12) {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.mark)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)

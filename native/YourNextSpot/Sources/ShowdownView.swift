@@ -382,11 +382,11 @@ struct SDLobbyScreen: View {
         VStack(spacing: 16) {
             VStack(spacing: 4) {
                 if sd.onMyCode {
-                    Text("My code").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text("My code").font(Typo.headline).foregroundStyle(Ember.link)
                     Text("Friends type this under Got a code and land in your game, wherever they are. It never changes.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
-                    Text(verbatim: sd.gameName).font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text(verbatim: sd.gameName).font(Typo.headline).foregroundStyle(Ember.link)
                     Text(sd.isHost ? "Friends type this under Got a code to join, wherever they are." : "Pass this code on to bring more people in.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 }
@@ -1195,7 +1195,7 @@ struct SDInviteSheet: View {
                         .sensoryFeedback(.selection, trigger: on)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    if let note { Text(note).scaledFont(15, cap: 1.8).foregroundStyle(Ember.link).padding(.top, 16) }
+                    if let note { Text(note).scaledFont(15, cap: 1.8).foregroundStyle(Ember.mark).padding(.top, 16) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)

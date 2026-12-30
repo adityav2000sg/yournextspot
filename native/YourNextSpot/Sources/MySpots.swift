@@ -307,6 +307,7 @@ struct MySpotsView: View {
             .animation(Weight.fade, value: country)
             .readableColumn()
         }
+        .pullToRefresh { await store.refresh() }
         // Out here, where it outlives the empty page: the first log ends that one.
         .fullScreenCover(isPresented: $adding) { SearchAddView().environmentObject(store).chosenAppearance() }
         .scrollDismissesKeyboard(.immediately)
@@ -363,7 +364,6 @@ struct MySpotsView: View {
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        .pullToRefresh { await store.refresh() }
     }
 
     // MARK: Select mode
@@ -819,6 +819,7 @@ struct SpotFilterSheet: View {
         let verdicts = Array(Rating.allCases.reversed())
         NavigationStack {
             Form {
+                Group {
                 Section {
                     if spots {
                         Picker("Sort by", selection: $order) { ForEach(MySpotsView.Order.allCases) { Text($0.title).tag($0) } }
@@ -896,7 +897,10 @@ struct SpotFilterSheet: View {
                     Toggle("Has photos", isOn: $filter.hasPhotos).tint(Ember.ember)
                     Toggle("Has a note", isOn: $filter.withNotes).tint(Ember.ember)
                 }
+                }
+                .listRowBackground(Theme.card)
             }
+            .scrollContentBackground(.hidden).background(Theme.ground)
             .navigationTitle("Filter and sort")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()

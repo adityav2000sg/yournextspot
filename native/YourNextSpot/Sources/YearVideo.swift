@@ -467,7 +467,7 @@ struct YearVideoRow: View {
             Button { making = true } label: { PlainRowLabel(title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories")) }
                 .buttonStyle(.row)
         }
-        .sheet(isPresented: $making) { YearVideoSheet().environmentObject(Store.shared).environmentObject(Session.shared) }
+        .sheetClearOfPull(isPresented: $making) { YearVideoSheet().environmentObject(Store.shared).environmentObject(Session.shared) }
     }
 }
 
@@ -481,6 +481,6 @@ struct YearVideoButton: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.textLink)
-        .sheet(isPresented: $making) { YearVideoSheet(year: year).environmentObject(Store.shared).environmentObject(Session.shared) }
+        .sheetClearOfPull(isPresented: $making) { YearVideoSheet(year: year).environmentObject(Store.shared).environmentObject(Session.shared) }
     }
 }

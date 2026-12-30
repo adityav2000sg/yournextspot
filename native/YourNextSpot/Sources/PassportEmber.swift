@@ -497,8 +497,8 @@ struct EmberCrave: View {
                 .accessibilityHint(g.kind == .restaurant ? "Shows everything in food" : g.kind == .coffee ? "Shows everything in café" : "Shows everything in drinks")
             }
         }
-        .sheet(item: $open) { e in
-            AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? [])
+        .sheetClearOfPull(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
+            if let e = open { AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? []) }
         }
     }
 }
@@ -619,7 +619,7 @@ struct EmberAreas: View {
                 TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }
             }
         }
-        .sheet(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }
+        .sheetClearOfPull(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }
     }
 }
 

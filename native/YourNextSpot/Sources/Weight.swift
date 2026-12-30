@@ -53,6 +53,8 @@ struct WeightedPress: ViewModifier {
 extension View {
     /// Pulling down. The work runs on its own: the first answer redraws the page, iOS then calls off what the pull started,
     /// and the rest was never fetched ("Couldn't load your crews" with a perfectly good connection).
+    /// Goes above the page's sheets: one attached inside it takes the pull along, so pulling its rows down refreshed the page
+    /// behind and left the sheet open, with its rows out of place.
     func pullToRefresh(_ work: @escaping @MainActor () async -> Void) -> some View {
         modifier(WholePull(work: work))
     }
@@ -62,15 +64,60 @@ private struct WholePull: ViewModifier {
     let work: @MainActor () async -> Void
     @State private var running: Task<Void, Never>?
     @Environment(\.grewFromTile) private var grew
+    @StateObject private var spot = SheetSpot()
 
     func body(content: Content) -> some View {
-        content.background { if grew { PullStaysHere().accessibilityHidden(true) } }.refreshable {
+        content.environment(\.sheetSpot, spot).background { if grew { PullStaysHere().accessibilityHidden(true) } }.refreshable {
             // Pulled again while the last one's still going: wait for that one, not a second lot.
             if let running { return await running.value }
             let t = Task { @MainActor in await work() }
             running = t
             await t.value
             running = nil
+        }
+        .sheet(item: $spot.up, onDismiss: { spot.closed?(); spot.closed = nil }) { $0.view }
+    }
+}
+
+/// Where a page you can pull puts up a sheet that's opened by something on it (see `sheetClearOfPull`).
+@MainActor final class SheetSpot: ObservableObject {
+    struct Up: Identifiable { let id = UUID(); let view: AnyView }
+    @Published var up: Up?
+    var closed: (() -> Void)?
+}
+
+extension EnvironmentValues {
+    @Entry var sheetSpot: SheetSpot? = nil
+}
+
+extension View {
+    /// A sheet opened by a card or a row on a page. On a page you can pull down it's put up from outside the page: from inside
+    /// it took the pull along, and pulling its rows down refreshed the page instead of closing it.
+    func sheetClearOfPull<S: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> S) -> some View {
+        modifier(SheetClearOfPull(isPresented: isPresented, sheet: content))
+    }
+}
+
+private struct SheetClearOfPull<S: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let sheet: () -> S
+    @Environment(\.sheetSpot) private var spot
+    @State private var mine: UUID?
+
+    func body(content: Content) -> some View {
+        if let spot {
+            content.onChange(of: isPresented) { _, on in
+                if on {
+                    let up = SheetSpot.Up(view: AnyView(sheet()))
+                    mine = up.id
+                    spot.closed = { isPresented = false }
+                    spot.up = up
+                } else if let mine, spot.up?.id == mine {
+                    spot.up = nil
+                }
+            }
+        } else {
+            content.sheet(isPresented: $isPresented, content: sheet)
         }
     }
 }

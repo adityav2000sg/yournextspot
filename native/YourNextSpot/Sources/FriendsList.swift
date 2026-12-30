@@ -52,9 +52,9 @@ struct AllFriendsView: View {
                 Button("Add friends", systemImage: "person.badge.plus") { adding = true }.labelStyle(.iconOnly).tint(Theme.primaryText)
             }
         }
+        .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
         .searchable(text: $query, prompt: "Find a friend")
-        .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .task { await profiles.loadAll(store.friends) }
     }
 }

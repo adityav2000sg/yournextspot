@@ -340,6 +340,8 @@ struct ListDetailView: View {
         }
         .sensoryFeedback(.selection, trigger: picked)
         .sensoryFeedback(.impact(weight: .light), trigger: selecting)
+        // Pulled down: anything waiting goes up, and the server's copy of your lists comes back.
+        .pullToRefresh { await store.refresh() }
         .sheet(isPresented: $moving) {
             ListPickerSheet(title: String(localized: "Move \(picked.count) spots to…"), excluding: listID) { id, target in move(to: id, named: target) }
         }
@@ -417,8 +419,6 @@ struct ListDetailView: View {
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        // Pulled down: anything waiting goes up, and the server's copy of your lists comes back.
-        .pullToRefresh { await store.refresh() }
     }
 }
 

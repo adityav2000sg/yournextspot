@@ -682,7 +682,10 @@ struct AllAreasSheet: View {
                         Text("\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
                     }
                 }
+                .listRowBackground(emberRow)
             }
+            .scrollContentBackground(.hidden).background(Theme.ground)
+            .groundBar()
             .navigationTitle("Your areas")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }

@@ -170,8 +170,8 @@ struct TripPlanView: View {
             }
         }
         .navigationDestination(item: $found) { PlacePage(place: $0) }
-        .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         .pullToRefresh { await trips.refresh(id, force: true) }
+        .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         .task { await trips.refresh(id) }
     }
 

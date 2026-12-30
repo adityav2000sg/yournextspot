@@ -99,9 +99,6 @@ struct FriendsView: View {
                 .padding(.bottom, 32)
                 .readableColumn()
             }
-            #if !APPCLIP
-            .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
-            #endif
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
             // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the invite ladder.
@@ -131,6 +128,9 @@ struct FriendsView: View {
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
+            #if !APPCLIP
+            .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
+            #endif
             .task(id: store.friends.map(\.id)) {
                 if session.signedIn, !store.friends.isEmpty { await past.load() }
                 await profiles.loadAll(store.friends)

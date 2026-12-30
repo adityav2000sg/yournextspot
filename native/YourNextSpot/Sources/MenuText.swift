@@ -150,6 +150,8 @@ enum MenuReading {
 
     /// "Flat white ..... 26": the words, and the price at the end.
     static func endPrice(_ line: String, currency: String) -> (name: String, price: Price, plain: Bool)? {
+        // The dots that lead to the price say nothing by how many there are, and a long run of them is slow to read.
+        let line = line.replacingOccurrences(of: #"(?:[.…·_]\s?){4,}"#, with: "... ", options: .regularExpression)
         guard line.count <= 160, line.contains(where: \.isNumber), let m = endRe.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
               let a = Range(m.range(at: 1), in: line), let gap = Range(m.range(at: 2), in: line) else { return nil }
         let tail = String(line[gap.upperBound...]), name = String(line[a])
@@ -312,7 +314,12 @@ enum MenuReading {
         func add(_ raw: String, _ p: Price) {
             let name = clean(raw), key = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             // The same page is often written twice, once for phones: one dish, once.
-            guard isName(name), had.insert(key).inserted else { return }
+            guard isName(name) else { return }
+            guard had.insert(key).inserted else {
+                // The same name at another price (a starter and a main): which one you had is anybody's guess.
+                for g in groups.indices { for d in groups[g].dishes.indices where groups[g].dishes[d].name.caseInsensitiveCompare(name) == .orderedSame && groups[g].dishes[d].price != p.value { groups[g].dishes[d].more = true } }
+                return
+            }
             if groups.isEmpty { groups.append(MenuGroup(title: "", dishes: [])) }
             groups[groups.count - 1].dishes.append(MenuDish(name: name, price: p.value, more: p.more ? true : nil))
         }
@@ -380,6 +387,9 @@ enum MenuReading {
         for p in parts.dropFirst() {
             out.currency = out.currency ?? p.currency
             for g in p.groups {
+                for d in g.dishes where had.contains(key(d.name)) {
+                    for i in out.groups.indices { for j in out.groups[i].dishes.indices where key(out.groups[i].dishes[j].name) == key(d.name) && d.price != nil && out.groups[i].dishes[j].price != d.price { out.groups[i].dishes[j].more = true } }
+                }
                 let fresh = g.dishes.filter { had.insert(key($0.name)).inserted }
                 if !fresh.isEmpty { out.groups.append(MenuGroup(title: g.title, dishes: fresh)) }
             }
@@ -551,15 +561,18 @@ enum MenuHTML {
     }
 
     private static func structured(_ html: String, local: String) -> MenuText? {
-        var groups: [MenuGroup] = [], said: [String: Int] = [:], had = Set<String>()
+        var groups: [MenuGroup] = [], said: [String: Int] = [:], had: [String: Double?] = [:], twice = Set<String>()
         func type(_ d: [String: Any], _ t: String) -> Bool { (d["@type"] as? String) == t || (d["@type"] as? [String])?.contains(t) == true }
         func dish(_ d: [String: Any]) -> MenuDish? {
             guard let n = d["name"] as? String else { return nil }
             let name = MenuReading.clean(decode(n))
-            guard MenuReading.isName(name), had.insert(name.lowercased()).inserted else { return nil }
+            guard MenuReading.isName(name) else { return nil }
             let offers = (d["offers"] as? [[String: Any]]) ?? (d["offers"] as? [String: Any]).map { [$0] } ?? []
             let prices = offers.compactMap { o in number(o["price"] ?? o["lowPrice"], local) }
             for c in offers.compactMap({ $0["priceCurrency"] as? String }) { said[c.uppercased(), default: 0] += 1 }
+            let k = name.lowercased()
+            if let before = had[k] { if before != prices.first { twice.insert(k) }; return nil }
+            had[k] = .some(prices.first)
             return MenuDish(name: name, price: prices.first, more: Set(prices).count > 1 ? true : nil)
         }
         func list(_ v: Any?) -> [[String: Any]] { (v as? [[String: Any]]) ?? (v as? [String: Any]).map { [$0] } ?? (v as? [Any])?.compactMap { $0 as? [String: Any] } ?? [] }
@@ -574,6 +587,7 @@ enum MenuHTML {
             for (k, x) in d.sorted(by: { $0.key < $1.key }) where k != "hasMenuItem" { walk(x, depth + 1) }
         }
         scripts(html, type: "application/ld\\+json").forEach { walk($0, 0) }
+        for g in groups.indices { for d in groups[g].dishes.indices where twice.contains(groups[g].dishes[d].name.lowercased()) { groups[g].dishes[d].more = true } }
         let code = said.max { $0.value < $1.value }?.key
         if let code, !local.isEmpty, code != local { return nil }
         return MenuReading.tidy(MenuText(groups: groups, currency: code), local: local)
@@ -606,6 +620,9 @@ enum MenuHTML {
             if let a = v as? [Any] {
                 let dishes = a.compactMap { ($0 as? [String: Any]).flatMap(dish) }
                 if dishes.count >= 3 {
+                    for d in dishes where had.contains(d.name.lowercased()) {
+                        for g in groups.indices { for j in groups[g].dishes.indices where groups[g].dishes[j].name.lowercased() == d.name.lowercased() && groups[g].dishes[j].price != d.price { groups[g].dishes[j].more = true } }
+                    }
                     let fresh = dishes.filter { had.insert($0.name.lowercased()).inserted }
                     if !fresh.isEmpty { groups.append(MenuGroup(title: title, dishes: fresh)) }
                     return
@@ -636,7 +653,8 @@ enum MenuHTML {
     }
     static func day(_ s: String) -> Date? {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd"
-        return s.count >= 10 ? f.date(from: String(s.prefix(10))) : nil
+        // Noon: midnight in London is still the day before in New York.
+        return s.count >= 10 ? f.date(from: String(s.prefix(10)))?.addingTimeInterval(43_200) : nil
     }
     /// "Wed, 23 Sep 2026 10:11:12 GMT"
     static func httpDate(_ s: String) -> Date? {
@@ -712,6 +730,9 @@ enum MenuLinks {
         "US": ["usa", "new york", "los angeles", "miami", "chicago"], "IN": ["india", "mumbai", "delhi", "bangalore"], "EG": ["egypt", "cairo"], "JO": ["jordan", "amman"], "LB": ["lebanon", "beirut"], "TR": ["turkey", "istanbul"], "FR": ["france", "paris"],
         "ES": ["spain", "madrid", "barcelona"], "IT": ["italy", "milan", "rome"], "DE": ["germany", "berlin", "munich"], "JP": ["japan", "tokyo"], "AU": ["australia", "sydney", "melbourne"], "PH": ["philippines", "manila"], "VN": ["vietnam", "hanoi", "saigon"],
     ]
+    /// The ones above that are the country itself, and so say nothing about which of its branches.
+    private static let whole: Set<String> = ["uae", "emirates", "ksa", "saudi", "qatar", "kuwait", "bahrain", "oman", "uk", "united kingdom", "singapore", "thailand", "malaysia", "hong kong", "indonesia", "usa", "india", "egypt", "jordan",
+                                             "lebanon", "turkey", "france", "spain", "italy", "germany", "japan", "australia", "philippines", "vietnam"]
     private static let parts: Set<String> = ["food", "drink", "drinks", "beverage", "beverages", "breakfast", "lunch", "dinner", "brunch", "wine", "wines", "coffee", "tea", "dessert", "desserts", "cocktail", "cocktails", "bar", "main", "all", "day", "a", "la", "carte",
                                              "full", "our", "the", "view", "see", "download", "pdf", "menu", "menus", "carta", "kids", "daily", "set", "tasting", "evening", "weekend", "weekday", "and", "page", "open", "here", "click", "new", "winter", "summer", "spring", "autumn",
                                              "english", "en", "ar", "arabic", "2024", "2025", "2026", "2027", "html", "php", "www", "com", "wp", "content", "uploads", "files", "file", "static", "assets", "pages", "bites", "snacks", "sweet", "savoury", "savory", "speisekarte", "restaurant"]
@@ -729,11 +750,21 @@ enum MenuLinks {
             return mine.contains { t.contains(" \($0) ") } || !countries.contains { c, w in c != country && w.contains { t.contains(" \($0) ") } }
         }
         guard !here.isEmpty else { return Choice(same: [], others: strong) }
+        // Another city's in the same country: the Manchester menu isn't Soho's, though it's yours to pick.
+        let town = " " + tokensInOrder(city + " " + area).joined(separator: " ") + " "
+        let away = here.filter { l in let t = text(l); return (countries[country] ?? []).contains { !whole.contains($0) && !town.contains(" \($0) ") && t.contains(" \($0) ") } && !(countries[country] ?? []).contains { !whole.contains($0) && town.contains(" \($0) ") && t.contains(" \($0) ") } }
+        if !away.isEmpty {
+            let near = links.filter { !away.contains($0) }
+            guard here.count > away.count else { return Choice(same: [], others: away, asks: true) }
+            var c = choose(near, name: name, area: area, city: city, country: country)
+            c.others += away
+            return c
+        }
         func words(_ s: String) -> Set<String> { Set(tokensInOrder(s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil))) }
         // What each says beyond "menu" and the parts of a meal.
         let spot = words(name), place = words(area).union(words(city))
         let ownHost = words((links[0].url.host ?? "").replacingOccurrences(of: ".", with: " "))
-        func extra(_ l: MenuLink) -> Set<String> { words(text(l)).subtracting(parts).subtracting(ownHost).subtracting(Set((countries[country] ?? []).flatMap { words($0) })).filter { !$0.allSatisfy(\.isNumber) } }
+        func extra(_ l: MenuLink) -> Set<String> { words(text(l)).subtracting(parts).subtracting(ownHost).subtracting(Set((countries[country] ?? []).filter(whole.contains).flatMap { words($0) })).filter { !$0.allSatisfy(\.isNumber) } }
         let named = here.map { l in (l, extra(l).intersection(place.union(spot)).count, extra(l).subtracting(place).subtracting(spot).count) }
         let bestHit = named.map(\.1).max() ?? 0
         if bestHit > 0 {

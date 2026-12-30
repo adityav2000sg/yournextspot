@@ -67,8 +67,8 @@ enum MenuReader {
         private var robots: [String: Robots] = [:]
         /// How much may still be loaded in all: opening a spot shouldn't use up somebody's data.
         var left: Int
-        /// Menus too big for that: there to open, not to read.
-        var tooBig = Set<URL>()
+        /// Menus too big for that, or kept somewhere we don't read: there to open.
+        var openOnly = Set<URL>()
         init(seconds: Double, local: String, bytes: Int) { end = Date().addingTimeInterval(seconds); self.local = local; left = bytes }
         var over: Bool { fetches >= MenuReader.maxFetches || Date() >= end || Task.isCancelled }
         func allows(_ u: URL) async -> Bool {
@@ -87,7 +87,8 @@ enum MenuReader {
         let v = Look(seconds: seconds, local: Currency.code(forCountry: spot.country) ?? "", bytes: bytes)
         if let chosen {
             guard let p = await read(chosen.url, v) else {
-                return v.tooBig.contains(chosen.url) ? .menu(made([], title: chosen.title, others: [], fallback: chosen.url)) : .unreachable
+                // On a shared drive, or somewhere that asks not to be read: theirs to open.
+                return v.openOnly.contains(chosen.url) || !SitePhotos.isTheirs(chosen.url) ? .menu(made([], title: chosen.title, others: [], fallback: chosen.url)) : .unreachable
             }
             var parts = [p]
             if p.text == nil { parts += await deeper(p, spot, v).parts }
@@ -101,14 +102,14 @@ enum MenuReader {
         let named = links.contains { $0.score >= 8 }
         var parts: [Part] = [], others: [MenuLink] = [], title: String?, original: URL?
         if named {
-            let c = MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country)
+            let c = named(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
             others = c.others
             if c.asks { return .menu(made([], title: nil, others: others, fallback: home.url)) }
             if !c.others.isEmpty { title = c.same.first.map(self.title) }
             for l in c.same {
                 // Somewhere we don't read (a shared drive, a flip book): theirs to open, not ours to copy.
                 guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
-                if let p = await read(l.url, v) { parts.append(p); original = original ?? p.url } else if v.tooBig.contains(l.url) { original = original ?? l.url } else if !(await v.allows(l.url)) { original = original ?? l.url }
+                if let p = await read(l.url, v) { parts.append(p); original = original ?? p.url } else if v.openOnly.contains(l.url) { original = original ?? l.url } else if !(await v.allows(l.url)) { original = original ?? l.url }
             }
             // The menu page only points at the menu: "Food", "Drinks", a PDF, a photo of the card.
             if !parts.contains(where: { $0.text != nil }) {
@@ -151,11 +152,11 @@ enum MenuReader {
         var out: [Part] = [], original: URL?
         // A page can link back to the pages we came from.
         let links = MenuLinks.find(html, base: p.url).filter { opens($0.url) && $0.score >= 8 && !v.asked.contains(MenuLinks.plain($0.url)) }
-        let c = links.isEmpty ? MenuLinks.Choice(same: [], others: []) : MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country)
+        let c = links.isEmpty ? MenuLinks.Choice(same: [], others: []) : named(MenuLinks.choose(links, name: spot.name, area: spot.area, city: spot.city, country: spot.country))
         if c.asks { return ([], c.others, nil, nil, true) }
         for l in c.same {
             guard SitePhotos.isTheirs(l.url) else { original = original ?? l.url; continue }
-            if let q = await read(l.url, v) { out.append(q); if q.form != .page { original = original ?? q.url } } else if v.tooBig.contains(l.url) { original = original ?? l.url }
+            if let q = await read(l.url, v) { out.append(q); if q.form != .page { original = original ?? q.url } } else if v.openOnly.contains(l.url) { original = original ?? l.url }
         }
         if !out.contains(where: { $0.text != nil }) {
             let said = SitePhotos.pictures(in: html, base: p.url).filter { u in
@@ -179,13 +180,32 @@ enum MenuReader {
                          others: others.map { PlaceMenu.Other(title: self.title($0), url: $0.url) }.filter { !$0.title.isEmpty && seen.insert($0.title.lowercased()).inserted }.prefix(12).map { $0 })
     }
 
+    /// Links that all say "View menu" are told apart by their address, or a branch would vanish behind its twin.
+    private static func named(_ c: MenuLinks.Choice) -> MenuLinks.Choice {
+        var c = c
+        let all = c.same + c.others, said = Dictionary(all.map { (title($0).lowercased(), Set([$0.url])) }, uniquingKeysWith: { $0.union($1) })
+        let short = Dictionary(all.map { (address($0.url).lowercased(), Set([$0.url])) }, uniquingKeysWith: { $0.union($1) })
+        func fix(_ l: MenuLink) -> MenuLink {
+            guard said[title(l).lowercased(), default: []].count > 1 else { return l }
+            var l = l
+            let a = address(l.url)
+            l.words = short[a.lowercased(), default: []].count > 1 ? address(l.url.deletingLastPathComponent()) + ", " + a.lowercased() : a
+            return l
+        }
+        c.same = c.same.map(fix); c.others = c.others.map(fix)
+        return c
+    }
+    private static func address(_ u: URL) -> String {
+        let f = u.deletingPathExtension().lastPathComponent.removingPercentEncoding ?? ""
+        let s = f.replacingOccurrences(of: "[-_+]+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
     /// A link's own words, or its address read as words: "/cafe-menu-uae" is "Cafe menu uae".
     private static func title(_ l: MenuLink) -> String {
         let w = MenuReading.clean(l.words)
         if w.count > 1 { return String(w.prefix(60)) }
-        let f = l.url.deletingPathExtension().lastPathComponent.removingPercentEncoding ?? ""
-        let s = f.replacingOccurrences(of: "[-_+]+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-        return String((s.prefix(1).uppercased() + s.dropFirst()).prefix(60))
+        return String(address(l.url).prefix(60))
     }
 
     /// Places restaurants keep a menu we don't read but are happy to open.
@@ -198,18 +218,19 @@ enum MenuReader {
     // MARK: Reading one thing
 
     private static func read(_ url: URL, _ v: Look) async -> Part? {
-        guard !v.over, v.left > 100_000, SitePhotos.isTheirs(url), v.asked.insert(MenuLinks.plain(url)).inserted, await v.allows(url) else { return nil }
+        guard !v.over, v.left > 100_000, SitePhotos.isTheirs(url), v.asked.insert(MenuLinks.plain(url)).inserted else { return nil }
+        guard await v.allows(url) else { v.openOnly.insert(url); return nil }
         v.fetches += 1
         let r: (data: Data, url: URL, type: String, modified: String?)
         switch await SitePhotos.load(url, accept: "text/html,application/xhtml+xml,application/pdf,image/*;q=0.8,*/*;q=0.5", limit: v.left) {
         case .got(let d, let u, let t, let m): r = (d, u, t, m)
-        case .tooBig: v.tooBig.insert(url); return nil
+        case .tooBig: v.openOnly.insert(url); return nil
         case .failed: return nil
         }
         v.left -= r.data.count
-        guard SitePhotos.isTheirs(r.url) else { return nil }
+        guard SitePhotos.isTheirs(r.url) else { if opens(r.url) { v.openOnly.insert(url) }; return nil }
         // Sent on to somewhere else: that page has rules of its own.
-        if r.url.host() != url.host(), !(await v.allows(r.url)) { return nil }
+        if r.url.host() != url.host(), !(await v.allows(r.url)) { v.openOnly.insert(url); return nil }
         let sent = r.modified.flatMap(MenuHTML.httpDate), uploaded = uploadDay(r.url)
         if r.data.prefix(1024).range(of: Data("%PDF".utf8)) != nil {
             let (pages, date) = pdf(r.data)

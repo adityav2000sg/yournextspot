@@ -145,6 +145,11 @@ final class MenuUITests: XCTestCase {
         app.buttons["picked"].tap()
         XCTAssertTrue(pick.wait(for: \.isHittable, toEqual: true, timeout: 8)); pick.tap()
         XCTAssertTrue(app.buttons["Remove Off the board"].waitForExistence(timeout: 8), "What was typed is gone")
+        // A dish of theirs, typed in full, counts too.
+        field.tap(); field.typeText("Lasagne")
+        app.buttons["picked"].tap()
+        XCTAssertTrue(pick.wait(for: \.isHittable, toEqual: true, timeout: 8)); pick.tap()
+        XCTAssertTrue(app.buttons["Remove Lasagne"].waitForExistence(timeout: 8), "A dish typed in full is gone")
     }
 
     func testBiggestTextInPolish() {

@@ -369,7 +369,7 @@ struct MenuPhotoButton: View {
         guard let src = CGImageSourceCreateWithData(d as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let s = (p[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String, s.count >= 10 else { return nil }
         let day = MenuHTML.day(s.prefix(10).replacingOccurrences(of: ":", with: "-"))
-        return day.flatMap { $0 <= .now ? $0 : nil }
+        return day.flatMap { $0 <= .now.addingTimeInterval(86_400) ? $0 : nil }
     }
 
     private func read(_ imgs: [UIImage], taken: Date?) {
@@ -408,6 +408,8 @@ struct MenuPicker: View {
     var bill: (Double, String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var had: [OrderItem] = []
+    /// What was on the form when this opened.
+    @State private var was: [OrderItem] = []
     @State private var query = ""
     @State private var useBill = false
     @State private var loaded = false
@@ -416,7 +418,13 @@ struct MenuPicker: View {
     private var code: String { menu.code(in: place.country) }
     private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private func onMenu(_ i: OrderItem) -> MenuDish? { MenuIndex.of(menu).find(i.name) }
-    private var changed: Bool { loaded && OrderItem.encode(had) != OrderItem.encode(dishes) }
+    /// Typed and not added yet: a dish the menu doesn't have, or one of its own by its whole name. Part of a name is a search.
+    private var pending: String? {
+        guard !typed.isEmpty else { return nil }
+        if let d = MenuIndex.of(menu).find(typed) { return had.contains { onMenu($0) == d } ? nil : d.name }
+        return left.isEmpty && !had.contains { MenuReading.key($0.name) == MenuReading.key(typed) } ? typed : nil
+    }
+    private var changed: Bool { loaded && (OrderItem.encode(had) != OrderItem.encode(was) || pending != nil) }
     /// The bill, only when every dish has one price on the menu: a sum with a guess in it isn't a bill.
     private var sum: Double? {
         let prices = had.map { i in onMenu(i).flatMap { $0.more == true ? nil : $0.price }.map { $0 * Double(i.qty) } }
@@ -474,7 +482,7 @@ struct MenuPicker: View {
         .tint(Ember.ink)
         // A swipe down can't lose what you picked either.
         .interactiveDismissDisabled(changed)
-        .onAppear { if !loaded { had = dishes; loaded = true } }
+        .onAppear { if !loaded { had = dishes; was = dishes; loaded = true } }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
@@ -533,7 +541,9 @@ struct MenuPicker: View {
     }
 
     private func finish() {
-        dishes = had
+        if let pending { add(pending) }
+        // A dish half typed on the form lands there as this opens over it: it stays.
+        dishes = had + dishes.filter { d in !was.contains { $0.id == d.id } && !had.contains { MenuReading.key($0.name) == MenuReading.key(d.name) } }
         if useBill, let sum { bill(sum, code) }
         dismiss()
     }
@@ -552,8 +562,6 @@ struct MenuPicker: View {
                 }
             }
             PrimaryButton(title: String(localized: "Done")) {
-                // Typed and not added yet, and nothing on the menu it could be a search for: that's a dish too.
-                if !typed.isEmpty, left.isEmpty { add(typed) }
                 finish()
             }
             .accessibilityIdentifier("picked")

@@ -11,7 +11,8 @@ import CryptoKit
 // accounts added in Settings). All on the phone, nothing uploaded. An event counts only when its title ("Dinner at
 // X", "Reservation: X", "X reservation") or its Location names a restaurant, café or bar on Apple Maps, by name:
 // - past ones you haven't logged show on Home as "From your calendar", with one notification to say they're there,
-// - upcoming ones go on your hit list, and you get a "how was it?" nudge an hour after the booking ends.
+// - upcoming ones go on your hit list, with a note two hours before if there's something to add (TableTonight), and one
+//   "How was it?" an hour after the booking ends, or the next morning when that's late.
 // Each event is looked at once. Ones you hide stay in "Hidden" and can be brought back.
 // Apple Maps allows about 50 searches a minute, so the scan paces itself, remembers each search, and keeps going
 // in the background of the app (not tied to any screen). A throttled search is retried later, never counted as "no".
@@ -250,6 +251,7 @@ final class CalendarWatch: ObservableObject {
             }
         }
         if !recovered.isEmpty { unlogged = (recovered + unlogged).sorted { $0.date > $1.date }; save() }
+        TableTonight.keep(Set(all.map(\.id)))
         total = all.count
         var todo = all.filter { !seen.contains($0.id) }
         checked = total - todo.count
@@ -312,12 +314,17 @@ final class CalendarWatch: ObservableObject {
             else if let k = b.sync, accountHidden.contains(k) { hidden.insert(b, at: 0); save() }   // hidden on another phone
             else { newPast.append(b) }
         } else {
+            TableTonight.plan(place, booking: c.id, event: e.eventIdentifier ?? "", start: e.startDate)
             guard !quiet else { return }
             if !store.visited(place) { store.setHitList(place, on: true) }
             if let json = try? JSONEncoder().encode(place) {
-                TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: e.endDate.timeIntervalSinceNow + 3600)
-                // Still not logged the next morning: one more go, opening the log on the booking's date.
-                MorningAfter.schedule(place: place, json: json, booked: e.startDate, ended: e.endDate, booking: c.id)
+                // Asked once: an hour after it ends, or the next morning when that's late.
+                let ask = e.endDate.addingTimeInterval(3600)
+                if !Notify.quiet(ask), NudgeBook.may(.howWasIt) {
+                    let line = Say.howWas(place.name, friends: Said.names(at: place))
+                    NudgeBook.add("nudge-" + place.id, .howWasIt, place: place.id, at: ask)
+                    TripNudge.schedule(title: line.title, body: line.body, placeID: place.id, placeJSON: json, after: ask.timeIntervalSinceNow)
+                } else { MorningAfter.schedule(place: place, json: json, booked: e.startDate, ended: e.endDate, booking: c.id) }
             }
         }
     }
@@ -560,7 +567,7 @@ final class CalendarWatch: ObservableObject {
 
     private func notify(_ b: [Booking]) async {
         // Still in onboarding: the finds are on screen as they come, and notifications are asked after the first log.
-        guard let first = b.first, Notify.enabled(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
+        guard let first = b.first, NudgeBook.may(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         let c = UNMutableNotificationContent()
         c.title = b.count == 1 ? String(localized: "You went to \(first.place.name)") : String(localized: "\(b.count) spots from your calendar")

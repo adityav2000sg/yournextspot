@@ -1251,7 +1251,7 @@ final class Store: ObservableObject {
         enqueueVisit(visit.id, was: old)
         if rankPosition != nil { enqueue(.putRankings) } else if let before { verdictMoved(visit.place, from: before) }
         Trips.shared.logged(visit.place)
-        CheckIn.noteLog()
+        NudgeBook.logged(visit.place)
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
@@ -1468,6 +1468,7 @@ final class Store: ObservableObject {
     }
 
     func setHitList(_ p: Place, on: Bool) {
+        HitSince.set([p.id], on: on)
         if on { if !wantToGo.contains(p) { wantToGo.insert(p, at: 0) } } else { wantToGo.removeAll { $0 == p }; WantReasons.shared.set(p.id, friend: nil) }
         enqueue(.putList(Self.hitListKey))
     }
@@ -1511,6 +1512,7 @@ final class Store: ObservableObject {
         let more = ps.filter { have.insert($0.id).inserted }
         guard !more.isEmpty else { return 0 }
         wantToGo.insert(contentsOf: more, at: 0)
+        HitSince.set(more.map(\.id), on: true)
         enqueue(.putList(Self.hitListKey))
         return more.count
     }

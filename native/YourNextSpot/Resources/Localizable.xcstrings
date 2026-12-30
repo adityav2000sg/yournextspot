@@ -2275,131 +2275,6 @@
         }
       }
     },
-    "%@ is %lld minutes away.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ is %lld minute away."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ is %lld minutes away."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ está a %lld minuto."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ está a %lld minutos."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ está a %lld minutos."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ fica a %lld minuto."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ fica a %lld minutos."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ fica a %lld minutos."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ fica a %lld minuto."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ fica a %lld minutos."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ fica a %lld minutos."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@: %lld minuta stąd."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@: %lld minuty stąd."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@: %lld minut stąd."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@: %lld minuty stąd."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%@ is close behind on %lld.": {
       "extractionState": "manual",
       "localizations": {
@@ -2512,35 +2387,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ma nową obsesję: %@"
-          }
-        }
-      }
-    },
-    "%@ is right here": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ está justo aquí"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ fica bem aqui"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ é mesmo aqui"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ jest tuż obok"
           }
         }
       }
@@ -2686,131 +2532,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ km stąd"
-          }
-        }
-      }
-    },
-    "%@ left you %lld spots worth the trip. Your list is ready.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ left you %lld spot worth the trip. Your list is ready."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ left you %lld spots worth the trip. Your list is ready."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ te dejó %lld sitio que merece el viaje. Tu lista está lista."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ te dejó %lld sitios que merecen el viaje. Tu lista está lista."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ te dejó %lld sitios que merecen el viaje. Tu lista está lista."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ deixou %lld lugar que vale a viagem. Sua lista está pronta."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ deixou %lld lugares que valem a viagem. Sua lista está pronta."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ deixou %lld lugares que valem a viagem. Sua lista está pronta."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ deixou-te %lld sítio que vale a viagem. A tua lista está pronta."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ deixou-te %lld sítios que valem a viagem. A tua lista está pronta."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ deixou-te %lld sítios que valem a viagem. A tua lista está pronta."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ zostawia ci %lld miejsce warte drogi. Lista gotowa."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ zostawia ci %lld miejsca warte drogi. Lista gotowa."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ zostawia ci %lld miejsc wartych drogi. Lista gotowa."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ zostawia ci %lld miejsca wartego drogi. Lista gotowa."
-                }
-              }
-            }
           }
         }
       }
@@ -3380,35 +3101,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ trzyma ci miejsce"
-          }
-        }
-      }
-    },
-    "%@ still has your name on it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ todavía lleva tu nombre."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ainda espera por você."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ continua à tua espera."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wciąż na ciebie czeka."
           }
         }
       }
@@ -5314,64 +5006,6 @@
         }
       }
     },
-    "%@, rated.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, con nota."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ em vereditos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: avaliação feita."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Ocena wystawiona."
-          }
-        }
-      }
-    },
-    "%@, round two.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, segunda ronda."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, segundo round."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, segunda ronda."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, runda druga."
-          }
-        }
-      }
-    },
     "%@, unlocked.": {
       "extractionState": "manual",
       "localizations": {
@@ -5633,35 +5267,6 @@
         }
       }
     },
-    "%@. See your month.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Mira tu mes."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Veja seu mês."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Vê o teu mês."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Zobacz swój miesiąc."
-          }
-        }
-      }
-    },
     "%@: %@. Add photos and dishes any time.": {
       "extractionState": "manual",
       "localizations": {
@@ -5774,256 +5379,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld (remis)"
-          }
-        }
-      }
-    },
-    "%lld Never agains": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Never again"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Never agains"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca más"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca más"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca más"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca mais"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca mais"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca mais"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca mais"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca mais"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Nunca mais"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Nigdy więcej"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Nigdy więcej"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Nigdy więcej"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Nigdy więcej"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Obsesseds": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessed"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsesseds"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsesión"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsesiones"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsesiones"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessão"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessões"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessões"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessão"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessões"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Obsessões"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Obsesja"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Obsesja"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Obsesja"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld × Obsesja"
-                }
-              }
-            }
           }
         }
       }
@@ -9702,131 +9057,6 @@
         }
       }
     },
-    "%lld more and you're at %@ spots.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld more and you're at %@ spots."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld more and you're at %@ spots."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld más y llegas a %@ sitios."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld más y llegas a %@ sitios."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld más y llegas a %@ sitios."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mais %lld e você chega a %@ lugares."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mais %lld e você chega a %@ lugares."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mais %lld e você chega a %@ lugares."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mais %lld e chegas aos %@ sítios."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mais %lld e chegas aos %@ sítios."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mais %lld e chegas aos %@ sítios."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Jeszcze %lld i masz okrągły wynik: %@."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Jeszcze %lld i masz okrągły wynik: %@."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Jeszcze %lld i masz okrągły wynik: %@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Jeszcze %lld i masz okrągły wynik: %@."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld more places in common unlocks it": {
       "extractionState": "manual",
       "localizations": {
@@ -10327,131 +9557,6 @@
         }
       }
     },
-    "%lld new areas": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld new area"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld new areas"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zona nueva"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zonas nuevas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zonas nuevas"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld área nova"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld áreas novas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld áreas novas"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zona nova"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zonas novas"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld zonas novas"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowa okolica"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowe okolice"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowych okolic"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowej okolicy"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld new here": {
       "extractionState": "manual",
       "localizations": {
@@ -10820,131 +9925,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld nowego miejsca w tym miesiącu."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld new to you": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld new to you"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld new to you"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nuevo para ti"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nuevos para ti"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nuevos para ti"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld novo para você"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld novos para você"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld novos para você"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld por descobrir"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld por descobrir"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld por descobrir"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowe dla ciebie"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowe dla ciebie"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowych dla ciebie"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld nowego dla ciebie"
                 }
               }
             }
@@ -17523,131 +16503,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld miejsca\nna twojej mapie"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld spots on your map so far. Add the next one before it slips your mind.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld spot on your map so far. Add the next one before it slips your mind."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld spots on your map so far. Add the next one before it slips your mind."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sitio en tu mapa por ahora. Añade el siguiente antes de que se te olvide."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sitios en tu mapa por ahora. Añade el siguiente antes de que se te olvide."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sitios en tu mapa por ahora. Añade el siguiente antes de que se te olvide."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lugar no seu mapa até agora. Adicione o próximo antes que fuja da memória."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lugares no seu mapa até agora. Adicione o próximo antes que fuja da memória."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lugares no seu mapa até agora. Adicione o próximo antes que fuja da memória."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sítio no teu mapa até agora. Junta o próximo antes que te esqueças."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sítios no teu mapa até agora. Junta o próximo antes que te esqueças."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sítios no teu mapa até agora. Junta o próximo antes que te esqueças."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Na razie %lld miejsce na mapie. Dodaj następne, zanim wyleci z głowy."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Na razie %lld miejsca na mapie. Dodaj następne, zanim wyleci z głowy."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Na razie %lld miejsc na mapie. Dodaj następne, zanim wyleci z głowy."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Na razie %lld miejsca na mapie. Dodaj następne, zanim wyleci z głowy."
                 }
               }
             }
@@ -27324,35 +26179,6 @@
         }
       }
     },
-    "And called it %@. It's on your hit list. Your move.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Su veredicto: %@. Está en tu lista de antojos. Te toca."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E o veredito foi %@. Está na sua lista de desejos. Sua vez."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E o veredito foi %@. Está na tua lista de desejos. Agora é contigo."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Werdykt: %@. Masz to na liście życzeń. Twój ruch."
-          }
-        }
-      }
-    },
     "Another": {
       "extractionState": "manual",
       "localizations": {
@@ -27668,35 +26494,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gdziekolwiek"
-          }
-        }
-      }
-    },
-    "Anywhere good today?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Algún sitio bueno hoy?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algum lugar bom hoje?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foste a algum sítio bom hoje?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Coś dobrego dzisiaj?"
           }
         }
       }
@@ -29091,35 +27888,6 @@
         }
       }
     },
-    "Been anywhere good lately?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Has ido a algún sitio bueno últimamente?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foi a algum lugar bom ultimamente?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foste a algum sítio bom ultimamente?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jakieś dobre miejsce ostatnio?"
-          }
-        }
-      }
-    },
     "Been back": {
       "extractionState": "manual",
       "localizations": {
@@ -29638,35 +28406,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Od najlepszego werdyktu"
-          }
-        }
-      }
-    },
-    "Best was %@, %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo mejor fue %@, %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O melhor foi %@, %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O melhor foi %@, %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najlepsze: %@, %@"
           }
         }
       }
@@ -41372,93 +40111,6 @@
         }
       }
     },
-    "Friday plan": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan de viernes"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plano de sexta"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plano de sexta"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan na piątek"
-          }
-        }
-      }
-    },
-    "Friday plan: %@?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan de viernes: ¿%@?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plano de sexta: %@?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plano de sexta: %@?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan na piątek: %@?"
-          }
-        }
-      }
-    },
-    "Fridays at 5pm: a spot from your hit list for tonight.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los viernes a las 17:00: un sitio de tu lista de antojos para esta noche."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sextas às 17h: um lugar da sua lista de desejos para hoje à noite."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sextas às 17h: um sítio da tua lista de desejos para essa noite."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "W piątki o 17: miejsce z twojej listy życzeń na wieczór."
-          }
-        }
-      }
-    },
     "Friend alerts are off": {
       "extractionState": "manual",
       "localizations": {
@@ -42880,64 +41532,6 @@
         }
       }
     },
-    "Give it a verdict before the details go fuzzy.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dale un veredicto antes de que se borren los detalles."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dê seu veredito antes que os detalhes fiquem nebulosos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dá-lhe um veredito antes que os detalhes se percam."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wydaj werdykt, zanim szczegóły się rozmyją."
-          }
-        }
-      }
-    },
-    "Give it a verdict while it's fresh. Takes 20 seconds.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dale un veredicto ahora que está fresco. Son 20 segundos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dê seu veredito enquanto está fresco. Leva 20 segundos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dá-lhe um veredito enquanto está fresco. Demora 20 segundos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wydaj werdykt na świeżo. Zajmie 20 sekund."
-          }
-        }
-      }
-    },
     "Give the last place Chili spotted a verdict while it's fresh.": {
       "extractionState": "manual",
       "localizations": {
@@ -43224,35 +41818,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wybierasz się gdzieś?"
-          }
-        }
-      }
-    },
-    "Gone-quiet reminders": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recordatorios tras unos días sin apuntar"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lembretes de sumiço"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lembretes de ausência"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przypomnienia po przerwie"
           }
         }
       }
@@ -45615,35 +44180,6 @@
         }
       }
     },
-    "If you haven't logged anything for a few days.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Si llevas unos días sin apuntar nada."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se você passar alguns dias sem registrar nada."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se passares uns dias sem registar nada."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdy od kilku dni nic nie zapisujesz."
-          }
-        }
-      }
-    },
     "In %@": {
       "extractionState": "manual",
       "localizations": {
@@ -46224,160 +44760,6 @@
         }
       }
     },
-    "It's been on your hit list a while. %lld more if it's not the night for it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "It's been on your hit list a while. %lld more if it's not the night for it."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "It's been on your hit list a while. %lld more if it's not the night for it."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Lleva tiempo en tu lista de antojos. Hay %lld más si esta noche no toca."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Lleva tiempo en tu lista de antojos. Hay %lld más si esta noche no toca."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Lleva tiempo en tu lista de antojos. Hay %lld más si esta noche no toca."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Está na sua lista de desejos faz tempo. Tem mais %lld se hoje não for a noite."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Está na sua lista de desejos faz tempo. Tem mais %lld se hoje não for a noite."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Está na sua lista de desejos faz tempo. Tem mais %lld se hoje não for a noite."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Já está há algum tempo na tua lista de desejos. Há mais %lld, se não for noite para isso."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Já está há algum tempo na tua lista de desejos. Há mais %lld, se não for noite para isso."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Já está há algum tempo na tua lista de desejos. Há mais %lld, se não for noite para isso."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Trochę już czeka na liście życzeń. Jeśli to nie ten wieczór, jest jeszcze %lld."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Trochę już czeka na liście życzeń. Jeśli to nie ten wieczór, są jeszcze %lld."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Trochę już czeka na liście życzeń. Jeśli to nie ten wieczór, jest jeszcze %lld."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Trochę już czeka na liście życzeń. Jeśli to nie ten wieczór, jest jeszcze %lld."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "It's been on your hit list a while. Tonight could be the night.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lleva tiempo en tu lista de antojos. Quizá esta sea la noche."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está na sua lista de desejos faz tempo. Pode ser hoje à noite."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Já está há algum tempo na tua lista de desejos. Pode ser hoje à noite."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trochę już czeka na liście życzeń. Może dziś wieczorem?"
-          }
-        }
-      }
-    },
     "It's in your Passport already.": {
       "extractionState": "manual",
       "localizations": {
@@ -46461,35 +44843,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jest na twojej liście życzeń i to blisko"
-          }
-        }
-      }
-    },
-    "It's on your hit list. Today could be the day.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está en tu lista de antojos. Quizá hoy sea el día."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está na sua lista de desejos. Pode ser hoje."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está na tua lista de desejos. Pode ser hoje."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jest na twojej liście życzeń. Może to dziś."
           }
         }
       }
@@ -47489,35 +45842,6 @@
         }
       }
     },
-    "Landed in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aterrizaste en %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chegou a %@."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aterragem em %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lądowanie: %@."
-          }
-        }
-      }
-    },
     "Landing somewhere new": {
       "extractionState": "manual",
       "localizations": {
@@ -47692,35 +46016,6 @@
         }
       }
     },
-    "Last dinner, café or round of drinks out? Log it in ten seconds.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿La última cena, café o ronda de copas? Apúntala en diez segundos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Último jantar, café ou rodada de drinques? Registre em dez segundos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O último jantar, café ou ronda de copos? Regista em dez segundos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ostatnia kolacja, kawiarnia albo kolejka? Zapisz w dziesięć sekund."
-          }
-        }
-      }
-    },
     "Last drink": {
       "extractionState": "manual",
       "localizations": {
@@ -47833,35 +46128,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zeszły tydzień"
-          }
-        }
-      }
-    },
-    "Last week, rated.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La semana pasada, con nota."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A semana passada em vereditos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A semana passada, avaliada."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeszły tydzień, oceniony."
           }
         }
       }
@@ -49934,35 +48200,6 @@
         }
       }
     },
-    "Long time no see": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuánto tiempo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quanto tempo"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Há quanto tempo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dawno się nie widzieliśmy"
-          }
-        }
-      }
-    },
     "Look back": {
       "extractionState": "manual",
       "localizations": {
@@ -50432,35 +48669,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plany na lunch?"
-          }
-        }
-      }
-    },
-    "Lunch, a coffee or a round of drinks. Log it while it's fresh.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un almuerzo, un café o una ronda de copas. Apúntalo ahora que está fresco."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um almoço, um café ou uma rodada de drinques. Registre enquanto está fresco."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Almoço, um café ou uma ronda de copos. Regista enquanto está fresco."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lunch, kawa albo kolejka. Zapisz na świeżo."
           }
         }
       }
@@ -51311,35 +49519,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Numer telefonu"
-          }
-        }
-      }
-    },
-    "Mondays: last week in one line. On the 1st: last month in numbers.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los lunes: la semana pasada en una línea. El día 1: el mes pasado en números."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Às segundas: a semana passada em uma linha. No dia 1º: o mês passado em números."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segundas: a semana passada numa linha. No dia 1: o mês passado em números."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "W poniedziałki: zeszły tydzień w jednym zdaniu. Pierwszego: zeszły miesiąc w liczbach."
           }
         }
       }
@@ -57923,35 +56102,6 @@
         }
       }
     },
-    "Once a day around when you usually log, only on days you haven't.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una vez al día, hacia la hora en que sueles apuntar, y solo los días que no lo has hecho."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma vez por dia, perto do horário em que você costuma registrar, só nos dias em que não registrou."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma vez por dia, à hora a que costumas registar, só nos dias em que não registaste."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Raz dziennie, mniej więcej wtedy, gdy zwykle zapisujesz, i tylko gdy dzień jest pusty."
-          }
-        }
-      }
-    },
     "One and done.": {
       "extractionState": "manual",
       "localizations": {
@@ -60712,35 +58862,6 @@
         }
       }
     },
-    "Out today?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Sales hoy?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saiu hoje?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sais hoje?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wychodzisz dziś?"
-          }
-        }
-      }
-    },
     "Out-of-towners": {
       "extractionState": "manual",
       "localizations": {
@@ -62780,131 +60901,6 @@
         }
       }
     },
-    "Plus %lld from %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Plus %lld from %@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Plus %lld from %@."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Más %lld de %@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Más %lld de %@."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Más %lld de %@."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "E mais %lld de %@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "E mais %lld de %@."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "E mais %lld de %@."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "E mais %lld de %@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "E mais %lld de %@."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "E mais %lld de %@."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Plus %lld od: %@."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Plus %lld od: %@."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Plus %lld od: %@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Plus %lld od: %@."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Point at the sign or the menu": {
       "extractionState": "manual",
       "localizations": {
@@ -63166,35 +61162,6 @@
         }
       }
     },
-    "Psst. %@ is round the corner": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Psst. %@ está a la vuelta de la esquina"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Psiu. %@ fica logo ali"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Psst. %@ é já ao virar da esquina"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Psst. %@ jest tuż za rogiem"
-          }
-        }
-      }
-    },
     "Public best-spots page": {
       "extractionState": "manual",
       "localizations": {
@@ -63423,93 +61390,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oceń, a trafi też do twojego Paszportu"
-          }
-        }
-      }
-    },
-    "Rate it before the food coma wins.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Valóralo antes de que gane la siesta."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avalie antes que a preguiça pós-refeição vença."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avalia antes que a moleza pós-refeição ganhe."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oceń, zanim zmorzy cię drzemka."
-          }
-        }
-      }
-    },
-    "Rate it while the caffeine's still talking.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Valóralo mientras aún habla la cafeína."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avalie enquanto a cafeína ainda fala por você."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avalia enquanto a cafeína ainda fala."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oceń, póki przemawia kofeina."
-          }
-        }
-      }
-    },
-    "Rate it while you still remember the order.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Valóralo mientras aún recuerdas lo que pediste."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avalie enquanto ainda lembra o que pediu."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avalia enquanto ainda te lembras do pedido."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oceń, póki pamiętasz zamówienie."
           }
         }
       }
@@ -70878,35 +68758,6 @@
         }
       }
     },
-    "So... how was %@?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entonces… ¿qué tal %@?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E aí... como foi em %@?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Então... que tal foi %@?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No i... jak było? %@"
-          }
-        }
-      }
-    },
     "Solid": {
       "extractionState": "manual",
       "localizations": {
@@ -74809,35 +72660,6 @@
         }
       }
     },
-    "Ten seconds, and it's on your map for good.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diez segundos, y queda en tu mapa para siempre."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dez segundos e fica no seu mapa para sempre."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dez segundos, e fica no teu mapa para sempre."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dziesięć sekund i jest na twojej mapie na dobre."
-          }
-        }
-      }
-    },
     "Text a friend": {
       "extractionState": "manual",
       "localizations": {
@@ -76520,35 +74342,6 @@
         }
       }
     },
-    "That's not a coincidence, that's a reservation.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eso no es casualidad, es una reserva."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isso não é coincidência, é uma reserva."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isto não é coincidência, é uma reserva."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To nie przypadek, to rezerwacja."
-          }
-        }
-      }
-    },
     "That's the order.": {
       "extractionState": "manual",
       "localizations": {
@@ -77390,35 +75183,6 @@
         }
       }
     },
-    "The good ones, the Meh ones, the Never agains. Log today's.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los buenos, los Meh, los Nunca más. Apunta el de hoy."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os bons, os Meh, os Nunca mais. Registre o de hoje."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os bons, os Meh, os Nunca mais. Regista o de hoje."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Te dobre, te Meh i te Nigdy więcej. Zapisz dzisiejsze."
-          }
-        }
-      }
-    },
     "The host picks the mood": {
       "extractionState": "manual",
       "localizations": {
@@ -77647,35 +75411,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lista"
-          }
-        }
-      }
-    },
-    "The one on your hit list. Got a minute?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El de tu lista de antojos. ¿Tienes un minuto?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquele da sua lista de desejos. Tem um minuto?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquele da tua lista de desejos. Tens um minuto?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To z twojej listy życzeń. Masz chwilę?"
           }
         }
       }
@@ -82619,35 +80354,6 @@
         }
       }
     },
-    "Welcome to %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esto es %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Boas-vindas a %@."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Olá, %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wita."
-          }
-        }
-      }
-    },
     "Went %@": {
       "extractionState": "manual",
       "localizations": {
@@ -83166,35 +80872,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Co nie grało? Znajdziemy ci inne."
-          }
-        }
-      }
-    },
-    "What was today's spot?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cuál fue el sitio de hoy?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qual foi o lugar de hoje?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qual foi o sítio de hoje?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jakie miejsce dzisiaj?"
           }
         }
       }
@@ -85876,35 +83553,6 @@
         }
       }
     },
-    "Worth remembering?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Digno de recordar?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merece ser lembrado?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vale a pena recordar?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warte zapamiętania?"
-          }
-        }
-      }
-    },
     "Worth the wait": {
       "extractionState": "manual",
       "localizations": {
@@ -86639,35 +84287,6 @@
         }
       }
     },
-    "You called %@ %@ and haven't been back since %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A %@ le diste %@ y no has vuelto desde %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ficou com o veredito %@, e você não volta lá desde %@."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu veredito para %@ foi %@ e não voltas lá desde %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, werdykt: %@. Ostatnia wizyta: %@."
-          }
-        }
-      }
-    },
     "You came here with %@. Link?": {
       "extractionState": "manual",
       "localizations": {
@@ -87088,35 +84707,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "You haven't been. That's fixable.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no has ido. Tiene arreglo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você ainda não foi. Tem conserto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não foste. Resolve-se."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeszcze nie znasz. Da się naprawić."
           }
         }
       }
@@ -87648,35 +85238,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zachowane przez ciebie"
-          }
-        }
-      }
-    },
-    "You saved it for a reason. Go and find out why.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo guardaste por algo. Ve a descubrir por qué."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você salvou por um motivo. Vá descobrir qual."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardaste-o por algum motivo. Vai descobrir qual."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masz to na liście nie bez powodu. Idź i sprawdź dlaczego."
           }
         }
       }
@@ -88377,35 +85938,6 @@
         }
       }
     },
-    "You're steps from %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estás a unos pasos de %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você está a passos de %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estás a dois passos de %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O krok od ciebie: %@"
-          }
-        }
-      }
-    },
     "You're the last one in, so the crew and its list go with you.": {
       "extractionState": "manual",
       "localizations": {
@@ -88933,131 +86465,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoje Hot Takes %@"
-          }
-        }
-      }
-    },
-    "Your %lld spots are still here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Your %lld spot is still here."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Your %lld spots are still here."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Tu %lld sitio sigue aquí."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Tus %lld sitios siguen aquí."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Tus %lld sitios siguen aquí."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Seu %lld lugar continua aqui."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Seus %lld lugares continuam aqui."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Seus %lld lugares continuam aqui."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "O teu %lld sítio continua aqui."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Os teus %lld sítios continuam aqui."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Os teus %lld sítios continuam aqui."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Twoje %lld miejsce wciąż tu jest."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Twoje %lld miejsca wciąż tu są."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Twoje %lld miejsc wciąż tu jest."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Twoje %lld miejsca wciąż tu jest."
-                }
-              }
-            }
           }
         }
       }
@@ -90367,64 +87774,6 @@
         }
       }
     },
-    "Your map here is blank. Let's fix that.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquí tu mapa está en blanco. Hay que arreglarlo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu mapa está em branco aqui. Vamos resolver isso."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu mapa aqui está em branco. Vamos tratar disso."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja mapa jest tu pusta. Naprawmy to."
-          }
-        }
-      }
-    },
-    "Your map's looking a bit empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu mapa está un poco vacío"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu mapa anda meio vazio"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu mapa está um bocado vazio"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja mapa świeci pustkami"
-          }
-        }
-      }
-    },
     "Your map's looking hungry.": {
       "extractionState": "manual",
       "localizations": {
@@ -91610,35 +88959,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój głos nie dotarł. Spróbuj ponownie."
-          }
-        }
-      }
-    },
-    "Your week and month, rated": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu semana y tu mes, con nota"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sua semana e seu mês em vereditos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua semana e o teu mês, avaliados"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój tydzień i miesiąc, ocenione"
           }
         }
       }
@@ -93384,64 +90704,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@"
-          }
-        }
-      }
-    },
-    "one Never again": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "un Nunca más"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "um Nunca mais"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "um Nunca mais"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "jedno Nigdy więcej"
-          }
-        }
-      }
-    },
-    "one Obsessed": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "una Obsesión"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "uma Obsessão"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "uma Obsessão"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "jedna Obsesja"
           }
         }
       }
@@ -119894,35 +117156,6 @@
         }
       }
     },
-    "Due another visit: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca volver a %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está na hora de voltar: %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está na hora de voltar: %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Czas wrócić: %@"
-          }
-        }
-      }
-    },
     "Friends have loved spots they first saw on yours %lld times.": {
       "extractionState": "manual",
       "localizations": {
@@ -120106,35 +117339,6 @@
         }
       }
     },
-    "Any new favourites?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Algún favorito nuevo?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algum favorito novo?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algum favorito novo?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jakieś nowe ulubione miejsce?"
-          }
-        }
-      }
-    },
     "Leave a review on the App Store": {
       "extractionState": "manual",
       "localizations": {
@@ -120222,64 +117426,6 @@
         }
       }
     },
-    "Where did you go after %@?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿A dónde fuiste después de %@?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aonde você foi depois de %@?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Onde foste depois de %@?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdzie dalej po %@?"
-          }
-        }
-      }
-    },
-    "Your last verdict was %@. Add the ones since while you still remember them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu último veredicto fue %@. Añade los de después mientras aún los recuerdas."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu último veredito foi %@. Adicione os seguintes enquanto ainda lembra."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu último veredicto foi %@. Junta os seguintes enquanto ainda te lembras."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój ostatni werdykt: %@. Dodaj kolejne, póki je pamiętasz."
-          }
-        }
-      }
-    },
     "After you've been somewhere, plus a heads-up near your hit list": {
       "extractionState": "manual",
       "localizations": {
@@ -120305,35 +117451,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Po wizycie, a do tego znak w pobliżu miejsc z listy życzeń"
-          }
-        }
-      }
-    },
-    "Think of the last good table, coffee or bar. Ten seconds and it's on your map.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Piensa en la última buena mesa, café o bar. Diez segundos y está en tu mapa."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pense na última boa mesa, café ou bar. Dez segundos e está no seu mapa."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pensa na última boa mesa, café ou bar. Dez segundos e fica no teu mapa."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przypomnij sobie ostatni dobry stolik, kawę lub bar. Dziesięć sekund i jest na mapie."
           }
         }
       }
@@ -122228,35 +119345,6 @@
         }
       }
     },
-    "You'd go back. Your card's ready to send.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volverías. Tu tarjeta está lista para enviar."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wrócisz tam. Karta jest gotowa do wysłania."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você voltaria. Seu cartão está pronto para enviar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voltavas lá. O teu cartão está pronto a enviar."
-          }
-        }
-      }
-    },
     "Once a week at most: a place you loved, its card ready to send. Never one you kept to yourself.": {
       "extractionState": "manual",
       "localizations": {
@@ -122282,93 +119370,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No máximo uma vez por semana: um sítio que adoraste, com o cartão pronto a enviar. Nunca um que guardaste só para ti."
-          }
-        }
-      }
-    },
-    "You're obsessed. Your card's ready to send.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es tu obsesión. Tu tarjeta está lista para enviar."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To twoja obsesja. Karta jest gotowa do wysłania."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "É a sua obsessão. Seu cartão está pronto para enviar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "É a tua obsessão. O teu cartão está pronto a enviar."
-          }
-        }
-      }
-    },
-    "Who'd love %@?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿A quién le encantaría %@?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Komu spodoba się %@?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quem ia amar %@?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quem ia adorar %@?"
-          }
-        }
-      }
-    },
-    "%@ deserves a crowd.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ merece un lleno total."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: tu powinny być tłumy."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ merece casa cheia."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ merece casa cheia."
           }
         }
       }
@@ -127746,6 +124747,1617 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%@ is a minute's walk away": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está a un minuto a pie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está a um minuto a pé"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está a um minuto a pé"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: minuta pieszo stąd"
+          }
+        }
+      }
+    },
+    "%@ is %lld minutes' walk away": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ is %2$lld minute's walk away"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ is %2$lld minutes' walk away"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minuto a pie"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minutos a pie"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minutos a pie"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minuto a pé"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minutos a pé"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minutos a pé"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minuto a pé"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minutos a pé"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ está a %2$lld minutos a pé"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@: %2$lld minuta pieszo stąd"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@: %2$lld minuty pieszo stąd"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@: %2$lld minut pieszo stąd"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@: %2$lld minuty pieszo stąd"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "On your hit list since %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu lista de antojos desde %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na sua lista de desejos desde %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na tua lista de desejos desde %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na twojej liście życzeń. Dodane: %@."
+          }
+        }
+      }
+    },
+    "It's on your hit list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en tu lista de antojos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na sua lista de desejos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na tua lista de desejos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jest na twojej liście życzeń."
+          }
+        }
+      }
+    },
+    "%@'s note says %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dejó esta nota: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ deixou esta nota: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ deixou esta nota: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notatka od %@: %@"
+          }
+        }
+      }
+    },
+    "You were there in %@ with %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estuviste allí en %@ con %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi em %@ com %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estiveste lá em %@ com %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ostatnia wizyta: %@, razem z: %@."
+          }
+        }
+      }
+    },
+    "You were there in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estuviste allí en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estiveste lá em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ostatnia wizyta: %@."
+          }
+        }
+      }
+    },
+    "You starred the %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que destacaste: %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu destaque: %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu destaque: %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój hit: %@."
+          }
+        }
+      }
+    },
+    "You said %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dijiste: %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu veredito: %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu veredito: %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój werdykt: %@."
+          }
+        }
+      }
+    },
+    "A restaurant in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un restaurante en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um restaurante em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um restaurante em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauracja, %@."
+          }
+        }
+      }
+    },
+    "A café in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un café en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um café em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um café em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kawiarnia, %@."
+          }
+        }
+      }
+    },
+    "A bar in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un bar en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um bar em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um bar em %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bar, %@."
+          }
+        }
+      }
+    },
+    "%@ tonight at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, esta noche a las %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hoje à noite, às %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hoje à noite, às %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dziś wieczorem, %@"
+          }
+        }
+      }
+    },
+    "%@ today at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, hoy a las %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hoje, às %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hoje, às %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dziś, %@"
+          }
+        }
+      }
+    },
+    "Back in %@, where you loved %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De vuelta en %@, donde te encantó %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De volta a %@, onde você amou %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De volta a %@, onde adoraste %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znowu %@. Twoje ulubione miejsce: %@"
+          }
+        }
+      }
+    },
+    "Your friends loved %lld places here too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your friends loved %lld place here too."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your friends loved %lld places here too."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A tus amigos también les encantó %lld sitio de aquí."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A tus amigos también les encantaron %lld sitios de aquí."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A tus amigos también les encantaron %lld sitios de aquí."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Seus amigos também amaram %lld lugar daqui."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Seus amigos também amaram %lld lugares daqui."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Seus amigos também amaram %lld lugares daqui."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Os teus amigos também adoraram %lld sítio daqui."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Os teus amigos também adoraram %lld sítios daqui."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Os teus amigos também adoraram %lld sítios daqui."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Twoi znajomi też mają tu %lld ulubione miejsce."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Twoi znajomi też mają tu %lld ulubione miejsca."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Twoi znajomi też mają tu %lld ulubionych miejsc."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Twoi znajomi też mają tu %lld ulubionego miejsca."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ love %@ in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A %@ les encanta %@, en %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ amam %@, em %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ adoram %@, em %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uwielbiają to miejsce: %@, %@"
+          }
+        }
+      }
+    },
+    "%@ loves %@ in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A %@ le encanta %@, en %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ama %@, em %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ adora %@, em %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uwielbia to miejsce: %@, %@"
+          }
+        }
+      }
+    },
+    "%@ would go back to %@ in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ recomienda volver a %2$@, en %3$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ com vontade de voltar a %2$@, em %3$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ com vontade de voltar a %2$@, em %3$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ poleca i chce wrócić: %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Your list has %lld more from friends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your list has %lld more from friends."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your list has %lld more from friends."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "En tu lista hay %lld más de tus amigos."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "En tu lista hay %lld más de tus amigos."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "En tu lista hay %lld más de tus amigos."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sua lista tem mais %lld dos seus amigos."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sua lista tem mais %lld dos seus amigos."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sua lista tem mais %lld dos seus amigos."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A tua lista tem mais %lld dos teus amigos."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A tua lista tem mais %lld dos teus amigos."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A tua lista tem mais %lld dos teus amigos."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Na liście czeka jeszcze %lld miejsce od znajomych."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Na liście czekają jeszcze %lld miejsca od znajomych."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Na liście czeka jeszcze %lld miejsc od znajomych."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Na liście czeka jeszcze %lld miejsca od znajomych."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ went to %@ yesterday": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fue ayer a %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ foi ontem a %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ foi ontem a %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ i wczorajsza wizyta: %@"
+          }
+        }
+      }
+    },
+    "It's on your hit list, and the verdict was %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en tu lista de antojos. Su veredicto: %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na sua lista de desejos. O veredito foi: %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na tua lista de desejos. O veredito foi: %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jest na twojej liście życzeń. Werdykt: %@."
+          }
+        }
+      }
+    },
+    "You haven't been yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no has ido."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você ainda não foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não foste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeszcze cię tam nie było."
+          }
+        }
+      }
+    },
+    "Neither of you has been yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno de los dos ha ido aún."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum de vocês foi ainda."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum dos dois foi ainda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żadne z was jeszcze tam nie było."
+          }
+        }
+      }
+    },
+    "Hold this to give your verdict.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado para dar tu veredicto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure aqui para dar seu veredito."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantém premido para dares o teu veredito."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przytrzymaj, żeby wydać werdykt."
+          }
+        }
+      }
+    },
+    "%@ has been too. Hold this to rate it, then see what %@ said.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ también ha ido. Mantén pulsado para puntuarlo y luego mira qué dijo %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também já foi. Segure aqui para avaliar e depois veja o que %@ disse."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ também já foi. Mantém premido para avaliares e depois vê o que %@ disse."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ też zna to miejsce. Przytrzymaj, żeby ocenić, a potem zobacz, co na to %@."
+          }
+        }
+      }
+    },
+    "%@ and %@ have both been. Hold this to rate it, then see what they said.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ y %@ ya han ido. Mantén pulsado para puntuarlo y luego mira qué dijeron."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ e %@ já foram. Segure aqui para avaliar e depois veja o que disseram."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ e %@ já foram. Mantém premido para avaliares e depois vê o que disseram."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ i %@ znają to miejsce. Przytrzymaj, żeby ocenić, a potem zobacz ich werdykty."
+          }
+        }
+      }
+    },
+    "%@ and %lld friends have been. Hold this to rate it, then see what they said.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ and %2$lld friend have been. Hold this to rate it, then see what they said."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ and %2$lld friends have been. Hold this to rate it, then see what they said."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ y %2$lld amigo ya han ido. Mantén pulsado para puntuarlo y luego mira qué dijeron."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ y %2$lld amigos ya han ido. Mantén pulsado para puntuarlo y luego mira qué dijeron."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ y %2$lld amigos ya han ido. Mantén pulsado para puntuarlo y luego mira qué dijeron."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ e %2$lld amigo já foram. Segure aqui para avaliar e depois veja o que disseram."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ e %2$lld amigos já foram. Segure aqui para avaliar e depois veja o que disseram."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ e %2$lld amigos já foram. Segure aqui para avaliar e depois veja o que disseram."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ e %2$lld amigo já foram. Mantém premido para avaliares e depois vê o que disseram."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ e %2$lld amigos já foram. Mantém premido para avaliares e depois vê o que disseram."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ e %2$lld amigos já foram. Mantém premido para avaliares e depois vê o que disseram."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ i %2$lld znajomy znają to miejsce. Przytrzymaj, żeby ocenić, a potem zobacz ich werdykty."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ i %2$lld znajomi znają to miejsce. Przytrzymaj, żeby ocenić, a potem zobacz ich werdykty."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ i %2$lld znajomych znają to miejsce. Przytrzymaj, żeby ocenić, a potem zobacz ich werdykty."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ i %2$lld znajomego znają to miejsce. Przytrzymaj, żeby ocenić, a potem zobacz ich werdykty."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        }
+      }
+    },
+    "The card is ready to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tarjeta está lista para enviar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cartão está pronto para enviar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cartão está pronto a enviar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karta jest gotowa do wysłania."
+          }
+        }
+      }
+    },
+    "Your best of %@ was %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu mejor sitio de %@: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu melhor lugar de %@: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu melhor sítio de %@: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój numer jeden, %@: %@"
+          }
+        }
+      }
+    },
+    "You went on %@ with %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuiste el %@ con %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi em %@ com %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foste a %@ com %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyta: %@, razem z: %@."
+          }
+        }
+      }
+    },
+    "You went on %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuiste el %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi em %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foste a %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyta: %@."
+          }
+        }
+      }
+    },
+    "You logged %lld spots that month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You logged %lld spot that month."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You logged %lld spots that month."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ese mes registraste %lld sitio."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ese mes registraste %lld sitios."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ese mes registraste %lld sitios."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você registrou %lld lugar nesse mês."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você registrou %lld lugares nesse mês."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você registrou %lld lugares nesse mês."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Registaste %lld sítio nesse mês."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Registaste %lld sítios nesse mês."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Registaste %lld sítios nesse mês."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W tym miesiącu: %lld miejsce."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W tym miesiącu: %lld miejsca."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W tym miesiącu: %lld miejsc."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W tym miesiącu: %lld miejsca."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Before a table": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de una reserva"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de uma reserva"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de uma reserva"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przed rezerwacją"
+          }
+        }
+      }
+    },
+    "Two hours before a booking in your calendar, when you've been before or a friend left a note.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos horas antes de una reserva de tu calendario, si ya has ido o un amigo dejó una nota."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duas horas antes de uma reserva do seu calendário, se você já foi ou um amigo deixou uma nota."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duas horas antes de uma reserva do teu calendário, se já lá foste ou um amigo deixou uma nota."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwie godziny przed rezerwacją z twojego kalendarza, jeśli znasz to miejsce albo znajomy zostawił notatkę."
+          }
+        }
+      }
+    },
+    "Your best of the month": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu mejor sitio del mes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu melhor lugar do mês"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu melhor sítio do mês"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje miejsce miesiąca"
+          }
+        }
+      }
+    },
+    "On the 1st: the place you loved most last month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El día 1: el sitio que más te gustó el mes pasado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No dia 1: o lugar que você mais amou no mês passado."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No dia 1: o sítio de que mais gostaste no mês passado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pierwszego dnia miesiąca: miejsce, które najbardziej ci się podobało w poprzednim."
+          }
+        }
+      }
+    },
+    "About one a week from Chili, plus news from friends, your bookings, a new city and how it was. A kind you leave alone goes quiet by itself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más o menos una por semana de Chili, además de tus amigos, tus reservas, una ciudad nueva y qué tal estuvo. Las que no abras se callan solas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais ou menos uma por semana do Chili, além dos seus amigos, suas reservas, uma cidade nova e como foi. As que você ignorar se calam sozinhas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais ou menos uma por semana do Chili, além dos teus amigos, das tuas reservas, de uma cidade nova e de como foi. As que ignorares calam-se sozinhas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mniej więcej jedno tygodniowo od Chili, a do tego znajomi, rezerwacje, nowe miasto i pytanie, jak było. Te, które pomijasz, same milkną."
           }
         }
       }

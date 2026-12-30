@@ -1,6 +1,7 @@
 # How Chili speaks
 
-Status: second version, 30 December 2026, waiting for Boss's yes. Change no words in the app or on the server before it.
+Status: second version, 30 December 2026, waiting for Boss's yes. Built into 1.3.6 so it can be tried (every word is in
+`Sources/Say.swift`, the limits in `Sources/NudgeRules.swift`). Nothing reaches the App Store or the live server before the yes.
 Once approved, every line people read follows this: the app, notifications, emails, the App Store, Reels and messages to creators.
 
 ## Who Chili is
@@ -36,9 +37,10 @@ one thing worth knowing. They only write when they have something.
 
 **How often.** One a week from Chili's own ideas. Things the person set in motion don't count towards it: a friend's message, a table in
 their calendar, landing in a new city, "How was it?" after a place. Never more than one of Chili's a day, nothing from 10pm to 8am, and
-no line twice in a month.
+the same place once a month at most.
 
-**When people ignore them.** Two "How was it?" in a row with no answer, and that kind stops. Three of any other kind, the same.
+**When people ignore them.** Two "How was it?" in a row with no answer, and that kind rests for two months, or until they log something.
+Three of any other kind, the same. Acting on one counts: a visit logged within two days, even if nobody tapped.
 
 **What it opens.** The place or the visit it talks about. Never the home screen, never Pro.
 
@@ -50,18 +52,23 @@ The people, notes and visits below are made up. The real line uses the person's 
 
 | When | Chili says | What it needs |
 |---|---|---|
-| Walking near a saved place | **Kinoya is four minutes' walk away.** On your hit list since August. Sara's note says "sit at the counter, get the spicy miso." | Location, hit list date (server), a friend's shared note |
-| Two hours before a table in the calendar | **Orfali Bros tonight at 8.** You were there in March with Omar, and the corn bomb was the one you starred. | Calendar, last visit, starred dish. Upcoming tables are found today, but nothing is sent before them |
-| Landing in a new city | **Omar's favourite in Tokyo is Fuglen.** A café in Shibuya. "Go before ten and sit outside." Six more your friends loved are on your map. | Friends' favourites in that city (server) |
-| A friend goes to a saved place | **Sara went to Kinoya last night.** The one on your hit list. Obsessed, and "go before seven or you'll queue." | Friend's visit, verdict, shared note |
-| After a place | **How was Kinoya?** Sara and Omar have both been. Hold this to rate it, then see what they said. | Which friends have been. Never what they thought: nobody's verdict is shown before yours is in |
-| A saved place shuts | **[Place] has closed for good.** It was on your hit list. | Two people have said so |
-| 1 January, 10am | **Your favourite of 2026 was Kinoya.** You went in March with Sara and starred the spicy miso. Happy New Year. | At least five places rated in 2026, and one of them Obsessed or Would go back. Everyone else gets nothing |
+| Walking near a saved place | **Kinoya is 4 minutes' walk away.** On your hit list since August. Sara's note says "sit at the counter, get the spicy miso". | Location, a friend's shared note. The month only for places saved from 1.3.6 on |
+| Two hours before a table in the calendar | **Orfali Bros tonight at 8:00 PM.** You were there in March with Omar. You starred the corn bomb. | Calendar, and either your last visit or a friend's note. With neither, nothing is sent |
+| Landing in a new city | **Omar loves Fuglen in Tokyo.** A café in Shibuya. "Go before ten and sit outside". Your list has 6 more from friends. | Friends' favourites there. With none, nothing is sent |
+| Back in a city you've logged | **Back in Tokyo, where you loved Fuglen.** You were there in March 2025 with Omar. You starred the pour-over. | A place you'd go back to |
+| Near an old favourite, away from home | **Fuglen is 6 minutes' walk away.** You were there in March 2025. You said Obsessed. | Location, 60 days since |
+| A friend goes to a saved place | **Sara went to Kinoya yesterday.** It's on your hit list, and the verdict was Obsessed. "go before seven or you'll queue". | Friend's visit, shared note |
+| A friend loves somewhere in your city | **Sara is obsessed with Kinoya.** A restaurant in Jumeirah. "sit at the counter". | The same |
+| After a place, or the morning after a late booking | **How was Kinoya?** Sara and Omar have both been. Hold this to rate it, then see what they said. | Which friends have been. Never what they thought: nobody's verdict is shown before yours is in |
+| Saturday, if you shared nothing that week | **Kinoya, Tuesday.** You said Obsessed. You starred the spicy miso. The card is ready to send. | A place loved that week |
+| The 1st, 10am | **Your best of November was Kinoya.** You went on 14 November with Sara. You logged 9 spots that month. | A place loved that month |
+| 1 January, 10am (server, held) | **Your favourite of 2026 was Kinoya.** You went in March with Sara and starred the spicy miso. Happy New Year. | At least five places rated in 2026, and one of them Obsessed or Would go back. Everyone else gets nothing |
 
 **Stopped:** the evening "Anywhere good today?", "Your map's looking a bit empty", the Sunday questions, "Friday plan", the Monday recap,
-"X deserves a crowd", "N friends tried new spots this week", "Psst".
+"Psst", "Your map here is blank".
 
-**Kept as they are, until each is rewritten to this page:** friend requests, tags, comments, likes, Showdown, bill and list alerts.
+**Kept as they are, until each is rewritten to this page:** friend requests, tags, comments, likes, Showdown, bill and list alerts, Hot Takes,
+"N friends tried new spots this week".
 
 ### Why
 

@@ -364,12 +364,10 @@ struct RootView: View {
             }
             if p == .background { store.sendHeldDeletes(); store.saveNow() }
             if p == .background && onboarded {
-                // Before the others: they leave its day alone.
                 #if !APPCLIP
                 ShareNote.schedule(visits: store.visits)
                 #endif
-                Retention.schedule(spots: store.spotCount)
-                CheckIn.schedule(visits: store.visits, spots: store.spotCount)
+                OldNotes.clear()
             }
         }
         .onOpenURL { url in handle(url) }
@@ -419,6 +417,7 @@ struct RootView: View {
             .environmentObject(store).environmentObject(session)
         }
         #if DEBUG
+        .task { await NudgeShow.run(store) }
         // -worthSharing: as if the weekly note was tapped, on the newest place loved.
         .task {
             if Launch.once("-worthSharing") {

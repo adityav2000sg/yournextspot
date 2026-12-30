@@ -1,6 +1,7 @@
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { mask } from "../lib/mask.js";
 import { env } from "../env.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { asAccount, relations } from "../lib/follows.js";
@@ -131,9 +132,13 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
   const byIds = [...new Set(lists.flat().map((i) => i.by.id))];
   const banned = new Set((await prisma.user.findMany({ where: { id: { in: byIds }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
   const items = mergeActivity(lists, blocked, banned);
+  // A reply on the visit of somebody you only follow: its id would say which day (lib/mask.ts).
+  const isFollow = (i: Item) => i.kind === "followed" || i.kind === "followYes";
+  const rel = await relations(userId, [...new Set(items.flatMap((i) => (i.visitOwnerId && i.visitOwnerId !== userId ? [i.visitOwnerId] : isFollow(i) ? [i.by.id] : [])))]);
+  const idFor = (i: Item) => (i.visitId && i.visitOwnerId && rel.get(i.visitOwnerId)?.friends === false ? mask(i.visitId) : i.visitId);
   const seen = self.activitySeenAt?.getTime() ?? 0;
   res.set("Cache-Control", "private, no-store").json({
-    items: items.map(({ by, ...i }) => ({ ...i, by: person(by) })),
+    items: items.map(({ by, ...i }) => ({ ...i, visitId: idFor({ by, ...i }), by: person(by), ...(isFollow({ by, ...i }) ? { relation: rel.get(by.id) } : {}) })),
     unseen: before ? 0 : items.filter((i) => i.createdAt.getTime() > seen).length,
     nextBefore: items.length === PAGE ? items[items.length - 1].createdAt : null,
   });
@@ -156,15 +161,11 @@ peopleRouter.post("/activity/seen", requireAuth, async (req, res) => {
 
 // ---------- Mute ----------
 
-const isFriend = async (a: string, b: string) => !!(await prisma.friendship.findFirst({
-  where: { status: "accepted", OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] }, select: { id: true },
-}));
-
-/** Mute a friend: their visits leave your feed and their alerts stop. They aren't told. */
+/** Mute a friend, or somebody you follow: their visits leave your feed and their alerts stop. They aren't told. */
 peopleRouter.put("/friends/:id/mute", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const other = String(req.params.id);
-  if (other === userId || !(await isFriend(userId, other))) return res.status(404).json({ error: "Not found" });
+  if (other === userId || (await relations(userId, [other])).get(other)?.youFollow !== "following") return res.status(404).json({ error: "Not found" });
   await prisma.friendMute.upsert({ where: { userId_mutedId: { userId, mutedId: other } }, create: { userId, mutedId: other }, update: {} });
   res.json({ muted: true });
 });

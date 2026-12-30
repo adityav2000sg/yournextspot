@@ -13,11 +13,13 @@ import { isSealed, sealedFor } from "../lib/sealed.js";
 import { creditTakes, ledCount as countLed, noteTakeSeen } from "../lib/ledTo.js";
 import { requireAuth, revokeAllTokens, revokeSignIn, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
-import { downloadUrl } from "../lib/r2.js";
+import { downloadUrl, readRange } from "../lib/r2.js";
 import { visitDishes } from "../lib/dishes.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
+import { canClean } from "../lib/cleanMedia.js";
+import { mask, unmask } from "../lib/mask.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
 import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
@@ -154,6 +156,7 @@ function serializeMe(user: {
     publicProfile: user.publicProfile ?? false,
     // "public" or "private", the Instagram way (lib/follows.ts). Null: not chosen, so friends only, as before.
     account: asAccount(user.account),
+    follows: env.follows,
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -1193,7 +1196,7 @@ export async function passportFor(userId: string, owner: { id: string; timeZone:
     stats: close ? stats : { ...stats, since: stats.since && `${stats.since.slice(0, 7)}-01T00:00:00.000Z` },
     cities: cityBreakdown(all),
     type: { key: a.key, name: a.title, card: cardFor(a.key), creds: (close ? creds : []).slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
-    favourites: favouritePlaces(visits, 12).map(visitPlace),
+    favourites: favouritePlaces(visits, 12).map((v) => placeFor(visitPlace(v), v, close)),
     // How close your verdicts are on the places you've both been, and why (both loved, where you split).
     taste: tasteSummary(compareTaste(mine, visits)),
     bothBeenCount: both.length,
@@ -1206,9 +1209,9 @@ export async function passportFor(userId: string, owner: { id: string; timeZone:
       ...(close ? { lastAt: b.at } : {}),
     })),
     visits: all.slice(0, 300).map((v) => ({
-      visitId: v.id,
+      visitId: close ? v.id : mask(v.id),
       ...(sealed.has(v.id) ? { sealed: true } : {}),
-      place: serializeVisit(v).place,
+      place: placeFor(serializeVisit(v).place, v, close),
       verdict: v.verdict,
       note: v.note,
       ...(close ? { visitDate: v.visitDate, createdAt: v.createdAt } : { month: monthOf(v.visitDate) }),
@@ -1273,14 +1276,22 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
   res.json({ friend: person(friend), visit: await takeFor(userId, friend, v, "friend") });
 });
 
+/** A place nobody gave an id or a name falls back to the visit's own id, which says when it was logged. */
+const placeFor = <P extends { key: string }>(place: P, v: { id: string }, close: boolean): P => (close || place.key !== v.id ? place : { ...place, key: mask(v.id) });
+
 /** One visit as `userId` may see it. Who they went with and what they paid are for friends alone, never a follower. */
 export async function takeFor(userId: string, friend: { id: string; sharePhotos: boolean; shareCompany: boolean; shareSpend: boolean }, v: VisitEntry, near: Closeness) {
   const other = friend.id, close = near === "friend" || near === "self";
   const answers = (v.answers ?? {}) as Record<string, unknown>;
   const text = (k: string) => (typeof answers[k] === "string" ? (answers[k] as string).trim() : "");
-  const media = friend.sharePhotos && v.clientKey && hasR2
+  let media = friend.sharePhotos && v.clientKey && hasR2
     ? await prisma.cloudPhoto.findMany({ where: { userId: other, visitClientKey: v.clientKey, uploaded: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 15 })
     : [];
+  // A file can say where and when it was taken: anyone but a friend gets it from us, cleaned (lib/cleanMedia.ts).
+  if (!close) {
+    const ok = await Promise.all(media.map((p) => canClean(p, readRange)));
+    media = media.filter((_, i) => ok[i]);
+  }
   const social = (await socialCounts(userId, [v.id])).get(v.id);
   // A shared visit you were at too: the app shows the two of you together (everyone's take, photos, the bill).
   const together = v.outingId
@@ -1290,9 +1301,9 @@ export async function takeFor(userId: string, friend: { id: string; sharePhotos:
   if (!together && close) void noteTakeSeen(userId, v).catch((e) => console.warn("Take not noted:", (e as Error).message));
   return {
     ...social,
-    visitId: v.id,
+    visitId: close ? v.id : mask(v.id),
     ...(together ? { outingId: together.outingId, withYou: true, ...(isSealed(together) ? { sealed: true } : {}) } : {}),
-    place: serializeVisit(v).place,
+    place: placeFor(serializeVisit(v).place, v, close),
     verdict: v.verdict,
     ...(close ? { visitDate: v.visitDate } : { month: monthOf(v.visitDate) }),
     moment: v.moment,
@@ -1302,7 +1313,8 @@ export async function takeFor(userId: string, friend: { id: string; sharePhotos:
     ...(close && friend.shareCompany && v.withNames.length ? { withNames: v.withNames } : {}),
     ...(close && friend.shareSpend && (text("cost") || text("costTable")) ? { spend: text("cost") || text("costTable") } : {}),
     media: await Promise.all(media.map(async (p) => ({
-      id: p.id, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType, url: await downloadUrl(p.objectKey),
+      id: close ? p.id : mask(p.id), kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType,
+      url: close ? await downloadUrl(p.objectKey) : `/api/native/people/${other}/visits/${mask(v.id)}/media/${mask(p.id)}`,
     }))),
     // So the app can say why there are no photos: none taken, or not shared.
     photosShared: friend.sharePhotos,
@@ -1498,12 +1510,12 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
   const friendIds = rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)).filter((id) => !blocked.has(id) && !muted.has(id));
   // ?following=1 (apps with following): everyone you follow, not only friends. Those get a month, never a day.
   const friendSet = new Set(friendIds);
-  if (req.query.following === "1") {
+  if (req.query.following === "1" && env.follows) {
     const more = (await followingIds(userId)).filter((id) => !friendSet.has(id) && !blocked.has(id) && !muted.has(id));
     const banned = new Set((await prisma.user.findMany({ where: { id: { in: more }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
     friendIds.push(...more.filter((id) => !banned.has(id)));
   }
-  const before = typeof req.query.before === "string" ? new Date(req.query.before) : undefined;
+  const before = typeof req.query.before === "string" ? new Date(unmask(req.query.before)) : undefined;
   const PAGE = 40;
   const visits = await prisma.visitEntry.findMany({
     where: {
@@ -1526,16 +1538,16 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
   res.json({
     items: visits.map((v) => ({
       ...social.get(v.id),
-      visitId: v.id,
+      visitId: friendSet.has(v.userId) ? v.id : mask(v.id),
       friend: person(v.user),
-      place: serializeVisit(v).place,
+      place: placeFor(serializeVisit(v).place, v, friendSet.has(v.userId)),
       verdict: v.verdict,
       note: v.note,
       ...(friendSet.has(v.userId) ? { visitDate: v.visitDate, createdAt: v.createdAt } : { month: monthOf(v.visitDate) }),
       ...(v.outingId && mine.has(v.outingId) ? { outingId: v.outingId, withYou: true, ...(isSealed(mine.get(v.outingId)) ? { sealed: true } : {}) } : {}),
     })),
-    // Older posts: pass this back as ?before=. Null at the end.
-    nextBefore: visits.length === PAGE ? visits[visits.length - 1].createdAt : null,
+    // Older posts: pass this back as ?before=. Null at the end. With following it's unreadable: the last one may be a stranger's.
+    nextBefore: visits.length < PAGE ? null : req.query.following === "1" ? mask(visits[PAGE - 1].createdAt.toISOString()) : visits[PAGE - 1].createdAt,
   });
 });
 
@@ -1543,14 +1555,16 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
 
 nativeRouter.post("/reports", requireAuth, async (req, res) => {
   const body = z.object({
-    visitId: z.string().max(100).optional(),
+    visitId: z.string().max(400).optional(),
     userId: z.string().max(100).optional(),
-    commentId: z.string().max(100).optional(),
+    commentId: z.string().max(400).optional(),
     messageId: z.string().max(100).optional(),
     reason: z.enum(REASONS),
     details: z.string().trim().max(500).optional(),
   }).refine((b) => b.visitId || b.userId || b.commentId || b.messageId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
+  if (body.data.visitId) body.data.visitId = unmask(body.data.visitId);
+  if (body.data.commentId) body.data.commentId = unmask(body.data.commentId);
   const reporterId = me(req).userId;
   if (!reportTries.take(reporterId)) return res.status(429).json(TOO_MANY);
   let reportedUserId = body.data.userId;

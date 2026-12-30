@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { blockedIds } from "./social.js";
 import { nowFriends } from "./waitingNames.js";
@@ -84,6 +85,7 @@ export async function closeness(viewer: string, owner: string): Promise<Closenes
   // A ban works both ways: nobody sees them, and they see nobody.
   if (!who || blocked.has(owner) || both.some((u) => u.bannedAt)) return "none";
   if (r.friends) return "friend";
+  if (!env.follows) return "none";
   // Going back to not having chosen isn't possible, so an accepted follower always follows a public or private account.
   if (r.youFollow === "following") return "follower";
   return who.account === "public" ? "anyone" : "none";

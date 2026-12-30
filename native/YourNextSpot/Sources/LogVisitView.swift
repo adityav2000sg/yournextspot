@@ -1151,6 +1151,7 @@ struct LogVisitView: View {
             // New people or a new bill go to the shared visit too.
             if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil || sentLink,
                merged.withIds != before.withIds || merged.with != before.with || bill != nil || sentLink { store.shareOuting(merged.id) }
+            store.saveNow()
             saving = false
             Haptics.verdictSaved()
             dismiss()
@@ -1257,6 +1258,8 @@ struct LogVisitView: View {
         late.saved(visit.id, store, change: store.newestChange)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
         if tag { store.shareOuting(visit.id) }
+        // On the phone before the next screen is drawn: closed within the second, the app had lost it.
+        store.saveNow()
         if let joining { OutingStore.shared.joined(joining.id) }
         // Tagged a friend: offer to link the older visits with them too, once this screen closes.
         let newlyTagged = tagged.filter { !(editing?.withIds ?? []).contains($0) }

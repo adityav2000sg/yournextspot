@@ -302,16 +302,16 @@ final class TripUITests: XCTestCase {
         let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Milan'")).firstMatch; XCTAssertTrue(r.waitForExistence(timeout: 8)); r.press(forDuration: 1.2); app.buttons["Delete trip"].tap()
         XCTAssertTrue(kept { !$0.contains { $0["trip"] is [String: Any] } }, "Deleted here, still with the account")
     }
-    /// Where Apple has said someone is under 16, there's no way into an account, and a plain reason. 16 and over sign in as ever.
-    func testUnder16HasNoAccount() {
+    /// Where Apple has said someone is under 13, there's no way into an account, and a plain reason. 13 and over sign in as ever.
+    func testUnder13HasNoAccount() {
         open("none", nil); signOut(); app.terminate()
+        app.launchArguments = arguments("none", as: nil) + ["-ageBand", "under13"]; app.launch()
+        say("Milan next week"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(head("Accounts are for people aged 13 and over.").waitForExistence(timeout: 20)); shot("a1 under 13")
+        XCTAssertFalse(app.buttons["Continue with Google"].exists); app.terminate()
         app.launchArguments = arguments("none", as: nil) + ["-ageBand", "from13"]; app.launch()
         say("Milan next week"); app.buttons["Plan my trip"].tap()
-        XCTAssertTrue(head("Accounts are for people aged 16 and over.").waitForExistence(timeout: 20)); shot("a1 under 16")
-        XCTAssertFalse(app.buttons["Continue with Google"].exists); app.terminate()
-        app.launchArguments = arguments("none", as: nil) + ["-ageBand", "from16"]; app.launch()
-        say("Milan next week"); app.buttons["Plan my trip"].tap()
-        XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 20)); XCTAssertFalse(head("Accounts are for people aged 16").exists)
+        XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 20)); XCTAssertFalse(head("Accounts are for people aged 13").exists)
     }
 
     /// Made by the version before, it's there after the update and goes up. Changed on two phones, the later change stands on both.

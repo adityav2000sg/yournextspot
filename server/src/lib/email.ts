@@ -3,9 +3,12 @@ import { env, hasEmail } from "../env.js";
 
 const resend = hasEmail ? new Resend(env.resendApiKey) : null;
 
+/** Every email comes from "Chili", whatever name OTP_FROM_EMAIL still carries. Only its address counts. */
+export const fromChili = (from: string) => `Chili <${from.match(/<([^>]+)>/)?.[1] ?? from.trim()}>`;
+
 /** Resend answers with an error rather than throwing one: log it, and say whether the email went. */
 async function deliver(mail: { to: string | string[]; subject: string; text: string; html?: string; replyTo?: string }): Promise<{ delivered: boolean }> {
-  const { error } = await resend!.emails.send({ from: env.otpFromEmail, ...mail });
+  const { error } = await resend!.emails.send({ from: fromChili(env.otpFromEmail), ...mail });
   if (error) console.error(`[email] "${mail.subject.replace(/\d{6}/, "******")}" wasn't sent: ${error.message}`);
   return { delivered: !error };
 }

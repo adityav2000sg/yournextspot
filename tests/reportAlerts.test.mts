@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fromChili } from "../server/src/lib/email.ts";
 import { reportAlert } from "../server/src/lib/editors.ts";
 
 test("a report's push says what kind and how many wait, never who or what was written", () => {
@@ -28,4 +29,9 @@ test("a daily job runs once a day, however often the server starts", { skip: !pr
   assert.equal(await firstToday(job, "2026-12-31"), true);
   await prisma.serverState.delete({ where: { key: `daily:${job}` } });
   await prisma.$disconnect();
+});
+
+test("emails come from Chili, at the address that's set", () => {
+  assert.equal(fromChili("Old Name <hi@example.com>"), "Chili <hi@example.com>");
+  assert.equal(fromChili("hi@example.com"), "Chili <hi@example.com>");
 });

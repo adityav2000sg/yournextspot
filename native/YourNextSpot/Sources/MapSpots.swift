@@ -524,6 +524,13 @@ struct StreetName {
     }
     private static var tall: CGFloat { (font.pointSize * 1.25).rounded(.up) }
 
+    /// "TAMAGO-" and "KEN".
+    private static func hyphens(_ word: Substring) -> [String] {
+        word.reduce(into: [""]) { parts, c in
+            if parts[parts.count - 1].last == "-", c != "-" { parts.append("") }
+            parts[parts.count - 1].append(c)
+        }
+    }
     private static var fits: [String: (words: String, size: CGSize)] = [:]
     /// Two lines at most, the count always in full. Broken between words, and anywhere in Chinese, Japanese and Korean.
     private static func fitted(_ name: String, _ more: Int, _ widest: CGFloat) -> (words: String, size: CGSize) {
@@ -533,7 +540,7 @@ struct StreetName {
         var lines = [""], cut = false
         parts: for (n, word) in name.split(separator: " ").enumerated() {
             let loose = word.unicodeScalars.contains { $0.value >= 0x2E80 }
-            for (m, part) in (loose ? word.map { String($0) } : [String(word)]).enumerated() {
+            for (m, part) in (loose ? word.map { String($0) } : hyphens(word)).enumerated() {
                 let gap = n > 0 && m == 0 && !lines[lines.count - 1].isEmpty
                 if wide(lines[lines.count - 1]) + (gap ? space : 0) + wide(part) <= widest { lines[lines.count - 1] += (gap ? " " : "") + part }
                 else if lines[0].isEmpty { lines[0] = part; cut = true; break parts }   // one word wider than there's room for

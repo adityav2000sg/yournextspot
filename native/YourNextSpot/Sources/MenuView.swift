@@ -59,6 +59,17 @@ extension MenuIndex {
     }
 }
 
+/// A dish and its own place in a list of groups. The group is part of the id: a lazy list that
+/// numbers each group's dishes from nought draws the second group blank.
+struct MenuRow: Identifiable {
+    let id: String
+    let n: Int
+    let dish: MenuDish
+    static func of(_ g: MenuGroup, at group: Int) -> [MenuRow] {
+        g.dishes.enumerated().map { MenuRow(id: "\(group)-\($0.offset)", n: $0.offset, dish: $0.element) }
+    }
+}
+
 /// A dish: its name, a line about it, and the price in a column.
 struct MenuDishRow: View {
     let name: String
@@ -246,7 +257,8 @@ struct MenuSheet: View {
                     Text(g.title).typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, i == 0 ? 8 : 32).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
                 }
-                ForEach(Array(g.dishes.enumerated()), id: \.offset) { j, d in
+                ForEach(MenuRow.of(g, at: i)) { r in
+                    let j = r.n, d = r.dish
                     MenuDishRow(name: d.name, note: notes[d.name] ?? "", price: d.shown(code))
                     if j < g.dishes.count - 1 { Hairline() }
                 }
@@ -457,7 +469,7 @@ struct MenuPicker: View {
                         }
                         ForEach(Array(left.enumerated()), id: \.offset) { n, g in
                             heading(g.title.isEmpty ? String(localized: "On the menu") : g.title, first: n == 0 && (had.isEmpty || !typed.isEmpty))
-                            ForEach(Array(g.dishes.enumerated()), id: \.offset) { _, d in row(d.name, d, picked[d.name]) }
+                            ForEach(MenuRow.of(g, at: n)) { r in row(r.dish.name, r.dish, picked[r.dish.name]) }
                         }
                     }
                 }

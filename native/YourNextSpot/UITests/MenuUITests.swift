@@ -80,6 +80,19 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Directions"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 8), "Not back on the page")
     }
 
+    /// Every group shows its dishes, not only the first: they were once blank from the second on.
+    func testEveryGroupHasItsDishes() {
+        launch([])
+        let menu = app.buttons["Menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        XCTAssertTrue(menu.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        menu.tap()
+        XCTAssertTrue(app.textFields["Find a dish"].waitForExistence(timeout: 8), "The menu didn't open")
+        for (i, dish) in ["Ricotta Gnocchi", "Negroni", "Affogato"].enumerated() {
+            find(has(dish), dish); shot("5\("bcd".map(String.init)[i])-\(dish.prefix(4))")
+        }
+    }
+
     func testLogFromTheMenu() {
         launch(["-log"])
         let pick = app.buttons["Pick from the menu"]
@@ -94,6 +107,7 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(has("52 on the menu").waitForExistence(timeout: 4), "Two at 26 isn't 52")
         app.buttons["Use as the bill"].tap()
         sleep(1); fits(); shot("8-picked")
+        find(app.buttons["Add Ricotta Gnocchi"], "The second group's dishes"); shot("8b-second-group")
         app.buttons["picked"].tap()
         XCTAssertTrue(pick.waitForExistence(timeout: 6))
         let cost = app.textFields["cost"]

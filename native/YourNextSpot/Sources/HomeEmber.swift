@@ -167,7 +167,7 @@ struct ListDeck: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 let n = count ?? places.count
-                Text(progress?.line ?? String(localized: "\(n) spots")).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                Text(progress?.line ?? (n == 0 ? String(localized: "Nothing yet") : String(localized: "\(n) spots"))).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                 if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true) }
             }
         }

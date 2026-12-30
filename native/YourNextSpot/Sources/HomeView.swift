@@ -287,6 +287,12 @@ struct PinBunch: Identifiable {
     let id: String
     let centre: CLLocationCoordinate2D
     var only: Place? { places.count == 1 ? places[0] : nil }
+    /// Tapped: closer in, or the list of them when they share one spot and no zoom pulls them apart.
+    var pick: MapPick {
+        let la = places.map(\.lat), lo = places.map(\.lng)
+        return max((la.max() ?? 0) - (la.min() ?? 0), (lo.max() ?? 0) - (lo.min() ?? 0)) < 0.0004 ? .several(places) : .zoom(region)
+    }
+    var voice: String { if case .several = pick { String(localized: "\(places.count) places") } else { String(localized: "\(places.count) spots here. Zooms in.") } }
     /// Close enough in to pull them apart.
     var region: MKCoordinateRegion {
         let la = places.map(\.coordinate.latitude), lo = places.map(\.coordinate.longitude)
@@ -632,6 +638,8 @@ struct FullMapView: View {
     @State private var rating: Place?
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
+    /// Yours whatever the filter: a spot of yours is never offered as one you haven't been to.
+    @State private var everyOne: [Place] = []
     @State private var framed = false
     /// Opened on the streets around you, not the whole city.
     @State private var aroundYou = false
@@ -643,6 +651,7 @@ struct FullMapView: View {
     /// A finger held on a pin, and just after: its lift isn't a tap as well.
     @State private var held = Date.distantPast
     @State private var press = PinHold.Press()
+    @State private var several: StreetList?
     @State private var searching = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
     var opening: MKCoordinateRegion? = nil
@@ -653,8 +662,19 @@ struct FullMapView: View {
     @State private var named = MapName()
     private var title: String { (opening == nil ? Whereabouts.shared.city?.name : nil) ?? (store.city.id.isEmpty || opening != nil ? String(localized: "Your spots") : store.city.name) }
 
+    /// With hundreds of spots, only the ones a few screens around are on the map: all of them froze it up close.
+    /// Nil from far out: every one.
+    @State private var near: MKMapRect?
+    private static func around(_ r: MKMapRect) -> MKMapRect? { r.width > MKMapSize.world.width / 8 ? nil : r.insetBy(dx: -r.width * 1.5, dy: -r.height * 1.5) }
+    private func close(_ all: [Place]) -> [Place] {
+        guard let near, all.count > 60 else { return all }
+        return all.filter { near.contains(MKMapPoint($0.coordinate)) || $0.id == selected?.id }
+    }
+
     private func recompute() {
         var seen = Set<String>()
+        var all = Set<String>()
+        everyOne = (store.visits.map(\.place) + store.wantToGo).filter { all.insert($0.id).inserted }
         placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
     }
 
@@ -674,7 +694,7 @@ struct FullMapView: View {
                     .padding(.top, 8)
             }
         }
-        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
+        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(store.wantToGo.count)-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
@@ -709,6 +729,7 @@ struct FullMapView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(isPresented: $searching) { SearchAddView() }
+        .sheet(item: $several) { StreetListSheet(list: $0) { selected = $0 } }
         .onChange(of: tapped) { _, t in
             guard let t else { return }
             guard held.timeIntervalSinceNow < -0.4 else { tapped = nil; return }
@@ -779,28 +800,30 @@ struct FullMapView: View {
 
     private var map: some View {
         // The one you've picked always stands alone.
-        let beenIDs = Set(placesVisited.map(\.id)), picked = selected?.id
+        let picked = selected?.id
+        let placesVisited = close(self.placesVisited), wants = close(self.wants)
+        let beenIDs = Set(placesVisited.map(\.id))
         let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         let drawn = bunches.map(\.centre) + (placesVisited + wants).filter { $0.id == picked }.map(\.coordinate)
         return MapReader { proxy in
           Map(position: $position, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.marks(beside: placesVisited + wants, pins: drawn, filter)) { mark in
-                let p = mark.place
-                Annotation(p.name, coordinate: mark.at, anchor: .center) {
-                    StreetPin(place: p).scaleEffect(selected?.id == p.id ? 1.4 : 1)
-                        .pinVoice(p.name) { act(.street(p)) }
+            ForEach(street.marks(beside: close(everyOne), pins: drawn, filter)) { mark in
+                Annotation(mark.name, coordinate: mark.at, anchor: mark.anchor) {
+                    StreetMark(mark: mark, picked: selected.map { s in mark.places.contains { $0.id == s.id } } == true)
+                        .pinVoice(mark.voice, mark.more) { act(mark.pick) }
                 }
-                .tag(MapSelection(MapPick.street(p)))
+                .annotationTitles(.hidden)
+                .tag(MapSelection(mark.pick))
             }
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
                     CountPin(count: b.places.count).tapTarget()
-                        .pinVoice(String(localized: "\(b.places.count) spots here. Zooms in.")) { act(.zoom(b.region)) }
+                        .pinVoice(b.voice) { act(b.pick) }
                 }
                 .annotationTitles(.hidden)
-                .tag(MapSelection(MapPick.zoom(b.region)))
+                .tag(MapSelection(b.pick))
             }
             ForEach(Array(placesVisited.enumerated()).filter { alone.contains($0.element.id) }, id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
@@ -832,10 +855,18 @@ struct FullMapView: View {
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
             street.look(at: ctx.region)
+            // Only when it's really different: each of these draws the whole map again.
+            let wide = Self.around(ctx.rect)
+            if near.map({ !$0.contains(ctx.rect) || $0.width > ctx.rect.width * 8 }) ?? (wide != nil) { near = wide }
             named.rest(ctx.camera)
-            withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
+            let now = ctx.rect.width / max(1, UIScreen.main.bounds.width)
+            if abs(now - scale) > scale * 0.005 { withAnimation(Weight.fade) { scale = now } }
         }
-        .onMapCameraChange(frequency: .continuous) { named.moving($0.camera) }
+        .onMapCameraChange(frequency: .continuous) { ctx in
+            named.moving(ctx.camera)
+            street.moving(ctx.region)
+            if near.map({ !$0.contains(ctx.rect) }) ?? (Self.around(ctx.rect) != nil) { self.near = Self.around(ctx.rect) }
+        }
         .mapControls { MapUserLocationButton(); MapCompass() }
         .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
           .gesture(PinHold(press: press, lifted: { if let pick = press.waiting { press.waiting = nil; act(pick) } }, ended: { if held == .distantFuture { held = .now } }) { finger in
@@ -857,6 +888,7 @@ struct FullMapView: View {
         switch pick {
         case .place(let p): rating = nil; focus(p)
         case .street(let p): rating = nil; selected = p
+        case .several(let all): rating = nil; several = StreetList(places: all)
         case .zoom: if let r = pick.region { withAnimation(.smooth(duration: 0.6)) { position = .region(r) } }
         }
     }

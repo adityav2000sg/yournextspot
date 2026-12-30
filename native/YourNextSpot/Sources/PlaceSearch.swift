@@ -61,8 +61,26 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// Boss's rule: whatever Apple Maps offers, Chili shows. So a list never drops a place; grocers and things Apple
     /// can't say are food go to the end of it.
+    static func unsure(_ i: MKMapItem) -> Bool { isGrocer(i) || !eats(i) }
+    /// The map's answers first, a few at a time with a breath between, so nothing waits when they're put together: the
+    /// same places come back in one answer after another, and each is worked out once.
+    private static func readied(_ items: [MKMapItem]) async {
+        var new = 0
+        for i in items {
+            guard let id = i.identifier?.rawValue, looks[id] == nil else { continue }
+            if looks.count > 5000 { looks = [:] }
+            looks[id] = Look(i)
+            new += 1
+            if new % 5 == 0 { try? await Task.sleep(for: .milliseconds(4)) }
+        }
+    }
+    private static var looks: [String: Look] = [:]
+    private static func look(_ i: MKMapItem) -> Look { i.identifier.flatMap { looks[$0.rawValue] } ?? Look(i) }
+    /// `unsure`, already worked out for the map.
+    static func doubtful(_ i: MKMapItem) -> Bool { look(i).unsure }
+    static func grocer(_ i: MKMapItem) -> Bool { look(i).grocer }
     static func unsureLast(_ items: [MKMapItem]) -> [MKMapItem] {
-        let doubtful = items.map { isGrocer($0) || !eats($0) }
+        let doubtful = items.map { look($0).unsure }
         return zip(items, doubtful).filter { !$0.1 }.map(\.0) + zip(items, doubtful).filter { $0.1 }.map(\.0)
     }
 
@@ -98,9 +116,17 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             " " + s.lowercased().replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "\u{2019}", with: "")
                 .split { !($0.isLetter || $0.isNumber) }.joined(separator: " ") + " "
         }
+        // The words are the same few lists every time, so each is made plain once.
+        func word(_ w: String) -> String {
+            if let k = plainWords.object(forKey: w as NSString) { return k as String }
+            let p = plain(w)
+            plainWords.setObject(p as NSString, forKey: w as NSString)
+            return p
+        }
         let n = plain(name)
-        return words.contains { n.contains(plain($0)) }
+        return words.contains { n.contains(word($0)) }
     }
+    nonisolated(unsafe) private static let plainWords = NSCache<NSString, NSString>()
 
     func setRegion(center: CLLocationCoordinate2D, span: Double) {
         // "Anywhere" is a whole-world span; MapKit wants a real one (latitude under 180, longitude under 360).
@@ -363,17 +389,30 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     /// Apple sometimes lists one venue twice (two map entries, or once from each search), one with a full
-    /// address and one without. The same Apple ID, or the same name within 80 m, is one place: keep the fuller entry.
-    static func merged(_ items: [MKMapItem]) -> [MKMapItem] {
-        var out: [MKMapItem] = []
+    /// address and one without. The same Apple ID, or the same name within 200 m, is one place: keep the fuller entry.
+    /// The map looks much closer (`within`): two branches down one street are two places there.
+    static func merged(_ items: [MKMapItem], within near: Double = 200) -> [MKMapItem] {
+        var out: [(look: Look, item: MKMapItem)] = []
         for i in items {
-            if let j = out.firstIndex(where: { sameVenue($0, i) }) {
-                if detail(i) > detail(out[j]) { out[j] = i }
+            let look = Self.look(i)
+            if let j = out.firstIndex(where: { same($0.look, look, near) }) {
+                if look.detail > out[j].look.detail { out[j] = (look, i) }
             } else {
-                out.append(i)
+                out.append((look, i))
             }
         }
-        return out
+        return out.map(\.item)
+    }
+
+    /// What two entries are compared by, worked out once each: comparing every pair from scratch held the screen up.
+    private struct Look {
+        let id: String?, at: CLLocationCoordinate2D, phone: String?, name: String, folded: String, core: String, detail: Int, grocer: Bool, unsure: Bool
+        @MainActor init(_ i: MKMapItem) {
+            id = i.identifier?.rawValue; at = i.placemark.coordinate
+            phone = PlaceSearch.digits(i.phoneNumber); name = i.name ?? ""
+            folded = PlaceSearch.fold(name); core = PlaceSearch.core(name); detail = PlaceSearch.detail(i)
+            grocer = PlaceSearch.isGrocer(i); unsure = grocer || !PlaceSearch.eats(i)
+        }
     }
 
     /// "PS.Cafe", "PS Cafe" and "ps café" read the same.
@@ -381,29 +420,38 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         SpotNames.plain(s ?? "").filter { $0.isLetter || $0.isNumber }
     }
 
-    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool {
-        if let x = a.identifier?.rawValue, let y = b.identifier?.rawValue, x == y { return true }
-        let ca = a.placemark.coordinate, cb = b.placemark.coordinate
-        let d = CLLocation(latitude: ca.latitude, longitude: ca.longitude).distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude))
+    /// Its ID is Apple's own ("I63802885C8189B2B"), not made up from a name or from Google.
+    nonisolated static func fromApple(_ id: String) -> Bool { id.count > 10 && id.first == "I" && id.dropFirst().allSatisfy(\.isHexDigit) }
+
+    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool { same(look(a), look(b)) }
+    private static func same(_ a: Look, _ b: Look, _ near: Double = 200) -> Bool {
+        if let x = a.id, x == b.id { return true }
+        // On the map, two that Apple tells apart are two, whatever their name or phone.
+        if near < 200, a.id != nil, b.id != nil { return false }
+        // The names first: measuring every pair takes far longer.
         // One phone number, one venue, even when Apple names the two entries differently.
         // (Not a hotel's three restaurants, which share the front desk's number.)
-        if let p = digits(a.phoneNumber), p.count >= 7, p == digits(b.phoneNumber), d < 300 {
-            let x = fold(a.name), y = fold(b.name)
-            if !x.isEmpty, !y.isEmpty, x.contains(y) || y.contains(x) || SpotNames.otherScript(a.name ?? "", than: b.name ?? "") { return true }
+        var phone = false
+        if let p = a.phone, p.count >= 7, p == b.phone {
+            let x = a.folded, y = b.folded
+            phone = !x.isEmpty && !y.isEmpty && (x.contains(y) || y.contains(x) || near >= 200 && SpotNames.otherScript(a.name, than: b.name))
         }
         // Apple often has a venue twice: once with an address, once pinned to the building or street.
-        return sameName(a.name, b.name) && d < 200
+        // The map goes by the whole name: "Food hall - Noodles" and "Food hall - Rice" are two.
+        guard phone || (near < 200 ? !a.folded.isEmpty && a.folded == b.folded : !a.core.isEmpty && a.core == b.core) else { return false }
+        let d = CLLocation(latitude: a.at.latitude, longitude: a.at.longitude).distance(from: CLLocation(latitude: b.at.latitude, longitude: b.at.longitude))
+        return d < (phone ? near * 1.5 : near)
     }
 
     /// "Baker & Cook", "Baker and Cook" and "Baker & Cook - Dempsey" are one name; the branch suffix doesn't count.
     nonisolated static func sameName(_ a: String?, _ b: String?) -> Bool {
-        func core(_ s: String?) -> String {
-            var n = (s ?? "").replacingOccurrences(of: " and ", with: " & ", options: .caseInsensitive)
-            for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
-            return fold(n)
-        }
         let x = core(a), y = core(b)
         return !x.isEmpty && x == y
+    }
+    nonisolated static func core(_ s: String?) -> String {
+        var n = (s ?? "").replacingOccurrences(of: " and ", with: " & ", options: .caseInsensitive)
+        for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
+        return fold(n)
     }
 
     private static func digits(_ s: String?) -> String? {
@@ -437,15 +485,38 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     private static var asked: [String: (at: Date, items: [MKMapItem])] = [:]
 
     /// Apple turns a phone away when it asks too often. That isn't "nothing there": wait a moment and ask again.
-    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] {
+    private static func ask(_ search: () -> MKLocalSearch) async -> [MKMapItem] { await answer(search) ?? [] }
+
+    /// When Apple was last asked. It takes about 50 questions a minute from a phone, then refuses.
+    private static var questions: [Date] = []
+    /// The map up close can ask a lot by itself, so it waits for its turn: it never takes the last of the minute, and it
+    /// stands back while you search. False when the map has moved on meanwhile.
+    private static func mapsTurn() async -> Bool {
+        while !Task.isCancelled {
+            questions.removeAll { $0.timeIntervalSinceNow < -60 }
+            if questions.count < 36, personAsked.timeIntervalSinceNow < -3 { return true }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return false
+    }
+    private static var personAsked = Date.distantPast
+
+    /// Nil when Apple gave no answer, which isn't the same as nothing being there.
+    private static func answer(forMap: Bool = false, _ search: () -> MKLocalSearch) async -> [MKMapItem]? {
         for wait in [1.5, 4, 0] {
+            if forMap { guard await mapsTurn() else { return nil } } else { personAsked = .now }
+            questions.append(.now)
             do { return try await search().start().mapItems } catch {
-                guard (error as? MKError)?.code == .loadingThrottled, wait > 0, !Task.isCancelled else { return [] }
+                let code = (error as? MKError)?.code
+                if code == .placemarkNotFound { return [] }
+                // No network: Apple never heard it.
+                if code != .loadingThrottled, !Task.isCancelled, !questions.isEmpty { questions.removeLast() }
+                guard code == .loadingThrottled, wait > 0, !Task.isCancelled else { return nil }
                 try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled else { return [] }
+                guard !Task.isCancelled else { return nil }
             }
         }
-        return []
+        return nil
     }
 
     /// Food and drink spots right around a point (a photo's location, a calendar booking).
@@ -455,21 +526,24 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         loading = false
     }
 
-    private static var aroundCache: (c: CLLocation, radius: Double, at: Date, items: [MKMapItem])?
+    private static var aroundCache: (c: CLLocation, forMap: Bool, radius: Double, at: Date, items: [MKMapItem])?
 
     /// Everything to eat or drink around a point, nearest first. Apple's own "what's around here" leaves places out
     /// (Saddle, 190 m from شاي مخمخة), so it's asked for each kind by word as well.
-    static func around(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+    static func around(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] { await everything(around: c, radius: radius).items }
+
+    /// `whole`: Apple answered every question, so there's no need to ask again.
+    static func everything(around c: CLLocationCoordinate2D, radius: Double, forMap: Bool = false) async -> (items: [MKMapItem], whole: Bool) {
         let centre = CLLocation(latitude: c.latitude, longitude: c.longitude)
-        if let k = aroundCache, k.radius == radius, k.c.distance(from: centre) < radius / 10, k.at.timeIntervalSinceNow > -600 { return k.items }
+        if let k = aroundCache, k.forMap == forMap, k.radius == radius, k.c.distance(from: centre) < radius / 10, k.at.timeIntervalSinceNow > -600 { return (k.items, true) }
         let region = MKCoordinateRegion(center: c, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
-        let found = await withTaskGroup(of: [MKMapItem].self) { group in
+        let (found, whole) = await withTaskGroup(of: [MKMapItem]?.self) { group in
             // The closest streets on their own as well: the wide answer is cut short where there's a lot.
             for metres in radius > 600 ? [radius, 300] : [radius] {
                 group.addTask { @MainActor in
                     let r = MKLocalPointsOfInterestRequest(center: c, radius: metres)
                     r.pointOfInterestFilter = nearFilter
-                    return await ask { MKLocalSearch(request: r) }
+                    return await answer(forMap: forMap) { MKLocalSearch(request: r) }
                 }
             }
             for word in ["restaurant", "cafe", "bar", "bakery", "food"] {
@@ -479,22 +553,65 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                     r.region = region
                     r.resultTypes = .pointOfInterest
                     r.pointOfInterestFilter = foodFilter
-                    return await ask { MKLocalSearch(request: r) }
+                    return await answer(forMap: forMap) { MKLocalSearch(request: r) }
                 }
             }
-            return await group.reduce(into: []) { $0 += $1 }
+            return await group.reduce(into: ([MKMapItem](), true)) { if let some = $1 { $0.0 += some } else { $0.1 = false } }
         }
-        func metres(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: centre) ?? .infinity }
-        let items = unsureLast(merged(found.filter { metres($0) <= radius }).sorted { metres($0) < metres($1) })
-        if !items.isEmpty { aroundCache = (centre, radius, .now, items) }
-        return items
+        if forMap { await readied(found) }
+        let far = found.map { i in let c = look(i).at; return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: centre) }
+        let away = Dictionary(zip(found.map(ObjectIdentifier.init), far)) { a, _ in a }
+        func metres(_ i: MKMapItem) -> Double { away[ObjectIdentifier(i)] ?? .infinity }
+        let items = unsureLast(merged(found.filter { metres($0) <= radius }, within: forMap ? 40 : 200).sorted { metres($0) < metres($1) })
+        if !items.isEmpty, whole { aroundCache = (centre, forMap, radius, .now, items) }
+        return (items, whole)
     }
 
+    private static var heard: [String: [MKMapItem]] = [:]
     /// One question to Apple: what's listed around here. The sure ones first. Fast, but cut short in busy places: `around` asks more.
-    static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+    static func listed(_ c: CLLocationCoordinate2D, radius: Double, last: Bool = false) async -> (items: [MKMapItem], full: Bool)? {
         let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
         r.pointOfInterestFilter = nearFilter
-        return unsureLast(merged(await ask { MKLocalSearch(request: r) }))
+        guard var found = await answer(forMap: true, { MKLocalSearch(request: r) }) else { return nil }
+        // About 50 is all it gives, however many there are, and it has stopped at 42 (Shibuya).
+        let full = found.count >= 36
+        // Too small to cut up any further (a tower with everything on one spot): a question for each kind.
+        if full, last {
+            func ask(_ kind: MKPointOfInterestCategory, _ at: CLLocationCoordinate2D) async -> [MKMapItem]? {
+                // Kept, so moving the map halfway through loses nothing.
+                let key = String(format: "%.6f,%.6f,%.0f,", at.latitude, at.longitude, radius) + kind.rawValue
+                if let k = heard[key] { return k }
+                let r = MKLocalPointsOfInterestRequest(center: at, radius: radius)
+                r.pointOfInterestFilter = MKPointOfInterestFilter(including: [kind])
+                let items = await answer(forMap: true) { MKLocalSearch(request: r) }
+                if heard.count > 200 { heard = [:] }
+                heard[key] = items
+                return items
+            }
+            // From the spot most of them share. And where one kind alone fills the answer (over 50 restaurants on one spot
+            // in Orchard), from a few steps around it: Apple picks a different 50 each time. Until a round brings nothing new.
+            let spot = Dictionary(grouping: found) { String(format: "%.5f,%.5f", $0.placemark.coordinate.latitude, $0.placemark.coordinate.longitude) }
+                .max { $0.value.count < $1.value.count }?.value.first?.placemark.coordinate ?? c
+            for kind in [MKPointOfInterestCategory.restaurant, .cafe, .bakery, .nightlife, .foodMarket, .brewery, .winery, .distillery] {
+                guard let more = await ask(kind, spot) else { return nil }
+                found += more
+                guard more.count >= 36 else { continue }
+                var known = Set(found.compactMap { $0.identifier?.rawValue })
+                for metres in [6.0, 10, 15] {
+                    var new = 0
+                    for turn in 0..<4 {
+                        let a = (Double(turn) + (metres == 10 ? 0.5 : 0)) * .pi / 2
+                        let at = CLLocationCoordinate2D(latitude: spot.latitude + sin(a) * metres / 111_000, longitude: spot.longitude + cos(a) * metres / (111_000 * max(0.2, cos(spot.latitude * .pi / 180))))
+                        guard let more = await ask(kind, at) else { return nil }
+                        for i in more { if let id = i.identifier?.rawValue, known.insert(id).inserted { new += 1 } }
+                        found += more
+                    }
+                    if new == 0 { break }
+                }
+            }
+        }
+        await readied(found)
+        return (unsureLast(merged(found, within: 40)), full)
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.

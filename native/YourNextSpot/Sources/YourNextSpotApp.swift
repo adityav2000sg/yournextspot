@@ -118,7 +118,7 @@ enum Route: Hashable {
     case trip(String)
     /// One that built itself, day by day.
     case built(String)
-    /// "27 in 2027": the year's goal and the places so far.
+    /// "40 in 2027": the year's goal and the places so far.
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
     case yearHabits

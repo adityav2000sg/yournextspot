@@ -27,6 +27,7 @@ enum Facts {
     nonisolated static var weeks: Calendar { var c = Calendar.current; c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4; return c }
     nonisolated static var thisYear: Int { calendar.component(.year, from: .now) }
     nonisolated static var thisMonth: Int { calendar.component(.month, from: .now) }
+    nonisolated static var today: TripDay { TripDay(.now, .current) }
 
     // MARK: Most often
 
@@ -293,6 +294,8 @@ extension Visit {
         let y = m < 3 ? y0 - 1 : y0
         return (y + y / 4 - y / 100 + y / 400 + [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4][m - 1] + d + 6) % 7
     }
+    /// The day itself, for a week, a month or dates of your own (Periods.swift).
+    var ownDay: TripDay { let c = ymd; return TripDay(c.y, c.m, c.d) }
     func isIn(year: Int, month: Int? = nil) -> Bool { let c = ymd; return c.y == year && (month == nil || c.m == month) }
 }
 

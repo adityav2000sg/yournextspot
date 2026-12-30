@@ -488,7 +488,7 @@ struct TripDaysView: View {
 
     private func head(_ d: TripDayPlan) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if d.day == today, !off { Text("Today").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link) }
+            if d.day == today, !off { Text("Today").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.mark) }
             Text(d.day.heading).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             if trip.cities.count > 1 { Text(d.cities.map(\.shown).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
         }

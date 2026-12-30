@@ -45,7 +45,7 @@ struct OtherOutlets: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(o.area.ifEmpty(o.name)).font(Typo.headline).foregroundStyle(Theme.ink)
                                 let n = store.visits(at: o).count
-                                Text(n == 0 ? "On your list" : n == 1 ? "You've been once" : "You've been \(n)×").font(Typo.caption).foregroundStyle(Ember.ink2)
+                                Text(n == 0 ? "On your list" : n == 1 ? "You've been once" : "You've been \(n)×").font(Typo.secondary).foregroundStyle(Ember.ink2)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)

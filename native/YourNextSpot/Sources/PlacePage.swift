@@ -101,28 +101,28 @@ struct PlacePage: View {
             // visit: who loved it, what to order, what it costs. After one: what you had and what to try next.
             TidyStack(spacing: 0) {
                 hero
-                status.padding(.horizontal, Theme.margin).gapAbove(16)
+                status.padding(.horizontal, Theme.margin).gapAbove(12)
                 theirPhotos.padding(.horizontal, Theme.margin)
-                roundActions.padding(.horizontal, Theme.margin).gapAbove(20)
+                roundActions.padding(.horizontal, Theme.margin).gapAbove(24)
                 #if !APPCLIP
-                tableRow.padding(.horizontal, Theme.margin).gapAbove(16)
+                tableRow.padding(.horizontal, Theme.margin).gapAbove(12)
                 #endif
-                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(16).transition(.opacity) }
+                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(12).transition(.opacity) }
                 if let take { friendLead(take).padding(.horizontal, Theme.margin).gapAbove(32) }
                 standing.padding(.horizontal, Theme.margin).gapAbove(32)
                 if history.isEmpty {
                     if take == nil, let lead { friendLead(lead).padding(.horizontal, Theme.margin).gapAbove(32) }
-                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(16)
-                    menuSection.padding(.horizontal, Theme.margin).gapAbove(48)
+                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(12)
+                    menuSection.padding(.horizontal, Theme.margin).gapAbove(32)
                 } else {
                     hadSection.padding(.horizontal, Theme.margin).gapAbove(32)
-                    menuSection.padding(.horizontal, Theme.margin).gapAbove(48)
-                    historySection.padding(.horizontal, Theme.margin).gapAbove(48)
-                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(48)
+                    menuSection.padding(.horizontal, Theme.margin).gapAbove(32)
+                    historySection.padding(.horizontal, Theme.margin).gapAbove(32)
+                    otherFriends.padding(.horizontal, Theme.margin).gapAbove(32)
                 }
-                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(48)
+                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(32)
                 saidRows.padding(.horizontal, Theme.margin).gapAbove(24)
-                infoCard.padding(.horizontal, Theme.margin).gapAbove(48)
+                infoCard.padding(.horizontal, Theme.margin).gapAbove(32)
                 OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
             }
             .padding(.bottom, 24)
@@ -136,7 +136,7 @@ struct PlacePage: View {
         }
         .background(Theme.ground)
         // The cream tint below is for the bar over the picture: on the page it made Apple Maps and Google Maps unreadable by day.
-        .tint(Theme.primaryText)
+        .tint(Ember.link)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
@@ -150,7 +150,7 @@ struct PlacePage: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // The bar gives its title one line and shrinks it to fit; a set width makes a long name wrap onto two instead.
-                Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.87)
                     .frame(width: min(UIScreen.main.bounds.width - 215, 320))
                     .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
@@ -357,7 +357,7 @@ struct PlacePage: View {
                     Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink2 : Ember.ink)
                 }
                 .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
-                .foregroundStyle(i == today ? Ember.link : Ember.ink2)
+                .foregroundStyle(i == today ? Ember.mark : Ember.ink2)
             }
             Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)

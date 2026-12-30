@@ -361,9 +361,9 @@ struct VisitDetailView: View {
                         // Friends' chilis and comments on it, once there are any.
                         OwnVisitConversation(clientKey: visit.id)
                         HStack(spacing: 12) {
-                            Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 50))
+                            Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 52))
                             // Asked right here, on the button you pressed, before the visit closes.
-                            Button("Delete") { deleting = true }.buttonStyle(QuietButtonStyle(height: 50, tint: Ember.link))
+                            Button("Delete") { deleting = true }.buttonStyle(QuietButtonStyle(height: 52, tint: .red))
                                 .confirmationDialog(Outing.deleteQuestion(visit), isPresented: $deleting, titleVisibility: .visible) {
                                     Button("Delete", role: .destructive) { onDelete() }
                                 }
@@ -392,12 +392,12 @@ struct VisitDetailView: View {
                     // In the largest text the name between the buttons needs the room the word takes.
                     if scrolled, typeSize.isAccessibilitySize { Image(systemName: "pencil").accessibilityLabel("Edit") } else { Label("Edit", systemImage: "pencil") }
                 }
-                    .buttonStyle(GlassButtonStyle(height: 40, wide: false, dark: false))
+                    .buttonStyle(GlassButtonStyle(height: 44, wide: false, dark: false))
                     .accessibilityHint("Change this visit")
             }
             .overlay {
                 if scrolled {
-                    Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                    Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87).multilineTextAlignment(.center)
                         .frame(maxWidth: 170)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)

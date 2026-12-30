@@ -201,7 +201,7 @@ struct FriendVisitView: View {
             }
             // Once the picture is gone, the bar says where you are, as on a place's page.
             ToolbarItem(placement: .principal) {
-                Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                Text(visit.place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.87)
                     .frame(width: min(UIScreen.main.bounds.width - 160, 320))
                     .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(scrolled ? 1 : 0)
             }

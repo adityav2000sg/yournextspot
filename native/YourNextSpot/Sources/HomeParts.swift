@@ -653,7 +653,7 @@ struct TonightCard: View {
                             .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.kicker)
                             .labelStyle(TightLabel())
                         Text(place.name).typo(.section).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(line).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
+                        Text(line).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
                     Spacer(minLength: 4)
                     IconCircleLabel(icon: "arrow.right", size: 48, ember: true)
@@ -710,7 +710,7 @@ struct TonightCard: View {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
                             Text(place.name).typo(.title).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.8)
                             Text(swapped?.place == place && !store.visited(place) ? "New to you, \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites, \(place.area.ifEmpty(place.city))" : "On your hit list, \(place.area.ifEmpty(place.city))")
-                                .font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                                .font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                         }
                         .padding(16)
                     }
@@ -777,7 +777,7 @@ struct TonightCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Find somewhere for right now").font(Typo.headline).foregroundStyle(Theme.ink)
                             Text(outOfIdeas ? "That's everywhere new nearby for now." : "Open now, near you, picked for your taste")
-                                .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                .font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                         if shuffling { ProgressView().controlSize(.small) }
@@ -840,7 +840,7 @@ private struct BestPicture: View {
                     .padding(.bottom, -16)
                 VStack(alignment: .leading, spacing: 4) {
                     FullName(place.name, step: .large).foregroundStyle(Ember.paper)
-                    Text(caption).scaledFont(13, cap: 1.5).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                    Text(caption).scaledFont(15, cap: 1.5).foregroundStyle(.white.opacity(0.8)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.bottom, 8)
             }
@@ -923,28 +923,27 @@ struct BestOfCard: View {
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                                    Text(caption(p)).scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                    Text(caption(p)).scaledFont(15, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 0)
                             }
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 8)
                         }
                         .buttonStyle(.row)
                     }
-                }
-                .padding(.horizontal, Theme.margin)
-                // Every spot you've been to, everywhere: one tap, always here.
-                ZoomLink(value: Route.spots) {
-                    HStack(spacing: 8) {
-                        Text("All your spots").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                        Spacer(minLength: 8)
-                        Text("\(store.spotCount)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
-                        Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
+                    // Every spot you've been to, everywhere: one tap, always here. The last row of the same list, so it sits as close.
+                    ZoomLink(value: Route.spots) {
+                        HStack(spacing: 8) {
+                            Text("All your spots").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            Spacer(minLength: 8)
+                            Text("\(store.spotCount)").font(.system(.body, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
+                            Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityElement(children: .combine)
                     }
-                    .frame(minHeight: 44)
-                    .accessibilityElement(children: .combine)
+                    .buttonStyle(.row)
                 }
-                .buttonStyle(.row)
                 .padding(.horizontal, Theme.margin)
             }
         }

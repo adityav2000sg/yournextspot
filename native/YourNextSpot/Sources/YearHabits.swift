@@ -226,7 +226,7 @@ struct YearHabitsView: View {
                             }
                             .frame(height: 92, alignment: .bottom)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, month == m + 1 ? .bold : .regular, cap: 1.3)
-                                .foregroundStyle(month == m + 1 ? Ember.link : Ember.ink2)
+                                .foregroundStyle(month == m + 1 ? Ember.mark : Ember.ink2)
                         }
                         .opacity(on ? 1 : 0.4)
                         .frame(maxWidth: .infinity)

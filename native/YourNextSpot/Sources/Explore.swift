@@ -860,7 +860,7 @@ struct ExploreView: View {
                     } label: {
                         Label("Search this area", systemImage: "arrow.clockwise").font(.system(.subheadline, weight: .semibold))
                     }
-                    .buttonStyle(.glass(height: 40, dark: false))
+                    .buttonStyle(.glass(height: 44, dark: false))
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.top, 12)
                     .transition(.opacity)
@@ -1147,10 +1147,10 @@ struct ExploreView: View {
 
     private func suggestionRow(icon: String, title: String, subtitle: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 24)
+            Image(systemName: icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link).frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                if !subtitle.isEmpty { Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2) }
+                if !subtitle.isEmpty { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2) }
             }
             Spacer(minLength: 0)
         }
@@ -1274,7 +1274,7 @@ struct ExploreView: View {
                 }
                 Text(m.loading ? String(localized: "Looking around…")
                      : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) with a vote")].joined(separator: ", "))
-                    .font(Typo.caption).foregroundStyle(Ember.ink2)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 12)
             .accessibilityAddTraits(.isHeader)
@@ -1455,12 +1455,12 @@ struct ExploreTopPick: View {
                 Label(ExploreVouch.says(String(localized: "You"), mine), systemImage: mine.symbol).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             HStack(spacing: 12) {
-                EmberButton(title: String(localized: "Go"), icon: "arrow.triangle.turn.up.right.diamond.fill", height: 46) {
+                EmberButton(title: String(localized: "Go"), icon: "arrow.triangle.turn.up.right.diamond.fill", height: 44) {
                     let m = spot.item ?? { let i = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate)); i.name = place.name; return i }()
                     m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
                 }
                 let saved = store.wantToGo.contains(place)
-                GlassButton(title: saved ? String(localized: "Saved") : String(localized: "Save"), icon: saved ? "bookmark.fill" : "bookmark", height: 46) {
+                GlassButton(title: saved ? String(localized: "Saved") : String(localized: "Save"), icon: saved ? "bookmark.fill" : "bookmark", height: 44) {
                     store.undoable(saved ? String(localized: "Took \(place.name) off your Hit list") : String(localized: "Added \(place.name) to your Hit list")) { store.setHitList(place, on: !saved) }
                 }
                 Menu {
@@ -1492,7 +1492,7 @@ struct ExploreTopPick: View {
                     }
                 }
             } else {
-                Image(systemName: v.icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).frame(width: 26)
+                Image(systemName: v.icon).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link).frame(width: 26)
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1554,7 +1554,7 @@ struct ExploreRow: View {
                         .frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
-                        Text(Self.meta(spot, origin: origin)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
+                        Text(Self.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                         if closedPlaces.isClosed(spot.place) {
                             ClosedForGoodLabel()
                         } else if let o = openText {
@@ -1575,7 +1575,7 @@ struct ExploreRow: View {
             Button(action: onSave) {
                 Image(systemName: saved ? "bookmark.fill" : "bookmark")
                     .font(.system(.body, weight: .semibold))
-                    .foregroundStyle(saved ? Ember.kicker : Ember.ink2)
+                    .foregroundStyle(saved ? Ember.ink : Ember.ink2)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }

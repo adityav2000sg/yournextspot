@@ -49,8 +49,12 @@ final class MenuUITests: XCTestCase {
     /// The top picture: your photos, then the spot's own with whose it is. The name stays where it is.
     func testSwipeThroughYourPhotos() {
         launch(["-heroPhotos", "3", "-heroTheirs"])
-        let photos = app.descendants(matching: .any)["spot-photos"].firstMatch, name = app.staticTexts["Bar Cicheti"].firstMatch
-        XCTAssertTrue(photos.waitForExistence(timeout: 15)); XCTAssertTrue(name.waitForExistence(timeout: 5))
+        let photos = app.descendants(matching: .any)["spot-photos"].firstMatch, names = app.staticTexts.matching(identifier: "Bar Cicheti")
+        XCTAssertTrue(photos.waitForExistence(timeout: 15)); XCTAssertTrue(names.firstMatch.waitForExistence(timeout: 5))
+        // The bar at the top carries the name too, unseen until you scroll: the one on the picture is the lower one.
+        let all = names.allElementsBoundByIndex, name = all.max { $0.frame.minY < $1.frame.minY }!
+        print("NAMES", all.map(\.frame), "of", app.frame)
+        XCTAssertGreaterThan(name.frame.minY, 150)
         XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 1 of 4", timeout: 5), photos.label); shot("p1")
         let was = name.frame
         func swipe(_ from: CGFloat, _ to: CGFloat, y: CGFloat = 0.2) {

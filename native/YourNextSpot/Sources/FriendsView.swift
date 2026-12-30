@@ -50,6 +50,13 @@ struct FriendsView: View {
                         if store.friends.isEmpty && store.friendsLoadFailed {
                             LoadFailedRow(title: String(localized: "Couldn't load your friends.")) { await store.pullFriends() }
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
+                        } else if store.friends.isEmpty, !store.friendsLoaded, !AppConfig.demo {
+                            // Not known yet, on a new phone say: "Nobody here" would be wrong to someone with eleven friends.
+                            ProgressView().frame(maxWidth: .infinity, minHeight: 160).gapAbove(24)
+                                .task {
+                                    try? await Task.sleep(for: .seconds(6))
+                                    if !Task.isCancelled, !store.friendsLoaded, !store.friendsLoadFailed { await store.pullFriends() }
+                                }
                         } else if store.friends.isEmpty {
                             #if !APPCLIP
                             CriticsCard().padding(.horizontal, Theme.margin).gapAbove(24)

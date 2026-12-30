@@ -34,8 +34,7 @@ enum AppIconBadge {
     }
 
     private static func show(_ n: Int) {
-        // Refused when notifications are off, which is fine: there's no number to show then.
-        UNUserNotificationCenter.current().setBadgeCount(n) { _ in }
+        AlertLine.badge(n)
     }
 }
 

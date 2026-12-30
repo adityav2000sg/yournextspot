@@ -53,8 +53,8 @@ enum ShareNote {
         // The last one arrived and wasn't opened (opening it clears `planned`).
         if let p = planned, p <= now { ignored += 1; d.set(d.string(forKey: "share.note.place"), forKey: "share.note.told") }
         planned = nil
-        let center = UNUserNotificationCenter.current(), cal = Calendar.current
-        center.removePendingNotificationRequests(withIdentifiers: [id])
+        let cal = Calendar.current
+        AlertLine.remove([id])
         guard Notify.enabled(.share), let day = ShareTiming.next(after: now, calendar: cal) else { return }
         // Loved then, and still loved: what they said last is what counts, a visit kept to themselves included.
         let loved = Set(Facts.spots(visits).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.key))
@@ -78,7 +78,7 @@ enum ShareNote {
         let t = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: day), repeats: false)
         Task {
             guard await Notify.allowed else { planned = nil; return }
-            try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: t))
+            AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: t))
         }
     }
 
@@ -94,7 +94,7 @@ enum ShareNote {
     /// Shared something by yourself: this week's note isn't needed, and it's welcome again after going quiet.
     static func shared() {
         ignored = 0; planned = nil
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        AlertLine.remove([id])
     }
 
     /// On the day it's due, it's that day's one note.

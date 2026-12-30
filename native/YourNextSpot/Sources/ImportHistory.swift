@@ -544,8 +544,6 @@ struct ImportHistoryView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var queue = RateQueue.shared
-    /// Opened from "Coming from Beli?": Beli first, its how-to open.
-    var startWithBeli = false
     /// A Timeline, Swarm or list file shared to Chili or opened in it: straight into matching.
     var file: URL? = nil
     @State private var beliHelp = false
@@ -780,12 +778,10 @@ struct ImportHistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(startWithBeli ? "Your Beli list, ranked." : "Your whole map, on day one.").typo(.title).foregroundStyle(Theme.ink)
-                    Text(startWithBeli ? "Screenshot your Been list in Beli as you scroll, then pick the screenshots. Your scores and order come with them."
-                                       : "Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
+                    Text("Your whole map, on day one.").typo(.title).foregroundStyle(Theme.ink)
+                    Text("Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
-                if startWithBeli { beliTile; beliHowTo }
 
                 // Ask once, up front, what the list is. A mixed list gets sorted place by place in the review.
                 VStack(alignment: .leading, spacing: 8) {
@@ -848,7 +844,8 @@ struct ImportHistoryView: View {
                 VStack(spacing: 0) {
                     help(String(localized: "How do I get my Google Maps lists?"), $googleHelp,
                          String(localized: "Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here."))
-                    if !startWithBeli { Hairline(); beliHowTo }
+                    Hairline()
+                    beliHowTo
                     Hairline()
                     help(String(localized: "How do I bring my Apple Maps places?"), $appleHelp,
                          String(localized: "Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot."))
@@ -870,13 +867,11 @@ struct ImportHistoryView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("From another app").typo(.group).foregroundStyle(Theme.ink)
             EmberRowGroup {
-                if !startWithBeli {
-                    PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
-                        SourceRow(icon: "list.number", title: reading && fromBeli ? String(localized: "Reading your Beli list…") : "Beli",
-                                  sub: String(localized: "Screenshot Been or Want to try as you scroll. Scores and order come too."), busy: reading && fromBeli)
-                    }
-                    .buttonStyle(.pressable).disabled(reading)
+                PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
+                    SourceRow(icon: "list.number", title: reading && fromBeli ? String(localized: "Reading your Beli list…") : "Beli",
+                              sub: String(localized: "Screenshot Been or Want to try as you scroll. Scores and order come too."), busy: reading && fromBeli)
                 }
+                .buttonStyle(.pressable).disabled(reading)
                 #if !APPCLIP
                 if PastFinds.on {
                     Button { taps += 1; pastPhotos = true } label: {
@@ -917,15 +912,6 @@ struct ImportHistoryView: View {
         }
     }
 
-    private var beliTile: some View {
-        PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
-            SourceTile(icon: "list.number", title: reading && fromBeli ? String(localized: "Reading your Beli list…") : String(localized: "From Beli"),
-                       sub: String(localized: "Screenshots of Been or Want to try. Your scores and order come too."), busy: reading && fromBeli)
-        }
-        .buttonStyle(.pressable)
-        .disabled(reading)
-    }
-
     @State private var googleHelp = false
     @State private var appleHelp = false
     /// A quiet row that opens to its answer.
@@ -942,7 +928,6 @@ struct ImportHistoryView: View {
     private var beliHowTo: some View {
         help(String(localized: "How do I bring my Beli list?"), $beliHelp,
              String(localized: "In Beli, open your Profile, then Been. Take screenshots as you scroll to the bottom, then pick them all with From Beli above. Do the same for Want to try.\n\nYour scores become verdicts (9 and up is Obsessed, 8s are Would go back, 7s Solid), and your Beli order becomes your starting ranking. You can change any of it after.\n\nGot a CSV with name and score columns? Pick it with A spreadsheet."))
-        .onAppear { if startWithBeli { beliHelp = true } }
     }
 
     private func kindChoice(_ title: String, _ icon: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
@@ -1055,7 +1040,7 @@ struct ImportHistoryView: View {
                         ForEach($rows) { $row in
                             if row.kind == k {
                                 ImportRowView(row: $row, already: !row.asking && row.place.map { known.contains($0.id) } ?? false)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row) }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row).tint(Ember.stem) }
                                     .contextMenu { MenuItems { moveButton($row) } }
                             }
                         }
@@ -1103,7 +1088,6 @@ struct ImportHistoryView: View {
         return Button { withAnimation { row.wrappedValue.kind = to } } label: {
             Label(to == .been ? "Move to Been" : "Move to Want to try", systemImage: to == .been ? "fork.knife" : "bookmark")
         }
-        .tint(Ember.emberLo)
     }
 
     /// Everything that isn't the main action lives here, not in a row of loose links under the button.
@@ -1236,29 +1220,8 @@ struct ImportHistoryView: View {
     }
 
     private func doneLine(_ icon: String, _ text: String) -> some View {
-        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(Ember.ember) }
+        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(Ember.link) }
             .font(Typo.body).foregroundStyle(Theme.ink)
-    }
-}
-
-private struct SourceTile: View {
-    let icon: String, title: String, sub: String
-    var busy = false
-    var body: some View {
-        HStack(spacing: 12) {
-            Group {
-                if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35) }
-            }
-            .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).emberFill(Circle())
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-        }
-        .padding(12)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -1329,7 +1292,7 @@ private struct ImportRowView: View {
                         // Still a question: leaving it unanswered leaves it out.
                         if !row.asking {
                             Divider()
-                            Button("Not this place", role: .destructive) { row.on = false }
+                            Button("Not this place", role: .destructive) { row.on = false }.tint(.red)
                         }
                     }
                 } label: {
@@ -1401,9 +1364,9 @@ private struct ImportRowView: View {
                         }
                     }
                 } label: {
-                    Text(v.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ember).accessibilityLabel(v.word)
+                    Text(v.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.link).accessibilityLabel(v.word)
                         .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Ember.ember.opacity(0.12), in: Capsule())
+                        .background(Ember.wash, in: Capsule())
                         .lineLimit(1).fixedSize()
                 }
                 .sensoryFeedback(.selection, trigger: row.candidate.verdict)

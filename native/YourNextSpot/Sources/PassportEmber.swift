@@ -434,7 +434,7 @@ struct EmberHunger: View {
                             .frame(height: 46)
                             .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
                         Text(label(i)).scaledFont(13, i == d.peak?.weekday ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(i == d.peak?.weekday ? Ember.link : Ember.ink2)
+                            .foregroundStyle(i == d.peak?.weekday ? Ember.mark : Ember.ink2)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -489,7 +489,7 @@ struct EmberCrave: View {
                             }
                         }
                         Spacer(minLength: 8)
-                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.link).monospacedDigit() }
+                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.mark).monospacedDigit() }
                     }
                     .padding(.vertical, 12)
                 }

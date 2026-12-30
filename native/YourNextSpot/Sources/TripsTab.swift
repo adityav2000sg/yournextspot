@@ -400,7 +400,7 @@ private struct NextTripCard: View {
                 TripScene(model: scene, onCard: true).frame(height: UIScreen.main.bounds.height < 700 ? 140 : 200)
                 HStack(alignment: .bottom, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(when).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
+                        Text(when).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.mark)
                         Text(trip.title).typo(.title).foregroundStyle(Ember.ink)
                         Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
                     }

@@ -259,7 +259,7 @@ struct GuideEditor: View {
     private func row(_ p: GuidePlace, _ i: Int, _ all: [GuidePlace]) -> some View {
         Button { taps += 1; editing = p } label: { lines(p).contentShape(Rectangle()) }
             .buttonStyle(.plain)
-            .swipeActions { Button("Remove", role: .destructive) { c.out.insert(p.key) } }
+            .swipeActions { Button("Remove", role: .destructive) { c.out.insert(p.key) }.tint(.red) }
             .accessibilityHint("Change what it says")
             .accessibilityActions {
                 if i > 0 { Button("Move up") { move(all, IndexSet(integer: i), i - 1) } }
@@ -287,7 +287,7 @@ private struct GuidePlaceEditor: View {
                     field(String(localized: "What to order"), $order, 120, "guideOrder")
                     field(String(localized: "Your line about it"), $line, 240, "guideLine")
                     Button("Leave it out of the guide", role: .destructive) { remove(); dismiss() }
-                        .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
+                        .font(.system(.body, weight: .semibold)).foregroundStyle(.red).frame(minHeight: 44)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)

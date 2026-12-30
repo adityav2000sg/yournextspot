@@ -354,7 +354,7 @@ struct AppNewsCards: View {
 
     private func card<C: View>(icon: String, title: String, close: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon).scaledFont(22, cap: 1.35).foregroundStyle(Theme.primaryText)
+            Image(systemName: icon).scaledFont(22, cap: 1.35).foregroundStyle(Ember.link)
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(Typo.headline)
                 content()

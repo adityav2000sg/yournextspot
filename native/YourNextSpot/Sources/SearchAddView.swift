@@ -180,7 +180,7 @@ struct SearchAddView: View {
             .padding(.vertical, 4)   // level with the pin, whose touch area is taller
             Spacer(minLength: 0)
             Button { focused = false; askedNear = true; note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
-                Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.link)
                     .frame(width: 40, height: 38).glass(Capsule(), shadow: false)
                     .frame(height: 44).contentShape(Rectangle())
             }
@@ -343,7 +343,7 @@ struct SearchAddView: View {
                 }
                 if history.count > 5 && !allVisits {
                     Button { withAnimation(Weight.fade) { allVisits = true } } label: {
-                        Text("Show all \(history.count)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                        Text("Show all \(history.count)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.pressable)

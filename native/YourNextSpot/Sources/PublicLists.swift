@@ -202,7 +202,7 @@ struct SharedListView: View {
             } label: {
                 Image(systemName: store.wantToGo.contains(p) ? "bookmark.fill" : (store.visited(p) ? "checkmark" : "plus"))
                     .scaledFont(16, .semibold, cap: 1.35)
-                    .foregroundStyle(on ? Ember.kicker : Ember.ink)
+                    .foregroundStyle(Ember.ink)
                     .frame(width: 44, height: 44)
                     .contentTransition(.symbolEffect(.replace))
             }

@@ -728,7 +728,7 @@ struct LogVisitView: View {
                             .transition(.opacity)
                     }
                     if asked > 0, rating == nil {
-                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.link)
+                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.mark)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
                     }
@@ -1406,7 +1406,7 @@ struct LogVisitView: View {
                 Text(spot.name).typo(.section)
                 Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 Button { choosingKind = true } label: {
-                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
                         .frame(minHeight: 30)
                 }
                 .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")

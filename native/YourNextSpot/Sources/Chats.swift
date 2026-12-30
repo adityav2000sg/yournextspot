@@ -159,7 +159,11 @@ final class Chats: ObservableObject {
         UserDefaults.standard.set(try? JSONEncoder().encode(all), forKey: Self.boxKey)
     }
 
-    private func count() { Store.shared.chatsWaiting = rows.values.filter { $0.unread > 0 && $0.friend.muted != true }.count }
+    private func count() {
+        // Who's muted is on the friends list, not in the chat.
+        let quiet = Set(Store.shared.friends.filter { $0.muted == true }.map(\.id))
+        Store.shared.chatsWaiting = rows.values.filter { $0.unread > 0 && !quiet.contains($0.friend.id) }.count
+    }
 
     // MARK: Reading
 

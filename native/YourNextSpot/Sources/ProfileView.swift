@@ -695,6 +695,11 @@ struct SignInButtons: View {
         buttons
         #endif
     }
+    /// Said before anyone signs in, with the terms one tap away.
+    private var agreement: AttributedString {
+        let s = String(localized: "By continuing, you say you're 16 or older and agree to the [Terms](\(AppConfig.apiBase.appendingPathComponent("terms").absoluteString)).")
+        return (try? AttributedString(markdown: s)) ?? AttributedString(s)
+    }
     private var buttons: some View {
         VStack(spacing: 12) {
             SignInWithAppleButton(.continue) { req in
@@ -720,8 +725,7 @@ struct SignInButtons: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text("You need to be 16 or over to use Chili.")
-                .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+            Text(agreement).font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Theme.primaryText).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             if session.busy { ProgressView().padding(.top, 4) }
         }

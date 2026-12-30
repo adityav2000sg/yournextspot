@@ -135708,31 +135708,31 @@
         }
       }
     },
-    "You need to be 16 or over to use Chili.": {
+    "By continuing, you say you're 16 or older and agree to the [Terms](%@).": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tienes que tener 16 años o más para usar Chili."
+            "value": "Al continuar, confirmas que tienes 16 años o más y aceptas los [Términos](%@)."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você precisa ter 16 anos ou mais para usar o Chili."
+            "value": "Ao continuar, você confirma que tem 16 anos ou mais e aceita os [Termos](%@)."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tens de ter 16 anos ou mais para usar o Chili."
+            "value": "Ao continuares, confirmas que tens 16 anos ou mais e aceitas os [Termos](%@)."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aby korzystać z Chili, musisz mieć co najmniej 16 lat."
+            "value": "Kontynuując, potwierdzasz, że masz co najmniej 16 lat, i akceptujesz [Warunki](%@)."
           }
         }
       }

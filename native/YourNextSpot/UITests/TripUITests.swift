@@ -318,7 +318,7 @@ final class TripUITests: XCTestCase {
             app.launchArguments = arguments("none", as: nil) + ["-ageBand", band, "-age.hadAccount", had]; app.launch()
             say("Milan next week"); app.buttons["Plan my trip"].tap()
             XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 20), band); XCTAssertFalse(head("Accounts are for people aged 16").exists, band)
-            XCTAssertTrue(app.staticTexts["You need to be 16 or over to use Chili."].exists); shot("a3 " + band); app.terminate()
+            XCTAssertTrue(head("By continuing, you say you're 16 or older").exists); shot("a3 " + band); app.terminate()
         }
     }
 

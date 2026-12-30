@@ -196,7 +196,10 @@ struct CurrencyPicker: View {
                 if query.isEmpty {
                     Section("Suggested") { ForEach(suggested, id: \.self) { row($0, note: $0 == local ? String(localized: "Where you ate") : nil) } }
                 }
-                Section(query.isEmpty ? "All currencies" : "Results") { ForEach(matches, id: \.self) { row($0) } }
+                Section(query.isEmpty ? "All currencies" : "Results") {
+                    if matches.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).listRowBackground(emberRow) }
+                    ForEach(matches, id: \.self) { row($0) }
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)

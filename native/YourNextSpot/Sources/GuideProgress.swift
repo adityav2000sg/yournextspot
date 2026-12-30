@@ -305,6 +305,7 @@ struct GuideBookView: View {
                     .accessibilityLabel("Loading the list")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 12)
             .padding(.bottom, Theme.clearTabBar)

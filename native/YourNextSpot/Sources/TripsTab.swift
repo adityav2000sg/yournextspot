@@ -295,6 +295,7 @@ struct TripChangeSheet: View {
                 EmberButton(title: String(localized: "Change my trip")) { go() }
                 if !Pro.shared.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.left") }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)

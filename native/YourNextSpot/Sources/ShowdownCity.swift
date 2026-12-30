@@ -62,6 +62,7 @@ struct CityPicker: View {
                     }
                     if missed { Text("Couldn't find that one. Try the city's full name.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 8) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.bottom, 32)
                 .disabled(busy)
             }

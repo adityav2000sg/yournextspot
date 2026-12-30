@@ -811,6 +811,7 @@ private struct ResultCard: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .padding(.bottom, 8)
             .background(Self.card, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))

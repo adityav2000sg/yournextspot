@@ -663,15 +663,22 @@ struct BothBeenList: View {
                 || ($0.place.city ?? "").localizedCaseInsensitiveContains(q) || ($0.place.cuisine ?? "").localizedCaseInsensitiveContains(q)
         }
         ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 16) }
-                    ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+            // Words or rows, never an empty card with the words under it, and always as wide as the phone.
+            Group {
+                if shown.isEmpty {
+                    Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 32)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
+                            if i > 0 { Hairline().padding(.leading, 16) }
+                            ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+                        }
+                    }
+                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .frame(maxWidth: .infinity)
             .padding(16)
-            if shown.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding() }
         }
         .background(Theme.ground)
         .searchable(text: $query, prompt: "Search places")

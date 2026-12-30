@@ -540,7 +540,7 @@ struct OutingInviteSheet: View {
         NavigationStack {
             ScrollView {
                 if let o = current {
-                    content(o).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
+                    content(o).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)

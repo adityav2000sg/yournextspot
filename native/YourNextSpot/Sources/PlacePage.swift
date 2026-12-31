@@ -308,7 +308,10 @@ struct PlacePage: View {
         Button("Add photo") { sheet = history.first.map { .edit($0) } ?? .log }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
     }
     @ViewBuilder private var theirSite: some View {
-        if let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+        // Apple gives apps none of the photos in Maps, but its own card of a place opens right here, with whatever it has.
+        if let item {
+            Button("Photos in Apple Maps") { placeCard = item }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
+        } else if let site = Self.site(info), SitePhotos.isTheirs(site) {
             Button("See photos on their site") { sheet = .web(site) }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
         }
     }

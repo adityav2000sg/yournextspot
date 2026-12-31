@@ -118,6 +118,19 @@ final class MenuUITests: XCTestCase {
         XCTAssertEqual(name.frame.maxY, foot, accuracy: 1, "The name moves when a photo comes")
     }
 
+    /// Apple's own card of a real place, opened inside Chili: what's in it, photos above all, is for a person to see.
+    func testApplesCard() {
+        for p in ["candlenut", "cicheti"] {
+            launch([], place: p)
+            let b = app.buttons["Photos in Apple Maps"]
+            XCTAssertTrue(b.waitForExistence(timeout: 20), "Apple doesn't know \(p)"); shot("apple-\(p)-page")
+            b.tap(); sleep(8); shot("apple-\(p)-card")
+            XCTAssertFalse(b.isHittable, "No card opened")
+            print("CARD", p, app.images.allElementsBoundByIndex.prefix(40).map { "\($0.label) \($0.frame)" })
+            app.swipeUp(); sleep(3); shot("apple-\(p)-card-2")
+        }
+    }
+
     /// Only to look at: Home, the lists and search, where most spots have no photo.
     func testLookAtSpotsWithoutPhotos() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")

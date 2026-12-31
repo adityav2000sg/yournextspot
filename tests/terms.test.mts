@@ -18,7 +18,9 @@ test("terms open Apple's licence until ours have a date, then they're ours", asy
   process.env.TERMS_FROM = "2 January 2027";
   const page = await (await fetch(url)).text();
   delete process.env.TERMS_FROM;
-  assert.match(page, /Last updated 2 January 2027/);
+  // The words' own date, whatever day they were put up.
+  assert.match(page, /Last updated 31 December 2026/);
+  assert.match(page, /crews you've joined/);
   assert.match(page, /This is illegal/);
   assert.doesNotMatch(page, /LAWYER|OWNER|\$\{|\*\*/);
 });

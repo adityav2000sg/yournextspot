@@ -1,10 +1,12 @@
 /**
  * Chili's own terms, at /terms. They go up only once Boss has read them and the app that does what they say is out:
- * TERMS_FROM in Railway is the date the page shows ("2 January 2027"). Until it's set, /terms opens Apple's standard licence,
- * so the app can link here already.
+ * TERMS_FROM in Railway puts them up. Until it's set, /terms opens Apple's standard licence, so the app can link here already.
  */
 export const APPLE_LICENCE = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 export const termsFrom = (): string | null => process.env.TERMS_FROM?.trim() || null;
+
+/** The date on the page. It changes with the words below, and they change only with Boss's yes. */
+export const TERMS_UPDATED = "31 December 2026";
 
 /** `to` is where to write to us, already a link. */
 export const termsBody = (to: string) => `<p>Chili is where you keep the restaurants, cafés and bars you've been to, and share them with friends if you want to. By using it, you agree to what's on this page. It's an agreement between you and Aditya Vaidya, who runs Chili ("we" and "us" below), and not with Apple. If you don't agree, please don't use Chili. You can write to us at ${to}.</p>
@@ -30,7 +32,7 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 </ul>
 <h2>How we protect people</h2>
 <ul>
-<li><b>Only friends can write to you.</b> A chat can only happen between two people who have both said yes to being friends, and there are no pictures in chats. Chats aren't open in every country. You can change a message for 15 minutes, or take it back at any time. Your friend sees when you've read something, unless you turn that off.</li>
+<li><b>Only friends, and crews you've joined, can write to you.</b> A chat is either between two people who have both said yes to being friends, or inside a crew. A crew can include people who aren't your friends, because anyone in it can add a friend or pass on its link. Being in a crew doesn't put you in its chat: we tell you that it's there, but you don't see its messages until you join it yourself, and you can leave whenever you like. Whoever started a crew can take people out. There are no pictures in chats. Chats aren't open in every country. You can change a message for 15 minutes, or take it back at any time. People in the chat see when you've read something, unless you turn that off.</li>
 <li><b>You choose who sees what.</b> You can keep a visit to yourself, hide all your visits, or mute or block anybody. If you block someone, neither of you sees the other.</li>
 <li><b>A word filter</b> checks comments, messages and the names of crews and shared lists as you send them. It compares them with a list of slurs and abusive phrases, and refuses the ones that match. It can't understand meaning, so it misses some things and sometimes stops harmless ones. If it stops something it shouldn't, write to us.</li>
 <li><b>Reports go to a person.</b> We act on illegal content once we know about it, and look first at anything that could put a child or somebody's life at risk.</li>
@@ -40,7 +42,7 @@ export const termsBody = (to: string) => `<p>Chili is where you keep the restaur
 </ul>
 <p>We don't check everything people share before others see it, and we can't promise to find or stop everything. If something is false, hurtful or uses your photo or words without permission, tell us: once we know, we look at it and take it down if it breaks these terms or the law. That goes for people and for places, on Chili or not. As far as the law allows, we aren't responsible for something nobody has told us about. What people write and post is theirs, not ours, and it doesn't mean we agree with it.</p>
 <h2>How to report something</h2>
-<p>Press and hold a visit, comment or message and choose Report. For a person, open their profile, tap the three dots and choose Report. If you think it breaks the law, choose "This is illegal". You can also email us, with or without an account.</p>
+<p>Press and hold a visit, comment or message and choose Report. For a person, open their profile, tap the three dots and choose Report. For a crew, open it, tap the three dots and choose Report crew: its name, who is in it and its latest messages then go to the person who deals with reports. If you think it breaks the law, choose "This is illegal". You can also email us, with or without an account.</p>
 <p>We never tell anybody who reported them. The person at Chili who deals with reports can see who sent each one. A post or comment you report is hidden from everyone but the person who wrote it straight away. We aim to look at every report within 24 to 48 hours. If we decide it's fine, it comes back.</p>
 <p>If somebody is in danger right now, call the emergency services first. Chili isn't one, and nobody watches it around the clock.</p>
 <h2>What happens next</h2>

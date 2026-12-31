@@ -158,6 +158,8 @@ struct PassportView: View {
             .task(id: store.spotCount) { await types.load() }
             #if DEBUG
             // -demo -tab passport -habits: Year on year (add -pro for all of it).
+            // Asked for here: a task on the card itself never ran, because the card is nothing until there's a twin.
+            .task(id: session.user?.id) { if session.user != nil { await TasteTwins.shared.load() } }
             .task { if Launch.once("-passportShare") { choosing = true }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }

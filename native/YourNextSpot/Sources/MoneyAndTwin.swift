@@ -265,6 +265,5 @@ struct TasteTwinCard: View {
                 }
             }
         }
-        .task(id: session.user?.id) { if session.user != nil { await twins.load() } }
     }
 }

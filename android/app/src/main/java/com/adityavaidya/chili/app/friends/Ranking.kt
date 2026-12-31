@@ -125,7 +125,12 @@ fun BothWantBand(m: Social.Want) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { FullName(place.name, step = TypoStep.Large, color = Ember.paper); Text(place.kindLine, style = Typo.secondary, color = place.experience.lightText) }
-                CreamButton(L("Make a plan")) { Leave.share(c, Social.planMessage(m)) }
+                // Your chat with them, with the place ready to send. With several, you say who. Nobody with chats: the share sheet.
+                val reach = if (Chats.isOn) m.friends.map { it.friend }.filter { f -> Chats.canChat?.contains(f.id) ?: true } else emptyList()
+                if (reach.size > 1) TapMenu(reach.map { f -> MenuItem(f.name, "bubble.left") { Chats.plan(place, f) } }, L("Make a plan")) {
+                    Box(Modifier.defaultMinSize(minHeight = 46.dp).background(Ember.cream, Capsule).padding(horizontal = 20.dp), Alignment.Center) { Text(L("Make a plan"), style = scaled(17f, FontWeight.SemiBold, 1.6f), color = Ember.emberLo) }
+                }
+                else CreamButton(L("Make a plan")) { if (reach.isEmpty()) Leave.share(c, Social.planMessage(m)) else Chats.plan(place, reach[0]) }
             }
         }
     }

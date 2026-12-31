@@ -177,8 +177,10 @@ fun BillTabRows(outing: Outing) {
         if (p != null) {
             Hairline(Modifier.padding(start = 16.dp))
             Row(Modifier.rowPress { if (TabStore.opens(p.key)) showing = p.key else { asked = p.key; ask = ProAsk.tab(TabStore.freeName) } }.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Text(L("Your tab with %@", p.first), Modifier.weight(1f), style = Typo.body, color = Ember.ink)
-                Text(p.totals.firstOrNull()?.words ?: L("Settled up"), style = Typo.headline, color = Ember.ink, maxLines = 1)
+                // Who owes whom, over everything between you: under one bill, a bare amount read as that bill's.
+                val t = p.totals.singleOrNull()
+                if (t != null) Text(if (t.amount > 0) L("%@ owes you %@", p.first, t.words) else L("You owe %@ %@", p.first, t.words), Modifier.weight(1f), style = Typo.body.copy(fontFeatureSettings = "tnum"), color = Ember.ink)
+                else { Text(L("Your tab with %@", p.first), Modifier.weight(1f), style = Typo.body, color = Ember.ink); if (p.totals.isEmpty()) Text(L("Settled up"), style = Typo.headline, color = Ember.ink, maxLines = 1) }
                 EmberChevron()
             }
         }

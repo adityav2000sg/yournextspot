@@ -126,7 +126,7 @@ fun FriendProfileView(friend: Friend) {
                 item { ProfileNote(L("You've asked to be friends. Their spots show up here when they say yes.")) }
                 item { RequestedButton(friend) }
             } else item { ProfileNote(L("You're not friends any more, so their spots are hidden.")) }
-        } else if (!s.sharing) hidden() else passport()
+        } else if (!s.sharing) hidden() else { if (Chats.isOn) item { com.adityavaidya.chili.app.chats.MessageButton(friend) }; passport() }
     } }
     PageBar(if (pastName) friend.name else "", Modifier.background(Theme.ground.copy(alpha = solid)), ground = false) {
         if (isFriend || page != null) TapMenu(buildList {
@@ -239,7 +239,7 @@ private fun inCity(p: Place, city: String?) = city == null || p.cityKey == city 
 
 @Composable
 private fun Recent(s: FriendSummary, city: String?, showAll: Boolean, more: () -> Unit) {
-    val pages = LocalPages.current; val visits = s.visits.filter { inCity(it.place, city) }
+    val pages = LocalPages.current; val visits = s.visits.filter { inCity(it.place, city) }.sortedByDescending { it.visitDate }
     Column(verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
         Text(city?.let { L("Recent in %@", locCity(it)) } ?: L("Recent spots"), Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
         if (visits.isEmpty()) Text(if (city == null) L("Nothing logged yet.") else L("Nothing in %@ yet.", locCity(city)), style = Typo.secondary, color = Ember.ink2)
@@ -284,7 +284,7 @@ private fun TheirMap(s: FriendSummary, city: String?) {
 private fun BothBeenRow(friend: Friend, both: FriendProfile.Both) {
     val pages = LocalPages.current; val place = remember(both) { both.place.place }
     @Composable fun verdict(who: String, v: Int?, n: Int?) { val r = v?.let { x -> Rating.entries.firstOrNull { it.raw == x } } ?: return
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { RatingMark(r, 18.dp); Text("$who: ${r.word}" + if ((n ?: 0) > 1) " ×$n" else "", style = Typo.subheadline, color = Ember.ink2) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { RatingMark(r, 18.dp); Text("$who: " + if ((n ?: 0) > 1) L("%@, %lld visits", r.word, n!!) else r.word, style = Typo.subheadline, color = Ember.ink2) } }
     Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(place)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         PlaceThumb(place, Modifier.size(56.dp), side = 56.dp, cornerRadius = 16f)
         Column(Modifier.weight(1f).words(), Arrangement.spacedBy(4.dp)) { Text(place.name, style = Typo.headline, color = Theme.ink); verdict(L("You"), both.mine, both.myVisits); verdict(FirstName.of(friend.name), both.theirs, both.theirVisits) }

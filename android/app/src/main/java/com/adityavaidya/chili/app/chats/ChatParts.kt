@@ -94,6 +94,20 @@ fun ChatStrip(title: String, words: String, close: () -> Unit) {
     }
 }
 
+/** The place a plan is about, above the box: nothing goes to your friend until you send it. */
+@Composable
+fun ReadyPlace(place: Place, first: String, send: () -> Unit, close: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        PlaceThumb(place, Modifier.size(52.dp).clearAndSetSemantics { }, side = 52.dp, cornerRadius = 12f)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Text(place.name, style = Typo.headline, color = Ember.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(L("Send it to %@, then pick a day together.", first), style = Typo.secondary, color = Ember.ink2)
+        }
+        CreamButton(L("Send"), action = send)
+        Box(Modifier.pressable(feel = null) { close() }.size(44.dp).semantics { contentDescription = L("Cancel") }, Alignment.Center) { Icon(sf("xmark"), null, Modifier.size(13.dp), tint = Ember.ink2) }
+    }
+}
+
 /** Your friend is writing: three dots, lit one after the other. */
 @Composable
 fun TypingBubble(first: String) {

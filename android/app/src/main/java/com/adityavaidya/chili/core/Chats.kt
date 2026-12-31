@@ -264,6 +264,15 @@ object Chats {
     var outbox by mutableStateOf(listOf<ChatOutgoing>()); private set
     /** Words the server wouldn't take: they go back in the box, with why. */
     var refused by mutableStateOf<Refused?>(null)
+    /** "Make a plan" was tapped: the place waits above the box in that chat, and goes when you send it. */
+    var ready by mutableStateOf(mapOf<String, Place>())
+    /** Opens the chat with a friend about a place. One they've already got in there isn't offered again. */
+    fun plan(p: Place, f: Friend) {
+        val there = rooms[f.id]?.cards?.values?.any { it.place.id == p.id && !ChatDay.over(it) } == true
+        ready = if (there) ready - f.id else ready + (f.id to p)
+        com.adityavaidya.chili.kit.nav.AppRouter.tab = "friends"; com.adityavaidya.chili.kit.nav.AppRouter.openChat = f
+    }
+
     /** The friend whose chat is on screen: their alerts stay quiet, because you're reading them. */
     var onScreen: String? = null
 
@@ -312,7 +321,7 @@ object Chats {
             if (drafts.isNotEmpty()) e.putString("chats.parked.drafts.$parkFor", Api.json.encodeToString(drafts))
             e.apply()
         }
-        rows = emptyMap(); canChat = null; rooms = emptyMap(); crews = emptyMap(); failed = emptySet(); outbox = emptyList(); refused = null; onScreen = null; loadedAt = null; sending = emptySet()
+        rows = emptyMap(); canChat = null; ready = emptyMap(); rooms = emptyMap(); crews = emptyMap(); failed = emptySet(); outbox = emptyList(); refused = null; onScreen = null; loadedAt = null; sending = emptySet()
         seen = emptyMap(); receipts = true; readUpTo.clear(); typedAt.clear(); drafts = emptyMap()
         prefs.edit().remove(boxKey).remove(draftKey).apply()
         Store.chatsWaiting = 0
@@ -864,6 +873,8 @@ object ChatPlans {
     }
     /** Your visit from that plan. */
     fun visit(c: ChatCard): Visit? = Store.visits(c.place).firstOrNull { fits(it.visitDate, c) }
+    /** The chat where a day was picked for this place around then. Its card asks how it was, with whoever went on it already. */
+    fun chat(place: Place, on: Instant): String? = Chats.rooms.entries.firstOrNull { (_, r) -> r.cards.values.any { it.place.id == place.id && fits(on, it) && visit(it) == null } }?.key
     /** Theirs, once you may see it. */
     fun theirs(c: ChatCard, friend: Friend): Rating? =
         visit(c)?.outingId?.let { OutingStore.byId[it] }?.people?.firstOrNull { it.id == friend.id }?.rating

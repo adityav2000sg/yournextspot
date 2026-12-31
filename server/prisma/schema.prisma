@@ -127,6 +127,8 @@ model User {
   tripCountry            String?
   /// Changes made to the free trip without Pro: two, then more are Pro's.
   tripChanges            Int       @default(0)
+  /// { token, places }: the places they named in setup and sent to friends (lib/three.ts). Null: never sent.
+  three                  Json?
   // Whose tab is theirs for good without Pro: the first friend's they opened (lib/tab.ts key).
   tabFree                String?
   tabLinks               TabLink[]

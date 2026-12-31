@@ -13,9 +13,10 @@ import { crewLinkPeek } from "./crews.js";
 import { crewToken } from "../lib/crewLinks.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
+import { drawable, threeCity, threeLine, threeOf, threePicture, threeTitle, THREE_LOOK } from "../lib/three.js";
 import { guestLinkExpired, guestsBesides, shares, type Bill } from "../lib/outings.js";
 import { debtsOf, nameKey, shareKey, showMoney, toCents, userKey } from "../lib/tab.js";
-import { APPLE_LICENCE, termsBody, termsFrom } from "../lib/terms.js";
+import { APPLE_LICENCE, TERMS_UPDATED, termsBody, termsFrom } from "../lib/terms.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -201,6 +202,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p><b>Public:</b> anyone signed in to Chili can open your profile and follow you, and sees your visits: the place, your verdict, what you ordered, your note, your photos and videos, and the month you went. They also see who follows you and who you follow.</p>
 <p><b>Private:</b> people ask to follow you, and see none of that until you say yes. Until then they see your name, username, profile photo, how many places you've logged, and how many people you follow and are followed by.</p>
 <p><b>Friends</b> are two people who follow each other. Only friends see the exact day of a visit, and only friends can see who you were with and what you paid, if you switch each of those on. If you turn off "Let people see my visits", nobody sees them, whichever account you have.</p>
+<p><b>Shared visits:</b> when you say you were on a visit with someone, everyone on it sees your name and its place, day and bill, and your rating there once you've added one, also people who aren't your friends and whichever settings you choose above. Your photos and videos on it are shown only to people who can see them on your other visits. If you had an account before 1.3.6 and haven't chosen public or private yet, the friends who were with you see them too.</p>
 <p>If you had an account before 1.3.6, nothing opens up by itself: until you choose public or private, only friends you've accepted can see your visits, as before. If you make a private account public, the people waiting for your yes become followers. If you make a public account private, the followers you have stay, and you can remove any of them; they aren't told.</p>
 <p>If you follow someone, or they follow you, your name and profile photo can appear in their lists of followers, even if your own account is private. Anyone you've blocked can't see you anywhere in Chili, and stops following you.</p>
 <p>If you turn on "Public best-spots page" in your profile, anyone with your link can see your top 10 places: each place's name, type and area, and whether you'd go back. Never dates, notes, photos or who you went with. It's off until you turn it on, search engines are asked not to list it, and turning it off hides it straight away.</p>
@@ -211,14 +213,16 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>If a friend sends you a link to a visit you shared, its page shows who sent it, the place, the day, how many of you were there, whether your friend has rated it and added photos (never what they said, or the photos), and your part of the bill if there is one, so keep the link to yourself. It works for one person, and stops after 60 days. Until 30 December 2026 you could also rate the visit on that page. If you did, we keep that verdict with the name your friend typed for you, and your friend and the others who were there can see it. It's deleted with the visit, or when your friend takes your name off it.</p>
 <h2>Likes, comments, crews and shared lists</h2>
 <p>Likes and comments you leave on a visit are seen by the person whose visit it is and by everyone who can see that visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed. Whoever at Chili deals with a report can see who sent it. The person it's about is never told.</p>
-<h2>Messages between friends</h2>
+<h2>Messages between friends and in crews</h2>
 <p>In versions of Chili with chats, you can write to a friend and send them places. Only the two of you see that chat, and only while you're friends. We keep what you send (your words, the place, any link with it, your reactions, who wants to go and the day you pick) on our servers so it's on both phones. We also keep how far each of you has got in the chat, so you can see that a message has arrived or been read. You can switch off read in Chili, and then neither of you sees it. Messages are encrypted on their way to us, but they aren't end-to-end encrypted: if someone reports one, an editor reads that message to deal with it, and a word filter checks messages as they're sent. We don't read your chats otherwise, and nothing in them is used for ads. Alerts about a message pass through Apple and can show its words; you can switch them off.</p>
 <p>Take back a message and it goes from both phones. If you delete your account, your chats go with it. A message someone reported stays on the report. Our nightly backups are deleted after 30 days, so a copy can last that long there.</p>
+<p>A crew can have a chat too. A crew can include people who aren't your friends, and being in one doesn't put you in its chat: you choose to join it. Everybody in the chat sees your name, your photo and what you write there, except somebody you've blocked or who has blocked you, and people only see what's written after they joined. We keep the places, votes and trips sent in it like any other message. A trip goes with its days and places, and with nothing from your calendar. If you leave, what you wrote stays for the people who were there, and you can take it back before you go. If somebody reports a crew, its name, who is in it and its latest messages go to the person who deals with reports.</p>
 <h2>Links you share with Chili</h2>
 <p>Share a TikTok or a web page with Chili and our server reads its title and caption to look for the place. We don't keep them, unless you send the place to a friend, when the link goes with it. For Instagram we don't open the page: you tell Chili which place it is, or share a screenshot, which your phone reads itself.</p>
 <p>When you say which place a post is about, we keep the post's address and that place, so the next person who shares the same post doesn't have to look for it. Nobody is told it was you. Delete your account and your answers go with it.</p>${inboxOn() ? `
 <p>If you connect Instagram, you can also send a Reel or post to @chili.app as a message. Instagram passes messages sent there to our server. We keep the number Instagram gives your account, so we know it's you, and the place names in the post's title until you've picked the place, for 30 days at most. We don't keep the video, its caption or anything you write there. Disconnect at any time and it's all deleted.</p>` : ""}
 <h2>Pages you choose to share</h2>
+<p>If you send friends the three places you named when you set Chili up, anyone with that link sees your first name and those places: their names, types and areas, nothing else. </p>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>
 <p>We count which days you open the app and where you first came from (for example a friend's invite link), to understand how Chili grows. When you set Chili up, we add one to a daily count for each setup screen reached, with nothing that says it was you. If your phone sends Apple's crash and performance reports, we keep those for a few weeks to fix bugs; they contain app details, not your data. None of this is used for ads or shared with anyone.</p>
@@ -237,7 +241,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 });
 
 pagesRouter.get("/terms", (_req, res) => {
-  const from = termsFrom();
+  const from = termsFrom() && TERMS_UPDATED;
   res.set("Cache-Control", "no-cache");
   if (!from) return res.redirect(302, APPLE_LICENCE);
   res.type("html").send(page("Terms", `
@@ -264,7 +268,7 @@ pagesRouter.get("/parents", (_req, res) => {
 </ul>
 <p>Apple's own guide: <a class="inline" href="https://support.apple.com/108806">Use Screen Time on your iPhone and iPad</a>.</p>
 <h2>If something is wrong</h2>
-<p>Any post, comment, message or person can be reported in the app, and one reason is "A child is being harmed". We look at those before anything else. They can also block somebody, who then can't see them or write to them.</p>
+<p>Any post, comment, message or person can be reported in the app, and one reason is "A child is being harmed". We look at those before anything else. They can also block somebody, who then can't see them or write to them. In some countries a crew has a chat, and a crew can include people your child isn't friends with. Your child is only in that chat if they choose to join it, and can leave it at any time.</p>
 <p>If a child is in danger now, call the police first. In the UAE, that's 999, and the Ministry of Interior's child protection line is 116111.</p>
 <h2>If it's getting too much</h2>
 <p>Alerts can be turned off one kind at a time in Profile, then Notifications. An account can be deleted in Profile at any time, straight away.</p>
@@ -352,14 +356,19 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   const c = inviter ? crewToken(req.query.c) : null;
   const peek = c ? await crewLinkPeek(c, ip).catch(() => null) : null;
   const crew = peek && peek.inviterId === inviter!.id ? peek.crew : null;
-  const query = [k && `k=${k}`, crew && `c=${c}`].filter(Boolean).join("&");
+  // Or the three places they named in setup, (lib/three.ts).
+  const three = inviter && !crew ? await threeOf(inviter.id, req.query.t) : null;
+  const query = [k && `k=${k}`, crew && `c=${c}`, three && `t=${req.query.t}`].filter(Boolean).join("&");
   const appLink = esc(`yournextspot://invite/${code}${query ? `?${query}` : ""}`);
   const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id, justMe: false } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";
   const crewName = crew ? esc(crew.name) : "";
-  const title = crew ? `Join ${crewName} on Chili` : first ? `${who} invited you to Chili` : "You're invited to Chili";
+  const threeName = three ? esc(threeTitle(first, three)) : "";
+  const title = crew ? `Join ${crewName} on Chili` : three ? threeName : first ? `${who} invited you to Chili` : "You're invited to Chili";
   const desc = crew
     ? `${crew.count > 1 ? `${crew.count} people so far. ` : ""}One list, one map of everywhere you all eat and drink, and whose turn it is to pick.`
+    : three
+    ? three.map((t) => esc(t.name)).join(", ")
     : spots > 1
     ? `${who} has logged ${spots} spots. Swap restaurants, cafés and bars, and see where they'd go back.`
     : "Log every restaurant, café and bar you love, and swap spots with friends.";
@@ -369,10 +378,10 @@ pagesRouter.get("/invite/:code", async (req, res) => {
 <meta property="og:site_name" content="Chili">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
-<meta property="og:image" content="${base}/og/invite.jpg">
+<meta property="og:image" content="${three && drawable(three, first) ? `${base}/og/three/${code}/${req.query.t}.png` : `${base}/og/invite.jpg`}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Chili app icon: You're invited to Chili for iPhone">
-<meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
+<meta property="og:image:alt" content="${three ? desc : "The Chili app icon: You're invited to Chili for iPhone"}">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}${three ? `?${esc(query)}` : ""}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">${device === "android" ? "" : `
 <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`}`;
@@ -380,17 +389,29 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   // A code nobody has any more brings in no friend, so the page promises none.
   const next = inviter
     ? nextStep({
-        device, ct: crew ? "crew" : "invite", why: desc, appLink,
+        device, ct: crew ? "crew" : three ? "three" : "invite", why: three ? THREE_WHY(them) : desc, appLink,
         carry: `${base}/invite/${code}${query ? `?${query}` : ""}`, self: `${base}/invite/${code}${query ? `?${query}` : ""}`,
-        android: `${desc} Chili is on iPhone for now, so there's nothing to install on this phone yet.`,
+        android: `${three ? "" : `${desc} `}Chili is on iPhone for now, so there's nothing to install on this phone yet.`,
         then: crew ? `Make your account. You're in the crew, and friends with ${them}.` : `Make your account. You're friends with ${them}.`,
         note: `No Paste button? Tap this link again once Chili's on your iPhone, or type <span class="code">${code}</span> in Friends.`,
       })
     : `<p>${desc}</p>${device === "android" ? "<p>Chili is on iPhone for now, so there's nothing to install on this phone yet.</p>" : `<a class="btn ember" href="${storeLink("invite")}">Get Chili, it's free</a>`}`;
   res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `${GUEST_STYLE}
-<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>
-<h1>${crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+${three ? "" : `<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>`}
+<h1>${three ? threeName : crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+${three ? `<ul class="three">${three.map((t) => `<li style="background:linear-gradient(200deg,${THREE_LOOK[t.experience].join(",")})"><b>${esc(t.name)}</b><span>${esc(threeLine(t, threeCity(three)))}</span></li>`).join("")}</ul>` : ""}
 ${next}`, meta));
+});
+const THREE_WHY = (them: string) => `Add yours and ${them} can see them.`;
+
+/** The picture under a link with someone's three on it. */
+pagesRouter.get("/og/three/:code/:file", async (req, res) => {
+  const token = /^(.{12})\.png$/.exec(req.params.file)?.[1];
+  const inviter = await findInviter(cleanInviteCode(req.params.code), req.ip || "unknown");
+  const three = inviter && token ? await threeOf(inviter.id, token) : null, first = firstNameOf(inviter?.displayName);
+  if (!three || !drawable(three, first)) return res.redirect(302, "/og/invite.jpg");
+  // Not for long: the places can change under the same link.
+  res.set("Cache-Control", "public, max-age=600").type("png").send(threePicture(first, three));
 });
 
 /**
@@ -534,6 +555,7 @@ pagesRouter.get("/o/:token/invite/:code", (req, res) => res.redirect(302, `/o/${
 // The button is on the first screen of the smallest iPhone, under the longest names.
 const GUEST_STYLE = `<style>
   main{padding-top:20px} .icon{width:52px;height:52px;border-radius:12px;margin-bottom:14px} h1{font-size:clamp(28px,9vw,38px);overflow-wrap:anywhere}
+  .three{list-style:none;margin:20px 0;padding:0;display:grid;gap:10px} .three li{padding:16px 18px;border-radius:22px;color:#FFF5EA;overflow-wrap:anywhere} .three b{display:block;font:600 23px/1.15 Bric,-apple-system,sans-serif} .three span{font-size:15px;opacity:.86}
   dl{margin:16px 0;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);padding:2px 18px}
   dl div{display:flex;gap:16px;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid rgba(255,255,255,.1)} dl div:first-child{border-top:0}
   dt{flex:none;max-width:50%;color:rgba(247,238,230,.72);overflow-wrap:anywhere} dd{margin:0;text-align:right;font-weight:600;color:#F7EEE6;min-width:0;overflow-wrap:anywhere}

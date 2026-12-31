@@ -243,8 +243,9 @@ crewsRouter.post("/crews/:id/list", requireAuth, async (req, res) => {
     update: {},
   });
   await prisma.crew.update({ where: { id: crew.id }, data: { updatedAt: new Date() } });
-  res.status(204).end();
+  // Before the answer, so whoever opens the chat straight after sees the line.
   if (!crew.places.some((p) => p.placeKey === body.data.placeKey)) await saidInChat(crew.id, userId, body.data.place).catch((e) => console.error("crew list line", e));
+  res.status(204).end();
 });
 
 /** "Dan put Red Frog on the list", in the crew's chat, when Dan is in it. A quiet line: nobody is alerted. */

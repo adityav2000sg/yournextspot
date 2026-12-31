@@ -21,6 +21,7 @@ import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { canClean } from "../lib/cleanMedia.js";
 import { mask, unmask } from "../lib/mask.js";
+import { saveThree, threeBody } from "../lib/three.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
 import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
@@ -158,6 +159,8 @@ function serializeMe(user: {
     // "public" or "private", the Instagram way (lib/follows.ts). Null: not chosen, so friends only, as before.
     account: asAccount(user.account),
     follows: env.follows,
+    // Setup ends with sending your three places to friends (lib/three.ts).
+    shareThree: env.shareThree,
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -491,7 +494,8 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   if (data.account) {
     const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { account: true } });
     if (cur?.account !== data.account) {
-      if (!accountTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
+      // Closing an account always works, however often it was opened today. Only going public counts.
+      if (data.account === "public" && !accountTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
       // Whoever may see your visits sees the photos on them and your lists of people, as on Instagram.
       data.publicProfile = true;
       data.sharePhotos = true;
@@ -970,7 +974,8 @@ nativeRouter.get("/pulse", requireAuth, async (req, res) => {
     ), o AS (SELECT "outingId" FROM "OutingMember" WHERE "userId" = ${id} AND status IN ('invited', 'joined'))
     SELECT md5(concat_ws('|',
       (SELECT string_agg(k, ',' ORDER BY k) FROM f),
-      (SELECT concat(count(*), '/', count(*) FILTER (WHERE status = 'pending'), '/', max("createdAt")) FROM "Follow" WHERE "followerId" = ${id} OR "followeeId" = ${id}),
+      -- Your own yes isn't news to you: a beat for it reloads the page under the Follow back it just showed.
+      (SELECT concat(count(*), '/', count(*) FILTER (WHERE status = 'pending' AND "followerId" = ${id}), '/', max("createdAt")) FROM "Follow" WHERE "followerId" = ${id} OR "followeeId" = ${id}),
       (SELECT count(*)::text || max(m."updatedAt")::text FROM "OutingMember" m JOIN o USING ("outingId")),
       (SELECT count(*)::text || max(x."updatedAt")::text FROM "Outing" x JOIN o ON o."outingId" = x.id),
       (SELECT count(*)::text || max(v."updatedAt")::text FROM "VisitEntry" v JOIN f ON f.other = v."userId" AND f.status = 'accepted' WHERE v.verdict IS NOT NULL AND NOT v."justMe")
@@ -1364,6 +1369,20 @@ const reportTries = slidingWindow(30, 24 * 3_600_000, "native.reportTries");  //
 nativeRouter.get("/invite/:code", async (req, res) => {
   const inviter = await findInviter(cleanInviteCode(req.params.code), req.ip || "unknown");
   res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName) });
+});
+
+const threeTries = slidingWindow(60, 24 * 3_600_000, "native.threeTries");
+/** Your three places, ready to send: your own invite link, with them on it. */
+nativeRouter.put("/three", requireAuth, async (req, res) => {
+  const userId = me(req).userId, body = threeBody.safeParse(req.body);
+  if (!env.shareThree) return res.status(404).json({ error: "That's switched off for now." });
+  if (!body.success) return res.status(400).json({ error: "Those places didn't come through. Try again." });
+  if (!threeTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { friendCode: true, inviteCode: true } });
+  const code = u.friendCode ?? u.inviteCode;
+  if (!code) return res.status(409).json({ error: "Your invite isn't ready yet. Try again in a moment." });
+  const token = await saveThree(userId, body.data.places);
+  res.json({ url: `${env.publicWebBase}/invite/${code}?k=${inviteKey(userId)}&t=${token}` });
 });
 
 /**

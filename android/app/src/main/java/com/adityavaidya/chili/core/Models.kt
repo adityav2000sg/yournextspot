@@ -304,11 +304,6 @@ data class Visit(
     val order: String? get() = answer("order")
     val photos: Int get() = photoFiles.size
 
-    /** In this calendar month of this year (Facts' calendar). */
-    fun isIn(year: Int, month: Int): Boolean {
-        val d = (day ?: dayKey(visitDate)).split("-").mapNotNull { it.toIntOrNull() }
-        return d.size == 3 && d[0] == year && d[1] == month
-    }
 
     /** This edit put onto the visit as it is now: what it left as it was in `base` stays as `now` has it. */
     fun edited(since: Visit, onto: Visit): Visit {

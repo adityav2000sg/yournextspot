@@ -222,6 +222,7 @@ struct PlaceHero<Lead: View>: View {
     var height: CGFloat = 216
     @ViewBuilder var lead: Lead
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var wordsHeight: CGFloat = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             lead.padding(.bottom, 4)
@@ -229,11 +230,13 @@ struct PlaceHero<Lead: View>: View {
             Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(Ember.paper.opacity(0.9))
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
             .padding(.horizontal, 20).padding(.vertical, 16)
             // Taller when a long name in large text needs it: at a fixed height the top of the name was cut off.
             .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
             .fixedSize(horizontal: false, vertical: true)
-            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3)) }
+            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3,
+                                                               street: wordsHeight > 0 ? max(0, 1 - (wordsHeight + 28) / max(height, wordsHeight + 32)) : nil)) }
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()

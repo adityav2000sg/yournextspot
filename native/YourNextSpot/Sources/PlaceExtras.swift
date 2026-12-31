@@ -692,6 +692,8 @@ struct PlaceThumb: View {
     var hero = false
     /// Words sit on this picture from here down (0 is the top, 1 the foot): a photo is shaded for them, and the light keeps clear.
     var words: CGFloat? = nil
+    /// Where the words really begin, when the caller has measured them: with no photo, the map of its street goes down to there.
+    var street: CGFloat? = nil
     /// The kind in a small badge on the corner of a photo. Without a photo the picture already says it.
     var badge = false
     @State private var image: UIImage?
@@ -700,8 +702,8 @@ struct PlaceThumb: View {
     @Environment(\.noStreet) private var noStreet
     @Environment(\.colorScheme) private var scheme
 
-    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, badge: Bool = false) {
-        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.badge = badge
+    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false) {
+        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge
         let c = PlaceImages.shared.ready(place, size: size)
         _image = State(initialValue: c); _looked = State(initialValue: c != nil)
     }
@@ -714,11 +716,12 @@ struct PlaceThumb: View {
                     .transition(.opacity)
             } else if hero {
                 GeometryReader { g in
-                    if !noStreet, place.hasStreet, g.size.height * (words ?? 1) >= 104 {
+                    let end = (g.size.height * (street ?? words ?? 1)).rounded()
+                    if !noStreet, place.hasStreet, end >= 68 {
                         // Words in cream sit under it, so it's the street at night, whatever the mode.
                         VStack(spacing: 0) {
-                            StreetMap(place: place).frame(height: (g.size.height * (words ?? 1)).rounded())
-                            if words != nil { Ember.char }
+                            StreetMap(place: place).frame(height: end)
+                            if words != nil { Theme.card }   // a card's own ground: the page's would leave it without edges
                         }
                         .environment(\.colorScheme, words == nil ? scheme : .dark)
                     } else {

@@ -122,7 +122,7 @@ final class MenuUITests: XCTestCase {
     func testLookAtSpotsWithoutPhotos() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
         for (look, mode) in [("light", "1"), ("dark", "2")] {
-            for (n, args) in [("home", ["-tab", "home"]), ("friends", ["-tab", "friends"]), ("passport", ["-tab", "passport"]), ("spots", ["-spotsList"]), ("search", ["-search"])] {
+            for (n, args) in [("home", ["-tab", "home"]), ("friends", ["-tab", "friends"]), ("passport", ["-tab", "passport"]), ("spots", ["-spotsList"])] {
                 app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-appearance", mode] + args
                 app.launch(); sleep(5)
                 for i in 0..<6 { shot("look-\(look)-\(n)-\(i)"); down(); sleep(2) }

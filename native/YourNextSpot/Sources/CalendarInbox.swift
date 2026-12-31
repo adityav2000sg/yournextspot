@@ -32,6 +32,8 @@ struct WalkBackView: View {
     /// The question on the page. It stays until it's answered, even when an older find arrives.
     @State private var now: CalendarFind?
     @State private var yes = false
+    /// Just said yes: "Rate it later" lands where that button was, so a second touch there mustn't skip the verdict.
+    @State private var settling = false
     /// Days of this place you say you weren't there.
     @State private var off: Set<String> = []
     @State private var picked: Rating?
@@ -181,7 +183,7 @@ struct WalkBackView: View {
                     Button("Decide later") { putOff(f) }.buttonStyle(QuietButtonStyle(height: 52))
                 }
             } else if yes {
-                Button("Rate it later") { putOff(f) }.buttonStyle(QuietButtonStyle(height: 52))
+                Button("Rate it later") { if !settling { putOff(f) } }.buttonStyle(QuietButtonStyle(height: 52))
             } else {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
@@ -189,6 +191,8 @@ struct WalkBackView: View {
                     EmberButton(title: String(localized: "I was here"), icon: "checkmark") {
                         answers.confirm(f.bookings.map(WaitingInbox.rateID))
                         withAnimation(Weight.settle) { yes = true }
+                        settling = true
+                        Task { try? await Task.sleep(for: .milliseconds(700)); settling = false }
                     }
                     .accessibilityIdentifier("walk.yes")
                 }

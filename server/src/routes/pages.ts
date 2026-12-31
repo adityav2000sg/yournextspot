@@ -13,6 +13,7 @@ import { crewLinkPeek } from "./crews.js";
 import { crewToken } from "../lib/crewLinks.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
+import { drawable, threeCity, threeLine, threeOf, threePicture, threeTitle, THREE_LOOK } from "../lib/three.js";
 import { guestLinkExpired, guestsBesides, shares, type Bill } from "../lib/outings.js";
 import { debtsOf, nameKey, shareKey, showMoney, toCents, userKey } from "../lib/tab.js";
 import { APPLE_LICENCE, termsBody, termsFrom } from "../lib/terms.js";
@@ -220,6 +221,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>When you say which place a post is about, we keep the post's address and that place, so the next person who shares the same post doesn't have to look for it. Nobody is told it was you. Delete your account and your answers go with it.</p>${inboxOn() ? `
 <p>If you connect Instagram, you can also send a Reel or post to @chili.app as a message. Instagram passes messages sent there to our server. We keep the number Instagram gives your account, so we know it's you, and the place names in the post's title until you've picked the place, for 30 days at most. We don't keep the video, its caption or anything you write there. Disconnect at any time and it's all deleted.</p>` : ""}
 <h2>Pages you choose to share</h2>
+<p>If you send friends the three places you named when you set Chili up, anyone with that link sees your first name and those places: their names, types and areas, nothing else. </p>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>
 <p>We count which days you open the app and where you first came from (for example a friend's invite link), to understand how Chili grows. When you set Chili up, we add one to a daily count for each setup screen reached, with nothing that says it was you. If your phone sends Apple's crash and performance reports, we keep those for a few weeks to fix bugs; they contain app details, not your data. None of this is used for ads or shared with anyone.</p>
@@ -353,14 +355,19 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   const c = inviter ? crewToken(req.query.c) : null;
   const peek = c ? await crewLinkPeek(c, ip).catch(() => null) : null;
   const crew = peek && peek.inviterId === inviter!.id ? peek.crew : null;
-  const query = [k && `k=${k}`, crew && `c=${c}`].filter(Boolean).join("&");
+  // Or the three places they named in setup, (lib/three.ts).
+  const three = inviter && !crew ? await threeOf(inviter.id, req.query.t) : null;
+  const query = [k && `k=${k}`, crew && `c=${c}`, three && `t=${req.query.t}`].filter(Boolean).join("&");
   const appLink = esc(`yournextspot://invite/${code}${query ? `?${query}` : ""}`);
   const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id, justMe: false } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";
   const crewName = crew ? esc(crew.name) : "";
-  const title = crew ? `Join ${crewName} on Chili` : first ? `${who} invited you to Chili` : "You're invited to Chili";
+  const threeName = three ? esc(threeTitle(first, three)) : "";
+  const title = crew ? `Join ${crewName} on Chili` : three ? threeName : first ? `${who} invited you to Chili` : "You're invited to Chili";
   const desc = crew
     ? `${crew.count > 1 ? `${crew.count} people so far. ` : ""}One list, one map of everywhere you all eat and drink, and whose turn it is to pick.`
+    : three
+    ? three.map((t) => esc(t.name)).join(", ")
     : spots > 1
     ? `${who} has logged ${spots} spots. Swap restaurants, cafés and bars, and see where they'd go back.`
     : "Log every restaurant, café and bar you love, and swap spots with friends.";
@@ -370,10 +377,10 @@ pagesRouter.get("/invite/:code", async (req, res) => {
 <meta property="og:site_name" content="Chili">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
-<meta property="og:image" content="${base}/og/invite.jpg">
+<meta property="og:image" content="${three && drawable(three, first) ? `${base}/og/three/${code}/${req.query.t}.png` : `${base}/og/invite.jpg`}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Chili app icon: You're invited to Chili for iPhone">
-<meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
+<meta property="og:image:alt" content="${three ? desc : "The Chili app icon: You're invited to Chili for iPhone"}">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}${three ? `?${esc(query)}` : ""}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">${device === "android" ? "" : `
 <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`}`;
@@ -381,17 +388,29 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   // A code nobody has any more brings in no friend, so the page promises none.
   const next = inviter
     ? nextStep({
-        device, ct: crew ? "crew" : "invite", why: desc, appLink,
+        device, ct: crew ? "crew" : three ? "three" : "invite", why: three ? THREE_WHY(them) : desc, appLink,
         carry: `${base}/invite/${code}${query ? `?${query}` : ""}`, self: `${base}/invite/${code}${query ? `?${query}` : ""}`,
-        android: `${desc} Chili is on iPhone for now, so there's nothing to install on this phone yet.`,
+        android: `${three ? "" : `${desc} `}Chili is on iPhone for now, so there's nothing to install on this phone yet.`,
         then: crew ? `Make your account. You're in the crew, and friends with ${them}.` : `Make your account. You're friends with ${them}.`,
         note: `No Paste button? Tap this link again once Chili's on your iPhone, or type <span class="code">${code}</span> in Friends.`,
       })
     : `<p>${desc}</p>${device === "android" ? "<p>Chili is on iPhone for now, so there's nothing to install on this phone yet.</p>" : `<a class="btn ember" href="${storeLink("invite")}">Get Chili, it's free</a>`}`;
   res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `${GUEST_STYLE}
-<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>
-<h1>${crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+${three ? "" : `<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>`}
+<h1>${three ? threeName : crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+${three ? `<ul class="three">${three.map((t) => `<li style="background:linear-gradient(200deg,${THREE_LOOK[t.experience].join(",")})"><b>${esc(t.name)}</b><span>${esc(threeLine(t, threeCity(three)))}</span></li>`).join("")}</ul>` : ""}
 ${next}`, meta));
+});
+const THREE_WHY = (them: string) => `Add yours and ${them} can see them.`;
+
+/** The picture under a link with someone's three on it. */
+pagesRouter.get("/og/three/:code/:file", async (req, res) => {
+  const token = /^(.{12})\.png$/.exec(req.params.file)?.[1];
+  const inviter = await findInviter(cleanInviteCode(req.params.code), req.ip || "unknown");
+  const three = inviter && token ? await threeOf(inviter.id, token) : null, first = firstNameOf(inviter?.displayName);
+  if (!three || !drawable(three, first)) return res.redirect(302, "/og/invite.jpg");
+  // Not for long: the places can change under the same link.
+  res.set("Cache-Control", "public, max-age=600").type("png").send(threePicture(first, three));
 });
 
 /**
@@ -535,6 +554,7 @@ pagesRouter.get("/o/:token/invite/:code", (req, res) => res.redirect(302, `/o/${
 // The button is on the first screen of the smallest iPhone, under the longest names.
 const GUEST_STYLE = `<style>
   main{padding-top:20px} .icon{width:52px;height:52px;border-radius:12px;margin-bottom:14px} h1{font-size:clamp(28px,9vw,38px);overflow-wrap:anywhere}
+  .three{list-style:none;margin:20px 0;padding:0;display:grid;gap:10px} .three li{padding:16px 18px;border-radius:22px;color:#FFF5EA;overflow-wrap:anywhere} .three b{display:block;font:600 23px/1.15 Bric,-apple-system,sans-serif} .three span{font-size:15px;opacity:.86}
   dl{margin:16px 0;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);padding:2px 18px}
   dl div{display:flex;gap:16px;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid rgba(255,255,255,.1)} dl div:first-child{border-top:0}
   dt{flex:none;max-width:50%;color:rgba(247,238,230,.72);overflow-wrap:anywhere} dd{margin:0;text-align:right;font-weight:600;color:#F7EEE6;min-width:0;overflow-wrap:anywhere}

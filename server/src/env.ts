@@ -123,6 +123,8 @@ export const env = {
   // The app may show photos from places' own websites, with whose they are beside them. Only SITE_PHOTOS=1 turns them on.
   /** Following and public accounts (lib/follows.ts). FOLLOWS_OFF=1 closes every account to anyone but friends at once, and the app hides it. */
   follows: (process.env.FOLLOWS_OFF ?? "").trim() !== "1",
+  /** Sharing your three with friends at the end of setup (lib/three.ts). SHARE_THREE_OFF=1 drops the step and turns those links into plain invites. */
+  shareThree: (process.env.SHARE_THREE_OFF ?? "").trim() !== "1",
   sitePhotos: (process.env.SITE_PHOTOS ?? "").trim() === "1",
   // Never in these countries, whatever SITE_PHOTOS says: SITE_PHOTOS_NOT_IN="AE,DE".
   sitePhotosNotIn: (process.env.SITE_PHOTOS_NOT_IN ?? "").toUpperCase().split(",").map((s) => s.trim()).filter((s) => /^[A-Z]{2}$/.test(s)),

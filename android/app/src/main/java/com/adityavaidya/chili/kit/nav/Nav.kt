@@ -91,6 +91,10 @@ object Route {
     data object YearHabits : Page
     data object HotTakes : Page
     data object YourPast : Page
+    data object YourYears : Page
+    /** Every visit with someone, and every visit of one year. */
+    data class VisitsWith(val name: String, val kind: Experience?) : Page
+    data class VisitsIn(val year: Int) : Page
     data object Tab : Page
 }
 

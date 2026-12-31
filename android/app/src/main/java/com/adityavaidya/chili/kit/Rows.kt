@@ -99,6 +99,16 @@ fun PlainRowLabel(title: String, subtitle: String? = null, badge: (@Composable (
     }
 }
 
+/** A picture, a name, a line under it and an arrow: a row that opens something. */
+@Composable
+fun LinkRow(title: String, line: String = "", modifier: Modifier = Modifier, picture: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        picture()
+        RowWords(title, line, Modifier.weight(1f))
+        EmberChevron()
+    }
+}
+
 @Composable
 fun EmberChevron() { Icon(sf("chevron.right"), null, Modifier.size(18.dp), tint = Ember.ink3) }
 

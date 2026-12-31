@@ -105,7 +105,7 @@ object MineSetup {
         Destinations.show<Route.YearGoal> { YearGoalView(it.year) }
         Destinations.show<Route.YearHabits> { YearHabitsView() }
         Destinations.show<Route.HotTakes> { HotTakesShelfView() }
-        PassportExtras.final = { YearFinalRow(it) }
+        PassportExtras.years = { YourYearsRow(it) }; Destinations.show<Route.YourYears> { YourYearsView() }
         PassportExtras.recap = { show, close -> WrappedCover(if (show) remember(show) { WrappedData.make(HotTakesSeason.year) } else null, close) }
         // Money, your taste twin, Reels, and what chats know of a trip (Thread B's).
         PassportParts.tasteTwin = { com.adityavaidya.chili.app.money.TasteTwinCard(it) }; PassportParts.money = { com.adityavaidya.chili.app.money.MoneyEntryCard(it) }; PassportParts.loadTwin = { TasteTwins.load() }
@@ -119,7 +119,6 @@ object MineSetup {
         TripParts.canSend = { Chats.isOn && Chats.partners.isNotEmpty() }
         TripParts.sendSheet = { t, show, close -> com.adityavaidya.chili.app.chats.SendTripSheet(show, forChat(t), t.id, close) }
         TripParts.addedByFriends = { com.adityavaidya.chili.app.chats.TripAddedByFriends(it.id) }
-        LookBackRows.all = YearRows.all; PassportExtras.over = { YearVideoSheet(YearRows.video.value, com.adityavaidya.chili.core.Facts.thisYear) { YearRows.video.value = false } }
         Slots.storyShare = { url, text, title -> StoryShareSheet(url, text, title) }
         ProGate.active = { Pro.works }; ProGate.canBuy = { Pro.canBuy }; ProGate.canScan = { FreeRules.canScan }; ProGate.scanned = { FreeRules.scanned() }
         Slots.profile = { ProfileView() }
@@ -191,7 +190,7 @@ object MineSetup {
         "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
         "type" to { TypePageView() }, "types" to { AllTypesView() }, "dishes" to { DishesView(null) }, "verdicts" to { VerdictsView(null) }, "best-list" to { GuideBookView(GuideProgress.book(Cred.ListRef("asia-bars-2026"))) }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() },
         "how" to { com.adityavaidya.chili.app.onboarding.HowChiliWorks(finish = {}, skip = {}, close = {}) }, "past" to { YourPastView() }, "critics" to { CriticsView() }, "critics-visit" to { Store.visits.maxByOrNull { it.visitDate }?.let { CriticsView(it) } }, "past-visits" to { Sheet(true, {}) { PastVisitsSheet() } }, "past-photos" to { Sheet(true, {}) { PastPhotosView() } }, "finds" to { PastFindsList {} }, "finds-all" to { Sheet(true, {}) { CalendarFindsView() } },
-        "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(YearGoals.showing ?: YearGoals.firstYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
+        "years" to { YourYearsView() }, "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(YearGoals.showing ?: YearGoals.firstYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
         "story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share")) } }, "goal-story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share"), goalYear = YearGoals.showing ?: YearGoals.firstYear) } },
         "composer" to { val v = Store.visits.maxByOrNull { it.visitDate }; val c by androidx.compose.runtime.produceState<ShareCardContent?>(null) { v?.let { value = ShareCardContent.make(it.place, it) } }; c?.let { ShareComposer(it) } }, "video" to { YearVideoSheet(true, Facts.thisYear) {} }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
     )

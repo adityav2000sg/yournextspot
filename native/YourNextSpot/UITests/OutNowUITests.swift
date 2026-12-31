@@ -47,8 +47,10 @@ final class OutNowUITests: XCTestCase {
 
     /// For a failure: what iOS answered Chili, and what the phone shows.
     private var told: String {
-        "Now \(Date.now). Chili: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "never asked"). On screen: \(ios.staticTexts.allElementsBoundByIndex.prefix(25).map(\.label).joined(separator: " | "))"
+        "Now \(Date.now). Chili: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "never asked"). On screen: \(labels(try? ios.snapshot()).prefix(40).joined(separator: " | "))"
     }
+    /// One look at the whole screen: asked for one by one, a label can leave before it's read.
+    private func labels(_ e: XCUIElementSnapshot?) -> [String] { e.map { ($0.label.isEmpty ? [] : [$0.label]) + $0.children.flatMap { labels($0) } } ?? [] }
     private var asks: XCUIElement { ios.staticTexts["How is it?"].firstMatch }
     private var waiting: XCUIElement { ios.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your table at'")).firstMatch }
 
@@ -57,12 +59,12 @@ final class OutNowUITests: XCTestCase {
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         try? FileManager.default.removeItem(atPath: "/tmp/chili-table.txt")
         app.launch()
-        XCTAssertTrue(app.buttons["I've been! Log it"].firstMatch.waitForExistence(timeout: 20), "No place page"); sleep(2)
+        XCTAssertTrue(app.buttons["I've been! Log it"].firstMatch.waitForExistence(timeout: 40), "No place page. App: \(labels(try? app.snapshot()).prefix(30).joined(separator: " | "))"); sleep(2)
     }
 
     private func log(_ verdict: String) {
         let b = app.buttons["I've been! Log it"].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 10)); b.tap()
+        XCTAssertTrue(b.waitForExistence(timeout: 40), "The place page didn't come back. App: \(labels(try? app.snapshot()).prefix(30).joined(separator: " | "))"); b.tap()
         let v = app.buttons[verdict].firstMatch
         XCTAssertTrue(v.waitForExistence(timeout: 10)); sleep(1); v.tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "Not saved")

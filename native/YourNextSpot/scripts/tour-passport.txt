@@ -18,3 +18,4 @@ import-notes | -whatsnew.seen 9 -profile -pending 9 | 6 | 1 | Get set up; Apple 
 guide-singapore | -whatsnew.seen 9 -tab passport -guide Singapore -guidePhotos -pro | 9 | 5
 guide-seen | -whatsnew.seen 9 -tab passport -guide Singapore -guidePhotos -pro | 9 | 5 | See what people will see
 past-reading | -whatsnew.seen 9 -tab passport -yourPast -scanDemo | 6 | 1
+dishes | -whatsnew.seen 9 -tab passport | 6 | 2 | See all

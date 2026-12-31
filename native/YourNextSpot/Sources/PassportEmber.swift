@@ -434,49 +434,6 @@ struct EmberHunger: View {
     }
 }
 
-/// What you order: menu rows. The kind on the left, the dish in big type, where, and how many times.
-struct EmberCrave: View {
-    let d: PassportData
-    var filter: Experience? = nil
-    @State private var open: Experience?
-    private func label(_ e: Experience) -> String { e == .restaurant ? String(localized: "Food") : e == .coffee ? String(localized: "Café") : String(localized: "Drinks") }
-    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? String(localized: "Food you order") : e == .coffee ? String(localized: "Your café orders") : String(localized: "Your drinks") }
-    var body: some View {
-        let groups = d.orders.filter { (filter == nil || $0.kind == filter) && !$0.dishes.isEmpty }
-        VStack(alignment: .leading, spacing: 4) {
-            EmberTitle(title: String(localized: "What you order")).padding(.bottom, 8)
-            ForEach(Array(groups.enumerated()), id: \.element.kind) { i, g in
-                if i > 0 { Hairline() }
-                let x = g.dishes[0]
-                Button { open = g.kind } label: {
-                    HStack(alignment: .center, spacing: 16) {
-                        // As wide as the widest of them in your language ("Kawiarnia"), so the dishes line up and no label is cut.
-                        ZStack(alignment: .leading) {
-                            ForEach(groups, id: \.kind) { Text(label($0.kind)).hidden() }
-                            Text(label(g.kind))
-                        }
-                        .scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
-                        VStack(alignment: .leading, spacing: 4) {
-                            FullName(x.name, step: .section).foregroundStyle(Ember.ink)
-                            if !x.topPlace.isEmpty {
-                                Text(x.places > 1 && x.tied ? "\(x.places) spots" : x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        Spacer(minLength: 8)
-                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.mark).monospacedDigit() }
-                    }
-                    .padding(.vertical, 12)
-                }
-                .buttonStyle(.row)
-                .accessibilityHint(g.kind == .restaurant ? "Shows everything in food" : g.kind == .coffee ? "Shows everything in café" : "Shows everything in drinks")
-            }
-        }
-        .sheetClearOfPull(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
-            if let e = open { AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? []) }
-        }
-    }
-}
-
 /// A place you've been a lot: its name, how much, a bar against your busiest, and a chevron, because it opens.
 private struct TrackRow: View {
     let name: String

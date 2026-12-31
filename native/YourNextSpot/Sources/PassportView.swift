@@ -58,11 +58,11 @@ struct PassportView: View {
                         let wear = CardWear.worn(finishKey, own: a.key)
                         let worn = CardFinish.palette[wear] == nil ? a.key : wear
                         TypeHero(key: worn, title: a.title, line: a.line, card: a.card?.wearing(worn, own: a.key), also: also,
-                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4) {
+                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4, hugs: true) {   // no fixed height: it left a hole under the button
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
-                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -24)
+                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -16)
                     } else {
                         topBar.padding(.top, topInset + 8)
                     }
@@ -87,12 +87,9 @@ struct PassportView: View {
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // Dots with nothing to say about them wait at the foot, with what brings them.
                             if d.peak != nil || (d.days.max() ?? 0) > 2 { EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
+                            let had = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
                                 ?? BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
-                            // A dish from somewhere you didn't like is nobody's best.
-                            let loved = best.filter { ($0.spots.first?.rating.rawValue ?? 0) >= Rating.solid.rawValue }
-                            if !loved.isEmpty { EmberBestDishes(dishes: loved, early: d.visits < 3).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if !had.isEmpty { EmberDishes(dishes: had, filter: filter, early: d.visits < 3).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.cities.isEmpty { EmberCities(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.bests.count > 1 { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
@@ -292,8 +289,6 @@ struct PassportData {
     var crewFoot: String
     /// Everyone sharing the top spot, when it's a tie (shown as a stack of faces).
     var crewTied: [Friend] = []
-    /// What you order, kept apart: food at restaurants, café orders, drinks at bars.
-    var orders: [(kind: Experience, dishes: [Dish])] = []
 
     /// The rating you give most; a tie goes to the higher one.
     var topRating: Rating { Facts.usual(critic) }
@@ -442,11 +437,7 @@ struct PassportData {
             critic: critic, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, peak: peak,
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, cityCount: Facts.cities(vs).count, bests: bests,
-            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
-            orders: Experience.allCases.compactMap { x in
-                let d = Dishes.tally(vs.filter { $0.place.experience == x })
-                return d.isEmpty ? nil : (x, d)
-            })
+            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied)
     }
 }
 
@@ -633,43 +624,6 @@ enum Dishes {
             }
         }
         return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last != $1.last ? $0.last > $1.last : $0.id < $1.id }
-    }
-}
-
-/// Everything you've ever ordered, most-ordered first.
-struct AllDishesView: View {
-    let title: String
-    let dishes: [Dish]
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    var body: some View {
-        NavigationStack {
-            List {
-                let shown = query.isEmpty ? dishes : dishes.filter { $0.name.localizedCaseInsensitiveContains(query) }
-                if shown.isEmpty {
-                    Text(query.isEmpty ? "Nothing yet. Add what you had when you log a visit." : "Nothing called \"\(query)\".")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
-                        .listRowBackground(emberRow)
-                }
-                ForEach(shown) { d in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(d.name).font(Typo.headline)
-                            Text(d.places > 1 && d.tied ? "\(d.places) spots" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.secondary).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text("\(d.count)×").typo(.group).foregroundStyle(Theme.primaryText)
-                    }
-                    .listRowBackground(emberRow)
-                }
-            }
-            .searchable(text: $query, prompt: "Find a dish or drink")
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-        }
     }
 }
 

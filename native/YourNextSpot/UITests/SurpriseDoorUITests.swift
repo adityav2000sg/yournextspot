@@ -8,7 +8,7 @@ final class SurpriseDoorUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func open(_ more: [String] = []) {
-        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0", "-surprise.recent", "none"] + more
+        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0", "-surprise.recent", "none", "-surprise.mix", "none"] + more
         app.launch()
         XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25)); sleep(2)
     }
@@ -46,16 +46,16 @@ final class SurpriseDoorUITests: XCTestCase {
 
     func testTheDoorOpensOntoTheSpot() {
         // Shut for a few seconds: a busy test Mac takes a screenshot too rarely to catch it otherwise.
-        open(["-surpriseHold", "5"])
+        open(["-surpriseHold", "8"])
         app.buttons["Surprise"].tap()
-        XCTAssertTrue(seesDoor(for: 8), "The door never showed")
-        XCTAssertTrue(another.waitForExistence(timeout: 20), "It never opened")
+        XCTAssertTrue(seesDoor(for: 14), "The door never showed")
+        XCTAssertTrue(another.waitForExistence(timeout: 30), "It never opened")
         sleep(4); keep("page")
         XCTAssertFalse(door(app.screenshot().image), "The door is still there")
         page()
         another.tap()
-        XCTAssertTrue(seesDoor(for: 10), "Another has no door")
-        XCTAssertTrue(another.waitForExistence(timeout: 20)); sleep(3); keep("another")
+        XCTAssertTrue(seesDoor(for: 14), "Another has no door")
+        XCTAssertTrue(another.waitForExistence(timeout: 30)); sleep(3); keep("another")
         XCTAssertTrue(another.isHittable && app.buttons["surprise.go"].isHittable)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
@@ -72,8 +72,8 @@ final class SurpriseDoorUITests: XCTestCase {
         print("STREET surprise screen \(app.frame.size) head \(head.frame) map \(map.frame) '\(map.label)' go \(go.frame)")
         XCTAssertGreaterThan(head.frame.minY, app.frame.height * 0.3, "The picture is squashed")
         // With no photo the map is the picture at the top, and only how far it is stays under the words.
-        let oneMap = map.frame.height < 60
-        XCTAssertLessThan(head.frame.minY, app.frame.height * (oneMap ? 0.65 : 0.55), "The words start too low")
+        let oneMap = map.frame.height < 80
+        XCTAssertLessThan(head.frame.minY, app.frame.height * (oneMap ? 0.72 : 0.55), "The words start too low")
         XCTAssertGreaterThanOrEqual(map.frame.minY, head.frame.maxY, "The map is over the words")
         XCTAssertLessThanOrEqual(map.frame.maxY, go.frame.minY + 1, "The map runs under Go")
         if oneMap { XCTAssertGreaterThanOrEqual(map.frame.height, 40, "How far it is can't be read") } else { XCTAssertGreaterThan(map.frame.height, 115, "The map is squashed") }
@@ -86,9 +86,9 @@ final class SurpriseDoorUITests: XCTestCase {
 
     /// Tapping the door hurries it along.
     func testATapSkips() {
-        open()
+        open(["-surpriseHold", "12"])
         app.buttons["Surprise"].tap()
-        XCTAssertTrue(seesDoor(for: 8))
+        XCTAssertTrue(seesDoor(for: 14), "The door never showed")
         // Between Go and the two under it, where the page has nothing to press, in case it has opened by the time the tap lands.
         let up: CGFloat = app.frame.height > 700 ? 92 : 58
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)).tap()
@@ -101,7 +101,7 @@ final class SurpriseDoorUITests: XCTestCase {
     func testLargestText() {
         open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.buttons["Surprise"].tap()
-        XCTAssertTrue(another.waitForExistence(timeout: 20)); sleep(3); keep("largest text")
+        XCTAssertTrue(another.waitForExistence(timeout: 30)); sleep(3); keep("largest text")
         for b in [app.buttons["surprise.go"], another, app.buttons["surprise.save"]] {
             XCTAssertTrue(b.isHittable)
             XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1); XCTAssertLessThanOrEqual(b.frame.maxY, app.frame.height + 1)

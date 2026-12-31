@@ -283,6 +283,18 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                             Hairline()
                             InfoRow(label, host.removePrefix("www."), chevron = true) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
                         }
+                        // Your other spots in the same area, a page of their own.
+                        val areaName = com.adityavaidya.chili.core.Areas.name(place)
+                        val areaSpots = areaName?.let { a ->
+                            val there = Store.visits.filter { com.adityavaidya.chili.core.Areas.name(it.place) == a && it.place.cityKey == place.cityKey }.map { com.adityavaidya.chili.core.Outlet.key(it.place) }.toSet()
+                            if ((there - com.adityavaidya.chili.core.Outlet.key(place)).isEmpty()) null else there.size
+                        }
+                        if (areaName != null && areaSpots != null) {
+                            Hairline()
+                            InfoRow(areaName, L("%lld of your spots", areaSpots), chevron = true) {
+                                pages.push(com.adityavaidya.chili.app.spots.SpotsIn(com.adityavaidya.chili.app.spots.SpotsScope(area = areaName, areaCity = place.cityKey)))
+                            }
+                        }
                     }
                 }
             }

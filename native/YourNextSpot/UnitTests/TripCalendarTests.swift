@@ -147,4 +147,16 @@ final class TripCalendarTests: XCTestCase {
         t.last = jan(18); TripCalendar.place(&t, home: dubai)
         XCTAssertEqual(t.gaps, []); XCTAssertEqual(TripCalendar.legs(t).map(\.nights), [12, 4])
     }
+    /// Friday's lunch at home, every week, turned up in Lisbon as "Already booked" at nine in the morning.
+    func testAWeeklyLunchAtHomeStaysHome() {
+        func tables(_ change: (inout TripEvent) -> Void) -> Int {
+            var e = ev("Lunch with Sam", at(2027, 1, 6, 13), at(2027, 1, 6, 14)); change(&e)
+            return trips([out(), back(), e])[0].tables.count
+        }
+        XCTAssertEqual(tables { $0.repeats = true }, 0)
+        XCTAssertEqual(tables { $0.repeats = true; $0.location = "Dubai" }, 0)
+        // Once, or in a city of the trip: it's part of it.
+        XCTAssertEqual(tables { _ in }, 1)
+        XCTAssertEqual(tables { $0.repeats = true; $0.location = "Rome" }, 1)
+    }
 }

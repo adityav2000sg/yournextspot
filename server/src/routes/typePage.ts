@@ -4,7 +4,7 @@ import { TYPES } from "../lib/archetype.js";
 import { CARD_2 } from "../lib/cardColours2.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { findPlaces, nearFrom, placeKind, webSearchOn } from "../lib/webPlaces.js";
-import { askPreview, countWebType, typeFromThree, typePreview, validPicks, webTypeKeys, WEB_KINDS, WEB_TYPE_STEPS, WEB_WHYS, type WebTypeStep } from "../lib/webType.js";
+import { askPreview, countWebType, typeFromThree, typePreview, validPicks, webLine, webTypeKeys, WEB_KINDS, WEB_TYPE_STEPS, WEB_WHYS, type WebTypeStep } from "../lib/webType.js";
 
 /**
  * "What's your eating type?" for people who don't have Chili: find three places you love (searched as you type,
@@ -176,7 +176,7 @@ function typeHtml(key: string, base: string, android: boolean, counted: boolean)
 <div class="view">
 ${card(key)}
 <p class="kick" id="kick">A friend's eating type</p>
-<h2 class="line">${esc(t.line)}</h2>
+<h2 class="line" id="line">${esc(webLine(key, true))}</h2>
 <div id="friend">
 <p>Chili works out your eating type from the restaurants, cafés and bars you love. Search for three of yours to see it.</p>
 <a class="btn ember" href="${base}">See my eating type</a>
@@ -192,13 +192,13 @@ ${store}
 </div>
 </div>
 <script>
-(function(){var base=${json(base)},key=${json(key)},title=${json(t.title)},line=${json(t.line)},counted=${json(counted)},col=${json({ bg: rgb(c.bg), fg: rgb(c.fg), label: rgb(c.label) })};
+(function(){var base=${json(base)},key=${json(key)},title=${json(t.title)},line=${json(webLine(key))},counted=${json(counted)},col=${json({ bg: rgb(c.bg), fg: rgb(c.fg), label: rgb(c.label) })};
 var s=null,$=function(i){return document.getElementById(i)},note=$("note");
 function count(step){if(counted)try{fetch(base+"/step",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({step:step}),keepalive:true}).catch(function(){})}catch(e){}}
 try{s=JSON.parse(sessionStorage.getItem("chiliType")||"null")}catch(e){}
 if(!s||s.key!==key){count("friend");return}
 var cities=(s.cities||[]).filter(Boolean),where=cities.length>2?cities.length+" cities":cities.join(" \\u00b7 ");
-$("friend").hidden=true;$("mine").hidden=false;$("kick").textContent="Your eating type";
+$("friend").hidden=true;$("mine").hidden=false;$("kick").textContent="Your eating type";$("line").textContent=line;
 $("who").textContent=s.name||"";$("cities").textContent=where;
 $("places").textContent=(s.places||[]).filter(Boolean).join(", ")+".";
 var get=$("get");if(get)get.addEventListener("click",function(){count("store")});
@@ -260,7 +260,7 @@ function mount(base: string, on: () => boolean, counted: boolean) {
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="What's your eating type?">
 <meta property="og:description" content="Search for three places you love and Chili tells you your eating type.">
 <meta property="og:image" content="${o}${base}/card/ask.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
-<meta property="og:type" content="website"><meta property="og:url" content="${o}${base}"><meta name="twitter:card" content="summary_large_image">${robots}`));
+<meta property="og:type" content="website"><meta property="og:url" content="${o}${base}"><meta name="twitter:card" content="summary_large_image">${robots}`, { newIcon: true }));
   });
 
   /** Places as they type. The words go to the map service and are not kept. */
@@ -317,12 +317,12 @@ function mount(base: string, on: () => boolean, counted: boolean) {
     const o = origin(req);
     const android = /android/i.test(req.get("user-agent") ?? "");
     res.set("Cache-Control", "no-store").type("html").send(brandPage(t.title, typeHtml(key, base, android, counted), `
-<meta name="description" content="${esc(t.line)} Search for three places you love to see yours.">
+<meta name="description" content="Search for three places you love to see your eating type.">
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="${esc(t.title)}. What's your eating type?">
-<meta property="og:description" content="${esc(t.line)} Search for three places you love to see yours.">
+<meta property="og:description" content="Search for three places you love to see your eating type.">
 <meta property="og:image" content="${o}${base}/card/${key}.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
 <meta property="og:type" content="website"><meta property="og:url" content="${o}${base}/${key}"><meta name="twitter:card" content="summary_large_image">
-<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">${robots}`));
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">${robots}`, { newIcon: true }));
   });
 }
 

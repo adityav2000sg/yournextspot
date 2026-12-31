@@ -63,11 +63,16 @@ function page(title: string, body: string, meta = "") {
 }
 
 /** The pages a friend lands on from a link (invite, Showdown): Ember, with the app icon up top, so they look like Chili. */
-export function brandPage(title: string, body: string, meta = "") {
+/**
+ * `newIcon` shows the 2027 logo (pages made for the campaign; the rest change when 1.3.6 is live, with Wallet and email).
+ * `quietFooter` leaves the one-sentence description out, for a page that already says what Chili is.
+ */
+export function brandPage(title: string, body: string, meta = "", o: { newIcon?: boolean; quietFooter?: boolean } = {}) {
+  const icon = o.newIcon ? "/brand/icon-2027.jpg" : "/brand/icon.jpg";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B0807"><meta name="color-scheme" content="dark">
-<link rel="apple-touch-icon" href="/brand/icon.jpg"><link rel="icon" href="/brand/icon.jpg">
+<link rel="apple-touch-icon" href="${icon}"><link rel="icon" href="${icon}">
 <title>${title} · Chili</title>${meta}
 <style>
   @font-face{font-family:Bric;src:url(/brand/bricolage.ttf) format("truetype");font-display:swap}
@@ -96,8 +101,8 @@ export function brandPage(title: string, body: string, meta = "") {
     font-weight:700;font-size:14px;color:#FF9A6E;background:rgba(240,67,58,.14)}
   .code{font-family:ui-monospace,Menlo,monospace;color:#F7EEE6;font-weight:600;letter-spacing:.5px}
   footer{margin-top:40px;font-size:13px;color:rgba(247,238,230,.45)} footer a{color:rgba(247,238,230,.6)}
-</style></head><body><main><img class="icon" src="/brand/icon.jpg" alt="Chili app icon" width="96" height="96">${body}
-<footer>Chili is a free iPhone app for ranking the restaurants, cafés and bars you love. <a href="/privacy">Privacy</a> · <a href="/support">Support</a></footer>
+</style></head><body><main><img class="icon" src="${icon}" alt="Chili app icon" width="96" height="96">${body}
+<footer>${o.quietFooter ? "" : "Chili is a free iPhone app that keeps your favourite restaurants, cafés and bars in one place. "}<a href="/privacy">Privacy</a> · <a href="/support">Support</a></footer>
 </main></body></html>`;
 }
 
@@ -127,6 +132,7 @@ const brandAsset = (file: string) => (_req: unknown, res: import("express").Resp
   res.set("Cache-Control", "public, max-age=604800").sendFile(f);
 };
 pagesRouter.get("/brand/icon.jpg", brandAsset("app-icon.jpg"));
+pagesRouter.get("/brand/icon-2027.jpg", brandAsset("app-icon-2027.jpg"));
 pagesRouter.get("/brand/chili-logo.png", brandAsset("pass/cards-2/primaryLogo@3x.png"));
 pagesRouter.get("/brand/bricolage.ttf", brandAsset("bricolage-semibold.ttf"));
 /**

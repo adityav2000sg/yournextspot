@@ -449,6 +449,8 @@ struct VisitDetailView: View {
             ZoomLink(value: Route.place(visit.place)) {
                 SpotHero(place: visit.place, size: CGSize(width: 900, height: 680), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 130 : 100, credited: true, hasPhoto: $heroPhoto)
                     .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
+                    // The street map takes no taps of its own, so the whole picture has to be named as the button.
+                    .contentShape(Rectangle())
             }
             .buttonStyle(HeavyPressStyle(shrink: false))
             .accessibilityHint("Opens \(visit.place.name)")

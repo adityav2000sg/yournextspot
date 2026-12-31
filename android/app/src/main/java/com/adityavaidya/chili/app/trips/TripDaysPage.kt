@@ -146,7 +146,7 @@ fun TripDaysView(opened: BuiltTrip) {
             if (!off && only == null) Box(margin) { TripParts.addedByFriends(trip) }
         }
     }
-    Sheet(sending, { sending = false }) { TripParts.sendSheet(trip) }
+    TripParts.sendSheet(trip, sending) { sending = false }
     Sheet(changing, { changing = false }, com.adityavaidya.chili.kit.Detent.Medium) { TripChangeSheet { s -> changing = false; TripDesk.change(trip.id, s) } }
     SheetFor(swapping, { swapping = null }) { s -> TripSwapSheet(trip, s.day, s.meal) { BuiltTrips.swap(trip.id, s.day.day, s.meal.id, it) } }
 }

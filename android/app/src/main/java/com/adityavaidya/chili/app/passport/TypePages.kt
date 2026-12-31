@@ -195,7 +195,7 @@ object TypeWords {
 
 /** The card as you wear it, wherever it's shown whole. */
 @Composable
-fun MyCard(a: Archetype, modifier: Modifier = Modifier) = MetalCard(a.key, a.title, Session.user?.displayName ?: "", Store.spotCount, modifier, worn = CardWear.worn(CardWear.choice, a.key), solid = Pro.active, seal = InviteLadder.hasSeal,
+fun MyCard(a: Archetype, modifier: Modifier = Modifier, name: String = Session.user?.displayName ?: "", spots: Int = Store.spotCount) = MetalCard(a.key, a.title, name, spots, modifier, worn = CardWear.worn(CardWear.choice, a.key), solid = Pro.active, seal = InviteLadder.hasSeal,
     background = a.card?.background, foreground = a.card?.foreground, label = a.card?.label)
 
 @Composable

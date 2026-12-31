@@ -194,6 +194,10 @@ final class TripMaker: ObservableObject {
     /// A city they named while changing a trip with several: offered first when asked where they are.
     private var named: TripCity?
     private var goes = false
+    /// Planned again for something new in the calendar. It isn't one of the changes that are counted.
+    private var around = false
+    /// The days it's for. The others stay as they are.
+    private var fresh = Set<TripDay>()
     /// A trip that moves to another month, until its days are chosen.
     private var moving: BuiltTrip?
     /// The problem is the place, not the line: trying again finds the same.
@@ -210,18 +214,19 @@ final class TripMaker: ObservableObject {
         // Before anything is read or asked.
         guard API.token != nil else { needsAccount = true; return }
         let sentence = o.sentence
-        goes = o.goes
+        goes = o.goes; around = o.around; fresh = []
         ask = TripAsk.read(sentence, today: today)
         let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
         slots = was?.wants.map(Set.init) ?? TripDays.usual(Self.outings(store))
         // Built without being asked: a trip has a dinner in it, unless they've said otherwise before.
         if goes, was?.wants == nil { slots.insert(.evening) }
+        if around, let was { fresh = Set(TripDiary.shared.news(was).map(\.day)) }
         if let was {
             // "In February instead": the days are asked for first, then the trip moves to them.
             if ask.around != nil, ask.first == nil { moving = was; ask.country = was.country; ask.length = ask.length ?? was.first.days(to: was.last) + 1 } else { carry(was) }
             country = ask.country
         }
-        if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
+        if goes, let c = ask.country, around || TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
             scene.begin(country: c, cities: (!ask.cities.isEmpty ? ask.cities : ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
         }
@@ -252,7 +257,7 @@ final class TripMaker: ObservableObject {
         old = t
         let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil || ask.shift != nil || ask.grow != nil
         // Said nothing else: other places than now. And never yesterday's dinner again tonight.
-        avoid = Set(t.days.filter { !said || $0.day < today }.flatMap(\.meals).compactMap { $0.spot?.id })
+        avoid = Set(t.days.filter { !(said || around) || $0.day < today }.flatMap(\.meals).compactMap { $0.spot?.id })
         let move = ask.first == nil ? ask.shift ?? 0 : 0, more = ask.grow ?? 0
         let a = max(ask.first ?? t.first.adding(move), today)
         // Moved, it's as long as it was. One already under way still ends when it did, and "five days" counts the days they've had.
@@ -328,7 +333,7 @@ final class TripMaker: ObservableObject {
 
     private func next() async {
         guard let country else { step = .place; return }
-        guard TripRules.allows(country) else { step = .pro; return }
+        guard around || TripRules.allows(country) else { step = .pro; return }
         if known.isEmpty { known = await cities(country) }
         if !calendarRead {
             switch CalendarWatch.tripAccess {
@@ -456,7 +461,7 @@ final class TripMaker: ObservableObject {
         if early, problem == nil, scene.country == found.country { scene.meet(order) } else { scene.begin(country: found.country, cities: order) }
         early = false
         let taste = TripTaste.read(Self.history(store), country: found.country)
-        let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store), slots: slots), now = self.now
+        let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store), slots: slots), now = TripFit.there(self.now, home: home, city: found.cities.first?.zone, lands: found.lands)
         // Where they are, only if the phone knows already: this never asks.
         let here = found.first == today ? Here.shared.last.map { TripPoint(lat: $0.latitude, lng: $0.longitude) } : nil
         var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false, cut = false
@@ -490,7 +495,7 @@ final class TripMaker: ObservableObject {
             cut = cut || (got.guide == nil ? got.spots.isEmpty : got.cut)
             for d in got.guide?.dishes ?? [] where !dishes.contains(where: { $0.dish == d.dish }) { dishes.append(TripDish(dish: d.dish, times: d.times, loved: d.loved)) }
             looked += got.spots.count
-            pools[c] = got.spots
+            pools[c] = fresh.isEmpty ? got.spots : TripDays.without(got.spots, fresh, old?.days ?? [])
             let so = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: now, home: home, here: here)
             if let h = got.hours { hours.append(h) }
             await scene.settle(c, chosen: so.flatMap(\.meals).compactMap { m in m.city == c ? m.spot : nil })
@@ -516,11 +521,13 @@ final class TripMaker: ObservableObject {
             if i < 2 { for c in order { open.merge(await self.hours(days, in: c, within: 1, but: Set(open.keys))) { a, _ in a } } }
         }
         guard !Task.isCancelled else { return }
-        guard days.contains(where: { !$0.meals.isEmpty }) else {
+        // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
+        guard days.reduce(0, { $0 + $1.meals.count }) * 3 >= days.count, days.contains(where: { !$0.meals.isEmpty }) else {
             sparse = true
             return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         for i in days.indices { for k in days[i].meals.indices { if case .spot(var s) = days[i].meals[k].what { s.hours = open[s.id]; days[i].meals[k].what = .spot(s) } } }
+        if !fresh.isEmpty, let o = old { days = TripDays.only(days, fresh, else: o.days) }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
         t.wants = slots.sorted(); t.others = TripDays.spare(pools, days)
         // Planned again while they're there: the days they've had stay as they were.
@@ -532,7 +539,7 @@ final class TripMaker: ObservableObject {
         // Free, there's one trip, and this is it now.
         let was = old ?? (Pro.shared.works ? nil : BuiltTrips.shared.all.first { $0.country == t.country && $0.last >= today })
         // Only a new plan counts: not one that failed, was left halfway or came back the same.
-        t.redone = TripRules.made(t.country, new: was.map { !TripDays.same($0.days, t.days) } ?? true) ?? was?.redone
+        t.redone = around ? was?.redone : TripRules.made(t.country, new: was.map { !TripDays.same($0.days, t.days) } ?? true) ?? was?.redone
         if Pro.shared.notSold || was?.whole == true { t.whole = true }
         BuiltTrips.shared.add(t, for: was?.id)
         Self.keepSeen()
@@ -584,7 +591,9 @@ final class TripMaker: ObservableObject {
         for (p, v) in mine.values where v >= 4 { add(p, kind: p.experience.rawValue, votes: [.init(kind: "you", line: v >= 5 ? String(localized: "You're obsessed with it") : String(localized: "You'd go back"))], score: 6, dish: nil) }
         // Enough of each kind to choose from, and no more searches than that.
         let meals = wants.slots.intersection([.lunch, .evening]).count, coffee = wants.slots.contains(.morning)
-        let want = ["restaurant": days * meals + 3, "coffee": coffee ? days + 2 : 1, "bar": wants.slots.contains(.late) ? days + 2 : max(2, days / 2)]
+        // Something of their own to be close to: more cafés to choose from. Where it is never goes into a search.
+        let busy = found?.fixed.contains { $0.at != nil && ($0.table || TripFit.long($0) || $0.days != nil && !$0.stay) } ?? false
+        let want = ["restaurant": days * meals + 3, "coffee": coffee ? days + 2 + (busy ? 4 : 0) : 1, "bar": wants.slots.contains(.late) ? days + 2 : max(2, days / 2)]
         var asked: [String: Int] = [:], stars = 0
         // In the server's own order, which already weighs friends, guides and the crowd. A few starred tables are plenty.
         let todo = Array(spots.filter { s in
@@ -601,7 +610,7 @@ final class TripMaker: ObservableObject {
             out = own
             for i in got.keys.sorted() {
                 let p = got[i]!, s = todo[i], votes = s.votes.map { TripSpot.Vote(kind: $0.kind, line: $0.line, source: $0.source, url: $0.url) }
-                if let j = out.firstIndex(where: { $0.id == p.id || PlaceSearch.sameName($0.name, p.name) }) { out[j].votes = votes + out[j].votes; out[j].score = max(out[j].score, place[s.name] ?? 0); out[j].dish = out[j].dish ?? s.dish }
+                if let j = out.firstIndex(where: { $0.id == p.id || PlaceSearch.sameName($0.name, p.name) || TripDays.twins($0.name, $0.lat, $0.lng, p.name, p.lat, p.lng) }) { out[j].votes = votes + out[j].votes; out[j].score = max(out[j].score, place[s.name] ?? 0); out[j].dish = out[j].dish ?? s.dish }
                 else { add(p, kind: s.kind ?? p.experience.rawValue, votes: votes, score: place[s.name] ?? 0, dish: s.dish, starred: s.hasStar) }
             }
             // One they'd never go back to isn't counted as a candidate or shown.
@@ -853,6 +862,10 @@ enum TripMadeUp {
         case "fits":
             func at(_ x: TripEvent, _ la: Double, _ lo: Double) -> TripEvent { var x = x; x.lat = la; x.lng = lo; return x }
             return [e("Dinner with Ana", d0.at(20, rome), d0.at(22, rome)), at(e("Board dinner", d0.adding(1).at(20, rome), d0.adding(1).at(22, rome)), 45.4675, 9.1905), at(e("Design summit", d0.adding(2).at(9, rome), d0.adding(2).at(17, rome)), 45.4800, 9.2050)]
+        // A dinner in the middle of the trip that -tripsMade one has already.
+        case "during":
+            var x = e("Board dinner", d0.adding(5).at(20, rome), d0.adding(5).at(22, rome)); x.lat = 45.4675; x.lng = 9.1905
+            return [x]
         case "oneway": return [out]
         case "india":
             let delhi = TimeZone(identifier: "Asia/Kolkata")!

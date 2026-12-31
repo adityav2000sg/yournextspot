@@ -119,8 +119,39 @@ final class SmallFixesUITests: XCTestCase {
         let name = app.staticTexts["home.place"], search = app.buttons["Search and add"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.label)")
         XCTAssertTrue(name.label.contains("Singapore"), "It says \(name.label)")
-        XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 40)
+        XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1, "The heading touches the bar"); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 48)
+        // Words and not a button, on the same left edge as the search bar and the filters, and the same gap apart.
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All '")).firstMatch
+        XCTAssertEqual(name.frame.minX, search.frame.minX, accuracy: 1.5); XCTAssertEqual(all.frame.minX, search.frame.minX, accuracy: 1.5); XCTAssertFalse(app.buttons["home.place"].exists)
+        // As drawn: the heading's font keeps 6 points free under its letters, and a filter is 34 high inside its 44 to touch.
+        let over = search.frame.minY - name.frame.maxY + 6, under = all.frame.minY + max(0, all.frame.height - 34) / 2 - search.frame.maxY
+        print("GAPS \(over) and \(under)")
+        XCTAssertEqual(over, under, accuracy: 2)
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
+    }
+
+    /// In a city of yours, Home opens on the streets around you: your nearest spots are in the clear part of the map, under the
+    /// filters and over the page, and not a city's worth of them.
+    func testHomeOpensAroundYou() {
+        open(["-tab", "home", "-hereAt", "1.3048,103.8318"])
+        let pins = app.buttons.matching(NSPredicate(format: "identifier == 'pin' OR identifier == 'crowd'")), log = app.buttons["Log it"].firstMatch
+        XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 30)); sleep(5)
+        let chips = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All '")).firstMatch
+        let clear = pins.allElementsBoundByIndex.map(\.frame).filter { $0.midY > chips.frame.maxY && $0.maxY < log.frame.minY && $0.midX > 0 && $0.midX < app.frame.width }
+        print("AROUND \(app.staticTexts["home.place"].label): \(clear.count) of \(pins.count) in the clear")
+        XCTAssertGreaterThanOrEqual(clear.count, 1, "No spot in the clear part of the map")
+        // Close enough in to be a neighbourhood: "Orchard, Singapore".
+        XCTAssertTrue(app.staticTexts["home.place"].label.hasSuffix(", Singapore"), "It says \(app.staticTexts["home.place"].label)")
+        // At home, 12 km from the nearest spot: still the neighbourhood, never the street or the whole island.
+        app.terminate(); open(["-tab", "home", "-hereAt", "1.3450,103.9330"])
+        let home = app.staticTexts["home.place"]
+        XCTAssertTrue(home.waitForExistence(timeout: 30))
+        // The names on the way there are never seen: one, or two when the phone took more than two seconds to find out.
+        var seen: [String] = []
+        for _ in 0..<12 { let l = home.exists ? home.label : ""; if !l.isEmpty, seen.last != l { seen.append(l) }; usleep(250_000) }
+        print("OPENS \(seen)"); XCTAssertLessThanOrEqual(seen.count, 2, "\(seen)")
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Tampines, Singapore"), object: home)], timeout: 15)
+        XCTAssertEqual(home.label, "Tampines, Singapore")
     }
 
     /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.

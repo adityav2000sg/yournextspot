@@ -10,6 +10,8 @@ struct TripOrder: Identifiable, Hashable {
     var changes: String?
     /// Asked for in one go: built as soon as nothing is left to ask, with no "Is this right?" in between.
     var goes = false
+    /// The calendar changed, not their mind: the same trip, fitted to it.
+    var around = false
 }
 
 @MainActor
@@ -26,10 +28,10 @@ final class TripDesk: ObservableObject {
     @Published private(set) var closes = 0
 
     /// Said on the page of one trip: that one is planned again, whichever trip comes next.
-    func change(_ id: String, _ sentence: String) {
+    func change(_ id: String, _ sentence: String, around: Bool = false) {
         order = nil; closes += 1
         AppRouter.shared.tab = "trips"
-        Task { try? await Task.sleep(for: .seconds(0.45)); order = TripOrder(sentence: sentence, changes: id, goes: true) }
+        Task { try? await Task.sleep(for: .seconds(0.45)); order = TripOrder(sentence: sentence, changes: id, goes: true, around: around) }
     }
 
     /// Out of Ask.

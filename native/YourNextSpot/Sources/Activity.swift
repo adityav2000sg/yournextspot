@@ -307,12 +307,12 @@ struct FriendFeedView: View {
             // In the server's order: only it knows when somebody who isn't a friend logged theirs.
             let gone = store.hiddenPeople, muted = Set(store.friends.filter { $0.muted == true }.map(\.id))
             var seen = Set<String>()
-            return older.filter { !gone.contains($0.friend.id) && !muted.contains($0.friend.id) && follows.relation($0.friend.id)?.youFollow != Relation.Step.none && seen.insert($0.id).inserted }
+            return older.filter { !store.reportedVisits.contains($0.id) && !gone.contains($0.friend.id) && !muted.contains($0.friend.id) && follows.relation($0.friend.id)?.youFollow != Relation.Step.none && seen.insert($0.id).inserted }
         }
         // Someone removed, blocked or muted while this is open goes from here too.
         let show = Set(store.friends.filter { $0.muted != true }.map(\.id))
         var seen = Set<String>()
-        return (store.friendVisits + older).filter { show.contains($0.friend.id) && seen.insert($0.id).inserted }
+        return (store.friendVisits + older).filter { !store.reportedVisits.contains($0.id) && show.contains($0.friend.id) && seen.insert($0.id).inserted }
             .sorted { $0.createdAt > $1.createdAt }
     }
 

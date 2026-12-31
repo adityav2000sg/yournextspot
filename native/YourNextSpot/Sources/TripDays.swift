@@ -113,6 +113,14 @@ enum TripDays {
         return h < 11 ? .morning : h < 17 ? .lunch : .evening
     }
 
+    /// One place under two names: "Trippa" in a guide is "Trattoria Trippa" to a friend. Close together, and the same once the kind is set aside.
+    static func twins(_ a: TripSpot, _ b: TripSpot) -> Bool { twins(a.name, a.lat, a.lng, b.name, b.lat, b.lng) }
+    static func twins(_ a: String, _ alat: Double, _ alng: Double, _ b: String, _ blat: Double, _ blng: Double) -> Bool {
+        func own(_ s: String) -> Set<Substring> { let w = Set(TripCities.fold(s).split(separator: " ")), o = w.subtracting(kinds); return o.isEmpty ? w : o }
+        return TripCalendar.km(alat, alng, blat, blng) < 0.4 && own(a) == own(b)
+    }
+    private static let kinds: Set<Substring> = ["the", "restaurant", "restaurante", "ristorante", "trattoria", "osteria", "pizzeria", "taverna", "tavern", "bistro", "brasserie", "cafe", "caffe", "coffee", "bar", "bakery", "roasters", "roastery", "da", "la", "le", "il", "el"]
+
     static func worth(_ s: TripSpot, _ w: Wants) -> Double {
         var n = s.score
         if s.onHitList { n += 20 }
@@ -128,7 +136,7 @@ enum TripDays {
 
     static func plan(_ t: TripFound, spots: [TripCity: [TripSpot]], loved: [String] = [], wants: Wants = Wants(), now: Date, home: TimeZone, here: TripPoint? = nil) -> [TripDayPlan] {
         guard let last = t.last else { return [] }
-        var used = Set<String>(), dishes = Set<String>(), again = false
+        var used = Set<String>(), had: [TripSpot] = [], dishes = Set<String>(), again = false
         /// Days that already have an expensive meal: no second one that day, unless they put it on their own hit list. A free lunch beats two tasting menus.
         var splurged = Set<TripDay>()
         var out: [TripDayPlan] = []
@@ -141,7 +149,7 @@ enum TripDays {
         /// `within`: only this close to it, or nothing.
         func pick(_ kinds: [String], _ c: TripCity, _ d: TripDay, near: TripSpot?, dish: String? = nil, beside: TripPoint? = nil, within: Double? = nil) -> TripSpot? {
             func ok(_ s: TripSpot) -> Bool {
-                kinds.contains(s.kind) && !used.contains(s.id) && !booked.contains(TripCities.fold(s.name)) && !s.closed.contains(d.weekday)
+                kinds.contains(s.kind) && !used.contains(s.id) && !had.contains { twins($0, s) } && !booked.contains(TripCities.fold(s.name)) && !s.closed.contains(d.weekday)
                     && !(s.pricey && !s.onHitList && splurged.contains(d))
                     && !((s.verdict ?? 0) >= 4 && again) && (dish == nil ? s.dish.map { !dishes.contains($0) } ?? true : s.dish == dish)
             }
@@ -157,7 +165,7 @@ enum TripDays {
                 }
                 return n(a) < n(b)
             }
-            if let s = best { used.insert(s.id); if let x = s.dish { dishes.insert(x) }; if (s.verdict ?? 0) >= 4 { again = true }; if s.pricey { splurged.insert(d) } }
+            if let s = best { used.insert(s.id); had.append(s); if let x = s.dish { dishes.insert(x) }; if (s.verdict ?? 0) >= 4 { again = true }; if s.pricey { splurged.insert(d) } }
             return best
         }
 
@@ -198,7 +206,7 @@ enum TripDays {
                 // Coffee near the conference is already the morning's.
                 if !e.table, open.contains(where: { $0.day == d && $0.slot == .morning && $0.by?.0.id == e.id }) { continue }
                 guard wants.slots.contains(.morning), stops[d] == nil, let x = TripFit.beside(e, d, zone, after: r.after, before: r.before, taken: taken(t, today)), let c = city(t, d, x.slot, at: x.at) ?? base,
-                      let s = pick(["coffee"], c, d, near: nil, beside: e.at, within: TripFit.near) else { continue }
+                      let s = pick(["coffee"], c, d, near: nil, beside: e.at, within: TripFit.close) ?? pick(["coffee"], c, d, near: nil, beside: e.at, within: TripFit.near) else { continue }
                 stops[d] = TripMeal(slot: x.slot, what: .spot(s), city: c, at: x.at, near: TripNear(event: e.id, km: TripCalendar.km(e.at!.lat, e.at!.lng, s.lat, s.lng), before: x.at < e.start))
             }
         }
@@ -255,12 +263,12 @@ extension TripDays {
     /// and in that city. Only out of what was already found, so nothing is searched for.
     static func swaps(_ m: TripMeal, on day: TripDay, in days: [TripDayPlan], from pool: [TripSpot]) -> [TripSpot] {
         guard let now = m.spot else { return [] }
-        let used = Set(days.flatMap(\.meals).compactMap { $0.spot?.id })
+        let had = days.flatMap(\.meals).compactMap(\.spot), used = Set(had.map(\.id))
         // Beside something they're going to, close to that. Otherwise close to the place it stands in for.
         let from = m.near.flatMap { n in days.first { $0.day == day }?.fixed?.first { $0.id == n.event }?.at } ?? TripPoint(lat: now.lat, lng: now.lng)
         func far(_ s: TripSpot) -> Double { TripCalendar.km(from.lat, from.lng, s.lat, s.lng) }
         return pool.filter { s in
-            s.kind == now.kind && !used.contains(s.id) && !s.closed.contains(day.weekday) && (s.verdict ?? 5) > 2
+            s.kind == now.kind && !used.contains(s.id) && !had.contains { twins($0, s) } && !s.closed.contains(day.weekday) && (s.verdict ?? 5) > 2
                 && TripCalendar.km(m.city.lat ?? now.lat, m.city.lng ?? now.lng, s.lat, s.lng) < 25
         }.sorted { (worth($0, Wants()) - min(12, far($0)), $1.id) > (worth($1, Wants()) - min(12, far($1)), $0.id) }
     }
@@ -286,6 +294,15 @@ extension TripDays {
             func some(_ k: String, _ n: Int) -> [TripSpot] { Array(left.filter { $0.kind == k }.prefix(n)) }
             return some("restaurant", each / 2) + some("coffee", max(1, each / 4)) + some("bar", max(1, each / 4))
         }.map { var s = $0; s.votes = Array(s.votes.prefix(2)); return s }
+    }
+    /// Planned again for some days only: every other day is as it was, with its own places.
+    static func only(_ new: [TripDayPlan], _ days: Set<TripDay>, else old: [TripDayPlan]) -> [TripDayPlan] {
+        new.map { d in days.contains(d.day) ? d : old.first { $0.day == d.day } ?? d }
+    }
+    /// The places those other days have: not to be picked a second time.
+    static func without(_ pool: [TripSpot], _ days: Set<TripDay>, _ old: [TripDayPlan]) -> [TripSpot] {
+        let had = old.filter { !days.contains($0.day) }.flatMap(\.meals).compactMap(\.spot), ids = Set(had.map(\.id))
+        return pool.filter { s in !ids.contains(s.id) && !had.contains { twins($0, s) } }
     }
     /// Whether two plans send them to the same places. The clock moves, and a new time is not a new plan.
     static func same(_ a: [TripDayPlan], _ b: [TripDayPlan]) -> Bool {

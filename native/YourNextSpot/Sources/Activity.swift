@@ -348,9 +348,9 @@ struct FriendFeedView: View {
             let r: R = try await API.call("GET", "/feed", query: from.map { ["before": $0] } ?? [:])
             let new = r.items.items.map(\.friendVisit)
             older += r.items.items.filter { $0.sealed != true }.map(\.friendVisit)
-            let next = r.nextBefore ?? new.map(\.createdAt).min().map(FeedDate.text)
-            done = new.isEmpty || next == nil || next == from
-            cursor = next
+            // Null is the end. Never a "Show more" with nothing behind it.
+            done = new.isEmpty || r.nextBefore == nil || r.nextBefore == from
+            cursor = r.nextBefore ?? cursor
             failed = false
         } catch is CancellationError {
         } catch {

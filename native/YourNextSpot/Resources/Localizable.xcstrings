@@ -142866,6 +142866,35 @@
           }
         }
       }
+    },
+    "Search the web for their menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar su carta en internet"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar o cardápio na internet"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurar a ementa na internet"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poszukaj ich menu w internecie"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

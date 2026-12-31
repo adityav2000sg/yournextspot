@@ -236,7 +236,7 @@ struct PlaceHero<Lead: View>: View {
             .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
             .fixedSize(horizontal: false, vertical: true)
             .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3,
-                                                               street: wordsHeight > 0 ? max(0, 1 - (wordsHeight + 28) / max(height, wordsHeight + 32)) : nil)) }
+                                                               street: wordsHeight > 0 ? max(0, 1 - (wordsHeight + 28) / max(height, wordsHeight + 32)) : nil, credited: true)) }
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()

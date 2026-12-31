@@ -696,16 +696,28 @@ struct PlaceThumb: View {
     var street: CGFloat? = nil
     /// The kind in a small badge on the corner of a photo. Without a photo the picture already says it.
     var badge = false
+    /// A big card: the photo on the spot's own website may show here, because this writes whose it is in its top corner.
+    var credited = false
     @State private var image: UIImage?
     /// We've looked on the phone. Until then the square is a breath of ink, so no colour flashes before a photo we already have.
     @State private var looked = false
     @Environment(\.noStreet) private var noStreet
     @Environment(\.colorScheme) private var scheme
 
-    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false) {
-        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge
-        let c = PlaceImages.shared.ready(place, size: size)
+    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false, credited: Bool = false) {
+        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge; self.credited = credited
+        let c = PlaceImages.shared.ready(place, size: size, credited: credited)
         _image = State(initialValue: c); _looked = State(initialValue: c != nil)
+    }
+
+    /// "Photo from pastadini.com", when the picture here is the spot's own.
+    private var whose: String? {
+        guard credited, image != nil else { return nil }
+        #if DEBUG
+        if Launch.has("-heroTheirs") { return String(localized: "Photo from \("example.com")") }
+        #endif
+        guard PlaceImages.shared.source(place, credited: true) == .website, let c = PlaceImages.shared.credit(place) else { return nil }
+        return String(localized: "Photo from \(c.by)")
     }
 
     var body: some View {
@@ -713,6 +725,14 @@ struct PlaceThumb: View {
             if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill())
                     .overlay { if let words { PhotoShade(from: words) } }
+                    .overlay(alignment: .top) {
+                        if let whose {
+                            Text(whose).scaledFont(13, .medium, cap: 1.35).foregroundStyle(Ember.paper).lineLimit(1).truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 24)
+                                .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
+                        }
+                    }
                     .transition(.opacity)
             } else if hero {
                 GeometryReader { g in
@@ -745,9 +765,13 @@ struct PlaceThumb: View {
             }
         }
         .task(id: place.id) {
-            image = PlaceImages.shared.cached(place, size: size)
+            #if DEBUG
+            // -heroTheirs: a made-up photo stands in for the spot's own; no website is asked.
+            if credited, Launch.has("-heroTheirs"), PlaceImages.shared.source(place) != .own { image = HeroAlbum.madeUp(0); looked = true; return }
+            #endif
+            image = PlaceImages.shared.cached(place, size: size, credited: credited)
             looked = true
-            let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+            let img = await PlaceImages.shared.image(for: place, item: item, size: size, credited: credited)
             guard img != nil, !Task.isCancelled else { return }
             withAnimation(Weight.fade) { image = img }
         }
@@ -755,7 +779,7 @@ struct PlaceThumb: View {
         .onReceive(PlaceImages.shared.changed) { id in
             guard id == place.id else { return }
             Task {
-                let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+                let img = await PlaceImages.shared.image(for: place, item: item, size: size, credited: credited)
                 if img !== image { withAnimation(Weight.fade) { image = img } }
             }
         }

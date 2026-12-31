@@ -142895,6 +142895,35 @@
           }
         }
       }
+    },
+    "Next is %@, on %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después va %@, con %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois vem %@, com %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois vem %@, com %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dalej jest %@, wynik: %lld."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

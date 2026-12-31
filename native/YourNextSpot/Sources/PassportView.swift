@@ -410,7 +410,8 @@ struct PassportData {
         var crewFriend = crew.first.map(friend)
         var crewDetail = crew.first.map { together($0.n) } ?? alone(solo)
         var crewFoot: String = {
-            if crew.count > 1 { return String(localized: "\(crew[1].name) is close behind on \(crew[1].n).") }
+            // Close is three quarters of the way there. Two against twenty isn't.
+            if crew.count > 1 { return crew[1].n * 4 >= crew[0].n * 3 ? String(localized: "\(crew[1].name) is close behind on \(crew[1].n).") : String(localized: "Next is \(crew[1].name), on \(crew[1].n).") }
             if crew.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "Your me time. Respect.") }
             return String(localized: "You flew solo \(solo) times.")
         }()

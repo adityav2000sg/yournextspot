@@ -79,15 +79,17 @@ struct TripDaysView: View {
         .toolbar {
             if !off {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: trip.words { _ in true }) { Image(systemName: "square.and.arrow.up").foregroundStyle(Ember.ink) }
-                        .accessibilityLabel("Share the plan").accessibilityIdentifier("trip.share")
+                    Group {
+                        if Chats.isOn, !chats.partners.isEmpty { Button { sending = true } label: { Image(systemName: "square.and.arrow.up").foregroundStyle(Ember.ink) } }
+                        else { ShareLink(item: trip.words { _ in true }) { Image(systemName: "square.and.arrow.up").foregroundStyle(Ember.ink) } }
+                    }
+                    .accessibilityLabel("Share the plan").accessibilityIdentifier("trip.share")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     MenuItems {
                         if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
-                        if !off, Chats.isOn, !chats.partners.isEmpty { Button("Send it in a chat", systemImage: "bubble.left") { sending = true } }
                         TripActions(trip: trip) { dismiss() }
                     }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
@@ -96,7 +98,7 @@ struct TripDaysView: View {
         }
         .sheet(isPresented: $sending) { SendTripSheet(trip: trip) }
         .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
-            TripChangeSheet { change = $0; changing = false }
+            TripChangeSheet(trip: trip.id) { change = $0; changing = false }
         }
         .sheet(item: $swapping) { s in
             TripSwapSheet(trip: trip, day: s.day, meal: s.meal) { new in withAnimation(Weight.settle) { built.swap(trip.id, on: s.day.day, meal: s.meal.id, for: new) } }

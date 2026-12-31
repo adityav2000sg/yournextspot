@@ -100503,34 +100503,6 @@
         }
       }
     },
-    "Where are you going?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Adónde vas?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para onde você vai?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para onde vais?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dokąd jedziesz?"
-          }
-        }
-      }
-    },
     "Which trip?": {
       "localizations": {
         "es": {
@@ -133635,35 +133607,6 @@
         }
       }
     },
-    "Your cities": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus ciudades"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suas cidades"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As tuas cidades"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje miasta"
-          }
-        }
-      }
-    },
     "Worldwide": {
       "extractionState": "manual",
       "localizations": {
@@ -136210,35 +136153,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ dołącza do czatu"
-          }
-        }
-      }
-    },
-    "Send it in a chat": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviarlo en un chat"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar em um chat"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar num chat"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wyślij na czacie"
           }
         }
       }
@@ -147405,6 +147319,202 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre o desafio"
+          }
+        }
+      }
+    },
+    "Chili couldn't tell from what you wrote. Change it here, or pick the city.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili no lo ha entendido por lo que has escrito. Cámbialo aquí o elige la ciudad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili não entendeu pelo que você escreveu. Mude aqui ou escolha a cidade."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili não percebeu pelo que escreveste. Muda aqui ou escolhe a cidade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili nie wie tego z tego, co napisano. Zmień to tutaj albo wybierz miasto."
+          }
+        }
+      }
+    },
+    "Going somewhere else?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Vas a otro sitio?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vai para outro lugar?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vais a outro sítio?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedziesz gdzieś jeszcze?"
+          }
+        }
+      }
+    },
+    "It's in your calendar. Chili can find you places to eat and drink for each day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en tu calendario. Chili puede buscarte sitios para comer y beber cada día."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está no seu calendário. O Chili pode encontrar lugares para comer e beber em cada dia."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está no teu calendário. O Chili pode encontrar sítios para comer e beber em cada dia."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To jest w Twoim kalendarzu. Chili może znaleźć miejsca na jedzenie i picie na każdy dzień."
+          }
+        }
+      }
+    },
+    "Plan this trip": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planear este viaje"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planejar esta viagem"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planear esta viagem"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaplanuj tę podróż"
+          }
+        }
+      }
+    },
+    "Send another way": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar de otra forma"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar de outro jeito"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar de outra forma"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij inaczej"
+          }
+        }
+      }
+    },
+    "You're flying to %@ on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelas a %1$@ el %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu voo para %1$@: %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu voo para %1$@: %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój lot: %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "You're going to %@ on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vas a %1$@ el %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua viagem para %1$@: %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua viagem para %1$@: %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja podróż: %1$@, %2$@"
           }
         }
       }

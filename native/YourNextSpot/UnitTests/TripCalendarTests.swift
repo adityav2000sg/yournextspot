@@ -120,4 +120,31 @@ final class TripCalendarTests: XCTestCase {
     func testAnotherCountrysHotelIsntPartOfIt() {
         XCTAssertEqual(names(trips([out(), days("Hotel Adlon", 5, 7, at: "Berlin"), back("EK 92 MXP-DXB")]).first), ["Milan"])
     }
+
+    // MARK: Offered before anybody asks
+
+    /// Boss's calendar on 31 December: an invitation from the airline, and nothing typed.
+    func testAFlightInTheCalendarIsATripToOffer() {
+        let dubai = TimeZone(identifier: "Asia/Dubai")!, india = TimeZone(identifier: "Asia/Kolkata")!, now = at(2026, 12, 31, 16, 40, dubai)
+        let there = ev("IndiGo flight from Dubai to Delhi", at(2027, 1, 2, 11, 25, dubai), at(2027, 1, 2, 16, 10, india), shared: true)
+        func offers(_ e: [TripEvent], _ now: Date, _ z: TimeZone) -> [TripFound] { TripCalendar.ahead(TripCalendar.read(e, home: z), now: now, home: z) }
+        let one = offers([there], now, dubai)
+        XCTAssertEqual(one.map(\.country), ["IN"]); XCTAssertEqual(names(one.first), ["Delhi"]); XCTAssertEqual(one.first?.first, jan(2)); XCTAssertNil(one.first?.last)
+        // On to Mumbai and home again: one trip, both cities, and every night has one. Going home isn't a trip.
+        let on = ev("6E 5047 DEL-BOM", at(2027, 1, 14, 9, 0, india), at(2027, 1, 14, 11, 15, india)), home = ev("6E 1461 BOM-DXB", at(2027, 1, 18, 9, 0, india), at(2027, 1, 18, 11, 0, dubai))
+        let all = offers([there, on, home], now, dubai)
+        XCTAssertEqual(all.count, 1); XCTAssertEqual(names(all.first), ["Delhi", "Mumbai"]); XCTAssertEqual(all.first?.last, jan(18)); XCTAssertEqual(all.first?.gaps, [])
+        XCTAssertEqual(all.first.map { TripCalendar.legs($0).map(\.nights) }, [12, 4])
+        // Already in Delhi, on Delhi's clock: the way home still isn't one.
+        XCTAssertEqual(offers([there, on, home], at(2027, 1, 5, 12, 0, india), india), [])
+        XCTAssertEqual(offers([], now, dubai), [])
+    }
+    /// The last flight says where they are from then on, once it's known when they leave.
+    func testTheLastCityLastsUntilTheyLeave() {
+        let india = TimeZone(identifier: "Asia/Kolkata")!
+        var t = trips([ev("EK 510 DXB-DEL", at(2027, 1, 2, 9), at(2027, 1, 2, 14, 0, india)), ev("6E 5047 DEL-BOM", at(2027, 1, 14, 9, 0, india), at(2027, 1, 14, 11, 0, india))], "IN")[0]
+        XCTAssertNil(t.last)
+        t.last = jan(18); TripCalendar.place(&t, home: dubai)
+        XCTAssertEqual(t.gaps, []); XCTAssertEqual(TripCalendar.legs(t).map(\.nights), [12, 4])
+    }
 }

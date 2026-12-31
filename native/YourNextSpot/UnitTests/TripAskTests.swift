@@ -88,4 +88,29 @@ final class TripAskTests: XCTestCase {
             XCTAssertEqual(a.first, today, s); XCTAssertEqual(a.last, last, s)
         }
     }
+
+    // MARK: Days in each city, and the server's reading
+
+    func testDaysInEachCity() {
+        for s in ["I'm going to Dheli from 2nd to 14 and then going to Bombay till the 18th", "delhi 2-14 jan then bombay till 18"] {
+            let a = TripAsk.read(s, today: TripDay(2026, 12, 31))
+            XCTAssertEqual(a.cities.map(\.name), ["Delhi", "Mumbai"], s); XCTAssertEqual(a.nights, [12, 4], s)
+            XCTAssertEqual(a.first, TripDay(2027, 1, 2), s); XCTAssertEqual(a.last, TripDay(2027, 1, 18), s)
+        }
+        XCTAssertEqual(TripAsk.read("Milan and Rome, 10 to 16 March", today: TripDay(2026, 12, 31)).nights, [])
+    }
+    func testWhatTheServerMadeOfIt() throws {
+        let today = TripDay(2026, 12, 31)
+        func said(_ s: String) throws -> TripAsk.Said { try JSONDecoder().decode(TripAsk.Said.self, from: Data(s.utf8)) }
+        let two = try said(#"{"stops":[{"city":"Delhi","country":"IN","from":"2027-01-02","to":"2027-01-14","nights":0},{"city":"Mumbai","country":"IN","from":"2027-01-14","to":"2027-01-18","nights":0}],"from":"2027-01-02","to":"2027-01-18","days":0,"month":""}"#)
+        let a = TripAsk.read("dlhi 2nd to 14 bmbay til 18", today: today).with(two, today: today)
+        XCTAssertEqual(a.cities.map(\.name), ["Delhi", "Mumbai"]); XCTAssertEqual(a.nights, [12, 4]); XCTAssertEqual(a.last, TripDay(2027, 1, 18)); XCTAssertTrue(a.isClear)
+        // Nothing understood: the phone's own reading stands.
+        let none = try said(#"{"stops":[],"from":"","to":"","days":0,"month":""}"#), mine = TripAsk.read("Rome 3 to 6 March", today: today)
+        XCTAssertEqual(mine.with(none, today: today), mine)
+        // A place with no days: they're asked for, never made up.
+        let bare = try said(#"{"stops":[{"city":"","country":"IT","from":"","to":"","nights":0}],"from":"","to":"","days":0,"month":""}"#)
+        let b = TripAsk.read("somewhere in the boot", today: today).with(bare, today: today)
+        XCTAssertEqual(b.country, "IT"); XCTAssertNil(b.city); XCTAssertNil(b.first)
+    }
 }

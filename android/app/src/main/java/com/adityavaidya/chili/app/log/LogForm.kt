@@ -296,7 +296,7 @@ class LogForm(
         }
     }
 
-    fun setSplitMode(m: OutingBill.Mode) {
+    fun chooseSplitMode(m: OutingBill.Mode) {
         splitMode = m
         splitValues = emptyMap()
         splitTyped = emptyList(); gaveWay = emptySet(); totalLeads = false
@@ -640,7 +640,7 @@ class LogForm(
     }
 
     /** A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list. */
-    fun setKind(e: Experience) {
+    fun chooseKind(e: Experience) {
         if (e == spot.experience) return
         val old = spot.experience.questions.map { it.key }.zip(answers).toMap()
         kind = e

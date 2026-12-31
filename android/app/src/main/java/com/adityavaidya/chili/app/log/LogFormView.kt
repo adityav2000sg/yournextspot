@@ -80,7 +80,7 @@ object LogFormParts {
     var coverChoice: @Composable (placeID: String) -> Unit = {}
     var usesVenueCover: (placeID: String) -> Boolean = { false }
     /** The card after a log (MomentView). `coming` photos are still being written. */
-    var moment: @Composable (visit: Visit, result: LogResult, coming: Int, done: () -> Unit) -> Unit = { _, r, _, done -> Logged(r, done) }
+    var moment: @Composable (visit: Visit, result: LogResult, coming: Int, done: () -> Unit) -> Unit = { v, r, coming, done -> MomentView(v, r, coming, done) }
 }
 
 /** What opens the full form from anywhere: a new log for a place, a visit to edit, or a friend's shared visit to rate. */
@@ -107,14 +107,6 @@ fun LogFormHost() {
     }
 }
 
-@Composable
-private fun Logged(result: LogResult, done: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = Theme.margin.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-        Text(L("Logged"), style = TypoStep.Hero.style, color = Ember.ember)
-        Text(L("Spot number %lld", result.spotNumber), style = Typo.body, color = Ember.ink2)
-        EmberButton(L("Done")) { done() }
-    }
-}
 
 private fun sameDay(a: Instant, b: Instant) = a.atZone(ZoneId.systemDefault()).toLocalDate() == b.atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -322,8 +314,8 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                         // What you picked goes on the shared bill too, or everyone else (and the tab) saw an even split.
                         val t = r.tableTotal
                         if (t != null && f.costIsTable && f.splitPeople.any { it.id == "me" }) {
-                            if (f.receiptEven) { if (f.splitMode != OutingBill.Mode.Even) f.setSplitMode(OutingBill.Mode.Even) }
-                            else { f.setSplitMode(OutingBill.Mode.Amount); f.splitWhole = t; f.editShare("me", String.format(Locale.US, if (unit == 1.0) "%.0f" else "%.2f", yours)) }
+                            if (f.receiptEven) { if (f.splitMode != OutingBill.Mode.Even) f.chooseSplitMode(OutingBill.Mode.Even) }
+                            else { f.chooseSplitMode(OutingBill.Mode.Amount); f.splitWhole = t; f.editShare("me", String.format(Locale.US, if (unit == 1.0) "%.0f" else "%.2f", yours)) }
                         }
                         f.totalChanged(f.tableTotal?.second)
                     }
@@ -343,7 +335,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                             LaunchedEffect(ids) { f.splitPeopleChanged() }
                             BillSplitEditor(f.splitPeople, f.billSymbol, spot.country, f.tableTotal?.second, f.splitMode, f.splitValues, f.splitNames,
                                 Modifier.padding(top = 4.dp), problem = f.splitProblem, invite = f.guestInvite,
-                                onMode = { f.setSplitMode(it) }, onEdit = { id, v -> f.editShare(id, v) }, onDone = { f.tidySplit() },
+                                onMode = { f.chooseSplitMode(it) }, onEdit = { id, v -> f.editShare(id, v) }, onDone = { f.tidySplit() },
                                 onNames = { f.splitNames = it }, onName = { id, n -> f.nameInSplit(id, n) }, onAdd = { f.addToSplit() }, onSeen = { sumSeen = it })
                         }
                     }
@@ -422,7 +414,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
         f.withIds = ids + f.withIds.filter { it in keep && it !in ids }
     }
     Choice(choosingKind, { choosingKind = false }, L("What kind of place is it?"),
-        buttons = Experience.entries.map { k -> DialogButton(loc(k.single).replaceFirstChar { it.uppercase() }) { f.setKind(k) } })
+        buttons = Experience.entries.map { k -> DialogButton(loc(k.single).replaceFirstChar { it.uppercase() }) { f.chooseKind(k) } })
     Choice(confirmDiscard, { confirmDiscard = false }, if (fresh != null) L("Keep what you added?") else L("Discard your changes?"),
         message = if (fresh != null) L("Your visit is already saved.") else null,
         buttons = buildList {

@@ -66,9 +66,13 @@ enum PhoneNumbers {
         return codes[Locale.current.region?.identifier ?? ""] ?? "65"
     }
 
+    /// Copied from WhatsApp or an Arabic contact, a number comes with invisible direction marks before its plus.
+    private static func plain(_ raw: String) -> String {
+        raw.figures.replacingOccurrences(of: "\\p{Cf}", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
     /// "+65 9123 4567", "0065 91234567", "07700 900123" (UK, at home) → E.164. nil if it can't be a phone number.
     static func e164(_ raw: String, defaultCode: String = homeCode) -> String? {
-        let t = raw.trimmingCharacters(in: .whitespaces)
+        let t = plain(raw)
         var digits = t.filter(\.isNumber)
         if t.hasPrefix("+") { /* already international */ }
         else if digits.hasPrefix("00") { digits.removeFirst(2) }
@@ -83,7 +87,7 @@ enum PhoneNumbers {
     /// A contact's number every way it could be meant: people save "971 50 123 4567" with no plus, "+44 (0)7700 900123",
     /// and in America "011 91 …" for abroad. An extra reading can only match somebody who has exactly that number.
     static func readings(_ raw: String, defaultCode: String = homeCode) -> [String] {
-        let t = raw.replacingOccurrences(of: "(0)", with: "").trimmingCharacters(in: .whitespaces)
+        let t = plain(raw.figures.replacingOccurrences(of: "(0)", with: ""))
         var out = [e164(t, defaultCode: defaultCode)].compactMap { $0 }
         let digits = t.filter(\.isNumber)
         if !t.hasPrefix("+"), !digits.hasPrefix("0"), digits.hasPrefix(defaultCode), (10...15).contains(digits.count) { out.append("+" + digits) }
@@ -151,7 +155,7 @@ struct PhoneVerifyView: View {
                     PrimaryButton(title: busy ? String(localized: "Checking…") : String(localized: "Confirm"), icon: "checkmark") { Task { await confirm() } }
                         .disabled(busy || code.filter(\.isNumber).count != 6).opacity(busy || code.filter(\.isNumber).count != 6 ? 0.5 : 1)
                     Button("Use a different number") { verificationID = nil; code = "" }
-                        .font(Typo.caption).tint(Theme.primaryText)
+                        .font(Typo.caption).tint(Ember.link)
                 }
                 if let error { Text(error).font(Typo.secondary).foregroundStyle(.red) }
                 Spacer()
@@ -186,7 +190,7 @@ struct PhoneVerifyView: View {
         guard let id = verificationID, !busy else { return }
         busy = true; error = nil
         defer { busy = false }
-        let credential = PhoneAuthProvider.provider().credential(withVerificationID: id, verificationCode: code.filter(\.isNumber))
+        let credential = PhoneAuthProvider.provider().credential(withVerificationID: id, verificationCode: code.figures.filter(\.isNumber))
         do {
             let result = try await Auth.auth().signIn(with: credential)
             let token = try await result.user.getIDToken()

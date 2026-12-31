@@ -19,7 +19,10 @@ enum MapLevel: Equatable {
     case world, continent(String), country(String), city, area
 
     /// How far off the camera is, in km, where each one ends. A phone shows about a quarter of that from side to side.
-    static let areaTo = 45.0, cityTo = 350.0, countryTo = 18_500.0, continentTo = 26_000.0
+    static let areaTo = 45.0, cityTo = 350.0, wideCityTo = 1_400.0, countryTo = 18_500.0, continentTo = 26_000.0
+
+    /// Where a screen a few hundred km wide is still a small corner of the country, so its name alone says too little: the city stays longer.
+    static let wide: Set<String> = ["US", "CA", "BR", "AU", "CN", "IN", "RU", "MX", "AR", "ID", "KZ", "SA"]
 
     /// `seen` is the country under each of a few points on the screen, middle first, nil over water. A country names the map for
     /// as long as it fills most of the land in sight, so a big one keeps its name further out than a small one. `was` is held a
@@ -35,7 +38,8 @@ enum MapLevel: Equatable {
             return (first, Double(top) / Double(all.count))
         }
         if under(areaTo, was == .area) { return .area }
-        if under(cityTo, was == .area || was == .city) { return .city }
+        let isWide = most(land).map { wide.contains($0.name) && $0.share >= 0.6 } ?? false
+        if under(isWide ? wideCityTo : cityTo, was == .area || was == .city) { return .city }
         var isFar = false
         if case .continent = was { isFar = true }
         if was == .world { isFar = true }
@@ -205,7 +209,7 @@ struct MapTitle: View {
     let before: String
     var body: some View {
         Text(named.name ?? before)
-            .typo(.group).foregroundStyle(Ember.ink).lineLimit(3).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+            .typo(.group).foregroundStyle(Ember.ink).lineLimit(3).minimumScaleFactor(0.7).multilineTextAlignment(.center)
             .contentTransition(.opacity).animation(Weight.fade, value: named.name)
             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("map.name")
     }

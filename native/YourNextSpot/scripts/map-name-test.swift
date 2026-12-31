@@ -19,6 +19,8 @@ check("the Americas, from the Caribbean", at(15, -80, 18_000), .continent("019")
 check("the whole of the United States", at(39.5, -98.3, 17_000), .country("US"))
 check("closer over Kansas", at(39.5, -98.3, 2_000), .country("US"))
 check("New York", at(40.72, -73.98, 200), .city)
+check("New York, 900 km up", at(40.72, -73.98, 900), .city)
+check("New York, further out", at(40.72, -73.98, 1_800), .country("US"))
 check("Brooklyn", at(40.65, -73.95, 25), .area)
 // Small countries, coasts and open water.
 check("the Emirates", at(24.3, 54.4, 900), .country("AE"))

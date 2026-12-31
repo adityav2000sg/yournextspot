@@ -5,6 +5,19 @@ import SwiftUI
 // London), but you can switch it, say for a Revolut payment in pounds, and your recent picks stay at the top.
 // It still saves the same text as before ("S$23.68", "45 AED"), so stats, the share card and old visits all read it.
 
+extension String {
+    /// 0 to 9, whatever the keyboard writes: a number pad in Arabic, Persian or Hindi types ٤٥٫٥ and ४५.
+    var figures: String {
+        guard !allSatisfy(\.isASCII) else { return self }
+        return String(map { c in
+            if c == "٫" { return "." }
+            if c == "٬" { return "," }
+            guard !c.isASCII, c.unicodeScalars.count == 1, c.unicodeScalars.first?.properties.generalCategory == .decimalNumber, let n = c.wholeNumberValue else { return c }
+            return Character(String(n))
+        })
+    }
+}
+
 enum Currency {
     /// The symbols people actually write. Anything else shows its ISO code ("45 AED").
     static let symbols: [String: String] = [
@@ -99,6 +112,8 @@ struct CostField: View {
     @State private var code = ""
     @State private var amount = ""
     @State private var choosing = false
+    /// What this box last sent out itself.
+    @State private var sent: String?
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -133,9 +148,7 @@ struct CostField: View {
                 .padding(.horizontal, 16).frame(minHeight: 52)
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 .onChange(of: amount) { old, new in
-                    // Pasted: "1,412.00" is over a thousand, not 1.41.
-                    let pasted = new.count > old.count + 1 ? Money.parse(new).map { String(format: "%.2f", $0.value) } : nil
-                    let clean = Self.clean(pasted ?? new, decimals: Currency.digits(code: code))
+                    let clean = Self.entered(new, after: old, decimals: Currency.digits(code: code))
                     if clean != new { amount = clean }
                 }
         }
@@ -148,7 +161,8 @@ struct CostField: View {
             onCurrency(Currency.symbol(c))
         }
         // Something else filled it in (a receipt): show that.
-        .onChange(of: text) { _, new in if new != composed { load() } }
+        // Not what this box sent a moment ago: typing may already be past it, and it would come back over the newer number.
+        .onChange(of: text) { _, new in if new != composed, new != sent { load() } }
         .sheet(isPresented: $choosing) {
             CurrencyPicker(selected: Binding(get: { code }, set: { code = $0; Currency.prefer($0, for: country) }),
                            local: Currency.code(forCountry: country))
@@ -157,6 +171,7 @@ struct CostField: View {
     }
 
     private func load() {
+        sent = nil
         let local = Currency.preferred(for: country) ?? Currency.code(forCountry: country) ?? Currency.home
         if let m = Money.parse(text) {
             code = Currency.code(forSymbol: m.symbol, country: country) ?? local
@@ -169,15 +184,26 @@ struct CostField: View {
 
     private func push() {
         let c = composed
-        if c != text { text = c }
+        if c != text { sent = c; text = c }
+    }
+
+    /// The box after a change. Pasted, "1,412.00" is over a thousand, not 1.41. Two quick taps can arrive as one change
+    /// too, and those stay as typed: "12" to "120." once became "120.00", and the "50" that followed landed behind it.
+    static func entered(_ new: String, after old: String, decimals places: Int) -> String {
+        let typed = clean(new, decimals: places)
+        guard places > 0, new.count > old.count + 1, let v = Money.parse(new)?.value, abs(v - (Double(typed) ?? 0)) >= 1 else { return typed }
+        return clean(String(format: "%.2f", v), decimals: places)
     }
 
     /// Digits and one decimal point, two places at most (none in yen). A comma counts as the point.
     static func clean(_ s: String, decimals places: Int = 2) -> String {
-        var out = "", dot = false, decimals = 0
+        var s = s.figures, out = "", dot = false, decimals = 0, figures = 0
+        // "45.000" and "1,650" where there are no cents: those separate thousands.
+        if places == 0, s.range(of: #"^\D*\d{1,3}(?:[.,]\d{3})+\D*$"#, options: .regularExpression) != nil { s.removeAll { $0 == "." || $0 == "," } }
         for ch in s.replacingOccurrences(of: ",", with: ".") {
             if ch.isNumber, ch.isASCII {
-                if dot { guard decimals < places else { continue }; decimals += 1 }
+                // Room for billions (rupiah): cut at nine characters, 1,234,567.89 lost its last cent and 1,500,000,000 a zero.
+                if dot { guard decimals < places else { continue }; decimals += 1 } else { guard figures < 10 else { continue }; figures += 1 }
                 out.append(ch)
             } else if ch == ".", !dot {
                 dot = true
@@ -185,7 +211,7 @@ struct CostField: View {
                 out.append(out.isEmpty ? "0." : ".")
             }
         }
-        return String(out.prefix(9))
+        return out
     }
 }
 
@@ -240,7 +266,7 @@ struct CurrencyPicker: View {
                     Text(note.map { "\(c), \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
-                if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }
+                if c == selected { Image(systemName: "checkmark").foregroundStyle(Ember.link).fontWeight(.semibold) }
             }
         }
         .listRowBackground(emberRow)

@@ -74,8 +74,8 @@ struct NextUpCard: View {
             HStack(spacing: 0) {
                 Button { act(s) } label: {
                     HStack(spacing: 16) {
-                        Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
-                            .frame(width: 42, height: 42).background(Ember.ember.opacity(0.12), in: Circle())
+                        Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.link)
+                            .frame(width: 42, height: 42).background(Ember.wash, in: Circle())
                         VStack(alignment: .leading, spacing: 4) {
                             Text(title).font(.headline).foregroundStyle(Ember.ink)
                             Text(sub).font(.subheadline).foregroundStyle(Ember.ink2)
@@ -108,7 +108,7 @@ struct NextUpCard: View {
         switch s {
         case .howWasIt: ("moon.stars.fill", String(localized: "Let Chili ask how it was"), String(localized: "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen."))
         case .signIn: ("person.crop.circle.fill", String(localized: "Keep your spots safe"), String(localized: "Sign in and they're on any phone you pick up next."))
-        case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, Beli, or a screenshot."))
+        case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, or a screenshot."))
         case .friend: ("person.badge.plus", String(localized: "Add a friend"), String(localized: "See their spots and settle where to go."))
         case .calendar: ("calendar", String(localized: "Find your bookings"), String(localized: "From your calendar, on this phone only."))
         case .diet: ("leaf", String(localized: "Anything you don't eat?"), String(localized: "Picks lean your way."))

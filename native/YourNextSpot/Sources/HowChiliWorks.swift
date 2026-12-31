@@ -495,6 +495,8 @@ private struct HowBoard: View {
 
     var body: some View {
         let tabs = size.height > 500, titled = size.height > 440
+        let taken: CGFloat = (titled ? 108 : 56) + (tabs ? HowTabs.height : 0)
+        let room = max(3, Int((size.height - taken) / 76))
         VStack(alignment: .leading, spacing: 0) {
             if titled {
                 Text("Friends").typo(.title).foregroundStyle(Ember.ink).frame(height: 60, alignment: .bottom).accessibilityHidden(true)
@@ -504,7 +506,7 @@ private struct HowBoard: View {
             }
             .padding(.top, titled ? 0 : 8)
             // A short phone has room for three: you're always one of them.
-            ForEach(Array(rows.prefix(max(3, Int((size.height - (titled ? 108 : 56) - (tabs ? HowTabs.height : 0)) / 76))).enumerated()), id: \.element.id) { i, r in
+            ForEach(Array(rows.prefix(room).enumerated()), id: \.element.id) { i, r in
                 FriendRankRow(rank: i + 1, count: r.count, name: r.friend.name,
                               line: "\(r.place.name), \(FriendListRow.ago(Calendar.current.date(byAdding: .day, value: -r.days, to: .now) ?? .now))", top: r.me || i == 0) {
                     Avatar(friend: r.friend, size: 48)

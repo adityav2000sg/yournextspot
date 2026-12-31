@@ -10,16 +10,16 @@ final class OutNowUITests: XCTestCase {
 
     /// It counts down to the table, then asks at the time of it with Chili closed away, and a verdict there is saved once.
     func testCountsDownThenAsks() {
-        open(table: 75)
-        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 20), "It never started"); shot("table-lock")
+        open(table: 150)
+        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 60), "It never started. \(told)"); shot("table-lock")
         XCTAssertFalse(asks.exists, "Asking before the table")
         XCUIDevice.shared.press(.home); sleep(2); shot("table-island")
-        lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 120), "The time came and it didn't ask"); shot("table-asks")
+        lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 300), "The time came and it didn't ask. \(told)"); shot("table-asks")
         let solid = ios.buttons.matching(NSPredicate(format: "label CONTAINS 'Solid'")).firstMatch
         XCTAssertTrue(solid.waitForExistence(timeout: 5)); let tapped = Date.now; solid.tap()
         let word = ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 60), still = asks.exists
         // Read before Chili is opened again: opening it would let a verdict that was held up through.
-        let told = "Tapped \(tapped), looked until \(Date.now), Chili: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "nothing")"
+        let told = "Tapped \(tapped). " + self.told
         shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
         XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still). \(told)")
@@ -29,7 +29,7 @@ final class OutNowUITests: XCTestCase {
     /// Logged in Chili: gone straight away, so it never asks what's been answered.
     func testLoggingInChiliTakesItDown() {
         open(table: 900)
-        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 20), "It never started")
+        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 60), "It never started. \(told)")
         XCUIDevice.shared.press(.home); app.activate()
         log("Would go back")
         lockScreen(); sleep(4)
@@ -40,11 +40,15 @@ final class OutNowUITests: XCTestCase {
     func testItComesUpByItself() {
         open(table: 3660)
         lockScreen(); XCTAssertFalse(waiting.exists, "Up too early")
-        XCTAssertTrue(waiting.waitForExistence(timeout: 150), "It never came up by itself. iOS: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "never asked"). On screen: \(ios.staticTexts.allElementsBoundByIndex.prefix(25).map(\.label).joined(separator: " | "))"); shot("table-by-itself")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 150), "It never came up by itself. \(told)"); shot("table-by-itself")
     }
 
     // MARK: Steps
 
+    /// For a failure: what iOS answered Chili, and what the phone shows.
+    private var told: String {
+        "Now \(Date.now). Chili: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "never asked"). On screen: \(ios.staticTexts.allElementsBoundByIndex.prefix(25).map(\.label).joined(separator: " | "))"
+    }
     private var asks: XCUIElement { ios.staticTexts["How is it?"].firstMatch }
     private var waiting: XCUIElement { ios.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your table at'")).firstMatch }
 

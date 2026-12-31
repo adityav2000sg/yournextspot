@@ -221,7 +221,7 @@ struct MoneyView: View {
                     .lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(value: sum))
                 VStack(alignment: .leading, spacing: 4) {
                     if mine.isEmpty { Text("Nothing with a price on it.") } else {
-                        Text("\(mine.count) costed visits, \(pre + Money.format(pot.symbol, sum / Double(mine.count))) a go.")
+                        if mine.count == 1 { Text("One visit with a price.") } else { Text("\(mine.count) visits with a price, \(pre + Money.format(pot.symbol, sum / Double(mine.count))) a go.") }
                         if let c = compared(pot, sum, p, today) { Text(c) }
                     }
                 }
@@ -257,7 +257,7 @@ struct MoneyView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 128, alignment: .bottom).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(v == 0)
+        .buttonStyle(.pressable).disabled(v == 0)   // not .plain, which fades the empty days' names
         .accessibilityLabel(Text(verbatim: "\(PeriodWords.full(part, in: p)): \(Money.format(pot.symbol, v))"))
         .accessibilityAddTraits(bar == part.id ? .isSelected : [])
     }
@@ -473,6 +473,7 @@ struct DatesSheet: View {
     let everything: Period?
     let done: (Period) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var tall: CGFloat = 480
     @State private var month: Period
     @State private var from: TripDay
     /// Nil after the first tap, until the second.
@@ -513,6 +514,7 @@ struct DatesSheet: View {
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
                 .readableColumn()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { tall = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.ground)
@@ -529,6 +531,7 @@ struct DatesSheet: View {
                 .bottomGround()
             }
         }
+        .asTallAs(tall)
         .presentationBackground(Theme.ground)
         .sensoryFeedback(.selection, trigger: from)
         .sensoryFeedback(.selection, trigger: to)
@@ -565,9 +568,10 @@ struct DatesSheet: View {
                 .background {
                     if inside {
                         ZStack {
-                            if from != last {
-                                UnevenRoundedRectangle(topLeadingRadius: d == from ? 22 : 0, bottomLeadingRadius: d == from ? 22 : 0,
-                                                       bottomTrailingRadius: d == last ? 22 : 0, topTrailingRadius: d == last ? 22 : 0).fill(Ember.yes.opacity(0.16))
+                            // The band runs from the middle of the first day to the middle of the last.
+                            HStack(spacing: 0) {
+                                Ember.yes.opacity(d == from ? 0 : 0.16)
+                                Ember.yes.opacity(d == last ? 0 : 0.16)
                             }
                             if end { Circle().fill(Ember.yes).frame(width: 44, height: 44) }
                         }

@@ -660,6 +660,11 @@ struct SnugSheet<Content: View>: View {
     }
 }
 
+extension View {
+    /// The same for a sheet with a title bar and a main button at the bottom: `content` is the height of what scrolls between them.
+    func asTallAs(_ content: CGFloat) -> some View { presentationDetents([.height(content + 148), .large]) }
+}
+
 // MARK: - Fingers and first-time hints
 
 extension View {

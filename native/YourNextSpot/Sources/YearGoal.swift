@@ -311,7 +311,7 @@ struct YearGoalView: View {
                 // The last week of December: next year's is open too.
                 if let ahead = YearGoal.open(), ahead > year {
                     Button { next = ahead } label: {
-                        EmberRowLabel(icon: "calendar", title: goals.goal(ahead).map { goalName($0, ahead) } ?? String(localized: "New places in \(String(ahead))"), subtitle: String(localized: "Starts 1 January"))
+                        EmberRowLabel(icon: "calendar", title: goals.goal(ahead).map { goalName($0, ahead) } ?? String(localized: "New spots in \(String(ahead))"), subtitle: String(localized: "Starts 1 January"))
                     }
                     .buttonStyle(.row)
                 }
@@ -320,7 +320,7 @@ struct YearGoalView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle(goal.map { goalName($0, year) } ?? String(localized: "New places in \(String(year))"))
+        .navigationTitle(goal.map { goalName($0, year) } ?? String(localized: "New spots in \(String(year))"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -395,6 +395,7 @@ struct YearGoalSheet: View {
     /// How many you found the year before.
     private let found: Int
     @State private var typed: String
+    @State private var tall: CGFloat = 360
     @FocusState private var typing: Bool
 
     init(year: Int) {
@@ -451,10 +452,11 @@ struct YearGoalSheet: View {
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 24)
                 .readableColumn()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { tall = $0 }
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.ground)
-            .navigationTitle("New places in \(String(year))")
+            .navigationTitle("New spots in \(String(year))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -470,6 +472,7 @@ struct YearGoalSheet: View {
                 .bottomGround()
             }
         }
+        .asTallAs(tall)
         .presentationBackground(Theme.ground)
         .sensoryFeedback(.selection, trigger: picked)
     }

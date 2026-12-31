@@ -30,7 +30,11 @@ enum Ember {
     /// A breath of ink, for tracks, empty bars and quiet fills.
     static let wash = d(u(inkD, 0.06), u(inkL, 0.06))
     static let kicker = d(u(0xFF9A9A), u(0xA3172B))
-    static let link = d(u(0xFF8A8A), u(0xA3172B))
+    /// Words and icons you can tap, and the tint of every page: ink. Red words read as "delete", so red is only for what deletes,
+    /// removes or blocks (`.red`, Apple's own). The main button is still a red plate with cream words.
+    static let link = ink
+    /// The chili red for what isn't a button: the day that stands out, a count, a note that something's wrong.
+    static let mark = d(u(0xFF8A8A), u(0xA3172B))
     static let saffronText = d(u(0xFFC6C4), u(0xA3172B))
     static let emberHi = c(0xF0707C)
     /// The accent for small marks, ticks and switches: the same chili as `yes`, lifted at night so it reads on char.
@@ -252,7 +256,7 @@ struct CreamButtonStyle: ButtonStyle {
     }
 }
 
-/// Text buttons: link colour, fades while pressed, a light tap going down.
+/// Text buttons: ink, fades while pressed, a light tap going down.
 struct TextLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

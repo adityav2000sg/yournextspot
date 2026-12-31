@@ -71,7 +71,7 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
-                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 32)
+                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 24 : 32)
                         if WrappedData.season && recapReady {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(Self.section)
                         } else if WrappedData.teaser, store.visits.count >= 3 {
@@ -223,7 +223,7 @@ struct PassportView: View {
         .padding(.horizontal, Theme.margin)
     }
 
-    static let section: CGFloat = 48
+    static let section = Theme.section
     @State private var shareImage: UIImage?
     @EnvironmentObject var session: Session
 
@@ -470,7 +470,7 @@ struct EmptyPassport: View {
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 8)
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
 
             LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
                 Text("You're a would go back kind of person.").typo(.section)
@@ -655,7 +655,7 @@ struct AllDishesView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(d.name).font(Typo.headline)
-                            Text(d.places > 1 && d.tied ? "\(d.places) spots" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
+                            Text(d.places > 1 && d.tied ? "\(d.places) spots" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.secondary).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(d.count)×").typo(.group).foregroundStyle(Theme.primaryText)
@@ -687,7 +687,7 @@ struct AllAreasSheet: View {
                         Circle().fill(st.experience.color).frame(width: 8, height: 8)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(st.area).font(Typo.headline)
-                            Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(.secondary)
+                            Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.secondary).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)

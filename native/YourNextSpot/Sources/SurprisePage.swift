@@ -230,7 +230,7 @@ struct SurprisePage: View {
             Button(action: onGo) {
                 Label("Go", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                     .font(Typo.headline).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, minHeight: 52)
                     .emberFill(Capsule())
             }
             .buttonStyle(HeavyPressStyle())
@@ -239,8 +239,8 @@ struct SurprisePage: View {
             HStack(spacing: 12) {
                 Button { store.setHitList(place, on: !saved) } label: {
                     Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
-                        .font(Typo.headline).foregroundStyle(saved ? Ember.emberHi : Self.cream)
-                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .font(Typo.headline).foregroundStyle(Self.cream)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.white.opacity(0.08), in: Capsule())
                         .contentTransition(.opacity)
                 }
@@ -250,7 +250,7 @@ struct SurprisePage: View {
                 Button(action: onAnother) {
                     Label("Another", systemImage: "arrow.clockwise")
                         .font(Typo.headline).foregroundStyle(Self.cream)
-                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.white.opacity(0.08), in: Capsule())
                 }
                 .buttonStyle(HeavyPressStyle())

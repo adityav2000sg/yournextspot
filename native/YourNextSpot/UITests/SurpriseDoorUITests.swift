@@ -82,7 +82,7 @@ final class SurpriseDoorUITests: XCTestCase {
         app.buttons["Surprise"].tap()
         XCTAssertTrue(seesDoor(for: 8))
         // Between Go and the two under it, where the page has nothing to press, in case it has opened by the time the tap lands.
-        let up: CGFloat = app.frame.height > 700 ? 98 : 64
+        let up: CGFloat = app.frame.height > 700 ? 92 : 58
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)).tap()
         XCTAssertTrue(another.waitForExistence(timeout: 10))
         for _ in 0..<10 where !another.isHittable { usleep(500_000) }

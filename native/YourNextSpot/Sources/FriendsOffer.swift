@@ -91,7 +91,7 @@ struct FriendsOfferRow: View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                Text(line).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             FriendSlots(joined: joined, need: need)

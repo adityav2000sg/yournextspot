@@ -56,6 +56,14 @@ enum Sample {
                 let n = v.id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
                 v.answers["cost"] = [d.money, "£", "€"][n % 3] + ["18.50", "124", "1,240", "42.10"][n % 4]
             }
+            // -heroPhotos 5: that many made-up photos, on the demo visit to Cicheti, to swipe through on its page.
+            if let n = Launch.value("-heroPhotos").flatMap(Int.init), v.id == "demo-cicheti-2" {
+                let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                for i in stride(from: 1, through: n, by: 1) where !Photos.has("hero-\(i).jpg") { try? HeroAlbum.madeUp(i).jpegData(compressionQuality: 0.8)?.write(to: dir.appendingPathComponent("hero-\(i).jpg")) }
+                v.photoFiles = stride(from: 1, through: n, by: 1).map { "hero-\($0).jpg" }
+                return v
+            }
             // -demoPhotos: the photos already on this simulator go on the first demo visit, to try the photo viewer.
             if ProcessInfo.processInfo.arguments.contains("-demoPhotos"), v.id == "demo-cicheti-2" {
                 let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")

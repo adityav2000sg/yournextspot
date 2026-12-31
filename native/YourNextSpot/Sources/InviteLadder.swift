@@ -183,7 +183,7 @@ struct InviteLadderCard: View {
             // With no friends yet, the invite is already the button at the top of the page.
             if !store.friends.isEmpty {
                 InviteShareLink { Label("Invite a friend", systemImage: "person.badge.plus") }
-                    .buttonStyle(EmberButtonStyle(height: 48))
+                    .buttonStyle(EmberButtonStyle(height: 52))
                     .padding(.top, 8)
             }
         }

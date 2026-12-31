@@ -226,14 +226,16 @@ struct ChatView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                if started { Button("Search", systemImage: "magnifyingglass") { searching = true } }
-                MuteButton(friend: person)
-                Toggle(isOn: Binding(get: { chats.receipts }, set: { on in Task { await chats.setReceipts(on) } })) {
-                    Label("Read receipts", systemImage: "eye")
-                    Text("For all your chats. Off, you don't see theirs either.")
+                MenuItems {
+                    if started { Button("Search", systemImage: "magnifyingglass") { searching = true } }
+                    MuteButton(friend: person)
+                    Toggle(isOn: Binding(get: { chats.receipts }, set: { on in Task { await chats.setReceipts(on) } })) {
+                        Label("Read receipts", systemImage: "eye")
+                        Text("For all your chats. Off, you don't see theirs either.")
+                    }
+                    Button("Report", systemImage: "flag") { reporting = true }
+                    Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
                 }
-                Button("Report", systemImage: "flag") { reporting = true }
-                Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
             } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
             .accessibilityLabel("More for \(person.name)")
             .confirmationDialog("What's wrong with \(person.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
@@ -364,24 +366,26 @@ struct ChatView: View {
         VStack(alignment: m.mine ? .trailing : .leading, spacing: 4) {
             bubble(m.text ?? "", mine: m.mine, quoting: m.replyTo, edited: m.edited == true, lit: lit == m.id)
                 .contextMenu {
-                    // One row of marks, then what else you can do.
-                    ControlGroup {
-                        ForEach(ChatFeeling.allCases) { f in
-                            Button { Task { await chats.react(m, f, friendId: friend.id) } } label: { Label { Text(f.word) } icon: { f.icon } }
+                    MenuItems {
+                        // One row of marks, then what else you can do.
+                        ControlGroup {
+                            ForEach(ChatFeeling.allCases) { f in
+                                Button { Task { await chats.react(m, f, friendId: friend.id) } } label: { Label { Text(f.word) } icon: { f.icon } }
+                            }
                         }
-                    }
-                    .controlGroupStyle(.compactMenu)
-                    Section(m.createdAt.formatted(date: .abbreviated, time: .shortened)) {
-                    Button("Reply", systemImage: "arrowshape.turn.up.left") { answer(m) }
-                    Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.text }
-                    if Chats.canEdit(m) { Button("Edit", systemImage: "pencil") { change(m) } }
-                    if m.mine {
-                        Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) { Task { await chats.unsend(m, friendId: friend.id) } }
-                    } else {
-                        Menu {
-                            ForEach(ReportReason.forWords, id: \.1) { label, reason in Button(label) { Task { await chats.report(m, reason: reason) } } }
-                        } label: { Label("Report message", systemImage: "flag") }
-                    }
+                        .controlGroupStyle(.compactMenu)
+                        Section(m.createdAt.formatted(date: .abbreviated, time: .shortened)) {
+                        Button("Reply", systemImage: "arrowshape.turn.up.left") { answer(m) }
+                        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.text }
+                        if Chats.canEdit(m) { Button("Edit", systemImage: "pencil") { change(m) } }
+                        if m.mine {
+                            Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) { Task { await chats.unsend(m, friendId: friend.id) } }.tint(.red)
+                        } else {
+                            Menu {
+                                ForEach(ReportReason.forWords, id: \.1) { label, reason in Button(label) { Task { await chats.report(m, reason: reason) } } }
+                            } label: { Label("Report message", systemImage: "flag") }
+                        }
+                        }
                     }
                 }
             if !marks.isEmpty {
@@ -487,7 +491,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(mine ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.wash), in: Corner.shape(Corner.tile))
-            .overlay { Corner.shape(Corner.tile).strokeBorder(Ember.link, lineWidth: 2).opacity(lit ? 1 : 0) }
+            .overlay { Corner.shape(Corner.tile).strokeBorder(Ember.mark, lineWidth: 2).opacity(lit ? 1 : 0) }
             .contentShape(.contextMenuPreview, Corner.shape(Corner.tile))
             if !mine { Spacer(minLength: 48) }
         }
@@ -506,7 +510,7 @@ struct ChatView: View {
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .contextMenu { Button("Don't send it", systemImage: "trash", role: .destructive) { chats.discard(o.id) } }
+                .contextMenu { MenuItems { Button("Don't send it", systemImage: "trash", role: .destructive) { chats.discard(o.id) }.tint(.red) } }
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -535,7 +539,7 @@ struct ChatView: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let why {
-                Label(why, systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
+                Label(why, systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.mark)
                     .fixedSize(horizontal: false, vertical: true).transition(.opacity)
             }
             if let m = editing {
@@ -648,10 +652,12 @@ struct ChatPlaceCard: View {
         .clipShape(Corner.shape(Corner.card))
         .plate(Corner.shape(Corner.card))
         .contextMenu {
-            Button("Open in Maps", systemImage: "map") { UIApplication.shared.open(PlaceLink.url(card.place, nil)) }
-            if card.day != nil, !over { Button("Change the day", systemImage: "calendar", action: onDay) }
-            if iWant, card.day == nil { Button("I don't want to go", systemImage: "minus.circle") { Task { await Chats.shared.want(card, false, with: friend) } } }
-            if let onUnsend { Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive, action: onUnsend) }
+            MenuItems {
+                Button("Open in Maps", systemImage: "map") { UIApplication.shared.open(PlaceLink.url(card.place, nil)) }
+                if card.day != nil, !over { Button("Change the day", systemImage: "calendar", action: onDay) }
+                if iWant, card.day == nil { Button("I don't want to go", systemImage: "minus.circle") { Task { await Chats.shared.want(card, false, with: friend) } } }
+                if let onUnsend { Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive, action: onUnsend).tint(.red) }
+            }
         }
     }
 

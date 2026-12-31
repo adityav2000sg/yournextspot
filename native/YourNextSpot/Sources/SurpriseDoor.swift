@@ -214,12 +214,34 @@ struct RoomPicture: View {
         _photo = State(initialValue: PlaceImages.shared.ready(place, size: Self.size, credited: true))
     }
 
+    private var credit: String? {
+        guard let c = PlaceImages.shared.credit(place) else { return nil }
+        switch PlaceImages.shared.source(place, credited: true) {
+        case .website?: return String(localized: "Photo from \(c.by)")
+        case .wikimedia?: return String(localized: "Photo: \(c.by), \(c.licence), cropped")
+        default: return nil
+        }
+    }
+
     var body: some View {
         GeometryReader { g in
             ZStack {
                 KindLight(kind: place.experience)
                 if let photo {
-                    Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
+                    if let credit {
+                        // Somebody else's photo: at least two thirds of it shows, with whose it is, as on the page (KindLight.swift).
+                        let shape = photo.size.width / max(1, photo.size.height)
+                        let tall = min(g.size.height, g.size.width * 1.5 / max(0.1, shape)), short = tall < g.size.height - 1
+                        LinearGradient(colors: [place.experience.flat, place.experience.deep], startPoint: .top, endPoint: .bottom)
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: tall).clipped()
+                            .mask { LinearGradient(stops: [.init(color: .black, location: short ? 0.66 : 1), .init(color: short ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
+                            .frame(width: g.size.width, height: g.size.height, alignment: .top)
+                        Text(credit).scaledFont(11, .medium).foregroundStyle(Ember.paper.opacity(0.8)).multilineTextAlignment(.trailing)
+                            .padding(20)
+                            .frame(width: g.size.width, height: g.size.height, alignment: .bottomTrailing)
+                    } else {
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
+                    }
                 }
             }
         }

@@ -193,7 +193,8 @@ struct PastPhotosView: View {
     @ViewBuilder private func under(_ f: PastFind) -> some View {
         Group {
             if let p = place {
-                TextLink(title: String(localized: "Rate it later"), chevron: false) { withAnimation(Weight.settle) { logged += 1; past.later(f, p) } }
+                // Later keeps the place and the day, not the photo. With the photo wanted on it, it waits for the verdict.
+                if !keepPhotos { TextLink(title: String(localized: "Rate it later"), chevron: false) { withAnimation(Weight.settle) { logged += 1; past.later(f, p) } } }
             } else {
                 TextLink(title: String(localized: "Skip this one"), chevron: false) { withAnimation(Weight.settle) { past.drop(f) } }.accessibilityIdentifier("pastSkip")
             }

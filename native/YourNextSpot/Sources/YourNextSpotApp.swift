@@ -90,6 +90,8 @@ enum Route: Hashable {
     case dish(String)
     /// Every visit with this person on it, or only the ones to one kind of place.
     case visitsWith(String, Experience?)
+    /// Every visit of one year.
+    case visitsIn(Int)
     case map
     /// The full map, framed on a crowd of pins from Home.
     case mapAt(lat: Double, lng: Double, span: Double)
@@ -128,6 +130,8 @@ enum Route: Hashable {
     case built(String)
     /// "27 in 2027": the year's challenge and the places so far.
     case yearGoal(Int)
+    /// Everything that looks back: each year, Hot Takes, the video, last year.
+    case yourYears
     /// Your habits, year on year (Chili Pro).
     case yearHabits
     /// Hot Takes for any year and city (Chili Pro).
@@ -975,6 +979,7 @@ extension View {
                 case .visit(let id): VisitPage(id: id)
                 case .dish(let key): DishPage(key: key)
                 case .visitsWith(let name, let e): MySpotsView(mode: .visits, kind: e, scope: SpotsScope(with: [name]))
+                case .visitsIn(let y): MySpotsView(mode: .visits, scope: SpotsScope(year: y))
                 case .map: FullMapView()
                 case .mapAt(let lat, let lng, let span):
                     FullMapView(opening: MKCoordinateRegion(center: .init(latitude: lat, longitude: lng), span: .init(latitudeDelta: span, longitudeDelta: span)))
@@ -995,8 +1000,9 @@ extension View {
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
                 #if APPCLIP
-                case .yearHabits, .hotTakes, .yourPast, .tab: EmptyView()
+                case .yourYears, .yearHabits, .hotTakes, .yourPast, .tab: EmptyView()
                 #else
+                case .yourYears: YourYearsView()
                 case .yearHabits: YearHabitsView()
                 case .hotTakes: HotTakesShelf()
                 case .yourPast: YourPastView()

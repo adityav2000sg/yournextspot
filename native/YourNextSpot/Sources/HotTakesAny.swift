@@ -4,7 +4,7 @@ import MapKit
 
 // MARK: - Hot Takes for any year and any city
 //
-// December's year stays on Passport for everyone (HotTakesBand). This is the rest of the shelf: earlier years, this one before
+// December's year is on Your years for everyone. This is the rest of the shelf: earlier years, this one before
 // December, and every city with enough in it. Part of Pro, except what December makes free (FreeRules.hotTakesFree).
 
 struct HotTakesRow: View {

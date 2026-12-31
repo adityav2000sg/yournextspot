@@ -36,4 +36,16 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20), "The table isn't on Trips"); look(app, "trips"); row.tap()
         XCTAssertTrue(app.buttons["place.table"].waitForExistence(timeout: 10) || app.descendants(matching: .any)["place.table"].exists, "It didn't open its place"); look(app, "its place")
     }
+
+    /// Passport's one row for the past opens Your years, and a year opens its visits.
+    func testYourYears() {
+        let app = open("-tab", "passport")
+        let row = app.buttons["yourYears"].firstMatch
+        for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "No Your years on Passport"); row.tap()
+        XCTAssertTrue(app.staticTexts["Your years"].firstMatch.waitForExistence(timeout: 8)); sleep(2); look(app, "your years")
+        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'years.2'")).firstMatch
+        XCTAssertTrue(year.waitForExistence(timeout: 5)); year.tap(); sleep(2); look(app, "a year")
+        XCTAssertFalse(year.isHittable, "The year didn't open")
+    }
 }

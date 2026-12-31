@@ -334,38 +334,6 @@ struct EmberHeroNumbers: View {
     }
 }
 
-/// Hot Takes in season (and the November teaser): a flat red band, edge to edge.
-struct HotTakesBand: View {
-    let year: Int
-    var ready: Bool
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(WrappedData.title(year)).typo(.section).foregroundStyle(Ember.paper)
-                    Text(ready ? String(localized: "A look back at everywhere you went this year.") : String(localized: "Ready on 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.paper.opacity(0.88))
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if ready {
-                    Image(systemName: "play.fill").scaledFont(18, .bold, cap: 1.35).foregroundStyle(Ember.emberLo)
-                        .offset(x: 1.5)
-                        .frame(width: 52, height: 52)
-                        .background(Circle().fill(Ember.paper))
-                }
-            }
-            .padding(.horizontal, Theme.margin).padding(.vertical, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ember.emberLo)
-            .sameInBothModes()
-        }
-        .buttonStyle(.pressable)
-        .disabled(!ready)
-    }
-}
-
 /// What kind of critic you are: one sentence, the count behind it, then your verdicts ripening left to right.
 struct EmberCritic: View {
     let d: PassportData

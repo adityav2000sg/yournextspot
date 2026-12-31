@@ -725,7 +725,7 @@ struct LogVisitView: View {
         d.visitDate = visitDate; d.rating = rating; d.rank = rank; d.compared = compared; d.moment = moment; d.momentTouched = momentTouched
         d.vibes = vibes.sorted(); d.kind = kind
         d.answers = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
-        d.dishes = dishes; d.typing = keeper.typing; d.note = note
+        d.dishes = dishes; d.billDishes = dishes.indices.filter { billDishes.contains(dishes[$0]) }; d.typing = keeper.typing; d.note = note
         d.clips = videos; d.keptPhotos = keptPhotos; d.keptVideos = keptVideos
         d.with = with; d.withIds = withIds; d.justMe = justMe; d.left = left; d.changingWho = changingWho
         d.shownIds = Array(shownIds); d.shownNames = Array(shownNames); d.linked = Array(linked)
@@ -757,7 +757,9 @@ struct LogVisitView: View {
         if mine(d.rating, { Optional($0.rating) }) { rating = d.rating; rank = d.rank; compared = d.compared }
         if mine(Set(d.vibes), { Set($0.vibes) }) { vibes = Set(d.vibes) }
         if mine(d.note, \.note) { note = d.note }
-        if mine(d.dishes.map(\.label), { $0.orderItems.map(\.label) }) || !d.typing.isEmpty { dishes = d.dishes }
+        if mine(d.dishes.map(\.label), { $0.orderItems.map(\.label) }) || !d.typing.isEmpty {
+            dishes = d.dishes; billDishes = (d.billDishes ?? []).filter(d.dishes.indices.contains).map { d.dishes[$0] }
+        }
         let last = d.typing.trimmingCharacters(in: .whitespacesAndNewlines)
         if !last.isEmpty { dishes.append(OrderItem(name: last)) }
         // What was taken off stays off; what came since stays on.

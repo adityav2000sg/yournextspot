@@ -367,6 +367,8 @@ struct ReceiptButton: View {
 
     var body: some View {
         Button {
+            // Typing a dish when you reach for the bill: the keyboard came back up over it afterwards.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             if FreeRules.canScan { snap() } else { ask = .receipt }
         } label: {
             HStack(spacing: 12) {

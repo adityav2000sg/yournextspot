@@ -6,7 +6,7 @@ final class SurpriseMixUITests: XCTestCase {
     func testTheFirstIsAFind() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0", "-surprise.recent", "none"]
+        app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "0", "-surprise.recent", "none", "-surprise.mix", "none"]
         app.launch()
         XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 20)); sleep(1)
         app.buttons["Surprise"].tap()

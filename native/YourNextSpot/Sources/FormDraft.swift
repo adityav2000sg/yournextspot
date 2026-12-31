@@ -69,6 +69,7 @@ struct FormDraft: Codable {
     var ownCost: String?
     var shareShown: String?
     var hadBill = false
+    var paidBy: String?
 
     /// Two copies of a visit are the same one, bill and people included (Visit's own == leaves those out).
     static func same(_ a: Visit?, _ b: Visit?) -> Bool {

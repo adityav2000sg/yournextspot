@@ -143,6 +143,8 @@ struct Visit: Identifiable, Hashable, Codable {
     var clearBill: Bool? = nil
     /// The bill was typed when this phone knew of none on the shared visit: it never replaces one that's there.
     var newBill: Bool? = nil
+    /// Who paid it, as picked on the log form (a TheTab.swift key), until the server has heard. "": you each paid.
+    var paidBy: String? = nil
     /// The calendar day it was where you were ("2026-12-14"). `visitDate` is an instant, so in another time zone a
     /// visit logged for midnight on the 14th would read as the 13th; this keeps the day, and `visitDate` is moved
     /// onto it (same time of day) wherever you are now. Older visits get theirs from the zone they're first read in.
@@ -613,6 +615,7 @@ extension Visit {
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
         newBill = (try? c.decodeIfPresent(Bool.self, forKey: .newBill)) ?? nil
+        paidBy = (try? c.decodeIfPresent(String.self, forKey: .paidBy)) ?? nil
         takenOff = (try? c.decodeIfPresent([String].self, forKey: .takenOff)) ?? nil
         namesOff = (try? c.decodeIfPresent([String].self, forKey: .namesOff)) ?? nil
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
@@ -927,6 +930,7 @@ final class Store: ObservableObject {
             if let id = v.outingId, let was = snap.bills[id] { v.bill = was; none = was == nil }
             v.clearBill = v.bill == nil && (none && n.bill != nil || then[v.id]?.clearBill == true) ? true : nil
             v.newBill = nil
+            if v.bill == nil { v.paidBy = nil }
             retag.insert(v.id)
             return v
         }
@@ -1975,7 +1979,7 @@ final class Store: ObservableObject {
                                      takenOff: (v.takenOff ?? []).filter { !v.withIds.contains($0) }, namesOff: v.namesOff ?? [])
             let (status, data) = try await API.sendReading("PUT", "/outings/by-visit/\(id)", body: body)
             // The visit now belongs to a shared visit: remember which, so the Together section can show it.
-            struct R: Decodable { struct O: Decodable { let id: String }; let outing: O?; let billKept: Bool? }
+            struct R: Decodable { struct O: Decodable { let id: String; var bill: OutingBill? = nil; var paidBy: String? = nil }; let outing: O?; let billKept: Bool? }
             if (200..<300).contains(status), v.newBill == true, let i = visits.firstIndex(where: { $0.id == id }), visits[i].bill == v.bill {
                 visits[i].newBill = nil
                 // Somebody had split it already, and this phone hadn't heard: theirs stays, and what you spent follows it.
@@ -1995,6 +1999,19 @@ final class Store: ObservableObject {
                let i = visits.firstIndex(where: { $0.id == id }), visits[i].outingId != r.outing?.id, let o = r.outing {
                 visits[i].outingId = o.id
                 OutingStore.shared.forget(o.id)
+            }
+            if (200..<300).contains(status), let who = v.paidBy, let o = (try? JSONDecoder.api.decode(R.self, from: data)) {
+                // Who paid, once the bill is there. Said by somebody already, that stands, unless this is a new bill.
+                let fresh = v.newBill == true && o.billKept != true
+                if !who.isEmpty, let out = o.outing, out.bill != nil, o.billKept != true, out.paidBy == nil || fresh {
+                    struct P: Encodable { let who: String }
+                    func later() { if fresh, let i = visits.firstIndex(where: { $0.id == id }) { visits[i].newBill = true } }
+                    let said: Int
+                    do { said = try await API.send("PUT", "/outings/\(out.id)/payer", body: P(who: who)) } catch { later(); throw error }
+                    // Busy or down: the whole of it goes again, which changes nothing that's there already.
+                    if said >= 500 || said == 429 || said == 408 || said == 401 { later(); return said }
+                }
+                if let i = visits.firstIndex(where: { $0.id == id }), visits[i].paidBy == who { visits[i].paidBy = nil }
             }
             // The faces on the visit's card follow who's on it now.
             if (200..<300).contains(status), let shared = visits.first(where: { $0.id == id })?.outingId {
@@ -2187,7 +2204,7 @@ final class Store: ObservableObject {
         var v = o.visit(photos: photos)
         guard let l else { return v }
         v.withIds = l.withIds; v.bill = l.bill
-        v.takenOff = l.takenOff; v.namesOff = l.namesOff; v.clearBill = l.clearBill; v.newBill = l.newBill
+        v.takenOff = l.takenOff; v.namesOff = l.namesOff; v.clearBill = l.clearBill; v.newBill = l.newBill; v.paidBy = l.paidBy
         v.loggedAt = l.loggedAt ?? v.loggedAt
         // A server that doesn't say: what you chose on this phone stands.
         if o.justMe == nil { v.justMe = l.justMe }

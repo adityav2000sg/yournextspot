@@ -150105,6 +150105,35 @@
           }
         }
       }
+    },
+    "We each paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagamos cada uno lo suyo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada um pagou o seu"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada um pagou o seu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każdy zapłacił za siebie"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

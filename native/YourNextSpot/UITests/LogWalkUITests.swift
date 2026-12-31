@@ -75,6 +75,41 @@ final class LogWalkUITests: XCTestCase {
         }
     }
 
+    // MARK: Who paid
+
+    /// Nobody splitting is never asked. With Ben on the whole table's bill it says you already, and it's on the tab with nothing tapped.
+    func testYouPaidWithoutATap() {
+        open(ana); twoTaps("Solid")
+        bill("1225.00"); XCTAssertFalse(paid.exists, "Asked with nobody on the visit")
+        tag(); find(paid); XCTAssertTrue(paid.label.contains("You"), "It starts on: \(paid.label)")
+        find(app.buttons["Just mine"]).tapWhenReady(); sleep(1); XCTAssertFalse(paid.exists, "Asked about your own bill")
+        find(app.buttons["Whole table"]).tapWhenReady(); XCTAssertTrue(paid.waitForExistence(timeout: 5), "Not asked the second time")
+        finish()
+        until("Ana down as paying") { self.outings(self.ana).first?["paidBy"] as? String == "u:" + self.ana.id }
+        XCTAssertTrue(text(raw("GET", "/tab", ana).1).contains("612.5"), "Ben's half isn't on Ana's tab")
+        // It's on the visit now, and the form leaves it alone.
+        again(); logIt(); addToIt(); find(app.textFields["cost"]); XCTAssertFalse(paid.exists, "Asked again on Edit visit")
+    }
+
+    /// Ben paid: picked, closed before Done, and still Ben when it's saved. Then "We each paid", which nobody owes anything on.
+    func testTheFriendPaidAndIsStillDownAfterClosing() {
+        closed { self.tag(); self.bill("1225.00"); self.choose(self.ben.name) } check: { self.find(self.paid); XCTAssertTrue(self.paid.label.contains(self.ben.name), "It says: \(self.paid.label)") }
+        until("Ben down as paying") { self.outings(self.ana).first?["paidBy"] as? String == "u:" + self.ben.id }
+    }
+    func testEachPaidOwesNobody() {
+        open(ana); twoTaps("Solid"); tag(); bill("1225.00"); choose("We each paid"); finish()
+        until("the bill") { self.outings(self.ana).first?["bill"] is [String: Any] }; sleep(5)
+        XCTAssertNil(outings(ana).first?["paidBy"] as? String, "Somebody's down as paying")
+        XCTAssertFalse(text(raw("GET", "/tab", ana).1).contains("612.5"), "It's on the tab")
+    }
+    private var paid: XCUIElement { app.buttons["log.payer"].firstMatch }
+    private func choose(_ who: String) {
+        find(paid).tapWhenReady(); sleep(1)
+        let row = app.collectionViews.buttons[who].firstMatch
+        (row.waitForExistence(timeout: 3) ? row : app.buttons.matching(identifier: who).allElementsBoundByIndex.last ?? row).tapWhenReady(); sleep(1)
+        XCTAssertTrue(paid.label.contains(who), "Picked \(who), and it says: \(paid.label)")
+    }
+
     // MARK: Editing and deleting
 
     /// Everything changed at once on a visit that's been saved, one thing at a time on the form: all of it is on the server
@@ -188,11 +223,12 @@ final class LogWalkUITests: XCTestCase {
     func testNoSignalAndThenBack() {
         open(ana, on: Self.line); homeKnowsBen()
         signal("off")
-        twoTaps("Would go back"); tag(); photo(); dish("Burrata"); bill("1225.00"); note("Sit by the window"); finish()
+        twoTaps("Would go back"); tag(); photo(); dish("Burrata"); bill("1225.00"); choose(ben.name); note("Sit by the window"); finish()
         sleep(3); XCTAssertEqual(visits(ana).count, 0, "It wasn't offline")
         signal("on")
         until("Ben told", 90) { self.invites(self.ben).count == 1 }
         saved(verdict: 4, dish: "Burrata", note: "Sit by the window", total: 1225, with: ben, photos: 1, wait: 120)
+        until("Ben down as paying") { self.outings(self.ana).first?["paidBy"] as? String == "u:" + self.ben.id }
     }
 
     /// The same, and Chili is closed while there's none.
@@ -214,6 +250,7 @@ final class LogWalkUITests: XCTestCase {
         signal("on")
         until("Ben told", 90) { self.invites(self.ben).count == 1 }
         saved(verdict: 4, dish: nil, note: "", total: 1225, with: ben, photos: 1, wait: 120)
+        until("Ana down as paying") { self.outings(self.ana).first?["paidBy"] as? String == "u:" + self.ana.id }
     }
 
     // MARK: Taken back

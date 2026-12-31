@@ -86,6 +86,7 @@ many("Two steaks, in front with the price of one", ["2  flat iron steak  215.00 
 many("Two steaks, x", ["2x flat iron steak  430.00", "Total  430.00"], four)
 many("Two steaks, under", ["flat iron steak  430.00", "2 x 215.00", "Total  430.00"], four)
 many("Two steaks, under with both", ["flat iron steak", "2 x 215.00  430.00", "fries  46.00", "Total  476.00"], four + ["1 fries 46.0"])
+many("Two steaks, the price of one first", ["2 x 215.00 flat iron steak  430.00", "Total  430.00"], four)
 many("Three naans behind", ["Butter Chicken  1  650.00", "Garlic Naan  3  270.00", "Total  920.00"], ["1 Butter Chicken 650.0", "3 Garlic Naan 270.0"])
 many("Names with numbers", ["7 Up  12.00", "4 Seasons Pizza  60.00", "3 Cheese Toast  30.00", "Cuvée 12  90.00", "Total  192.00"], ["1 7 Up 12.0", "1 4 Seasons Pizza 60.0", "1 3 Cheese Toast 30.0", "1 Cuvée 12 90.0"])
 /// The same bill photographed crooked or bent: names at the left, prices at the right, as the phone hands them over.

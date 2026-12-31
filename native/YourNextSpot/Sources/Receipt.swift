@@ -381,7 +381,10 @@ enum ReceiptReader {
             guard spoken.isDisjoint(with: skipWords), !loose || spoken.isDisjoint(with: looseWords), label.count >= (label.unicodeScalars.allSatisfy { $0.value > 0x2E7F || $0 == " " } ? 2 : 3) else { continue }
             // "2 flat iron steak  215.00  430.00": the price of one, before the price of both.
             var name = label, one: Double?
-            if let m = amountRe.firstMatch(in: label, range: NSRange(location: 0, length: (label as NSString).length)), m.range.location > 2 {
+            // "2 x 215.00 flat iron steak  430.00".
+            if let g = match(#"^\s*(\d{1,2})\s*[xX×@]\s*[^\d\s]{0,3}\s?(\d[\d.,]*[.,]\d{2})\s+(\p{L}.*)$"#, name), let u = Money.number(g[2]) {
+                name = g[1] + " x " + g[3]; one = u
+            } else if let m = amountRe.firstMatch(in: label, range: NSRange(location: 0, length: (label as NSString).length)), m.range.location > 2 {
                 let cut = (label as NSString).substring(to: m.range.location)
                 if cut.rangeOfCharacter(from: .letters) != nil { name = cut.replacingOccurrences(of: #"[\s@]*(?:AED|Dhs?\.?|[£$€₹])?\s*$"#, with: "", options: .regularExpression); one = figures(in: label).last }
             }

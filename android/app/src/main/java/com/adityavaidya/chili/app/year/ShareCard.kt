@@ -59,6 +59,7 @@ class ShareCardContent(val place: Place, val rating: Rating?, val order: String?
         /** "Chorizo, eggs and avo" is one dish; three or fewer are all named. */
         internal fun ordered(order: String?): String? { val all = OrderItem.legacy(order).map { it.label }; return if (all.isEmpty()) null else if (all.size <= 3) Facts.andList(all) else L("%@ and %lld more", all.take(2).joinToString(", "), all.size - 2) }
     }
+    internal fun rated(r: Rating) = ShareCardContent(place, r, order, rankLine, dateLine, photo, memberNo)
     val kicker: String get() = when (rating) { Rating.Obsessed -> L("I love"); Rating.GoBack -> L("Would go back to"); Rating.Solid -> L("A good spot"); Rating.Meh -> L("I thought it was okay"); Rating.Never -> L("Never again"); null -> L("Next on my list") }
 }
 

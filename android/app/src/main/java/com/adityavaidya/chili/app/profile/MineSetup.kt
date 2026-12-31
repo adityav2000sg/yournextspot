@@ -131,6 +131,7 @@ object MineSetup {
         Slots.profile = { ProfileView() }
         Slots.pro = { from -> LocalDismiss.current?.let { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.entries.firstOrNull { it.name == from } ?: ProFrom.other, close = close) } } }
         com.adityavaidya.chili.app.spots.SpotsDoors.filtersOpen = { FreeRules.open }
+        Slots.tryColours = { com.adityavaidya.chili.app.year.SpotShare.tryColours() }
         Slots.friendsOffer = { FriendsOfferRow() }
         TripParts.log = { LogDoors.open(QuickLogStart(it)) }
         TripParts.pro = { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.trip, carriesOn = true, close = close) } }

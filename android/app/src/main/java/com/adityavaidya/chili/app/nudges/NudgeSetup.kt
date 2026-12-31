@@ -27,7 +27,7 @@ object NudgeSetup {
         Links.tripLogged = { p -> Trips.logged(p) }
         Links.nudgeLogged = { p -> NudgeBook.logged(p) }
         Links.hitSince = { ids, on -> HitSince.set(ids, on) }
-        com.adityavaidya.chili.core.ChatPlans.schedule = { p, at, booking -> MorningAfter.schedule(p, at, at, booking) }
+        com.adityavaidya.chili.core.ChatPlans.schedule = { p, at, booking -> MorningAfter.schedule(p, at, at, booking, com.adityavaidya.chili.core.ChatPlans.chat(p, at)) }
         com.adityavaidya.chili.core.ChatPlans.cancel = { id -> MorningAfter.cancel(id) }
         CalendarWatch.comingUp = { p, booking, start, end, quiet ->
             TableTonight.plan(p, booking, start, end)

@@ -90,7 +90,8 @@ object Trips {
             else -> {
                 // A calendar booking logs on the booking's date, so it clears from "From your calendar".
                 val d = if (kind == "calendar") date(info) else null
-                val chat = info["chat"]
+                // Planned in a chat: the question is there, with who went already on it.
+                val chat = info["chat"] ?: d?.let { com.adityavaidya.chili.core.ChatPlans.chat(p, it) }
                 if (chat != null) {
                     Store.friends.firstOrNull { it.id == chat }?.let { AppRouter.tab = "friends"; AppRouter.openChat = it; return }
                 }

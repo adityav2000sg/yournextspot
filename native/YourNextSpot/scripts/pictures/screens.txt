@@ -23,7 +23,7 @@ friend          | -tab friends -friend f-priya               | 5 |
 requests        | -tab friends -requestsPage                 | 5 |
 crew            | -crew                                      | 5 |
 invites         | -tab friends -invited 2                    | 6 |
-goal            | -goalPage -goal 27                         | 5 |
+goal            | -goalPage                         | 5 |
 explore         | -explore                                   | 7 | 0 0 1 1
 wherenow        | -whereNow                                  | 5 | 0 0 1 1
 showdown        | -showdown start                            | 5 |

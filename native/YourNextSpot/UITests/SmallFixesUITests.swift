@@ -31,17 +31,11 @@ final class SmallFixesUITests: XCTestCase {
         plain("Add to another list"); red("Remove from Hit list")
     }
 
-    /// "Change" on the goal and a friend's "…" menu, in light and in dark: red only for what blocks.
+    /// A friend's "…" menu, in light and in dark: red only for what blocks.
     func testRedIsOnlyForDeleting() {
         defer { XCUIDevice.shared.appearance = .light }
         for look in [XCUIDevice.Appearance.light, .dark] {
             XCUIDevice.shared.appearance = look
-            open(["-goal", "27", "-goalPage"])
-            let change = app.navigationBars.buttons["Change"].firstMatch
-            XCTAssertTrue(change.waitForExistence(timeout: 30)); sleep(2)
-            let word = ink(of: change); print("CHANGE \(word)")
-            XCTAssertLessThan(max(word.r, word.g, word.b) - min(word.r, word.g, word.b), 0.2, "Change has a colour: \(word)")
-            app.terminate()
             open(["-tab", "friends", "-friend", "f-priya"])
             let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'More for'")).firstMatch
             XCTAssertTrue(more.waitForExistence(timeout: 30)); sleep(2); more.tap()

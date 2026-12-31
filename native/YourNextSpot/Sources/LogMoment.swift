@@ -94,7 +94,7 @@ struct MomentView: View {
                 numbers.padding(.top, tight ? 12 : 20)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { counts = $0 }
                     .opacity(stage >= .numbers ? 1 : 0)
-                // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
+                // A new place this year, for the year's challenge: "Spot 9 of 27", or the goal itself.
                 if result.firstTime {
                     YearGoalMoment(visit: visit, go: stage >= .done).padding(.top, 20).opacity(stage >= .numbers ? 1 : 0)
                 }
@@ -492,7 +492,7 @@ struct MomentView: View {
         guard !low, result.firstTime else { return false }
         if result.spotNumber == 1 || news.kind == .milestone || news.kind == .city { return true }
         let year = YearGoal.current(), spots = store.newSpots(in: year)
-        return YearGoal.shared.goal(year) == spots.count && spots.contains { $0.id == visit.id }
+        return YearGoal.goal(year) == spots.count && spots.contains { $0.id == visit.id }
     }
 
     private func play() async {

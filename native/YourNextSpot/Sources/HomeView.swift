@@ -104,8 +104,8 @@ struct HomeView: View {
         if Launch.has("-hitlist") { return [.list(Store.hitListKey)] }
         if let id = Launch.value("-listOpen") { return [.list(id)] }
         if Launch.has("-whereNow") { return [.whereNow] }
-        // -demo -goal 27 -goalPage (add -goalSet for the number picker, -goalShare for the story card).
-        if Launch.has("-goalPage") { return [.yearGoal(YearGoal.shared.showing ?? YearGoal.firstYear)] }
+        // -demo -goalPage (add -goalShare for the story card).
+        if Launch.has("-goalPage") { return [.yearGoal(YearGoal.showing ?? YearGoal.firstYear)] }
         #endif
         return []
     }
@@ -149,7 +149,7 @@ struct HomeView: View {
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
                     #endif
 
-                    // "40 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
+                    // "27 in 2027": how the year's new places are going.
                     if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(24) }
 
                     // Spots near you that friends have logged and you haven't: one tap on a verdict.

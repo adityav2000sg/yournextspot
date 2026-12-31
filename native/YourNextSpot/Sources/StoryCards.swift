@@ -59,7 +59,7 @@ struct StoryData {
     @MainActor func with(goalYear year: Int) -> StoryData {
         var d = self
         let open = Store.shared.newSpots(in: year).filter { !$0.isJustMe }
-        d.goal = Goal(year: year, target: YearGoal.shared.goal(year) ?? 12, count: open.count,
+        d.goal = Goal(year: year, target: YearGoal.goal(year) ?? 0, count: open.count,
                       latest: open.suffix(3).reversed().map { Spot(name: $0.place.name, kind: $0.place.experience, verdict: $0.rating) })
         return d
     }

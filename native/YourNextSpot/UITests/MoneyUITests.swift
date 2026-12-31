@@ -69,27 +69,16 @@ final class MoneyUITests: XCTestCase {
         }
     }
 
-    /// Home asks how many, and never says a number of its own.
-    func testYouPickTheNumber() {
+    /// The year's number is the same for everyone: Home says it, and nothing there or on its page changes it.
+    func testTheNumberIsFixed() {
         let app = go([])
-        let pick = app.buttons["Pick a number"].firstMatch
-        for _ in 0..<12 where !(pick.exists && pick.isHittable) { app.swipeUp() }
-        XCTAssertTrue(pick.exists, "Home doesn't ask"); shot("goal ask"); pick.tap()
-        let field = app.textFields["Your number"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5)); sleep(1); shot("goal sheet")
-        let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Three a month' OR label BEGINSWITH 'Two a month' OR label BEGINSWITH 'One a week' OR label BEGINSWITH 'Two a week'")).allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
-        let go = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Go for'")).firstMatch
-        print("goal sheet: last row \(last), button \(go.frame), screen \(app.frame)")
-        XCTAssertGreaterThanOrEqual(go.frame.minY, last - 1, "The button covers a choice"); XCTAssertLessThan(go.frame.minY - last, 100, "Half empty")
-        // Which paces are offered depends on last year's count, so it goes by whatever number is there.
-        let n = Int(field.value as? String ?? "") ?? 0
-        XCTAssertGreaterThan(n, 0); XCTAssertNotEqual(n, 27, "The year's own number again")
-        app.buttons["One more"].tap(); XCTAssertEqual(field.value as? String, "\(n + 1)")
-        app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "\(n)")
-        field.tap(); sleep(1); field.typeText("51")   // as anybody would: one tap, then the number
-        XCTAssertEqual(field.value as? String, "51"); shot("goal typing")
-        XCTAssertTrue(app.buttons["Go for 51"].isHittable, "The keyboard hides the button")
-        app.buttons["Go for 51"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0 of 51' AND label CONTAINS '2027'")).firstMatch.waitForExistence(timeout: 5), "Home doesn't show 51"); shot("goal set")
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'of 27' AND label CONTAINS '2027'")).firstMatch
+        for _ in 0..<12 where !(card.exists && card.isHittable) { app.swipeUp() }
+        XCTAssertTrue(card.exists, "Home doesn't show the challenge"); shot("challenge home")
+        XCTAssertFalse(app.buttons["Pick a number"].exists)
+        card.tap()
+        XCTAssertTrue(app.navigationBars["27 in 2027"].waitForExistence(timeout: 8)); sleep(1); shot("challenge page")
+        XCTAssertFalse(app.navigationBars.buttons["Change"].exists, "The number can be changed")
+        XCTAssertTrue(app.buttons["Share it"].isHittable)
     }
 }

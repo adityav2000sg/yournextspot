@@ -1,118 +1,42 @@
 import SwiftUI
 
-// MARK: - "40 in 2027": a goal for new places this year, at a number you pick
-// A goal, not a streak: it only ever counts up, and nothing breaks or runs out. A place counts once, in the year of
-// your first ever visit. Nobody is handed a number: it asks, and starts from how many you found the year before.
+// MARK: - "27 in 2027": the year's challenge
+// 27 new places in 2027, 28 in 2028: the number is the year's, the same for everyone, and nobody picks or changes it.
+// Never a streak: it only counts up, and nothing breaks or runs out. A place counts once, in the year of your first ever visit.
 
-@MainActor
-final class YearGoal: ObservableObject {
-    static let shared = YearGoal()
-    /// Bumped with every change, so cards and pages redraw.
-    @Published private var changes = 0
-    private let d = UserDefaults.standard
+enum YearGoal {
+    /// The first year with a challenge at all.
+    static let firstYear = 2027
 
-    /// The first year with a goal at all.
-    nonisolated static let firstYear = 2027
-    nonisolated static let range = 1...366
+    /// How many new places a year asks for. Nil for the years before there was one.
+    static func goal(_ year: Int) -> Int? { year >= firstYear ? year % 100 : nil }
 
     // MARK: Which year
 
     /// This year, or from 26 December the year ahead. Nil before the first one opens.
-    nonisolated static func open(on now: Date = .now, calendar: Calendar = .current) -> Int? {
+    static func open(on now: Date = .now, calendar: Calendar = .current) -> Int? {
         let c = gregorian(calendar).dateComponents([.year, .month, .day], from: now)
         guard let y = c.year, let m = c.month, let day = c.day else { return nil }
         let year = m == 12 && day >= 26 ? y + 1 : y
         return year >= firstYear ? year : nil
     }
-    nonisolated static func current(_ now: Date = .now, calendar: Calendar = .current) -> Int {
+    static func current(_ now: Date = .now, calendar: Calendar = .current) -> Int {
         gregorian(calendar).component(.year, from: now)
     }
     /// Visits keep their day as "2027-03-14", so years are counted the same way whatever calendar the phone is on.
-    nonisolated private static func gregorian(_ c: Calendar) -> Calendar {
+    private static func gregorian(_ c: Calendar) -> Calendar {
         var g = Calendar(identifier: .gregorian)
         g.timeZone = c.timeZone
         return g
     }
 
-    /// The year Home shows: the one you're in while it has a goal (the last week of December included), else the open one.
-    var showing: Int? {
-        let now = Self.current()
-        return goal(now) != nil ? now : Self.open()
-    }
-
-    /// Where the picker starts: as many as you found the year before, or one a month when that was next to nothing.
-    nonisolated static func start(found: Int) -> Int { found < 5 ? 12 : min(found, range.upperBound) }
-
-    // MARK: The goal, kept per account and year on this phone
-
-    private var account: String { Store.shared.owner ?? "local" }
-    private func key(_ year: Int, _ who: String) -> String { "yeargoal.\(who).\(year)" }
-    private func noKey(_ year: Int) -> String { "yeargoal.no.\(account).\(year)" }
-
-    func goal(_ year: Int) -> Int? {
-        if AppConfig.demo, let n = Launch.value("-goal").flatMap(Int.init), demoGoals[year] == nil { return n }
-        if AppConfig.demo { return demoGoals[year].flatMap { $0 > 0 ? $0 : nil } }
-        // Set before signing in: it's this account's from then on.
-        if account != "local", d.object(forKey: key(year, account)) == nil, let early = d.object(forKey: key(year, "local")) as? Int {
-            d.set(early, forKey: key(year, account))
-            d.removeObject(forKey: key(year, "local"))
-        }
-        let n = d.integer(forKey: key(year, account))
-        return n > 0 ? n : nil
-    }
-    /// Demo goals live for one launch. 0: taken off.
-    private var demoGoals: [Int: Int] = [:]
-
-    func set(_ n: Int?, for year: Int) {
-        let n = n.map { min(max($0, Self.range.lowerBound), Self.range.upperBound) }
-        if AppConfig.demo { demoGoals[year] = n ?? 0 }
-        else if let n { d.set(n, forKey: key(year, account)) }
-        else {
-            d.removeObject(forKey: key(year, account))
-            // Taken off on purpose: Home doesn't ask again this year.
-            d.set(true, forKey: noKey(year))
-        }
-        changes += 1
-    }
-
-    /// By year, for the account (Kept.swift): the number, or "no" once it's been turned down or taken off.
-    var kept: [Int: String] {
-        guard account != "local", !AppConfig.demo else { return [:] }
-        var out: [Int: String] = [:]
-        for y in Self.firstYear...max(Self.firstYear, Self.current() + 1) {
-            if let n = goal(y) { out[y] = "\(n)" } else if dismissed(y) { out[y] = "no" }
-        }
-        return out
-    }
-    func take(_ v: String, for year: Int) -> Bool {
-        guard account != "local", !AppConfig.demo, year >= Self.firstYear else { return false }
-        if v == "no" {
-            d.removeObject(forKey: key(year, account)); d.set(true, forKey: noKey(year))
-        } else {
-            guard let n = Int(v), Self.range.contains(n) else { return false }
-            d.set(n, forKey: key(year, account))
-        }
-        changes += 1
-        return true
-    }
-
-    func dismissed(_ year: Int) -> Bool { d.bool(forKey: noKey(year)) }
-    func dismiss(_ year: Int) {
-        d.set(true, forKey: noKey(year))
-        changes += 1
-    }
-
-    /// The account was deleted: its goals go too.
-    static func forget(_ account: String) {
-        for k in UserDefaults.standard.dictionaryRepresentation().keys where k.hasPrefix("yeargoal.\(account).") || k.hasPrefix("yeargoal.no.\(account).") {
-            UserDefaults.standard.removeObject(forKey: k)
-        }
-    }
+    /// The year Home shows: the one you're in (the last week of December included), else the one about to start.
+    static var showing: Int? { goal(current()) != nil ? current() : open() }
 
     // MARK: The count
 
     /// Your first ever visit to each place, oldest first. A brand's outlets are one place, as everywhere in Chili.
-    nonisolated static func firsts(_ visits: [Visit]) -> [Visit] {
+    static func firsts(_ visits: [Visit]) -> [Visit] {
         var keys = Set<String>(), ids = Set<String>()
         return visits.map { (day: $0.day ?? Visit.dayKey($0.visitDate), visit: $0) }
             .sorted { $0.day != $1.day ? $0.day < $1.day : $0.visit.visitDate < $1.visit.visitDate }
@@ -123,7 +47,7 @@ final class YearGoal: ObservableObject {
     }
 
     /// The places that count for a year, by the day it was where you were.
-    nonisolated static func spots(_ firsts: [Visit], in year: Int) -> [Visit] {
+    static func spots(_ firsts: [Visit], in year: Int) -> [Visit] {
         firsts.filter { $0.year == year }
     }
 
@@ -157,8 +81,8 @@ final class YearGoal: ObservableObject {
         check("closed on 25 December", open(on: on("2026-12-25"), calendar: utc) == nil)
         check("open on 26 December", open(on: on("2026-12-26"), calendar: utc) == 2027)
         check("next year is 2028", open(on: on("2028-01-01"), calendar: utc) == 2028)
-        check("starts from last year's count", start(found: 31) == 31 && start(found: 400) == 366)
-        check("or one a month", start(found: 0) == 12 && start(found: 4) == 12)
+        check("27 in 2027, 28 in 2028", goal(2027) == 27 && goal(2028) == 28)
+        check("none in 2026", goal(2026) == nil)
         print(failed.isEmpty ? "goalCheck: all passed" : "goalCheck FAILED: " + failed.joined(separator: "; "))
     }
     #endif
@@ -169,8 +93,8 @@ extension Store {
     func newSpots(in year: Int) -> [Visit] { YearGoal.spots(firstVisits, in: year) }
 }
 
-/// "40 in 2027". The year goes in as text, so it never reads "2,027".
-@MainActor private func goalName(_ goal: Int, _ year: Int) -> String { String(localized: "goal.year", defaultValue: "\(goal) in \(String(year))", comment: "40 in 2027: places to try in a year, not in a city.") }
+/// "27 in 2027". The year goes in as text, so it never reads "2,027".
+@MainActor private func goalName(_ goal: Int, _ year: Int) -> String { String(localized: "goal.year", defaultValue: "\(goal) in \(String(year))", comment: "27 in 2027: places to try in a year, not in a city.") }
 
 /// How far along, as a filling ember bar.
 private struct GoalBar: View {
@@ -197,7 +121,7 @@ private struct GoalBar: View {
     if year > YearGoal.current() { return String(localized: "Starts 1 January") }
     if count == 0 { return String(localized: "The next new place you log is number one") }
     if count < goal { return String(localized: "\(goal - count) to go") }
-    return count == goal ? String(localized: "You did it") : String(localized: "\(count - goal) past your goal")
+    return count == goal ? String(localized: "You did it") : String(localized: "\(count - goal) past \(goal)")
 }
 
 // MARK: - Home: one compact card
@@ -205,18 +129,9 @@ private struct GoalBar: View {
 struct YearGoalCard: View {
     var onOpen: (Int) -> Void
     @EnvironmentObject var store: Store
-    @ObservedObject private var goals = YearGoal.shared
-    @State private var picking = false
 
     var body: some View {
-        if let year = goals.showing {
-            if let goal = goals.goal(year) {
-                progress(year, goal)
-            } else if AppNews.shared.hadChili || AppConfig.demo, !goals.dismissed(year) {
-                // Never in someone's first session: they've only just got here.
-                ask(year)
-            }
-        }
+        if let year = YearGoal.showing, let goal = YearGoal.goal(year) { progress(year, goal) }
     }
 
     private func progress(_ year: Int, _ goal: Int) -> some View {
@@ -238,35 +153,9 @@ struct YearGoalCard: View {
         .buttonStyle(.row)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Opens your goal")
+        .accessibilityHint("Opens the challenge")
     }
 
-    /// A question, never a number of ours: the one you pick is the whole point of it.
-    private func ask(_ year: Int) -> some View {
-        let found = store.newSpots(in: year - 1).count
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("How many new spots in \(String(year))?").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    if found >= 5 { Text("You found \(found) in \(String(year - 1)).").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
-                }
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                no(year).padding(.top, -12).padding(.trailing, -12)   // design-ok: the X lines up with the edge, not its tap area
-            }
-            EmberButton(title: String(localized: "Pick a number")) { picking = true }
-        }
-        .goalSurface()
-        .sheetClearOfPull(isPresented: $picking) { YearGoalSheet(year: year) }
-    }
-
-    private func no(_ year: Int) -> some View {
-        Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
-            Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Not this year")
-    }
 }
 
 private extension View {
@@ -283,35 +172,26 @@ struct YearGoalView: View {
     let year: Int
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
-    @ObservedObject private var goals = YearGoal.shared
-    @State private var changing = Launch.has("-goalSet")
     @State private var sharing = Launch.has("-goalShare")
-    @State private var next: Int?
 
     var body: some View {
         let spots = store.newSpots(in: year)
-        let goal = goals.goal(year)
+        let goal = YearGoal.goal(year) ?? 0
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let goal {
-                        Text("\(spots.count) of \(goal)").typo(.hero).monospacedDigit().foregroundStyle(Ember.ember)
-                            .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
-                        GoalBar(count: spots.count, goal: goal, height: 10)
-                        Text(goalNext(spots.count, goal, year)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    } else {
-                        Text("How many new spots in \(String(year))?").typo(.large).foregroundStyle(Ember.ink)
-                            .padding(.top, 24).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                        EmberButton(title: String(localized: "Pick a number")) { changing = true }
-                    }
+                    Text("\(spots.count) of \(goal)").typo(.hero).monospacedDigit().foregroundStyle(Ember.ember)
+                        .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
+                    GoalBar(count: spots.count, goal: goal, height: 10)
+                    Text(goalNext(spots.count, goal, year)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text("A place counts once, the first time you ever go.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !spots.isEmpty { tiles(spots) }
                 // The last week of December: next year's is open too.
-                if let ahead = YearGoal.open(), ahead > year {
-                    Button { next = ahead } label: {
-                        EmberRowLabel(icon: "calendar", title: goals.goal(ahead).map { goalName($0, ahead) } ?? String(localized: "New spots in \(String(ahead))"), subtitle: String(localized: "Starts 1 January"))
+                if let ahead = YearGoal.open(), ahead > year, let n = YearGoal.goal(ahead) {
+                    NavigationLink(value: Route.yearGoal(ahead)) {
+                        EmberRowLabel(icon: "calendar", title: goalName(n, ahead), subtitle: String(localized: "Starts 1 January"))
                     }
                     .buttonStyle(.row)
                 }
@@ -320,30 +200,21 @@ struct YearGoalView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle(goal.map { goalName($0, year) } ?? String(localized: "New spots in \(String(year))"))
+        .navigationTitle(goalName(goal, year))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()
-        .toolbar {
-            if goal != nil { ToolbarItem(placement: .topBarTrailing) { Button("Change") { changing = true }.tint(Ember.link) } }
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if goal != nil {
-                VStack(spacing: 0) {
-                    EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
-                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                }
-                .bottomGround()
+            VStack(spacing: 0) {
+                EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
+            .bottomGround()
         }
-        .sheet(isPresented: $changing) { YearGoalSheet(year: year) }
-        .sheet(item: Binding(get: { next.map(YearRef.init) }, set: { next = $0?.id })) { YearGoalSheet(year: $0.id) }
         .sheet(isPresented: $sharing) { YearGoalShare(year: year).environmentObject(session) }
     }
-
-    private struct YearRef: Identifiable { let id: Int }
 
     private func tiles(_ spots: [Visit]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -378,7 +249,7 @@ struct YearGoalShare: View {
     let year: Int
     @EnvironmentObject var session: Session
     var body: some View {
-        let goal = YearGoal.shared.goal(year) ?? 12
+        let goal = YearGoal.goal(year) ?? 0
         StoryShareSheet(url: session.user?.inviteUrl.flatMap(URL.init(string:)) ?? ShareLinks.appStore(.story),
                         text: String(localized: "\(goal) new restaurants, cafés and bars in \(String(year)). Who's in?"),
                         title: goalName(goal, year), goalYear: year)
@@ -386,157 +257,30 @@ struct YearGoalShare: View {
     }
 }
 
-// MARK: - Pick a number
-
-struct YearGoalSheet: View {
-    let year: Int
-    @ObservedObject private var goals = YearGoal.shared
-    @Environment(\.dismiss) private var dismiss
-    /// How many you found the year before.
-    private let found: Int
-    @State private var typed: String
-    /// The number that was there when you tapped it, back if you type nothing.
-    @State private var was = ""
-    @State private var tall: CGFloat = 360
-    @FocusState private var typing: Bool
-
-    init(year: Int) {
-        self.year = year
-        found = Store.shared.newSpots(in: year - 1).count
-        _typed = State(initialValue: "\(YearGoal.shared.goal(year) ?? YearGoal.start(found: found))")
-    }
-
-    private var picked: Int? { Int(typed).flatMap { YearGoal.range.contains($0) ? $0 : nil } }
-    private var options: [(n: Int, name: String)] {
-        let paces = [(n: 12, name: String(localized: "One a month")), (n: 24, name: String(localized: "Two a month")), (n: 36, name: String(localized: "Three a month")),
-                     (n: 52, name: String(localized: "One a week")), (n: 104, name: String(localized: "Two a week"))]
-        guard found >= 5 else { return [paces[0], paces[1], paces[3]] }
-        // The same again, then the next two up from it.
-        let up = paces.filter { $0.n > found }.prefix(2)
-        return [(n: min(found, YearGoal.range.upperBound), name: String(localized: "Same again"))] + up
-    }
-    private var pace: String {
-        guard let n = picked else { return String(localized: "Anything from 1 to 366.") }
-        if found >= 5, n == found { return String(localized: "As many as you found in \(String(year - 1)).") }
-        if n < 12 { return String(localized: "Less than one a month.") }
-        if n >= 330 { return String(localized: "Nearly one a day.") }
-        return n < 52 ? String(localized: "About \(Int((Double(n) / 12).rounded())) a month.") : String(localized: "About \(Int((Double(n) / 52).rounded())) a week.")
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 12) {
-                            nudge("minus", String(localized: "One fewer"), -1)
-                            TextField("Your number", text: $typed, prompt: Text(verbatim: was))
-                                .accessibilityLabel("Your number")
-                                .typo(.poster).monospacedDigit().foregroundStyle(Ember.ember).tint(Ember.ember)
-                                .multilineTextAlignment(.center).keyboardType(.numberPad).focused($typing)
-                                .minimumScaleFactor(0.5).frame(maxWidth: .infinity)
-                                .onChange(of: typed) { _, t in
-                                    let digits = String(t.figures.filter(\.isNumber).prefix(3))
-                                    if digits != t { typed = digits }
-                                }
-                                // Tapping it starts afresh: the cursor lands between two digits otherwise, and 12 became 512.
-                                .onChange(of: typing) { _, on in
-                                    if on { was = typed; typed = "" } else if typed.isEmpty { typed = was }
-                                }
-                            nudge("plus", String(localized: "One more"), 1)
-                        }
-                        Text(pace).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-                    }
-                    .frame(maxWidth: .infinity)
-                    VStack(spacing: 0) {
-                        ForEach(Array(options.enumerated()), id: \.element.n) { i, o in option(o.n, o.name).lineBelow(i < options.count - 1) }
-                    }
-                    if goals.goal(year) != nil {
-                        TextLink(title: String(localized: "Take the goal off"), chevron: false) { goals.set(nil, for: year); dismiss() }
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                }
-                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 24)
-                .readableColumn()
-                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { tall = $0 }
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background(Theme.ground)
-            .navigationTitle("New spots in \(String(year))")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.ground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    EmberButton(title: picked.map { String(localized: "Go for \($0)") } ?? String(localized: "Pick a number")) {
-                        if let n = picked { withAnimation(Weight.settle) { goals.set(n, for: year) }; dismiss() }
-                    }
-                    .disabled(picked == nil)
-                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                }
-                .bottomGround()
-            }
-        }
-        .asTallAs(tall)
-        .presentationBackground(Theme.ground)
-        .sensoryFeedback(.selection, trigger: picked)
-    }
-
-    private func nudge(_ icon: String, _ label: String, _ by: Int) -> some View {
-        let next = (Int(typed.isEmpty ? was : typed) ?? 0) + by
-        return Button { typing = false; typed = "\(next)" } label: {
-            Image(systemName: icon).scaledFont(20, .semibold, cap: 1.3).foregroundStyle(Ember.ink)
-                .frame(width: 52, height: 52).quiet(Circle()).contentShape(Circle())
-        }
-        .buttonStyle(.pressable).buttonRepeatBehavior(.enabled)
-        .disabled(!YearGoal.range.contains(next)).accessibilityLabel(label)
-    }
-
-    private func option(_ n: Int, _ title: String) -> some View {
-        let on = picked == n
-        return Button { typing = false; typed = "\(n)" } label: {
-            HStack(spacing: 8) {
-                Text(title).font(.system(.body)).foregroundStyle(Ember.ink)
-                Text(verbatim: "\(n)").font(.system(.subheadline)).monospacedDigit().foregroundStyle(Ember.ink2)
-                Spacer(minLength: 8)
-                if on { Image(systemName: "checkmark").scaledFont(17, .semibold, cap: 1.3).foregroundStyle(Ember.ember) }
-            }
-            .frame(minHeight: 56).contentShape(Rectangle())
-        }
-        .buttonStyle(.row)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
 // MARK: - After logging a new spot
 
-/// "Spot 9 of 27" on the Logged screen. On the goal itself, a card that catches the light, then "Go for 52?".
+/// "Spot 9 of 27" on the Logged screen. On the goal itself, a card that says so.
 struct YearGoalMoment: View {
     let visit: Visit
     /// The rest of the screen has landed: the haptic comes after the verdict's own.
     let go: Bool
     @EnvironmentObject var store: Store
-    @ObservedObject private var goals = YearGoal.shared
-    /// Worked out once, so taking a bigger goal doesn't change what this visit did.
+    /// Worked out once, so what you log next doesn't change what this visit did.
     @State private var hit: (count: Int, goal: Int, year: Int)?
-    @State private var bigger: Int?
 
     private func work() -> (count: Int, goal: Int, year: Int)? {
         let year = YearGoal.current()
-        guard let goal = goals.goal(year) else { return nil }
+        guard let goal = YearGoal.goal(year) else { return nil }
         let spots = store.newSpots(in: year)
         return spots.contains { $0.id == visit.id } ? (spots.count, goal, year) : nil
     }
-    private func next(_ goal: Int) -> Int? { goal < 52 ? 52 : goal < 100 ? 100 : goal < 200 ? 200 : goal < 366 ? 366 : nil }
 
     var body: some View {
         Group {
             // Straight from the visits the first time: waiting for `hit`, nothing was here to appear, so it was never set.
             if let h = hit ?? work() {
                 if h.count == h.goal { done(h) } else {
-                    Text(h.count < h.goal ? "Spot \(h.count) of \(h.goal)" : "Spot \(h.count), past your goal of \(h.goal)")
+                    Text(h.count < h.goal ? "Spot \(h.count) of \(h.goal)" : "Spot \(h.count), past \(h.goal)")
                         .font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -551,16 +295,8 @@ struct YearGoalMoment: View {
     private func done(_ h: (count: Int, goal: Int, year: Int)) -> some View {
         VStack(spacing: 12) {
             Text(goalName(h.goal, h.year)).typo(.title).multilineTextAlignment(.center)
-            Text("You reached your goal of \(h.goal) new places this year.").font(.system(.subheadline, weight: .medium)).opacity(0.85)
+            Text("You've been to \(h.goal) new places this year.").font(.system(.subheadline, weight: .medium)).opacity(0.85)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let bigger {
-                Text("Your goal is \(bigger) places").font(.system(.body, weight: .semibold)).frame(minHeight: 44)
-            } else if let n = next(h.goal) {
-                Button { goals.set(n, for: h.year); withAnimation(Weight.settle) { bigger = n } } label: {
-                    Text("Go for \(n)?")
-                }
-                .buttonStyle(CreamButtonStyle())
-            }
         }
         .foregroundStyle(Ember.cream)
         .padding(20).frame(maxWidth: .infinity)

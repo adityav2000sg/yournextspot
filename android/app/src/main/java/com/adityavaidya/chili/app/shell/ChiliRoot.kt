@@ -106,6 +106,7 @@ fun ChiliRoot(startTab: String? = null) {
             } else {
                 Tabs(startTab, router)
             }
+            com.adityavaidya.chili.app.log.LogHost()
             BannerStack()
         }
     }

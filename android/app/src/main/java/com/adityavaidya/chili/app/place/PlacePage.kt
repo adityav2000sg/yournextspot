@@ -102,7 +102,7 @@ import java.util.Locale
 
 /** What the spot page opens that other parts build: the log form, a visit, save to a list, send to a friend, share. */
 object PlaceDoors {
-    var log: (Place) -> Unit = {}
+    var log: (Place) -> Unit = { com.adityavaidya.chili.app.log.LogDoors.open(com.adityavaidya.chili.app.log.QuickLogStart(it)) }
     var visit: (Visit) -> Unit = {}
     var edit: (Visit) -> Unit = {}
     var lists: (Place) -> Unit = {}
@@ -117,6 +117,7 @@ object SpotsSetup {
         if (done) return
         done = true
         Destinations.show<Route.Place> { PlacePage(it.place) }
+        com.adityavaidya.chili.app.map.MapPages.register()
     }
 }
 

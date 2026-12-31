@@ -258,7 +258,10 @@ final class WelcomeUITests: XCTestCase {
     func testSignOutAndBackIn() {
         let name = "Uma " + letters()
         log(signIn(name))
-        toTheEnd(name); home()
+        toTheEnd(name)
+        // An account whose username was never chosen is asked for it once, visits or not.
+        if keep.waitForExistence(timeout: 8) { keepAndGoOn() }
+        home()
         app.buttons["Profile"].firstMatch.tap()
         reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch).tap()
         ready(app.buttons["Sign out"].firstMatch); sleep(1); shot("27 signing out")
@@ -314,7 +317,7 @@ final class WelcomeUITests: XCTestCase {
     private var keep: XCUIElement { app.buttons["keepUsername"] }
     private var field: XCUIElement { app.textFields["username"] }
     private var typed: String { let v = field.exists ? field.value as? String ?? "" : ""; return v == "yourname" ? "" : v }
-    private var arguments: [String] { ["-api", Self.api, "-whatsnew.seen", "1.3.6"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
+    private var arguments: [String] { ["-api", Self.api, "-whatsnew.seen", "1.3.6", "-asked.account", "YES", "-asked.sharePhotos", "YES"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
 
     /// https://…/invite/CODE?k=… as the app's own link, which needs no website.
     private static func inApp(_ c: URLComponents?) -> String {
@@ -364,7 +367,7 @@ final class WelcomeUITests: XCTestCase {
             for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)
         }
-        XCTAssertTrue(top.exists && top.isHittable, "Home never came")
+        XCTAssertTrue(top.exists && top.isHittable, "Home never came. On screen: \(app.buttons.allElementsBoundByIndex.prefix(14).map(\.label))")
         XCTAssertFalse(field.exists)
     }
 

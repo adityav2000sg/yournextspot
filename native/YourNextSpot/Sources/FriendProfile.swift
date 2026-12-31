@@ -200,6 +200,10 @@ final class FriendProfiles: ObservableObject {
     /// Sign-out: these were the last person's friends.
     func reset() { loaded = [:]; fetchedAt = [:] }
 
+    /// Something about your friends changed on the server: whatever is on screen is asked for again, the rest when it's opened.
+    @Published private(set) var news = 0
+    func changed() { fetchedAt = [:]; news += 1 }
+
     func load(_ f: Friend, force: Bool = false) async {
         guard API.token != nil, !AppConfig.demo else { return }
         if !force, let t = fetchedAt[f.id], Date.now.timeIntervalSince(t) < 300 { return }
@@ -312,7 +316,7 @@ struct FriendProfileView: View {
                 }
             }
         }
-        .task { await profiles.load(friend) }
+        .task(id: profiles.news) { await profiles.load(friend) }
         .pullToRefresh { await profiles.load(friend, force: true) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in

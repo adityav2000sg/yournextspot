@@ -149,6 +149,7 @@ object SpotsSetup {
                 g.demoStage = if (stage == "away") "lobby" else stage; g.demoAway = stage == "away"
                 g.open(); kotlinx.coroutines.MainScope().launch { g.create() }
             }
+            put("sharedlist") { com.adityavaidya.chili.kit.nav.AppRouter.openSharedList = "demo" }
             put("showdown") { com.adityavaidya.chili.app.showdown.Showdown.open() }
             put("moment") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it, moment = true)) } }
         }

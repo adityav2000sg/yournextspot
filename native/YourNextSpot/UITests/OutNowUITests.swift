@@ -34,6 +34,44 @@ final class OutNowUITests: XCTestCase {
         log("Would go back")
         lockScreen(); sleep(4)
         XCTAssertFalse(waiting.exists || asks.exists, "Still up for a place that's logged"); shot("table-gone")
+        // Nor does opening Chili again bring it back.
+        XCUIDevice.shared.press(.home); app.activate(); sleep(4); lockScreen(); sleep(3)
+        XCTAssertFalse(waiting.exists || asks.exists, "It came back for a place that's logged. \(told)")
+    }
+
+    /// Logged before its hour: it never comes up.
+    func testLoggedBeforeItsHourItNeverComes() {
+        open(table: 3780)
+        log("Solid")
+        lockScreen(); XCTAssertFalse(waiting.waitForExistence(timeout: 200), "It came up for a place that's logged. \(told)")
+        XCTAssertFalse(asks.exists)
+    }
+
+    /// Booked in Chili, with a long name: all of it is on the card. Cancelled there: gone.
+    func testCancelledItGoes() {
+        open(table: 2400, ["-outBooked", "-outLong", "-bookLink", "https://example.com/book"])
+        lockScreen(); XCTAssertTrue(waiting.waitForExistence(timeout: 60), "It never started. \(told)"); sleep(1); shot("table-long-name")
+        let name = ios.staticTexts["The Kitchen at Marina Bay Financial Centre Brewery & Bar"].firstMatch
+        XCTAssertTrue(name.exists, "Not the name. \(told)")
+        XCTAssertGreaterThan(name.frame.height, 30, "The name is on one line, so it's cut: \(name.frame)")
+        XCTAssertLessThan(name.frame.maxX, ios.frame.maxX - 16)
+        XCUIDevice.shared.press(.home); sleep(2); shot("table-island-long"); app.activate()
+        tap("place.table"); tap("table.change"); tap("table.cancel")
+        tap(app.descendants(matching: .any)["table.go"].firstMatch.waitForExistence(timeout: 8) ? "table.go" : "table.other")
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 15) { done.tap() }
+        tap("table.yes"); sleep(2)
+        lockScreen(); sleep(4)
+        XCTAssertFalse(waiting.exists || asks.exists, "Still up for a cancelled table. \(told)")
+    }
+
+    /// Never answered: it asks, and goes by itself when Chili next runs after the evening (here twenty seconds).
+    func testLeftAloneItGoesAfterTheMeal() {
+        open(table: 60, ["-outLasts", "20"])
+        lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 200), "It never asked. \(told)")
+        sleep(25); XCTAssertTrue(asks.exists, "Gone before Chili ran")
+        XCUIDevice.shared.press(.home); app.activate(); sleep(3); lockScreen(); sleep(4)
+        XCTAssertFalse(waiting.exists || asks.exists, "Still asking after the evening. \(told)")
     }
 
     /// Set for later: not there yet, then up by itself an hour before the table without Chili being opened.
@@ -54,12 +92,19 @@ final class OutNowUITests: XCTestCase {
     private var asks: XCUIElement { ios.staticTexts["How is it?"].firstMatch }
     private var waiting: XCUIElement { ios.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your table at'")).firstMatch }
 
-    private func open(table seconds: Int) {
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-place", "level33", "-outTable", "\(seconds)"]
+    private func open(table seconds: Int, _ more: [String] = []) {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-place", "level33", "-outTable", "\(seconds)"] + more
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         try? FileManager.default.removeItem(atPath: "/tmp/chili-table.txt")
         app.launch()
         XCTAssertTrue(app.buttons["I've been! Log it"].firstMatch.waitForExistence(timeout: 40), "No place page. App: \(labels(try? app.snapshot()).prefix(30).joined(separator: " | "))"); sleep(2)
+    }
+
+    private func tap(_ id: String, line: UInt = #line) {
+        let e = app.descendants(matching: .any)[id].firstMatch
+        XCTAssertTrue(e.waitForExistence(timeout: 12), "No \(id). App: \(labels(try? app.snapshot()).prefix(40).joined(separator: " | "))", line: line)
+        for _ in 0..<5 where !e.isHittable { app.swipeUp(velocity: .slow) }
+        sleep(1); e.tap()
     }
 
     private func log(_ verdict: String) {

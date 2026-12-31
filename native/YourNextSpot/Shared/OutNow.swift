@@ -60,7 +60,7 @@ enum OutNowBridge {
         // Show the word for a moment, then go.
         for a in Activity<OutNowAttributes>.activities where a.attributes.placeID == id {
             await a.update(ActivityContent(state: .init(verdict: v), staleDate: nil))
-            await a.end(ActivityContent(state: .init(verdict: v), staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(8)))
+            await a.end(ActivityContent(state: .init(verdict: v), staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(15)))
         }
     }
 }

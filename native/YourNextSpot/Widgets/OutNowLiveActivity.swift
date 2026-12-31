@@ -19,7 +19,7 @@ struct OutNowLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
                         OutLine(ctx: ctx).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                        Text(ctx.attributes.name).font(WEmber.display(19)).lineLimit(1).foregroundStyle(.white)
+                        OutName(name: ctx.attributes.name, size: 19, long: 15)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -56,7 +56,7 @@ private struct OutNowLock: View {
                 OutMark(kind: ctx.attributes.kind, size: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     OutLine(ctx: ctx).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                    Text(ctx.attributes.name).font(WEmber.display(22)).lineLimit(1).foregroundStyle(.white)
+                    OutName(name: ctx.attributes.name, size: 22, long: 17)
                 }
                 Spacer(minLength: 0)
                 if ctx.state.verdict == nil, ctx.attributes.table == nil {
@@ -89,6 +89,19 @@ private struct OutLine: View {
     }
 }
 
+/// The name on one line, or smaller on two when it's long. Never cut.
+private struct OutName: View {
+    let name: String
+    let size: CGFloat, long: CGFloat
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(name).font(WEmber.display(size)).lineLimit(1)
+            Text(name).font(WEmber.display(long)).lineLimit(2).minimumScaleFactor(0.6)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
 /// How long until the table.
 private struct OutCountdown: View {
     let ctx: ActivityViewContext<OutNowAttributes>
@@ -98,7 +111,7 @@ private struct OutCountdown: View {
                 Text(timerInterval: Date.now...at, countsDown: true).font(WEmber.display(30)).monospacedDigit().foregroundStyle(.white)
                 Spacer(minLength: 12)
                 if !ctx.attributes.area.isEmpty {
-                    Text(ctx.attributes.area).font(.system(size: 13, weight: .medium)).lineLimit(1).foregroundStyle(.white.opacity(0.6))
+                    Text(ctx.attributes.area).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).foregroundStyle(.white.opacity(0.6))
                 }
             }
         }

@@ -129,7 +129,8 @@ struct CostField: View {
             Button { choosing = true } label: {
                 HStack(spacing: 4) {
                     Text(Currency.symbol(code)).scaledFont(17, .semibold, cap: 1.35)
-                    Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7).lineLimit(1)
+                    // Dirhams have no sign of their own here, and "AED AED" reads as a mistake.
+                    if Currency.symbol(code) != code { Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7).lineLimit(1) }
                     Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
                 .foregroundStyle(Ember.ink)

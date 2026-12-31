@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import java.io.File
 import java.time.Instant
@@ -1830,14 +1831,14 @@ object Store {
             incoming = lossyList(o["incoming"], Friend.serializer()),
             friendVisits = lossyList(o["friendVisits"], FriendVisit.serializer()),
             blocked = lossyList(o["blocked"], Friend.serializer()),
-            indexes = one("indexes", kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.builtins.serializer<String>(), CityIndex.serializer())) ?: emptyMap(),
-            rankings = one("rankings", kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.builtins.serializer<String>(), kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.serializer<String>()))) ?: emptyMap(),
-            pending = (one("pending", kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.serializer<String>())) ?: emptyList()).mapNotNull { PendingOp.read(it) },
-            owner = one("owner", kotlinx.serialization.builtins.serializer<String>()),
-            rejected = one("rejected", kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.serializer<String>())) ?: emptyList(),
-            bases = one("bases", kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.builtins.serializer<String>(), Visit.serializer())) ?: emptyMap(),
-            hitVersion = one("hitVersion", kotlinx.serialization.builtins.serializer<Long>()),
-            hitBase = one("hitBase", kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.serializer<String>())),
+            indexes = one("indexes", kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), CityIndex.serializer())) ?: emptyMap(),
+            rankings = one("rankings", kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>()))) ?: emptyMap(),
+            pending = (one("pending", kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>())) ?: emptyList()).mapNotNull { PendingOp.read(it) },
+            owner = one("owner", kotlinx.serialization.serializer<String>()),
+            rejected = one("rejected", kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>())) ?: emptyList(),
+            bases = one("bases", kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), Visit.serializer())) ?: emptyMap(),
+            hitVersion = one("hitVersion", kotlinx.serialization.serializer<Long>()),
+            hitBase = one("hitBase", kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>())),
         )
     }
 
@@ -1856,7 +1857,7 @@ object Store {
             put("pending", j.encodeToJsonElement(s.pending.map { it.saved }))
             s.owner?.let { put("owner", it) }
             if (s.rejected.isNotEmpty()) put("rejected", j.encodeToJsonElement(s.rejected))
-            if (s.bases.isNotEmpty()) put("bases", j.encodeToJsonElement(kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.builtins.serializer<String>(), Visit.serializer()), s.bases))
+            if (s.bases.isNotEmpty()) put("bases", j.encodeToJsonElement(kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), Visit.serializer()), s.bases))
             s.hitVersion?.let { put("hitVersion", it) }
             s.hitBase?.let { put("hitBase", j.encodeToJsonElement(it)) }
         }.toString()

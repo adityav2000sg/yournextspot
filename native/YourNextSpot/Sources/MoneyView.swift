@@ -246,6 +246,7 @@ struct MoneyView: View {
     private func barButton(_ part: Period.Part, _ v: Double, _ top: Double, on: Bool, _ pot: MoneyData.Pot, _ p: Period) -> some View {
         Button {
             // A whole month in a year opens that month. Anything smaller narrows the list below, and again puts it back.
+            guard v > 0 else { return }
             if part.days.by == .month { show(part.days) } else { withAnimation(Weight.settle) { bar = bar == part.id ? nil : part.id } }
         } label: {
             VStack(spacing: 8) {
@@ -257,7 +258,7 @@ struct MoneyView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 128, alignment: .bottom).contentShape(Rectangle())
         }
-        .buttonStyle(.pressable).disabled(v == 0)   // not .plain, which fades the empty days' names
+        .buttonStyle(.pressable).allowsHitTesting(v > 0)   // not disabled, which fades the empty days' names
         .accessibilityLabel(Text(verbatim: "\(PeriodWords.full(part, in: p)): \(Money.format(pot.symbol, v))"))
         .accessibilityAddTraits(bar == part.id ? .isSelected : [])
     }

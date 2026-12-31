@@ -121,7 +121,8 @@ object Photos {
     val root: File get() = File(ChiliApp.instance.filesDir, "photos").apply { mkdirs() }
     fun file(name: String) = File(root, name)
     fun has(name: String) = file(name).exists()
-    fun delete(names: List<String>) { names.forEach { file(it).delete() } }
+    /** Removes the files here and from the account backup. */
+    fun delete(names: List<String>) { names.forEach { file(it).delete() }; PhotoSync.forget(names) }
     fun deleteAll() { root.deleteRecursively() }
 }
 

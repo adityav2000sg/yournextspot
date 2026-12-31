@@ -62,7 +62,8 @@ final class TabStore: ObservableObject {
     var sums: [TabPerson.Total] {
         var by: [String: TabPerson.Total] = [:]
         for t in people.flatMap(\.totals) {
-            let k = t.currency + (Currency.digits(t.currency, country: t.country ?? "") == 0 ? "0" : "2")
+            // By what the money is, not how it's written: "$" in New York and "USD" in Singapore are one sum, yen and yuan two.
+            let k = Currency.code(forSymbol: t.currency, country: t.country ?? "") ?? t.currency
             by[k] = .init(currency: t.currency, country: t.country, amount: (((by[k]?.amount ?? 0) + t.amount) * 100).rounded() / 100)
         }
         return by.values.filter { $0.amount != 0 }.sorted { abs($0.amount) > abs($1.amount) }

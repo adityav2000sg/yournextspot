@@ -739,7 +739,7 @@ extension AskVisit {
                   cuisine: v.place.realCuisine ?? "", area: v.place.area, city: v.place.cityKey, country: v.place.country, day: v.day ?? Visit.dayKey(v.visitDate),
                   rating: v.rating.rawValue, dishes: v.orderItems.map { .init(name: $0.name, count: $0.qty, isStandout: $0.star) }, peopleIds: ids, note: v.note,
                   people: v.with + names, vibes: v.vibes + v.vibes.map(loc), moment: v.moment, hasPhoto: !v.photoFiles.isEmpty,
-                  paid: v.answer("cost").flatMap(Money.parse).map { .init(symbol: $0.symbol, amount: $0.value) })
+                  paid: v.answer("cost").flatMap(Money.parse).map { .init(symbol: Currency.apart($0.symbol, country: v.place.country), amount: $0.value) })
     }
 }
 #endif

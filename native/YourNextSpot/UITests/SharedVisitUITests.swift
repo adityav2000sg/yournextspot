@@ -210,8 +210,15 @@ final class SharedVisitUITests: XCTestCase {
 
     /// Opened in a lift: friends are there soon after the signal is, not on the next launch.
     func testFriendsComeOnceTheresSignal() {
-        open(as: ana, "-tab", "friends", "-noSignal", "8")
-        XCTAssertTrue(shows(ben.name, 30))
+        open(as: ana, "-tab", "friends")
+        XCTAssertTrue(shows(ben.name, 25))
+        app.terminate()
+        let mia = person("Mia")
+        friends(ana, mia)
+        app.launchArguments = app.launchArguments.filter { $0 != "-freshStart" } + ["-noSignal", "8"]
+        app.launch()
+        XCTAssertTrue(shows(ben.name, 15), "Friends she had aren't there without signal")
+        XCTAssertTrue(shows(mia.name, 25), "The new one didn't come with the signal")
     }
 
     private func joinByLink(_ p: Someone, of inviter: Someone) {
@@ -1101,7 +1108,7 @@ final class SharedVisitUITests: XCTestCase {
         shot("the invite is in")
 
         // Through setup, naming no places.
-        let start = app.buttons["Start my list"], skip = app.buttons["Skip for now"]
+        let start = app.buttons["Log my first place"], skip = app.buttons["Skip for now"]
         for _ in 0..<8 where !skip.exists { if start.exists { start.tap() }; _ = skip.waitForExistence(timeout: 2) }
         skip.tapWhenReady()
         app.buttons["Continue with Google"].tapWhenReady(15)
@@ -1271,7 +1278,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch.tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
-        app.buttons["Would go back"].tapWhenReady()
+        app.say("Would go back")
         app.buttons["Done"].tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
         open(as: ana)

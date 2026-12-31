@@ -36,7 +36,7 @@ enum OnboardStep: String, CaseIterable {
 }
 
 struct OnboardingView: View {
-    /// True when they went all the way through, false for "I already have an account" on the first screen.
+    /// True when they went all the way through, false for "Sign in" on the first screen.
     var onFinish: (Bool) -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
@@ -85,7 +85,7 @@ struct OnboardingView: View {
         .onChange(of: session.user) { _, u in
             guard u != nil else { return }
             signIn = false
-            // From the last step, or "I already have an account" on the first: your map comes back from the account.
+            // From the last step, or "Sign in" on the first: your map comes back from the account.
             if step == .save { signedIn() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
@@ -303,6 +303,8 @@ private struct HookStep: View {
     @State private var mayPaste = false
     /// A friend's guide was pasted: it opens as soon as they're in.
     @State private var guideKept = false
+    /// The eight cards that say how Chili works are up.
+    @State private var looking = Launch.has("-how")
     /// Pasted the link to a visit somebody shared with them.
     @State private var guest = UserDefaults.standard.string(forKey: "outing.waiting") != nil
 
@@ -314,58 +316,94 @@ private struct HookStep: View {
     @State private var still = true
     @State private var words = false
     @State private var way = false
+    /// The globe has turned to a stop.
+    @State private var done = false
+    /// Where the logo rests, beside Sign in.
+    @State private var corner: CGRect?
     /// Where the words begin, so the logo can keep clear of them.
     @State private var wordsTop: CGFloat?
     @State private var score = FilmScore()
     @State private var rolling: Task<Void, Never>?
+
+    /// Seen before, or motion isn't wanted: straight to the last frame.
+    private static var noFilm: Bool {
+        (UserDefaults.standard.bool(forKey: FilmBeat.seenKey) && !Launch.has("-film")) || UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning
+    }
+    @AppStorage("appearance") private var appearance = 2
+    private var day: Bool { appearance == 1 || (appearance == 0 && UIScreen.main.traitCollection.userInterfaceStyle == .light) }
 
     private static var waiting: InviteAsk? {
         AppConfig.demo && Launch.has("-crewInvite") ? InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") : InviteWaiting.ask
     }
     private var startTitle: String {
         if let c = crew?.crew { return String(localized: "Join \(c.name)") }
-        guard invite != nil else { return String(localized: "Start my list") }
+        guard invite != nil else { return String(localized: "Log my first place") }
         return inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")
+    }
+
+    /// Into setup. The button named who you were joining, so that's remembered.
+    private func begin() {
+        UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
+        start()
+    }
+
+    private func look(_ on: Bool) { withAnimation(.easeInOut(duration: 0.3)) { looking = on } }
+
+    /// Somebody a friend sent goes straight in on the main button. Anybody else is asked to look round first.
+    private var ways: some View {
+        VStack(spacing: 8) {
+            if invite == nil {
+                EmberButton(title: String(localized: "Take a look"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
+                second(startTitle, "hook.start") { begin() }
+            } else {
+                EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
+                second(String(localized: "Take a look"), "hook.look") { look(true) }
+            }
+        }
+    }
+    private func second(_ title: String, _ id: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier(id)
     }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FirstOpenFilm(still: still, started: began, done: way, markY: size >= .xxLarge ? 0.24 : 0.33, wordsTop: wordsTop)
+            FirstOpenFilm(still: still, started: began, done: done, day: day, markY: size >= .xxLarge ? 0.24 : 0.33, corner: corner, wordsTop: wordsTop)
+                .environment(\.colorScheme, .dark)   // the film is night in both modes; it brings up the day's ground itself
             VStack(alignment: .leading, spacing: 16) {
-                if let invite {
+                if invite != nil {
                     // Someone sent you: their face first.
                     HStack(spacing: 12) {
-                        InviterFace(name: inviter, size: 44)
+                        InviterFace(name: inviter, size: 40)
                         Text(inviter.map { String(localized: "\($0) saved you a seat") } ?? String(localized: "A friend saved you a seat")).font(.system(.headline)).foregroundStyle(Ember.ink)
                     }
-                    .padding(.leading, 8).padding(.trailing, 16).frame(minHeight: 56)
+                    .padding(.vertical, 8).padding(.leading, 8).padding(.trailing, 16)   // two lines, in a longer language, keep off the edge
                     .glass(Capsule())
                     .transition(.opacity)
-                    .task(id: invite) {
-                        crew = nil
-                        if let t = invite.crew, let c = await CrewLinkInfo.load(t) { inviter = c.first; crew = c } else { inviter = await InviterFace.name(invite.code) }
-                    }
                     .opacity(way ? 1 : 0)
                 }
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: -8) {
-                        Text("Never forget").foregroundStyle(Ember.ink)
-                        Text("a good spot.").foregroundStyle(Ember.ember)
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: -4) {
+                        Text("Never forget")
+                        Text("a good spot.")
                     }
-                    .typo(.hero)
+                    .typo(.large).foregroundStyle(Ember.ink)
                     .minimumScaleFactor(0.6).lineLimit(1)
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("hook.line")
                     .accessibilityAddTraits(.isHeader)
-                    Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
+                    // What Chili is, for somebody who has never heard of it. Short: the globe lives in the room it leaves.
+                    Text("Every restaurant, café and bar you've been to, and what you thought of each.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .opacity(words ? 1 : 0)
                 .offset(y: words || reduce ? 0 : 14)
                 VStack(spacing: 8) {
-                    EmberButton(title: startTitle, height: 52) {
-                        UserDefaults.standard.set(invite != nil, forKey: OnboardingView.saidYes)
-                        start()
-                    }
+                    ways
                     if guideKept {
                         Text("Your friend's guide opens as soon as you're in.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).frame(minHeight: 50)
                     } else if guest {
@@ -408,13 +446,12 @@ private struct HookStep: View {
                         }
                         .labelStyle(.titleAndIcon)
                         .buttonBorderShape(.capsule)
-                        .tint(Ember.solidGlass)
+                        .tint(day ? Ember.ink : Ember.solidGlass)   // its own words are always white
                         .frame(height: 50)
                         .accessibilityLabel("Use my invite")
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    TextLink(title: String(localized: "I already have an account")) { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .padding(.top, 8)
                 .opacity(way ? 1 : 0)
@@ -426,19 +463,44 @@ private struct HookStep: View {
                 withAnimation(wordsTop == nil || reduce ? nil : .easeOut(duration: 0.4)) { wordsTop = top }
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.bottom, 8)
+            .padding(.bottom, 12)
             .readableColumn()   // iPad: the film fills the screen, the words and buttons keep to a column
+            // The logo's corner, and the way back in for somebody who has an account.
+            HStack {
+                Color.clear.frame(width: 40, height: 40)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { corner = $0 }
+                    .accessibilityHidden(true)
+                Spacer()
+                Button { signIn() } label: { Text("Sign in").lineLimit(1) }
+                    .buttonStyle(.glass(dark: false))
+                    .accessibilityIdentifier("hook.signIn")
+                    .opacity(way ? 1 : 0)
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 4)
+            .frame(maxHeight: .infinity, alignment: .top)
             // Anywhere on the screen skips to the end.
             if !way {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { skip() }
                     .accessibilityHidden(true)
                     .transition(.identity)   // gone at once: fading out, it ate the first tap on the button under it
             }
+            if looking {
+                // An invite's way in is a promise ("Join Priya"), so it's only ever on its own button.
+                HowChiliWorks(last: startTitle, leave: invite == nil ? String(localized: "Start logging") : String(localized: "Done"),
+                              finish: begin, skip: { invite == nil ? begin() : look(false) }, close: { look(false) })
+                    .transition(.opacity).zIndex(1)
+                    .accessibilityAddTraits(.isModal)
+            }
         }
-        // The hook is a poster: night in both modes, like the share cards (and the status bar with it).
-        .sameInBothModes()
-        .preferredColorScheme(.dark)
-        .preference(key: PosterUp.self, value: true)
+        // The look you chose, from the first frame. Turning the whole app from night to day as the film ended stopped the film
+        // for a fifth of a second.
+        .environment(\.colorScheme, day ? .light : .dark)
+        .preference(key: PosterUp.self, value: looking || !day)
+        .task(id: invite) {
+            crew = nil
+            guard let invite else { return }
+            if let t = invite.crew, let c = await CrewLinkInfo.load(t) { inviter = c.first; crew = c } else { inviter = await InviterFace.name(invite.code) }
+        }
         // The link that opened Chili can land just after this screen does.
         .onReceive(NotificationCenter.default.publisher(for: InviteWaiting.changed).receive(on: RunLoop.main)) { _ in
             if invite != InviteWaiting.ask { withAnimation(.easeOut(duration: 0.4)) { invite = InviteWaiting.ask } }
@@ -460,8 +522,9 @@ private struct HookStep: View {
 
     private func roll() {
         guard rolling == nil else { return }
-        if (seen && !Launch.has("-film")) || reduce || UIAccessibility.isVoiceOverRunning {
+        if HookStep.noFilm || reduce {
             seen = true
+            done = true
             withAnimation(.easeOut(duration: 0.6)) { words = true; way = true }
             return
         }
@@ -479,11 +542,13 @@ private struct HookStep: View {
             guard await wait(until: FilmBeat.button) else { return }
             withAnimation(Weight.settle) { way = true }
             seen = true
+            guard await wait(until: FilmBeat.rest) else { return }
+            done = true
         }
     }
 
     private func skip() {
-        guard !still else { return }
+        guard !still, !way else { return }
         rolling?.cancel()
         score.stop()
         Haptics.verdictSaved()
@@ -1021,7 +1086,7 @@ private struct SaveStep: View {
     }
 }
 
-/// "I already have an account" from the first screen.
+/// "Sign in" from the first screen.
 private struct SignInSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1054,7 +1119,7 @@ struct InviterFace: View {
     var size: CGFloat = 48
     var body: some View {
         Text(String((name ?? "").prefix(1)).uppercased().ifEmpty("+"))
-            .font(.system(size: size * 0.42, weight: .bold, design: .rounded)).foregroundStyle(Ember.ink)
+            .font(.system(size: size * 0.42, weight: .bold, design: .rounded)).foregroundStyle(Ember.paper)
             .frame(width: size, height: size)
             .emberFill(Circle())
     }

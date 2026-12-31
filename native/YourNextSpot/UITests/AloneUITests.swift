@@ -154,9 +154,8 @@ final class AloneUITests: XCTestCase {
         let way = app.buttons.matching(NSPredicate(format: "label CONTAINS \"I've been!\"")).firstMatch
         XCTAssertTrue(way.waitForExistence(timeout: 15), "No way to log it"); sleep(1); shot("first-place")
         way.tap()
-        let verdict = app.buttons["Would go back"].firstMatch
-        XCTAssertTrue(verdict.waitForExistence(timeout: 12)); sleep(1); shot("first-verdict")
-        verdict.tap()
+        XCTAssertTrue(app.asksHowItWas(12)); sleep(1); shot("first-verdict")
+        app.say("Would go back")
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(6); shot("first-done")
         XCTAssertTrue(done.exists && done.isHittable, "The finished card left by itself")

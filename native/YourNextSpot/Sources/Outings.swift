@@ -293,16 +293,20 @@ struct WhoQuestion: Decodable, Identifiable, Equatable {
 enum Pulse {
     private static var stamp: String?
     private static var whose: String?
+    private static var missed = false
     /// Whether something changed since the last ask, and how long to wait before the next. The first answer is only
-    /// remembered: opening Chili fetches everything anyway.
+    /// remembered: opening Chili fetches everything anyway. Unless it came late or an ask before it failed: whatever
+    /// happened in between is in the stamp already and in nothing that was fetched, so that counts as a change.
     static func beat() async -> (changed: Bool, wait: Double) {
         guard !AppConfig.demo, API.token != nil, Connectivity.shared.online else { return (false, 6) }
         struct R: Decodable { let stamp: String; let every: Double? }
         let who = Store.shared.owner
-        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { return (false, 8) }
+        let asked = Date.now
+        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { missed = true; return (false, 8) }
         guard Store.shared.owner == who else { return (false, 6) }
-        let changed = stamp != nil && whose == who && stamp != r.stamp
-        stamp = r.stamp; whose = who
+        let first = stamp == nil || whose != who
+        let changed = first ? missed || Date.now.timeIntervalSince(asked) > 1 : stamp != r.stamp
+        stamp = r.stamp; whose = who; missed = false
         return (changed, min(max(r.every ?? 6, 3), 120))
     }
 }

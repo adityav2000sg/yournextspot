@@ -772,11 +772,8 @@ struct CrewView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mapWidth = $0 }
             .onMapCameraChange { c in if mapWidth > 0 { mapScale = c.rect.width / mapWidth } }
-            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapOnPage()
             .allowsHitTesting(false)
-            .safeAreaPadding(.top, 16)   // a pin's head stands above its place
-            .frame(height: 240)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .accessibilityLabel("Map of \(all.count) places the crew has been")
             Text("Each face is who went. Only people who share their spots show up here.")
                 .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -788,7 +785,7 @@ struct CrewView: View {
     private func menu(_ c: CrewDetail) -> some View {
         Menu {
             MenuItems {
-                Button { Task { await crews.share(crewId) } } label: { Label("Send the link to the group chat", systemImage: "square.and.arrow.up") }
+                Button { Task { await crews.share(crewId) } } label: { Label("Share invite link", systemImage: "square.and.arrow.up") }
                     .disabled(c.members.count >= Crews.maxMembers)
                 Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
                 Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }

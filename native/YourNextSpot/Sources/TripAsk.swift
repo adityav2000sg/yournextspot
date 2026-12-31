@@ -292,7 +292,11 @@ struct TripAsk: Equatable {
             else if has("weekend", "fin de semana", "fim de semana", "finde") { a.first = today.weekday == 1 ? today : saturday; a.last = today.weekday == 1 ? today : saturday.adding(1) }
             else if has("next week", "la proxima semana", "proxima semana", "semana que viene", "semana que vem", "przyszlym tygodniu", "przyszly tydzien") { a.first = monday; if a.length == nil { a.last = monday.adding(6) } }
             else if has("tomorrow", "manana", "amanha", "jutro") { a.first = today.adding(1) }
-            else if has("today", "hoy", "hoje", "dzis", "dzisiaj") { a.first = today }
+            else if has("today", "hoy", "hoje", "dzis", "dzisiaj", "tonight", "this evening", "right now", "here now", "esta noche", "esta noite", "ahora", "agora", "teraz") {
+                a.first = today
+                // "Tonight until Sunday", "in Rome right now, leaving Sunday".
+                if a.length == nil, onDays.count == 1, let day = weekdays[w[onDays[0]]] { a.last = today.adding((day - today.weekday + 7) % 7 == 0 ? 7 : (day - today.weekday + 7) % 7) }
+            }
             else if let (i, j) = span, let from = weekdays[w[i]], let to = weekdays[w[j]], from != to {
                 let ahead = (from - today.weekday + 7) % 7
                 a.first = today.adding(ahead); a.last = a.first!.adding((to - from + 7) % 7)

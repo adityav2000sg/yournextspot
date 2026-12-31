@@ -49,5 +49,68 @@ final class AreaUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "Canteen")
         XCTAssertTrue(any(app, "Bombay Canteen").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "Lower Parel").waitForExistence(timeout: 10)); XCTAssertFalse(any(app, "Kamla Mills").exists)
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "Dishoom")
+        XCTAssertTrue(any(app, "Dishoom").waitForExistence(timeout: 10))
+        XCTAssertTrue(any(app, "Shoreditch").waitForExistence(timeout: 10)); XCTAssertFalse(any(app, "Hackney").exists)
+        // Looked up on Apple Maps, one a second, after the others.
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "Kam's")
+        XCTAssertTrue(any(app, "Roast Goose").waitForExistence(timeout: 10))
+        XCTAssertTrue(any(app, "Wan Chai").waitForExistence(timeout: 90), "Still the building"); XCTAssertFalse(any(app, "Po Wah").exists)
+        shot("area-saved")
+    }
+
+    /// It said Hackney.
+    func testLondonHasNeighbourhoods() {
+        let app = go(["-search"])
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap(); field.typeText("Brat Restaurant Redchurch Street London")
+        XCTAssertTrue(any(app, "Brat", "Shoreditch").waitForExistence(timeout: 30), "Brat isn't in Shoreditch"); shot("area-london")
+    }
+
+    /// It said "Nicholls Ward".
+    func testMelbourneHasNoWards() {
+        let app = go(["-search"])
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap(); field.typeText("Naked for Satan Melbourne")
+        let found = any(app, "Naked for Satan", "Fitzroy").waitForExistence(timeout: 30); shot("area-melbourne")
+        XCTAssertTrue(found, "Naked for Satan isn't in Fitzroy")
+        XCTAssertFalse(any(app, " Ward").exists)
+    }
+
+    /// The name over the map, close in.
+    func testTheMapSaysTheNeighbourhood() {
+        var said: [String] = []
+        for (at, want) in [("25.2028826,55.2505697,3", "Dubai, Al Wasl"), ("51.5245995,-0.0770893,3", "London, Shoreditch"), ("40.8128,-73.9446,3", "New York, Harlem"),
+                           ("22.2777,114.1753,3", "Hong Kong, Wan Chai"), ("-37.7985,144.9780,3", "Fitzroy")] {
+            let app = go(["-tab", "home", "-map", "-mapAt", at])
+            let name = app.staticTexts["map.name"]
+            XCTAssertTrue(name.waitForExistence(timeout: 30), "The full map never opened")
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", want), object: name)], timeout: 15)
+            shot("area-map " + want); if !name.label.contains(want) || name.label.contains(" Ward") { said.append("\(want): \(name.label)") }
+            app.terminate()
+        }
+        XCTAssertEqual(said, [], "The map says something else")
+    }
+
+    /// The card over another app, which names places by itself.
+    func testTheShareCardSaysTheNeighbourhood() {
+        var said: [String] = []
+        for (typed, name, want) in [("Lune Lounge Dubai", "Lune Lounge", "Al Wasl"), ("Brat Restaurant Redchurch Street London", "Brat", "Shoreditch"), ("Naked for Satan Melbourne", "Naked for Satan", "")] {
+            let app = go(["-shareCard", "ask"])
+            ShareSheet.openChili(app)
+            let box = app.textFields["share.name"].firstMatch
+            XCTAssertTrue(box.waitForExistence(timeout: 30)); sleep(1); box.tap(); box.typeText(typed)
+            let hit = app.buttons.matching(identifier: "share.place").matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            let found = hit.waitForExistence(timeout: 25); shot("area-card " + name)
+            if !found || !hit.label.contains(want) || hit.label.contains(" Ward") { said.append("\(name): \(found ? hit.label : "not found")") }
+            app.terminate()
+        }
+        XCTAssertEqual(said, [], "The card says something else")
+    }
+
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
     }
 }

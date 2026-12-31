@@ -122,8 +122,19 @@ enum PushRoutes {
     private static func openOwn(_ serverId: String) -> Bool {
         let store = Store.shared
         guard let key = Reactions.shared.clientKey(forServerId: serverId), let v = store.visits.first(where: { $0.id == key }) else { return false }
-        AppRouter.shared.ownVisitToOpen = key
-        Trips.shared.showPlace = v.place
+        guard Trips.shared.showPlace?.id == v.place.id else {
+            AppRouter.shared.ownVisitToOpen = key
+            Trips.shared.showPlace = v.place
+            return true
+        }
+        // That spot's page is already up, and a page only looks for its visit as it opens: nothing happened, and the visit
+        // came up by itself some other time. So it closes and opens again, on the visit.
+        Trips.shared.showPlace = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            AppRouter.shared.ownVisitToOpen = key
+            Trips.shared.showPlace = v.place
+        }
         return true
     }
 

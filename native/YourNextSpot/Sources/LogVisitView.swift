@@ -1742,7 +1742,11 @@ struct LogVisitView: View {
         guard splitting, !splitShown else { return }
         splitShown = true
         try? await Task.sleep(for: .milliseconds(350))   // the visit is on the form by then
+        let was = changed
         withAnimation(Weight.settle) { wholeTable(); proxy.scrollTo("bill", anchor: .top) }
+        // Opening the split isn't something you changed: Cancel straight after it asks nothing.
+        try? await Task.sleep(for: .milliseconds(50))
+        if !was, baseline != nil { baseline = fingerprint }
     }
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {

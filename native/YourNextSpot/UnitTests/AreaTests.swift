@@ -60,6 +60,8 @@ final class AreaTests: XCTestCase {
         XCTAssertEqual(Precinct.plain("DLF Cyber City, Sector 24", country: "IN"), "DLF Cyber City")
         XCTAssertEqual(Precinct.plain("Sector 29", country: "IN"), "Sector 29")
         XCTAssertEqual(Precinct.plain("Soho, London", country: "GB"), "Soho, London")
+        XCTAssertEqual(Precinct.plain("Nicholls Ward", country: "AU"), "", "Melbourne's council wards")
+        XCTAssertEqual(Precinct.plain("Surry Hills", country: "AU"), "Surry Hills")
     }
 
     func testNewYork() {
@@ -77,5 +79,17 @@ final class AreaTests: XCTestCase {
         XCTAssertEqual(area(40.7560, -73.9720), "Midtown East", "Midtown East")
         XCTAssertNil(area(40.6415, -73.9594), "Flatbush stays Brooklyn")
         XCTAssertNil(area(40.7440, -74.0324), "Hoboken")
+    }
+
+    func testLondon() {
+        // The first five where Apple Maps has them; it said Hackney, Whitechapel, Southwark, Camden and Lambeth.
+        XCTAssertEqual(area(51.5245995, -0.0770893), "Shoreditch", "Dishoom")
+        XCTAssertEqual(area(51.5242358, -0.0767741), "Shoreditch", "Brat")
+        XCTAssertEqual(area(51.5051694, -0.0899042), "Borough", "Padella")
+        XCTAssertEqual(area(51.5143754, -0.1268385), "Covent Garden", "Monmouth Coffee")
+        XCTAssertEqual(area(51.4628416, -0.1137191), "Brixton", "Franco Manca")
+        XCTAssertEqual(area(51.5140, -0.1328), "Soho", "Dean Street")
+        XCTAssertEqual(area(51.5187, -0.1550), "Marylebone", "Chiltern Street")
+        XCTAssertNil(area(51.4400, 0.0200), "Outside them")
     }
 }

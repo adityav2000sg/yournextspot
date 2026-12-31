@@ -84,6 +84,9 @@ fun OutingsHost(resumed: Boolean) {
     val r = AppRouter
     OutingInviteSheet(r.openOuting) { r.openOuting = null }
     RevealSheet(r.reveal) { r.reveal = null }
+    var all by remember { mutableStateOf(false) }
+    Sheet(all, { all = false }) { WaitingAllView(WaitingInbox.openImports) }
+    SideEffect { com.adityavaidya.chili.app.home.HomeDoors.onYourPlate = { m -> OnYourPlate(m, WaitingInbox.openImports) { all = true } } }
     LaunchedEffect(Session.user?.id, resumed) { if (!resumed) return@LaunchedEffect; GuestVisit.waiting?.let { GuestVisit.claim(it) }; delay(2500); openNewOutingInvite() }
     // Within seconds when something about your people changed: a new friend, a tag, their visit.
     LaunchedEffect(resumed) {

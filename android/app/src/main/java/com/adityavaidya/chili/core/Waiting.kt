@@ -70,6 +70,8 @@ object WaitingInbox {
     var scan: suspend () -> Unit = {}
     /** Imported spots still to rate (RateQueue.places). */
     var imports: () -> List<Place> = { emptyList() }
+    /** Opens them, one tap each (RateQueue). */
+    var openImports: () -> Unit = {}
     /** Logs without a name, only once they can be looked up (UnnamedLogs.waiting while online), and naming one. */
     var unnamed: () -> List<Nameless> = { emptyList() }
     var openUnnamed: (Nameless) -> Unit = {}

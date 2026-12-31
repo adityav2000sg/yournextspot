@@ -1,0 +1,29 @@
+package com.adityavaidya.chili.app.friends
+
+import com.adityavaidya.chili.core.*
+import com.adityavaidya.chili.kit.nav.AppRouter
+import com.adityavaidya.chili.kit.nav.Page
+import com.adityavaidya.chili.kit.nav.Route
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Test builds only: `--ez demo true --es tab friends --es open <name>` opens one screen with sample data, for screenshots. */
+object DemoOpen {
+    /** What other parts of the friends side can open (chats, money). */
+    val more = HashMap<String, () -> Unit>()
+    fun go(name: String) { Store.scope.launch {
+        delay(1500); OutingStore.load(); TabStore.load(); delay(300)
+        val f = Store.friends; val push = { p: Page -> AppRouter.open(p) }; val r = AppRouter
+        when (name) {
+            "friend" -> f.firstOrNull()?.let { push(Route.Person(it)) }
+            "activity" -> push(ActivityPage); "requests" -> push(RequestsPage); "feed" -> push(FriendFeedPage); "all" -> push(AllFriendsPage)
+            "followers" -> push(Route.Follows(null, true)); "crew" -> push(Route.Crew("demo-crew"))
+            "visit" -> Store.friendVisits.firstOrNull()?.let { push(Route.TheirVisit(it)) }
+            "together" -> Store.friendVisits.firstOrNull()?.let { push(Route.TheirVisit(it.copy(outingId = "demo-outing"))) }
+            "outing" -> r.openOuting = "demo-invite"; "reveal" -> r.reveal = "demo-outing"
+            "tab" -> push(Route.Tab); "tabperson" -> TabStore.people.firstOrNull()?.let { push(com.adityavaidya.chili.app.money.TabPersonPage(it.key)) }
+            "pending" -> WaitingInbox.seedDemo(5)
+            else -> more[name]?.invoke()
+        }
+    } }
+}

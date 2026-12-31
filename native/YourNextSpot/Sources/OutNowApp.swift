@@ -14,6 +14,7 @@ enum OutNow {
     /// At launch: verdicts from the Lock Screen log through the same one-tap path as Home's "Waiting on you".
     static func install() {
         OutNowBridge.onRate = { id, v in
+            note("verdict reached Chili at \(Date.now)")
             guard let r = Rating(rawValue: v), let p = place(id) else { return false }
             // Already logged another way, on another phone say: one visit, not two.
             let table = Activity<OutNowAttributes>.activities.first { $0.attributes.placeID == id }?.attributes.table

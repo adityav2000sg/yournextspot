@@ -16,13 +16,10 @@ final class ChatCrewUITests: ChatCase {
         let last = says("Added the steak place"); ready(last)
         XCTAssertTrue(says("Mei: Added the steak place").exists || last.label.contains(": Added"), "It doesn't say who wrote it")
         shot("crew-chat")
-        app.swipeDown(); sleep(1); shot("crew-chat-up")
-        let option = app.buttons["Odette"].firstMatch
-        for _ in 0..<5 where !(option.exists && option.isHittable) { app.swipeDown() }
-        ready(option); shot("crew-vote")
+        let option = choice("Odette"); bring(option); shot("crew-vote")
         option.tap()
         until("your vote counted", 6) { (option.value as? String ?? "").contains("You voted for this") }
-        let go = app.buttons["chat.vote.settle"]; ready(go); shot("crew-vote-all"); go.tap()
+        let go = app.buttons["chat.vote.settle"]; bring(go); shot("crew-vote-all"); go.tap()
         XCTAssertTrue(app.buttons["Book a table"].waitForExistence(timeout: 8), "No plan from the vote"); sleep(1); shot("crew-plan")
         XCTAssertTrue(says("Going:").exists, "It doesn't say who's coming")
     }
@@ -86,6 +83,10 @@ final class ChatCrewUITests: ChatCase {
         XCTAssertTrue(says("Sent to Thursday dinner lot").waitForExistence(timeout: 5))
     }
 
+    private func choice(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'chat.vote.option' AND label == %@", name)).firstMatch
+    }
+
     // MARK: Three people
 
     private struct Table { let ana, ben, cleo: Someone; let id: String; var at: String { "/chats/with/crew:\(id)" } }
@@ -140,7 +141,7 @@ final class ChatCrewUITests: ChatCase {
         var red = Self.bar; red["key"] = "test-red"; red["applePlaceId"] = "test-red"; red["name"] = "Red Frog"
         let vote = new(), day = "2027-03-04"
         XCTAssertLessThan(raw("POST", t.at + "/votes", t.ben, ["id": vote, "options": [["placeKey": "test-bar", "place": Self.bar], ["placeKey": "test-red", "place": red]], "day": day]).0, 300)
-        let option = app.buttons["Red Frog"].firstMatch; ready(option, 15); shot("three-vote"); option.tap()
+        let option = choice("Red Frog"); ready(option, 15); shot("three-vote"); option.tap()
         until("her vote on the server") { ((self.page(t, t.ben)["votes"] as? [[String: Any]])?.first?["options"] as? [[String: Any]])?.last?["voices"] as? [String] == [t.ana.id] }
         for p in [t.ben, t.cleo] { XCTAssertLessThan(raw("PUT", "/chats/votes/\(vote)", p, ["placeKey": "test-red"]).0, 300) }
         let go = app.buttons["chat.vote.settle"]; ready(go, 15); shot("three-voted"); go.tap()

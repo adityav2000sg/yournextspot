@@ -82,14 +82,30 @@ final class SharedVisitUITests: XCTestCase {
 
     // MARK: a name typed before they had Chili
 
-    /// Ana typed "Aunty". Whoever joins later may be her aunt, and only Ana can say: yes puts them on the visit and asks them.
+    /// A name nobody on Chili has is never asked about, however many friends join afterwards.
+    func testNobodyIsAskedAboutSomebodyElsesName() {
+        log(ana, Self.cafe, with: [ben.name, "Oscar", "Aunty"], tag: [ben], guests: ["Oscar", "Aunty"])
+        for n in ["Nils", "Lena", "Vera"] { friends(person(n), ana) }
+        XCTAssertEqual(list(ana, "/outings", "who").count, 0)
+        open(as: ana)
+        sleep(8)
+        for _ in 0..<4 {
+            XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Asked about somebody else's name")
+            app.swipeUp()
+        }
+        shot("nobody asked about")
+    }
+
+    /// Ana typed Mia's username before Mia had Chili. Only Ana can say it's her: yes puts her on the visit and asks her.
     func testIsThisTheNameYouTyped() {
-        log(ana, Self.cafe, with: [ben.name, "Aunty"], tag: [ben], guests: ["Aunty"])
+        let typed = "m" + String(UUID().uuidString.lowercased().filter(\.isLetter).prefix(9)) + "q"
+        log(ana, Self.cafe, with: [ben.name, typed], tag: [ben], guests: [typed])
         let mia = person("Mia")
+        XCTAssertEqual(raw("PATCH", "/me", mia, ["username": typed]).0, 200)
         friends(mia, ana)
         XCTAssertEqual(invites(mia).count, 0, "Put on the visit on a guess")
         open(as: ana)
-        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Is \(mia.first) \u{201C}Aunty\u{201D}?")).firstMatch
+        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Is \(mia.first) \u{201C}\(typed)\u{201D}?")).firstMatch
         find(question)
         XCTAssertTrue(question.label.contains("Tanjong Beans"), question.label)
         shot("1 is it them")
@@ -99,9 +115,9 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Still asking")
         shot("2 answered")
         XCTAssertEqual((visits(ana)[0]["withNames"] as? [String])?.sorted(), [ben.name, mia.name].sorted())
-        // On Ana's own visit: a friend with a face, and no "Aunty" anywhere.
+        // On Ana's own visit: a friend with a face, and none of the typed name.
         openVisit(as: ana, "Tanjong Beans")
-        onceEach([ben.first, mia.first]); neverAStranger(); nobodyCalled("Aunty", "after the yes")
+        onceEach([ben.first, mia.first]); neverAStranger(); nobodyCalled(typed, "after the yes")
         shot("3 Ana's visit")
         // And on Mia's phone, the usual question.
         open(as: mia)
@@ -114,8 +130,10 @@ final class SharedVisitUITests: XCTestCase {
 
     /// No, with a way back; then it's never asked again. The visit nobody shared stays as it was.
     func testSomebodyElseIsNotAskedAgain() {
-        log(ana, Self.cafe, with: ["Aunty"], tag: [])
+        let typed = "m" + String(UUID().uuidString.lowercased().filter(\.isLetter).prefix(9)) + "q"
+        log(ana, Self.cafe, with: [typed], tag: [])
         let mia = person("Mia")
+        XCTAssertEqual(raw("PATCH", "/me", mia, ["username": typed]).0, 200)
         friends(mia, ana)
         open(as: ana)
         find(app.buttons["Somebody else"]).tapWhenReady()
@@ -128,14 +146,16 @@ final class SharedVisitUITests: XCTestCase {
         open(as: ana)
         sleep(4)
         XCTAssertFalse(app.buttons["Yes, that's them"].exists, "Asked again")
-        XCTAssertEqual(visits(ana)[0]["withNames"] as? [String], ["Aunty"])
+        XCTAssertEqual(visits(ana)[0]["withNames"] as? [String], [typed])
         XCTAssertEqual(invites(mia).count, 0)
     }
 
     /// Only names on it, so it was never a shared visit: a yes makes it one.
     func testAYesSharesAVisitThatWasOnlyYours() {
-        log(ana, Self.cafe, with: ["Aunty"], tag: [])
+        let typed = "m" + String(UUID().uuidString.lowercased().filter(\.isLetter).prefix(9)) + "q"
+        log(ana, Self.cafe, with: [typed], tag: [])
         let mia = person("Mia")
+        XCTAssertEqual(raw("PATCH", "/me", mia, ["username": typed]).0, 200)
         friends(mia, ana)
         open(as: ana)
         find(app.buttons["Yes, that's them"]).tapWhenReady()
@@ -1096,7 +1116,7 @@ final class SharedVisitUITests: XCTestCase {
         // The whole message, as it's copied from WhatsApp.
         UIPasteboard.general.string = "I logged Tanjong Beans with you on Chili. Add your own rating here: " + url
         app = XCUIApplication()
-        app.launchArguments = ["-freshStart", "-localSignIn", zed, "-api", Self.api, "-whatsnew.seen", "9", "-asked.sharePhotos", "YES"] + extra
+        app.launchArguments = ["-freshStart", "-localSignIn", zed, "-api", Self.api, "-whatsnew.seen", "9", "-asked.sharePhotos", "YES", "-asked.account", "YES"] + extra
         app.launch()
         let offer = app.staticTexts["Got an invite link?"]
         XCTAssertTrue(offer.waitForExistence(timeout: 25), "Paste isn't offered (or the clipboard didn't reach the app)")
@@ -1335,7 +1355,7 @@ final class SharedVisitUITests: XCTestCase {
     private func open(as p: Someone, _ more: String...) {
         app?.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20) || !more.isEmpty)
     }

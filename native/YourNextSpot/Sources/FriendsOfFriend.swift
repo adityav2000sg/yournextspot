@@ -13,6 +13,9 @@ struct FriendOfFriend: Decodable, Identifiable {
     /// "none", "incoming" (they asked you), "requested" (you asked) or "friend".
     var status: String
     var username: String? = nil
+    /// "public", "private", or nil when they haven't chosen. With `relation`, from a server that has following.
+    var account: String? = nil
+    var relation: Relation? = nil
     var person: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion, username: username) }
 }
 
@@ -100,7 +103,7 @@ struct FriendsOfFriendView: View {
 }
 
 /// The search field only earns its place on a long list.
-private struct SearchWhenLong: ViewModifier {
+struct SearchWhenLong: ViewModifier {
     let on: Bool
     @Binding var query: String
     func body(content: Content) -> some View {

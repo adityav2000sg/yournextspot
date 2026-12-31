@@ -421,19 +421,20 @@ struct WrappedView: View {
         }
 
         // 6. When you go: the moment, and the year as twelve bars.
-        if let peak = d.peak {
+        // Level days name no day, and the page still has your year to show.
+        if d.peak != nil || d.person != nil || (d.month?.visits ?? 0) > 2 {
             add({ HTGlow(at: .topTrailing, color: HT.saffron, radius: 520, strength: 0.42) }) {
                 VStack(alignment: .leading, spacing: 6) {
                     Spacer()
-                    HTKicker(text: String(localized: "Peak hunger"))
+                    HTKicker(text: d.peak == nil && d.person == nil ? String(localized: "When you go") : String(localized: "Peak hunger"))
                     if let m = d.person {
                         Text("You're a").font(Typo.fixedDisplay(34)).tracking(-1)
                         Text(loc(m.moment).lowercased()).font(Typo.fixedDisplay(96)).tracking(-4).foregroundStyle(Ember.hotNight)
                             .lineLimit(1).minimumScaleFactor(0.45)
                         Text("person. \(m.share)% of your outings.").font(Typo.fixedDisplay(28)).tracking(-0.8)
-                        Text("\(peak.label.prefix(1).uppercased() + peak.label.dropFirst()) most of all.").font(Typo.body).foregroundStyle(HT.cream2)
-                    } else {
-                        // No one moment has a third of your year: the time you're out the most, and no more than that.
+                        if let peak = d.peak { Text("\(peak.label.prefix(1).uppercased() + peak.label.dropFirst()) most of all.").font(Typo.body).foregroundStyle(HT.cream2) }
+                    } else if let peak = d.peak {
+                        // No one moment has a third of your year: the day you're out the most, and no more than that.
                         Text(peak.label.prefix(1).uppercased() + peak.label.dropFirst()).font(Typo.fixedDisplay(72)).tracking(-3).foregroundStyle(Ember.hotNight)
                             .lineLimit(2).minimumScaleFactor(0.45)
                         Text("That's \(peak.visits) of your \(d.visits) visits.").font(Typo.fixedDisplay(28)).tracking(-0.8)

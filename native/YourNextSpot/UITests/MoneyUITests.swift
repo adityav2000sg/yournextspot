@@ -86,7 +86,7 @@ final class MoneyUITests: XCTestCase {
         XCTAssertGreaterThan(n, 0); XCTAssertNotEqual(n, 27, "The year's own number again")
         app.buttons["One more"].tap(); XCTAssertEqual(field.value as? String, "\(n + 1)")
         app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "\(n)")
-        field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "51")
+        field.tap(); field.doubleTap(); field.typeText("51")   // the whole number is picked, wherever the cursor landed
         XCTAssertEqual(field.value as? String, "51"); shot("goal typing")
         XCTAssertTrue(app.buttons["Go for 51"].isHittable, "The keyboard hides the button")
         app.buttons["Go for 51"].tap()

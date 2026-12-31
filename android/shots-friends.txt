@@ -49,3 +49,5 @@ bothbeen light friends bothbeen
 crewask dark friends crewask
 invite light friends invite
 clinkhere-light light friends clinkhere
+waiting dark home waiting
+waiting-low light home waiting 2

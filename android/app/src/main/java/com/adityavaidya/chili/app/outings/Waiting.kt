@@ -34,6 +34,8 @@ import com.adityavaidya.chili.core.WaitingItem.Kind
 // Waiting on you on Home and the full list (WaitingInbox.swift). Each is a yes or a no: a cross or a tick. Rating comes second.
 
 private const val MOST = 3
+/** Whether the full list is up. */
+object WaitingPage { var up by mutableStateOf(false) }
 
 /** Home: the first few things waiting on you. The section isn't there at all when nothing is. */
 @Composable

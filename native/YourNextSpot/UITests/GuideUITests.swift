@@ -42,8 +42,8 @@ final class GuideUITests: XCTestCase {
         open(["-pro", "-guidePhotos"]); XCTAssertTrue(text("Tess's London").waitForExistence(timeout: 30))
         sleep(4)
         app.switches.element(boundBy: 0).switches.firstMatch.tap(); app.switches.element(boundBy: 1).switches.firstMatch.tap(); sleep(1); shot("g5 both on")
-        // On a small phone its notes push the row under the button at the bottom, which would take the tap.
-        let padella = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Padella' AND label CONTAINS 'Order:'")).firstMatch, below = app.buttons["See what people will see"]
+        // On a small phone its place sits under the button at the bottom, which would take the tap.
+        let padella = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Padella'")).firstMatch, below = app.buttons["Share the link"].firstMatch
         for _ in 0..<4 where !padella.exists || padella.frame.maxY > below.frame.minY {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.2); sleep(1)
@@ -51,9 +51,9 @@ final class GuideUITests: XCTestCase {
         padella.tap()
         let line = app.descendants(matching: .any)["guideLine"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 8)); sleep(1); shot("g6 one place")
-        line.tap(); line.typeText(" Go at five."); app.buttons["Save"].tap(); sleep(1)
-        let bao = guide.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bao Soho'")).firstMatch
-        bao.tap(); app.buttons["Leave it out of the guide"].tap(); sleep(1); XCTAssertFalse(bao.exists)
+        line.tap(); line.typeText(" Go at five."); app.buttons["Done"].firstMatch.tap(); sleep(1)
+        let bao = guide.buttons.matching(NSPredicate(format: "label CONTAINS 'Bao Soho'")).firstMatch
+        scrollTo(bao); bao.tap(); app.buttons["Leave it out"].tap(); sleep(1); XCTAssertFalse(bao.exists)
         app.buttons["See what people will see"].tap(); XCTAssertTrue(app.buttons["Share the link"].waitForExistence(timeout: 8)); sleep(2); shot("g7 with photos")
         share()
         let g = mine()[0], ps = g["places"] as? [[String: Any]] ?? []
@@ -99,7 +99,7 @@ final class GuideUITests: XCTestCase {
         XCTAssertTrue(app.buttons["See what people will see"].waitForExistence(timeout: 40), "The guide never opened"); sleep(2)
     }
     private func share() {
-        XCTAssertTrue(app.buttons["Share the link"].waitForExistence(timeout: 8)); app.buttons["Share the link"].tap()
+        XCTAssertTrue(app.buttons["Share the link"].firstMatch.waitForExistence(timeout: 8)); app.buttons["Share the link"].firstMatch.tap()
         for _ in 0..<20 where mine().isEmpty { sleep(1) }
         sleep(3); shot("g13 the share sheet")
         XCTAssertEqual(mine().count, 1, "Nothing went out")
@@ -117,7 +117,7 @@ final class GuideUITests: XCTestCase {
     private func token(_ g: [String: Any]) -> String { (openedBy(friend, g) as? [String: Any])?["token"] as? String ?? "" }
     private func text(_ s: String) -> XCUIElement { app.staticTexts[s].firstMatch }
     /// The guide being edited. Home is behind it, with your own map and every place on it.
-    private var guide: XCUIElement { app.collectionViews.containing(NSPredicate(format: "label BEGINSWITH 'Your notes'")).firstMatch }
+    private var guide: XCUIElement { app.scrollViews["guide.page"].firstMatch }
     private func has(_ s: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch.exists }
     private func scrollTo(_ e: XCUIElement) { for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) } }
     private func shot(_ name: String) {

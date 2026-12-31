@@ -7,8 +7,12 @@ struct SpotTile<Lead: View>: View {
     var line: String? = nil
     /// A second line, in bold: what to get.
     var strong: String? = nil
+    /// Somebody's own words about it.
+    var quote: String? = nil
     var height: CGFloat = 252
     var step: TypoStep = .large
+    /// Only this photo, or none: a page other people see never picks one of yours by itself.
+    var given: TilePhoto? = nil
     /// On the top left corner: a verdict.
     @ViewBuilder var lead: Lead
     @State private var photo: UIImage?
@@ -17,9 +21,9 @@ struct SpotTile<Lead: View>: View {
     private static var side: CGFloat { 16 }
     private var pictureSize: CGSize { CGSize(width: 780, height: 560) }
 
-    init(place: Place, line: String? = nil, strong: String? = nil, height: CGFloat = 252, step: TypoStep = .large, @ViewBuilder lead: () -> Lead) {
-        self.place = place; self.line = line; self.strong = strong; self.height = height; self.step = step; self.lead = lead()
-        _photo = State(initialValue: PlaceImages.shared.ready(place, size: CGSize(width: 780, height: 560)))
+    init(place: Place, line: String? = nil, strong: String? = nil, quote: String? = nil, height: CGFloat = 252, step: TypoStep = .large, given: TilePhoto? = nil, @ViewBuilder lead: () -> Lead) {
+        self.place = place; self.line = line; self.strong = strong; self.quote = quote; self.height = height; self.step = step; self.given = given; self.lead = lead()
+        _photo = State(initialValue: given == nil ? PlaceImages.shared.ready(place, size: CGSize(width: 780, height: 560)) : nil)
     }
 
     var body: some View {
@@ -30,6 +34,7 @@ struct SpotTile<Lead: View>: View {
             FullName(place.name, step: step)
             if let line { Text(line).font(.system(.subheadline)).opacity(0.88) }
             if let strong { Text(strong).font(.system(.body, weight: .semibold)) }
+            if let quote { Text(verbatim: "\u{201C}\(quote)\u{201D}").font(.system(.body)).padding(.top, 4) }
         }
         .foregroundStyle(Ember.paper).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         .padding(Self.side)
@@ -56,19 +61,46 @@ struct SpotTile<Lead: View>: View {
         .clipShape(Corner.shape(Corner.hero))
         .contentShape(Corner.shape(Corner.hero))
         .accessibilityElement(children: .combine)
+        .task(id: given) {
+            guard let given else { return }
+            var img: UIImage?
+            if let f = given.local { img = await Task.detached { PhotoCache.large(f) }.value }
+            else if let u = given.remote, let (d, _) = try? await URLSession.shared.data(from: u) { img = await Task.detached { UIImage(data: d)?.preparingForDisplay() }.value }
+            if !Task.isCancelled { withAnimation(Weight.fade) { photo = img } }
+        }
         .task(id: place.id) {
+            guard given == nil else { return }
             guard let img = await PlaceImages.shared.image(for: place, item: nil, size: pictureSize), !Task.isCancelled else { return }
             if img !== photo { withAnimation(Weight.fade) { photo = img } }
         }
         .onReceive(PlaceImages.shared.changed) { id in
-            guard id == place.id else { return }
+            guard given == nil, id == place.id else { return }
             Task { let img = await PlaceImages.shared.image(for: place, item: nil, size: pictureSize); withAnimation(Weight.fade) { photo = img } }
         }
     }
 }
 
 extension SpotTile where Lead == EmptyView {
-    init(place: Place, line: String? = nil, strong: String? = nil, height: CGFloat = 252, step: TypoStep = .large) {
-        self.init(place: place, line: line, strong: strong, height: height, step: step) { EmptyView() }
+    init(place: Place, line: String? = nil, strong: String? = nil, quote: String? = nil, height: CGFloat = 252, step: TypoStep = .large, given: TilePhoto? = nil) {
+        self.init(place: place, line: line, strong: strong, quote: quote, height: height, step: step, given: given) { EmptyView() }
+    }
+}
+
+/// The photo a page was given for a place: off this phone, or off the web.
+struct TilePhoto: Equatable { var local: String? = nil, remote: URL? = nil }
+
+/// A verdict on a picture: its mark and its words on paper, so it reads over a photo and over a street.
+struct VerdictPill: View {
+    let rating: Rating
+    var more: String? = nil
+    var body: some View {
+        HStack(spacing: 8) {
+            RatingMark(rating: rating, size: 26)
+            Text([rating.word, more].compactMap { $0 }.joined(separator: ", ")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.inkOnLight)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
+        .background(Ember.paper, in: Corner.shape(Corner.tile))
+        .accessibilityElement(children: .combine)
     }
 }

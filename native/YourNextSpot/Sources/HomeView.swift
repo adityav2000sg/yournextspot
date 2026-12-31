@@ -100,6 +100,10 @@ struct HomeView: View {
     private static var debugPath: [Route] {
         #if DEBUG
         if Launch.has("-visits") { return [.visits] }
+        // -spotAt "At.mosphere|25.1972|55.2744|Dubai|AE": the page of any real spot, to see what Apple knows about it.
+        if let v = Launch.value("-spotAt")?.split(separator: "|").map(String.init), v.count == 5, let lat = Double(v[1]), let lng = Double(v[2]) {
+            return [.place(Place(id: "at-" + v[0], name: v[0], experience: .restaurant, cuisine: "Restaurant", area: "", lat: lat, lng: lng, city: v[3], country: v[4]))]
+        }
         if Launch.has("-spotsList") { return [.spots] }
         if Launch.has("-hitlist") { return [.list(Store.hitListKey)] }
         if let id = Launch.value("-listOpen") { return [.list(id)] }

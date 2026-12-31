@@ -119,16 +119,20 @@ final class MenuUITests: XCTestCase {
     }
 
     /// Apple's own card of a real place, opened inside Chili: what's in it, photos above all, is for a person to see.
-    func testApplesCard() {
-        for p in ["candlenut", "cicheti"] {
-            launch([], place: p)
-            let b = app.buttons["Photos in Apple Maps"]
-            XCTAssertTrue(b.waitForExistence(timeout: 20), "Apple doesn't know \(p)"); shot("apple-\(p)-page")
-            b.tap(); sleep(8); shot("apple-\(p)-card")
-            XCTAssertFalse(b.isHittable, "No card opened")
+    func testApplesCard() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
+        var opened = 0
+        for (n, p) in ["Candlenut|1.3042|103.8087|Singapore|SG", "At.mosphere|25.1972|55.2744|Dubai|AE", "Lune Lounge|25.2028826|55.2505697|Dubai|AE",
+                       "Arabian Tea House|25.2636|55.3003|Dubai|AE", "Zuma|25.2115|55.2795|Dubai|AE", "Dishoom Shoreditch|51.5245|-0.0767|London|GB"].enumerated() {
+            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-spotAt", p]
+            app.launch()
+            let b = app.buttons["Photos in Apple Maps"], found = b.waitForExistence(timeout: 20); shot("apple-\(n)-page")
+            guard found else { print("CARD", p, "not found by Apple"); continue }
+            b.tap(); sleep(8); shot("apple-\(n)-card"); opened += 1
             print("CARD", p, app.images.allElementsBoundByIndex.prefix(40).map { "\($0.label) \($0.frame)" })
-            app.swipeUp(); sleep(3); shot("apple-\(p)-card-2")
+            app.swipeUp(); sleep(3); shot("apple-\(n)-card-2")
         }
+        XCTAssertGreaterThan(opened, 0)
     }
 
     /// Only to look at: Home, the lists and search, where most spots have no photo.

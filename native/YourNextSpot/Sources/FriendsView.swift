@@ -28,7 +28,7 @@ struct FriendsView: View {
             ScrollView {
                 TidyStack(spacing: 0) {
                     HStack(alignment: .center, spacing: 12) {
-                        Text("Friends").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
+                        Text("Friends").typo(.large).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if session.signedIn { ActivityButton() }
                         if session.signedIn {
@@ -126,6 +126,9 @@ struct FriendsView: View {
             // -chat f-priya (with -tab friends): your chat with that friend.
             .task {
                 guard let id = Launch.value("-chat"), Launch.once("-chat") else { return }
+                if let crew = Chats.crewId(id) {
+                    try? await Task.sleep(for: .seconds(1)); path.append(Route.chat(Friend.crew(crew, Chats.shared.crews[id]?.name ?? ""))); return
+                }
                 // The list may still be on its way.
                 for _ in 0..<60 where !store.friends.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
                 if let f = store.friends.first(where: { $0.id == id }) {

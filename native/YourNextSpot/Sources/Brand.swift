@@ -288,7 +288,9 @@ private struct SlidePan: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
         switch g.state {
         case .began, .changed: onMove(context.converter.localLocation.x)
-        case .ended, .cancelled: onEnd()
+        // Where the finger let go counts too: a quick slide's last stretch only comes with the lift.
+        case .ended: onMove(context.converter.localLocation.x); onEnd()
+        case .cancelled: onEnd()
         default: break
         }
     }

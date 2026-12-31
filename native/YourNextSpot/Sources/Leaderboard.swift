@@ -112,11 +112,13 @@ final class Leaderboards: ObservableObject {
     /// Periods whose last load didn't come back (offline, server busy). A 404 from an older server stays quiet.
     @Published private(set) var failed: Set<BoardPeriod> = []
     private var fetchedAt: [BoardPeriod: Date] = [:]
+    /// Who your friends were when each board was asked for: somebody new isn't on it yet.
+    private var fetchedWith: [BoardPeriod: Set<String>] = [:]
 
     /// Goes up when someone's dropped: an answer asked for before that may still have them.
     private var drops = 0
 
-    func reset() { boards = [:]; fetchedAt = [:]; failed = [] }
+    func reset() { boards = [:]; fetchedAt = [:]; fetchedWith = [:]; failed = [] }
 
     /// Blocked or removed: off every board now, not the next time it's fetched.
     func drop(_ id: String) {
@@ -127,7 +129,8 @@ final class Leaderboards: ObservableObject {
     func load(_ period: BoardPeriod, force: Bool = false) async {
         if AppConfig.demo { boards[period] = Self.demo(period); return }
         guard API.token != nil else { return }
-        if !force, let t = fetchedAt[period], Date.now.timeIntervalSince(t) < 300 { return }
+        let friends = Set(Store.shared.friends.map(\.id))
+        if !force, let t = fetchedAt[period], Date.now.timeIntervalSince(t) < 300, friends.isSubset(of: fetchedWith[period] ?? []) { return }
         let who = Store.shared.owner, before = drops
         // Offline or the server busy: a Retry row once there's no board to show. Anything else stays hidden.
         let b: Leaderboard
@@ -142,6 +145,7 @@ final class Leaderboards: ObservableObject {
         failed.remove(period)
         boards[period] = Store.shared.hiddenPeople.reduce(b) { $0.without($1) }
         fetchedAt[period] = .now
+        fetchedWith[period] = friends
     }
 
     /// Demo: you and the three sample friends, with a tie and someone not on the board yet.
@@ -256,7 +260,7 @@ struct FriendsRanking<Actions: View>: View {
             }
         }
         .animation(Weight.fade, value: "\(periodRaw)-\(metricRaw)-\(loading)")
-        .task(id: periodRaw) { await boards.load(p) }
+        .task(id: periodRaw + store.friends.map(\.id).sorted().joined()) { await boards.load(p) }
     }
 
     /// What the numbers count. The menu says it in full.

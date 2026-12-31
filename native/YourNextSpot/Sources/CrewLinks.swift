@@ -100,7 +100,7 @@ extension Crews {
             let words = (try? JSONDecoder().decode(Refused.self, from: data))?.error.map(loc) ?? String(localized: "That link has run out. Ask for a new one.")
             // The crew part is settled either way: what's left is a plain invite.
             InviteWaiting.clear(code: ask.code)
-            if !mine, status == 404 || status == 409 {
+            if !mine, status == 403 || status == 404 || status == 409 {
                 let plain = InviteAsk(code: ask.code, key: ask.key)
                 InviteWaiting.save(plain)
                 if await store.acceptInvite(plain.code, key: plain.key) {
@@ -165,12 +165,12 @@ extension AppRouter {
     }
 }
 
-/// "Send the link to the group chat", busy while the link comes.
+/// "Share invite link", busy while the link comes.
 struct CrewLinkButton: View {
     let crewId: String
     @State private var getting = false
     var body: some View {
-        EmberButton(title: getting ? String(localized: "Getting the link…") : String(localized: "Send the link to the group chat"), icon: "square.and.arrow.up") {
+        EmberButton(title: getting ? String(localized: "Getting the link…") : String(localized: "Share invite link"), icon: "square.and.arrow.up") {
             guard !getting else { return }
             getting = true
             Task { await Crews.shared.share(crewId); getting = false }

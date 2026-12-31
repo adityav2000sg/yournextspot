@@ -19,6 +19,16 @@ enum ChatBills {
             !shown.contains(b.outingId) && b.amount != 0 && (since.map { b.visitDate >= $0.addingTimeInterval(-2 * 86_400) } ?? false)
         }.sorted { $0.visitDate < $1.visitDate }
     }
+
+    /// A crew: dinners several of you were at, with a bill on them, since its chat began. Not the ones under a plan made here.
+    static func crew(_ c: CrewChat?, cards: [ChatCard], since: Date?) -> [Outing] {
+        guard let c, let since else { return [] }
+        let shown = Set(cards.compactMap { ChatPlans.visit($0)?.outingId }), ids = Set(c.others.map(\.id))
+        return OutingStore.shared.byId.values.filter { o in
+            o.bill != nil && !o.invited && !shown.contains(o.id) && o.visitDate >= since.addingTimeInterval(-2 * 86_400)
+                && o.people.filter { ids.contains($0.id) }.count > 1
+        }.sorted { $0.visitDate < $1.visitDate }
+    }
 }
 
 /// Everything open between the two of you, above the chat. Tapping it opens your tab with them.
@@ -117,6 +127,46 @@ struct ChatBillCard: View {
         .padding(16)
         .plate(Corner.shape(Corner.card))
         .accessibilityIdentifier("chat.bill")
+    }
+}
+
+/// A dinner the crew was at: the bill as its visit has it, everyone's share and who has paid.
+struct CrewBillCard: View {
+    let outing: Outing
+    var body: some View {
+        if let bill = outing.bill {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(outing.place.name).typo(.section).foregroundStyle(Ember.ink)
+                    Text(outing.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+                OutingBillCard(outing: outing, bill: bill)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .plate(Corner.shape(Corner.card))
+            .accessibilityIdentifier("chat.bill")
+        }
+    }
+}
+
+/// Under everyone's verdict on a place the crew went to: its bill, or a way to put one on it.
+struct CrewPlaceBill: View {
+    let card: ChatCard
+    @EnvironmentObject var store: Store
+    @ObservedObject private var outings = OutingStore.shared
+    @State private var adding: Visit?
+
+    var body: some View {
+        if let v = ChatPlans.visit(card), let id = v.outingId, let o = outings.byId[id] {
+            VStack(alignment: .leading, spacing: 16) {
+                if let bill = o.bill { Hairline(); OutingBillCard(outing: o, bill: bill) } else { Button("Add the bill") { adding = v }.buttonStyle(.quiet) }
+            }
+            .sheet(item: $adding, onDismiss: { Task { for _ in 0..<3 { try? await Task.sleep(for: .seconds(2)); _ = await outings.get(id); if outings.byId[id]?.bill != nil { return } } } }) { v in
+                LogVisitView(place: v.place, editing: v).environmentObject(store).chosenAppearance()
+            }
+        }
     }
 }
 

@@ -191,7 +191,7 @@ final class MapName: ObservableObject {
         let country = MapLevel.country(cc).name() ?? p.country
         guard l == .area else { return pair(country, city) }
         // As places are named everywhere else: "Dempsey", and never "Sector" or half of Dubai.
-        let area = at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc, at: at).map { $0 == "City of Westminster" ? "Westminster" : $0 }
+        let area = at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.town(p) ?? Place.cleanArea(p.subLocality, country: cc, at: at).map { $0 == "City of Westminster" ? "Westminster" : $0 }
         return area.map { pair(city, $0) } ?? pair(country, city)
     }
     /// "New York, Brooklyn". One name when both are the same: Singapore is its own country.

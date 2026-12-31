@@ -61,6 +61,8 @@ final class Tables: ObservableObject {
         if id == nil { UserDefaults.standard.removeObject(forKey: key) }
         all = []; open = nil; tried = nil; draft = nil; owner = nil
     }
+    /// Book was tapped on a trip: this place's page opens its table by itself, once.
+    var wanted: String?
     func left(_ p: Place, _ w: TableWant) { draft = w == TableWant() ? nil : (p, w) }
     func begun(_ p: Place) -> TableWant { draft.flatMap { Outlet.same($0.place, p) ? $0.want : nil } ?? TableWant() }
     /// Opened, and never said how it went.
@@ -89,6 +91,7 @@ final class Tables: ObservableObject {
         if tried?.id == t.id { tried = nil }
         save()
         guard !AppConfig.demo else { return }
+        OutNow.tables()
         if !store.visited(t.place) { store.setHitList(t.place, on: true) }
         guard let json = try? JSONEncoder().encode(t.place) else { return }
         if Notify.enabled(.howWasIt) {
@@ -103,6 +106,7 @@ final class Tables: ObservableObject {
         all.removeAll { $0.id == id }
         if open?.table.id == id { open = nil }
         save()
+        OutNow.tables()
     }
     private func quiet(_ t: BookedTable) {
         TripNudge.cancel(placeID: t.place.id)

@@ -516,6 +516,8 @@ extension Place {
     /// field (often nothing, sometimes the neighbourhood).
     var cityName: String {
         if let state = Self.cityState(country: country, lat: lat, lng: lng) { return state }
+        // Indonesia's cities come with what kind they are: "Kota Bandung" is Bandung.
+        if country.uppercased() == "ID", let kind = ["Kabupaten ", "Kota "].first(where: city.hasPrefix), city.count > kind.count { return String(city.dropFirst(kind.count)) }
         return city
     }
 
@@ -537,6 +539,8 @@ extension Place {
     static func cityState(country: String, lat: Double, lng: Double) -> String? {
         let cc = country.uppercased()
         if let name = cityStates[cc] { return name }
+        // Nobody says they went to Kabupaten Badung. Seminyak, Ubud and the rest are Bali.
+        if cc == "ID", (-8.95 ... -8.05).contains(lat), (114.43...115.75).contains(lng) { return "Bali" }
         guard cc.isEmpty, lat != 0 || lng != 0 else { return nil }
         return cityStateBoxes.first { $0.lat.contains(lat) && $0.lng.contains(lng) }?.name
     }

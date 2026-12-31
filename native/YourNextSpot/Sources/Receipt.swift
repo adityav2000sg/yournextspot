@@ -21,9 +21,20 @@ import FoundationModels
 struct ReceiptItem: Identifiable, Hashable {
     var id = UUID()
     var name: String
+    /// For all of them together, as the line prints it.
     var price: Double
+    /// One for each more of it ("2 steaks" is one here), so two people can each tick their own.
+    var more: [UUID] = []
+    var qty: Int { more.count + 1 }
+    var units: [UUID] { [id] + more }
+    var each: Double { price / Double(qty) }
     /// The text on this line was faint, glared or bent, so we ask the person to look at it.
     var unsure = false
+
+    init(name: String, price: Double, unsure: Bool = false, qty: Int = 1) {
+        self.name = name; self.price = price; self.unsure = unsure
+        more = (1..<max(2, min(qty, 50) + 1)).dropFirst().map { _ in UUID() }
+    }
 }
 
 struct ReceiptRead: Hashable {
@@ -57,7 +68,7 @@ struct ReceiptPiece { let x, y, h, w, slope: Double; let s: String; let c: Float
 
 /// What the receipt sheet hands back to the log screen.
 struct ReceiptResult {
-    var items: [String]          // what you had
+    var items: [OrderItem]       // what you had
     var yourCost: Double
     var tableTotal: Double?      // the whole bill, when it was shared
     var currency: String
@@ -103,6 +114,11 @@ enum ReceiptReader {
             smart.subtotal = basic.subtotal
             if smart.total == nil { smart.total = basic.total }
             if smart.charges.isEmpty { smart.charges = basic.charges }
+            // How many, as our own rules read it off the same line.
+            for i in smart.items.indices {
+                let same = basic.items.filter { abs($0.price - smart.items[i].price) < 0.005 }
+                if same.count == 1 { smart.items[i].more = same[0].more }
+            }
             smart.net = basic.net
             smart = settled(smart)
             // Our own reading comes to the total and the model's doesn't: ours.
@@ -128,7 +144,9 @@ enum ReceiptReader {
         let level = pieces.map { p in (y: p.y - (slope + bend * (p.y - 0.5)) * (p.x - 0.5), p: p) }.sorted { $0.y > $1.y }
         var rows: [[(y: Double, p: ReceiptPiece)]] = []
         for l in level {
-            if let first = rows.last?.first, abs(first.y - l.y) < max(first.p.h, l.p.h) * 0.6 { rows[rows.count - 1].append(l) } else { rows.append([l]) }
+            // Two prices one under the other are two lines, however close: the flatbread's went to the water above it.
+            if let row = rows.last, let first = row.first, abs(first.y - l.y) < max(first.p.h, l.p.h) * 0.6,
+               !row.contains(where: { min($0.p.x + $0.p.w / 2, l.p.x + l.p.w / 2) - max($0.p.x - $0.p.w / 2, l.p.x - l.p.w / 2) > min($0.p.w, l.p.w) * 0.5 }) { rows[rows.count - 1].append(l) } else { rows.append([l]) }
         }
         return rows.map { r in
             ReceiptLine(text: r.sorted { $0.p.x < $1.p.x }.map(\.p.s).joined(separator: "  "), confidence: r.map(\.p.c).min() ?? 1)
@@ -280,6 +298,10 @@ enum ReceiptReader {
         var total: Double?
         var subtotal: Double?
         var currency = "", cents = false, net: Double?
+        /// A dish whose price is on the next line, by itself: "Flat iron steak", then "2 x 215.00  430.00".
+        var waiting = ""
+        /// Dishes with a bare number behind them: a column of how many, when most lines have one.
+        var behind: [Int: (name: String, n: Int)] = [:]
         for raw in lines {
             let line = raw.text.trimmingCharacters(in: .whitespaces)
             let ns = line as NSString
@@ -287,7 +309,13 @@ enum ReceiptReader {
             func part(_ m: NSTextCheckingResult, _ i: Int) -> String { m.range(at: i).location == NSNotFound ? "" : ns.substring(with: m.range(at: i)) }
             let priced = priceRe.firstMatch(in: line, range: all)
             if priced != nil { cents = true }
-            guard let m = priced ?? wholeRe.firstMatch(in: line, range: all) ?? (loose ? looseRe.firstMatch(in: line, range: all) : nil) else { continue }
+            guard let m = priced ?? wholeRe.firstMatch(in: line, range: all) ?? (loose ? looseRe.firstMatch(in: line, range: all) : nil) else {
+                let letters = line.filter(\.isLetter).count
+                waiting = letters > 2 && words(line.lowercased()).isDisjoint(with: skipWords) ? line : ""
+                continue
+            }
+            let above = waiting
+            waiting = ""
             let sym = part(m, 1).isEmpty ? part(m, 3) : part(m, 1)
             // "Rs" is rupees in four countries: the spot's own country says which.
             if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym == "đ" ? "₫" : dollars[sym] ?? sym }
@@ -340,15 +368,50 @@ enum ReceiptReader {
                 charges.append(ReceiptItem(name: name, price: negative ? -amount : amount, unsure: raw.confidence < sureEnough))
                 continue
             }
+            // "2 x 215.00" under or over the dish's own line.
+            if let g = match(#"^\s*(\d{1,2})\s*[xX×*@]\s*[^\d]{0,5}([\d.,]+)?\s*[^\d]{0,5}$"#, before), let n = Int(g[1]), n > 0 {
+                let one = Money.number(g[2]) ?? amount, whole = g[2].isEmpty ? amount * Double(n) : amount
+                if let i = items.indices.last, abs(items[i].price - one * Double(n)) < 0.02 {
+                    if items[i].qty == 1 { items[i] = ReceiptItem(name: items[i].name, price: items[i].price, unsure: items[i].unsure, qty: n) }
+                    continue
+                }
+                if !above.isEmpty { items.append(ReceiptItem(name: above == above.uppercased() ? above.capitalized : above, price: whole, unsure: raw.confidence < sureEnough, qty: n)) }
+                continue
+            }
             guard spoken.isDisjoint(with: skipWords), !loose || spoken.isDisjoint(with: looseWords), label.count >= (label.unicodeScalars.allSatisfy { $0.value > 0x2E7F || $0 == " " } ? 2 : 3) else { continue }
-            let name = label.replacingOccurrences(of: #"^\d+\s*[xX@]?\s+"#, with: "", options: .regularExpression)
-                .trimmingCharacters(in: .whitespaces)
+            // "2 flat iron steak  215.00  430.00": the price of one, before the price of both.
+            var name = label, one: Double?
+            if let m = amountRe.firstMatch(in: label, range: NSRange(location: 0, length: (label as NSString).length)), m.range.location > 2 {
+                let cut = (label as NSString).substring(to: m.range.location)
+                if cut.rangeOfCharacter(from: .letters) != nil { name = cut.replacingOccurrences(of: #"[\s@]*(?:AED|Dhs?\.?|[£$€₹])?\s*$"#, with: "", options: .regularExpression); one = figures(in: label).last }
+            }
+            func makes(_ n: Int) -> Bool { one.map { abs($0 * Double(n) - amount) < 0.02 } ?? false }
+            var qty = 1, bare: Int?
+            if let g = match(#"^\s*(\d{1,2})\s*([xX×@])?\s+(\p{L}.*)$"#, name), let n = Int(g[1]) {
+                // "7 Up", "4 Seasons" and "3 Cheese Pizza" are names.
+                let named = g[2].isEmpty && !makes(n) && match(#"^(?i)(?:up|cheeses?|seasons?|spices?|courses?|fils|pieces?|pcs?|layers?|inch|eggs?|shots?|ways?|stagioni|formaggi|quesos|queijos|estaciones|sery|min|hours?|years?|yo|oz|cl|ml)(?![\p{L}])"#, g[3]) != nil
+                if !named { name = g[3]; if n > 1 { qty = n } }
+            } else if let g = match(#"^(.*\p{L}\S*)(\s+)([xX×])?\s*(\d{1,2})\s*([xX×])?$"#, name), let n = Int(g[4]) {
+                if makes(n) || !g[3].isEmpty || !g[5].isEmpty { name = g[1]; if n > 0 { qty = n } } else if g[2].count > 1 { bare = n; behind[items.count] = (g[1], n) }
+            }
+            if qty == 1, bare == nil, let u = one, u > 0 {
+                let n = (amount / u).rounded()
+                if n >= 2, n <= 20, abs(n * u - amount) < 0.02 { qty = Int(n) }
+            }
+            name = name.trimmingCharacters(in: .whitespaces)
             guard name.rangeOfCharacter(from: .letters) != nil else { continue }
-            items.append(ReceiptItem(name: name == name.uppercased() ? name.capitalized : name, price: amount,
-                                     unsure: raw.confidence < sureEnough))
+            items.append(ReceiptItem(name: name == name.uppercased() ? name.capitalized : name, price: amount, unsure: raw.confidence < sureEnough, qty: qty))
+        }
+        // "Garlic Naan  3  270.00", when that's how the bill is laid out: one "Cuvée  12" alone is a name.
+        if behind.count * 2 > items.count, behind.count > 1 || items.count == 1 {
+            for (i, b) in behind { items[i] = ReceiptItem(name: b.name == b.name.uppercased() ? b.name.capitalized : b.name, price: items[i].price, unsure: items[i].unsure, qty: max(1, b.n)) }
         }
         return (ReceiptRead(items: Array(items.prefix(40)), total: total, currency: currency, subtotal: subtotal,
                             charges: Array(charges.prefix(10)), net: net), cents)
+    }
+    private static func match(_ pattern: String, _ s: String) -> [String]? {
+        guard let re = try? NSRegularExpression(pattern: pattern), let m = re.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length)) else { return nil }
+        return (0..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? "" : (s as NSString).substring(with: m.range(at: $0)) }
     }
     /// Every amount in a piece of a line, rates left out ("5.00%").
     private static func figures(in s: String) -> [Double] {
@@ -375,6 +438,8 @@ enum SmartReceipt {
     @Generable struct Line {
         @Guide(description: "The dish or drink, as a person would say it, in title case. No codes or quantities.")
         var name: String
+        @Guide(description: "How many of it were ordered: the number in front of the name or in the quantity column. 1 if none is printed.")
+        var quantity: Int
         @Guide(description: "The line's price as a plain number, for all units of this line together")
         var price: Double
     }
@@ -394,7 +459,7 @@ enum SmartReceipt {
         let session = LanguageModelSession(instructions: "You read restaurant, café and bar receipts and list exactly what was ordered.")
         let text = lines.prefix(120).joined(separator: "\n")
         guard let r = try? await session.respond(to: "Here is a receipt, line by line:\n\(text)", generating: Bill.self).content else { return nil }
-        let items = r.items.filter { !$0.name.isEmpty && $0.price > 0 }.map { ReceiptItem(name: $0.name, price: $0.price) }
+        let items = r.items.filter { !$0.name.isEmpty && $0.price > 0 }.map { ReceiptItem(name: $0.name, price: $0.price, qty: $0.quantity) }
         let charges = r.charges.filter { !$0.name.isEmpty && $0.price != 0 }.map { ReceiptItem(name: $0.name, price: $0.price) }
         return ReceiptRead(items: items, total: r.total > 0 ? r.total : nil, currency: r.currency, charges: charges)
     }
@@ -623,6 +688,7 @@ struct ReceiptSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var leaving = false
 
+    private struct Unit: Identifiable { let id: UUID; let name: String; let price: Double }
     private var items: [ReceiptItem] { draft.items }
     private var charges: [ReceiptItem] { draft.charges }
     private var step: Int { draft.step }
@@ -667,7 +733,7 @@ struct ReceiptSheet: View {
         return .none
     }
     private var myShare: Double {
-        pickMine ? items.filter { mine.contains($0.id) }.map(\.price).reduce(0, +) * extrasFactor : billTotal / Double(max(1, people))
+        pickMine ? items.map { it in it.each * Double(it.units.filter(mine.contains).count) }.reduce(0, +) * extrasFactor : billTotal / Double(max(1, people))
     }
 
     /// The keyboard is up. Save steps aside then, or it covers the very number being typed.
@@ -688,6 +754,9 @@ struct ReceiptSheet: View {
                                     TextField("Item", text: $it.name).font(Typo.body)
                                     Spacer()
                                     PriceField(value: $it.price, currency: cur)
+                                }
+                                if it.qty > 1 {
+                                    Text(verbatim: "\(it.qty) × \(Money.exact(cur, it.each))").font(Typo.caption).foregroundStyle(Ember.ink2).monospacedDigit()
                                 }
                                 if it.unsure {
                                     Text("Hard to read. Check the name and price.")
@@ -756,7 +825,8 @@ struct ReceiptSheet: View {
                     } header: { Text("How do you want to split it?").kicker().textCase(nil) }
                     if pickMine {
                         Section {
-                            ForEach(items) { it in
+                            // Two steaks are two rows: one each.
+                            ForEach(items.flatMap { it in it.units.map { Unit(id: $0, name: it.name, price: it.each) } }) { it in
                                 Button { if mine.contains(it.id) { draft.mine.remove(it.id) } else { draft.mine.insert(it.id) } } label: {
                                     HStack {
                                         Image(systemName: mine.contains(it.id) ? "checkmark.circle.fill" : "circle")
@@ -876,8 +946,11 @@ struct ReceiptSheet: View {
     }
 
     private func save() {
-        let had = shared && pickMine ? items.filter { mine.contains($0.id) } : items
-        onSave(ReceiptResult(items: had.map(\.name), yourCost: shared ? myShare : billTotal,
+        let had = items.compactMap { it -> OrderItem? in
+            let n = shared && pickMine ? it.units.filter(mine.contains).count : it.qty
+            return n > 0 ? OrderItem(name: it.name, qty: n) : nil
+        }
+        onSave(ReceiptResult(items: had, yourCost: shared ? myShare : billTotal,
                              tableTotal: shared ? billTotal : nil, currency: cur))
     }
 

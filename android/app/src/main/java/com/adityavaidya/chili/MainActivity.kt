@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
             runCatching { askFor.launch(perms) }.onFailure { wait.complete(false) }
             runCatching { wait.await() }.getOrDefault(false)
         }
-        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
             ChiliApp.store.loadDemo()
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readInvite(intent)
-        com.adityavaidya.chili.app.chats.ShareIn.open(intent)
+        if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
     }
 
     private fun readInvite(i: Intent?) {

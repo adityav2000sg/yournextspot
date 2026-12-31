@@ -27,6 +27,7 @@ import com.adityavaidya.chili.kit.nav.HideTabBar
 import com.adityavaidya.chili.kit.nav.LocalPages
 import com.adityavaidya.chili.kit.nav.Route
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.adityavaidya.chili.app.friends.OwnVisitConversation
 import com.adityavaidya.chili.app.outings.GuestLinksSection
@@ -76,15 +77,29 @@ fun VisitPage(id: String, back: (() -> Unit)? = null) {
     val pages = LocalPages.current
     val close = back ?: { pages.pop() }
     val v = Store.visits.firstOrNull { it.id == id }
+    // It was here while this page was open, so when it goes, it was deleted from its form (or on your other phone).
+    var seen by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val mine = remember(pages) { pages.top }
+    LaunchedEffect(v != null) {
+        if (v != null) { seen = true; return@LaunchedEffect }
+        if (!seen || leaving) return@LaunchedEffect
+        // Once the form has slid away: gone while another page is on top, it closes when you come back to it, not under you.
+        delay(500)
+        snapshotFlow { pages.top }.first { it == mine || back != null }
+        if (Store.visits.none { it.id == id } && !leaving) { leaving = true; close() }
+    }
     if (v != null) VisitDetailView(v,
         onEdit = { LogFormDoors.open(LogFormStart(v.place, editing = v)) },
         onShare = { PlaceDoors.share(v.place, v) },
         onDelete = {
+            leaving = true
             close()
             // Once the page has slid away, so it isn't seen empty.
             Store.scope.launch { delay(450); Store.undoable(L("Deleted your visit to %@", v.place.name)) { Store.deleteVisit(v) } }
         },
         dismiss = close)
+    else if (seen) Box(Modifier.fillMaxSize().background(Theme.ground))
     else Column(Modifier.fillMaxSize().background(Theme.ground).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(L("This visit isn't here any more."), style = Typo.body, color = Ember.ink2, textAlign = TextAlign.Center)
         QuietButton(L("Back"), Modifier.fillMaxWidth()) { close() }

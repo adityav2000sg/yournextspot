@@ -97,10 +97,10 @@ fun TypeBackdrop(key: String, card: Archetype.Card?, height: Dp, modifier: Modif
         if (narrow) {
             val r = Rect(Offset.Zero, size); drawContext.canvas.saveLayer(r, Paint())
             drawRect(Brush.horizontalGradient(0f to shade.copy(alpha = 0.72f), 0.45f to shade.copy(alpha = 0.6f), 0.72f to shade.copy(alpha = 0f)))
-            drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.34f to Color.Black), blendMode = BlendMode.DstIn); drawContext.canvas.restore()
+            drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.34f to Color.Black), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn); drawContext.canvas.restore()
         }
         // Fade the art itself away: the page shows through, no band drawn over it.
-        drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn)
     }) { TypeArt(key, art, Modifier.fillMaxSize()) }
 }
 
@@ -120,7 +120,7 @@ fun TypeHero(key: String, title: String, card: Archetype.Card?, modifier: Modifi
         CompositionLocalProvider(LocalDark provides onDark) {
             Column(Modifier.padding(start = Theme.margin.dp, end = Theme.margin.dp, top = textTop, bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
                 Text(eyebrow, style = scaled(15f, FontWeight.SemiBold, 1.8f), color = Ember.ink.copy(alpha = 0.75f))
-                Column(Modifier.semantics(mergeDescendants = true) { heading() }) { shown.forEach { FullName(it, step = if (oneLine) TypoStep.Large else TypoStep.Poster) } }
+                Column(Modifier.semantics(mergeDescendants = true) { heading() }) { shown.forEach { PosterText(it, if (oneLine) TypoStep.Large else TypoStep.Poster) } }
                 if (!line.isNullOrEmpty()) Text(line, Modifier.widthIn(max = 270.dp), style = scaled(17f, cap = 1.8f).copy(lineHeight = 22.sp), color = Ember.ink)
                 if (!also.isNullOrEmpty()) Text(also, Modifier.widthIn(max = 300.dp), style = Typo.subheadline, color = Ember.ink.copy(alpha = 0.7f))
                 accessory?.let { Box(Modifier.padding(top = 8.dp)) { it() } }
@@ -359,6 +359,8 @@ fun TypeCardTile(key: String, modifier: Modifier = Modifier, mine: Boolean = fal
     Box(modifier.fillMaxWidth().aspectRatio(MetalCardSize.RATIO).clip(corner(Corner.small)).clearAndSetSemantics { contentDescription = if (mine) "$title, ${L("You")}" else title }) {
         CardArt(key, f, false)
         if (named) Text(title, Modifier.align(Alignment.BottomStart).padding(12.dp), style = TypoStep.Group.style, color = f.ink)
+        // The near-black ones have no edge of their own on a dark page.
+        Box(Modifier.matchParentSize().border(1.dp, Ember.ink.copy(alpha = 0.14f), corner(Corner.small)))
         if (mine) Text(L("You"), Modifier.align(Alignment.TopEnd).padding(8.dp).background(Ember.paper, Capsule).padding(horizontal = 12.dp, vertical = 4.dp), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Theme.inkOnLight)
     }
 }

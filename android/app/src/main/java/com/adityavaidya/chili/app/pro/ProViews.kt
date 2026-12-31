@@ -203,11 +203,12 @@ private fun OfferPhoto(wide: Dp, tallHere: Dp, top: Dp) {
     if (tallHere <= 96.dp) return
     // It comes with the prices: before them its height isn't known yet.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (Pro.plans.isEmpty() && Pro.loadingPlans) 0f else 1f, Weight.fade(), label = "photo")
+    // The fade is a pixel larger than the picture: a height between two pixels would leave a bright line under it.
     Canvas(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = -top).size(wide, tall).graphicsLayer { alpha = shown; compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
         val lift = min(max(0f, whole.toPx() * 0.36f - size.height * 0.45f), max(0f, whole.toPx() - size.height))
         clipRect { drawImage(art, dstOffset = IntOffset(0, -lift.toInt()), dstSize = IntSize(size.width.toInt(), whole.toPx().toInt()), filterQuality = FilterQuality.High) }
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent), 0f, size.height / 2))
-        drawRect(Brush.verticalGradient(0.45f to Color.Black, 0.84f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(0.45f to Color.Black, 0.84f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn)
     }
 }
 
@@ -235,7 +236,7 @@ private fun PlanTile(p: Pro.Plan, on: Boolean, short: Boolean, enabled: Boolean,
     Column(modifier.pressable(enabled) { pick() }.semantics(mergeDescendants = true) { selected = on }.background(Ember.ink.copy(alpha = 0.055f), shape).border(if (on) 2.5.dp else 1.dp, if (on) Ember.cream else Ember.line, shape)
         .padding(horizontal = 16.dp, vertical = if (short) 8.dp else 12.dp), Arrangement.spacedBy(if (short) 0.dp else 4.dp)) {
         Text(if (p.lifetime) L("For good") else L("Monthly"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink.copy(alpha = 0.85f))
-        FitText(p.price, TypoStep.Section.style, color = Ember.ink, minScale = 0.6f)
+        FullName(p.price, step = TypoStep.Section)
         Text(if (p.lifetime) L("pay once") else if (p.trial) p.free.note else L("every month"), style = Typo.footnote, color = Ember.ink2)
     }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +99,8 @@ fun TripReady(maker: TripMaker, map: AppleMapControl) {
             if (!maker.fromCalendar && nights.size in 2..3 && nights.any { it.nights > 1 } && !big) TripNightsBar(nights) { a, b -> maker.move(a, b) }
             for (l in legs(t)) TripCityCard(l.first, TripWords.span(l.second, l.third), told.filter { e -> e.at?.let { near(it, l.first, 25.0) } ?: false }, small = nights.size > 1 && !big)
         }
+        // Right under what it's about: at the end of the page it sat behind "Build my trip". Half the page's gap on either side.
+        Box(Modifier.fillMaxWidth().layout { m, c -> val p = m.measure(c); val g = 12.dp.roundToPx(); layout(p.width, p.height - 2 * g) { p.place(0, -g) } }.heightIn(min = 44.dp), Alignment.Center) { TextLink(L("Change it"), chevron = false) { maker.change() } }
         if (told.isNotEmpty()) Column {
             for (e in told) { EventRow(e, zone, t.cities.firstOrNull()) { placing = e }; if (e.id != told.last().id) Hairline(Modifier.padding(start = 40.dp)) }
         }
@@ -112,7 +115,6 @@ fun TripReady(maker: TripMaker, map: AppleMapControl) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), Alignment.Center) { TextLink(L("Change it"), chevron = false) { maker.change() } }
     }
     SheetFor(placing, { placing = null }) { e -> TripWhereSheet(e, t.nights[TripDay.of(e.start, zone)] ?: t.cities.firstOrNull(), map) { maker.put(e.id, it) } }
 }
@@ -150,7 +152,7 @@ fun TripNightsBar(legs: List<TripCalendar.Leg>, move: (Int, Int) -> Unit) = BoxW
             val w by animateDpAsState((least + one * (l.nights - 1)).dp, Weight.settle(), label = "nights")
             Column(Modifier.width(w).fillMaxHeight().quiet(corner(Corner.small)).padding(horizontal = 12.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                 Text(l.city.shown, style = Typo.headline, color = Ember.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(L("%lld nights", l.nights), style = Typo.secondary, color = Ember.ink2, maxLines = 1)
+                Text(L("%lld nights", l.nights), style = Typo.secondary, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (i < legs.size - 1) Box(Modifier.width(gap.dp).fillMaxHeight()
                 .pointerInput(i, one) {
@@ -191,10 +193,18 @@ private fun TripCityCard(city: TripCity, dates: String, events: List<TripFixed>,
             }
         }
     }
-    val map = @Composable { m: Modifier -> city.point?.let { CityCardMap(it, hits.filter { h -> close(h, 12.0) }.take(12), events, small, m) } }
-    if (small) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 96.dp).plate(shape).clip(shape)) { Box(Modifier.width(112.dp).fillMaxHeight()) { map(Modifier.fillMaxSize()) }; words(Modifier.weight(1f)) }
+    val map = @Composable { m: Modifier -> city.point?.takeIf { com.adityavaidya.chili.app.passport.mapsOpen }?.let { CityCardMap(it, hits.filter { h -> close(h, 12.0) }.take(12), events, small, m) } }
+    if (small && com.adityavaidya.chili.app.passport.mapsOpen) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 96.dp).plate(shape).clip(shape)) { Aside(Modifier.width(112.dp).fillMaxHeight()) { map(Modifier.fillMaxSize()) }; words(Modifier.weight(1f)) }
     else Column(Modifier.fillMaxWidth().plate(shape).clip(shape)) { map(Modifier.fillMaxWidth().height(132.dp)); words(Modifier.fillMaxWidth()) }
 }
+/** Beside words that set the height: it's never asked how tall it would like to be, which a map can't answer (Compose crashes). */
+@Composable
+private fun Aside(modifier: Modifier, content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content, modifier, object : androidx.compose.ui.layout.MeasurePolicy {
+    override fun androidx.compose.ui.layout.MeasureScope.measure(measurables: List<androidx.compose.ui.layout.Measurable>, constraints: androidx.compose.ui.unit.Constraints): androidx.compose.ui.layout.MeasureResult {
+        val l = measurables.map { it.measure(constraints) }; return layout(l.maxOfOrNull { it.width } ?: constraints.minWidth, l.maxOfOrNull { it.height } ?: constraints.minHeight) { l.forEach { it.place(0, 0) } } }
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int) = 0
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int) = 0
+})
 @Composable
 private fun CityCardMap(centre: TripPoint, hits: List<Place>, events: List<TripFixed>, small: Boolean, modifier: Modifier) {
     val c = stagePaint(); var size by remember { mutableStateOf<Room?>(null) }

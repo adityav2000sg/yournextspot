@@ -135,6 +135,7 @@ object SpotsSetup {
         com.adityavaidya.chili.app.spots.SpotsPages.register()
         // Visit photos backed up to the account, and brought back on a new phone.
         com.adityavaidya.chili.core.PhotoSync.start()
+        com.adityavaidya.chili.app.onboarding.SetupPages.register()
         // "Pick from the menu" above the dishes on the log form.
         com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
@@ -203,6 +204,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
         friendDishes = com.adityavaidya.chili.app.surprise.FriendDishes.at(place, Store.friendVisits)
     }
     var item by remember { mutableStateOf<ApplePlace?>(null) }
+    val table = com.adityavaidya.chili.app.tables.rememberPlaceTable(place, item)
     var lookupFailed by remember { mutableStateOf(false) }
     var chooseMaps by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Visit?>(null) }
@@ -257,8 +259,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                         if (MenuStore.menu(place) != null) menuOpen = true else menuSearch(context, place)
                     }
                     if (place.experience != Experience.Coffee) RoundAction("calendar", L("Book"), Modifier.weight(1f)) {
-                        val q = Uri.encode("${place.name} ${item?.city ?: place.area} book a table")
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                        table.open()
                     }
                     val phone = item?.phone?.filter { it in "+0123456789" }.orEmpty()
                     Box(Modifier.weight(1f)) {
@@ -267,6 +268,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                         }
                     }
                 }
+                com.adityavaidya.chili.app.tables.YourTableRow(place, table, Modifier.padding(top = 20.dp))
                 if (take != null) FriendLead(take, Modifier.padding(top = 32.dp))
                 Standing(history, Modifier.padding(top = 32.dp))
                 val friends = latestFriends(place)

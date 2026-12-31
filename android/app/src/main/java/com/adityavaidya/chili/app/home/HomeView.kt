@@ -412,7 +412,9 @@ private fun LatelyCarousel() {
 fun LatelyTile(visit: Visit, elsewhere: String? = null) {
     // A photo of yours goes on its tile. With none, a plain card with dark words and the kind's mark, the same for every kind.
     val shape = RoundedCornerShape(Corner.card.dp)
-    val pictured = ownPhotoFile(visit.place) != null
+    // Only a photo that's really on this phone: a name in the list whose file isn't here yet would leave cream words on a pale card.
+    val file = ownPhotoFile(visit.place)
+    val pictured = remember(file) { file != null && com.adityavaidya.chili.core.Photos.file(file).exists() }
     Box(Modifier.size(132.dp, 168.dp).clip(shape).then(if (pictured) Modifier else Modifier.background(Theme.ground).background(Ember.wash).border(1.dp, Ember.line, shape))
         .semantics(mergeDescendants = true) {}) {
         if (pictured) PlaceThumb(visit.place, Modifier.fillMaxSize(), side = 168.dp, cornerRadius = 0f, words = 0.42f)

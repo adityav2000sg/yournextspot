@@ -62,7 +62,10 @@ fun SurpriseHost() {
 
 /** Full screen: the reveal, then the spot. It fades in over what's under it, and out again: never a slide. */
 @Composable
-fun SurpriseReveal(onOpen: (Place) -> Unit, onSearch: (() -> Unit)?, close: () -> Unit) {
+fun SurpriseReveal(onOpen: (Place) -> Unit, onSearch: (() -> Unit)?, close: () -> Unit,
+                   /** Find a spot, once something was chosen there: the pick comes out of that. Without it, from everywhere near you. */
+                   among: (suspend (Set<String>) -> TotalSurprise.Outcome)? = null) {
+    revealAmong = among
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         SideEffect {
@@ -74,6 +77,9 @@ fun SurpriseReveal(onOpen: (Place) -> Unit, onSearch: (() -> Unit)?, close: () -
         androidx.compose.runtime.CompositionLocalProvider(LocalDark provides true) { RevealScreen(onOpen, onSearch, close) }
     }
 }
+
+/** The open reveal's `among`: one reveal is on screen at a time. */
+private var revealAmong: (suspend (Set<String>) -> TotalSurprise.Outcome)? = null
 
 private enum class Stage { Shut, Opening, Result, Nothing }
 
@@ -158,7 +164,7 @@ private fun RevealScreen(onOpen: (Place) -> Unit, onSearch: (() -> Unit)?, dismi
         if (d > 0 && !reduce) haptics.waiting(scope)
         val skipping = skipped
         scope.launch {
-            val o = TotalSurprise.find(skipping) { }
+            val o = revealAmong?.invoke(skipping) ?: TotalSurprise.find(skipping) { }
             if (id != run) return@launch
             if (o is TotalSurprise.Outcome.Found) {
                 if (d > 0 && !reduce) {
@@ -259,12 +265,12 @@ private fun NothingView(seenSome: Boolean, nearest: Surprise.Nearest?, onRound: 
     val cream = Ember.cream
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(Theme.margin.dp), Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.weight(1f))
-        Text(if (!seenSome) L("Nothing new near you right now") else L("You've seen every spot with a vote around here"), style = TypoStep.Title.style, color = cream)
+        Text(if (!seenSome) (if (revealAmong == null) L("Nothing new near you right now") else L("Nothing new with a vote for what you chose")) else L("You've seen every spot with a vote around here"), style = TypoStep.Title.style, color = cream)
         if (nearest != null) {
             Text(if (nearest.metres > 1500) L("Nearest with a vote: %@, %lld min by car.", nearest.pick.place.name, nearest.minutes)
                 else L("Nearest with a vote: %@, %lld min on foot.", nearest.pick.place.name, nearest.minutes), style = Typo.body, color = cream.copy(alpha = 0.75f))
         } else {
-            Text(if (!Connectivity.online) L("You're offline, and picks need a signal.") else if (Store.friends.isEmpty()) L("Save a spot you want to try, and it can turn up here.")
+            Text(if (!Connectivity.online) L("You're offline, and picks need a signal.") else if (revealAmong != null) L("Try a wider area or another kind.") else if (Store.friends.isEmpty()) L("Save a spot you want to try, and it can turn up here.")
                 else L("When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here."), style = Typo.body, color = cream.copy(alpha = 0.7f))
         }
         Spacer(Modifier.weight(1f))

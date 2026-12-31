@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,8 +45,11 @@ private fun go(context: android.content.Context, p: Place) {
 fun ExploreTopPick(
     spot: ExploreSpot, origin: Pair<Double, Double>, working: Boolean, lastFree: Boolean, turns: Int, turn: () -> Unit,
     onOpen: () -> Unit, onAnother: () -> Unit, onNotForMe: (TastePrefs.NotForMe) -> Unit, modifier: Modifier = Modifier,
+    /** Told whether the photo with its name is above the bottom of the screen. */
+    onSeen: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val screen = androidx.compose.ui.platform.LocalView.current
     val place = spot.place
     Column(modifier.fillMaxWidth().emberSurface(RoundedCornerShape(Corner.card.dp)).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -57,7 +62,8 @@ fun ExploreTopPick(
         }
         if (lastFree) Text(L("That was your last free pick this month."), style = Typo.secondary, color = Ember.ink2)
         Column(Modifier.fillMaxWidth().pressable(action = onOpen), Arrangement.spacedBy(12.dp)) {
-            PlaceHero(place, place.name, place.kindLine, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Corner.tile.dp)), height = 200.dp)
+            PlaceHero(place, place.name, place.kindLine, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Corner.tile.dp))
+                .onGloballyPositioned { onSeen(it.boundsInWindow().bottom <= screen.height + 1) }, height = 200.dp)
             Text(ExploreRowText.meta(spot, origin), style = Typo.secondary, color = Ember.ink2, maxLines = 2)
         }
         for (v in spot.vouches.sortedByDescending { it.strength }) VouchLine(v)

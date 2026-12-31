@@ -57,8 +57,6 @@ object ProfileParts {
     var signIns: (@Composable () -> Unit)? = null
     /** Find me by my number (PhoneFindRow). */
     var phoneFind: (@Composable () -> Unit)? = null
-    /** Ask Chili's permission to send your question (AskConsentRow): a section. */
-    var askConsent: (@Composable () -> Unit)? = null
     /** See what's new again (NewsOpening), and the eight cards of How Chili works. */
     var news: (@Composable (close: () -> Unit) -> Unit)? = null
     var how: (@Composable (close: () -> Unit) -> Unit)? = null
@@ -77,7 +75,7 @@ private fun You() {
         { Box(Modifier.rowPress { open(key, screen) }) { EmberRowLabel(icon, title, note) } }
 
     Column(Modifier.fillMaxSize().background(Theme.ground)) {
-        SheetBar(L("You"), close = { close?.invoke() })
+        SheetBar(L("Settings"), close = { close?.invoke() })
         TidyStack(Modifier.weight(1f).verticalScroll(rememberScrollState(), !deleting).imePadding().navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 4.dp, bottom = 32.dp), 24.dp) {
             Head()
             if (u == null && !AppConfig.demo) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

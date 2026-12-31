@@ -287,8 +287,15 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
       prisma.chatMessage.findFirst({ where: { roomId: c.room.id, ...seenIn(c) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: lastOne }),
       crewUnread(userId, c),
     ]);
-    return { row: { ...head, rev: c.room.rev, unread: count, last: last ? showLast(last, userId) : null }, got: last ? { id: c.room.id, at: last.createdAt, had: c.seat.gotAt } : undefined };
+    return { row: { ...head, rev: c.room.rev, unread: count, last: last ? showLast(last, userId) : null }, got: last ? { id: c.room.id, at: last.createdAt, had: c.seat.gotAt } : undefined, at: { id: c.room.id, who: crewKey(c.crew.id), hidden: c.hidden } };
   }))).filter((c) => c !== null);
+  // Days this person has agreed to, in any chat they can open now: Trips shows them beside booked tables. A day back, so no time zone loses tonight's.
+  const seats = new Map([...friends.flatMap((f) => { const r = rooms.find((x) => x.pairKey === pairKey(userId, f.id)); return r ? [[r.id, { who: f.id, hidden: [] as string[] }] as const] : []; }),
+    ...crews.flatMap((c) => (c.at ? [[c.at.id, { who: c.at.who, hidden: c.at.hidden }] as const] : []))]);
+  const agreed = await prisma.chatPlace.findMany({
+    where: { roomId: { in: [...seats.keys()] }, day: { gte: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) }, wants: { some: { userId } } },
+    include: cardInclude, orderBy: [{ day: "asc" }, { id: "asc" }], take: 50,
+  });
   await arrived(userId, [
     ...rooms.flatMap((r) => (r.messages[0] ? [{ id: r.id, at: r.messages[0].createdAt, had: r.seats.find((s) => s.userId === userId)?.gotAt ?? null }] : [])),
     ...crews.flatMap((c) => (c.got ? [c.got] : [])),
@@ -304,6 +311,7 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
     crews: crews.map((c) => c.row),
     // Friends whose app can show a chat. Everyone else gets the place as a link.
     canChat: friends.filter(reachable).map((f) => f.id),
+    plans: agreed.map((p) => ({ chat: seats.get(p.roomId)!.who, card: showCard(p, seats.get(p.roomId)!.hidden) })),
   });
 });
 

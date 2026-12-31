@@ -73,21 +73,30 @@ test("calling off a plan tells the other one", { skip: !process.env.DATABASE_URL
     const kinds = async () => (await prisma.chatMessage.findMany({ where: { room: { seats: { some: { userId: ana.id } } } }, orderBy: { createdAt: "asc" } })).map((m) => `${m.kind}:${m.userId === ana.id ? "ana" : "ben"}`);
     const card = async (day: string) => { await plan(day, "20:00"); return (await prisma.chatPlace.findFirstOrThrow({ where: { room: { seats: { some: { userId: ana.id } } } }, orderBy: { id: "desc" } })).id; };
     const b = await card(later);
+    // Agreed: on the list for whoever said yes, and only for them.
+    const plans = async (u: typeof ana) => (await call(u, "GET", "/chats")).plans.map((p: any) => [p.chat, p.card.id, p.card.day, p.card.time]);
+    assert.deepEqual(await plans(ben), [[ana.id, b, later, "20:00"]]);
+    assert.deepEqual(await plans(ana), [], "She hasn't said yes");
+    await call(ana, "PUT", `/chats/places/${b}/want`, { want: true });
+    await heard(1);
+    assert.deepEqual(await plans(ana), [[ben.id, b, later, "20:00"]]);
     await call(ana, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
     assert.deepEqual(await heard(1), [{ title: "Ana called off Kinoya", body: dayWords(later, "20:00", "en") }]);
-    assert.deepEqual(await kinds(), ["place:ben", "off:ana"]);
+    assert.deepEqual(await kinds(), ["place:ben", "want:ana", "off:ana"]);
+    assert.deepEqual(await plans(ben), [], "Called off, still on the list");
     await call(ana, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
     assert.deepEqual(await heard(0), [], "Told twice about the same plan");
     // Another day takes the line's place.
     await call(ben, "PUT", `/chats/places/${b}/day`, { day: later, time: null });
     await heard(1);
-    assert.deepEqual(await kinds(), ["place:ben", "day:ben"]);
+    assert.deepEqual(await kinds(), ["place:ben", "want:ana", "day:ben"]);
     // The night has been, and they didn't go: nothing to tell.
     await call(ben, "PUT", `/chats/places/${b}/day`, { day: before, time: null });
     await heard(1);
     await call(ben, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
     assert.deepEqual(await heard(0), [], "It was days ago, and nobody went");
-    assert.deepEqual(await kinds(), ["place:ben"]);
+    assert.deepEqual(await kinds(), ["place:ben", "want:ana"]);
+    assert.deepEqual(await plans(ben), []);
   } finally {
     await prisma.chatRoom.deleteMany({ where: { seats: { some: { userId: { in: people.map((p) => p.id) } } } } });
     await prisma.user.deleteMany({ where: { id: { in: people.map((p) => p.id) } } });

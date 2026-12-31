@@ -69,6 +69,8 @@ struct CardPrint: View {
     let k: CGFloat
     /// How much of the logo's "Pro" shows, of the rest of the top line, and of the words at the foot.
     var pro: Double = 0, top: Double = 1, foot: Double = 1
+    /// The year's card (YearCard) is mostly seen small, so its words are bigger.
+    var titleSize: CGFloat = 30, nameSize: CGFloat = 15
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -81,10 +83,10 @@ struct CardPrint: View {
             .frame(height: 28 * k)
             .padding(20 * k)
             VStack(alignment: .leading, spacing: 6 * k) {
-                Text(title).font(Typo.fixedDisplay(30 * k)).tracking(-0.4 * k).foregroundStyle(finish.ink)
+                Text(title).font(Typo.fixedDisplay(titleSize * k)).tracking(-0.4 * k * titleSize / 30).foregroundStyle(finish.ink)
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6 * k) {
-                    Text(name).font(.system(size: 15 * k, weight: .medium)).foregroundStyle(finish.sub).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(name).font(.system(size: nameSize * k, weight: .medium)).foregroundStyle(finish.sub).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.opacity)
                     if seal, !name.isEmpty {
                         Image(systemName: "seal.fill").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(finish.sub)
                     }

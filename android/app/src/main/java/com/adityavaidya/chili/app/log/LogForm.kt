@@ -485,6 +485,89 @@ class LogForm(
 
     val outingNow: Outing? get() = joining ?: editing?.outingId?.let { OutingStore.byId[it] }
 
+    // MARK: Kept while it isn't saved (FormDraft)
+
+    /** The same log: this visit, your side of this shared one, or a new one here (for that booking's day, when it has one). */
+    val draftKey: String get() = editing?.let { "edit|" + it.id } ?: joining?.let { "join|" + it.id } ?: ("new|" + place.id + (date?.let { "|" + Visit.dayKey(it) } ?: ""))
+
+    /** What's on the form, or null when there's nothing to lose. */
+    fun snap(): FormDraft? {
+        if (!changed) return null
+        val keys = spot.experience.questions.map { it.key }
+        return FormDraft(
+            visitID = saveID, base = editing, shared = FormDraft.stamp(outingNow),
+            visitDate = visitDate, rating = rating, rank = rank, compared = compared, moment = moment, momentTouched = momentTouched,
+            vibes = vibes.sorted(), kind = kind,
+            answers = keys.zip(answers).groupBy({ it.first }, { it.second }).mapValues { it.value.first() },
+            dishes = dishes.map(FormDraft.Dish::of), note = note, photos = photos, clips = videos, keptPhotos = keptPhotos, keptVideos = keptVideos,
+            with = with, withIds = withIds, justMe = justMe, left = left, changingWho = changingWho,
+            shownIds = shownIds.toList(), shownNames = shownNames.toList(), linked = linked.toList(),
+            costIsTable = costIsTable, tableSize = tableSize, costSymbol = costSymbol,
+            receiptTable = receiptTable, receiptPeople = receiptPeople, receiptEven = receiptEven,
+            splitMode = splitMode, splitValues = splitValues, splitTyped = splitTyped, gaveWay = gaveWay.toList(),
+            splitWhole = splitWhole, splitNames = splitNames, notInBill = notInBill.map(FormDraft.Person::of), putIn = putIn.map(FormDraft.Person::of),
+            openedBill = openedBill, tableBill = tableBill, tableCost = tableCost, ownCost = ownCost, shareShown = shareShown, hadBill = hadBill,
+        )
+    }
+
+    /** What was on it when Chili closed, put back over what the form opens with. */
+    suspend fun bringBack() {
+        if (changed || savedVisit != null) return
+        val d = FormDrafts.load(draftKey) ?: return
+        // Saved after all, or logged another way since: it never becomes a second visit.
+        if (!isEdit && Store.visits.any { it.id == d.visitID || joining != null && it.outingId == joining.id }) { FormDrafts.finish(draftKey, saved = true); return }
+        // Changed since on another phone or by a friend: only what you'd touched goes on top.
+        val base = if (isEdit && !FormDraft.same(d.base, editing)) d.base else null
+        fun <T> mine(now: T, was: (Visit) -> T): Boolean = base?.let { was(it) != now } ?: true
+
+        if (!isEdit) newID = d.visitID
+        momentTouched = d.momentTouched
+        kind = d.kind
+        if (mine(d.visitDate) { it.visitDate }) visitDate = minOf(d.visitDate, Instant.now())
+        if (mine(d.moment) { it.moment }) moment = d.moment
+        if (mine(d.rating) { it.rating }) { rating = d.rating; rank = d.rank; compared = d.compared }
+        if (mine(d.vibes.toSet()) { it.vibes.toSet() }) vibes = d.vibes.toSet()
+        if (mine(d.note) { it.note }) note = d.note
+        if (mine(d.dishes.map { it.item.label }) { v -> v.orderItems.map { it.label } }) dishes = d.dishes.map { it.item }
+        // What was taken off stays off; what came since stays on.
+        val photosThen = d.base?.photoFiles?.toSet() ?: emptySet(); val videosThen = d.base?.videoFiles?.toSet() ?: emptySet()
+        keptPhotos = keptPhotos.filterNot { it in photosThen && it !in d.keptPhotos }
+        keptVideos = keptVideos.filterNot { it in videosThen && it !in d.keptVideos }
+        photos = photos + d.photos.filter { Photos.has(it) && it !in photos }
+        videos = videos + d.clips.filter { java.io.File(Videos.root, it).exists() && it !in videos }
+
+        // Who came and the bill are everyone's on a shared visit: put back only over what they were typed on.
+        val whole = base == null && d.shared == FormDraft.stamp(outingNow)
+        val qs = spot.experience.questions
+        val own = qs.map { it.key }.zip(answers).toMap()
+        answers = qs.map { q ->
+            if (q.key == "cost" && !whole) own[q.key] ?: ""
+            else { val now = d.answers[q.key] ?: ""; if (mine(now) { it.answer(q.key) ?: "" }) now else own[q.key] ?: "" }
+        }
+        if (whole) {
+            justMe = d.justMe; left = d.left; changingWho = d.changingWho
+            shownIds = shownIds + d.shownIds; shownNames = shownNames + d.shownNames; linked = d.linked.toSet()
+            with = d.with; withIds = d.withIds
+            costSymbol = d.costSymbol; receiptTable = d.receiptTable; receiptPeople = d.receiptPeople; receiptEven = d.receiptEven
+            notInBill = d.notInBill.map { it.person }; putIn = d.putIn.map { it.person }; hadBill = d.hadBill
+            openedBill = d.openedBill; tableBill = d.tableBill; tableCost = d.tableCost; ownCost = d.ownCost; shareShown = d.shareShown
+            costIsTable = d.costIsTable; tableSize = d.tableSize; splitNames = d.splitNames
+            putSplit(d)
+        }
+        restored = true
+        if (!whole || !d.costIsTable) return
+        // The split's own rules ran as people came back into it: the shares are what was typed.
+        kotlinx.coroutines.delay(60)
+        putSplit(d)
+        val i = costRow; val c = d.answers["cost"]
+        if (i != null && c != null) answers = answers.toMutableList().also { it[i] = c }
+    }
+
+    private fun putSplit(d: FormDraft) {
+        splitMode = d.splitMode; splitWhole = d.splitWhole
+        splitTyped = d.splitTyped; gaveWay = d.gaveWay.toSet(); splitValues = d.splitValues
+    }
+
     fun prefill() {
         if (loaded) return
         loaded = true
@@ -864,10 +947,13 @@ class LogForm(
         // On the phone before the next screen is drawn.
         Store.saveNow()
         joining?.let { OutingStore.joined(it.id) }
+        // Tagged a friend: offer to link the older visits with them too, once this screen closes.
+        val newlyTagged = tagged.filter { it !in (editing?.withIds ?: emptyList()) }
+        if (newlyTagged.isNotEmpty()) com.adityavaidya.chili.app.past.PastLinks.offerAfterTagging(newlyTagged)
         // Logged somewhere today in another city: you're there, so Home follows you.
         if (!isEdit && day(visitDate) == LocalDate.now() && Store.city.id != spot.cityKey) Store.cityID = spot.cityKey
         saving = false
-        if (isEdit && f == null) close()
+        if (isEdit && f == null) { close(); com.adityavaidya.chili.app.past.PastLinks.logScreenClosed() }
         else if (quietly) close() else savedVisit = visit
     }
 

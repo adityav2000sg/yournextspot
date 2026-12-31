@@ -47,6 +47,27 @@ light small habits 9 --es page habits
 dark big coverage 9 --es page coverage
 light big guide 10 --es page guide
 dark small guide 10 --es page guide
+dark big home 12 --es tab home
+light small home 12 --es tab home
+dark big logform 10 --es tab home --es open logform
+light big logform 10 --es tab home --es open logform
+dark small lognew 10 --es tab home --es open lognew
+dark big visitpage 10 --es tab home --es open visitpage
+light big visitpage 10 --es tab home --es open visitpage
+dark big moment 12 --es tab home --es open moment
+light small moment 12 --es tab home --es open moment
+dark big surprise-door 4 --es tab home --es open surprise
+dark big surprise 14 --es tab home --es open surprise
+light small surprise 14 --es tab home --es open surprise
+dark big explore 16 --es tab home --es open explore
+light big explore 16 --es tab home --es open explore
+light small explore 16 --es tab home --es open explore
+dark big showdown-start 6 --es tab home --es open showdown
+dark big showdown-lobby 8 --es tab home --es open showdown-lobby
+light small showdown-away 8 --es tab home --es open showdown-away
+dark big showdown-swipe 6 --es tab home --es open showdown-swipe
+light big showdown-finals 7 --es tab home --es open showdown-finals
+dark big showdown-done 8 --es tab home --es open showdown-done
 light big hot-takes 8 --es page hot-takes
 dark big recap-0 9 --es page recap --ei slide 0
 dark big recap-1 9 --es page recap --ei slide 1

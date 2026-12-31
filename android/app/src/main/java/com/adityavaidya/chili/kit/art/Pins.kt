@@ -42,9 +42,9 @@ import kotlin.math.sin
 // Apple's web map alike, so both maps show the very same pin.
 
 /** The one flat colour of each kind, for thumbnails and pins (KindLight.swift: light[2]). */
-val Experience.flat: androidx.compose.ui.graphics.Color get() = Ember.c(when (this) { Experience.Restaurant -> 0xA3172B; Experience.Coffee -> 0xA35F0C; Experience.Bar -> 0x48740B })
+val Experience.flat: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(0xFF000000 or when (this) { Experience.Restaurant -> 0xA3172BL; Experience.Coffee -> 0xA35F0CL; Experience.Bar -> 0x48740BL })
 /** The foot of the kind's light. */
-val Experience.deep: androidx.compose.ui.graphics.Color get() = Ember.c(when (this) { Experience.Restaurant -> 0x7E0F20; Experience.Coffee -> 0x7C4406; Experience.Bar -> 0x2F5205 })
+val Experience.deep: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(0xFF000000 or when (this) { Experience.Restaurant -> 0x7E0F20L; Experience.Coffee -> 0x7C4406L; Experience.Bar -> 0x2F5205L })
 
 sealed class PinFace {
     /** You've been, or it's on your hit list. */

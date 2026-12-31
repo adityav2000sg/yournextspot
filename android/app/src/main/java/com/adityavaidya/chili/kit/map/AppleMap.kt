@@ -133,6 +133,8 @@ fun AppleMap(
     onHold: (Double, Double) -> Unit = { _, _ -> },
     onRegion: (MapRegion) -> Unit = {},
     onFailed: () -> Unit = {},
+    /** A picture of the street, not a map to move: no touches, no other places on it. */
+    still: Boolean = false,
 ) {
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
@@ -149,6 +151,7 @@ fun AppleMap(
                 .build()
             WebView(context).apply {
                 setBackgroundColor(Color.TRANSPARENT)
+                if (still) { isClickable = false; isFocusable = false; setOnTouchListener { _, _ -> true } }
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = false
@@ -191,6 +194,7 @@ fun AppleMap(
     LaunchedEffect(dark, topInset, bottomInset) {
         control.run("chili.look($dark,${topInset.value},${bottomInset.value})")
     }
+    LaunchedEffect(still) { if (still) control.run("chili.still()") }
     LaunchedEffect(start) { start?.let { control.show(it, animated = false) } }
     LaunchedEffect(pins, dark) {
         val out = pins.map {

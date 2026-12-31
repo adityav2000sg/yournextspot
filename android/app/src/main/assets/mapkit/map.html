@@ -44,6 +44,10 @@ function later(f) { if (map) f(); else pending.push(f); }
 function region(lat, lng, dLat, dLng) { return new mapkit.CoordinateRegion(new mapkit.Coordinate(lat, lng), new mapkit.CoordinateSpan(dLat, dLng)); }
 
 window.chili = {
+  still: () => later(() => {
+    map.isScrollEnabled = false; map.isZoomEnabled = false; map.isRotationEnabled = false; map.showsPointsOfInterest = false;
+    map.element.style.pointerEvents = "none";
+  }),
   look: (dark, top, bottom) => later(() => {
     map.colorScheme = dark ? mapkit.Map.ColorSchemes.Dark : mapkit.Map.ColorSchemes.Light;
     map.padding = new mapkit.Padding(top, 0, bottom, 0);

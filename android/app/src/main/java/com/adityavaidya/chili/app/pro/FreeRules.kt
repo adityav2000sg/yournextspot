@@ -38,6 +38,8 @@ object FreeRules {
         if (!d.contains("free.early")) d.edit().putBoolean("free.early", d.getBoolean("onboarded", false)).apply()
         Links.savedListAdded = SavedLists::add
     }
+    /** December's year is everyone's. Any other time, and any city, is Pro. */
+    fun hotTakesFree(year: Int?): Boolean = open || (com.adityavaidya.chili.app.passport.HotTakesSeason.on && year == com.adityavaidya.chili.app.passport.HotTakesSeason.year)
     val early: Boolean get() = d.getBoolean("free.early", false) || Session.user?.early == true
 
     // Receipts, this month, on this phone. A clock moved back gives nothing.

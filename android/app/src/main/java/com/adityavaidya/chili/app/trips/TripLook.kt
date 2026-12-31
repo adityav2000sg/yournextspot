@@ -79,7 +79,7 @@ object TripParts {
     var addedByFriends: @Composable (BuiltTrip) -> Unit = {}
     /** "Send it in a chat", when there's anyone to send it to. */
     var canSend: () -> Boolean = { false }
-    var sendSheet: @Composable (BuiltTrip) -> Unit = {}
+    var sendSheet: @Composable (BuiltTrip, show: Boolean, close: () -> Unit) -> Unit = { _, _, _ -> }
     /** ChiliProView(carriesOn: true, from: .trip). */
     var pro: @Composable (close: () -> Unit) -> Unit = {}
 }

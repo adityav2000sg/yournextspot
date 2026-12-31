@@ -222,6 +222,8 @@ final class TripMaker: ObservableObject {
 
     /// What the server makes of a sentence this phone wasn't sure of. Only the sentence and today's date go. Four seconds, then the phone's own reading stands.
     private nonisolated static func online(_ sentence: String, _ today: TripDay) async -> TripAsk.Said? {
+        // Claude reads it there, so only with their yes from Ask. Without one, nothing leaves the phone and nothing more is asked here.
+        guard await AskConsent.shared.isYes else { return nil }
         struct Body: Encodable { let sentence: String, today: String }; struct R: Decodable { let trip: TripAsk.Said? }
         return await within(4) { (try? await API.call("POST", "/ask/trip", body: Body(sentence: String(sentence.prefix(300)), today: today.description), timeout: 6) as R)?.trip }
     }

@@ -29,6 +29,9 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(send.waitForNonExistence(timeout: 5)); sleep(2); look(app, "sent")
         // Friends said you both want to go, so the day is next, without asking them again.
         XCTAssertTrue(app.buttons["Pick a day"].waitForExistence(timeout: 5), "It waits for them to say it again")
+        app.buttons["Pick a day"].tap()
+        let day = app.buttons["chat.day.pick"]; XCTAssertTrue(day.waitForExistence(timeout: 8)); sleep(1); day.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "hasn't answered yet")).firstMatch.waitForExistence(timeout: 8), "It looks agreed"); look(app, "day picked")
     }
 
     /// Any place's page starts a plan: you say who with, and the chat opens with the place ready. Back is the place again.

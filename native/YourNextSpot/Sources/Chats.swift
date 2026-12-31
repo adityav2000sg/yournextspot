@@ -118,7 +118,7 @@ struct ChatPlan: Decodable, Identifiable, Equatable {
     let card: ChatCard
     var id: String { card.id }
     /// Changes when anything shown about it does.
-    var key: String { [chat, card.id, card.day ?? "", card.time ?? ""].joined(separator: "|") }
+    var key: String { [chat, card.id, card.day ?? "", card.time ?? "", card.wants.sorted().joined(separator: ",")].joined(separator: "|") }
 }
 
 /// Something you've said that the server hasn't answered yet. Kept on the phone, so closing Chili with no signal loses nothing.
@@ -192,7 +192,9 @@ final class Chats: ObservableObject {
     static let shared = Chats()
 
     struct Row: Decodable {
-        struct Last: Decodable { let mine: Bool; var by: String? = nil; let kind: String; let text: String?; let createdAt: Date; let placeName: String? }
+        struct Last: Decodable { let mine: Bool; var by: String? = nil; let kind: String; let text: String?; let createdAt: Date; let placeName: String?
+            /// They said yes to a day that was picked already.
+            var coming: Bool? = nil }
         let friend: Friend
         var unread: Int
         var last: Last
@@ -819,6 +821,8 @@ final class Chats: ObservableObject {
         case (.text, false): "\u{201C}\(l.text ?? "")\u{201D}"
         case (.place, true): String(localized: "You sent \(at)")
         case (.place, false): String(localized: "Sent you \(at)")
+        case (.want, true) where l.coming == true: String(localized: "You're going to \(at)")
+        case (.want, false) where l.coming == true: String(localized: "Is coming to \(at)")
         case (.want, true): String(localized: "You want to go to \(at) too")
         case (.want, false): String(localized: "Wants to go to \(at) too")
         case (.day, true): String(localized: "You picked a day for \(at)")
@@ -838,13 +842,14 @@ final class Chats: ObservableObject {
         let who = l.by.flatMap { id in crews[key]?.people.first { $0.id == id }?.first } ?? String(localized: "Someone"), at = l.placeName ?? String(localized: "a place")
         guard let kind = ChatMessage.Kind(rawValue: l.kind) else { return nil }
         if kind == .text { return l.mine ? String(localized: "You: \(l.text ?? "")") : "\(who): \(l.text ?? "")" }
-        return Self.happened(kind, mine: l.mine, who: who, at: at)
+        return Self.happened(kind, mine: l.mine, who: who, at: at, coming: l.coming == true)
     }
     /// One line saying what somebody did, in a chat or on a row.
-    static func happened(_ kind: ChatMessage.Kind, mine: Bool, who: String, at: String) -> String {
+    static func happened(_ kind: ChatMessage.Kind, mine: Bool, who: String, at: String, coming: Bool = false) -> String {
         switch kind {
         case .text: ""
         case .place: mine ? String(localized: "You sent \(at)") : String(localized: "\(who) sent \(at)")
+        case .want where coming: mine ? String(localized: "You're going to \(at)") : String(localized: "\(who) is coming to \(at)")
         case .want: mine ? String(localized: "You want to go to \(at) too") : String(localized: "\(who) wants to go to \(at) too")
         case .day: mine ? String(localized: "You picked a day for \(at)") : String(localized: "\(who) picked a day for \(at)")
         case .off: mine ? String(localized: "You called off \(at)") : String(localized: "\(who) called off \(at)")

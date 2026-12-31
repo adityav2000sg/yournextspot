@@ -132,6 +132,8 @@ enum Route: Hashable {
     case crew(String)
     /// You and a friend, about places.
     case chat(Friend)
+    /// The chat, at one place's card: a plan on Trips.
+    case plan(Friend, String)
     /// Your verdicts beside the published best lists.
     case critics
     /// Trip mode: your trips, and one of them.
@@ -1031,6 +1033,7 @@ extension View {
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
                 case .chat(let f): ChatView(friend: f)
+                case .plan(let f, let card): ChatView(friend: f, at: card)
                 case .critics:
                     #if APPCLIP
                     EmptyView()

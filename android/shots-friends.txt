@@ -32,3 +32,7 @@ crewchat dark friends crewchat
 crewchat-light light friends crewchat
 crewdoor dark friends crewdoor
 send dark friends send
+money dark passport money 1
+money-light light passport money
+sharein dark home sharein
+shareone light home shareone

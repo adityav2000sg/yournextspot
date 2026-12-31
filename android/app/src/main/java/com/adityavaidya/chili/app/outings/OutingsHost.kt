@@ -85,10 +85,11 @@ fun OutingsHost(resumed: Boolean) {
     val r = AppRouter
     OutingInviteSheet(r.openOuting) { r.openOuting = null }
     RevealSheet(r.reveal) { r.reveal = null }
+    com.adityavaidya.chili.app.chats.ShareInSheet()
     com.adityavaidya.chili.app.chats.SendPlaceSheet(ChatStage.sending) { ChatStage.sending = null }
     // Chats: whether they're open where you are, and what's new, while Chili is on screen.
     LaunchedEffect(Session.user?.id, resumed) { ChatStage.on = resumed; if (!resumed) return@LaunchedEffect
-        while (true) { ChatCountry.look(); Chats.load(); if (AppConfig.demo) return@LaunchedEffect; Chats.flush(); ChatTrips.flush(); delay(30_000) } }
+        while (true) { ChatCountry.look(); Chats.load(); if (AppConfig.demo) return@LaunchedEffect; Chats.flush(); ChatTrips.flush(); ReelInbox.load(); delay(30_000) } }
     var all by remember { mutableStateOf(false) }
     Sheet(all, { all = false }) { WaitingAllView(WaitingInbox.openImports) }
     SideEffect { com.adityavaidya.chili.app.home.HomeDoors.onYourPlate = { m -> OnYourPlate(m, WaitingInbox.openImports) { all = true } } }

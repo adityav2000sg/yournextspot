@@ -26,6 +26,7 @@ object DemoOpen {
             "crewchat", "crewdoor" -> { if (name == "crewdoor") { Chats.demoFlags.add("door"); Chats.demoAgain() }; push(Route.Chat(crewFriend("demo-crew", "Thursday dinner lot"))) }
             "chatempty" -> f.firstOrNull { it.id == "f-arjun" }?.let { push(Route.Chat(it)) }
             "money" -> push(com.adityavaidya.chili.app.money.MoneyPage)
+            "sharein", "shareone" -> com.adityavaidya.chili.app.chats.ShareIn.seedDemo(name == "shareone")
             "send" -> com.adityavaidya.chili.app.chats.ChatStage.sending = Store.visits.firstOrNull()?.place
             "pending" -> WaitingInbox.seedDemo(5)
             else -> more[name]?.invoke()

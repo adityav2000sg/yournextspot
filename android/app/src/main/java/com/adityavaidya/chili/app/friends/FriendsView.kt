@@ -49,6 +49,8 @@ object FriendsSetup {
         Destinations.show<com.adityavaidya.chili.app.money.TabPersonPage> { com.adityavaidya.chili.app.money.TabPersonView(it.key) }
         Destinations.show<com.adityavaidya.chili.app.money.MoneyPage> { com.adityavaidya.chili.app.money.MoneyView() }
         Destinations.show<Route.Chat> { com.adityavaidya.chili.app.chats.ChatView(it.friend) }
+        Chats.offerFace = com.adityavaidya.chili.app.chats.ShareRowFaces::offer; Chats.forgetFace = com.adityavaidya.chili.app.chats.ShareRowFaces::forget
+        ReelInbox.take = com.adityavaidya.chili.app.chats.ShareIn::take
         Links.chatHeaders = ChatCountry::headers
         com.adityavaidya.chili.app.place.PlaceDoors.send = { com.adityavaidya.chili.app.chats.ChatStage.sending = it }
         FriendsParts.all.add(FriendsPart({ TabStore.people.isNotEmpty() }, { TabStore.load() }) { com.adityavaidya.chili.app.money.TabRow() })
@@ -63,7 +65,7 @@ object FriendsSetup {
         Links.inviteWaitingClear = { InviteWaiting.clear(it) }
         Links.seedDemo = { Sample.load() }
         // Sign-out: nothing about the last person's friends stays for the next one.
-        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset(); DwellLog.reset(); WaitingAnswers.reset(); Chats.reset(it); TasteTwins.reset() }
+        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset(); DwellLog.reset(); WaitingAnswers.reset(); Chats.reset(it); TasteTwins.reset(); ReelInbox.reset() }
         Account.onBack { Chats.back(it) }
     }
 }

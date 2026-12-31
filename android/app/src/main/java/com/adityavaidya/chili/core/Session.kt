@@ -141,13 +141,13 @@ object Session {
         val saved = prefs.getString("me", null)
         if (saved != null && Api.token != null) {
             runCatching { Api.json.decodeFromString<MeUser>(saved) }.getOrNull()?.let { u ->
-                setUser(u)
+                takeUser(u)
                 Store.claim(u.id)
             }
         }
     }
 
-    private fun setUser(u: MeUser?) {
+    private fun takeUser(u: MeUser?) {
         user = u
         PersonColour.me = u?.id
         if (u != null) prefs.edit().putBoolean("age.hadAccount", true).apply()
@@ -191,7 +191,7 @@ object Session {
                 followerCount = u.followerCount ?: was.followerCount, followingCount = u.followingCount ?: was.followingCount,
             )
         }
-        setUser(u)
+        takeUser(u)
         // The founder's card starts in the Scoville finish. Another can be picked under Card finish.
         if (u?.founder == true && u.edition == null && !prefs.contains("card.finish")) prefs.edit().putString("card.finish", "scoville").apply()
         // First Edition people start in First Edition: an earlier Scoville default is cleared, once.

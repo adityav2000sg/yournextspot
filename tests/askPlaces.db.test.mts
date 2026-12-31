@@ -3,7 +3,7 @@ import test from "node:test";
 import { ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../server/src/lib/askPlaces.ts";
 import type { AskFilters } from "../server/src/lib/askChili.ts";
 
-const none: AskFilters = { intent: "places", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+const none: AskFilters = { intent: "places", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none", occasion: "", say: "" };
 const visit = (over = {}) => ({ customName: "Place", customCuisine: null, note: null, favoriteItem: null, answers: null, ...over });
 
 test("what was asked for is matched on whole words, in any spelling", () => {
@@ -19,6 +19,7 @@ test("what was asked for is matched on whole words, in any spelling", () => {
 
 test("the crowd is asked in plain words, and price and mood are never claimed", () => {
   assert.deepEqual(crowdQuery({ ...none, dishes: ["ramen"], diets: ["vegan"] }), { text: "best vegan ramen" });
+  assert.deepEqual(crowdQuery({ ...none, occasion: "New Year's Eve dinner" }), { text: "best restaurant for New Year's Eve dinner", type: "restaurant" });
   assert.deepEqual(crowdQuery({ ...none, kind: "bar", vibes: ["quiet"] }), { text: "best quiet bar", type: "bar" });
   assert.equal(priceFits("PRICE_LEVEL_EXPENSIVE", "cheap"), false);
   assert.equal(priceFits(undefined, "cheap"), null);
@@ -73,6 +74,13 @@ test("places to go come from friends, three people or more, and the lists, and n
     const eat = (await ask({})).spots.map((s) => s.name);
     assert.ok(eat.length > 1 && eat.at(-1) === "Loved Bar", eat.join());
     assert.deepEqual((await ask({ kind: "bar" })).spots.map((s) => s.name), ["Loved Bar"]);
+    // Never the same place twice in one conversation, and nobody is sent to a counter for an occasion.
+    assert.ok(!(await ask({}, { not: ["Noodle Room", "Loved Bar"] })).spots.some((s) => ["Noodle Room", "Loved Bar"].includes(s.name)));
+    await log(asha, "Shawerma Corner");
+    assert.ok((await ask({})).spots.some((s) => s.name === "Shawerma Corner"));
+    const eve = await ask({ occasion: "New Year's Eve dinner" }, { said: ["New Years dinner"], today: "2026-12-31" });
+    assert.ok(eve.spots.length > 0 && !eve.spots.some((s) => s.name === "Shawerma Corner"));
+    assert.deepEqual(eve.unproven, [], "nobody is told what can't be vouched for when nobody asked");
     assert.equal((await ask({ intent: "safety" })).status, 400);
     assert.equal((await ask({}, { city: "" })).status, 400);
     const tokyo = await ask({ kind: "bar" }, { city: "Tokyo", country: "JP" });

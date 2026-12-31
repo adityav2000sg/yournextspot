@@ -3,7 +3,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow } from "../lib/rateLimit.js";
-import { filtersSchema, understand, withoutBooking } from "../lib/askChili.js";
+import { filtersSchema, understand, withoutBooking, withoutChat } from "../lib/askChili.js";
+import { choosable, choose, isQuick, notAgain } from "../lib/askPick.js";
 import { KIND_OF, ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../lib/askPlaces.js";
 import { buildPlan, citiesNear, isStarred, type PlanInput } from "../lib/cityPlan.js";
 import { guideFor } from "../lib/guide.js";
@@ -27,6 +28,10 @@ const body = z.object({
   previous: filtersSchema.nullish(),
   /** This phone can book: it knows the "book" intent. */
   booking: z.boolean().default(false),
+  /** This phone holds a conversation: it knows "chat", and sends their own earlier words and the places just suggested. */
+  talk: z.boolean().default(false),
+  said: z.array(z.string().trim().min(1).max(300)).max(6).default([]),
+  shown: z.array(z.string().trim().min(1).max(120)).max(6).default([]),
 });
 
 /** What a question means, as filters the phone can search with. `filters: null` means: match the words on the phone. */
@@ -37,11 +42,13 @@ askRouter.post("/ask/understand", requireAuth, async (req, res) => {
   if (!parsed.success || !(Math.abs(Date.parse(`${parsed.data.today}T12:00:00Z`) - Date.now()) < 48 * 3_600_000)) {
     return res.status(400).json({ error: "Ask in a few words." });
   }
-  const { question, today, previous, booking } = parsed.data;
+  const { question, today, previous, booking, talk, said, shown } = parsed.data;
   const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
   if (!asks.take(userId)) return res.json({ filters: null });
-  const filters = await understand(question, today, previous);
-  res.json({ filters: filters && !booking ? withoutBooking(filters) : filters });
+  let filters = await understand(question, today, previous, { said, shown });
+  if (filters && !booking) filters = withoutBooking(filters);
+  if (filters && !talk) filters = withoutChat(filters);
+  res.json({ filters });
 });
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -89,9 +96,14 @@ const placesBody = z.object({
   country: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
+  /** Every place already suggested in this conversation: none of them again. */
+  not: z.array(z.string().trim().min(1).max(120)).max(60).default([]),
+  /** Their own words in this conversation, oldest first, only with their yes to Claude. The answer then comes with a line of its own. */
+  said: z.array(z.string().trim().min(1).max(300)).max(6).default([]),
+  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 }).refine((b) => (b.lat === undefined) === (b.lng === undefined) && (b.filters.nearMe ? b.lat !== undefined : b.city.length > 0));
 const placeAsks = slidingWindow(60, 24 * 3_600_000, "ask.places");
-const NEAR_M = 2_500, CITY_M = 7_000, NEXT_CITY_M = 100_000;
+const WALK_M = 2_500, CITY_M = 7_000, NEXT_CITY_M = 100_000;
 
 /**
  * "Ramen in Tokyo", "a quiet bar near me": up to six places, best first, each with the vote behind it. Friends who
@@ -103,7 +115,7 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const parsed = placesBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Which city?" });
-  const { filters: f, city, country, lat, lng } = parsed.data;
+  const { filters: f, city, country, lat, lng, not, said, today } = parsed.data;
   // Never a place for an allergy question, whatever the phone sends.
   if (f.intent === "safety") return res.status(400).json({ error: "Please ask the restaurant about allergies." });
   const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
@@ -111,6 +123,9 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
 
   const at = lat !== undefined && lng !== undefined ? { lat, lng } : null;
   const near = f.nearMe && at ? at : null;
+  // An occasion is worth crossing town for. A coffee isn't.
+  const NEAR_M = f.occasion || f.price === "special" ? CITY_M : WALK_M;
+  const again = notAgain(not);
   const [friends, blocked] = await Promise.all([sharingFriends(userId), blockedIds(userId)]);
   const want = wantOf(f), kind = KIND_OF[f.kind];
   const kindFits = (k: string) => !kind || k === kind || (kind === "coffee" && k === "cafe");
@@ -163,16 +178,22 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
     return { inputs, mine };
   };
   const prices = new Map<string, boolean | null>();
+  const google = new Map<string, { priceLevel?: string; primaryType?: string }>();
   /** Best first, without anywhere they disliked, or have been when they want somewhere new. */
   const rank = (inputs: PlanInput[], mine: { customName: string | null; verdict: number | null }[], near: { lat: number; lng: number } | null) => {
     // Starred tables lead only when they want somewhere special. Otherwise two at most lead, and none show when it should be cheap.
-    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" ? 6 : 2, f.price !== "special").filter((s) => {
+    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" || f.occasion ? 6 : 2, f.price !== "special").filter((s) => {
+      if (again.has(brandKey(s.name))) return false;
+      // Nobody takes an occasion to a takeaway counter, whoever loves it.
+      if (f.occasion && !want && isQuick(s.name, google.get(brandKey(s.name))?.primaryType)) return false;
       if (f.price === "cheap" && isStarred(s)) return false;
       // Google says it's the wrong price, or it can't be placed when they asked for near here.
       if (prices.get(brandKey(s.name)) === false) return false;
       const spot = s.place?.lat != null ? s.place : s.hint;
       return !near || (!!spot && metres(near, { lat: spot.lat ?? null, lng: spot.lng ?? null }) <= NEAR_M);
     });
+    // Known to be the right price comes before a price nobody has written down.
+    if (f.price !== "any") spots.sort((a, b) => Number(prices.get(brandKey(b.name)) === true) - Number(prices.get(brandKey(a.name)) === true));
     // "Where should I eat?" names no kind, so somewhere to eat leads and bars come after.
     return kind || want ? spots : [...spots.filter((s) => s.kind !== "bar"), ...spots.filter((s) => s.kind === "bar")];
   };
@@ -188,12 +209,22 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
       const k = /cafe|coffee|bakery|dessert|ice_cream/.test(g.primaryType ?? "") ? "coffee" : /bar$|pub/.test(g.primaryType ?? "") ? "bar" : "restaurant";
       if (!kindFits(k)) return;
       prices.set(brandKey(g.name), priceFits(g.priceLevel, f.price));
+      google.set(brandKey(g.name), { priceLevel: g.priceLevel, primaryType: g.primaryType });
       inputs.push({ name: g.name, kind: k, hint: { lat: g.lat, lng: g.lng }, vote: { kind: "crowd", line: want ? `Comes up for ${want.label}. ${line}` : line, source: "Google Maps", ...(g.mapsUri ? { url: g.mapsUri } : {}) }, weight: 2 + Math.min(1.5, qualityScore({ rating: g.rating, count: g.count }) / 3) - i * 0.02 });
     });
   }
 
   const been = new Set(mine.map((v) => brandKey(v.customName ?? "")));
-  const spots = rank(inputs, mine, near);
+  let spots = rank(inputs, mine, near);
+
+  // In a conversation, the ones that suit what they said come first, with a line to go with them. Every place is one of
+  // ours, with a vote behind it; which three is all that's asked. Without an answer, our own order stands.
+  let say = "";
+  if (said.length && today && spots.length) {
+    const top = spots.slice(0, 40);
+    const chosen = await choose(said, today, city, f, not.slice(-12), top.map((s) => choosable(s, google.get(brandKey(s.name)))));
+    if (chosen) { spots = chosen.picks.map((i) => top[i]); say = chosen.say; }
+  }
 
   // Nothing here: the closest city that can answer, looked at properly, so "Try Salzburg" never leads to another no.
   let nearby: { city: string; country: string } | null = null;
@@ -207,6 +238,6 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
   const lang = langFrom(req.headers["accept-language"]);
   res.json({
     spots: votesIn(spots.slice(0, 6), lang).map((s) => ({ ...s, been: been.has(brandKey(s.name)), priceKnown: f.price === "any" || prices.get(brandKey(s.name)) === true })),
-    total: spots.length, crowd, unproven: unproven(f, lang), nearby,
+    total: spots.length, crowd, unproven: unproven(said.length ? { ...f, vibes: [] } : f, lang), nearby, ...(say ? { say } : {}),
   });
 });

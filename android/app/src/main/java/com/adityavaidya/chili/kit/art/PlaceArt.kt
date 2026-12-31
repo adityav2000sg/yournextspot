@@ -75,7 +75,6 @@ fun KindLight(kind: Experience, modifier: Modifier = Modifier, words: Rect? = nu
     Canvas(modifier.fillMaxSize()) {
         val w = size.width; val h = size.height
         if (w <= 0 || h <= 0) return@Canvas
-        if ("light" in com.adityavaidya.chili.kit.Trial.off) { drawRect(l[2]); return@Canvas }
         // An ellipse 1.2 wide by 1 high, from just above the top right corner.
         val cx = w * 0.9f; val cy = -h * 0.1f; val rx = w * 1.2f; val ry = h
         var pull = 1f

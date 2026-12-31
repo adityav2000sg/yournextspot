@@ -79,11 +79,11 @@ fun ChiliTabBar(selected: ChiliTab, badge: Int, haze: HazeState, onSelect: (Chil
             .height(62.dp)
             .iosShadow(Color.Black.copy(alpha = if (dark) 0.35f else 0.12f), radius = 16.dp, y = 6.dp, shape = shape)
             .clip(shape)
-            .then(if ("haze" in com.adityavaidya.chili.kit.Trial.off) Modifier.background(Color.Gray) else Modifier.hazeEffect(haze, HazeStyle(
+            .hazeEffect(haze, HazeStyle(
                 backgroundColor = if (dark) Color(0xFF1A1412) else Color(0xFFFFF5EA),
                 tints = listOf(HazeTint(if (dark) Color(0xFF2A211E).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.55f))),
                 blurRadius = 18.dp, noiseFactor = 0f,
-            )))
+            ))
             .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.22f else 0.85f), Color.White.copy(alpha = if (dark) 0.06f else 0.30f))), shape),
     ) {
         BoxWithConstraints(Modifier.fillMaxHeight().padding(horizontal = 4.dp)) {

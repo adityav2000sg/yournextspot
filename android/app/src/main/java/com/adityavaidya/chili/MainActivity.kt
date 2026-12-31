@@ -114,7 +114,6 @@ class MainActivity : ComponentActivity() {
         if (!intent.getBooleanExtra("legacy", false)) {
             if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
                 com.adityavaidya.chili.core.AppConfig.demo = true
-                com.adityavaidya.chili.kit.Trial.off = intent.getStringExtra("off")?.split(",")?.toSet() ?: emptySet()
                 if (!intent.getBooleanExtra("maps", true)) com.adityavaidya.chili.kit.map.MapKitToken.closeForDemo()
                 com.adityavaidya.chili.core.Links.seedDemo()
                 com.adityavaidya.chili.app.profile.MineSetup.test(intent)

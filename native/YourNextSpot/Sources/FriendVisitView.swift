@@ -467,7 +467,7 @@ struct FriendVisitView: View {
         ZoomLink(value: Route.friend(visit.friend)) {
             HStack(spacing: 12) {
                 Avatar(friend: visit.friend, size: 32)
-                Text("See \(name)'s Passport").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text("See \(name)'s profile").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Spacer(minLength: 8)
                 EmberChevron()
             }

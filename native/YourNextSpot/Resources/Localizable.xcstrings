@@ -142865,6 +142865,202 @@
           }
         }
       }
+    },
+    "Plan around your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planes que encajan con tu calendario"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan dopasowany do kalendarza"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planeje em volta da sua agenda"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planeia à volta do teu calendário"
+          }
+        }
+      }
+    },
+    "Chili sees the flights, hotels and dinners you've booked, and finds somewhere good around them. Your calendar stays on your phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili ve los vuelos, hoteles y cenas que ya tienes y busca algo bueno alrededor. Tu calendario se queda en tu teléfono."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili widzi twoje loty, hotele i rezerwacje i znajduje obok coś dobrego. Kalendarz zostaje w telefonie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili vê os voos, hotéis e jantares que você já reservou e acha algo bom em volta. Sua agenda fica no seu celular."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili vê os voos, hotéis e jantares que já reservaste e encontra algo bom à volta. O teu calendário fica no teu telemóvel."
+          }
+        }
+      }
+    },
+    "Allow it in Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitirlo en Ajustes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zezwól w Ustawieniach"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir nos Ajustes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir nas Definições"
+          }
+        }
+      }
+    },
+    "%@ is in your calendar too.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu calendario también está: %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W kalendarzu jest też: %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua agenda também tem: %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No teu calendário também está: %@."
+          }
+        }
+      }
+    },
+    "%@ and %lld more are in your calendar too.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu calendario también está %1$@ y %2$lld más."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W kalendarzu jest też %1$@ i jeszcze %2$lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua agenda também tem %1$@ e mais %2$lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No teu calendário também está %1$@ e mais %2$lld."
+          }
+        }
+      }
+    },
+    "Chili can plan those days around it. This doesn't use up a change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili puede ajustar esos días. No gasta ningún cambio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili może dopasować te dni. To nie zużywa żadnej zmiany."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili pode ajustar esses dias. Isso não gasta nenhuma mudança."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili pode ajustar esses dias. Isto não gasta nenhuma alteração."
+          }
+        }
+      }
+    },
+    "Plan around it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar el viaje"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopasuj plan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar a viagem"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar a viagem"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

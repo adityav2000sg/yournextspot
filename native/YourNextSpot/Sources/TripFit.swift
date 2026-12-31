@@ -138,6 +138,32 @@ enum TripFit {
 
     // MARK: The calendar, after the trip was made
 
+    /// A finished trip with the calendar as it is now laid over it.
+    private static func over(_ days: [TripDayPlan], _ r: TripCalendar.Read, _ placed: [String: TripPoint], _ home: TimeZone) -> TripFound? {
+        guard let a = days.first, let b = days.last, let country = a.cities.first?.country ?? days.flatMap(\.cities).first?.country else { return nil }
+        var t = TripFound(country: country, first: a.day, last: b.day)
+        for d in days { if let c = d.cities.last { t.nights[d.day] = c; if !t.cities.contains(c) { t.cities.append(c) } } }
+        t = TripCalendar.attach(r, to: t, home: home); t.placed = placed
+        return t
+    }
+    /// Everything the calendar has on each of its days, by the clock of the city they're in.
+    static func live(_ days: [TripDayPlan], _ r: TripCalendar.Read, placed: [String: TripPoint] = [:], home: TimeZone) -> [TripDay: [TripFixed]] {
+        guard let t = over(days, r, placed, home) else { return [:] }
+        return Dictionary(days.map { d in (d.day, on(t, d.day, d.cities.last?.zone ?? home, city: point(d.cities.last))) }, uniquingKeysWith: { a, _ in a })
+    }
+    private static func point(_ c: TripCity?) -> TripPoint? { c.flatMap { c in c.lat.flatMap { a in c.lng.map { TripPoint(lat: a, lng: $0) } } } }
+    /// What the plan doesn't have yet and would be different with: a table, or anything on top of a planned meal. Still to come.
+    static func news(_ days: [TripDayPlan], _ r: TripCalendar.Read, placed: [String: TripPoint] = [:], now: Date, home: TimeZone) -> [TripFixed] {
+        guard let t = over(days, r, placed, home) else { return [] }
+        let live = live(days, r, placed: placed, home: home)
+        var out: [TripFixed] = []
+        for d in days {
+            for e in live[d.day] ?? [] where e.table && e.start > now && !(d.fixed ?? []).contains(where: { $0.id == e.id && $0.start == e.start }) { out.append(e) }
+        }
+        for c in clashes(days, t, now: now, home: home) where !out.contains(where: { $0.id == c.event.id }) { out.append(c.event) }
+        return out.sorted { $0.start < $1.start }
+    }
+
     struct Clash: Hashable { var day: TripDay; var meal: String; var event: TripFixed }
     /// Planned meals that something new in the calendar now sits on top of. Only days still to come, and only events the plan
     /// didn't already know about at that time.

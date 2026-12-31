@@ -223,8 +223,8 @@ final class TripFitTests: XCTestCase {
     }
     func testTheirOwnHabitsAnswerFirst() {
         XCTAssertEqual(TripDays.usual([.evening]), Set(TripSlot.everyDay))
-        XCTAssertEqual(TripDays.usual(Array(repeating: .evening, count: 10) + Array(repeating: .late, count: 5) + [.morning]), [.evening, .late])
-        XCTAssertEqual(TripDays.usual(Array(repeating: .afternoon, count: 6) + Array(repeating: .lunch, count: 6)), [.morning, .lunch])
+        XCTAssertEqual(TripDays.usual(Array(repeating: .evening, count: 10) + Array(repeating: .late, count: 5) + [.morning]), [.lunch, .evening, .late])
+        XCTAssertEqual(TripDays.usual(Array(repeating: .afternoon, count: 6) + Array(repeating: .lunch, count: 6)), [.morning, .lunch, .evening])
     }
 
     // MARK: Swapping a place, and moving a night
@@ -299,5 +299,23 @@ final class TripFitTests: XCTestCase {
     func testTheCafeBesideADinnerIsReallyClose() {
         let p = plan(trip(5, 6, tables: [dinner(5, at: taj)]), now: at(1, 9), pool + [spot("famous", "coffee", taj, 30, north: 3.5)])
         XCTAssertEqual(p[0].meals.first { $0.slot == .afternoon }?.spot?.id, "cafe by taj")
+    }
+
+    // MARK: The calendar, once the trip is there
+
+    func testADinnerBookedLaterIsNews() {
+        let days = plan(trip(5, 7), now: at(1, 9)), r = TripCalendar.Read(tables: [dinner(6, at: taj)])
+        XCTAssertEqual(TripFit.news(days, r, now: at(1, 9), home: dubai).map(\.id), ["dinner"])
+        XCTAssertEqual(TripFit.live(days, r, home: dubai)[jan(6)]?.map(\.id), ["dinner"]); XCTAssertEqual(TripFit.live(days, r, home: dubai)[jan(5)], [])
+        // Planned with it: nothing new. Over already: nothing to plan around.
+        XCTAssertEqual(TripFit.news(plan(trip(5, 7, tables: [dinner(6, at: taj)]), now: at(1, 9)), r, now: at(1, 9), home: dubai), [])
+        XCTAssertEqual(TripFit.news(days, r, now: at(6, 21), home: dubai), [])
+    }
+    func testAMeetingOverLunchIsNewsAndAnEarlyOneIsNot() {
+        let days = plan(trip(5, 7), now: at(1, 9))
+        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14)]), now: at(1, 9), home: dubai).map(\.id), ["m"])
+        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 7, 7.5)]), now: at(1, 9), home: dubai), [])
+        // In another city, on the phone's own days: not there.
+        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14, at: TripPoint(lat: 25.2, lng: 55.27))]), now: at(1, 9), home: dubai), [])
     }
 }

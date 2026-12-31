@@ -194,6 +194,8 @@ final class TripMaker: ObservableObject {
     /// A city they named while changing a trip with several: offered first when asked where they are.
     private var named: TripCity?
     private var goes = false
+    /// Planned again for something new in the calendar. It isn't one of the changes that are counted.
+    private var around = false
     /// A trip that moves to another month, until its days are chosen.
     private var moving: BuiltTrip?
     /// The problem is the place, not the line: trying again finds the same.
@@ -210,7 +212,7 @@ final class TripMaker: ObservableObject {
         // Before anything is read or asked.
         guard API.token != nil else { needsAccount = true; return }
         let sentence = o.sentence
-        goes = o.goes
+        goes = o.goes; around = o.around
         ask = TripAsk.read(sentence, today: today)
         let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
         slots = was?.wants.map(Set.init) ?? TripDays.usual(Self.outings(store))
@@ -221,7 +223,7 @@ final class TripMaker: ObservableObject {
             if ask.around != nil, ask.first == nil { moving = was; ask.country = was.country; ask.length = ask.length ?? was.first.days(to: was.last) + 1 } else { carry(was) }
             country = ask.country
         }
-        if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
+        if goes, let c = ask.country, around || TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
             scene.begin(country: c, cities: (!ask.cities.isEmpty ? ask.cities : ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
         }
@@ -252,7 +254,7 @@ final class TripMaker: ObservableObject {
         old = t
         let long = t.first.days(to: t.last), said = ask.city != nil || ask.first != nil || ask.length != nil || ask.shift != nil || ask.grow != nil
         // Said nothing else: other places than now. And never yesterday's dinner again tonight.
-        avoid = Set(t.days.filter { !said || $0.day < today }.flatMap(\.meals).compactMap { $0.spot?.id })
+        avoid = Set(t.days.filter { !(said || around) || $0.day < today }.flatMap(\.meals).compactMap { $0.spot?.id })
         let move = ask.first == nil ? ask.shift ?? 0 : 0, more = ask.grow ?? 0
         let a = max(ask.first ?? t.first.adding(move), today)
         // Moved, it's as long as it was. One already under way still ends when it did, and "five days" counts the days they've had.
@@ -328,7 +330,7 @@ final class TripMaker: ObservableObject {
 
     private func next() async {
         guard let country else { step = .place; return }
-        guard TripRules.allows(country) else { step = .pro; return }
+        guard around || TripRules.allows(country) else { step = .pro; return }
         if known.isEmpty { known = await cities(country) }
         if !calendarRead {
             switch CalendarWatch.tripAccess {
@@ -532,7 +534,7 @@ final class TripMaker: ObservableObject {
         // Free, there's one trip, and this is it now.
         let was = old ?? (Pro.shared.works ? nil : BuiltTrips.shared.all.first { $0.country == t.country && $0.last >= today })
         // Only a new plan counts: not one that failed, was left halfway or came back the same.
-        t.redone = TripRules.made(t.country, new: was.map { !TripDays.same($0.days, t.days) } ?? true) ?? was?.redone
+        t.redone = around ? was?.redone : TripRules.made(t.country, new: was.map { !TripDays.same($0.days, t.days) } ?? true) ?? was?.redone
         if Pro.shared.notSold || was?.whole == true { t.whole = true }
         BuiltTrips.shared.add(t, for: was?.id)
         Self.keepSeen()

@@ -126,12 +126,14 @@ struct TripsView: View {
                         say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))
                     }
                 }
+                TripConnectCard()
                 list
             }
             .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
             .readableColumn()
         }
         .scrollDismissesKeyboard(.interactively)
+        .readsCalendar()
         // Once the keyboard is up, the button under the field stands clear of it.
         .task(id: typing) {
             guard typing else { return }

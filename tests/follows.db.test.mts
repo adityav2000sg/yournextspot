@@ -269,3 +269,14 @@ each("a new follower in Activity says whether you follow them back", async ({ jo
   const news = (await a.call("GET", "/activity?follows=1")).items.find((i: Json) => i.kind === "followed");
   assert.deepEqual(news.relation, { youFollow: "none", followsYou: "following", friends: false });
 });
+
+each("the pulse beats for a request, a yes and a new follower", async ({ join }) => {
+  const a = await join("Ana", "private"), b = await join("Ben", "public"), c = await join("Cara", "public");
+  let last = (await a.call("GET", "/pulse")).stamp;
+  const changed = async (what: string, yes = true) => { const now = (await a.call("GET", "/pulse")).stamp; assert.equal(now !== last, yes, what); last = now; };
+  await changed("nothing", false);
+  await b.follow(a); await changed("asked");
+  await a.call("POST", `/followers/${b.id}/accept`); await changed("said yes");
+  await b.follow(c); await changed("someone else's", false);
+  await b.call("DELETE", `/follow/${a.id}`, undefined, 204).catch(() => {}); await changed("stopped following");
+});

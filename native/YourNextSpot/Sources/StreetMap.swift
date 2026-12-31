@@ -52,8 +52,8 @@ struct StreetMap: View {
                 }
                 if topInset > 0 {
                     // Street names pass under the clock: gone by there, back by the buttons.
-                    LinearGradient(stops: [.init(color: Theme.ground, location: 0.5), .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 84).frame(maxHeight: .infinity, alignment: .top)
+                    LinearGradient(stops: [.init(color: Theme.ground, location: 0.62), .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 100).frame(maxHeight: .infinity, alignment: .top)
                 }
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
             }

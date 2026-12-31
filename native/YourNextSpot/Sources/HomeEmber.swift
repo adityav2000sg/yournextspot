@@ -200,7 +200,10 @@ private struct ListCover: View {
         .onReceive(PlaceImages.shared.changed) { id in
             if places.contains(where: { $0.id == id }) { withAnimation(Weight.fade) { pictured = found } }
         }
-        .task(id: places.prefix(4).map(\.id)) { for p in places.prefix(4) { _ = await PlaceImages.shared.image(for: p, size: CGSize(width: 120, height: 120)) } }
+        .task(id: places.prefix(4).map(\.id)) {
+            for p in places.prefix(4) { _ = await PlaceImages.shared.image(for: p, size: CGSize(width: 120, height: 120)) }
+            if pictured != found { pictured = found }   // a photo of yours that's gone since: its spot's name again, not an empty square
+        }
     }
 
     private func thumb(_ i: Int, _ w: CGFloat, _ h: CGFloat) -> some View {

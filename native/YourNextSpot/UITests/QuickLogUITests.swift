@@ -149,11 +149,13 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Priya will get a notification to add their own rating."].waitForExistence(timeout: 3)); XCTAssertTrue(face.isSelected); shot("friend")
 
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add photos or videos'")).firstMatch
-        show(add); shot("photos"); add.tap()
+        // Apple's note about private access belongs to Apple's own window, never to our form.
+        show(add); shot("photos")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Private Access'")).firstMatch.exists, "Apple's note is on the form")
+        add.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 20), "No photos to pick from"); sleep(2); shot("picker")
         XCTAssertFalse(app.alerts.firstMatch.exists || XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "It asked for the library")
-        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Private Access'")).firstMatch.exists, "Apple's note about private access is there")
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
         let level = app.buttons["Collections"].firstMatch
         XCTAssertTrue(level.waitForExistence(timeout: 5))
@@ -195,7 +197,8 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add to that visit"].waitForExistence(timeout: 8), "Closing it lost the visit")
     }
 
-    /// Something added and then closed: it asks first, and the visit stays either way.
+    /// Something added and then closed: it asks whether to keep that. Discard leaves the visit as the verdict made it; Keep,
+    /// here after a pull down, saves it and goes home without the card to share.
     func testClosedWithSomethingAdded() {
         launch(here: "cicheti")
         logIt()
@@ -204,10 +207,34 @@ final class QuickLogUITests: XCTestCase {
         let face = app.buttons["Priya"].firstMatch
         show(face); face.tap(); sleep(1)
         app.buttons["Close"].firstMatch.tap()
-        let discard = app.buttons["Discard changes"].firstMatch
-        XCTAssertTrue(discard.waitForExistence(timeout: 5), "It threw Priya away without a word"); sleep(1); shot("discard"); discard.tap(); sleep(6)
+        asksToKeep("keep-x"); app.buttons["Discard"].firstMatch.tap(); sleep(7)
+        logIt(); addToIt()
+        XCTAssertFalse(face.isSelected, "Discard kept Priya")
+        app.buttons["Cancel"].firstMatch.tap(); sleep(2)
+
         logIt()
-        XCTAssertTrue(app.buttons["Add to that visit"].waitForExistence(timeout: 8), "The visit went with it")
+        XCTAssertTrue(app.buttons["Log separately"].waitForExistence(timeout: 8)); app.buttons["Log separately"].tap()
+        app.say("Would go back")
+        saved(nil)
+        show(face); face.tap(); sleep(1)
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        app.navigationBars["Logged"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        asksToKeep("keep-pulled"); app.buttons["Keep"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Logged"].waitForNonExistence(timeout: 8), "Keep didn't close it"); sleep(1); shot("kept")
+        XCTAssertFalse(app.buttons["Show it off"].exists, "A card nobody asked for")
+        sleep(6); logIt(); addToIt()
+        XCTAssertTrue(face.isSelected, "Keep lost Priya")
+    }
+
+    private func asksToKeep(_ name: String) {
+        XCTAssertTrue(app.staticTexts["Keep what you added?"].waitForExistence(timeout: 6), "It didn't ask"); sleep(1); shot(name)
+        XCTAssertTrue(app.staticTexts["Your visit is already saved."].exists)
+    }
+    /// Logged here already today: into that visit, with everything on it.
+    private func addToIt() {
+        let add = app.buttons["Add to that visit"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8), "The visit is gone"); add.tap()
+        XCTAssertTrue(app.navigationBars["Edit visit"].waitForExistence(timeout: 8)); sleep(1)
     }
 
     // MARK: Half-way, twice, and no signal

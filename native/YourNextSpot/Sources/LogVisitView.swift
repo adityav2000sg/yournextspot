@@ -129,6 +129,10 @@ struct LogVisitView: View {
     /// What the form looked like once filled in, so Cancel can tell whether anything changed.
     @State private var baseline: String?
     @State private var confirmDiscard = false
+    /// A dish is still in its field: closing would lose that too.
+    @State private var typingDish = false
+    /// Closed with "Keep": saved, and no card to share.
+    @State private var quietly = false
     /// Keeps what's on the form while it isn't saved (FormDraft).
     @State private var keeper = DraftKeeper()
     /// It came back from the last time.
@@ -551,9 +555,13 @@ struct LogVisitView: View {
                     Group {
                         if fresh != nil { CloseButton { leave() } } else { Button("Cancel") { leave() } }
                     }
-                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                            Button("Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
+                        .confirmationDialog(fresh != nil ? "Keep what you added?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            // A split that doesn't add up can't be saved yet.
+                            if fresh != nil, splitProblem == nil { Button("Keep") { quietly = true; save() } }
+                            Button(fresh != nil ? "Discard" : "Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
                             Button("Keep editing", role: .cancel) {}
+                        } message: {
+                            if fresh != nil { Text("Your visit is already saved.") }
                         }
                 }
                 if let fresh {
@@ -662,7 +670,9 @@ struct LogVisitView: View {
                 PastVisits.shared.logScreenClosed()
             }
         }
-        .interactiveDismissDisabled(changed && savedVisit == nil)
+        .interactiveDismissDisabled((changed || typingDish) && savedVisit == nil)
+        // Pulled down with something on it: the same question as the X.
+        .background { if fresh != nil { PulledDown { if !saving, savedVisit == nil { confirmDiscard = true } } } }
         .sessionErrors()
     }
 
@@ -1131,6 +1141,7 @@ struct LogVisitView: View {
                 keeper.finish(draftKey, saved: false)
                 result = fresh.result
                 clipsSaved = true; saving = false
+                if quietly { dismiss(); return }
                 savedVisit = store.visits.first { $0.id == editing.id } ?? editing
                 return
             }
@@ -1231,7 +1242,7 @@ struct LogVisitView: View {
             dismiss()
             PastVisits.shared.logScreenClosed()
         } else {
-            savedVisit = visit
+            if quietly { Haptics.verdictSaved(); dismiss() } else { savedVisit = visit }
         }
     }
 
@@ -1415,7 +1426,11 @@ struct LogVisitView: View {
                     }
                     DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
                                    onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
-                                   onTyping: { keeper.typing = $0; keeper.soon(draftKey, snap) })
+                                   onTyping: {
+                                                   keeper.typing = $0; keeper.soon(draftKey, snap)
+                                                   let some = !$0.trimmingCharacters(in: .whitespaces).isEmpty
+                                                   if typingDish != some { typingDish = some }
+                                               })
                 } else {
                     TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                         .font(Typo.body)
@@ -1512,7 +1527,7 @@ struct LogVisitView: View {
     }
 
     private func leave() {
-        if changed { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() }
+        if changed || typingDish { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() }
     }
 
     private var scoreCard: some View {
@@ -2028,5 +2043,39 @@ enum VibeWords {
         guard unfinished else { return }
         while unfinished { try? await Task.sleep(for: .milliseconds(300)) }
         try? await Task.sleep(for: .milliseconds(700))   // the sheet slides away first
+    }
+}
+
+/// Says when a sheet that can't be pulled away is pulled down. SwiftUI keeps its own delegate on the sheet: everything else goes on to that.
+private struct PulledDown: UIViewControllerRepresentable {
+    var tried: () -> Void
+    func makeUIViewController(context: Context) -> Watcher { Watcher() }
+    func updateUIViewController(_ v: Watcher, context: Context) { v.ear.tried = tried; v.listen() }
+    static func dismantleUIViewController(_ v: Watcher, coordinator: ()) { v.stop() }
+
+    final class Watcher: UIViewController {
+        let ear = Ear()
+        private weak var sheet: UIPresentationController?
+        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); listen() }
+        func listen() {
+            var top: UIViewController = self
+            while let p = top.parent { top = p }
+            guard view.window != nil, let s = top.presentationController, top.presentingViewController != nil, s.delegate !== ear else { return }
+            ear.first = s.delegate as? NSObject
+            s.delegate = ear
+            sheet = s
+        }
+        func stop() { if let sheet, sheet.delegate === ear { sheet.delegate = ear.first as? UIAdaptivePresentationControllerDelegate } }
+    }
+
+    final class Ear: NSObject, UIAdaptivePresentationControllerDelegate {
+        nonisolated(unsafe) weak var first: NSObject?
+        var tried: () -> Void = {}
+        func presentationControllerDidAttemptToDismiss(_ c: UIPresentationController) {
+            (first as? UIAdaptivePresentationControllerDelegate)?.presentationControllerDidAttemptToDismiss?(c)
+            tried()
+        }
+        override func responds(to s: Selector!) -> Bool { super.responds(to: s) || first?.responds(to: s) == true }
+        override func forwardingTarget(for s: Selector!) -> Any? { first?.responds(to: s) == true ? first : super.forwardingTarget(for: s) }
     }
 }

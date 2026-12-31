@@ -668,8 +668,8 @@ struct EmberAreas: View {
         let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            // Home is somewhere you keep going back to.
-            Poster(line: (ranked.first?.n ?? 0) >= 3 ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
+            // Home is somewhere you keep going back to, more than anywhere else.
+            Poster(line: (ranked.first?.n ?? 0) >= 3 && (ranked.count < 2 || ranked[1].n < ranked[0].n) ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
                    : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
             VStack(spacing: 0) {
                 ForEach(ranked.prefix(Self.shown), id: \.stamp.id) { a in

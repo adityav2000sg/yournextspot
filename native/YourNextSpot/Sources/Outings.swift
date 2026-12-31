@@ -376,12 +376,14 @@ final class OutingStore: ObservableObject {
 
     /// The bill on a visit you've said yes to, for the form. The yes goes along again: the first may still be on its way,
     /// and until it's there the bill isn't shown.
-    func billAfterYes(_ id: String) async -> OutingBill? {
-        guard !AppConfig.demo else { return byId[id]?.bill }
+    func billAfterYes(_ id: String) async -> OutingBill? { await afterYes(id)?.bill }
+    /// The visit as the server shows it once you've said yes.
+    func afterYes(_ id: String) async -> Outing? {
+        guard !AppConfig.demo else { return byId[id] }
         struct R: Decodable { let outing: Outing }
         let who = Store.shared.owner
         guard let r: R = try? await API.call("POST", "/outings/\(id)/accept"), Store.shared.owner == who else { return nil }
-        return r.outing.bill
+        return r.outing
     }
 
     private func sendYes(_ id: String) {
@@ -572,6 +574,7 @@ final class OutingStore: ObservableObject {
          "visitDate":"\(day)","moment":"Dinner","guests":["Sam"],"you":{"status":"invited"},
          "invitedBy":{"id":"f-arjun","name":"Arjun"},
          "people":[{"id":"f-arjun","name":"Arjun","status":"joined"},{"id":"f-mei","name":"Mei","status":"invited"}],
+         \(Launch.has("-inviteBill") ? "\"bill\":{\"currency\":\"\(DemoSpots.money)\",\"total\":90,\"mode\":\"even\",\"parts\":[{\"userId\":\"me\"},{\"userId\":\"f-arjun\"}]},\"yourShare\":45,\"paidBy\":\"u:f-arjun\"," : "")
          "yourMatch":null,"edited":null}
         """
         let shared = """
@@ -610,6 +613,16 @@ struct OutingInviteSheet: View {
     @State private var answers: CGFloat = 0
     /// The shared visit whose full form is open. Held here, so the form always saves to the visit it was opened for.
     @State private var form: OutingRef?
+
+    /// "Priya paid the bill. Your part is S$45.00."
+    @State private var owed: String?
+    private static func owed(_ o: Outing) -> String? {
+        guard let bill = o.bill, let part = o.yourShare, part > 0 else { return nil }
+        let mine = Money.exact(bill.currency, part, country: o.place.country ?? "")
+        guard let by = o.paidBy, by != TabKey.me else { return String(localized: "Your part of the bill is \(mine).") }
+        let who = o.people.first { TabKey.of(userId: $0.id, name: nil) == by }?.first ?? o.guestNames.first { TabKey.of(userId: nil, name: $0) == by }
+        return who.map { String(localized: "\($0) paid the bill. Your part is \(mine).") } ?? String(localized: "Your part of the bill is \(mine).")
+    }
 
     /// Never the one before it: the sheet can be handed another visit while it's open.
     private var current: Outing? { outings.byId[outingId] ?? (outing?.id == outingId ? outing : nil) }
@@ -661,8 +674,13 @@ struct OutingInviteSheet: View {
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
         .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? (typeSize > .large || UIScreen.main.bounds.height < 750 ? .large : .fraction(0.9)) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
+        // What they owe comes with the yes: before it, the bill isn't theirs to see.
+        .task(id: saidYes || current?.accepted == true) {
+            guard let o = current, o.invited, saidYes || o.accepted, let now = await outings.afterYes(outingId), !Task.isCancelled else { return }
+            withAnimation(Weight.fade) { owed = Self.owed(now) }
+        }
         .task(id: outingId) {
-            outing = nil; loaded = false; saidYes = false; picked = nil
+            outing = nil; loaded = false; saidYes = false; picked = nil; owed = nil
             let o = await outings.get(outingId)
             guard !Task.isCancelled else { return }
             outing = o
@@ -754,6 +772,10 @@ struct OutingInviteSheet: View {
                 }
             }
         }
+        if let owed {
+            Text(owed).font(Typo.headline).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("invite.owed")
+        }
         VStack(spacing: 4) {
             Button("Add photos, dishes and the bill") { form = OutingRef(id: o.id) }.buttonStyle(.quiet)
             Button("Later") { dismiss() }
@@ -777,7 +799,7 @@ struct OutingInviteSheet: View {
     private func others(_ o: Outing) -> String { Outing.list(o.names.filter { $0 != o.inviterName }) }
 
     private func when(_ o: Outing) -> String {
-        let d = o.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let d = o.visitDate.dayWords
         return [d, o.moment.map(loc)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
     }
 }

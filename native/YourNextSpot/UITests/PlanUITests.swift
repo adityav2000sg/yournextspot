@@ -63,6 +63,17 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["chat.plan.change"].firstMatch.waitForExistence(timeout: 10), "It didn't open the chat"); look(app, "its chat")
     }
 
+    /// Added to a visit with a bill: after "I was there" it says what your part is and who paid.
+    func testAnInviteSaysWhatYouOwe() {
+        let app = open("-invite", "-inviteBill")
+        let yes = app.buttons["I was there"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["invite.owed"].exists, "The bill shows before the answer"); look(app, "asked"); yes.tap()
+        let owed = app.staticTexts["invite.owed"]
+        XCTAssertTrue(owed.waitForExistence(timeout: 8), "It doesn't say what's owed"); look(app, "owed")
+        XCTAssertTrue(owed.label.contains("Arjun paid the bill") && owed.label.contains("45"), owed.label)
+    }
+
     /// A table booked in Chili is at the top of Trips, and opens its place.
     func testATableIsOnTrips() {
         let app = open("-tab", "trips", "-outBooked", "-outTable", "7200")

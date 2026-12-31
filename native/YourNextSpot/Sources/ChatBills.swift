@@ -138,7 +138,7 @@ struct CrewBillCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(outing.place.name).typo(.section).foregroundStyle(Ember.ink)
-                    Text(outing.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text(outing.visitDate.dayWords).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
                 OutingBillCard(outing: outing, bill: bill)

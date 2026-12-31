@@ -699,7 +699,7 @@ final class CalendarWatch: ObservableObject {
         let c = UNMutableNotificationContent()
         c.title = b.count == 1 ? String(localized: "You went to \(first.place.name)") : String(localized: "\(b.count) spots from your calendar")
         let second = b[min(1, b.count - 1)].place.name
-        c.body = b.count == 1 ? String(localized: "On \(first.when.formatted(.dateTime.weekday(.wide).day().month())). How was it? Add it to your map.")
+        c.body = b.count == 1 ? String(localized: "On \(first.when.dayWords). How was it? Add it to your map.")
                               : b.count > 2 ? String(localized: "\(first.place.name) and \(second) and more are waiting to go on your map.")
                               : String(localized: "\(first.place.name) and \(second) are waiting to go on your map.")
         c.threadIdentifier = "calendar"

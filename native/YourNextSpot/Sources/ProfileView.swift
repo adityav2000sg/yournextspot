@@ -662,7 +662,7 @@ struct AboutPage: View {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
             } footer: {
                 // OpenStreetMap's licence asks for this credit wherever its data shows. The outlines drawn while a trip
-                // is made, city counts, neighbourhoods in Dubai and New York, opening hours and the "good to know" details come from it. The outlines reach us through
+                // is made, city counts, neighbourhoods in Dubai, New York and London, opening hours and the "good to know" details come from it. The outlines reach us through
                 // Overture Maps, some of them from Esri and geoBoundaries, whose licences ask for their names too.
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City outlines, city counts, neighbourhoods, opening hours and spot details © OpenStreetMap contributors. City outlines also from Overture Maps, Esri and geoBoundaries.")

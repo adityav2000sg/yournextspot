@@ -613,8 +613,6 @@ extension Place {
     static func cleanArea(_ raw: String?, country: String = "", at spot: CLLocationCoordinate2D? = nil) -> String? {
         guard let s = raw.map({ Precinct.plain($0, country: country).trimmingCharacters(in: .whitespacesAndNewlines) }), !s.isEmpty else { return nil }
         if let spot, Precinct.tooWide(s, at: spot) { return nil }
-        // Melbourne's council wards ("Nicholls Ward", which is Fitzroy) are nobody's neighbourhood.
-        if country.uppercased() == "AU", s.hasSuffix(" Ward") { return nil }
         // Indonesia's regencies are as wide as a county.
         if country.uppercased() == "ID", s.hasPrefix("Kabupaten ") { return nil }
         if country.uppercased() == "ID", s.hasPrefix("Kecamatan ") { return cleanArea(String(s.dropFirst(10)), country: country, at: spot) }
@@ -640,16 +638,20 @@ extension Place {
         if let c = pm.location?.coordinate, let p = Precinct.name(at: c, street: pm.thoroughfare) { return p }
         let country = pm.isoCountryCode ?? ""
         let skip = Set([pm.locality, name].compactMap { $0?.lowercased() })
-        // Hong Kong's towns are what Apple has as the city ("Wan Chai"), and the city is Hong Kong itself.
-        let c = pm.location?.coordinate
-        let state = cityState(country: country, lat: c?.latitude ?? 0, lng: c?.longitude ?? 0)
-        if state != nil, (pm.subLocality ?? "").isEmpty, let town = cleanArea(pm.locality, country: country, at: c),
-           !town.lowercased().hasPrefix(state!.lowercased()), !unreadable(town) { return town }
+        if let t = town(pm) { return t }
         let options: [String?] = [pm.subLocality] + (pm.areasOfInterest ?? []).map { Optional($0) } + [pm.thoroughfare, pm.subAdministrativeArea]
         for o in options {
             if let a = cleanArea(o, country: country, at: pm.location?.coordinate), !skip.contains(a.lowercased()) { return a }
         }
         return ""
+    }
+
+    /// Hong Kong's towns are what Apple has as the city ("Wan Chai"), and the city is Hong Kong itself.
+    static func town(_ pm: CLPlacemark) -> String? {
+        let c = pm.location?.coordinate, country = pm.isoCountryCode ?? ""
+        guard let state = cityState(country: country, lat: c?.latitude ?? 0, lng: c?.longitude ?? 0), (pm.subLocality ?? "").isEmpty,
+              let t = cleanArea(pm.locality, country: country, at: c), !t.lowercased().hasPrefix(state.lowercased()), !unreadable(t) else { return nil }
+        return t
     }
 
     /// This spot's neighbourhood, tidied (also fixes names saved before the rules above).

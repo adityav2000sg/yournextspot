@@ -176,34 +176,35 @@ struct MapSense: Sendable {
         var isNear = false
         if case .near = was { isNear = true }
         let town = town(v, was: was)
-        if v.width < Self.nearTo * (isNear ? 1.08 : 1) { return dots.contains { $0.cc != nil } || town != nil ? .near(town) : nil }
+        if v.width < Self.nearTo * (isNear ? 1.08 : 1) { return .near(town) }
         if let town { return .city(town) }
-        let land = dots.compactMap { x in x.cc.map { (cc: $0, d: x.d, w: x.w) } }
+        // Hong Kong and Macau are places of their own until China fills the screen round them.
+        let land = dots.compactMap { x in x.cc.map { (cc: v.width > 250 && ($0 == "HK" || $0 == "MO") ? "CN" : $0, d: x.d, w: x.w) } }
         guard !land.isEmpty else { return nil }
         // Close enough for a town, and none of the ones on the phone: asked for once the map stops.
         if v.width < 24, land.contains(where: { MapView2D.off($0.d.x, $0.d.y) < 0.4 }) { return .near(nil) }
 
-        // Half the world or more, whatever is in it.
-        if v.width / max(0.05, cos(v.lat * .pi / 180)) > 15_000 * (was == .world ? 0.92 : 1) { return .world }
+        // A whole side of the earth, whatever is in it: a phone this wide shows it from nearly pole to pole.
+        if v.width / max(0.3, cos(v.lat * .pi / 180)) > 6_800 * (was == .world ? 0.92 : 1) { return .world }
 
         let all = land.reduce(0) { $0 + $1.w }
         var by: [String: Double] = [:]
         for l in land { by[l.cc, default: 0] += l.w / all }
-        // A country that's all on the screen, or under its middle, is what you're looking at, more than a bigger one that runs off it.
-        let middle = land.filter { MapView2D.off($0.d.x, $0.d.y) < 0.3 }.map(\.cc)
-        func central(_ cc: String) -> Double { middle.isEmpty ? 0 : Double(middle.filter { $0 == cc }.count) / Double(middle.count) }
-        var score = by.map { cc, share in (cc: cc, n: share * (1 + 2.5 * inView(cc, v)) * (1 + 0.8 * central(cc)) * (was == .country(cc) ? 1.15 : 1)) }
+        // Whatever it's called has to be under the middle too, so going straight out never says Oman over Dubai, or Spain over Porto.
+        // A country that's all on the screen is what you're looking at, more than a bigger one that runs off it.
+        let middle = underMiddle(v) ?? { ($0.cc, $0.d.lng) }(land.min { MapView2D.off($0.d.x, $0.d.y) < MapView2D.off($1.d.x, $1.d.y) }!)
+        var score = by.map { cc, share in (cc: cc, n: share * (1 + 2.5 * inView(cc, v)) * (cc == middle.cc ? 1.8 : 1) * (was == .country(cc) ? 1.15 : 1)) }
         score.sort { ($0.n, $1.cc) > ($1.n, $0.cc) }
         let sum = score.reduce(0) { $0 + $1.n }
-        let top = score[0]
-        let isMost = top.n / sum >= (central(top.cc) >= 0.5 ? 0.55 : 0.78)
-        // Far out, only one that's mostly on the screen: a corner of Russia isn't what a map of Japan's seas shows.
-        if v.width < 1_000 ? (v.width < 350 || top.n / sum >= 0.42 || Self.parts[top.cc] == nil) : isMost && (v.width < 3_000 || inView(top.cc, v) >= 0.6) { return .country(top.cc) }
+        let own = (score.first { $0.cc == middle.cc }?.n ?? 0) / sum
+        if v.width < 350 || own >= (v.width < 1_000 ? 0.35 : 0.55) { return .country(middle.cc) }
+        // Over a border, close enough that the part of the world says too little: Geneva, with France all round it.
+        if v.width < 700, Self.parts[middle.cc] == nil, score[0].n / sum >= 0.5 { return .country(score[0].cc) }
 
-        func share(_ part: (String, Double) -> String?) -> [(id: String, n: Double)] {
+        func share(_ part: @escaping (String, Double) -> String?) -> [(id: String, n: Double)] {
             var n: [String: Double] = [:]
             for l in land { if let p = part(l.cc, l.d.lng) { n[p, default: 0] += l.w / all } }
-            return n.map { ($0.key, $0.value) }.sorted { ($0.n, $1.id) > ($1.n, $0.id) }
+            return n.map { (id: $0.key, n: $0.value) }.filter { $0.id == part(middle.cc, middle.lng) }.sorted { ($0.n, $1.id) > ($1.n, $0.id) }
         }
         let parts = share { c, _ in Self.parts[c] }, wide = share { Self.continent($0, lng: $1) }
         func holds(_ s: (id: String, n: Double)?, _ line: Double) -> Bool { s.map { $0.n >= (was == .region($0.id) ? line - 0.06 : line) } ?? false }
@@ -213,13 +214,27 @@ struct MapSense: Sendable {
         let americas = wide.filter { $0.id == "003" || $0.id == "005" }.reduce(0) { $0 + $1.n }
         if holds(("019", americas), 0.68) { return .region("019") }
         // Two that share the screen between them, each a real part of it: "Africa and Middle East".
-        let either = share { Self.parts[$0] == "ME" ? "ME" : Self.continent($0, lng: $1) }.filter { $0.id != "AQ" }
-        if either.count > 1, either[1].n >= 0.2, either[0].n + either[1].n >= (was == .regions(min(either[0].id, either[1].id), max(either[0].id, either[1].id)) ? 0.76 : 0.82) {
-            return .regions(min(either[0].id, either[1].id), max(either[0].id, either[1].id))
+        func half(_ c: String, _ lng: Double) -> String? { Self.parts[c] == "ME" ? "ME" : Self.continent(c, lng: lng) }
+        var halves: [String: Double] = [:]
+        for l in land { if let h = half(l.cc, l.d.lng), h != "AQ" { halves[h, default: 0] += l.w / all } }
+        if let one = share(half).first, let two = halves.filter({ $0.key != one.id }).max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), two.value >= 0.2 {
+            let a = min(one.id, two.key), b = max(one.id, two.key)
+            if one.n + two.value >= (was == .regions(a, b) ? 0.64 : 0.7) { return .regions(a, b) }
         }
-        // Nothing fills it, but it's far from the whole world: what there is most of.
-        if v.width < 6_000, let most = either.first { return .region(most.id) }
+        // Nothing fills it, but it's far from the whole world: the part under the middle.
+        if let most = share(half).first { return .region(most.id) }
         return .world
+    }
+
+    /// The country in the middle, or just off it when that's a harbour or a river mouth: Manhattan, Istanbul.
+    private func underMiddle(_ v: MapView2D) -> (cc: String, lng: Double)? {
+        for km in [0.0, 8, 25, 60] where km < v.width / 2 {
+            for i in 0..<(km == 0 ? 1 : 8) {
+                let a = Double(i) * .pi / 4, d = v.dot(km * cos(a) / (v.width / 2), km * sin(a) / (v.height / 2))
+                if let cc = outlines.country(lat: d.lat, lng: d.lng) { return (v.width > 250 && (cc == "HK" || cc == "MO") ? "CN" : cc, d.lng) }
+            }
+        }
+        return nil
     }
 
     /// How much of a country's box is on the screen, 0 to 1.
@@ -244,7 +259,7 @@ struct MapSense: Sendable {
             let p = v.place(t.lat, t.lng)
             let shape = t.outline.isEmpty ? nil : shapes[t.outline]
             let km = max(abs(p.x) * v.width, abs(p.y) * v.height) / 2
-            guard km < (shape == nil ? v.height : v.height + 120) else { continue }
+            guard km < v.height + (shape == nil ? t.reach : 120) else { continue }
             let lead = t.id == held ? 1.1 : 1
             // An outline can be far wider than its number of people says: Dubai, Bali.
             let across = shape.map { max(($0.east - $0.west) * 111.32 * cos(t.lat * .pi / 180), ($0.north - $0.south) * 111.32) } ?? 0
@@ -256,7 +271,8 @@ struct MapSense: Sendable {
                 off = shape.holds(.init(lat: v.lat, lng: v.lng)) ? 0 : off
                 if off > 0 { for q in dots where shape.holds(.init(lat: q.lat, lng: q.lng)) { off = min(off, MapView2D.off(q.x, q.y)) } }
             }
-            guard off < 1 else { continue }
+            // Far out, a city has to be near the middle to name it: Birmingham isn't what a map of Bath and Bristol shows.
+            guard off < (v.width > 60 ? 0.7 : 1) else { continue }
             // Close in, the town you're over is the one, however big its neighbour is.
             let score = t.people.squareRoot() * exp(-3.2 * off * off) * lead * (off == 0 && v.width < 25 ? 1.6 : 1)
             if score > best?.1 ?? 0 { best = (t, score) }

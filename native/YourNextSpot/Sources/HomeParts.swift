@@ -26,10 +26,10 @@ struct HomeHero: View {
     @State private var named = MapName()
     /// The name's line over the search bar, and what it adds to the top of the map: the map is that much taller, so the pins keep
     /// the room they had.
-    static let nameHeight: CGFloat = 28
-    static var nameLine: CGFloat { short ? 32 : 40 }
+    static let nameHeight: CGFloat = 36
+    static var nameLine: CGFloat { short ? 44 : 48 }
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
-    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + nameLine }
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + (short ? 32 : 40) }
 
     static var short: Bool { UIScreen.main.bounds.height < 700 }
 
@@ -142,7 +142,7 @@ struct HomeHero: View {
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 .safeAreaPadding(.bottom, Self.lip)   // Apple's mark stays in sight above the page
                 .allowsHitTesting(false)
-                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx.camera); place(bunches, proxy, g.size) }
+                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx); place(bunches, proxy, g.size) }
                 // Another kind picked, or a spot logged: the camera may not move, but the pins do.
                 .onChange(of: bunches.map(\.id)) { place(bunches, proxy, g.size) }
                 // The size is part of it: the first pass can come before there is one.
@@ -196,7 +196,9 @@ struct HomeHero: View {
             }
 
             VStack(spacing: Self.short ? 8 : 12) {
-                HomePlaceName(named: named, before: city.id.isEmpty ? "" : locCity(city.name))
+                // Words only, nothing to tap: a touch goes through to the map, which opens the full one.
+                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), height: Self.nameHeight, id: "home.place")
+                    .frame(maxWidth: .infinity, minHeight: Self.nameHeight, alignment: .leading).allowsHitTesting(false)
                 HStack(spacing: 12) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {

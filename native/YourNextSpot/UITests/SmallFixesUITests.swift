@@ -120,6 +120,8 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.label)")
         XCTAssertTrue(name.label.contains("Singapore"), "It says \(name.label)")
         XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 40)
+        // On a surface of its own, as tall as the buttons under the search bar, and only as wide as its words.
+        XCTAssertGreaterThanOrEqual(name.frame.height, 34); XCTAssertLessThan(name.frame.maxX, app.frame.width - 16)
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
     }
 

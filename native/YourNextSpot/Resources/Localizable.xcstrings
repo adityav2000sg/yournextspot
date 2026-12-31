@@ -129265,6 +129265,35 @@
         }
       }
     },
+    "Middle East": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oriente Medio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oriente Médio"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Médio Oriente"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bliski Wschód"
+          }
+        }
+      }
+    },
     "%@, %@": {
       "extractionState": "manual",
       "localizations": {

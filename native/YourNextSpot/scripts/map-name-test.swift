@@ -1,44 +1,69 @@
-// What the map calls itself at each zoom. Run on the Mac, from native/YourNextSpot. MapName.swift has views in it, so only its
-// first half is taken:
-//   mkdir -p /tmp/mapname && sed '/^@MainActor/,$d' Sources/MapName.swift > /tmp/mapname/MapLevel.swift && cp scripts/map-name-test.swift /tmp/mapname/main.swift && swiftc -swift-version 5 -o /tmp/mapname/t /tmp/mapname/MapLevel.swift /tmp/mapname/main.swift && /tmp/mapname/t Resources/outlines.json
+// What the map calls itself, from the street to the world, over 47 places. Run it with scripts/map-name-test.sh.
 import Foundation
 
-let o = Outlines(data: FileManager.default.contents(atPath: CommandLine.arguments[1]))
+func f(_ p: String) -> Data? { FileManager.default.contents(atPath: "Resources/" + p + ".json") }
+let sense = MapSense(outlines: Outlines(data: f("outlines")), towns: Town.read(f("map-towns")), shapes: CityShape.read(f("city-outlines")!))
+let words = ["ME": "Middle East", "035": "Southeast Asia", "030": "East Asia", "034": "South Asia", "013": "Central America", "029": "Caribbean", "002": "Africa", "142": "Asia", "150": "Europe",
+             "009": "Oceania", "003": "North America", "005": "South America", "019": "Americas"]
+func say(_ m: MapSpot?) -> String {
+    switch m {
+    case nil: "water"
+    case .world: "Worldwide"
+    case .region(let r): words[r] ?? r
+    case .regions(let a, let b): (words[a] ?? a) + " and " + (words[b] ?? b)
+    case .country(let c): c
+    case .city(let t): t.names[0] + ", " + t.country
+    case .near(let t): "in " + (t?.names[0] ?? "a small place")
+    }
+}
+/// How far up each is: the name may only go up as the map goes out.
+func rank(_ m: MapSpot?) -> Int { switch m { case nil: 0; case .near: 1; case .city: 2; case .country: 3; case .region(let r): ["ME", "035", "030", "034", "013", "029"].contains(r) ? 4 : 5; case .regions: 6; case .world: 7 } }
 var bad = 0
-func at(_ lat: Double, _ lng: Double, _ km: Double, was: MapLevel? = nil) -> MapLevel? {
-    MapLevel.of(km: km, seen: MapLevel.spread(lat: lat, lng: lng, km: km).map { o.country(lat: $0.lat, lng: $0.lng) }, was: was, continent: Outlines.continent)
+func at(_ la: Double, _ lo: Double, _ w: Double, turned: Double = 0, was: MapSpot? = nil) -> MapSpot? { sense.spot(MapView2D(lat: la, lng: lo, width: w, height: w * 2.17, heading: turned), was: was) }
+func check(_ what: String, _ got: MapSpot?, _ want: String) { if say(got) != want { bad += 1; print("BAD  \(what): \(say(got)), wanted \(want)") } }
+
+// Boss's screenshots, 31 December 2026: the middle of each and how wide it was.
+check("Dubai with a corner of Sharjah", at(25.10, 55.36, 52), "Dubai, AE")
+check("all of greater Paris (it said Paray-Vieille-Poste)", at(48.70, 2.38, 105), "Paris, FR")
+check("the 4th in Paris (it said 12th)", at(48.8515, 2.3625, 1.1), "in Paris")
+check("the whole Gulf (it said Saudi Arabia)", at(24, 53.7, 2_470), "Middle East")
+check("Arabia, Iran and East Africa (it said Africa)", at(18.7, 48.2, 4_930), "Middle East")
+check("Home over Dubai", at(25.05, 55.2, 75), "Dubai, AE")
+check("greater Paris, turned a quarter", at(48.70, 2.38, 105, turned: 90), "Paris, FR")
+
+// Countries, coasts and parts of the world.
+for (n, la, lo, w, want) in [("the United States, coast to coast", 39.5, -98.3, 4_300.0, "US"), ("the Emirates", 24.3, 54.4, 330, "AE"), ("Italy", 42.5, 12.5, 900, "IT"), ("Portugal, half of it sea", 39.5, -8.2, 330, "PT"),
+                             ("Japan", 36.5, 138.5, 900, "JP"), ("Fiji, on the date line", -17.8, 178, 300, "FJ"), ("India", 22, 79, 2_600, "IN"), ("Europe", 50, 10, 2_600, "Europe"), ("Africa", 3, 20, 4_500, "Africa"),
+                             ("Southeast Asia", 5, 110, 3_000, "Southeast Asia"), ("South America", -20, -60, 4_300, "South America"), ("Brazil", -13, -53, 3_300, "BR"), ("Australia", -26, 134, 4_000, "AU"),
+                             ("the middle of the Pacific", 0, -140, 900, "water"), ("nearly the whole earth", 20, 10, 9_000, "Worldwide"), ("Bali", -8.45, 115.15, 130, "Bali, ID"), ("Kansas, no town near", 38.4, -99.6, 60, "US")] {
+    check(n, at(la, lo, w), want)
 }
-func check(_ what: String, _ got: MapLevel?, _ want: MapLevel?) {
-    if got == want { print("ok   \(what): \(got?.name(Locale(identifier: "en")) ?? got.map { "\($0)" } ?? "the last name stays")") } else { bad += 1; print("BAD  \(what): got \(String(describing: got)), wanted \(String(describing: want))") }
-}
-// Boss's own example, zooming in on New York.
-check("far out", at(40.7, -74, 30_000), .world)
-check("the Americas", at(39.5, -98.3, 21_000), .continent("019"))
-check("the Americas, from the Caribbean", at(15, -80, 18_000), .continent("019"))
-// 17,000 km off, a phone shows about 4,500 km from side to side: coast to coast.
-check("the whole of the United States", at(39.5, -98.3, 17_000), .country("US"))
-check("closer over Kansas", at(39.5, -98.3, 2_000), .country("US"))
-check("New York", at(40.72, -73.98, 200), .city)
-check("New York, 900 km up", at(40.72, -73.98, 900), .city)
-check("New York, further out", at(40.72, -73.98, 1_800), .country("US"))
-check("Brooklyn", at(40.65, -73.95, 25), .area)
-// Small countries, coasts and open water.
-check("the Emirates", at(24.3, 54.4, 900), .country("AE"))
-check("Dubai", at(25.2, 55.27, 150), .city)
-check("Europe", at(48.5, 10, 9_000), .continent("150"))
-check("Italy", at(42.5, 12.5, 2_500), .country("IT"))
-check("Portugal, half of it sea", at(39.5, -8.6, 1_200), .country("PT"))
-check("Japan", at(36.5, 138.5, 2_500), .country("JP"))
-check("Africa", at(5, 20, 14_000), .continent("002"))
-check("the middle of the Pacific", at(0, -140, 3_000), nil)
-check("the Gulf, off Dubai", at(25.6, 54.6, 1_500), .country("AE"))
 // A small pinch across a line doesn't flip the name back and forth.
-check("just past the city line", at(25.2, 55.27, 360, was: .city), .city)
-check("well past it", at(25.2, 55.27, 700, was: .city), .country("AE"))
-check("just past the world line", at(40, -98, 27_000, was: .continent("019")), .continent("019"))
-check("Fiji, on the date line", at(-17.8, 178, 500), .country("FJ"))
-// Out of a country's own name, with a capital. ("Worldwide" is the app's own word, in its string table.)
-for (l, want) in [("en", "France"), ("es", "Francia"), ("pl", "Francja")] {
-    let got = MapLevel.country("FR").name(Locale(identifier: l)); if got != want { bad += 1; print("BAD  \(l): \(got ?? "nothing")") }
+let paris = at(48.85, 2.35, 200)
+check("just past the city's line", at(48.85, 2.35, 270, was: paris), "Paris, FR"); check("well past it", at(48.85, 2.35, 330, was: paris), "FR")
+check("in and out of a neighbourhood", at(48.85, 2.35, 5.2, was: at(48.85, 2.35, 4)), "in Paris")
+
+// Straight out from the street, over each of these. `city` is what 12 km across must say.
+let places: [(String, Double, Double, String)] = [
+    ("Downtown Dubai", 25.197, 55.274, "Dubai"), ("Dubai Marina", 25.08, 55.14, "Dubai"), ("Sharjah", 25.346, 55.42, "Sharjah"), ("Ajman", 25.41, 55.45, "Ajman"), ("Abu Dhabi", 24.46, 54.37, "Abu Dhabi"), ("Doha", 25.29, 51.53, "Doha"),
+    ("Paris", 48.853, 2.358, "Paris"), ("Boulogne", 48.835, 2.24, "Paris"), ("Westminster", 51.5, -0.13, "London"), ("Canary Wharf", 51.505, -0.02, "London"), ("Bath", 51.38, -2.36, "Bath"),
+    ("Manhattan", 40.75, -73.98, "New York"), ("Brooklyn", 40.678, -73.944, "New York"), ("Queens", 40.72, -73.8, "New York"), ("San Francisco", 37.77, -122.42, "San Francisco"), ("Oakland", 37.80, -122.27, "Oakland"),
+    ("Los Angeles", 34.05, -118.25, "Los Angeles"), ("Santa Monica", 34.02, -118.49, "Los Angeles"), ("Chicago", 41.88, -87.63, "Chicago"), ("Miami", 25.77, -80.19, "Miami"), ("Toronto", 43.65, -79.38, "Toronto"), ("Mexico City", 19.43, -99.13, "Mexico City"),
+    ("Rio", -22.95, -43.2, "Rio de Janeiro"), ("São Paulo", -23.55, -46.64, "São Paulo"), ("Buenos Aires", -34.6, -58.4, "Buenos Aires"), ("Singapore", 1.29, 103.85, "Singapore"), ("Delhi", 28.61, 77.21, "Delhi"), ("Mumbai", 19.02, 72.85, "Mumbai"),
+    ("Tokyo", 35.68, 139.76, "Tokyo"), ("Osaka", 34.69, 135.5, "Osaka"), ("Seoul", 37.56, 126.98, "Seoul"), ("Bangkok", 13.75, 100.5, "Bangkok"), ("Phuket", 7.9, 98.35, "Phuket"), ("Kuta", -8.72, 115.17, "Bali"), ("Hong Kong", 22.28, 114.16, "Hong Kong"),
+    ("Fitzroy", -37.8, 144.98, "Melbourne"), ("Sydney", -33.87, 151.21, "Sydney"), ("Rome", 41.9, 12.49, "Rome"), ("Milan", 45.46, 9.19, "Milan"), ("Lisbon", 38.72, -9.14, "Lisbon"), ("Porto", 41.15, -8.61, "Porto"), ("Madrid", 40.42, -3.7, "Madrid"),
+    ("Barcelona", 41.39, 2.17, "Barcelona"), ("Warsaw", 52.23, 21.01, "Warsaw"), ("Istanbul", 41.02, 28.97, "Istanbul"), ("Geneva", 46.2, 6.15, "Geneva"), ("Cairo", 30.04, 31.24, "Cairo")]
+for (n, la, lo, city) in places {
+    var was: MapSpot?, said: [String] = [], top = 0
+    for i in 0...60 {
+        let w = 0.8 * pow(12_000 / 0.8, Double(i) / 60)
+        let now = at(la, lo, w, was: was)
+        if say(now) != said.last { said.append(say(now)); if rank(now) < top { bad += 1; print("BAD  \(n): went back in to \(say(now)) at \(Int(w)) km") } }
+        top = max(top, rank(now)); was = now
+        if w < 5, rank(now) != 1 { bad += 1; print("BAD  \(n): \(say(now)) at \(Int(w)) km") }
+    }
+    let mid = at(la, lo, 12); if !say(mid).hasPrefix(city + ", ") { bad += 1; print("BAD  \(n): 12 km across is \(say(mid)), wanted \(city)") }
+    if said.last != "Worldwide" { bad += 1; print("BAD  \(n) ends at \(said.last ?? "")") }
+    print("\(n): \(said.joined(separator: " > "))")
 }
 print(bad == 0 ? "all passed" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)

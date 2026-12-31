@@ -83,8 +83,8 @@ final class AreaUITests: XCTestCase {
     /// The name over the map, close in.
     func testTheMapSaysTheNeighbourhood() {
         var said: [String] = []
-        for (at, want) in [("25.2028826,55.2505697,3", "Dubai, Al Wasl"), ("51.5245995,-0.0770893,3", "London, Shoreditch"), ("40.8128,-73.9446,3", "New York, Harlem"),
-                           ("22.2777,114.1753,3", "Hong Kong, Wan Chai"), ("-37.7985,144.9780,3", "Fitzroy")] {
+        for (at, want) in [("25.2028826,55.2505697,3", "Al Wasl, Dubai"), ("51.5245995,-0.0770893,3", "Shoreditch, London"), ("40.8128,-73.9446,3", "Harlem, New York"),
+                           ("22.2777,114.1753,3", "Wan Chai, Hong Kong"), ("-37.7985,144.9780,3", "Fitzroy, Melbourne")] {
             let app = go(["-tab", "home", "-map", "-mapAt", at])
             let name = app.staticTexts["map.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 30), "The full map never opened")

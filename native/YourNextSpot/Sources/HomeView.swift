@@ -764,8 +764,6 @@ struct FullMapView: View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
                 MapTitle(named: named, before: title)
-                    .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
-                    .glass(Capsule(), dark: false)
                     .padding(.horizontal, 56)   // design-ok: clear of the round buttons
                 HStack {
                     Button { taps += 1; dismiss() } label: {
@@ -866,7 +864,7 @@ struct FullMapView: View {
             // Only when it's really different: each of these draws the whole map again.
             let wide = Self.around(ctx.rect)
             if near.map({ !$0.contains(ctx.rect) || $0.width > ctx.rect.width * 8 }) ?? (wide != nil) { near = wide }
-            named.rest(ctx.camera)
+            named.rest(ctx)
             if abs(v.scale - scale) > scale * 0.005 { withAnimation(Weight.fade) { scale = v.scale } }
             let faces = level == .far ? [] : Set(placesVisited.filter { v.seen.holds($0.coordinate) }.prefix(12).map(\.id))
             // Only ever more of them: a pan back and forth makes none.
@@ -874,7 +872,7 @@ struct FullMapView: View {
             if !still, !press.down, let to = lean.next(ctx.camera) { withAnimation(.smooth(duration: 0.7)) { position = .camera(to) } }
         }
         .onMapCameraChange(frequency: .continuous) { ctx in
-            named.moving(ctx.camera)
+            named.moving(ctx)
             street.moving(lean.view(ctx).seen)
             if near.map({ !$0.contains(ctx.rect) }) ?? (Self.around(ctx.rect) != nil) { self.near = Self.around(ctx.rect) }
         }

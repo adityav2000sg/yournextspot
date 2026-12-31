@@ -39,25 +39,32 @@ final class MapUITests: XCTestCase {
         for i in 0..<12 where name.label != "Worldwide" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
         print("NAMES", seen.joined(separator: " > "))
         // Apple knows no neighbourhood here, only "Sector": one of the names people use, or between them the city's. Brooklyn is looked at below.
-        XCTAssertTrue(["United Arab Emirates, Dubai", "Dubai, Al Quoz", "Dubai, Downtown Dubai", "Dubai, Business Bay", "Dubai, DIFC", "Dubai, City Walk", "Dubai, Al Satwa", "Dubai, Jumeirah", "Dubai, Umm Suqeim", "Dubai, Al Barsha", "Dubai, Dubai Marina", "Dubai, Dubai Hills"].contains(close), "Up close it said \(close)"); XCTAssertFalse(seen.contains { $0.contains("Sector") }, "\(seen)")
-        for n in ["United Arab Emirates, Dubai", "United Arab Emirates", "Worldwide"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
+let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "Al Satwa", "Jumeirah", "Umm Suqeim", "Al Barsha", "Dubai Marina", "Dubai Hills"]
+        XCTAssertTrue(close == "Dubai, United Arab Emirates" || areas.contains { close.contains($0) } && close.hasSuffix(", Dubai"), "Up close it said \(close)"); XCTAssertFalse(seen.contains { $0.contains("Sector") }, "\(seen)")
+        for n in ["Dubai, United Arab Emirates", "United Arab Emirates", "Worldwide"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
         XCTAssertFalse(seen.contains("")); XCTAssertFalse(seen.contains { $0.contains("\u{2026}") })
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(map.waitForExistence(timeout: 8)); sleep(1); shot("m5 home again")
     }
 
-    /// Coast to coast on screen is the United States; further out, the Americas; and a look at each on the way in to Brooklyn.
-    func testTheWholeOfTheUnitedStates() {
+    /// The name fits what fills the screen, not the point under its middle: Boss's screenshots of 31 December, New York from street to
+    /// country, and places on the way in. The camera's height in km; a phone shows about a quarter of it from side to side.
+    func testTheNameFitsTheScreen() {
         log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
-        var seen: [String] = []
-        for (at, want) in [("39.5,-98.3,17000", "United States"), ("39.5,-98.3,21000", "Americas"), ("40.72,-73.98,180", "New York"), ("40.72,-73.98,900", "New York"), ("40.678,-73.944,20", "Crown Heights")] {
+        var wrong: [String] = []
+        for (at, want) in [("25.10,55.36,210", "Dubai, United Arab Emirates"), ("48.70,2.38,425", "Paris, France"), ("48.8528,2.3600,2", "4th Arr., Paris"), ("24,53.7,10000", "Middle East"), ("18.7,48.2,19900", "Middle East"),
+                           ("39.5,-98.3,17000", "United States"), ("40.72,-73.98,180", "New York, United States"), ("40.72,-73.98,900", "New York, United States"), ("40.678,-73.944,8", "Crown Heights, New York"),
+                           ("50,10,10500", "Europe"), ("1.29,103.85,200", "Singapore"), ("-8.45,115.15,500", "Bali, Indonesia")] {
             launch("home", also: ["-map", "-mapAt", at])
             let name = app.staticTexts["map.name"]
-            XCTAssertTrue(name.waitForExistence(timeout: 40), "The full map never opened"); sleep(5)
-            shot("m0 " + want); seen.append("\(at) \(name.label)")
+            XCTAssertTrue(name.waitForExistence(timeout: 40), "The full map never opened")
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", want), object: name)], timeout: 12)
+            print("NAME \(at): \(name.label)"); shot("m0 " + want + " " + at)
+            if name.label != want { wrong.append("\(at) says \(name.label), not \(want)") }
+            XCTAssertGreaterThan(name.frame.minX, app.buttons["Back"].firstMatch.frame.maxX, "The name runs under Back")
+            XCTAssertLessThan(name.frame.maxX, app.buttons["Find a spot"].firstMatch.frame.minX, "The name runs under the search button")
             app.terminate()
         }
-        print("NAMES", seen.joined(separator: " > "))
-        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)"); XCTAssertTrue(seen[3].contains("New York"), "\(seen)"); XCTAssertTrue(seen[4].hasSuffix("New York, Crown Heights"), "\(seen)")
+        XCTAssertEqual(wrong, [])
     }
 
     // MARK: Steps

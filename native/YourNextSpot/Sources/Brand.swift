@@ -208,7 +208,7 @@ struct RatingSlider: View {
             HStack(spacing: 8) {
                 // The chili warms with the verdict and gives a little jump at the top.
                 ChiliWarmth(rating: rating, jump: rating == .obsessed ? pulse : 0, still: still)
-                Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).opacity(0.8)
+                Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).lineLimit(1).minimumScaleFactor(0.87).opacity(0.8)
                 Spacer()
                 // The heat meter: one more flame per level.
                 HStack(spacing: 4) {
@@ -240,7 +240,10 @@ struct RatingSlider: View {
                 }
             }
             }
-            Text(rating.line).scaledFont(17, cap: 1.8).opacity(0.85)
+            // The longest languages (Polish, Portuguese) give a little on a small iPhone, instead of ending in dots.
+            Text(rating.line).scaledFont(17, cap: 1.8).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.77)
+                .fixedSize(horizontal: false, vertical: true)   // only for width: a short card mustn't make it small
+                .opacity(0.85)
                 .id("line-\(rating.rawValue)")
                 .transition(.opacity)
             Spacer(minLength: 16)

@@ -101,7 +101,13 @@ final class Follows: ObservableObject {
     func loadRequests() async {
         guard Self.on, API.token != nil else { return }
         let who = Store.shared.owner
-        guard let r: People = try? await API.call("GET", "/follow-requests"), Store.shared.owner == who else { return }
+        // One lost answer would hide a question from you until the next look, minutes later: asked again first.
+        var got: People?
+        for n in 0..<3 where got == nil && !Task.isCancelled && Store.shared.owner == who {
+            if n > 0 { try? await Task.sleep(for: .seconds(2)) }
+            got = try? await API.call("GET", "/follow-requests")
+        }
+        guard let r = got, Store.shared.owner == who else { return }
         let old = Set(Store.shared.incoming.map(\.id)), gone = Store.shared.hiddenPeople
         learn(r.people.items)
         asking = r.people.items.filter { !old.contains($0.id) && !gone.contains($0.id) }

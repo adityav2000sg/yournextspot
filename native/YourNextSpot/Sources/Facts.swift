@@ -138,28 +138,24 @@ enum Facts {
     // MARK: When you go out
 
     struct Peak: Equatable {
-        /// 0 is Monday.
-        let weekday: Int
-        /// Nil when it's only the day that's a habit.
-        let moment: String?
+        /// 0 is Monday. Two when they're level.
+        let weekdays: [Int]
+        /// Every visit on them: what their circles show, so the words, the picture and the number say one thing.
         let visits: Int
-        /// "Friday dinner", or "Friday".
-        @MainActor var label: String { Facts.dayName(weekday) + (moment.map { " " + loc($0).lowercased() } ?? "") }
+        /// "Thursday", or "Thursday and Sunday".
+        @MainActor var label: String { weekdays.map(Facts.dayName).formatted(.list(type: .and)) }
     }
-    /// The day and the moment you're out together the most: three times at least. Under that, the day alone if it has three.
-    /// Under that too, there's no habit to name.
+    /// The day you're out the most, with three visits at least. Two level days share it; with three or more level, no day
+    /// stands out. Never a day and a meal together: three Sunday dinners aren't your busiest day when Thursday has eight visits.
     static func peak(_ vs: [Visit]) -> Peak? {
-        struct Slot: Hashable { let day: Int; let moment: String }
-        if let s = most(vs.compactMap { v in moment(v).map { (Slot(day: v.weekday, moment: $0), v) } }).first, s.n > 2 {
-            return Peak(weekday: s.key.day, moment: s.key.moment, visits: s.n)
-        }
-        return most(vs.map { ($0.weekday, $0) }).first.flatMap { $0.n > 2 ? Peak(weekday: $0.key, moment: nil, visits: $0.n) : nil }
+        let d = days(vs), top = d.max() ?? 0, on = d.indices.filter { d[$0] == top }
+        return top > 2 && on.count < 3 ? Peak(weekdays: on, visits: top * on.count) : nil
     }
-    /// "You're a dinner person": only when that's the moment you're out the most, at a third of your visits or more, and
-    /// it's the moment of your peak too, so the two can't name different times.
+    /// "You're a dinner person": only when that's the moment you're out the most, ahead of every other, at a third of your
+    /// visits or more.
     static func person(_ vs: [Visit]) -> (moment: String, share: Int)? {
-        guard let p = peak(vs), let top = most(vs.compactMap { v in moment(v).map { ($0, v) } }).first,
-              p.moment == nil || top.key == p.moment, top.n * 3 >= vs.count else { return nil }
+        let all = most(vs.compactMap { v in moment(v).map { ($0, v) } })
+        guard (days(vs).max() ?? 0) > 2, let top = all.first, all.count < 2 || all[1].n < top.n, top.n * 3 >= vs.count else { return nil }
         return (top.key, Int((Double(top.n) / Double(vs.count) * 100).rounded()))
     }
     private static func moment(_ v: Visit) -> String? {
@@ -393,7 +389,7 @@ extension Facts {
                 "open: " + overall(open, after: whole).prefix(3).map(\.place.name).joined(separator: ", "),
                 "regular: \(regular(vs)?.place.name ?? "") \(regular(vs)?.visits ?? 0)",
                 "obsession: \(obsession(vs, after: whole).map { "\($0.place.name) \($0.running) of \($0.visits)" } ?? "none")",
-                "peak: \(peak(vs).map { "\($0.weekday) \($0.moment ?? "any") \($0.visits)" } ?? "none")",
+                "peak: \(peak(vs).map { "\($0.weekdays) \($0.visits)" } ?? "none")",
                 "person: \(person(vs).map { "\($0.moment) \($0.share)" } ?? "none")",
                 "month: \(busiestMonth(vs).map { "\($0.month.year)-\($0.month.month) \($0.visits)" } ?? "none")",
                 "new: \(newestMonth(vs).map { "\($0.month.year)-\($0.month.month) \($0.spots)" } ?? "none")",
@@ -444,11 +440,16 @@ extension Facts {
         let tie = [v(liked, "2026-01-01", "Dinner", .solid), v(liked, "2026-01-02", "Dinner", .goBack), v(off, "2026-02-01", "Dinner", .obsessed), v(off, "2026-02-02", "Dinner", .meh)]
         if regular(tie)?.place.name != "Liked" { failed.insert("a tie goes to the one you still like") }
         if regular(tie + [v(off, "2026-02-03", "Dinner", .meh)])?.place.name != "Gone off" { failed.insert("more visits still win") }
-        // Fridays: two dinners name nothing, a third visit at lunch names the day, a third dinner names both.
-        let fri = [v(liked, "2026-05-01", "Dinner", .solid), v(liked, "2026-05-08", "Dinner", .solid)]
-        if peak(fri) != nil { failed.insert("two dinners aren't a habit") }
-        if peak(fri + [v(liked, "2026-05-15", "Lunch", .solid)]) != Peak(weekday: 4, moment: nil, visits: 3) { failed.insert("three Fridays name the day") }
-        if peak(fri + [v(liked, "2026-05-15", "Dinner", .solid)]) != Peak(weekday: 4, moment: "Dinner", visits: 3) { failed.insert("three Friday dinners name both") }
+        // The busiest day: what its circle shows, whatever the meal.
+        func on(_ d: Int, _ moments: [String]) -> [Visit] { moments.enumerated().map { v(liked, String(format: "2026-06-%02d", $0.offset * 7 + d), $0.element, .solid) } }
+        let fri = on(5, ["Dinner", "Dinner"])   // 5 June 2026 is a Friday
+        if peak(fri) != nil { failed.insert("two Fridays aren't a habit") }
+        if peak(on(5, ["Dinner", "Lunch", "Dinner"])) != Peak(weekdays: [4], visits: 3) { failed.insert("three Fridays name the day") }
+        let sunday = on(7, ["Dinner", "Dinner", "Dinner"]), thursday = on(4, ["Lunch", "Dinner", "Lunch", "Late night"])
+        if peak(sunday + thursday) != Peak(weekdays: [3], visits: 4) { failed.insert("three Sunday dinners don't beat four Thursdays") }
+        if peak(sunday + on(4, ["Lunch", "Dinner", "Lunch"])) != Peak(weekdays: [3, 6], visits: 6) { failed.insert("two level days share it") }
+        if peak(sunday + on(4, ["Lunch", "Dinner", "Lunch"]) + on(1, ["Lunch", "Lunch", "Lunch"])) != nil { failed.insert("three level days name none") }
+        if person(on(4, ["Lunch", "Lunch", "Dinner", "Dinner"])) != nil { failed.insert("lunch and dinner level is neither's person") }
         // Most obsessed with: the latest verdict, in a row, and level with Home's order.
         func most(_ name: String, _ vs: [Visit], order: [String] = [], _ right: String) {
             let at = Dictionary(uniqueKeysWithValues: spots(vs).map { ($0.key, order.firstIndex(of: $0.place.name) ?? 99) })

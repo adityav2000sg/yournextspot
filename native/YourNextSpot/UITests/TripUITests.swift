@@ -214,6 +214,12 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Anything booked already?"].waitForExistence(timeout: 25)); sleep(1); XCTAssertTrue(app.buttons["Use my calendar"].isHittable && app.buttons["Not now"].isHittable); shot("t2 the calendar question")
         app.buttons["Not now"].tap()
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15)); shot("t17 from the sentence")
+        // Once is once: the same trip again, and nothing about the calendar.
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(app.buttons["Plan my trip"].waitForExistence(timeout: 8)); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15), "It asks about the calendar again")
+        // Closed halfway: the words are still there.
+        app.terminate(); app.launch()
+        XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 30)); XCTAssertEqual(words("tripSentence"), "Milan next week", "Closing Chili lost the sentence")
     }
     /// A country too small to draw: it opens on the city.
     func testSingapore() {

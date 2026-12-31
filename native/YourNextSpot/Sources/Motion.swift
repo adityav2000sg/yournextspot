@@ -2,32 +2,12 @@ import SwiftUI
 
 // MARK: - Motion: small things that make the app feel alive. All of it stands still with Reduce Motion.
 
-/// The picture at the top of a page fills the room when you pull the page down. Only ever put this on the picture: with the
-/// name inside it, the words grew too.
-private struct Stretch: ViewModifier {
-    let height: CGFloat?
-    let from: UnitPoint
-    @Environment(\.accessibilityReduceMotion) private var still
-    func body(content: Content) -> some View {
-        if let height, !still {
-            content.visualEffect { c, proxy in c.scaleEffect(1 + max(0, proxy.frame(in: .scrollView).minY) / height, anchor: from) }
-        } else { content }
-    }
-}
-
 extension View {
-    /// `from` is the point that stays where it is.
-    func stretches(height: CGFloat?, from: UnitPoint = .bottom) -> some View { modifier(Stretch(height: height, from: from)) }
-}
-
-extension EnvironmentValues {
-    /// How tall the picture at the top of this page is, when it stretches as the page is pulled down. Nil: it stays as it is.
-    @Entry var stretchingHero: CGFloat? = nil
-}
-
-/// Clips the sides and the foot, and leaves the top open for a picture that stretches up.
-struct OpenTop: Shape {
-    func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY - 2000, width: r.width, height: r.height + 2000)) }
+    /// For what's inside a ScrollView whose picture runs to the top of the screen: pulled down past the top, the page stays
+    /// where it is. The picture used to grow to fill the room, with its map and pin; without that, a gap opened above it.
+    func staysPut() -> some View {
+        visualEffect { c, proxy in c.offset(y: -max(0, proxy.frame(in: .scrollView).minY)) }
+    }
 }
 
 /// A tile value like "#3", "4×" or "12" counts up to its number; anything else ("New") just shows.

@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
             if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
                 com.adityavaidya.chili.core.AppConfig.demo = true
                 com.adityavaidya.chili.core.Links.seedDemo()
+                com.adityavaidya.chili.app.profile.MineSetup.test(intent)
             }
             val tab = intent.getStringExtra("tab")
             setContent { com.adityavaidya.chili.app.shell.ChiliRoot(startTab = tab) }

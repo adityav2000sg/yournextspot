@@ -1,0 +1,11 @@
+# mode size name seconds extras
+dark big trips-empty 10 --es tab trips
+light big trips-empty 8 --es tab trips
+dark big trips-many 8 --es tab trips --es tripsMade many --es tripAccess yes
+light small trips-many 8 --es tab trips --es tripsMade many --es tripAccess ask
+dark big trip 8 --es tab trips --es tripsMade one --es tripAccess yes --es page trip
+light big trip 8 --es tab trips --es tripsMade now --es tripAccess yes --es page trip
+dark small trip 8 --es tab trips --es tripsMade done --es page trip
+dark big make 8 --es tab trips --es make Italy
+light small make 8 --es tab trips --es make Milan
+dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy

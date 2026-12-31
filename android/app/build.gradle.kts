@@ -76,6 +76,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    // Backdrop blur for the iPhone's glass (tab bar, sheets): Compose has none of its own.
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     implementation("org.maplibre.gl:android-sdk:11.13.5")
 }

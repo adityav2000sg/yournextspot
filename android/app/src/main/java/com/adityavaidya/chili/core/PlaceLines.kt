@@ -29,3 +29,6 @@ fun iWantToGo(v: FriendVisit): SwipeAction {
     val on = v.place in Store.wantToGo
     return SwipeAction(if (on) L("Saved") else L("I want to go"), if (on) "bookmark.slash" else "bookmark", Ember.stem) { Store.wantFrom(v) }
 }
+
+/** A city as it's shown: its name in your language ("Singapur"), or "Elsewhere". */
+fun locCity(name: String): String = if (name == "Elsewhere") com.adityavaidya.chili.kit.L(name) else com.adityavaidya.chili.kit.L10n.city(name)

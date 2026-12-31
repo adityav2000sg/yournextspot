@@ -382,7 +382,15 @@ final class AskTalk: ObservableObject {
             var lines = [best.count > 1 ? String(localized: "You loved the \(best[1]) too.") : String(localized: "It's the one you loved.")]
             if let k = skip.first { lines.append(String(localized: "You weren't sold on the \(k).")) }
             return AskReply(pose: .holding(AskWords.form(first) ?? .fork), title: again, lines: lines, counts: true)
-        case .count(let c): return counted(c, f)
+        case .count(let c):
+            // Early in January "this year" is empty, and last year is what they'd like to see.
+            if c.number == 0, let was = f.lastYear(today: .now), case .count(let l) = diary.answer(was, question: q), l.number > 0 {
+                var r = counted(l, was)
+                r.lines.insert(String(localized: "Last year it was \(r.title)."), at: 0)
+                r.title = String(localized: "None yet this year."); r.more = []
+                return r
+            }
+            return counted(c, f)
         }
     }
 

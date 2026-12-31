@@ -76,6 +76,12 @@ check("New Year's dinner for two, never a café", eve.occasion == "New Year's Ev
 check("dinner is an outing, that dinner is a memory", AskGuess.isOuting("dinner with Priya") && !AskGuess.isOuting("that dinner with Priya") && AskGuess.intent("the dinner I had last week") == .memory && !AskGuess.isOuting("Odette"))
 check("company added to a plan", AskGuess.isCompany("with my wife") && AskGuess.party("with my wife") == 2 && !AskGuess.isCompany("where did I go with Sam"))
 
+// "This year", asked in the first days of the next one
+var newYear = AskFilters(); newYear.intent = .count; newYear.kind = "cafe"; newYear.measure = .places; newYear.from = "2027-01-01"; newYear.to = "2027-12-31"
+let january = ISO8601DateFormatter().date(from: "2027-01-02T10:00:00Z")!
+check("an empty new year looks at the one before", newYear.lastYear(today: january)?.from == "2026-01-01" && newYear.lastYear(today: january)?.to == "2026-12-31", newYear.lastYear(today: january) as Any)
+newYear.from = "2026-05-01"; check("only when they asked about this year", newYear.lastYear(today: january) == nil)
+
 // Counting
 func count(_ edit: (inout AskFilters) -> Void) -> AskCount { if case .count(let c) = ask({ $0.intent = .count; edit(&$0) }) { return c }; return AskCount() }
 var c = count { $0.dishes = ["coffee"]; $0.measure = .visits; $0.from = "2026-01-01"; $0.to = "2026-12-29" }

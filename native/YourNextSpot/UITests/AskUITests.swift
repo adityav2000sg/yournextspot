@@ -74,7 +74,7 @@ final class AskUITests: XCTestCase {
         }
         // Everything said is still there.
         app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); XCTAssertTrue(app.staticTexts["Hi"].firstMatch.exists); shot("v4 scrolled back")
-        ask("How many cafés this year?"); found(); XCTAssertTrue(id("ask.answer").label.hasSuffix("cafés")); XCTAssertTrue(id("ask.row.0").exists && id("ask.row.1").exists, "It doesn't say which cafés"); sleep(1); shot("v5 cafés")
+        ask("How many cafés this year?"); found(); XCTAssertTrue(id("ask.answer").label.hasSuffix("cafés"), id("ask.answer").label); XCTAssertTrue(id("ask.row.0").exists && id("ask.row.1").exists, "It doesn't say which cafés"); sleep(1); shot("v5 cafés")
         // All of them when there are many, five first.
         ask("Where have I been in Singapore?"); found(); XCTAssertTrue(id("ask.row.4").exists); XCTAssertFalse(id("ask.row.5").exists); shot("v6 many")
         let all = id("ask.rows.all"); for _ in 0..<4 where !all.isHittable { app.swipeUp(velocity: .slow) }; all.tap(); XCTAssertTrue(id("ask.row.8").waitForExistence(timeout: 4)); shot("v7 all of them")
@@ -375,7 +375,7 @@ final class AskUITests: XCTestCase {
     func testAnOfferAfterAUsefulAnswer() {
         diary(); open(["-ask.offered", "0"]); sleep(3)
         ask("That tiramisu I had"); found(); sleep(6); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "It came up over the answer")
-        visitAndBack(); XCTAssertTrue(id("pro.buy").waitForExistence(timeout: 3), "Nothing came up"); shot("a42 after a useful answer")
+        visitAndBack(); XCTAssertTrue(id("pro.buy").waitForExistence(timeout: 3), "Nothing came up. Field \(id("ask.field").exists), on screen: \(app.staticTexts.allElementsBoundByIndex.prefix(30).map(\.label)), buttons: \(app.buttons.allElementsBoundByIndex.prefix(20).map(\.label))"); shot("a42 after a useful answer")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); XCTAssertTrue(id("ask.action").isHittable, "The answer is gone")
         app.terminate(); open(["-keepOffered"]); sleep(3); ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "Another one the same day")
     }
@@ -389,10 +389,11 @@ final class AskUITests: XCTestCase {
     private func visitAndBack() {
         XCTAssertTrue(id("ask.action").waitForExistence(timeout: 6)); id("ask.action").tap(); sleep(6)
         for _ in 0..<3 where !(id("ask.field").exists && id("ask.field").isHittable) && !id("pro.buy").exists {
-            let close = app.buttons["Close"].firstMatch, back = app.navigationBars.buttons.firstMatch
-            if close.exists && close.isHittable { close.tap() } else if back.exists { back.tap() }
+            // The visit's page has a Back button of its own.
+            for n in ["Close", "Back"] { let b = app.buttons[n].firstMatch; if b.exists && b.isHittable { b.tap(); break } }
             sleep(2)
         }
+        XCTAssertTrue(id("ask.field").exists || id("pro.buy").exists, "Never got back to Ask")
     }
     func testWithProNothingIsHeld() { diary(); open(["-picks", "3", "-pro"]); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists) }
 

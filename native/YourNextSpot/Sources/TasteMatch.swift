@@ -107,6 +107,7 @@ struct TasteMatchPart: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(v.name).typo(.group).foregroundStyle(Ember.ink)
                     Text(both.isEmpty ? String(localized: "Taste match, from \(taste.shared) places you've both been")
+                         : t.same == taste.shared ? String(localized: "Same verdict at all \(taste.shared) places you've both been")
                          : String(localized: "Same verdict at \(t.same) of the \(taste.shared) places you've both been"))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
@@ -171,8 +172,9 @@ struct TasteMatchPart: View {
         switch l {
         case .harder(let me, let n, let of):
             return (me ? String(localized: "You're harder to please") : String(localized: "\(them) is harder to please"),
-                    me ? String(localized: "You gave the lower verdict at \(n) of the \(of) places you disagreed on.")
-                       : String(localized: "\(them) gave the lower verdict at \(n) of the \(of) places you disagreed on."))
+                    n == of ? (me ? String(localized: "Every time your verdicts differ, yours is the lower one.") : String(localized: "Every time your verdicts differ, \(them)'s is the lower one."))
+                    : me ? String(localized: "Your verdict is the lower one at \(n) of the \(of) places where they differ.")
+                    : String(localized: "\(them)'s verdict is the lower one at \(n) of the \(of) places where they differ."))
         case .kinds(let best, let same, let of, let worst, let worstSame, let worstOf):
             let a = Experience(rawValue: best) ?? .restaurant, b = Experience(rawValue: worst) ?? .restaurant
             let title = switch a {

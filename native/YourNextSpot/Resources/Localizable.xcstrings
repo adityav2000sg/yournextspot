@@ -148394,64 +148394,6 @@
         }
       }
     },
-    "You gave the lower verdict at %lld of the %lld places you disagreed on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diste el veredicto más bajo en %lld de los %lld sitios en los que no coincidís."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você deu o veredito mais baixo em %lld dos %lld lugares em que discordaram."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deste o veredicto mais baixo em %lld dos %lld sítios em que discordaram."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój werdykt był niższy w %lld z %lld miejsc, w których się nie zgadzacie."
-          }
-        }
-      }
-    },
-    "%@ gave the lower verdict at %lld of the %lld places you disagreed on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ dio el veredicto más bajo en %lld de los %lld sitios en los que no coincidís."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ deu o veredito mais baixo em %lld dos %lld lugares em que discordaram."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ deu o veredicto mais baixo em %lld dos %lld sítios em que discordaram."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: niższy werdykt w %lld z %lld miejsc, w których się nie zgadzacie."
-          }
-        }
-      }
-    },
     "You agree most on restaurants": {
       "extractionState": "manual",
       "localizations": {
@@ -149260,6 +149202,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gdy wyłączone, nie widzisz też, kiedy inni przeczytali twoje."
+          }
+        }
+      }
+    },
+    "Every time your verdicts differ, yours is the lower one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siempre que no coincidís, tu veredicto es el más bajo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre que os vereditos diferem, o seu é o mais baixo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre que os veredictos diferem, o teu é o mais baixo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy wasze werdykty się różnią, Twój jest zawsze niższy."
+          }
+        }
+      }
+    },
+    "Every time your verdicts differ, %@'s is the lower one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siempre que no coincidís, el veredicto de %@ es el más bajo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre que os vereditos diferem, o de %@ é o mais baixo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre que os veredictos diferem, o de %@ é o mais baixo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy wasze werdykty się różnią, niższy jest zawsze ten od: %@."
+          }
+        }
+      }
+    },
+    "Your verdict is the lower one at %lld of the %lld places where they differ.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu veredicto es el más bajo en %lld de los %lld sitios en los que no coincidís."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O seu veredito é o mais baixo em %lld dos %lld lugares em que diferem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu veredicto é o mais baixo em %lld dos %lld sítios em que diferem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój werdykt jest niższy w %lld z %lld miejsc, w których się różnią."
+          }
+        }
+      }
+    },
+    "%@'s verdict is the lower one at %lld of the %lld places where they differ.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El veredicto de %@ es el más bajo en %lld de los %lld sitios en los que no coincidís."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O veredito de %@ é o mais baixo em %lld dos %lld lugares em que diferem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O veredicto de %@ é o mais baixo em %lld dos %lld sítios em que diferem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: niższy werdykt w %lld z %lld miejsc, w których się różnią."
+          }
+        }
+      }
+    },
+    "Same verdict at all %lld places you've both been": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mismo veredicto en los %lld sitios en común"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesmo veredito em todos os %lld lugares em comum"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mesmo veredicto em todos os %lld sítios em comum"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten sam werdykt we wszystkich wspólnych miejscach: %lld"
           }
         }
       }

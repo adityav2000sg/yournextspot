@@ -222,7 +222,7 @@ suspend fun shareList(context: android.content.Context, id: String) {
         l = Store.lists.firstOrNull { it.id == id } ?: return
     }
     val url = l.shareUrl ?: return
-    Leave.share(context, L("My list on Chili: %@. %lld spots worth stealing.", l.name, l.places.size) + " " + url, L("%@ on Chili", l.name))
+    Leave.share(context, L("My list on Chili: %@. It has %lld spots.", l.name, l.places.size) + " " + url, L("%@ on Chili", l.name))
 }
 
 @Composable
@@ -256,9 +256,9 @@ fun ListDetailView(listId: String, whereNow: Boolean = false) {
     val name = if (isHitList) L("Hit list") else list?.name ?: L("List")
 
     // The list as shown: open ones only when Open now is on, nearest first when that's on.
-    fun shown(all: List<Place>): List<Place> {
+    fun shown(all: List<Place>, unknown: Boolean = false): List<Place> {
         @Suppress("UNUSED_EXPRESSION") hoursLoaded
-        var out = if (openNow) all.filter(WantNow::isOpen) else all
+        var out = if (openNow) all.filter { if (unknown) WantNow.isUnknown(it) else WantNow.isOpen(it) } else all
         val h = here
         if (nearest && h != null) out = out.sortedBy { WantNow.metres(it, h.first, h.second) }
         return out
@@ -345,19 +345,21 @@ fun ListDetailView(listId: String, whereNow: Boolean = false) {
                             }
                         } else {
                             val todo = shown(progress.todo); val done = shown(progress.done)
-                            val count = if (openNow) L("%lld of %lld open now", todo.size + done.size, progress.total) else progress.line ?: L("%lld spots", progress.total)
+                            // Spots whose hours aren't known may be open: under their own heading, never hidden.
+                            val unsure = if (openNow) shown(progress.todo + (if (selecting && isHitList) emptyList() else progress.done), unknown = true) else emptyList()
+                            val count = if (openNow) L("%lld open now", todo.size + done.size) else progress.line ?: L("%lld spots", progress.total)
                             item("bar") {
                                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    WantNowBar(openNow, { openNow = it }, nearest, { nearest = it }, whereNow = isHitList)
+                                    WantNowBar(openNow, { openNow = it }, nearest, { nearest = it })
                                     Text(count, style = Typo.secondary, color = Ember.ink2)
                                     if (!openNow && progress.done.isNotEmpty()) {
                                         LinearProgressIndicator({ progress.done.size.toFloat() / progress.total }, Modifier.fillMaxWidth().clearAndSetSemantics { },
                                             color = Ember.ember, trackColor = Ember.wash, drawStopIndicator = {})
                                     }
                                     if (!openNow && progress.todo.isEmpty()) Text(L("Every spot ticked off."), style = TypoStep.Group.style, color = Ember.ink)
-                                    if (todo.isEmpty() && done.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (todo.isEmpty() && done.isEmpty() && unsure.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(L("Nothing open right now."), style = TypoStep.Group.style, color = Ember.ink)
-                                        Text(L("Or we don't have their hours yet. Turn off Open now to see them all."), style = Typo.secondary, color = Ember.ink2)
+                                        Text(L("Turn off Open now to see them all."), style = Typo.secondary, color = Ember.ink2)
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
@@ -367,6 +369,15 @@ fun ListDetailView(listId: String, whereNow: Boolean = false) {
                             if (done.isNotEmpty() && !(selecting && isHitList)) {
                                 item("done-title") { EmberTitle(L("Ticked off"), Modifier.padding(top = 32.dp, bottom = 16.dp), count = "${done.size}") }
                                 listRows(done, { Store.latestVisit(it) }, "done", isHitList, selecting, picked, ::toggle, { saving = it }, ::remove, name) { pages.push(Route.Place(it)) }
+                            }
+                            if (unsure.isNotEmpty()) {
+                                item("unsure-title") {
+                                    Column(Modifier.padding(top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        EmberTitle(L("Opening hours unknown"), Modifier.semantics { heading() }, count = "${unsure.size}")
+                                        Text(L("They may be open. Check before you go."), style = Typo.subheadline, color = Ember.ink2)
+                                    }
+                                }
+                                listRows(unsure, { p -> if (p in progress.done) Store.latestVisit(p) else null }, "unsure", isHitList, selecting, picked, ::toggle, { saving = it }, ::remove, name) { pages.push(Route.Place(it)) }
                             }
                         }
                         // Nothing of yours to pick from yet: straight to searching.
@@ -439,14 +450,9 @@ private fun LazyListScope.listRows(
 
 /** The two controls over a list: Open now and Nearest. Plain chips, side by side. */
 @Composable
-fun WantNowBar(openNow: Boolean, onOpenNow: (Boolean) -> Unit, nearest: Boolean, onNearest: (Boolean) -> Unit, whereNow: Boolean = false) {
+fun WantNowBar(openNow: Boolean, onOpenNow: (Boolean) -> Unit, nearest: Boolean, onNearest: (Boolean) -> Unit) {
     val context = LocalContext.current
     Flow(Modifier.fillMaxWidth(), spacing = 8.dp) {
-        if (whereNow) {
-            // "Where now?" in front, on the Hit list: both at once, one tap.
-            val both = openNow && nearest
-            Chip(L("Where now?"), Modifier.semantics { selected = both }, selected = both) { Haptics.play(context, Feel.Selection); onOpenNow(!both); onNearest(!both) }
-        }
         Chip(L("Open now"), Modifier.semantics { selected = openNow }, selected = openNow) { Haptics.play(context, Feel.Selection); onOpenNow(!openNow) }
         Chip(L("Nearest first"), Modifier.semantics { selected = nearest }, selected = nearest) { Haptics.play(context, Feel.Selection); onNearest(!nearest) }
     }

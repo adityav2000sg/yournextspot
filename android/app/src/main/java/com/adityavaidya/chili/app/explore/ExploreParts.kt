@@ -67,7 +67,7 @@ fun ExploreTopPick(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             EmberButton(L("Go"), Modifier.weight(1f), icon = "arrow.triangle.turn.up.right.diamond.fill", height = 44.dp) { go(context, place) }
             val saved = Store.wantToGo.any { it.id == place.id }
-            GlassButton(if (saved) L("Saved") else L("Save"), icon = if (saved) "bookmark.fill" else "bookmark", height = 44.dp) { Store.setHitList(place, !saved) }
+            GlassButton(L("Hit list"), icon = if (saved) "bookmark.fill" else "bookmark", height = 44.dp) { Store.setHitList(place, !saved) }
             TapMenu(TastePrefs.NotForMe.entries.map { why -> MenuItem(why.title) { onNotForMe(why) } }, L("Not for me")) { IconCircleLabel("hand.thumbsdown", size = 46.dp) }
         }
     }

@@ -356,6 +356,7 @@ object WantNow {
 
     /** Open now, from hours already on the phone. Unknown hours aren't open as far as this filter knows. */
     fun isOpen(p: Place) = today(p) == OpenToday.Open
+    fun isUnknown(p: Place) = today(p) == OpenToday.Unknown
 
     fun metres(p: Place, lat: Double, lng: Double): Double {
         val r = 6_371_000.0

@@ -218,7 +218,7 @@ private fun Actions(place: Place, onGo: () -> Unit, onAnother: () -> Unit, modif
     Column(modifier.fillMaxWidth().background(Ember.night).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp)) {
         EmberButton(L("Go"), icon = "arrow.triangle.turn.up.right.diamond.fill", action = onGo)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CapsuleButton(if (saved) L("Saved") else L("Save"), if (saved) "bookmark.fill" else "bookmark", Modifier.weight(1f)) { Store.setHitList(place, !saved) }
+            CapsuleButton(L("Hit list"), if (saved) "bookmark.fill" else "bookmark", Modifier.weight(1f)) { Store.setHitList(place, !saved) }
             CapsuleButton(L("Another"), "arrow.clockwise", Modifier.weight(1f), onAnother)
         }
     }

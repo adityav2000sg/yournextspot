@@ -61,13 +61,12 @@ data class FormDraft(
     val tableSize: Int = 2,
     val costSymbol: String? = null,
     val receiptTable: String? = null,
-    val receiptPeople: Int = 1,
-    val receiptEven: Boolean = false,
     val splitMode: OutingBill.Mode = OutingBill.Mode.Even,
     val splitValues: Map<String, String> = emptyMap(),
     val splitTyped: List<String> = emptyList(),
     val gaveWay: List<String> = emptyList(),
     val splitWhole: Double? = null,
+    val totalLeads: Boolean? = null,
     val splitNames: Map<String, String> = emptyMap(),
     val notInBill: List<Person> = emptyList(),
     val putIn: List<Person> = emptyList(),
@@ -90,7 +89,7 @@ data class FormDraft(
     companion object {
         /** Two copies of a visit are the same one, bill and people included. Kept to the whole second, as visits are. */
         fun same(a: Visit?, b: Visit?): Boolean {
-            fun text(v: Visit?) = v?.let { Api.json.encodeToString(Visit.serializer(), it.copy(visitDate = Instant.ofEpochSecond(it.visitDate.epochSecond))) }
+            fun text(v: Visit?) = v?.let { Api.json.encodeToString(Visit.serializer(), it.copy(visitDate = Instant.ofEpochSecond(it.visitDate.epochSecond), loggedAt = null, justMe = if (it.justMe == true) true else null)) }
             return text(a) == text(b)
         }
         fun stamp(o: Outing?): String {

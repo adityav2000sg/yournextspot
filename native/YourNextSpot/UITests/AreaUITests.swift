@@ -86,7 +86,9 @@ final class AreaUITests: XCTestCase {
         for (at, want) in [("25.2028826,55.2505697,3", "Al Wasl, Dubai"), ("51.5245995,-0.0770893,3", "Shoreditch, London"), ("40.8128,-73.9446,3", "Harlem, New York"),
                            ("22.2777,114.1753,3", "Wan Chai, Hong Kong"), ("-37.7985,144.9780,3", "Fitzroy, Melbourne"),
                            // It said "12th Arr.", a block of shops and a block of Shibuya.
-                           ("48.8528,2.3600,2", "4th Arr., Paris"), ("-33.8850,151.2110,3", "Surry Hills, Sydney"), ("35.6595,139.7005,3", "Shibuya, Tokyo"), ("47.4980,19.0650,3", "District VII, Budapest")] {
+                           ("48.8528,2.3600,2", "4th Arr., Paris"), ("-33.8850,151.2110,3", "Surry Hills, Sydney"), ("35.6595,139.7005,3", "Shibuya, Tokyo"), ("47.4980,19.0650,3", "District VII, Budapest"),
+                           // Never the street, and a village by its own name.
+                           ("1.3450,103.9330,2", "Tampines, Singapore"), ("51.7590,-1.8330,3", "Bibury")] {
             let app = go(["-tab", "home", "-map", "-mapAt", at])
             let name = app.staticTexts["map.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 30), "The full map never opened")

@@ -41,6 +41,8 @@ struct LogVisitView: View {
     @State private var answers: [String] = ["", ""]
     /// What you ordered, dish by dish.
     @State private var dishes: [OrderItem] = []
+    /// The ones the last photographed bill put there.
+    @State private var billDishes: [OrderItem] = []
     @State private var note = ""
     @State private var with: [String] = []
     /// The Chili friends among them, by id: they're tagged and get a notification.
@@ -1366,8 +1368,8 @@ struct LogVisitView: View {
             }
             ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
                 withAnimation(Weight.settle) {
-                    // Fill in what you had only if you haven't typed it yourself.
-                    if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
+                    // Beside what's there: with one dish typed, the bill's were left out while the form said "Added 2 items".
+                    if !r.items.isEmpty { (dishes, billDishes) = dishes.adding(bill: r.items, instead: billDishes) }
                     // In the currency's own decimals: a third of ¥1,000 is ¥333.
                     let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
                     let yours = (r.yourCost * unit).rounded() / unit

@@ -429,7 +429,10 @@ struct ReceiptButton: View {
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
-        .sensoryFeedback(.success, trigger: result)
+        .sensoryFeedback(.success, trigger: result) { $1 != nil }
+        // Another split, another share: "100.00 USD for you" stayed when 50 of it was yours.
+        .onChange(of: shared) { _, _ in result = nil }
+        .onChange(of: people) { _, _ in result = nil }
         .proAsk($ask, other: { open(.typed(in: country)) }, then: snap)
     }
 

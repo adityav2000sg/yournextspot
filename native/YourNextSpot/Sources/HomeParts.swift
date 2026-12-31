@@ -91,6 +91,9 @@ struct HomeHero: View {
         return me + "|" + on + "|" + String(Int(width)) + "|" + String(Int(top))
     }
 
+    /// Where the map is going, as one word to compare: about a tenth of a kilometre, and whether we've looked for you.
+    private func aim(_ r: MKMapRect) -> String { "\(where_.looked)|\(Int(r.midX / 1000))|\(Int(r.midY / 1000))|\(Int(r.width / 1000))|\(store.city.id)" }
+
     /// Many spots, all in one part of a city: framed on them (and on you, when you're there), or they'd sit in a corner
     /// under the buttons. Spread wider than the city's own frame, it's the city.
     private static func many(_ spots: [CLLocationCoordinate2D], _ city: MKCoordinateRegion, _ size: CGSize, _ clear: CGRect) -> MKMapRect {
@@ -154,6 +157,8 @@ struct HomeHero: View {
                     guard g.size.width > 0 else { return }
                     camera = .rect(rect)
                 }
+                // The name waits for the map to get there.
+                .onChange(of: aim(rect), initial: true) { named.aim(where_.looked && g.size.width > 0 ? rect : nil, city: city.id) }
                 // The pick arrived: the pins make room for it.
                 .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
                 .frame(height: Self.height + Self.lip - 12)
@@ -196,7 +201,7 @@ struct HomeHero: View {
 
             VStack(spacing: Self.gap) {
                 // A heading, on the same left edge as the bar and the filters. Nothing to tap: a touch goes through to the map.
-                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), id: "home.place", step: .section)
+                MapTitle(named: named, id: "home.place", step: .section)
                     .frame(maxWidth: .infinity, minHeight: Self.nameHeight, alignment: .leading)
                     .padding(.bottom, -Self.foot)
                     .allowsHitTesting(false)
@@ -248,7 +253,10 @@ struct HomeHero: View {
         }
         }
         .frame(height: Self.height)
+        .onAppear { named.opens(city: store.city.id, fallback: store.city.id.isEmpty ? "" : locCity(store.city.name)) }
         .task { await locate() }
+        // Spots that came from another phone, or with a first sign-in: Home goes to where you are, as it does on opening.
+        .onChange(of: store.visits.count + store.wantToGo.count) { Task { await Whereabouts.shared.update(store: store, arrived: true) } }
         .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
         .onChange(of: store.city.id) { kind = nil }
     }

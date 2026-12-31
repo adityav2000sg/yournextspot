@@ -62,6 +62,57 @@ final class MapName: ObservableObject {
     private var following: Task<Void, Never>?, looking: Task<Void, Never>?
     private var seas: [String: CLPlacemark] = [:]
 
+    // MARK: Opening
+
+    /// Home's map is moved by Chili, never by a finger: its name waits until the map is where it's going, so the ones on the way
+    /// ("Dubai, United Arab Emirates") are never seen.
+    private var waits = false
+    private var target: MKMapRect?
+    private var held: (words: MapWords, at: MKMapRect)?
+    /// The name Home had last, where the phone was and the city it was showing.
+    private struct Kept: Codable { let title: String; let under: String?; let lat: Double?, lng: Double?, city: String, language: String }
+    private static let keptKey = "home.lastName"
+    private var city = ""
+
+    /// Home opens: the name from last time if the phone hasn't moved, else nothing until the real one is known.
+    func opens(city: String, fallback: String) {
+        waits = true; self.city = city
+        if name == nil, let k = UserDefaults.standard.data(forKey: Self.keptKey).flatMap({ try? JSONDecoder().decode(Kept.self, from: $0) }),
+           k.city == city, k.language == Locale.theirs.identifier, Self.same(k) { say(MapWords(k.title, in: k.under)) }
+        never(emptyFor: fallback)
+    }
+    /// Never empty for more than two seconds: then the best there is.
+    func never(emptyFor fallback: String) {
+        guard name == nil else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if name == nil { say(held?.words ?? spot.flatMap { MapWords($0) } ?? MapWords(fallback)) }
+        }
+    }
+    private static func same(_ k: Kept) -> Bool {
+        switch (Here.shared.last ?? Whereabouts.shared.here, k.lat, k.lng) {
+        case (nil, nil, nil): true
+        case let (me?, lat?, lng?): CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: lat, longitude: lng)) < 1_000
+        default: false
+        }
+    }
+    /// Where Home's map is going. Nil while the phone is still finding out where it is.
+    func aim(_ at: MKMapRect?, city: String) { target = at; self.city = city; arrive() }
+    private func arrive() {
+        guard let target, let held, abs(held.at.width / max(1, target.width) - 1) < 0.35,
+              abs(held.at.midX - target.midX) < target.width / 2, abs(held.at.midY - target.midY) < target.height / 2 else { return }
+        say(held.words)
+        let me = Whereabouts.shared.here, k = Kept(title: held.words.title, under: held.words.under, lat: me?.latitude, lng: me?.longitude, city: city, language: Locale.theirs.identifier)
+        if let d = try? JSONEncoder().encode(k) { UserDefaults.standard.set(d, forKey: Self.keptKey) }
+    }
+    /// The name of a map that has stopped.
+    private func stopped(_ n: MapWords?, _ at: MKMapRect) {
+        guard waits else { say(n); return }
+        if let n { held = (n, at); arrive() }
+    }
+
+    // MARK: Moving
+
     /// The map is moving. Said on every frame, so it only notes where, and answers a few times a second off the main thread.
     func moving(_ c: MapCameraUpdateContext, lower: Double = 0) {
         looking?.cancel()
@@ -73,9 +124,9 @@ final class MapName: ObservableObject {
                 if let s = await Self.spot(v, was: spot) {
                     // Close in, the neighbourhood waits for the map to stop. Until then: the city, unless its name is there already.
                     var stays = false
-                    if case .near(let t) = s { stays = t == nil || t.map(MapWords.city) == name?.title || t.map(MapWords.city) == name?.under }
+                    if case .near(let t) = s { stays = name == nil || t == nil || t.map(MapWords.city) == name?.title || t.map(MapWords.city) == name?.under }
                     spot = s
-                    if !stays { say(MapWords(s)) }
+                    if !stays, !waits { say(MapWords(s)) }
                 }
                 try? await Task.sleep(for: .milliseconds(120))
             }
@@ -88,7 +139,7 @@ final class MapName: ObservableObject {
     /// title and the filters, and close in that's another neighbourhood.
     func rest(_ c: MapCameraUpdateContext, lower: Double = 0) {
         moving(c, lower: lower)
-        let v = view(c, lower), at = CLLocationCoordinate2D(latitude: v.lat, longitude: v.lng)
+        let v = view(c, lower), rect = c.rect, at = CLLocationCoordinate2D(latitude: v.lat, longitude: v.lng)
         looking = Task {
             await following?.value
             guard !Task.isCancelled else { return }
@@ -96,7 +147,7 @@ final class MapName: ObservableObject {
             guard !Task.isCancelled else { return }
             // Nothing but water in sight: the sea's own name, so mid-ocean never says the city they came from.
             guard let here else { await sea(at); return }
-            guard case .near(let town) = here else { return }
+            guard case .near(let town) = here else { if waits { stopped(MapWords(here), rect) }; return }
             // Apple allows about one look-up a second: only where you stop.
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
@@ -108,7 +159,7 @@ final class MapName: ObservableObject {
             let country = cc.flatMap(MapWords.country), city = found?.city ?? town.map(MapWords.city)
             // A neighbourhood in its city; no neighbourhood, or one called the same: the city in its country.
             let close = v.width < MapSense.nearTo * 1.08      // a village seen from 15 km is the village, not one end of it
-            if close, let n = MapWords(found?.area, in: city), n.under != nil { say(n) } else { say(MapWords(city ?? found?.area, in: country) ?? MapWords(country)) }
+            if close, let n = MapWords(found?.area, in: city), n.under != nil { stopped(n, rect) } else { stopped(MapWords(city ?? found?.area, in: country) ?? MapWords(country), rect) }
         }
     }
 
@@ -160,11 +211,9 @@ final class MapName: ObservableObject {
 /// Observed in here, so a new name draws these words again and never the map or its pins.
 struct MapTitle: View {
     @ObservedObject var named: MapName
-    /// Until the map has settled once.
-    let before: String
     let id: String, step: TypoStep
     var body: some View {
-        if let n = named.name ?? MapWords(before) {
+        if let n = named.name {
             // All of it, a step smaller, or the place alone: never cut off.
             ViewThatFits(in: .horizontal) {
                 edged(Text(n.said).typo(step)).fixedSize()
@@ -176,6 +225,10 @@ struct MapTitle: View {
             .contentTransition(.opacity).animation(Weight.fade, value: n)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(id)
+            .transition(.opacity)
+        } else {
+            // Not known yet: the line keeps its place, so nothing moves when it is.
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
     }
     /// The words over eight copies of themselves in the map's colour, each a point out: an edge, with nothing soft in it.

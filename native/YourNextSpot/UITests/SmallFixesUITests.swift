@@ -123,8 +123,10 @@ final class SmallFixesUITests: XCTestCase {
         // Words and not a button, on the same left edge as the search bar and the filters, and the same gap apart.
         let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All '")).firstMatch
         XCTAssertEqual(name.frame.minX, search.frame.minX, accuracy: 1.5); XCTAssertEqual(all.frame.minX, search.frame.minX, accuracy: 1.5); XCTAssertFalse(app.buttons["home.place"].exists)
-        print("GAPS \(search.frame.minY - name.frame.maxY + 6) and \(all.frame.minY - search.frame.maxY)")
-        XCTAssertEqual(search.frame.minY - name.frame.maxY + 6, all.frame.minY - search.frame.maxY, accuracy: 2)
+        // As drawn: the heading's font keeps 6 points free under its letters, and a filter is 34 high inside its 44 to touch.
+        let over = search.frame.minY - name.frame.maxY + 6, under = all.frame.minY + max(0, all.frame.height - 34) / 2 - search.frame.maxY
+        print("GAPS \(over) and \(under)")
+        XCTAssertEqual(over, under, accuracy: 2)
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
     }
 
@@ -144,6 +146,10 @@ final class SmallFixesUITests: XCTestCase {
         app.terminate(); open(["-tab", "home", "-hereAt", "1.3450,103.9330"])
         let home = app.staticTexts["home.place"]
         XCTAssertTrue(home.waitForExistence(timeout: 30))
+        // The names on the way there are never seen: one, or two when the phone took more than two seconds to find out.
+        var seen: [String] = []
+        for _ in 0..<12 { let l = home.exists ? home.label : ""; if !l.isEmpty, seen.last != l { seen.append(l) }; usleep(250_000) }
+        print("OPENS \(seen)"); XCTAssertLessThanOrEqual(seen.count, 2, "\(seen)")
         _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Tampines, Singapore"), object: home)], timeout: 15)
         XCTAssertEqual(home.label, "Tampines, Singapore")
     }

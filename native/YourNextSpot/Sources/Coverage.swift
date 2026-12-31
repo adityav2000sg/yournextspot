@@ -48,6 +48,10 @@ final class Whereabouts: ObservableObject {
     /// Nil until we have a fix. False when none of your spots is within 50 km.
     @Published private(set) var nearby: Bool?
     @Published private(set) var here: CLLocationCoordinate2D?
+    /// We've looked for you once, found or not. Until then Home's name waits.
+    @Published private(set) var looked = false
+    /// The city Home was on when we last looked. Another one now was chosen: a spot logged there, or a trip opened.
+    private var left: String?
     /// The city you're standing in, yours or not.
     @Published private(set) var city: HereCity?
     /// The town you're in, when it isn't one of yours ("Vienna"), so Home can say so.
@@ -71,11 +75,13 @@ final class Whereabouts: ObservableObject {
 
     /// Switch Home to the city of yours you're in: the one whose spot is nearest you, within 50 km.
     /// Nothing that close: Home shows the nearest city you have spots in, and says so.
-    func update(store: Store) async {
+    /// `arrived`: more spots came in while Home was open. Then a city they chose since stays.
+    func update(store: Store, arrived: Bool = false) async {
+        defer { looked = true }
         #if DEBUG
         // Tests: `-hereAt 1.3048,103.8318` stands there, on the demo's spots.
         if AppConfig.demo, let v = Launch.value("-hereAt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 2 {
-            here = .init(latitude: v[0], longitude: v[1]); nearby = true; return
+            here = .init(latitude: v[0], longitude: v[1]); nearby = true; looked = true; return
         }
         #endif
         guard !AppConfig.demo, let c = await Here.shared.coordinate(ask: false) else { return }
@@ -87,9 +93,14 @@ final class Whereabouts: ObservableObject {
             if d < (best?.d ?? .infinity) { best = (p.cityKey, d) }
         }
         if let best, store.cities.contains(where: { $0.id == best.id }) {
-            nearby = best.d < 50_000
-            if best.id != store.cityID { store.cityID = best.id }
-        } else { nearby = nil }
+            let chosen = arrived && left != nil && store.cityID != left && !store.cityID.isEmpty
+            if !chosen {
+                nearby = best.d < 50_000
+                if best.id != store.cityID { store.cityID = best.id }
+                left = best.id
+            } else if best.id == store.cityID { nearby = best.d < 50_000 }
+        } else { nearby = nil; left = store.cityID }
+        looked = true      // before the city's name is asked for, which can take a second
         await current(ask: false)
     }
 }

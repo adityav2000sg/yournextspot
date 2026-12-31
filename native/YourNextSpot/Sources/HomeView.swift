@@ -696,6 +696,7 @@ struct FullMapView: View {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
             framed = true
+            named.never(emptyFor: title)
             #if DEBUG
             // Tests: `-mapAt 39.5,-98.3,17000` opens there, the camera 17,000 km off.
             if let v = Launch.value("-mapAt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 3 {
@@ -764,7 +765,7 @@ struct FullMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                MapTitle(named: named, before: title, id: "map.name", step: .group)
+                MapTitle(named: named, id: "map.name", step: .group)
                     .padding(.horizontal, 56)   // design-ok: clear of the round buttons
                 HStack {
                     Button { taps += 1; dismiss() } label: {

@@ -47,12 +47,13 @@ let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "
     }
 
     /// The name fits what fills the screen, not the point under its middle: Boss's screenshots of 31 December, New York from street to
-    /// country, and places on the way in. The camera's height in km; a phone shows about a quarter of it from side to side.
+    /// country, and places on the way in. The camera's height in km; a phone shows about a quarter of it from side to side,
+    /// a small one a third: from far out, heights at which both show the same place.
     func testTheNameFitsTheScreen() {
         log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
         var wrong: [String] = []
-        for (at, want) in [("25.10,55.36,210", "Dubai, United Arab Emirates"), ("48.70,2.38,425", "Paris, France"), ("48.8528,2.3600,2", "4th Arr., Paris"), ("24,53.7,10000", "Middle East"), ("18.7,48.2,19900", "Middle East"),
-                           ("39.5,-98.3,17000", "United States"), ("40.72,-73.98,180", "New York, United States"), ("40.72,-73.98,900", "New York, United States"), ("40.678,-73.944,8", "Crown Heights, New York"),
+        for (at, want) in [("25.10,55.36,210", "Dubai, United Arab Emirates"), ("48.70,2.38,425", "Paris, France"), ("48.8528,2.3600,2", "4th Arr., Paris"), ("24,53.7,10000", "Middle East"), ("18.7,48.2,11500", "Middle East"),
+                           ("39.5,-98.3,15000", "United States"), ("40.72,-73.98,180", "New York, United States"), ("40.72,-73.98,900", "New York, United States"), ("40.678,-73.944,8", "Crown Heights, New York"),
                            ("50,10,10500", "Europe"), ("1.29,103.85,200", "Singapore"), ("-8.45,115.15,500", "Bali, Indonesia")] {
             launch("home", also: ["-map", "-mapAt", at])
             let name = app.staticTexts["map.name"]

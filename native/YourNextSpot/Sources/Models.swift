@@ -2367,6 +2367,7 @@ final class Store: ObservableObject {
         ClosedPlaces.shared.reset()
         bases = [:]; hitVersion = nil; hitBase = nil
         rankings = [:]; pending = []; rejected = []; generation = [:]; failures = [:]; cityID = ""; owner = nil
+        UserDefaults.standard.removeObject(forKey: "home.lastName")   // MapName's
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
     }

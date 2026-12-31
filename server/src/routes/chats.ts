@@ -287,8 +287,16 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
       prisma.chatMessage.findFirst({ where: { roomId: c.room.id, ...seenIn(c) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: lastOne }),
       crewUnread(userId, c),
     ]);
-    return { row: { ...head, rev: c.room.rev, unread: count, last: last ? showLast(last, userId) : null }, got: last ? { id: c.room.id, at: last.createdAt, had: c.seat.gotAt } : undefined };
+    return { row: { ...head, rev: c.room.rev, unread: count, last: last ? showLast(last, userId) : null }, got: last ? { id: c.room.id, at: last.createdAt, had: c.seat.gotAt } : undefined, at: { id: c.room.id, who: crewKey(c.crew.id), hidden: c.hidden, sees: seenIn(c) } };
   }))).filter((c) => c !== null);
+  // Days this person has agreed to, in any chat they can open now: Trips shows them beside booked tables. A day back, so no time zone loses tonight's.
+  const seats = new Map([...friends.flatMap((f) => { const r = rooms.find((x) => x.pairKey === pairKey(userId, f.id)); return r ? [[r.id, { who: f.id, hidden: [] as string[] }] as const] : []; }),
+    ...crews.flatMap((c) => (c.at ? [[c.at.id, { who: c.at.who, hidden: c.at.hidden }] as const] : []))]);
+  const agreed = await prisma.chatPlace.findMany({
+    // In a crew only what this person can see: nothing left of it but words by somebody blocked, and it isn't theirs.
+    where: { OR: [{ roomId: { in: [...seats.keys()] }, room: { crewId: null } }, ...crews.flatMap((c) => (c.at ? [{ roomId: c.at.id, messages: { some: c.at.sees } }] : []))], day: { gte: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) }, wants: { some: { userId } } },
+    include: cardInclude, orderBy: [{ day: "asc" }, { id: "asc" }], take: 50,
+  });
   await arrived(userId, [
     ...rooms.flatMap((r) => (r.messages[0] ? [{ id: r.id, at: r.messages[0].createdAt, had: r.seats.find((s) => s.userId === userId)?.gotAt ?? null }] : [])),
     ...crews.flatMap((c) => (c.got ? [c.got] : [])),
@@ -304,6 +312,7 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
     crews: crews.map((c) => c.row),
     // Friends whose app can show a chat. Everyone else gets the place as a link.
     canChat: friends.filter(reachable).map((f) => f.id),
+    plans: agreed.map((p) => ({ chat: seats.get(p.roomId)!.who, card: showCard(p, seats.get(p.roomId)!.hidden) })),
   });
 });
 
@@ -626,10 +635,14 @@ chatsRouter.delete("/chats/messages/:id", requireAuth, async (req, res) => {
   if (!went || !at || !card?.day) return;
   const { day, time } = card, mine = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
   if (!stillAhead(day, time, mine?.timeZone ?? null)) return;
-  // The same alert as the day's own, so "picked the day" doesn't stay on the lock screen beside it.
-  void tell(userId, at.chat, at.m.roomId, `day-${card.id}`, (who, l) => pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], dayWords(day, time, l), l),
-    (who, l) => `${pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], "", l).title}, ${dayWords(day, time, l)}`, new Set(card.wants.map((w) => w.userId)));
+  tellOff(userId, at.chat, at.m.roomId, card, day, time);
 });
+
+/** Whoever was going hears that it's off. The same alert as the day's own, so "picked the day" doesn't stay on the lock screen beside it. */
+function tellOff(userId: string, chat: Chat, roomId: string, card: { id: string; place: Prisma.JsonValue; wants: { userId: string }[] }, day: string, time: string | null) {
+  void tell(userId, chat, roomId, `day-${card.id}`, (who, l) => pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], dayWords(day, time, l), l),
+    (who, l) => `${pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], "", l).title}, ${dayWords(day, time, l)}`, new Set(card.wants.map((w) => w.userId)));
+}
 
 // ---------- A place's own state ----------
 
@@ -681,26 +694,31 @@ chatsRouter.put("/chats/places/:cardId/day", requireAuth, async (req, res) => {
   const no = await refusal(userId, []);
   if (no) return res.status(no.status).json(no.body);
   const day = body.data.day, hour = day ? body.data.time ?? null : null;
+  const mine = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
   const out = await prisma.$transaction(async (tx) => {
     const room = await touch(tx, userId, at.chat, false);
     const now = room && await tx.chatPlace.findUnique({ where: { id: at.card.id } });
     if (!room || !now) return null;
     const changed = now.day !== day || now.time !== hour;
+    const off = !day && now.day && stillAhead(now.day, now.time, mine?.timeZone ?? null) ? { day: now.day, time: now.time } : null;
     if (changed) {
       await tx.chatPlace.update({ where: { id: now.id }, data: { day, time: hour } });
       // One line per place for the day: the newest replaces the one before.
-      await tx.chatMessage.deleteMany({ where: { cardId: now.id, kind: "day" } });
+      await tx.chatMessage.deleteMany({ where: { cardId: now.id, kind: { in: ["day", "off"] } } });
+      // A day still ahead taken off again is a plan called off: the place stays, with a line that says so. After the day it only means nobody went.
+      if (off) await tx.chatMessage.create({ data: { id: `off-${now.id}-${room.rev}`, roomId: room.id, userId, kind: "off", cardId: now.id } });
       if (day) {
         await tx.chatWant.createMany({ data: [{ cardId: now.id, userId }], skipDuplicates: true });
         await tx.chatMessage.create({ data: { id: `day-${now.id}-${room.rev}`, roomId: room.id, userId, kind: "day", cardId: now.id } });
       }
     }
-    return { room, changed, card: await tx.chatPlace.findUniqueOrThrow({ where: { id: now.id }, include: cardInclude }) };
+    return { room, changed, off, card: await tx.chatPlace.findUniqueOrThrow({ where: { id: now.id }, include: cardInclude }) };
   });
   if (!out) return res.status(404).json(NOT_THERE);
   res.json({ place: showCard(out.card, at.chat.hidden), rev: out.room.rev });
   if (out.changed && day) void tell(userId, at.chat, out.room.id, `day-${out.card.id}`, (who, l) => pushText.chatDay(who, placeNameOf(out.card.place) || yourSpot[l], dayWords(day, hour, l), l),
     (_, l) => `${placeNameOf(out.card.place) || yourSpot[l]}, ${dayWords(day, hour, l)}`);
+  if (out.off) tellOff(userId, at.chat, out.room.id, out.card, out.off.day, out.off.time);
 });
 
 // ---------- "Where on Thursday?" ----------

@@ -174,7 +174,13 @@ test("blocked: neither sees the other in the crew's chat, in words, votes, plans
     await b.call("PUT", `/chats/votes/${vote.vote.id}`, { placeKey: red.placeKey });
     await b.call("PUT", `/chats/messages/${vote.message.id}/reaction`, { kind: "heart" });
     const rev = (await c.call("GET", at)).rev;
+    // Cleo is down for Ben's place through a vote, without a word of her own about it.
+    await b.call("PUT", `/chats/places/${card.place.id}/day`, { day: soon, time: null });
+    await t.prisma.chatWant.create({ data: { cardId: card.place.id, userId: c.id } });
+    const plans = async () => (await c.call("GET", "/chats")).plans.map((p: Json) => p.card.id);
+    assert.deepEqual(await plans(), [card.place.id]);
     await c.call("POST", `/blocks/${b.id}`, {});
+    assert.deepEqual(await plans(), [], "A blocked person's plan");
     const mine = await c.call("GET", at);
     assert.ok(mine.rev > rev);
     assert.ok(!JSON.stringify(mine).includes(b.id) && !JSON.stringify(mine).includes("Ben"), JSON.stringify(mine));

@@ -146714,6 +146714,35 @@
           }
         }
       }
+    },
+    "Location is off for Chili. Turn it on in Settings and Chili can ask how it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili no tiene acceso a tu ubicación. Actívala en Ajustes y Chili podrá preguntarte qué tal estuvo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili está sem acesso à localização. Ative nos Ajustes e o Chili pode perguntar como foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili não tem acesso à localização. Liga-a nas Definições e o Chili pode perguntar como foi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili nie ma dostępu do lokalizacji. Włącz go w Ustawieniach, a Chili zapyta, jak było."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

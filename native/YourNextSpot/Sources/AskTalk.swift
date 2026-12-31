@@ -25,7 +25,7 @@ struct AskSpot: Decodable, Equatable {
 
 /// Everything the screen needs for one answer.
 struct AskReply {
-    enum Do: Equatable { case openVisit(String), addPlace, plan(String), tryCity(String, String) }
+    enum Do: Equatable { case openVisit(String), addPlace, signIn, plan(String), tryCity(String, String) }
     struct Choice: Identifiable { let id: String; let label: String; let visit: Visit }
     struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id }; var onMaps: Bool { place.lat != 0 || place.lng != 0 } }
     struct Face: Identifiable { let friend: Friend; let count: Int; var id: String { friend.id } }
@@ -407,7 +407,7 @@ final class AskTalk: ObservableObject {
             return AskReply(pose: .holding(AskForm(m.place.experience)), title: m.place.name, lines: [m.spot.vote.line], picks: [m], counts: true)
         }
         guard Connectivity.shared.online else { return theirs() ?? offline() }
-        guard API.token != nil else { return theirs() ?? AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")]) }
+        guard API.token != nil else { return theirs() ?? AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")], action: (.signIn, String(localized: "Sign in"))) }
         var f = f
         // A table for one isn't something a list can vouch for, so it isn't asked of them.
         let alone = solo

@@ -489,6 +489,7 @@ struct ShareComposer: View {
     @State private var renderTask: Task<Void, Never>?
     private func render() {
         renderTask?.cancel()
+        saved = false   // it's another picture now
         renderTask = Task {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }

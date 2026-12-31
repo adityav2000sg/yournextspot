@@ -42,6 +42,9 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    /// Location was refused, so it can't start by itself: only Settings can put it right.
+    var refused: Bool { [.denied, .restricted].contains(manager.authorizationStatus) }
+
     var needsSettings: Bool { enabled && (status == .denied || status == .restricted || status == .authorizedWhenInUse) }
 
     func setEnabled(_ on: Bool) {

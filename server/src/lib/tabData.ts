@@ -52,18 +52,43 @@ export async function billsOf(userId: string, only?: string[]): Promise<TabBill[
   return rows.flatMap((o) => {
     if (!o.bill) return [];
     const now = joined(o.guestLinks);
-    const people = o.members.filter((m) => m.status === "invited" || m.status === "joined").map((m) => m.user);
+    // Whoever said no gave their name back. Whoever deleted their visit still has their share.
+    const people = o.members.filter((m) => m.status !== "declined").map((m) => m.user);
     const bill = nameShares(claimShares(o.bill as unknown as Bill, o.guestLinks), people);
     const country = countryOf(o), place = o.place as { name?: string } | null;
     const debts = debtsOf(bill, country, now(o.paidBy!), o.tabMarks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })));
     const mine = userKey(userId), you = o.members.find((m) => m.userId === userId);
-    if (you?.status === "left" && !only && !debts.some((d) => d.cents > 0 && (d.payer === mine || d.debtor === mine))) return [];
+    // Gone from the visit: only what they owe or are owed themselves, and off the list once that's settled.
+    if (you?.status === "left" && !debts.some((d) => (only || d.cents > 0) && (d.payer === mine || d.debtor === mine))) return [];
     return [{
       outingId: o.id, clientKey: you?.visitClientKey ?? null, place: place?.name ?? "", country, visitDate: o.visitDate,
       // Someone who took the visit off their own phone is still who owes it: "Someone" owed AED 408 before.
       currency: bill.currency, pot: pot(bill.currency, country), people: o.members.map((m) => m.user), names: [...bill.parts.map((p) => p.name).filter((n): n is string => Boolean(n)), ...o.guests], debts,
     }];
   });
+}
+
+/**
+ * Which of these shared visits still carry money between two people who were there, now that everyone may have deleted
+ * theirs. Without this, whoever owed could make it vanish by being the last to delete. Settled within a day counts too,
+ * so Undo has something to go back to.
+ */
+export async function stillOwed(outingIds: string[]): Promise<Set<string>> {
+  const rows = await prisma.outing.findMany({
+    where: { id: { in: outingIds }, paidBy: { not: null } },
+    include: {
+      members: { where: { OR: [{ status: { in: ["joined", "left"] } }, { acceptedAt: { not: null } }], NOT: { status: "declined" } }, select: { userId: true, user: { select: { id: true, displayName: true, avatarAt: true } } } },
+      guestLinks: { where: { claimedById: { not: null } }, select: { name: true, claimedById: true } }, tabMarks: true,
+    },
+  });
+  const yesterday = Date.now() - 86_400_000;
+  return new Set(rows.filter((o) => {
+    if (!o.bill) return false;
+    const now = joined(o.guestLinks), there = new Set(o.members.map((m) => userKey(m.userId)));
+    const bill = nameShares(claimShares(o.bill as unknown as Bill, o.guestLinks), o.members.map((m) => m.user));
+    return debtsOf(bill, countryOf(o), now(o.paidBy!), o.tabMarks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })))
+      .some((d) => there.has(d.payer) && there.has(d.debtor) && (d.cents > 0 || (d.settledAt && d.settledAt.getTime() > yesterday)));
+  }).map((o) => o.id));
 }
 
 /** The debts on a bill that are between two people, with the money's direction: + is owed to `me`. */

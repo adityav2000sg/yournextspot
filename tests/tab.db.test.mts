@@ -123,6 +123,69 @@ test("two dinners, one number, and only whoever is owed can say it's paid", { sk
   } finally { await t.done(); }
 });
 
+test("a bill outlives the visit it came from, until it's settled", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Lena"), b = await t.join("Nils"), c = await t.join("Vera"), d = await t.join("Oscar");
+    for (const x of [b, c, d]) await t.befriend(a, x);
+    await a.log("1");
+    await a.tag("1", { friendIds: [b.id, c.id, d.id], guests: [], takenOff: [], namesOff: [] });
+    const id = (await b.waiting()).invites[0].id as string;
+    for (const x of [b, c, d]) await x.log("1" + x.id, { outingId: id });
+    // Oscar is at the table and has no part in the bill.
+    await a.tag("1", { friendIds: [b.id, c.id, d.id], guests: [], takenOff: [], namesOff: [], bill: even(90, { userId: a.id }, { userId: b.id }, { userId: c.id }) });
+    await a.call("PUT", `/outings/${id}/payer`, { who: `u:${a.id}` });
+    const owes = async (x: typeof a, y: typeof a) => ((await x.call("GET", "/tab")).people as Json[]).find((p) => p.userId === y.id)?.totals[0]?.amount;
+    const there = async () => (await t.prisma.outing.count({ where: { id } })) === 1;
+
+    await a.call("DELETE", `/visits/${a.key("1")}`, undefined, 204);
+    assert.equal(await owes(a, b), 30, "whoever paid still has it");
+    assert.equal(await owes(b, a), -30);
+    await a.call("GET", `/outings/${id}`, undefined, 404);
+    await a.call("PUT", `/outings/${id}/payer`, { who: `u:${b.id}` }, 404);
+
+    // Deleted with no money in it: nothing of it is left to see or tick.
+    await d.call("DELETE", `/visits/${d.key("1" + d.id)}`, undefined, 204);
+    assert.deepEqual((await d.call("GET", "/tab")).people, []);
+    assert.equal((await d.call("POST", "/tab/trip", { outingIds: [id], settle: true })).bills, 0);
+    await d.call("PUT", `/outings/${id}/paid`, { who: `u:${b.id}`, paid: true }, 404);
+    assert.equal(await owes(a, b), 30);
+
+    // Whoever owes can't make it go by deleting last.
+    await b.call("DELETE", `/visits/${b.key("1" + b.id)}`, undefined, 204);
+    await c.call("DELETE", `/visits/${c.key("1" + c.id)}`, undefined, 204);
+    assert.equal(await owes(a, b), 30, "everyone's deleted theirs");
+    assert.equal(await owes(c, a), -30);
+    await b.call("PUT", `/outings/${id}/paid`, { who: `u:${b.id}`, paid: true });
+    await a.call("PUT", `/outings/${id}/paid`, { who: `u:${b.id}`, paid: true });
+    const { batch } = await a.call("POST", "/tab/settle", { with: `u:${c.id}` });
+    assert.deepEqual((await a.call("GET", "/tab")).people, [], "settled: gone");
+    await a.call("POST", "/tab/undo", { batch });
+    assert.equal(await owes(a, c), 30, "and back with Undo");
+    await a.call("POST", "/tab/settle", { with: `u:${c.id}` });
+    assert.ok(await there());
+    await t.prisma.tabMark.updateMany({ where: { outingId: id }, data: { createdAt: new Date(Date.now() - 2 * 86_400_000) } });
+    await a.call("GET", "/tab");
+    for (let i = 0; i < 20 && (await there()); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(!(await there()), "a day after it's settled nothing of the visit is kept");
+  } finally { await t.done(); }
+});
+
+test("deleting a visit nobody else had said yes to takes its bill with it", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Lena"), b = await t.join("Nils");
+    await t.befriend(a, b);
+    await a.log("1");
+    await a.tag("1", { friendIds: [b.id], guests: [], takenOff: [], namesOff: [], bill: even(90, { userId: a.id }, { userId: b.id }) });
+    const id = (await b.waiting()).invites[0].id as string;
+    await a.call("PUT", `/outings/${id}/payer`, { who: `u:${a.id}` });
+    await a.call("DELETE", `/visits/${a.key("1")}`, undefined, 204);
+    assert.equal((await b.waiting()).invites.length, 0);
+    assert.equal(await t.prisma.outing.count({ where: { id } }), 0);
+  } finally { await t.done(); }
+});
+
 test("a friend without Chili: a page, a claim, and the same person once they join", { skip }, async () => {
   const t = await table();
   try {

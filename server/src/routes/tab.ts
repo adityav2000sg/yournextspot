@@ -12,6 +12,7 @@ import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { fewestPayments, isKey, nameKey, shareKey, showMoney, userKey, type Key } from "../lib/tab.js";
 import { between, billsOf, type TabBill } from "../lib/tabData.js";
+import { dropIfEmpty } from "./outings.js";
 import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
@@ -72,7 +73,14 @@ tabRouter.get("/tab", requireAuth, async (req, res) => {
   const size = (p: (typeof people)[number]) => Math.max(0, ...p.totals.map((t) => Math.abs(t.cents)));
   people.sort((a, b) => size(b) - size(a) || (a.name ?? "").localeCompare(b.name ?? ""));
   res.json({ people, free: await freeKey(id, user?.tabFree ?? null) });
+  void sweep(id).catch((e) => console.warn("Tab not swept:", (e as Error).message));
 });
+
+/** A visit everyone deleted was only kept for its bill (stillOwed): it goes once that's settled. */
+async function sweep(userId: string) {
+  const rows = await prisma.outingMember.findMany({ where: { userId, status: "left", outing: { members: { none: { status: "joined" } } } }, select: { outingId: true }, take: 50 });
+  await dropIfEmpty(rows.map((r) => r.outingId));
+}
 
 /** Their free tab, following a typed name that has since joined Chili. */
 async function freeKey(ownerId: string, k: string | null): Promise<string | null> {

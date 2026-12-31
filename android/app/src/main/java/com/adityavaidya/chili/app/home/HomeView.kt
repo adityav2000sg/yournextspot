@@ -125,7 +125,7 @@ import kotlin.math.min
 object HomeDoors {
     var search: (Experience?) -> Unit = {}
     var profile: () -> Unit = {}
-    var logNearest: () -> Unit = {}
+    var logNearest: () -> Unit = { com.adityavaidya.chili.app.log.LogDoors.open(com.adityavaidya.chili.app.log.QuickLogStart()) }
     var recommend: () -> Unit = {}
     var surprise: () -> Unit = {}
     var showdown: () -> Unit = {}

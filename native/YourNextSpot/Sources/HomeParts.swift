@@ -830,11 +830,11 @@ private struct BestPicture: View {
     @State private var pictured: Bool
     init(place: Place, caption: String) {
         self.place = place; self.caption = caption
-        _pictured = State(initialValue: PlaceImages.shared.source(place) != nil)
+        _pictured = State(initialValue: PlaceImages.shared.source(place, credited: true) != nil)
     }
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: pictured ? 0.55 : place.hasStreet ? 0.5 : 0.3))
+            Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: pictured ? 0.55 : place.hasStreet ? 0.5 : 0.3, credited: true))
             HStack(alignment: .bottom, spacing: 12) {
                 Text("1").typo(.poster).foregroundStyle(Ember.paper).accessibilityLabel("Number 1")
                     .padding(.bottom, -16)
@@ -848,7 +848,7 @@ private struct BestPicture: View {
         }
         .frame(height: pictured ? 300 : place.hasStreet ? 260 : 180)
         .onReceive(PlaceImages.shared.changed) { id in
-            if id == place.id { withAnimation(Weight.settle) { pictured = PlaceImages.shared.source(place) != nil } }
+            if id == place.id { withAnimation(Weight.settle) { pictured = PlaceImages.shared.source(place, credited: true) != nil } }
         }
     }
 }

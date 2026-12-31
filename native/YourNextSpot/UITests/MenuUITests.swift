@@ -122,7 +122,7 @@ final class MenuUITests: XCTestCase {
     func testLookAtSpotsWithoutPhotos() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
         for (look, mode) in [("light", "1"), ("dark", "2")] {
-            for (n, args) in [("home", ["-tab", "home"]), ("friends", ["-tab", "friends"]), ("passport", ["-tab", "passport"]), ("spots", ["-spotsList"]), ("search", ["-search"])] {
+            for (n, args) in [("home", ["-tab", "home"]), ("friends", ["-tab", "friends"]), ("passport", ["-tab", "passport"]), ("spots", ["-spotsList"])] {
                 app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-appearance", mode] + args
                 app.launch(); sleep(5)
                 for i in 0..<6 { shot("look-\(look)-\(n)-\(i)"); down(); sleep(2) }
@@ -213,9 +213,21 @@ final class MenuUITests: XCTestCase {
     func testNoMenu() {
         launch([], place: "candlenut")
         XCTAssertTrue(has("Mei is obsessed.").waitForExistence(timeout: 15), "The friend who went isn't up top"); shot("10-before")
-        XCTAssertFalse(app.buttons["Menu"].isEnabled, "A menu button with no menu")
+        XCTAssertTrue(app.buttons["Menu"].isEnabled, "No way to a menu")
         find(has("What friends had"), "What friends had")
-        find(app.buttons["Photograph the menu"], "Photograph the menu"); fits(); shot("11-none")
+        find(app.buttons["Search the web for their menu"], "Search the web"); find(app.buttons["Photograph the menu"], "Photograph the menu"); fits(); shot("11-none")
+        app.buttons["Search the web for their menu"].tap()
+        XCTAssertTrue(app.buttons["Search the web for their menu"].wait(for: \.isHittable, toEqual: false, timeout: 10), "Nothing opened"); sleep(3); shot("11-web")
+    }
+
+    /// The spot's own photo on Home's big card, with whose it is.
+    func testTheirPhotoOnACard() {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-tab", "home", "-heroTheirs"]
+        app.launch(); sleep(3); shot("card-0")
+        let whose = has("Photo from example.com")
+        for i in 1..<14 where !(whose.exists && whose.frame.minY > 60 && whose.frame.maxY < app.frame.height - 130) { down(); shot("card-\(i)") }
+        XCTAssertTrue(whose.exists, "No card says whose photo it is"); fits(); shot("card-theirs")
+        XCTAssertLessThanOrEqual(whose.frame.maxX, app.frame.width)
     }
 
     /// There is one, but only as a picture.

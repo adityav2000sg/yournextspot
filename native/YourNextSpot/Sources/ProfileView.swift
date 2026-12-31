@@ -45,6 +45,9 @@ struct ProfileView: View {
     }
     private var privacyNote: String? {
         guard session.user != nil else { return nil }
+        if session.user?.shareVisits != false, let a = session.user?.account {
+            return a == "public" ? String(localized: "Public account") : String(localized: "Private account")
+        }
         return (session.user?.shareVisits ?? true) ? String(localized: "Friends see your visits") : String(localized: "Visits hidden from friends")
     }
 
@@ -437,10 +440,24 @@ struct SetupPage: View {
 struct PrivacyPage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
+    @State fileprivate var goingPublic = false
     var body: some View {
         SettingsPage(String(localized: "Privacy")) {
             if let me = session.user {
                 let visits = me.shareVisits
+                if me.follows == true {
+                    Section {
+                        kind("public", String(localized: "Public account"), AccountWords.isPublic)
+                        kind("private", String(localized: "Private account"), AccountWords.isPrivate)
+                    } header: { Text("Your account") } footer: {
+                        Text(me.account == nil ? String(localized: "You haven't picked one, so only friends see your visits.") : AccountWords.closer)
+                    }
+                    .sensoryFeedback(.selection, trigger: me.account)
+                    .alert("Make your account public?", isPresented: $goingPublic) {
+                        Button("Go public") { Task { await session.update(account: "public"); await store.pullFriends() } }
+                        Button("Not now", role: .cancel) {}
+                    } message: { Text((String(localized: "Anyone on Chili can see all your visits, with photos, verdicts and notes. \"Just me\" visits, what you paid and who you were with stay hidden.") + " " + store.waitingLine).trimmingCharacters(in: .whitespaces)) }
+                } else {
                 Section {
                     account(true, String(localized: "Public account"), visits
                             ? String(localized: "Friends see the photos and videos on your visits, and can open your friends list.")
@@ -457,12 +474,13 @@ struct PrivacyPage: View {
                     }
                 }
                     .sensoryFeedback(.selection, trigger: me.isPublic)
+                }
                 Section {
-                    Toggle("Let friends see my visits", isOn: Binding(
+                    Toggle(me.follows == true ? "Let people see my visits" : "Let friends see my visits", isOn: Binding(
                         get: { session.user?.shareVisits ?? true },
                         set: { v in Task { await session.update(shareVisits: v) } }))
                         .tint(Ember.ember)
-                } header: { Text("Your visits") } footer: { Text("When it's off, friends can't see where you've been.") }
+                } header: { Text("Your visits") } footer: { Text(me.follows == true ? "When it's off, nobody can see where you've been, friends included." : "When it's off, friends can't see where you've been.") }
                 if session.user?.shareVisits ?? true {
                     Section {
                         Toggle("Friends see who you went with", isOn: Binding(
@@ -472,7 +490,7 @@ struct PrivacyPage: View {
                             get: { session.user?.shareSpend ?? false },
                             set: { v in Task { await session.update(shareSpend: v) } }))
                     } header: { Text("On your visits") } footer: {
-                        Text("Friends always see your verdict, what it was, what you ordered and your note. These add more, and they're off unless you turn them on.")
+                        Text(me.follows == true ? "These are for friends only, people you follow back. They're off unless you turn them on." : "Friends always see your verdict, what it was, what you ordered and your note. These add more, and they're off unless you turn them on.")
                     }
                     .tint(Ember.ember)
                     Section {
@@ -485,12 +503,16 @@ struct PrivacyPage: View {
                         Text("Friends see how many new spots, cities and best-of list spots you've logged. Never which ones. You still see the board either way.")
                     }
                 }
+                // The page is closed to everyone while the account is private or nobody may see your visits, whatever was picked here.
+                let closed: String? = me.account == "private" ? String(localized: "It's off while your account is private.")
+                    : !me.shareVisits ? String(localized: "It's off while nobody can see your visits.") : nil
                 Section {
                     Toggle("Public best-spots page", isOn: Binding(
-                        get: { session.user?.publicList ?? false },
+                        get: { closed == nil && session.user?.publicList == true },
                         set: { v in Task { await session.update(publicList: v) } }))
                         .tint(Ember.ember)
-                    if session.user?.publicList == true, let s = session.user?.publicListUrl, let url = URL(string: s) {
+                        .disabled(closed != nil)
+                    if closed == nil, session.user?.publicList == true, let s = session.user?.publicListUrl, let url = URL(string: s) {
                         ShareLink(item: url, message: Text("My best spots, on Chili")) {
                             Label("Share my best spots", systemImage: "square.and.arrow.up")
                         }
@@ -499,7 +521,7 @@ struct PrivacyPage: View {
                             Label("Copy link for your bio", systemImage: "link")
                         }
                     }
-                } header: { Text("Your best spots, public") } footer: { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") }
+                } header: { Text("Your best spots, public") } footer: { if let closed { Text(closed) } else { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") } }
                 if PhoneCheck.available {
                     Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
                 }
@@ -508,7 +530,9 @@ struct PrivacyPage: View {
             if session.user != nil { AskConsentRow() }
             #endif
             Section {
-                Label(session.user?.photosShown == true && session.user?.shareVisits != false
+                Label(session.user?.shareVisits != false && session.user?.account == "public" ? "Your photos are backed up to your account. Anyone on Chili can see them on your visits, without where or when they were taken."
+                      : session.user?.shareVisits != false && session.user?.account == "private" ? "Your photos are backed up to your account. Your followers can see them on your visits."
+                      : session.user?.photosShown == true && session.user?.shareVisits != false
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink)
@@ -531,13 +555,25 @@ struct PrivacyPage: View {
 }
 
 extension PrivacyPage {
+    /// Public or private. Going private happens at once; going public says first what opens up.
+    fileprivate func kind(_ value: String, _ title: String, _ detail: String) -> some View {
+        choice(value == "public" ? "globe" : "lock.fill", title, detail, on: session.user?.account == value) {
+            if value == "public" { goingPublic = true } else { Task { await session.update(account: value) } }
+        }
+        .accessibilityIdentifier("account.\(value)")
+    }
+
     /// One of the two kinds of account: its name, what friends get, and a tick on yours.
     fileprivate func account(_ open: Bool, _ title: String, _ detail: String) -> some View {
         // Photos and the list set apart in an older version: neither choice is true yet, so neither is ticked.
         let on = session.user.map { $0.isPublic == open && $0.photosShown == open } ?? false
-        return Button { if !on { Task { await session.update(publicProfile: open) } } } label: {
+        return choice(open ? "person.2.fill" : "lock.fill", title, detail, on: on) { Task { await session.update(publicProfile: open) } }
+    }
+
+    private func choice(_ icon: String, _ title: String, _ detail: String, on: Bool, pick: @escaping () -> Void) -> some View {
+        Button { if !on { pick() } } label: {
             HStack(spacing: 16) {
-                Image(systemName: open ? "person.2.fill" : "lock.fill").scaledFont(16, .semibold, cap: 1.35)
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                     .foregroundStyle(Ember.ink).frame(width: 28)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)

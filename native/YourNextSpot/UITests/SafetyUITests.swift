@@ -22,7 +22,7 @@ final class SafetyUITests: XCTestCase {
         let name = "Kit " + tag
         let start = ["-freshStart", "-localSignIn", name, "-api", Self.api, "-whatsnew.seen", "9", "-age.hadAccount", "NO"]
         app.launchArguments = start + ["-ageBand", "from13"]; app.launch()
-        app.buttons["Sign in"].tapWhenReady(20)
+        app.buttons["hook.signIn"].tapWhenReady(20)
         app.buttons["Continue with Google"].tapWhenReady()
         XCTAssertTrue(app.staticTexts.matching(Self.too).firstMatch.waitForExistence(timeout: 12), "Nothing says why")
         shot("1 no new account")
@@ -33,7 +33,7 @@ final class SafetyUITests: XCTestCase {
         XCTAssertEqual(r.0, 403, "The server had made one: \(r.1 ?? "")")
         XCTAssertEqual(raw("POST", "/auth/dev", nil, ["name": name]).0, 200)
         app.launchArguments = start + ["-ageBand", "from13"]; app.launch()
-        app.buttons["Sign in"].tapWhenReady(20)
+        app.buttons["hook.signIn"].tapWhenReady(20)
         app.buttons["Continue with Google"].tapWhenReady()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 25), "Locked out of their own account")
         XCTAssertFalse(app.staticTexts.matching(Self.too).firstMatch.exists)
@@ -103,8 +103,8 @@ final class SafetyUITests: XCTestCase {
     }
     private func feed(as p: Someone) {
         open(as: p, "-tab", "friends")
-        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends'")).firstMatch).tapWhenReady()
-        XCTAssertTrue(app.navigationBars["From your friends"].waitForExistence(timeout: 10))
+        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends' OR label BEGINSWITH 'Everyone you follow'")).firstMatch).tapWhenReady()
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier IN {'From your friends', 'People you follow'}")).firstMatch.waitForExistence(timeout: 10))
     }
     private func says(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
     @discardableResult private func find(_ e: XCUIElement) -> XCUIElement {

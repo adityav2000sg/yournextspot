@@ -8,7 +8,7 @@ import SwiftUI
 struct ActivityPage: Hashable {}
 
 struct ActivityItem: Decodable, Identifiable {
-    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing, because }
+    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing, because, followed, followRequest, followYes }
     let id: String
     let kind: String
     let by: Friend
@@ -17,6 +17,8 @@ struct ActivityItem: Decodable, Identifiable {
     let placeName: String?
     let text: String?
     let createdAt: Date
+    /// Where you stand now, on who followed you and who said yes.
+    var relation: Relation? = nil
     /// nil for something this version doesn't know yet: the row is left out.
     var what: Kind? { Kind(rawValue: kind) }
 }
@@ -36,6 +38,9 @@ final class ActivityStore: ObservableObject {
 
     func reset() { items = nil; unseen = 0; failed = false; more = false; before = nil; loadedAt = nil }
 
+    /// What this version understands, so the server doesn't count anything it can't show.
+    private static var asks: [String: String] { Follows.on ? ["because": "1", "follows": "1"] : ["because": "1"] }
+
     private struct Page: Decodable { let items: Lossy<ActivityItem>; let unseen: Int?; let nextBefore: String? }
 
     /// Friends is on screen: at most every 20 seconds, unless you pulled to refresh or opened the page.
@@ -46,9 +51,10 @@ final class ActivityStore: ObservableObject {
         defer { loading = false }
         let who = Store.shared.owner
         do {
-            let p: Page = try await API.call("GET", "/activity", query: ["because": "1"])
+            let p: Page = try await API.call("GET", "/activity", query: Self.asks)
             guard Store.shared.owner == who else { return }
             items = p.items.items.filter { $0.what != nil }
+            for i in p.items.items { Follows.shared.learn(i.by.id, i.relation) }
             unseen = p.unseen ?? 0
             before = p.nextBefore
             more = before != nil
@@ -64,10 +70,11 @@ final class ActivityStore: ObservableObject {
         loading = true
         defer { loading = false }
         let who = Store.shared.owner
-        guard let p: Page = try? await API.call("GET", "/activity", query: ["before": from, "because": "1"]), Store.shared.owner == who else { return }
+        guard let p: Page = try? await API.call("GET", "/activity", query: Self.asks.merging(["before": from]) { $1 }), Store.shared.owner == who else { return }
         let have = Set((items ?? []).map(\.id))
         let new = p.items.items.filter { $0.what != nil && !have.contains($0.id) }
         items = (items ?? []) + new
+        for i in new { Follows.shared.learn(i.by.id, i.relation) }
         before = p.nextBefore
         more = before != nil
     }
@@ -130,6 +137,7 @@ struct ActivityView: View {
     var onFriend: (Friend) -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var activity = ActivityStore.shared
+    @ObservedObject private var follows = Follows.shared
     /// The ones that were new when the page opened keep their dot while you read.
     @State private var fresh: Set<String> = []
     @State private var opening: String?
@@ -173,6 +181,16 @@ struct ActivityView: View {
     }
 
     private func row(_ a: ActivityItem) -> some View {
+        HStack(spacing: 12) {
+            line(a)
+            // Follow them back from right here. Friends already: nothing left to do.
+            if a.what == .followed, follows.relation(a.by.id)?.friends != true {
+                FollowButton(person: a.by, last: a.relation).fixedSize()
+            }
+        }
+    }
+
+    private func line(_ a: ActivityItem) -> some View {
         Button { open(a) } label: {
             HStack(alignment: .center, spacing: 16) {
                 Avatar(friend: a.by, size: 44)
@@ -213,6 +231,9 @@ struct ActivityView: View {
         case .joined: return Text("\(who) joined Chili")
         case .outing: return Text("\(who) logged \(place) with you")
         case .because: return Text("\(who) loved \(place), thanks to you")
+        case .followed: return Text("\(who) started following you")
+        case .followRequest: return Text("\(who) wants to follow you")
+        case .followYes: return Text("\(who) said yes. You follow them now.")
         case nil: return who
         }
     }
@@ -224,6 +245,8 @@ struct ActivityView: View {
         case .request:
             // Still waiting: the requests page. Answered already: their Passport, if it was a yes.
             if store.incoming.contains(where: { $0.id == a.by.id }) { router.openRequests = true } else if let friend { onFriend(friend) }
+        case .followRequest: router.openRequests = true
+        case .followed, .followYes: onFriend(a.by)
         case .yes, .added:
             if let friend { onFriend(friend) }
         case .joined:
@@ -271,6 +294,7 @@ struct FriendFeedPage: Hashable {}
 
 struct FriendFeedView: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var follows = Follows.shared
     @State private var reporting: FriendVisit?
     @State private var older: [FriendVisit] = []
     @State private var cursor: String?
@@ -279,6 +303,12 @@ struct FriendFeedView: View {
     @State private var failed = false
 
     private var all: [FriendVisit] {
+        if Follows.on {
+            // In the server's order: only it knows when somebody who isn't a friend logged theirs.
+            let gone = store.hiddenPeople, muted = Set(store.friends.filter { $0.muted == true }.map(\.id))
+            var seen = Set<String>()
+            return older.filter { !gone.contains($0.friend.id) && !muted.contains($0.friend.id) && follows.relation($0.friend.id)?.youFollow != Relation.Step.none && seen.insert($0.id).inserted }
+        }
         // Someone removed, blocked or muted while this is open goes from here too.
         let show = Set(store.friends.filter { $0.muted != true }.map(\.id))
         var seen = Set<String>()
@@ -314,21 +344,27 @@ struct FriendFeedView: View {
                 if failed {
                     LoadFailedRow { await more() }.padding(.top, 12)
                 } else if !done {
-                    if rows.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 48) }
+                    if rows.isEmpty {
+                        // A page can hold only people you've muted or stopped following: on to the next one.
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 48).task(id: cursor) { await more() }
+                    }
                     else { ShowMore(loading: loading) { Task { await more() } } }
                 } else if rows.isEmpty {
-                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.vertical, 16)
+                    Text(Follows.on ? "Nothing yet from the people you follow." : "Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.vertical, 16)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 48)
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle("From your friends")
+        .navigationTitle(Follows.on ? "People you follow" : "From your friends")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
-        .pullToRefresh { await store.pullFriends() }
+        .pullToRefresh {
+            await store.pullFriends()
+            if Follows.on { await more(fresh: true) }
+        }
         // One page past what the phone already has, so the button is only there when it has something to show.
         .task { if cursor == nil { await more() } }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
@@ -338,11 +374,24 @@ struct FriendFeedView: View {
         }
     }
 
-    private func more() async {
-        guard !loading, !done else { return }
+    private func more(fresh: Bool = false) async {
+        guard !loading, fresh || !done else { return }
         loading = true
         defer { loading = false }
         struct R: Decodable { let items: Lossy<FeedItem>; let nextBefore: String? }
+        if Follows.on {
+            do {
+                // The cursor is the server's own: it can't be read here, only passed back.
+                let r: R = try await API.call("GET", "/feed", query: ["following": "1"].merging(!fresh ? cursor.map { ["before": $0] } ?? [:] : [:]) { $1 })
+                let new = r.items.items.filter { $0.sealed != true }.map(\.friendVisit)
+                older = fresh ? new : older + new
+                cursor = r.nextBefore
+                done = r.nextBefore == nil
+                failed = false
+            } catch is CancellationError {
+            } catch { failed = true }
+            return
+        }
         let from = cursor ?? store.friendVisits.map(\.createdAt).min().map(FeedDate.text)
         do {
             let r: R = try await API.call("GET", "/feed", query: from.map { ["before": $0] } ?? [:])

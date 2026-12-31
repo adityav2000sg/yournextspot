@@ -544,6 +544,7 @@ struct PlacePage: View {
             } else if menus.states[place.id] == MenuStore.State.none || menus.states[place.id] == .unreachable {
                 Text(menus.states[place.id] == .unreachable ? "We couldn't check for a menu right now." : "We couldn't find one online.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Button("Search the web for their menu") { sheet = .web(menuSearch) }.buttonStyle(.quiet).padding(.top, 8)
                 MenuPhotoButton(place: place).padding(.top, 8)
             } else {
                 Text("Looking on their website…").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -571,16 +572,25 @@ struct PlacePage: View {
                    google: { Trips.shared.start(enriched); openGoogleMaps() })
     }
 
+    /// Its name, where it is and "menu", for the web. The name goes out only when you tap.
+    private var menuSearch: URL {
+        var c = URLComponents(string: "https://www.google.com/search")!
+        c.queryItems = [URLQueryItem(name: "q", value: [place.name, place.area, place.city, String(localized: "Menu")].filter { !$0.isEmpty }.joined(separator: " "))]
+        // A plus sign would be read as a space ("Café + Bar").
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return c.url!
+    }
+
     private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
             RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions"), column: true) { chooseMaps = .button }
                 .frame(maxWidth: .infinity)
                 .modifier(mapsChoice(.button))
             RoundAction(icon: "menucard", label: String(localized: "Menu"), column: true) {
-                guard let m = menus.menu(place) else { return }
+                // None we know of: the web may still have it, and there it's plain that Chili hasn't checked it.
+                guard let m = menus.menu(place) else { sheet = .web(menuSearch); return }
                 if !m.readable, !m.asks, let s = m.source { sheet = .web(s) } else { sheet = .menu }
             }
-            .disabled(menus.menu(place) == nil)
             .frame(maxWidth: .infinity)
             if place.experience != .coffee {
                 RoundAction(icon: "calendar", label: String(localized: "Book"), column: true) {

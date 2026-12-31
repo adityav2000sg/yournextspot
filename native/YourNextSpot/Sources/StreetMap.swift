@@ -38,7 +38,7 @@ struct StreetMap: View {
     var body: some View {
         GeometryReader { g in
             let size = CGSize(width: g.size.width.rounded(), height: g.size.height.rounded())
-            let pin: CGFloat = size.width < 220 ? 36 : topInset > 0 ? 54 : 44
+            let pin: CGFloat = size.width < 220 || size.height < 90 ? 36 : topInset > 0 ? 54 : 44
             let foot = StreetArt.foot(height: size.height, top: topInset, pin: StandingPin.height(pin))
             let want = "\(place.id)|\(place.lat)|\(place.lng)|\(scheme == .dark)"
             let shown = drawn?.of == want ? drawn?.picture : StreetArt.shared.ready(place, size, dark: scheme == .dark)
@@ -58,7 +58,7 @@ struct StreetMap: View {
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
             }
             .frame(width: size.width, height: size.height)
-            .stretches(height: stretching ? size.height : nil)
+            .stretches(height: stretching ? size.height : nil, from: .bottomLeading)   // where Apple's name is: it stays on screen
             .preference(key: StreetUp.self, value: true)
             .task(id: "\(want)|\(Int(size.width))x\(Int(size.height))") {
                 guard size.width > 40, size.height > 40 else { return }
@@ -66,7 +66,7 @@ struct StreetMap: View {
                 if StreetArt.shared.ready(place, size, dark: scheme == .dark) == nil { try? await Task.sleep(for: .milliseconds(120)) }
                 for wait in [2.0, 8, 0] {
                     if Task.isCancelled { return }
-                    if let p = await StreetArt.shared.picture(place, size, foot: foot, pin: StandingPin.height(pin), dark: scheme == .dark, scale: scale) {
+                    if let p = await StreetArt.shared.picture(place, size, foot: foot, pin: StandingPin.height(pin), page: topInset > 0, dark: scheme == .dark, scale: scale) {
                         if !Task.isCancelled { withAnimation(Weight.fade) { drawn = (want, p) } }
                         return
                     }
@@ -118,7 +118,7 @@ struct PinTile: View {
         max(pin + 4, min(height - 24, top + (height - top) / 2 + pin * 0.45))
     }
 
-    func picture(_ p: Place, _ size: CGSize, foot: CGFloat, pin: CGFloat, dark: Bool, scale: CGFloat) async -> Picture? {
+    func picture(_ p: Place, _ size: CGSize, foot: CGFloat, pin: CGFloat, page: Bool, dark: Bool, scale: CGFloat) async -> Picture? {
         #if DEBUG
         if Launch.has("-noStreet") { return nil }
         #endif
@@ -131,7 +131,8 @@ struct PinTile: View {
         if let hit = kept.object(forKey: key) { return hit }   // drawn while we stood in line
 
         // Moved up the street, so the spot sits lower than the middle. Where it really landed is asked of the picture.
-        let far = max(280, min(520, size.height * 2)), tilt = 52.0, turn = 24.0
+        // A card sees a little further than a page: near enough for one wide road to fill it, it could be anywhere.
+        let far: CGFloat = page ? max(280, min(520, size.height * 2)) : max(380, min(640, size.height * 3.4)), tilt = 52.0, turn = 24.0
         let lean: Double = tilt * Double.pi / 180, half: Double = tan(15 * Double.pi / 180)
         // Ground nearer the camera is drawn bigger, so the way down the picture is worked out with that in it.
         let down: Double = Double(foot - size.height / 2), lens: Double = Double(size.height) / 2 / half

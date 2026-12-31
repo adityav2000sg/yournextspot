@@ -584,7 +584,7 @@ final class TripMaker: ObservableObject {
             if i < 2 { for c in order { open.merge(await self.hours(days, in: c, within: 1, but: Set(open.keys))) { a, _ in a } } }
         }
         // Still shut at that time after all that, and nothing else to put there: left out. Known hours are never ignored.
-        for i in days.indices { days[i].meals.removeAll { m in m.spot.flatMap { s in open[s.id].map { Self.shut($0, days[i].day, m) } } ?? false } }
+        for i in days.indices { let day = days[i].day; days[i].meals.removeAll { m in m.spot.flatMap { s in open[s.id].map { Self.shut($0, day, m) } } ?? false } }
         guard !Task.isCancelled else { return }
         // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
         guard days.reduce(0, { $0 + $1.meals.count }) * 3 >= days.count, days.contains(where: { !$0.meals.isEmpty }) else {

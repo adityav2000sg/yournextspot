@@ -351,17 +351,14 @@ struct YearGoalView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
                 ForEach(Array(spots.enumerated()), id: \.element.id) { i, v in
                     NavigationLink(value: Route.place(v.place)) {
-                        ZStack(alignment: .bottomLeading) {
-                            Color.clear.overlay(VisitPhoto(visit: v, corner: 0, words: 0.4)).clipped()
+                        VisitTile(visit: v, from: 0.4, corner: Corner.tile, mark: false) { pictured in
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").typo(.group).monospacedDigit()
                                 Text(v.place.name).scaledFont(15, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.87)
                             }
-                            .foregroundStyle(.white).padding(12)
+                            .foregroundStyle(pictured ? Color.white : Ember.ink)
                         }
                         .frame(height: 140)
-                        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                        .sameInBothModes()
                     }
                     .buttonStyle(.pressable)
                     .accessibilityElement(children: .ignore)

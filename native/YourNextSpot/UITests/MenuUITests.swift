@@ -73,19 +73,35 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Directions"].exists, "A swipe back through the photos left the page")
     }
 
-    /// Pulled down, only the picture grows. The pictures are taken while the finger is still down.
-    func testPullingDownLeavesTheWordsAlone() {
-        for (n, args) in [("photo", ["-heroPhotos", "2"]), ("plain", [])] {
+    /// Pulled down past the top, nothing on the page grows or moves, on a photo and on a map: the screen while the finger is
+    /// still down is the screen before.
+    func testPullingDownMovesNothing() {
+        for (n, args) in [("photo", ["-heroPhotos", "2"]), ("map", ["-streetSeen"])] {
             launch(args)
-            let name = app.staticTexts["Bar Cicheti"].firstMatch
-            XCTAssertTrue(name.waitForExistence(timeout: 15)); XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-            sleep(1); shot("pull-\(n)-rest")
-            let was = name.frame
-            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.shot("pull-\(n)-held") }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 3)
-            XCTAssertTrue(name.waitForExistence(timeout: 5)); sleep(1)
-            XCTAssertEqual(name.frame.height, was.height, accuracy: 1); XCTAssertEqual(name.frame.minY, was.minY, accuracy: 1)
+            XCTAssertTrue(app.staticTexts["Bar Cicheti"].firstMatch.waitForExistence(timeout: 15)); XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+            if n == "map" { _ = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Street drawn'")).firstMatch.waitForExistence(timeout: 20) }
+            sleep(3); shot("pull-\(n)-rest")
+            let rest = Self.picture()
+            var held: [UInt8] = []
+            let taken = expectation(description: "a picture while it's held")
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { held = Self.picture(); self.shot("pull-\(n)-held"); taken.fulfill() }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), withVelocity: .fast, thenHoldForDuration: 5)
+            wait(for: [taken], timeout: 10)
+            XCTAssertEqual(rest.count, held.count)
+            let off = zip(rest, held).filter { abs(Int($0) - Int($1)) > 24 }.count
+            XCTAssertLessThan(Double(off) / Double(max(1, rest.count)), 0.01, "The page moved or grew while pulled down: \(n)")
         }
+    }
+    /// The screen in small greys, without the clock's row and the scroll bar at the side.
+    private static func picture() -> [UInt8] {
+        guard let i = XCUIScreen.main.screenshot().image.cgImage else { return [] }
+        let w = 100, h = 200
+        var px = [UInt8](repeating: 0, count: w * h)
+        px.withUnsafeMutableBytes { b in
+            CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?
+                .draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        return (14..<h).flatMap { y in px[(y * w)..<(y * w + 94)] }
     }
 
     /// No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
@@ -127,6 +143,18 @@ final class MenuUITests: XCTestCase {
                 app.launch(); sleep(5)
                 for i in 0..<6 { shot("look-\(look)-\(n)-\(i)"); down(); sleep(2) }
             }
+        }
+    }
+
+    /// Lately, Your lists: a tile with no photo is a plain card with dark words, light and dark, never a colour.
+    func testTilesWithoutPhotos() {
+        for (look, mode) in [("light", "1"), ("dark", "2")] {
+            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-tab", "home", "-appearance", mode]
+            app.launch()
+            find(app.staticTexts["Every visit, day by day"].firstMatch.exists ? app.staticTexts["Every visit, day by day"].firstMatch : has("Every visit, day by day"), "Every visit")
+            sleep(1); shot("tiles-\(look)-lately")
+            for _ in 0..<3 { down() }
+            shot("tiles-\(look)-lists"); down(); down(); shot("tiles-\(look)-lists-2")
         }
     }
 

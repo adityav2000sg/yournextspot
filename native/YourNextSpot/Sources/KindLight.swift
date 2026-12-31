@@ -154,7 +154,7 @@ struct KindLightArt: View {
 
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.noStreet) private var noStreet
-    @Environment(\.stretchingHero) private var stretch
+    @Environment(\.addsPhoto) private var addsPhoto
 
     @ViewBuilder private var creditLine: some View {
         if let credit {
@@ -179,7 +179,7 @@ struct KindLightArt: View {
                 let below: CGFloat = (detail != nil || (credit != nil && !many)) && !small
                     ? (type.isAccessibilitySize ? max(48, min(160, g.size.height * 0.3)) : 48) : 0   // the line wraps in the largest text
                 // The map keeps at least this much, and its pin its place under the buttons.
-                let room = g.size.height - (street ? topInset + (topInset > 0 ? 40 : 84) : topInset) - foot - below - (small ? 12 : 16)
+                let room = g.size.height - (street ? topInset + (topInset > 0 ? addsPhoto == nil ? 40 : 56 : 84) : topInset) - foot - below - (small ? 12 : 16)
                 let asked: TypoStep = step ?? (small ? .group : g.size.width < 320 || pictured || street ? .large : .poster)
                 let top: TypoStep = street && asked.size > TypoStep.large.size ? .large : asked   // no bigger than over a photo: it stays put when one comes
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
@@ -200,7 +200,8 @@ struct KindLightArt: View {
                 Group {
                     if street {
                         VStack(alignment: .leading, spacing: 0) {
-                            StreetMap(place: place, topInset: topInset, stretching: stretch != nil)
+                            StreetMap(place: place, topInset: topInset)
+                                .overlay(alignment: .bottomTrailing) { if let addsPhoto { AddPhotoButton(action: addsPhoto).padding(.trailing, side).padding(.bottom, 4) } }
                             words.padding(.horizontal, side).padding(.top, small ? 12 : 16).padding(.bottom, foot)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -227,6 +228,25 @@ struct KindLightArt: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Where a spot has no photo, its page offers to add one, on the map that stands in for it.
+    @Entry var addsPhoto: (() -> Void)? = nil
+}
+
+private struct AddPhotoButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label("Add photo", systemImage: "camera.fill")
+                .scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink).lineLimit(1)
+                .padding(.horizontal, 16).frame(minHeight: 36)
+                .background { Capsule().fill(Theme.card).overlay { Capsule().strokeBorder(Ember.ink.opacity(0.12)) } }
+                .tapTarget()
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
 /// Words at the foot of a light, with the light told where they are.
 private struct NameOnLight<Words: View>: View {
     let kind: Experience
@@ -237,7 +257,6 @@ private struct NameOnLight<Words: View>: View {
     let side: CGFloat
     let foot: CGFloat
     @ViewBuilder var words: Words
-    @Environment(\.stretchingHero) private var stretch
     var body: some View {
         words
             .anchorPreference(key: WordsAt.self, value: .bounds) { $0 }
@@ -255,7 +274,6 @@ private struct NameOnLight<Words: View>: View {
                             KindLight(kind: kind, words: r)
                         }
                     }
-                    .stretches(height: stretch)
                 }
             }
     }

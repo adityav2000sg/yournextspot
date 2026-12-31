@@ -97,7 +97,8 @@ struct ChatVoteCard: View {
             ForEach(vote.best) { o in Button(o.place.name) { settle(o.placeKey) } }
         }
         .sensoryFeedback(.selection, trigger: vote.mine(me))
-        .accessibilityIdentifier("chat.vote")
+        // Its own element, or the name goes to every button inside it.
+        .accessibilityElement(children: .contain).accessibilityIdentifier("chat.vote")
     }
 
     private func settle(_ pick: String?) { Task { busy = true; await chats.settle(vote, pick: pick, in: chat); busy = false } }
@@ -128,6 +129,7 @@ struct ChatVoteCard: View {
         .accessibilityLabel(o.place.name)
         .accessibilityValue([String(localized: "\(o.voices.count) votes"), mine ? String(localized: "You voted for this") : nil, won ? String(localized: "The winner") : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(over ? [] : .isButton)
+        .accessibilityIdentifier("chat.vote.option")
     }
 }
 

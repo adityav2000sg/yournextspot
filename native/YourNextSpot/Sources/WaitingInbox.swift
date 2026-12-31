@@ -414,9 +414,9 @@ struct WaitingRow: View {
     }
 
     static func pastDays(_ f: [PastFind]) -> [CalendarWatch.Booking] { f.flatMap(\.bookings).sorted { $0.date > $1.date } }
-    static func pastTitle(_ f: [PastFind]) -> String { String(localized: "\(pastDays(f).count) days that look like you went out") }
+    static func pastTitle(_ f: [PastFind]) -> String { String(localized: "\(pastDays(f).count) past visits found in your calendar") }
     static func pastLine(_ f: [PastFind]) -> String {
-        String(localized: "From your calendar, back to \((pastDays(f).last?.when ?? .now).formatted(.dateTime.month(.wide).year()))")
+        String(localized: "The oldest is from \((pastDays(f).last?.when ?? .now).formatted(.dateTime.month(.wide).year()))")
     }
 
     /// The name never changes as you answer, so the row holds still: only the line under it does.
@@ -810,7 +810,7 @@ struct WaitingAllView: View {
                 Text(WaitingRow.pastLine(f)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true)
-            EmberButton(title: String(localized: "Walk back through them")) { leave { AppRouter.shared.openCalendar = true } }.accessibilityIdentifier("waiting.walk")
+            EmberButton(title: String(localized: "Check past visits")) { leave { AppRouter.shared.openCalendar = true } }.accessibilityIdentifier("waiting.walk")
         }
     }
 }

@@ -78,7 +78,7 @@ struct GuidePage<Head: View, Foot: View>: View {
                         Text(shown.title).typo(.hero).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         if edit == nil {
-                            Text(shown.intro.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "\(shown.places.count) places worth your time, and what to get."))
+                            Text(shown.intro.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "\(shown.places.count) places, with what to order"))
                                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         }
                         head
@@ -87,8 +87,8 @@ struct GuidePage<Head: View, Foot: View>: View {
                         VStack(alignment: .leading, spacing: 12) {
                             if !rest.isEmpty || edit != nil {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    if !rest.isEmpty { EmberTitle(title: String(localized: "Start with these three")) }
-                                    if edit != nil, shown.places.count > 1 { Text("Hold a place to move it. The top three go big.").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                    if !rest.isEmpty { EmberTitle(title: String(localized: "Top three")) }
+                                    if edit != nil, shown.places.count > 1 { Text("Hold a place to move it. The first three are shown larger.").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                                 }
                             }
                             ForEach(top) { p in entry(p) { wide(p) } }
@@ -96,7 +96,7 @@ struct GuidePage<Head: View, Foot: View>: View {
                     }
                     if !rest.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            EmberTitle(title: String(localized: "Then these"))
+                            EmberTitle(title: String(localized: "More places"))
                             LazyVStack(spacing: 12) {
                                 ForEach(Array(GuideLayout.rows(rest).enumerated()), id: \.offset) { _, r in
                                     switch r {
@@ -226,7 +226,7 @@ struct GuideEditor: View {
 
     static func title(_ name: String?, _ city: String) -> String {
         let first = name?.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? String(localized: "Your guide to \(locCity(city))") : String(localized: "\(first)'s \(locCity(city))")
+        return first.isEmpty ? String(localized: "Your guide to \(locCity(city))") : String(localized: "\(first)'s guide to \(locCity(city))")
     }
     private var out: GuideStore.Out? { guides.out(city) }
     private var live: Bool { out?.live == true }
@@ -244,7 +244,7 @@ struct GuideEditor: View {
                 controls(all)
             } foot: {
                 if ready && all.isEmpty {
-                    Text("Log a place in \(locCity(city)) you'd send a friend to, and it starts here.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                    Text("Log a place in \(locCity(city)) that you recommend and it will appear here.").font(.system(.body)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if left > 0 {
@@ -320,7 +320,7 @@ struct GuideEditor: View {
     private func controls(_ all: [GuidePlace]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                TextField("Say something about it", text: $c.intro, axis: .vertical).lineLimit(1...5)
+                TextField("Add an introduction", text: $c.intro, axis: .vertical).lineLimit(1...5)
                     .font(.system(.body)).foregroundStyle(Ember.ink).accessibilityIdentifier("guideIntro")
                     .onChange(of: c.intro) { _, v in if v.count > 240 { c.intro = String(v.prefix(240)) } }
                 Image(systemName: "pencil").scaledFont(17, .medium, cap: 1.2).foregroundStyle(Ember.ink2).accessibilityHidden(true)
@@ -333,7 +333,7 @@ struct GuideEditor: View {
                     Toggle("Your notes", isOn: $c.notes)
                 }
                 .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).tint(Ember.yes)
-                Text(waiting(all) ?? String(localized: "Off means nobody sees them.")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(waiting(all) ?? String(localized: "Turn these off to keep them private.")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -391,7 +391,7 @@ private struct GuidePlaceEditor: View {
                         if let r = Rating(rawValue: place.verdict) { VerdictPill(rating: r, more: place.vibe.map { loc($0).localizedLowercase }) }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("What should they get?").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                        Text("What should they order?").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         if !dishes.isEmpty {
                             FlowLayout(spacing: 8) {
                                 ForEach(dishes, id: \.self) { d in
@@ -403,14 +403,14 @@ private struct GuidePlaceEditor: View {
                         if other || dishes.isEmpty { field(String(localized: "What to order"), $order, 120, "guideOrder").focused($typing) }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Why you'd send them").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                        field(String(localized: "One line, the way you'd text it"), $line, 240, "guideLine")
+                        Text("Why do you recommend it?").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                        field(String(localized: "Write a short note"), $line, 240, "guideLine")
                     }
                     HStack(spacing: 12) {
                         if photos, photo == nil, let v = latest {
                             Button { visit = v } label: { Label("Add a photo", systemImage: "camera") }.buttonStyle(QuietButtonStyle(height: 44))
                         }
-                        Button { remove(); dismiss() } label: { Label("Leave it out", systemImage: "minus.circle") }.buttonStyle(QuietButtonStyle(height: 44))
+                        Button { remove(); dismiss() } label: { Label("Remove from the guide", systemImage: "minus.circle") }.buttonStyle(QuietButtonStyle(height: 44))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -447,7 +447,7 @@ private struct GuidePlaceEditor: View {
 
 private struct GuidePrivacy: View {
     var body: some View {
-        Text("Anyone with the link sees this page and nothing else. When you went and who with are never on it.")
+        Text("Anyone with the link can see this page. Dates and who you went with aren't included.")
             .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
     }
 }

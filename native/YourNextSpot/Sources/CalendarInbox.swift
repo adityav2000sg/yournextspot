@@ -203,7 +203,7 @@ struct WalkBackView: View {
     @ViewBuilder private var rest: some View {
         if refused {
             VStack(alignment: .leading, spacing: 24) {
-                Text("Your calendar could fill this in. Allow it in Settings.").typo(.title).foregroundStyle(Ember.ink)
+                Text("Allow calendar access in Settings to find past visits").typo(.title).foregroundStyle(Ember.ink)
                 EmberButton(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
             }
             .padding(.top, 24)
@@ -211,7 +211,7 @@ struct WalkBackView: View {
             CalendarReading()
         } else {
             VStack(alignment: .leading, spacing: 24) {
-                Text(days > 0 ? String(localized: "\(days) days back on your map.") : later.isEmpty ? String(localized: "All caught up") : String(localized: "The rest can wait."))
+                Text(days > 0 ? String(localized: "\(days) days added") : later.isEmpty ? String(localized: "All caught up") : String(localized: "You can finish this later"))
                     .typo(.hero).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: String(localized: "Done")) { dismiss() }
             }
@@ -283,7 +283,7 @@ struct CalendarReading: View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(day.formatted(.dateTime.month(.wide).year())).typo(.large).foregroundStyle(Ember.ink).contentTransition(.numericText()).accessibilityAddTraits(.isHeader)
-                Text("Reading back through your calendar").font(.system(.body)).foregroundStyle(Ember.ink2)
+                Text("Reading your calendar").font(.system(.body)).foregroundStyle(Ember.ink2)
             }
             YearPage(year: Calendar.current.component(.year, from: day), lit: watch.unlogged.map { LitDay(day: $0.when, kind: $0.place.experience) }, readTo: day)
             VStack(alignment: .leading, spacing: 12) {

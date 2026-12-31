@@ -110,7 +110,7 @@ struct YourPastView: View {
                 .padding(.horizontal, Theme.margin)
             }
             .scrollIndicators(.hidden).padding(.horizontal, -Theme.margin)
-            Text(days == 0 ? String(localized: "Nothing here yet") : String(localized: "\(days) days out")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
+            Text(days == 0 ? String(localized: "No visits this year") : String(localized: "Visits on \(days) days")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
         }
     }
 
@@ -119,8 +119,8 @@ struct YourPastView: View {
         Button { walking = true } label: {
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(n) to look at").typo(.title)
-                    Text("Starting with \(f.place.name)").font(.system(.subheadline)).opacity(0.88)
+                    Text("\(n) places to check").typo(.title)
+                    Text("Next: \(f.place.name)").font(.system(.subheadline)).opacity(0.88)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,13 +140,13 @@ struct YourPastView: View {
     @ViewBuilder private func ways(first: Bool) -> some View {
         if first {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Your calendar already knows a lot of it. It's read on this iPhone and stays here.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                Text("Chili can find past visits in your calendar. It's read on this iPhone and stays here.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: String(localized: "Look in your calendar")) { router.openCalendar = true }.accessibilityIdentifier("past.calendar")
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                EmberTitle(title: String(localized: "More ways in"))
+                EmberTitle(title: String(localized: "Other ways to add visits"))
                 VStack(spacing: 0) {
                     if allowed, !allTheWay {
                         row("clock.arrow.circlepath", String(localized: "Look further back"), String(localized: "Up to five years of your calendar"), pro: !FreeRules.open, id: "past.further") {
@@ -160,7 +160,7 @@ struct YourPastView: View {
                     if PastFinds.on {
                         row("camera", String(localized: "Start from your photos"), String(localized: "Pick a few and say where they were"), id: "past.photos") { photos = true }
                     }
-                    row("plus", String(localized: "Add a place by hand"), String(localized: "However long ago it was"), id: "past.hand", last: true) { adding = true }
+                    row("plus", String(localized: "Add a place by hand"), String(localized: "Choose any date"), id: "past.hand", last: true) { adding = true }
                 }
             }
         }

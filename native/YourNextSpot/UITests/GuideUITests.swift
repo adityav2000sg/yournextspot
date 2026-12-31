@@ -23,7 +23,7 @@ final class GuideUITests: XCTestCase {
 
     /// Drafted, first five free, photos and notes off, shared, and nothing private anywhere on the page.
     func testFreeGuideFromTheDraftToTheLink() {
-        open(); XCTAssertTrue(text("Tess's London").waitForExistence(timeout: 30)); sleep(1); shot("g1 the draft")
+        open(); XCTAssertTrue(text("Tess's guide to London").waitForExistence(timeout: 30)); sleep(1); shot("g1 the draft")
         XCTAssertEqual(app.switches.matching(NSPredicate(format: "value == '1'")).count, 0, "Something is on before being asked for")
         for no in ["Secret Dinner", "Bad Meal"] { XCTAssertFalse(guide.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", no)).firstMatch.exists, "\(no) is in the guide") }
         scrollTo(app.buttons["The other 2 come with Chili Pro"]); shot("g2 the rest is Pro")
@@ -39,7 +39,7 @@ final class GuideUITests: XCTestCase {
     }
     /// Pro: every place, one's own photos and notes when switched on, a line rewritten, one taken out, stop sharing.
     func testProGuideEditedThenStopped() {
-        open(["-pro", "-guidePhotos"]); XCTAssertTrue(text("Tess's London").waitForExistence(timeout: 30))
+        open(["-pro", "-guidePhotos"]); XCTAssertTrue(text("Tess's guide to London").waitForExistence(timeout: 30))
         sleep(4)
         app.switches.element(boundBy: 0).switches.firstMatch.tap(); app.switches.element(boundBy: 1).switches.firstMatch.tap(); sleep(1); shot("g5 both on")
         // On a small phone its place sits under the button at the bottom, which would take the tap.
@@ -53,7 +53,7 @@ final class GuideUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 8)); sleep(1); shot("g6 one place")
         line.tap(); line.typeText(" Go at five."); app.buttons["Done"].firstMatch.tap(); sleep(1)
         let bao = guide.buttons.matching(NSPredicate(format: "label CONTAINS 'Bao Soho'")).firstMatch
-        scrollTo(bao); bao.tap(); app.buttons["Leave it out"].tap(); sleep(1); XCTAssertFalse(bao.exists)
+        scrollTo(bao); bao.tap(); app.buttons["Remove from the guide"].tap(); sleep(1); XCTAssertFalse(bao.exists)
         app.buttons["See what people will see"].tap(); XCTAssertTrue(app.buttons["Share the link"].waitForExistence(timeout: 8)); sleep(2); shot("g7 with photos")
         share()
         let g = mine()[0], ps = g["places"] as? [[String: Any]] ?? []

@@ -201,7 +201,7 @@ struct KindLightArt: View {
                     if street {
                         VStack(alignment: .leading, spacing: 0) {
                             StreetMap(place: place, topInset: topInset)
-                                .overlay(alignment: .bottomTrailing) { if let addsPhoto { AddPhotoButton(action: addsPhoto).padding(.trailing, side).padding(.bottom, 4) } }
+                                .overlay(alignment: .bottomTrailing) { if let addsPhoto { AddPhotoButton(action: addsPhoto).padding(.trailing, side).padding(.bottom, 12) } }
                             words.padding(.horizontal, side).padding(.top, small ? 12 : 16).padding(.bottom, foot)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

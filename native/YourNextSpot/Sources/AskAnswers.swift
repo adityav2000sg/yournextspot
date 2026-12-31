@@ -79,6 +79,17 @@ enum AskFound: Equatable {
     case neverBeen
 }
 
+extension AskFilters {
+    /// "How many cafés this year?", asked of the year before. Nil when they didn't ask about this whole year.
+    func lastYear(today: Date, calendar: Calendar = .current) -> AskFilters? {
+        let y = calendar.component(.year, from: today)
+        guard intent == .count, measure != .money, from == "\(y)-01-01" else { return nil }
+        var f = self
+        f.from = "\(y - 1)-01-01"; f.to = "\(y - 1)-12-31"
+        return f
+    }
+}
+
 struct AskCount: Equatable {
     var number = 0
     /// The place, or the city, that comes up most, when there's a clear winner.

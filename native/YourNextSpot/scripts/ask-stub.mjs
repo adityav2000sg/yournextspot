@@ -7,7 +7,8 @@ const none = { intent: "memory", kind: "any", dishes: [], alsoCalled: [], cuisin
   vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none", occasion: "", say: "" };
 /** How many questions each account has had read, so a test can see that a no sends nothing. */
 const read = {}, receipts = {};
-const year = new Date().getFullYear();
+// "This year" in January would find an almost empty diary, so it stays with the year before until March.
+const year = new Date(Date.now() - 60 * 864e5).getFullYear();
 const answers = {
   "that tiramisu i had": { dishes: ["tiramisu"] },
   "the bar with sam": { kind: "bar", people: ["Sam"] },

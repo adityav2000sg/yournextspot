@@ -22,9 +22,14 @@ extension Pro {
     func canPick(_ p: Place) -> Bool { canPick || PickCount.shared.had(p) }
     /// It's on screen, with its vote.
     func usedPick(_ p: Place) { if active { ProTally.picked(p) } else if !notSold { PickCount.shared.use(p) } }
-    /// Asking Chili shares the same three. The same question again the same day is the same one.
+    /// Asking Chili shares the same three, one for each conversation however long it goes on (AskTalk.isPaid). The same
+    /// question again the same day is the same one.
     func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
-    func usedAsk(_ q: String) { if active { ProTally.asked(q) } else if !notSold { PickCount.shared.use(asking: q) } }
+    /// True when one of the free ones really went on it.
+    @discardableResult func usedAsk(_ q: String) -> Bool {
+        if active { ProTally.asked(q); return false }
+        return !notSold && PickCount.shared.use(asking: q)
+    }
     /// The one that will use up the last of them, for a page that's made ready before it's on screen. Offline nothing is used.
     func willBeLastFree(_ p: Place) -> Bool {
         !works && canBuy && !notSold && !PickCount.off && PickCount.counts && PickCount.shared.used == Self.freePicks - 1 && !PickCount.shared.had(p)
@@ -104,9 +109,9 @@ final class PickCount: ObservableObject {
         kept.used -= 1
         if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: Self.key) }
     }
-    fileprivate func use(asking q: String) { use(Self.keys(q), had(asking: q)) }
-    private func use(_ keys: [String], _ had: Bool) {
-        guard !Self.off, Self.counts, !had, used < Pro.freePicks else { return }
+    fileprivate func use(asking q: String) -> Bool { use(Self.keys(q), had(asking: q)) }
+    @discardableResult private func use(_ keys: [String], _ had: Bool) -> Bool {
+        guard !Self.off, Self.counts, !had, used < Pro.freePicks else { return false }
         if newMonth { kept.used = 0; kept.last = [] }
         kept.month = max(kept.month ?? 0, Self.month)
         if kept.day != Self.day { kept.day = Self.day; kept.today = [] }
@@ -114,6 +119,7 @@ final class PickCount: ObservableObject {
         kept.used += 1
         if kept.used == Pro.freePicks { kept.last = keys }
         if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: Self.key) }
+        return true
     }
 }
 

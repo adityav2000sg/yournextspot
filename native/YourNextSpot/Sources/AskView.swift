@@ -71,7 +71,9 @@ struct AskView: View {
     /// Part-way through a friend's name: they're offered above the field, in the place of what to ask next.
     private var naming: Bool { writing && !FriendBubbles.fitting(text, store).isEmpty }
     private var resting: Bool { if case .resting = talk.stage { true } else { false } }
-    private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
+    private var locked: Bool { reply?.counts == true && paid != talk.turn && !mayAsk(talk.question) }
+    /// A conversation is one of the free three, however many answers are in it.
+    private func mayAsk(_ q: String) -> Bool { talk.isPaid || pro.canAsk(q) }
     /// Nothing is on top of it, so the shape may draw.
     private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking && reply?.table?.web == nil }
     private var reply: AskReply? { if case .answered(let r) = talk.stage { r } else { nil } }
@@ -214,7 +216,7 @@ struct AskView: View {
 
     /// An answer from before: its words and its places, still there to open. What it asked for or offered to do is over.
     @ViewBuilder private func earlier(_ r: AskReply, _ t: AskTalk.Turn) -> some View {
-        if r.counts, !t.isOpen, !pro.canAsk(t.question) {
+        if r.counts, !t.isOpen, !mayAsk(t.question) {
             line(String(localized: "You've had your three free ones this month."))
         } else {
             VStack(alignment: .leading, spacing: 12) {
@@ -588,7 +590,7 @@ struct AskView: View {
         guard let r = reply else { return }
         let held = locked
         if held { limited = true }
-        if !held { paid = talk.turn; talk.opened(); if r.counts { pro.usedAsk(talk.question) } }
+        if !held { paid = talk.turn; talk.opened(); if r.counts, pro.active || !talk.isPaid { talk.isPaid = pro.usedAsk(talk.question) || talk.isPaid } }
         let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines + r.rows.prefix(5).map { "\($0.title). \($0.line)" } : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
         if case .plan(let q)? = r.action?.0 { handOverSoon(q) }

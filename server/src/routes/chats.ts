@@ -263,7 +263,7 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
   ]);
   const mine = await prisma.user.findUnique({ where: { id: userId }, select: { chatReceipts: true } });
   const ids = ships.map((s) => (s.requesterId === userId ? s.addresseeId : s.requesterId)).filter((id) => !blocked.has(id));
-  const lastOne = { card: { select: { place: true } }, trip: { select: { trip: true } } } satisfies Prisma.ChatMessageInclude;
+  const lastOne = { card: { select: { place: true, day: true } }, trip: { select: { trip: true } } } satisfies Prisma.ChatMessageInclude;
   const [friends, rooms, crewIds] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids }, bannedAt: null }, select: somebody }),
     prisma.chatRoom.findMany({
@@ -316,8 +316,10 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
   });
 });
 
-const showLast = (m: Shown & { card: { place: Prisma.JsonValue } | null; trip: { trip: Prisma.JsonValue } | null }, viewer: string) =>
-  ({ ...showMessage(m, viewer), placeName: placeNameOf(m.card?.place) || tripTitle(m.trip?.trip) || (m.kind === "stop" || m.kind === "list" ? m.text : null) || null });
+const showLast = (m: Shown & { card: { place: Prisma.JsonValue; day: string | null } | null; trip: { trip: Prisma.JsonValue } | null }, viewer: string) =>
+  ({ ...showMessage(m, viewer), placeName: placeNameOf(m.card?.place) || tripTitle(m.trip?.trip) || (m.kind === "stop" || m.kind === "list" ? m.text : null) || null,
+    // The newest thing said is a yes, and the day stands: it was picked before that yes.
+    ...(m.kind === "want" && m.card?.day ? { coming: true } : {}) });
 
 /** Not counted: people coming in and places going on the crew's list. They're there to read, and nobody waits on you. */
 const QUIET = ["in", "list"];
@@ -681,8 +683,11 @@ chatsRouter.put("/chats/places/:cardId/want", requireAuth, async (req, res) => {
   res.json({ place: showCard(out.card, at.chat.hidden), rev: out.room.rev });
   // In a crew, only the ones who are going hear that somebody else is.
   const going = new Set(out.card.wants.map((w) => w.userId));
-  if (out.isNew && going.size > 1) void tell(userId, at.chat, out.room.id, `want-${out.card.id}`, (who, l) => pushText.chatBoth(who, placeNameOf(out.card.place) || yourSpot[l], l),
-    (who, l) => `${pushText.chatBoth(who, "", l).title}. ${placeNameOf(out.card.place) || yourSpot[l]}`, going);
+  const place = (l: Lang) => placeNameOf(out.card.place) || yourSpot[l], { day, time: hour } = out.card;
+  if (out.isNew && going.size > 1) void tell(userId, at.chat, out.room.id, `want-${out.card.id}`,
+    (who, l) => (day ? pushText.chatComing(who, place(l), dayWords(day, hour, l), l) : pushText.chatBoth(who, place(l), l)),
+    (who, l) => (day ? `${pushText.chatComing(who, "", "", l).title}. ${place(l)}, ${dayWords(day, hour, l)}` : `${pushText.chatBoth(who, "", l).title}. ${place(l)}`), going);
+
 });
 
 chatsRouter.put("/chats/places/:cardId/day", requireAuth, async (req, res) => {

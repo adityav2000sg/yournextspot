@@ -2,34 +2,49 @@ import { prisma } from "../prisma.js";
 import { addDays, sgDay } from "./growthDays.js";
 import { cityKey, guideCities, guideFor } from "./guide.js";
 
-/** "Where are we eating?": the page behind the code on the hoodie. Restaurants and cafés only, so it suits anyone who scans. */
+/**
+ * The page behind the code on the hoodie, which reads "The best coffee in this city is at". Coffee where we have a real
+ * list of cafés, food where we don't, and never bars, so it suits anyone who scans.
+ */
 export type EatPlace = { name: string; line: string };
-const SHOWN = 14;
+export type EatKind = "coffee" | "food";
+export type EatCity = { kind: EatKind; places: EatPlace[] };
+const SHOWN = 14, CAFES = 3, TABLES = 5;
 
-const byCity = new Map<string, EatPlace[]>();
-/** Everyday places first: somebody hungry in a queue wants tonight's dinner, not a table in three months. */
-export function eatPlaces(city: string): EatPlace[] {
+const byCity = new Map<string, EatCity>();
+export function eatCity(city: string): EatCity {
   const key = cityKey(city);
   const had = byCity.get(key);
   if (had) return had;
   // Names in Latin letters only, because the page is in English and the name is the whole screen.
-  const all = guideFor(key).filter((p) => p.kind !== "bar" && /\p{Script=Latin}/u.test(p.name));
-  const kinds = (kind: string) => [...all.filter((p) => p.kind === kind && p.everyday), ...all.filter((p) => p.kind === kind && !p.everyday)];
-  const food = kinds("restaurant"), coffee = kinds("coffee").slice(0, 3);
-  const out = [...food.slice(0, SHOWN - coffee.length), ...coffee].map((p) => ({ name: p.name, line: p.line }));
+  const all = guideFor(key).filter((p) => /\p{Script=Latin}/u.test(p.name));
+  // The strongest vote first for coffee, because the hoodie says "best". Everyday tables first for food: somebody hungry
+  // wants tonight's dinner, not a table in three months.
+  const coffee = all.filter((p) => p.kind === "coffee"), food = all.filter((p) => p.kind === "restaurant");
+  const kind: EatKind = coffee.length >= CAFES ? "coffee" : "food";
+  const picked = kind === "coffee" ? coffee : [...food.filter((p) => p.everyday), ...food.filter((p) => !p.everyday)];
+  const out = { kind, places: picked.slice(0, SHOWN).map((p) => ({ name: p.name, line: p.line })) };
   if (guideCities().includes(key)) byCity.set(key, out);
   return out;
 }
 
 let cities: string[] | null = null;
-export const eatCities = () => (cities ??= guideCities().filter((c) => eatPlaces(c).length >= 5).sort());
+export const eatCities = () => (cities ??= guideCities().filter((c) => { const e = eatCity(c); return e.places.length >= (e.kind === "coffee" ? CAFES : TABLES); }).sort());
 
-/** Phones say their time zone without asking for a location. One zone can hold many cities, so the page lets people change it. */
-const ZONES: Record<string, string> = { "asia/kolkata": "new delhi", "asia/calcutta": "new delhi", "asia/saigon": "ho chi minh city", "asia/ho_chi_minh": "ho chi minh city" };
-export function cityForZone(zone: string): string | null {
-  const z = zone.toLowerCase();
-  const city = ZONES[z] ?? cityKey((z.split("/").pop() ?? "").replace(/_/g, " "));
-  return eatCities().includes(city) ? city : null;
+/**
+ * Phones say their time zone without asking for a location. Some zones hold several big cities (all of India is one), and
+ * naming the wrong one would make the hoodie wrong, so there the page asks which city it is.
+ */
+const SHARED: Record<string, string[]> = {
+  "asia/kolkata": ["new delhi", "mumbai", "bengaluru"],
+  "america/new_york": ["new york", "miami", "washington dc"],
+  "america/los_angeles": ["los angeles", "san francisco"],
+};
+const ZONES: Record<string, string> = { "asia/calcutta": "asia/kolkata", "us/eastern": "america/new_york", "us/pacific": "america/los_angeles", "asia/saigon": "asia/ho_chi_minh" };
+const NAMED: Record<string, string> = { "asia/ho_chi_minh": "ho chi minh city" };
+export function citiesForZone(zone: string): string[] {
+  const low = zone.toLowerCase(), z = ZONES[low] ?? low;
+  return (SHARED[z] ?? [NAMED[z] ?? cityKey((z.split("/").pop() ?? "").replace(/_/g, " "))]).filter((c) => eatCities().includes(c));
 }
 
 /** Where someone came from. Each has its own App Store campaign, so downloads can be told apart too. */

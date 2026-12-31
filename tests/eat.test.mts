@@ -1,27 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
-import { cityForZone, eatCities, eatFrom, eatLine, eatPlaces } from "../server/src/lib/eat.ts";
+import { citiesForZone, eatCities, eatCity, eatFrom, eatLine } from "../server/src/lib/eat.ts";
 import { eatPageRouter } from "../server/src/routes/eatPage.ts";
 
-test("a phone's time zone finds the city, or nothing at all", () => {
-  assert.equal(cityForZone("Asia/Dubai"), "dubai");
-  assert.equal(cityForZone("Asia/Calcutta"), "new delhi");
-  assert.equal(cityForZone("Asia/Singapore"), "singapore");
-  assert.equal(cityForZone("America/New_York"), "new york");
-  for (const z of ["", "UTC", "Etc/GMT+4", "Atlantic/Reykjavik", "<script>"]) assert.equal(cityForZone(z), null, z);
+test("a phone's time zone finds the city, asks when it could be several, or finds nothing", () => {
+  assert.deepEqual(citiesForZone("Asia/Dubai"), ["dubai"]);
+  assert.deepEqual(citiesForZone("Asia/Singapore"), ["singapore"]);
+  for (const z of ["Asia/Kolkata", "Asia/Calcutta"]) assert.deepEqual(citiesForZone(z), ["new delhi", "mumbai", "bengaluru"]);
+  assert.deepEqual(citiesForZone("America/New_York"), ["new york", "miami", "washington dc"]);
+  assert.deepEqual(citiesForZone("Asia/Saigon"), ["ho chi minh city"]);
+  for (const z of ["", "UTC", "Etc/GMT+4", "Atlantic/Reykjavik", "<script>"]) assert.deepEqual(citiesForZone(z), [], z);
 });
 
-test("every city has enough places, everyday ones first, none of them bars and none twice", () => {
+test("every city has enough places, coffee where we have a list of cafés, and none twice", () => {
   assert.ok(eatCities().length > 60);
   for (const c of eatCities()) {
-    const p = eatPlaces(c);
-    assert.ok(p.length >= 5 && p.length <= 14, c);
+    const { kind, places: p } = eatCity(c);
+    assert.ok(p.length >= (kind === "coffee" ? 3 : 5) && p.length <= 14, c);
     assert.equal(new Set(p.map((x) => x.name)).size, p.length, c);
     assert.ok(p.every((x) => x.name && x.line), c);
   }
-  assert.equal(eatPlaces("Dubai")[0].name, "Ravi");
-  assert.deepEqual(eatPlaces("nowhere at all"), []);
+  for (const c of ["dubai", "new delhi", "mumbai", "bengaluru", "singapore", "london"]) assert.equal(eatCity(c).kind, "coffee", c);
+  assert.equal(eatCity("kolkata").kind, "food");
+  assert.deepEqual(eatCity("nowhere at all").places, []);
 });
 
 test("the printed address always answers, and the page is safe with whatever is in a link", async () => {
@@ -34,12 +36,14 @@ test("the printed address always answers, and the page is safe with whatever is 
     assert.equal(w.status, 302); assert.equal(w.headers.get("location"), "/eat?f=h"); assert.equal(w.headers.get("cache-control"), "no-store");
     const store = await get("/eat/get?f=h");
     assert.match(store.headers.get("location") ?? "", /^https:\/\/apps\.apple\.com\/.*ct=hoodie/);
-    const sent = await (await get(`/eat?f=s&c=dubai&p=${encodeURIComponent("Bu Qtair")}`)).text();
-    assert.match(sent, /og:description" content="Bu Qtair, Dubai/);
+    const sent = await (await get(`/eat?f=s&c=dubai&p=${encodeURIComponent("Alica Bakery")}`)).text();
+    assert.match(sent, /og:description" content="Alica Bakery, Dubai/);
     const odd = await (await get(`/eat?f=x&c=dubai&p=${encodeURIComponent("</script><script>alert(1)</script>")}`)).text();
     assert.ok(!odd.includes("alert(1)"));
     const places = await (await get("/eat/places?zone=Asia/Dubai")).json() as { city: string; places: unknown[] };
     assert.equal(places.city, "Dubai"); assert.ok(places.places.length >= 5);
+    const india = await (await get("/eat/places?zone=Asia/Kolkata")).json() as { places: unknown[]; choices: { city: string }[] };
+    assert.equal(india.places.length, 0); assert.deepEqual(india.choices.map((c) => c.city), ["New Delhi", "Mumbai", "Bengaluru"]);
     assert.deepEqual((await (await get("/eat/places?zone=UTC")).json() as { places: unknown[] }).places, []);
     assert.equal((await get("/eat?c[]=1&p[]=2&f[]=h")).status, 200);
   } finally { server.close(); }

@@ -508,15 +508,19 @@ const AWARDS: GuideList[] = [
 100|Vacation Coffee|Melbourne`,
   },
   {
+    // The Indian rows: timeout.com/india, "Eight Indian cafes are on Asia Pacific's 100 Best Coffee Shops list 2026".
     id: "apac-coffee-2026", kind: "coffee", label: "Asia Pacific's 100 Best Coffee Shops 2026", year: 2026, weight: 2.5,
     url: "https://littlebigreddot.com/asia-pacific-100-best-coffee-shops-2026-singapore-apartment-coffee/",
     line: ranked("Asia Pacific's 100 Best Coffee Shops 2026"),
     rows: `1|Apartment Coffee|Singapore
 36|Alchemist|Singapore
 38|Homeground Coffee Roasters|Singapore
+49|Quick Brown Fox Coffee Roasters|New Delhi
 50|The Community Coffee|Singapore
 55|Cata Coffee|Singapore
-90|Populus Cafe/The Populus|Singapore`,
+80|Nandan Coffee|Mumbai
+90|Populus Cafe/The Populus|Singapore
+99|The Craftery by Subko/Subko|Mumbai`,
   },
   {
     id: "timeout-sg-cafes", kind: "coffee", label: "Time Out's 50 best cafés in Singapore", year: 2025, weight: 1.5,

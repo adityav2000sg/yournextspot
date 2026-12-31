@@ -152,10 +152,10 @@ struct HomeHero: View {
                 // The size is part of it: the first pass can come before there is one.
                 .onChange(of: seen(few, city.id, fitted, g.size.width, top), initial: true) {
                     guard g.size.width > 0 else { return }
-                    camera = .rect(rect)
+                    camera = .rect(PinFrame.under(top, of: rect, open.height))
                 }
                 // The pick arrived: the pins make room for it.
-                .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
+                .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(PinFrame.under(top, of: rect, open.height)) } }
                 .frame(height: Self.height + Self.lip - 12)
                 // The page lies over the map: its rounded top edge, and the soft shadow it throws.
                 .overlay(alignment: .bottom) {
@@ -285,6 +285,13 @@ enum PinFrame {
         // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
         let end = max(start + 90, HomeHero.height - (card ? 154 : 72))   // 72: a name on two lines stays clear of Apple's mark
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
+    }
+
+    /// A map fits what it's given under the status bar, and shows more than was asked: give it only the part that goes there.
+    static func under(_ top: CGFloat, of r: MKMapRect, _ height: CGFloat) -> MKMapRect {
+        guard height > top else { return r }
+        let cut = r.height * Double(top / height)
+        return MKMapRect(x: r.origin.x, y: r.origin.y + cut, width: r.width, height: r.height - cut)
     }
 
     /// The streets around you, with you in the middle of the clear part: 2.5 km from side to side, or up to 4.6 to have three of your

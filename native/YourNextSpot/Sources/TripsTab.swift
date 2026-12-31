@@ -77,6 +77,8 @@ struct TripsView: View {
     @EnvironmentObject private var store: Store
     @FocusState private var typing: Bool
     @State private var allComing = false
+    /// A trip is offered, and they'd rather say one of their own: the field opens.
+    @State private var another = false
     @State private var allFinished = false
 
     /// The trip the field is about, when there's one still to come.
@@ -115,13 +117,18 @@ struct TripsView: View {
                         .padding(.top, 4)
                     } else {
                         if offer == nil { WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 184 : 300) }
+                        if offer != nil, !another, desk.draft.isEmpty {
+                            // One thing to do here is the trip that's offered. A second red button lay half behind the tab bar on a small phone.
+                            Button { withAnimation(Weight.fade) { another = true }; Task { try? await Task.sleep(for: .milliseconds(300)); typing = true } } label: { PlainRowLabel(title: String(localized: "Going somewhere else?")) }
+                                .buttonStyle(.row).accessibilityIdentifier("trips.another")
+                        } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(offer == nil ? "Going somewhere?" : "Going somewhere else?").typo(.title).foregroundStyle(Ember.ink)
-                            // The offer above says what Chili does, and the field stays clear of the tab bar on a small phone.
                             if offer == nil { Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))
+                        }
                     }
                 }
                 if next == nil { TripMonth(); TripConnectCard() }

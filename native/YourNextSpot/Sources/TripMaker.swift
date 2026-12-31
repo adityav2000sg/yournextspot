@@ -332,7 +332,7 @@ final class TripMaker: ObservableObject {
     }
 
     func useCalendar(_ yes: Bool) async {
-        if yes, await CalendarWatch.shared.askForTrip() { await next() } else { calendarRead = true; refused = yes; await next() }
+        if yes, await CalendarWatch.shared.askForTrip() { await next() } else { calendarRead = true; refused = yes; if !yes { TripDesk.shared.noCalendar = true }; await next() }
     }
     func choose(_ t: TripFound?) async { choices = []; if let t { take(t) } else { fromCalendar = false }; await next() }
     func mine(_ yes: Bool) async {
@@ -371,7 +371,7 @@ final class TripMaker: ObservableObject {
         if known.isEmpty { known = await cities(country) }
         if !calendarRead {
             switch CalendarWatch.tripAccess {
-            case .ask: step = .calendar; return
+            case .ask: if !TripDesk.shared.noCalendar { step = .calendar; return }
             case .no: refused = true
             case .yes:
                 let r = TripCalendar.read(await CalendarWatch.shared.tripEvents(), home: home, also: known)

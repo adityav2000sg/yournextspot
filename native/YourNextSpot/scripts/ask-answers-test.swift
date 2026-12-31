@@ -69,6 +69,13 @@ func outing(_ o: String, _ kind: String = "any", _ dishes: [String] = []) -> [St
 check("a dinner is never a café", outing("New Year's Eve dinner") == ["restaurant"] && outing("birthday") == ["restaurant"] && outing("", "restaurant") == ["restaurant"])
 check("but a coffee is, and a dish can be anywhere", outing("coffee with a client") == ["restaurant", "coffee"] && outing("birthday drinks") == ["restaurant", "bar"] && outing("birthday", "any", ["cake"]).count == 3 && outing("").count == 3)
 
+// Read without Claude: a no, no signal, or the month's allowance used up
+for q in ["I need a place to go for New Years dinner", "I want sushi", "Necesito un sitio para cenar en Nochevieja", "Preciso de um lugar para o ano novo", "Szukam miejsca na sylwestra"] { check("somewhere to go: " + q, AskGuess.intent(q) == .places, AskGuess.intent(q)) }
+let eve = AskGuess.places("I need a place to go for New Years dinner with my wife")
+check("New Year's dinner for two, never a café", eve.occasion == "New Year's Eve dinner" && eve.party == 2 && !eve.suits("coffee") && eve.suits("restaurant"), eve)
+check("dinner is an outing, that dinner is a memory", AskGuess.isOuting("dinner with Priya") && !AskGuess.isOuting("that dinner with Priya") && AskGuess.intent("the dinner I had last week") == .memory && !AskGuess.isOuting("Odette"))
+check("company added to a plan", AskGuess.isCompany("with my wife") && AskGuess.party("with my wife") == 2 && !AskGuess.isCompany("where did I go with Sam"))
+
 // Counting
 func count(_ edit: (inout AskFilters) -> Void) -> AskCount { if case .count(let c) = ask({ $0.intent = .count; edit(&$0) }) { return c }; return AskCount() }
 var c = count { $0.dishes = ["coffee"]; $0.measure = .visits; $0.from = "2026-01-01"; $0.to = "2026-12-29" }

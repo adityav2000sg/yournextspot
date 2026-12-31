@@ -22,7 +22,7 @@ final class DishesUITests: XCTestCase {
         for _ in 0..<12 where !(head.exists && head.isHittable) { app.swipeUp() }
         XCTAssertTrue(head.exists, "No dishes on Passport")
         XCTAssertFalse(app.staticTexts["Your best dishes"].exists, "Two sections for one thing")
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'See all'")).firstMatch
+        let all = app.buttons.matching(NSPredicate(format: "label MATCHES 'See all [0-9]+.*'")).firstMatch
         for _ in 0..<4 where !(all.exists && all.isHittable) { app.swipeUp() }
         XCTAssertTrue(all.isHittable, "No way to the rest"); all.tap()
         XCTAssertTrue(app.navigationBars["What you order"].waitForExistence(timeout: 8)); sleep(1)

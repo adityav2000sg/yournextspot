@@ -227,7 +227,7 @@ struct DishesView: View {
             .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
         }
         .background(Theme.ground)
-        .searchable(text: $query, prompt: "Find a dish or drink")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a dish or drink")
         .task(id: "\(filter?.rawValue ?? "all")|\(store.visits.count)") { list = make() }
         .onChange(of: filter) { _, _ in list = nil }
         .navigationTitle("What you order")

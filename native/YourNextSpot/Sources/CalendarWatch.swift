@@ -844,7 +844,7 @@ struct CalendarFindsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground.ignoresSafeArea())
-            .searchable(text: $query, prompt: "Search places, dates, event names")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search places, dates, event names")
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()

@@ -2924,6 +2924,9 @@ enum Money {
         return join(symbol, grouped(String(format: "%.\(d)f", v)))
     }
 
+    /// What one visit cost, as its own page says it: 425.50 is never 426, and 45 stays 45.
+    static func paid(_ symbol: String, _ v: Double) -> String { v == v.rounded() ? format(symbol, v) : exact(symbol, v) }
+
     /// 21400 → 21,400. `parse` reads it back.
     private static func grouped(_ n: String) -> String {
         let whole = n.prefix { $0 != "." }, sign = whole.hasPrefix("-") ? "-" : "", figures = Array(whole.drop { $0 == "-" })

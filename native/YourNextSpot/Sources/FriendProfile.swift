@@ -837,7 +837,7 @@ struct BothBeenList: View {
             .padding(.horizontal, Theme.margin).padding(.vertical, 12)
         }
         .background(Theme.ground)
-        .searchable(text: $query, prompt: "Search places")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search places")
         .navigationTitle("You've both been")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()

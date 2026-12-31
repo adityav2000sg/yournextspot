@@ -598,7 +598,7 @@ struct AddSpotsSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
-            .searchable(text: $query, prompt: "Search your spots")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your spots")
             .overlay {
                 if pool.isEmpty {
                     VStack(spacing: 16) {

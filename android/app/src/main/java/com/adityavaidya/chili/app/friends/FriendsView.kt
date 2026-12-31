@@ -50,6 +50,8 @@ object FriendsSetup {
         Destinations.show<com.adityavaidya.chili.app.money.MoneyPage> { com.adityavaidya.chili.app.money.MoneyView() }
         Destinations.show<Route.Chat> { com.adityavaidya.chili.app.chats.ChatView(it.friend) }
         Chats.offerFace = com.adityavaidya.chili.app.chats.ShareRowFaces::offer; Chats.forgetFace = com.adityavaidya.chili.app.chats.ShareRowFaces::forget
+        com.adityavaidya.chili.app.spots.SpotsParts.faces = { com.adityavaidya.chili.app.outings.VisitFaces(it) }
+        com.adityavaidya.chili.app.place.TableBooking.info = { p -> PlaceInfoStore.info(p).let { it?.website to it?.phone } }
         ReelInbox.take = com.adityavaidya.chili.app.chats.ShareIn::take
         Links.chatHeaders = ChatCountry::headers
         com.adityavaidya.chili.app.place.PlaceDoors.send = { com.adityavaidya.chili.app.chats.ChatStage.sending = it }

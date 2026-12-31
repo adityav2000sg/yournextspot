@@ -910,7 +910,11 @@ final class SharedVisitUITests: XCTestCase {
         func delete() {
             app.buttons["Edit"].firstMatch.tapWhenReady()
             find(app.buttons["Delete this visit"]).tapWhenReady()
-            app.buttons["Delete"].firstMatch.tapWhenReady()
+            // The visit's own page is behind the form now, with a Delete of its own: the question's is the one on top.
+            let asked = app.buttons.matching(identifier: "Delete"), end = Date().addingTimeInterval(12)
+            var top: XCUIElement?
+            repeat { top = asked.allElementsBoundByIndex.last { $0.exists && $0.isHittable } } while top == nil && Date() < end
+            XCTAssertNotNil(top, "Nothing asked before deleting"); top?.tapWhenReady()
         }
         delete()
         let undo = app.buttons["Undo"].firstMatch

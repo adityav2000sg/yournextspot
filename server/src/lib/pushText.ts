@@ -257,6 +257,11 @@ export const pushText = {
     "pt-PT": { title: `${place}, ${when}`, body: `${who} escolheu o dia. Muda-o se não te der jeito.` },
     pl: { title: `${place}, ${when}`, body: `${who} proponuje ten dzień. Zmień go, jeśli ci nie pasuje.` },
   }, l),
+  /** The plan is gone, so it says which one and when it would have been. */
+  chatOff: (who: string, place: string, when: string, l: Lang) => ({
+    title: { en: `${who} called off ${place}`, es: `${who} ha cancelado ${place}`, "pt-BR": `${who} cancelou ${place}`, "pt-PT": `${who} cancelou ${place}`, pl: `${who} odwołuje ${place}` }[l],
+    body: when,
+  }),
   // Titles, or the words after a crew's name. Each starts with who, so a crew's alert never says the name twice.
   chatVote: (who: string, when: string | null, l: Lang) => ({
     en: when ? `${who} asks where to go on ${when}.` : `${who} asks where to go.`,

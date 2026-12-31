@@ -262,10 +262,10 @@ private fun Mix(m: List<Pair<Experience, Int>>) = Part(L("Restaurants, cafés an
 /** What the best-of lists say about you, each in the colour of what it's about. A tap opens the list behind it. */
 @Composable
 private fun Creds(creds: List<Cred>) = Part(L("From the best-of lists")) {
-    val open = PassportParts.openGuideBook
+    val pages = LocalPages.current
     creds.forEach { c ->
-        val list = c.lists.firstOrNull()?.takeIf { open != null }; val kind = if (c.key == "coffee") Experience.Coffee else if (c.key == "bars") Experience.Bar else Experience.Restaurant
-        Box(Modifier.fillMaxWidth().clip(corner(Corner.card)).then(if (list != null) Modifier.pressable { open?.invoke(list) } else Modifier).semantics(mergeDescendants = true) {}, Alignment.BottomStart) {
+        val list = c.lists.firstOrNull(); val kind = if (c.key == "coffee") Experience.Coffee else if (c.key == "bars") Experience.Bar else Experience.Restaurant
+        Box(Modifier.fillMaxWidth().clip(corner(Corner.card)).then(if (list != null) Modifier.pressable { pages.push(GuideBook(GuideProgress.book(list))) } else Modifier).semantics(mergeDescendants = true) {}, Alignment.BottomStart) {
             KindLight(kind, Modifier.matchParentSize())
             Row(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(c.title.unbroken, style = TypoStep.Section.style, color = Ember.paper); if (c.fact.isNotEmpty()) Text(c.fact, style = Typo.subheadline, color = Ember.paper.copy(alpha = 0.92f)) }

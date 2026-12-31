@@ -88,3 +88,7 @@ dark big how-5 9 --es page how --ei how 5
 dark big how-6 9 --es page how --ei how 6
 dark big how-7 9 --es page how --ei how 7
 dark small how-8 9 --es page how --ei how 8
+light small best-list 8 --es page best-list
+dark big best-list 8 --es page best-list
+dark small verdicts 8 --es page verdicts
+light big verdicts 8 --es page verdicts

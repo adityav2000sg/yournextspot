@@ -27,7 +27,8 @@ import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
 import com.adityavaidya.chili.kit.nav.*
 import com.adityavaidya.chili.app.passport.Cred
-import com.adityavaidya.chili.app.passport.PassportParts
+import com.adityavaidya.chili.app.passport.GuideBook
+import com.adityavaidya.chili.app.passport.GuideProgress
 import com.adityavaidya.chili.app.year.ShareCardContent
 import com.adityavaidya.chili.app.year.ShareComposer
 import kotlinx.coroutines.CancellationException
@@ -117,7 +118,7 @@ object Critics {
 @Composable
 fun CriticsView(visit: Visit? = null) {
     val visits = Store.visits; val score = CriticsScore(Critics.spots()); var sharing by remember { mutableStateOf(false) }; var loaded by remember { mutableStateOf(false) }; val pages = LocalPages.current
-    LaunchedEffect(visits.size) { Critics.learn(visits.map { it.place } + listOfNotNull(visit?.place)); loaded = true }
+    LaunchedEffect(visits.size) { Critics.learn(visits.map { it.place } + listOfNotNull(visit?.place)); loaded = true; GuideProgress.load() }
     val title = when (visit?.let { Critics.say(it) }) { null -> L("You against the critics"); CriticsSay.wrong -> L("You liked it less than the critics did."); CriticsSay.agree -> L("You and the critics agree."); CriticsSay.close -> L("The critics like it more."); CriticsSay.first -> L("The critics missed one.") }
     val under = if (visit == null) L("Your verdicts beside the published best lists.") else { val day = Days.say(visit.visitDate.atZone(ZoneId.systemDefault()).toLocalDate(), "dMMMM"); val m = loc(visit.moment); if (m.isEmpty()) "${visit.place.name}, $day." else L("%@ at %@, %@.", m, visit.place.name, day) }
     // Just me stays just you.
@@ -127,8 +128,7 @@ fun CriticsView(visit: Visit? = null) {
         val a = visit?.let { Critics.answer(it.place) }
         if (visit != null && a != null) item { Column(Modifier.padding(top = 24.dp)) {
             Row(Modifier.fillMaxWidth().plate(corner(Corner.card)).padding(20.dp), Arrangement.spacedBy(16.dp)) { listOf(L("You") to visit.rating.word, L("The guides") to Critics.guides(a.lists.size)).forEach { (who, said) -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) { Text(who, style = Typo.subheadline, color = Ember.ink2); Text(said, style = TypoStep.Group.style, color = Ember.ink) } } }
-            val open = PassportParts.openGuideBook
-            Column(Modifier.padding(top = if (a.lists.isEmpty()) 0.dp else 8.dp)) { a.lists.forEachIndexed { i, b -> Lined(below = i < a.lists.lastIndex) { Box(if (open != null) Modifier.rowPress { open(Cred.ListRef(b.id, b.title, 1)) } else Modifier.fillMaxWidth()) { PlainRowLabel(b.title) } } } }
+            Column(Modifier.padding(top = if (a.lists.isEmpty()) 0.dp else 8.dp)) { a.lists.forEachIndexed { i, b -> Lined(below = i < a.lists.lastIndex) { Box(Modifier.rowPress { pages.push(GuideBook(GuideProgress.book(Cred.ListRef(b.id, b.title, 1)))) }) { PlainRowLabel(b.title) } } } }
         } }
         item { Box(Modifier.padding(top = 32.dp)) { SoFar(score, visit, loaded) } }
         if (visit == null && score.been > 0) {

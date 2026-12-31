@@ -36,8 +36,13 @@ export async function createOuting(userId: string, visit: Prisma.VisitEntryGetPa
       members: { create: { userId, status: "joined", visitClientKey: visit.clientKey } },
     },
   });
-  await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: created.id } });
-  return created.id;
+  // Sent twice at once (a slow line, tried again): the first one is the shared visit, or a friend was asked twice.
+  const first = await prisma.visitEntry.updateMany({ where: { id: visit.id, outingId: visit.outingId }, data: { outingId: created.id } });
+  if (first.count) return created.id;
+  const now = (await prisma.visitEntry.findUnique({ where: { id: visit.id }, select: { outingId: true } }))?.outingId;
+  if (!now) return created.id;
+  await prisma.outing.delete({ where: { id: created.id } });
+  return now;
 }
 
 /**

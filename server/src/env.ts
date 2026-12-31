@@ -24,6 +24,9 @@ export const env = {
   // Railway's production environment counts even if NODE_ENV was never set, so dev-only sign-ins and codes stay off there.
   isProd: process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT_NAME === "production",
 
+  // Seconds between an open app's "anything new?" (lib/pulse.ts). Raise it to spend less; nothing else changes.
+  pulseEvery: Math.min(120, Math.max(3, Number(process.env.PULSE_EVERY ?? 6) || 6)),
+
   // Must-update (lib/appVersion.ts): older apps are asked to update once the App Store has a newer version.
   forceStoreUpdate: (process.env.FORCE_STORE_UPDATE ?? "on").toLowerCase() !== "off",
   forceUpdateGraceMin: Math.max(0, Number(process.env.FORCE_UPDATE_GRACE_MIN ?? 30) || 0),

@@ -706,6 +706,11 @@ struct ReceiptSheet: View {
             .onChange(of: onTotal) { _, on in
                 Task { try? await Task.sleep(for: .milliseconds(350)); guard on || !typing else { return }; withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
+            // A higher total brings in "Service, tax and the rest" above it, which pushed the field under the keyboard.
+            .onChange(of: leftover > 0.01) { _, _ in
+                guard onTotal else { return }
+                Task { try? await Task.sleep(for: .milliseconds(100)); withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
+            }
             .safeAreaInset(edge: .bottom) {
                 if !typing {
                 PrimaryButton(title: shared && step == 0 ? String(localized: "Next: your share") : String(localized: "Save")) {

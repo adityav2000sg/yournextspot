@@ -479,3 +479,20 @@ test("a tag sent four times at once is one shared visit and one question; somebo
     assert.ok(!mine.people.some((p: Json) => p.id === b.id), "still at the table");
   } finally { await t.done(); }
 });
+
+test("a friend's number of places is right after each visit, a deleted one, a Just me and with two time zones", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), b = await t.join("Priya Rao");
+    await t.befriend(a, b);
+    const spots = async (q = "") => (await a.call("GET", `/friends${q}`)).friends[0].spots;
+    const bar = { ...cafe, applePlaceId: "bar", key: "bar", name: "Duxton Cellar" };
+    assert.equal(await spots(), 0); assert.equal(await spots(), 0);
+    await b.log("1"); assert.equal(await spots(), 1); assert.equal(await spots("?tz=Asia/Dubai"), 1);
+    await b.log("2", { place: bar }); assert.equal(await spots(), 2); assert.equal(await spots("?tz=Asia/Dubai"), 2);
+    await b.log("2", { place: bar, justMe: true }); assert.equal(await spots(), 1);
+    await b.log("2", { place: bar, justMe: false }); assert.equal(await spots(), 2);
+    await b.call("DELETE", `/visits/${b.key("1")}`, undefined, 204); assert.equal(await spots(), 1);
+    await b.log("2", { place: cafe }); assert.equal(await spots(), 1);
+  } finally { await t.done(); }
+});

@@ -9,6 +9,7 @@ import { env, canEmailAnyone, hasEmail, hasR2 } from "../env.js";
 import { isPro } from "../lib/appStore.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { prisma } from "../prisma.js";
+import { nextPulse } from "../lib/pulse.js";
 import { isSealed, sealedFor } from "../lib/sealed.js";
 import { creditTakes, ledCount as countLed, noteTakeSeen } from "../lib/ledTo.js";
 import { requireAuth, revokeAllTokens, revokeSignIn, signToken, type AuthPayload } from "../lib/auth.js";
@@ -954,13 +955,9 @@ export function person(u: { id: string; displayName: string | null; avatarAt?: D
 }
 
 /**
- * Friends, and requests both ways. Friends who share their visits also come with `spots` (distinct places, all
- * time) and `thisMonthSpots` (distinct places this calendar month, in the zone given by ?tz=<IANA>, default UTC).
- */
-/**
  * Has anything about your people changed? The app asks this every few seconds while it's open, and fetches friends and
  * shared visits only when `stamp` is a new one, so they turn up by themselves with or without notifications. Covers
- * friendships and requests, shared visits you're in, and friends' own visits. `every`: seconds until the next ask.
+ * friendships and requests, shared visits you're in, and friends' own visits. `every`: seconds until the next ask (lib/pulse.ts).
  */
 nativeRouter.get("/pulse", requireAuth, async (req, res) => {
   const id = me(req).userId;
@@ -976,9 +973,47 @@ nativeRouter.get("/pulse", requireAuth, async (req, res) => {
       (SELECT count(*)::text || max(x."updatedAt")::text FROM "Outing" x JOIN o ON o."outingId" = x.id),
       (SELECT count(*)::text || max(v."updatedAt")::text FROM "VisitEntry" v JOIN f ON f.other = v."userId" AND f.status = 'accepted' WHERE v.verdict IS NOT NULL AND NOT v."justMe")
     )) AS stamp`;
-  res.set("Cache-Control", "private, no-store").json({ stamp: row.stamp, every: 6 });
+  res.set("Cache-Control", "private, no-store").json({ stamp: row.stamp, every: nextPulse(id, row.stamp) });
 });
 
+type SpotCounts = { spots: number; thisMonthSpots: number };
+const counted = new Map<string, { version: string; counts: SpotCounts }>();
+/**
+ * How many places each of these people has been. Working it out reads every place they've logged, and an open app asks
+ * often, so it's done again only for someone whose visits changed (or when the day turned).
+ */
+async function spotCounts(ids: string[], tz: string): Promise<Map<string, SpotCounts>> {
+  const out = new Map<string, SpotCounts>();
+  if (!ids.length) return out;
+  const now = new Date(), day = now.toLocaleDateString("en-CA", { timeZone: tz });
+  const where = { verdict: { not: null }, justMe: false };
+  const versions = new Map((await prisma.visitEntry.groupBy({ by: ["userId"], where: { ...where, userId: { in: ids } }, _count: true, _max: { updatedAt: true } }))
+    .map((v) => [v.userId, `${v._count}|${v._max.updatedAt?.getTime()}`]));
+  const stale: string[] = [];
+  for (const id of ids) {
+    const version = `${versions.get(id) ?? ""}|${day}`, hit = counted.get(`${id}|${tz}`);
+    if (hit?.version === version) out.set(id, hit.counts); else stale.push(id);
+  }
+  if (!stale.length) return out;
+  // One row per (person, place): cheap however many visits they've logged.
+  const places = await prisma.visitEntry.groupBy({ by: ["userId", "applePlaceId", "customName", "city", "customArea"], where: { ...where, userId: { in: stale } } });
+  const recent = await prisma.visitEntry.findMany({
+    where: { ...where, userId: { in: stale }, visitDate: monthWindow(now) },
+    select: { userId: true, applePlaceId: true, customName: true, city: true, customArea: true, visitDate: true },
+  });
+  if (counted.size + stale.length > 50_000) counted.clear();
+  for (const id of stale) {
+    const counts = { spots: distinctPlaces(places.filter((p) => p.userId === id)), thisMonthSpots: thisMonthPlaces(recent.filter((v) => v.userId === id), now, tz) };
+    out.set(id, counts);
+    counted.set(`${id}|${tz}`, { version: `${versions.get(id) ?? ""}|${day}`, counts });
+  }
+  return out;
+}
+
+/**
+ * Friends, and requests both ways. Friends who share their visits also come with `spots` (distinct places, all
+ * time) and `thisMonthSpots` (distinct places this calendar month, in the zone given by ?tz=<IANA>, default UTC).
+ */
 nativeRouter.get("/friends", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const tz = safeTimeZone(req.query.tz);
@@ -993,23 +1028,7 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
     .map((r) => (r.requesterId === userId ? r.addressee : r.requester))
     .filter((u) => u.shareVisits && !blocked.has(u.id))
     .map((u) => u.id);
-  const counts = new Map<string, { spots: number; thisMonthSpots: number }>();
-  if (sharing.length) {
-    const now = new Date();
-    const where = { userId: { in: sharing }, verdict: { not: null }, justMe: false };
-    // One row per (person, place): cheap however many visits they've logged.
-    const places = await prisma.visitEntry.groupBy({ by: ["userId", "applePlaceId", "customName", "city", "customArea"], where });
-    const recent = await prisma.visitEntry.findMany({
-      where: { ...where, visitDate: monthWindow(now) },
-      select: { userId: true, applePlaceId: true, customName: true, city: true, customArea: true, visitDate: true },
-    });
-    for (const id of sharing) {
-      counts.set(id, {
-        spots: distinctPlaces(places.filter((p) => p.userId === id)),
-        thisMonthSpots: thisMonthPlaces(recent.filter((v) => v.userId === id), now, tz),
-      });
-    }
-  }
+  const counts = await spotCounts(sharing, tz);
   const muted = await mutedIds(userId);
   const friends = [], incoming = [], outgoing = [];
   for (const r of rows) {

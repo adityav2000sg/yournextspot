@@ -106,6 +106,31 @@ final class BecauseUITests: XCTestCase {
         XCTAssertFalse(passport("0").exists)
     }
 
+    /// The day Passport names is the one with the biggest circle, and the number under it is that day's visits.
+    func testTheBusiestDayIsTheBiggest() {
+        launch(["-tab", "passport"])
+        XCTAssertTrue(app.tabBars.buttons["Passport"].waitForExistence(timeout: 15))
+        let chart = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Visits by day'")).firstMatch
+        for _ in 0..<14 where !(chart.exists && chart.isHittable) { app.swipeUp() }
+        XCTAssertTrue(chart.exists, "No circles on Passport")
+        // "Sunday, 7; Monday, 5; …"
+        let days = (chart.value as? String ?? "").components(separatedBy: "; ").compactMap { d -> (String, Int)? in
+            let p = d.components(separatedBy: ", ")
+            return p.count == 2 ? Int(p[1]).map { (p[0], $0) } : nil
+        }
+        XCTAssertEqual(days.count, 7, "The circles say \(chart.value ?? "nothing")")
+        let top = days.map(\.1).max() ?? 0, on = days.filter { $0.1 == top }.map(\.0), all = days.map(\.1).reduce(0, +)
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your busiest day'")).firstMatch
+        if on.count > 2 {
+            XCTAssertFalse(line.exists, "\(on.count) level days, and one is named")
+        } else {
+            XCTAssertTrue(line.exists, "No line under the circles")
+            XCTAssertTrue(line.label.hasSuffix("with \(top * on.count) of your \(all) visits."), "\(line.label) for \(days)")
+            for d in on { XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label ENDSWITH '.'", d)).firstMatch.exists, "\(d) isn't named") }
+        }
+        sleep(1); shot("busiest-day")
+    }
+
     /// The card that asks to ask. What it switches on needs a real walk to a real restaurant, so that part isn't tested here.
     func testHomeOffersToAsk() {
         launch(["-nextUp", "howWasIt"])

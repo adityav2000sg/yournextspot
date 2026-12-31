@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  .pin { width: 30px; height: 30px; border-radius: 15px; box-sizing: border-box; border: 2.5px solid #fff;
+         box-shadow: 0 2px 6px rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center;
+         font: 600 13px -apple-system, Roboto, sans-serif; color: #fff; transition: transform .35s cubic-bezier(.34,1.4,.64,1); }
+  .pin.on { transform: scale(1.25); }
+</style>
+<script>
+// Apple's map for Chili on Android. Kotlin drives it with chili.* calls and hears back through ChiliBridge.
+// Shapes and colours of the pins come from Kotlin, so the page holds no design of its own.
+const bridge = window.ChiliBridge;
+let map = null, pins = new Map(), pending = [], tokenWaiters = [];
+window.chiliToken = (t) => { const w = tokenWaiters; tokenWaiters = []; w.forEach((done) => done(t)); };
+
+window.chiliBoot = function () {
+  mapkit.init({ authorizationCallback: (done) => { tokenWaiters.push(done); bridge.needToken(); }, language: bridge.language() });
+  mapkit.addEventListener("error", (e) => bridge.failed(String(e.status || "error")));
+  map = new mapkit.Map("map", {
+    showsCompass: mapkit.FeatureVisibility.Hidden, showsScale: mapkit.FeatureVisibility.Hidden,
+    showsMapTypeControl: false, showsZoomControl: false, showsUserLocationControl: false,
+    showsPointsOfInterest: true, isRotationEnabled: false, padding: new mapkit.Padding(0, 0, 0, 0),
+  });
+  map.addEventListener("region-change-end", () => {
+    const r = map.region; bridge.region(r.center.latitude, r.center.longitude, r.span.latitudeDelta, r.span.longitudeDelta);
+  });
+  map.addEventListener("select", (e) => { if (e.annotation && e.annotation.data && e.annotation.data.id) bridge.tapped(e.annotation.data.id); map.selectedAnnotation = null; });
+  let downAt = 0, downXY = null, held = null;
+  map.element.addEventListener("pointerdown", (e) => {
+    downAt = Date.now(); downXY = [e.clientX, e.clientY];
+    held = setTimeout(() => { const c = map.convertPointOnPageToCoordinate(new DOMPoint(downXY[0], downXY[1])); bridge.held(c.latitude, c.longitude); }, 500);
+  });
+  const cancel = () => { clearTimeout(held); held = null; };
+  map.element.addEventListener("pointerup", cancel); map.element.addEventListener("pointercancel", cancel);
+  map.element.addEventListener("pointermove", (e) => { if (downXY && Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 8) cancel(); });
+  pending.forEach((f) => f()); pending = [];
+  bridge.ready();
+};
+
+function later(f) { if (map) f(); else pending.push(f); }
+function region(lat, lng, dLat, dLng) { return new mapkit.CoordinateRegion(new mapkit.Coordinate(lat, lng), new mapkit.CoordinateSpan(dLat, dLng)); }
+
+window.chili = {
+  look: (dark, top, bottom) => later(() => {
+    map.colorScheme = dark ? mapkit.Map.ColorSchemes.Dark : mapkit.Map.ColorSchemes.Light;
+    map.padding = new mapkit.Padding(top, 0, bottom, 0);
+  }),
+  region: (lat, lng, dLat, dLng, animated) => later(() => map.setRegionAnimated(region(lat, lng, dLat, dLng), !!animated)),
+  pins: (list) => later(() => {
+    const seen = new Set();
+    list.forEach((p) => {
+      seen.add(p.id);
+      const old = pins.get(p.id);
+      if (old && old.data.sig === p.sig) return;
+      if (old) map.removeAnnotation(old);
+      const a = new mapkit.Annotation(new mapkit.Coordinate(p.lat, p.lng), () => {
+        const d = document.createElement("div"); d.className = "pin" + (p.on ? " on" : "");
+        d.style.background = p.colour; d.textContent = p.label || ""; return d;
+      }, { data: { id: p.id, sig: p.sig }, anchorOffset: new DOMPoint(0, 0), calloutEnabled: false,
+           title: p.title || "", clusteringIdentifier: p.cluster ? "spots" : null, displayPriority: p.on ? 1000 : 750 });
+      pins.set(p.id, a); map.addAnnotation(a);
+    });
+    [...pins.keys()].filter((id) => !seen.has(id)).forEach((id) => { map.removeAnnotation(pins.get(id)); pins.delete(id); });
+  }),
+  // Apple's search, shown with Apple's map as Apple's terms ask. Results go back with the ask's number.
+  complete: (ask, text, lat, lng) => later(() => {
+    new mapkit.Search({ coordinate: new mapkit.Coordinate(lat, lng), language: bridge.language() }).autocomplete(text, (err, data) => {
+      if (err) return bridge.results(ask, "[]");
+      bridge.results(ask, JSON.stringify((data.results || []).map((r) => ({
+        lines: r.displayLines || [], lat: r.coordinate ? r.coordinate.latitude : null, lng: r.coordinate ? r.coordinate.longitude : null,
+      }))));
+    });
+  }),
+  search: (ask, text, lat, lng) => later(() => {
+    new mapkit.Search({ coordinate: new mapkit.Coordinate(lat, lng), region: map.region, language: bridge.language() }).search(text, (err, data) => {
+      if (err) return bridge.results(ask, "[]");
+      bridge.results(ask, JSON.stringify((data.places || []).map((p) => ({
+        id: p.id || null, name: p.name, lat: p.coordinate.latitude, lng: p.coordinate.longitude,
+        address: p.formattedAddress || "", city: p.locality || "", country: p.countryCode || "", category: p.pointOfInterestCategory || "",
+        area: p.subLocality || "",
+      }))));
+    });
+  }),
+};
+</script>
+</head>
+<body><div id="map"></div>
+<script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async
+        data-callback="chiliBoot" data-libraries="map,annotations,services" data-initial-token=""></script>
+</body>
+</html>

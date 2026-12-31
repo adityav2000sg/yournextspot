@@ -153,19 +153,19 @@ object RightNow {
         if (t is OpenToday.OpensAt) {
             val at = OpeningHours.clock(t.minutes)
             return when (p.experience) {
-                Experience.Coffee -> L("Opens at %@. Café run, sorted.", at); Experience.Bar -> L("Opens at %@. First round, sorted.", at)
-                Experience.Restaurant -> if (t.minutes < 15 * 60) L("Opens at %@. Lunch, sorted.", at) else L("Opens at %@. Dinner, sorted.", at)
+                Experience.Coffee -> L("A café that opens at %@", at); Experience.Bar -> L("A bar that opens at %@", at)
+                Experience.Restaurant -> if (t.minutes < 15 * 60) L("Opens at %@ for lunch", at) else L("Opens at %@ for dinner", at)
             }
         }
-        if (raining) return L("Raining out. Stay dry somewhere good.")
-        if (cold && p.experience != Experience.Bar) return L("Cold out. Something warm, then.")
+        if (raining) return L("Somewhere to go while it's raining")
+        if (cold && p.experience != Experience.Bar) return L("Somewhere to go on a cold day")
         val e = p.experience
         return when (slot(h)) {
-            Slot.Morning -> when (e) { Experience.Coffee -> L("Good morning. Café first."); Experience.Restaurant -> if (t == OpenToday.Open) L("Morning. Breakfast's on.") else L("Lunch plans, sorted early."); Experience.Bar -> L("Tonight, sorted early.") }
-            Slot.Lunch -> if (e == Experience.Coffee) L("Café after lunch?") else L("Lunch plans?")
-            Slot.Afternoon -> when (e) { Experience.Coffee -> L("Afternoon slump? Fix it."); Experience.Bar -> L("Early drinks? Go on."); Experience.Restaurant -> L("Dinner, sorted early.") }
-            Slot.Evening -> when (e) { Experience.Bar -> L("One drink. Maybe two."); Experience.Restaurant -> L("Where's dinner tonight?"); Experience.Coffee -> L("Tomorrow's café run, sorted.") }
-            Slot.Late -> when (e) { Experience.Bar -> L("Still up? So are they."); Experience.Restaurant -> if (t == OpenToday.Open) L("Still open. Late bite?") else L("Tomorrow's lunch, sorted."); Experience.Coffee -> L("Tomorrow's café run, sorted.") }
+            Slot.Morning -> when (e) { Experience.Coffee -> L("A café for this morning"); Experience.Restaurant -> if (t == OpenToday.Open) L("A place for breakfast") else L("A place for lunch today"); Experience.Bar -> L("A bar for tonight") }
+            Slot.Lunch -> if (e == Experience.Coffee) L("A café for after lunch") else L("A place for lunch today")
+            Slot.Afternoon -> when (e) { Experience.Coffee -> L("A café for this afternoon"); Experience.Bar -> L("A bar for this afternoon"); Experience.Restaurant -> L("A place for dinner tonight") }
+            Slot.Evening -> when (e) { Experience.Bar -> L("A bar for tonight"); Experience.Restaurant -> L("Where's dinner tonight?"); Experience.Coffee -> L("A café for tomorrow morning") }
+            Slot.Late -> when (e) { Experience.Bar -> L("A bar that's still open"); Experience.Restaurant -> if (t == OpenToday.Open) L("Still open now") else L("A place for lunch tomorrow"); Experience.Coffee -> L("A café for tomorrow morning") }
         }
     }
 }
@@ -356,7 +356,7 @@ object TalkedAbout {
     /** "Eatbook, 3 days ago" */
     fun credit(t: Top?): String? {
         t ?: return null
-        val d = Instant.parse(t.publishedAt ?: return t.source).toEpochMilli()
+        val d = runCatching { Instant.parse(t.publishedAt ?: return t.source).toEpochMilli() }.getOrNull() ?: return t.source
         return "${t.source}, ${android.text.format.DateUtils.getRelativeTimeSpanString(d, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS)}"
     }
 }

@@ -4,6 +4,7 @@ import kotlinx.coroutines.launch
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.app.home.EmberTitle
 import com.adityavaidya.chili.core.Experience
 import com.adityavaidya.chili.core.Facts
+import com.adityavaidya.chili.core.MenuReading
+import com.adityavaidya.chili.kit.TextLink
+import com.adityavaidya.chili.kit.QuietButton
 import com.adityavaidya.chili.core.FirstName
 import com.adityavaidya.chili.core.FriendVisit
 import com.adityavaidya.chili.core.Place
@@ -118,6 +124,7 @@ object SpotsSetup {
         if (done) return
         done = true
         Destinations.show<Route.Place> { PlacePage(it.place) }
+        Destinations.show<com.adityavaidya.chili.app.log.VisitRoute> { com.adityavaidya.chili.app.log.VisitPage(it.id) }
         com.adityavaidya.chili.app.map.MapPages.register()
         // Half-filled forms two weeks old go.
         com.adityavaidya.chili.app.log.FormDrafts.tidy()
@@ -126,6 +133,8 @@ object SpotsSetup {
         com.adityavaidya.chili.core.TotalSurprise.loadFirstPicks = { com.adityavaidya.chili.app.home.FirstPicks.load() }
         com.adityavaidya.chili.core.TotalSurprise.firstPicksEmpty = { com.adityavaidya.chili.app.home.FirstPicks.picks.isEmpty() }
         com.adityavaidya.chili.app.spots.SpotsPages.register()
+        // "Pick from the menu" above the dishes on the log form.
+        com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
         // Home's Surprise and Find a spot's Surprise me.
         com.adityavaidya.chili.app.home.HomeDoors.surprise = { com.adityavaidya.chili.app.surprise.SurpriseDoors.open { com.adityavaidya.chili.app.home.HomeDoors.search(null) } }
@@ -149,6 +158,7 @@ object SpotsSetup {
                 g.demoStage = if (stage == "away") "lobby" else stage; g.demoAway = stage == "away"
                 g.open(); kotlinx.coroutines.MainScope().launch { g.create() }
             }
+            put("sharedlist") { com.adityavaidya.chili.kit.nav.AppRouter.openSharedList = "demo" }
             put("showdown") { com.adityavaidya.chili.app.showdown.Showdown.open() }
             put("moment") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it, moment = true)) } }
         }
@@ -184,11 +194,18 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
     val heroHeight = if (LocalConfiguration.current.screenHeightDp < 700) 348 else 412
     val history = Store.visits(at = place)
     val control = remember { AppleMapControl() }
+    var menuOpen by remember { mutableStateOf(false) }
+    var friendDishes by remember(place.id) { mutableStateOf(emptyList<com.adityavaidya.chili.app.surprise.FriendDishes.Dish>()) }
+    LaunchedEffect(place.id) {
+        MenuStore.look(place)
+        friendDishes = com.adityavaidya.chili.app.surprise.FriendDishes.at(place, Store.friendVisits)
+    }
     var item by remember { mutableStateOf<ApplePlace?>(null) }
     val table = com.adityavaidya.chili.app.tables.rememberPlaceTable(place, item)
     var lookupFailed by remember { mutableStateOf(false) }
     var chooseMaps by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Visit?>(null) }
+    var more by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val pastPx = with(LocalDensity.current) { (heroHeight - 140).dp.toPx() }
     val pastHero by remember { derivedStateOf { scroll.value > pastPx } }
@@ -219,20 +236,24 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Theme.margin.dp).padding(bottom = 20.dp).semantics(mergeDescendants = true) { heading() },
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FullName(place.name, step = TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
-                    Text(kindLine(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
+                    Text(facts(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
+                }
+                // A photo belongs to a visit: your last one here, or the one you're about to log.
+                if (onStreet) Row(Modifier.align(Alignment.TopEnd).padding(top = heroHeight.dp * 0.5f - 48.dp, end = Theme.margin.dp).heightIn(min = 36.dp)
+                    .background(Theme.card, CircleShape).border(1.dp, Ember.ink.copy(alpha = 0.12f), CircleShape).clip(CircleShape)
+                    .pressable { history.firstOrNull()?.let(PlaceDoors.edit) ?: PlaceDoors.log(place) }.padding(horizontal = 16.dp),
+                    Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Icon(sf("camera.fill"), null, Modifier.size(15.dp), tint = Ember.ink)
+                    Text(L("Add photo"), style = scaled(15f, FontWeight.SemiBold, 1.35f), color = Ember.ink, maxLines = 1)
                 }
             }
             Column(Modifier.padding(horizontal = Theme.margin.dp)) {
-                if (!pictured) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Text(L("Add photo"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.link,
-                        modifier = Modifier.heightIn(min = 44.dp).padding(top = 12.dp).rowPress { history.firstOrNull()?.let(PlaceDoors.edit) ?: PlaceDoors.log(place) })
-                }
                 // Directions, Menu, Book, Call.
                 Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.Top) {
                     RoundAction("arrow.triangle.turn.up.right.diamond", L("Directions"), Modifier.weight(1f)) { chooseMaps = true }
                     RoundAction("menucard", L("Menu"), Modifier.weight(1f)) {
-                        val q = Uri.encode(listOf(place.name, place.area, place.city, L("Menu")).filter { it.isNotEmpty() }.joinToString(" "))
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                        // Yours to read when there's one; else the web, with its name going out only on this tap.
+                        if (MenuStore.menu(place) != null) menuOpen = true else menuSearch(context, place)
                     }
                     if (place.experience != Experience.Coffee) RoundAction("calendar", L("Book"), Modifier.weight(1f)) {
                         table.open()
@@ -252,7 +273,10 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 if (history.isEmpty()) {
                     if (take == null && lead != null) FriendLead(lead, Modifier.padding(top = 32.dp))
                     OtherFriends(friends, take?.friend?.id ?: lead?.friend?.id, titled = (take?.friend?.id ?: lead?.friend?.id) == null, modifier = Modifier.padding(top = 12.dp))
+                    MenuSection(place, history, friendDishes, Modifier.padding(top = 32.dp)) { menuOpen = true }
                 } else {
+                    HadSection(place, history, Modifier.padding(top = 32.dp))
+                    MenuSection(place, history, friendDishes, Modifier.padding(top = 32.dp)) { menuOpen = true }
                     YourVisits(history, Modifier.padding(top = 32.dp), onDelete = { deleting = it })
                     OtherFriends(friends, take?.friend?.id, titled = true, modifier = Modifier.padding(top = 32.dp))
                 }
@@ -274,6 +298,18 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                             Hairline()
                             InfoRow(label, host.removePrefix("www."), chevron = true) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
                         }
+                        // Your other spots in the same area, a page of their own.
+                        val areaName = com.adityavaidya.chili.core.Areas.name(place)
+                        val areaSpots = areaName?.let { a ->
+                            val there = Store.visits.filter { com.adityavaidya.chili.core.Areas.name(it.place) == a && it.place.cityKey == place.cityKey }.map { com.adityavaidya.chili.core.Outlet.key(it.place) }.toSet()
+                            if ((there - com.adityavaidya.chili.core.Outlet.key(place)).isEmpty()) null else there.size
+                        }
+                        if (areaName != null && areaSpots != null) {
+                            Hairline()
+                            InfoRow(areaName, L("%lld of your spots", areaSpots), chevron = true) {
+                                pages.push(com.adityavaidya.chili.app.spots.SpotsIn(com.adityavaidya.chili.app.spots.SpotsScope(area = areaName, areaCity = place.cityKey)))
+                            }
+                        }
                     }
                 }
             }
@@ -284,8 +320,18 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
             BarButton("chevron.left", L("Back"), pastHero || onStreet) { pages.pop() }
             Text(place.name, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink.copy(alpha = if (pastHero) 1f else 0f),
                 textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.weight(1f))
-            BarButton("square.and.arrow.up", L("Share and more"), pastHero || onStreet) { PlaceDoors.share(place, history.firstOrNull()) }
+            BarButton("square.and.arrow.up", L("Share"), pastHero || onStreet) { PlaceDoors.share(place, history.firstOrNull()) }
             BarButton(if (Store.isSaved(place)) "bookmark.fill" else "bookmark", if (Store.isSaved(place)) L("Saved. Change lists") else L("Save to a list"), pastHero || onStreet) { PlaceDoors.lists(place) }
+            Box {
+                BarButton("ellipsis", L("More"), pastHero || onStreet) { more = true }
+                DropdownMenu(more, { more = false }) {
+                    // Shut for good: say so (it's dimmed and left out of picks), or take it back.
+                    if (com.adityavaidya.chili.core.ClosedPlaces.saidClosed(place)) DropdownMenuItem({ Text(L("It's still open")) }, { more = false; Store.scope.launch { com.adityavaidya.chili.core.ClosedPlaces.unflag(place) } },
+                        leadingIcon = { Icon(sf("arrow.uturn.backward"), null) })
+                    else if (!com.adityavaidya.chili.core.ClosedPlaces.isClosed(place)) DropdownMenuItem({ Text(L("Closed for good?")) }, { more = false; Store.scope.launch { com.adityavaidya.chili.core.ClosedPlaces.flag(place) } },
+                        leadingIcon = { Icon(sf("xmark.circle"), null) })
+                }
+            }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 8.dp)) {
             EmberButton(if (history.isEmpty()) L("I've been! Log it") else L("Log round %lld", history.size + 1), icon = if (history.isEmpty()) "plus" else null) { PlaceDoors.log(place) }
@@ -296,10 +342,19 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
         DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle() },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { chooseMaps = false },
     ))
+    MenuSheet(menuOpen, place, HadDish.of(history), friendDishes) { menuOpen = false }
     Choice(deleting != null, { deleting = null }, L("Delete this visit and its photos?"), buttons = listOf(
         DialogButton(L("Delete"), ButtonKind.Destructive) { deleting?.let { Store.deleteVisit(it) }; deleting = null },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { deleting = null },
     ))
+}
+
+/** "Café in City Walk · 400 m away": the plain facts, together under the name. */
+private fun facts(p: Place): String {
+    val c = com.adityavaidya.chili.core.Here.last ?: return kindLine(p)
+    val m = metres(p.lat, p.lng, c.first, c.second)
+    val far = if (m < 1000) L("%@ away", "${(m / 10).toInt() * 10} m") else L("%@ away", String.format(Locale.getDefault(), "%.1f km", m / 1000))
+    return kindLine(p) + " · " + far
 }
 
 /** "Restaurant, Italian, Dempsey": the line under the name. */
@@ -319,15 +374,20 @@ private fun BarButton(icon: String, label: String, plain: Boolean, tap: () -> Un
 private fun Standing(history: List<Visit>, modifier: Modifier = Modifier) {
     val v = history.firstOrNull() ?: return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The one big line under the name; every other heading on the page is smaller.
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RatingMark(v.rating, 24.dp)
-            Text(if (history.size == 1) L("%@. Been once.", v.rating.word) else L("%@. Been %lld times.", v.rating.word, history.size), style = TypoStep.Section.style, color = Ember.ink)
+            RatingMark(v.rating, 28.dp)
+            Text(v.rating.word, style = TypoStep.Title.style, color = Ember.ink)
         }
         val day = longDay(v.visitDate)
         val with = v.with
         val went = if (with.isEmpty()) L("Last went %@.", day) else L("Last went %@, with %@.", day, Facts.andList(with))
         val sp = Usual(history).spend
-        Text(if (sp == null) went else went + " " + (if (history.size > 1) L("You spend about %@.", sp) else L("You spent %@.", sp)), style = Typo.body, color = Ember.ink2)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (history.size == 1) L("Been once") else L("Been %lld times", history.size), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
+            Text(if (sp == null) went else went + " " + (if (history.size > 1) L("You spend about %@.", sp) else L("You spent %@.", sp)), style = Typo.body, color = Ember.ink2)
+        }
+        com.adityavaidya.chili.app.log.WhoCame(v)
     }
 }
 
@@ -381,11 +441,12 @@ private fun OtherFriends(friends: List<FriendVisit>, led: String?, titled: Boole
 
 @Composable
 private fun YourVisits(history: List<Visit>, modifier: Modifier = Modifier, onDelete: (Visit) -> Unit) {
+    val pages = LocalPages.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
         EmberTitle(L("Your visits"))
         Column {
             history.forEachIndexed { i, v ->
-                Row(Modifier.fillMaxWidth().rowPress { PlaceDoors.visit(v) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.fillMaxWidth().rowPress { pages.push(com.adityavaidya.chili.app.log.VisitRoute(v.id)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RatingMark(v.rating, 22.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -409,5 +470,66 @@ private fun InfoRow(label: String, value: String, chevron: Boolean = false, tap:
             Text(value, style = Typo.body, color = Ember.ink)
         }
         if (chevron) Icon(sf("chevron.right"), null, tint = Ember.ink3, modifier = Modifier.size(13.dp))
+    }
+}
+
+/** Its name, where it is and "menu", for the web. The name goes out only when you tap. */
+private fun menuSearch(context: android.content.Context, place: Place) {
+    val q = Uri.encode(listOf(place.name, place.area, place.city, L("Menu")).filter { it.isNotEmpty() }.joinToString(" "))
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q"))) }
+}
+
+/** What you've had, your standout first, with today's price beside it when the menu says. */
+@Composable
+private fun HadSection(place: Place, history: List<Visit>, modifier: Modifier = Modifier) {
+    val had = HadDish.of(history)
+    if (had.isEmpty()) return
+    var all by remember(place.id) { mutableStateOf(false) }
+    val m = MenuStore.menu(place); val index = m?.let { MenuIndexes.of(it) }; val code = m?.code(place.country) ?: ""
+    val shown = if (all) had else had.take(5)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        EmberTitle(L("What you've had here"))
+        Column {
+            shown.forEachIndexed { i, d ->
+                if (i > 0) Hairline()
+                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "")
+            }
+        }
+        if (had.size > shown.size) TextLink(L("See all %lld", had.size)) { all = true }
+    }
+}
+
+/** Friends' dishes you haven't had yet, else the top of the menu; how old it is; and all of it a tap away. */
+@Composable
+private fun MenuSection(place: Place, history: List<Visit>, friendDishes: List<com.adityavaidya.chili.app.surprise.FriendDishes.Dish>, modifier: Modifier = Modifier, open: () -> Unit) {
+    val context = LocalContext.current
+    val m = MenuStore.menu(place); val code = m?.code(place.country) ?: ""; val had = HadDish.of(history)
+    val tips = friendDishes.filter { f -> had.none { MenuReading.same(it.name, f.name) } }.take(4)
+    val index = m?.let { MenuIndexes.of(it) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (tips.isNotEmpty()) {
+            EmberTitle(if (history.isEmpty()) L("What friends had") else L("Try next time"))
+            Column(Modifier.padding(bottom = 32.dp)) {
+                tips.forEachIndexed { i, f ->
+                    if (i > 0) Hairline()
+                    val d = index?.find(f.name)
+                    MenuDishRow(d?.name ?: f.name, f.menuLine, d?.shown(code) ?: "")
+                }
+            }
+        }
+        EmberTitle(L("Menu"))
+        if (m != null) {
+            Text(m.trust, style = Typo.subheadline, color = Ember.ink2)
+            m.currency?.let { Text(L("Prices in %@.", it), style = Typo.subheadline, color = Ember.ink2) }
+            // With friends' dishes above, the whole menu is one tap; without them, a taste of it.
+            if (tips.isEmpty()) Column {
+                m.dishes.take(4).forEachIndexed { i, d -> if (i > 0) Hairline(); MenuDishRow(d.name, price = d.shown(code)) }
+            }
+            QuietButton(L("See all %lld", m.dishes.size), Modifier.padding(top = 8.dp)) { open() }
+        } else {
+            Text(L("We couldn't find one online."), style = Typo.subheadline, color = Ember.ink2)
+            QuietButton(L("Search the web for their menu"), Modifier.padding(top = 8.dp)) { menuSearch(context, place) }
+            Box(Modifier.padding(top = 8.dp)) { MenuPhotoButton(place) }
+        }
     }
 }

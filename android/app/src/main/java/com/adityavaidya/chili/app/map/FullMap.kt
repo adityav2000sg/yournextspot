@@ -172,7 +172,7 @@ fun FullMapView(opening: MapRegion? = null) {
                 Text(if (opening != null || city.id.isEmpty()) L("Your spots") else L10n.city(city.name), style = TypoStep.Group.style, color = Ember.ink,
                     textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp))
                 GlassCircle("chevron.left", L("Back"), Modifier.align(Alignment.CenterStart)) { pages.pop() }
-                GlassCircle("magnifyingglass", L("Find a spot"), Modifier.align(Alignment.CenterEnd)) { searching = true }
+                GlassCircle("magnifyingglass", L("Search for a spot"), Modifier.align(Alignment.CenterEnd)) { searching = true }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(L("All"), selected = filter == null, overImagery = true) { filter = null; selected = null }

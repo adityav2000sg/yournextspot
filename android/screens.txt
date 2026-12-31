@@ -132,3 +132,5 @@ dark big ask-help 25 --es tab ask --es ask 'Is it safe for a nut allergy?'
 light small ask-table 25 --es tab ask --es ask 'Book Zuma for 4 tomorrow at 7'
 light big trips-table 10 --es tab trips --ez table true
 dark small trips-table 10 --es tab trips --ez table true
+dark big sharedlist 6 --es tab home --es open sharedlist
+light big sharedlist 6 --es tab home --es open sharedlist

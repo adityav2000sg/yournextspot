@@ -90,28 +90,28 @@ data class MomentHeadline(val kind: Kind, val title: String, val sub: String) {
     )
     companion object {
         fun make(f: Facts): MomentHeadline {
-            if (f.rating == Rating.Never) return MomentHeadline(Kind.Low, L("One and done."), f.rating.line)
-            if (f.rating == Rating.Meh) return MomentHeadline(Kind.Low, L("Can't win them all."), f.rating.line)
+            if (f.rating == Rating.Never) return MomentHeadline(Kind.Low, L("Logged."), f.rating.line)
+            if (f.rating == Rating.Meh) return MomentHeadline(Kind.Low, L("Logged."), f.rating.line)
             if (f.firstTime) milestone(f.spotNumber)?.let { return MomentHeadline(Kind.Milestone, it.first, it.second) }
             // Your favourite only if that's everywhere you've ranked; the best of one country is a straight-in No. 1 (below).
             if (f.firstTime && f.rankPos == 0 && f.rankedCount > 1 && f.rankedIn == null) return MomentHeadline(Kind.Favourite, favourite(f.experience), top(f.rankedCount, f.experience))
             if (f.firstTime && !f.newOutlet && f.spotsInCity == 1 && f.city.isNotEmpty())
-                return MomentHeadline(Kind.City, L("Hello, %@.", locCity(f.city)), L("Your first spot here. Plenty more where that came from."))
-            if (f.newArea && f.area.isNotEmpty()) return MomentHeadline(Kind.Area, L("%@, unlocked.", f.area), L("Your first spot in the area."))
+                return MomentHeadline(Kind.City, L("Your first spot in %@.", locCity(f.city)), L("It's on your map now."))
+            if (f.newArea && f.area.isNotEmpty()) return MomentHeadline(Kind.Area, L("Your first spot in %@.", f.area), L("It's on your map now."))
             val p = f.rankPos
             if (f.firstTime && p != null && (p > 0 || f.rankedIn != null) && p < 3 && f.rankedCount >= 4) {
                 val out = outOf(f.rankedCount, f.experience)
-                return MomentHeadline(Kind.TopThree, L("Straight in at #%lld.", p + 1), if (f.rankedIn == null) out else out.removeSuffix(".").inCountry(f.rankedIn))
+                return MomentHeadline(Kind.TopThree, L("It's number %lld on your list.", p + 1), if (f.rankedIn == null) out else out.removeSuffix(".").inCountry(f.rankedIn))
             }
-            if (f.here >= 3) return MomentHeadline(Kind.Regular, round(f.here), L("Officially a regular."))
+            if (f.here >= 3) return MomentHeadline(Kind.Regular, round(f.here), L("You come here a lot."))
             return MomentHeadline(Kind.Night, night(f), f.rating.line)
         }
         private fun milestone(n: Int): Pair<String, String>? = when (n) {
-            10 -> L("Double digits.") to L("You're getting good at this.")
-            25 -> L("25 spots deep.") to L("Friends should be asking you by now.")
-            50 -> L("Fifty spots.") to L("You're officially the friend people ask.")
-            100 -> L("A hundred spots.") to L("Certified local legend.")
-            250 -> L("250 spots.") to L("Should we be paying you?")
+            10 -> L("That's 10 spots.") to L("They're all on your map.")
+            25 -> L("That's 25 spots.") to L("They're all on your map.")
+            50 -> L("That's 50 spots.") to L("They're all on your map.")
+            100 -> L("That's 100 spots.") to L("They're all on your map.")
+            250 -> L("That's 250 spots.") to L("They're all on your map.")
             else -> null
         }
         private fun favourite(e: Experience) = when (e) { Experience.Restaurant -> L("Your new favourite restaurant."); Experience.Coffee -> L("Your new favourite café."); Experience.Bar -> L("Your new favourite bar.") }
@@ -122,10 +122,10 @@ data class MomentHeadline(val kind: Kind, val title: String, val sub: String) {
             Experience.Restaurant -> L("Out of your %lld restaurants.", n); Experience.Coffee -> L("Out of your %lld cafés.", n); Experience.Bar -> L("Out of your %lld bars.", n)
         }
         private fun round(n: Int) = when (n) {
-            3 -> L("Round three."); 4 -> L("Round four."); 5 -> L("Round five."); 6 -> L("Round six."); 7 -> L("Round seven."); 8 -> L("Round eight.")
-            9 -> L("Round nine."); 10 -> L("Round ten."); else -> L("Round %lld.", n)
+            3 -> L("Your third visit."); 4 -> L("Your fourth visit."); 5 -> L("Your fifth visit."); 6 -> L("Your sixth visit."); 7 -> L("Your seventh visit."); 8 -> L("Your eighth visit.")
+            9 -> L("Your ninth visit."); 10 -> L("Your tenth visit."); else -> L("Visit number %lld.", n)
         }
-        /** "A late one with Anousha.", "Dinner with Maya and Dev.", "Morning coffee, well spent." */
+        /** "A late one with Anousha.", "Dinner with Maya and Dev.", or "Your visit is logged." */
         fun night(f: Facts): String {
             val e = f.experience
             val phrase = when {
@@ -146,7 +146,7 @@ data class MomentHeadline(val kind: Kind, val title: String, val sub: String) {
             }
             val names = f.with.map { FirstName.of(it) }.filter { it.isNotEmpty() }
             return when (names.size) {
-                0 -> if ("Date night" in f.vibes) L("Date night, sorted.") else if ("Celebration" in f.vibes) L("%@, celebrated.", phrase) else L("%@, well spent.", phrase)
+                0 -> if ("Date night" in f.vibes) L("Your date night is logged.") else L("Your visit is logged.")
                 1 -> L("%@ with %@.", phrase, names[0])
                 2 -> L("%@ with %@ and %@.", phrase, names[0], names[1])
                 else -> L("%@ with %@ and %lld others.", phrase, names[0], names.size - 1)
@@ -157,9 +157,9 @@ data class MomentHeadline(val kind: Kind, val title: String, val sub: String) {
 
 object Milestone {
     fun line(spots: Int): String? = when (spots) {
-        10 -> L("Double digits. You're getting good at this."); 25 -> L("25 spots. Friends should be asking you by now.")
-        50 -> L("50 spots. You're officially the friend people ask."); 100 -> L("100 spots. Certified local legend.")
-        250 -> L("250 spots. Should we be paying you?"); else -> null
+        10 -> L("You've logged 10 spots."); 25 -> L("You've logged 25 spots.")
+        50 -> L("You've logged 50 spots."); 100 -> L("You've logged 100 spots.")
+        250 -> L("You've logged 250 spots."); else -> null
     }
 }
 
@@ -234,7 +234,8 @@ fun MomentView(visit: Visit, result: LogResult, coming: Int = 0, onDone: () -> U
         val had = visit.orderItems.map { it.label }
         if (had.isNotEmpty()) add(Entry("had", L("You had"), Entry.Kind.Value, Outing.list(had)))
         else visit.answer("order")?.takeIf { it.isNotEmpty() }?.let { add(Entry("had", L("You had"), Entry.Kind.Value, it)) }
-        visit.answer("cost")?.takeIf { it.isNotEmpty() }?.let { add(Entry("paid", L("You paid"), Entry.Kind.Value, Money.shown(it, place.country))) }
+        // With company it's your part of the bill: who paid at the table is something else, and may not be said yet.
+        visit.answer("cost")?.takeIf { it.isNotEmpty() }?.let { add(Entry("paid", if (Store.companyNames(visit).isEmpty()) L("You paid") else L("Your share"), Entry.Kind.Value, Money.shown(it, place.country))) }
         // The headline has already said who, when it could name them all.
         val came = Store.companyNames(visit)
         if (came.isNotEmpty() && !(news.kind == MomentHeadline.Kind.Night && came.size <= 2)) add(Entry("with", L("With"), Entry.Kind.Value, Outing.list(came)))
@@ -381,7 +382,7 @@ fun MomentView(visit: Visit, result: LogResult, coming: Int = 0, onDone: () -> U
                 else {
                     // It talks about friends, so never after a visit you kept to yourself.
                     MomentParts.nudgeAsk()
-                    val share = if (low) (if (Store.friends.isEmpty()) L("Share it") else L("Warn your friends")) else L("Show it off")
+                    val share = if (low) (if (Store.friends.isEmpty()) L("Share it") else L("Share with friends")) else L("Share your card")
                     val done = @Composable { m: Modifier -> Text(L("Done"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = ink, textAlign = TextAlign.Center,
                         modifier = m.heightIn(min = 50.dp).pressable { onDone() }.wrapContentHeight()) }
                     // Side by side on a short phone, which leaves the card a whole button's height.

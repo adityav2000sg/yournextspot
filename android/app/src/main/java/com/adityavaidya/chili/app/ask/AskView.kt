@@ -52,7 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.adityavaidya.chili.ChiliApp
 import com.adityavaidya.chili.app.friends.FriendBubbles
-import com.adityavaidya.chili.app.log.VisitDoors
+import com.adityavaidya.chili.app.log.VisitRoute
 import com.adityavaidya.chili.app.onboarding.SignInButtons
 import com.adityavaidya.chili.app.pro.*
 import com.adityavaidya.chili.app.search.SearchAddView
@@ -163,7 +163,7 @@ fun AskView() {
         Session.scope.launch { Session.refresh(); if (!Pro.canBuy) Pro.loadPlans(); if (Pro.canBuy) seen.ready = turn }
     }
     fun act(what: AskReply.Do) { when (what) {
-        is AskReply.Do.OpenVisit -> Store.visits.firstOrNull { it.id == what.id }?.let { VisitDoors.open(it); openedPlace() }
+        is AskReply.Do.OpenVisit -> Store.visits.firstOrNull { it.id == what.id }?.let { pages.push(VisitRoute(it.id)); openedPlace() }
         AskReply.Do.AddPlace -> adding = true
         AskReply.Do.SignIn -> signing = true
         is AskReply.Do.TryCity -> { landed = false; picture = null; Session.scope.launch { talk.tryCity(what.city, what.country) } }
@@ -452,7 +452,7 @@ private fun Rows(r: AskReply, turn: Int, seen: AskSeen, opened: () -> Unit) {
             val p = o.place
             if (p == null) OpenRow(o.title, listOf(o.line), false) else OpenRow(o.title, listOf(o.line), true) {
                 val mine = o.visitId?.let { id -> Store.visits.firstOrNull { it.id == id } }
-                if (mine != null) VisitDoors.open(mine) else pages.push(Route.Place(p)); opened()
+                if (mine != null) pages.push(VisitRoute(mine.id)) else pages.push(Route.Place(p)); opened()
             }
         }
         if (few) { Hairline(); Plain(L("Show all %lld", r.rows.size), Ember.ink, FontWeight.Medium) { seen.whole = seen.whole + turn } }

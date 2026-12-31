@@ -23,6 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.adityavaidya.chili.kit.nav.HideTabBar
+import com.adityavaidya.chili.kit.nav.LocalPages
+import com.adityavaidya.chili.kit.nav.Route
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.adityavaidya.chili.app.friends.OwnVisitConversation
 import com.adityavaidya.chili.app.outings.GuestLinksSection
 import com.adityavaidya.chili.app.outings.TogetherSection
@@ -44,21 +49,104 @@ object VisitParts {
     var loadPast: suspend () -> Unit = {}
 }
 
-/** Opens one of your visits over everything (VisitDetailView). */
+/** Opens one of your visits over everything, from somewhere with no pages of its own. A page pushes Route.Visit instead. */
 object VisitDoors { var open: (Visit) -> Unit = {} }
+
+/** A visit's own page (Route.Visit), as `.navigationDestination(Route.visit)`. */
+data class VisitRoute(val id: String) : com.adityavaidya.chili.kit.nav.Page
 
 @Composable
 fun VisitHost() {
-    var showing by remember { mutableStateOf<Visit?>(null) }
-    SideEffect { VisitDoors.open = { showing = it } }
+    var showing by remember { mutableStateOf<String?>(null) }
+    var shown by remember { mutableStateOf("") }
+    SideEffect { VisitDoors.open = { showing = it.id } }
+    showing?.let { shown = it }
     FullCover(showing != null, { showing = null }) {
-        // The newest copy: an edit from the form shows here as soon as it's saved.
-        val v = showing?.let { s -> Store.visits.firstOrNull { it.id == s.id } ?: s }
-        if (v != null) VisitDetailView(v,
-            onEdit = { LogFormDoors.open(LogFormStart(v.place, editing = v)) },
-            onShare = { PlaceDoors.share(v.place, v) },
-            onDelete = { showing = null; Store.undoable(L("Deleted your visit to %@", v.place.name)) { Store.deleteVisit(v) } },
-            dismiss = { showing = null })
+        SheetPages { key(shown) { VisitPage(shown) { showing = null } } }
+    }
+}
+
+// MARK: - A visit's own page (VisitPage.swift)
+// A place, a visit, a person, a dish and a table each have one page, and wherever Chili names one, tapping it opens that page.
+
+/** One of your visits, opened from anywhere by its id: always the visit as it is now, and gone when it's deleted. */
+@Composable
+fun VisitPage(id: String, back: (() -> Unit)? = null) {
+    HideTabBar()
+    val pages = LocalPages.current
+    val close = back ?: { pages.pop() }
+    val v = Store.visits.firstOrNull { it.id == id }
+    if (v != null) VisitDetailView(v,
+        onEdit = { LogFormDoors.open(LogFormStart(v.place, editing = v)) },
+        onShare = { PlaceDoors.share(v.place, v) },
+        onDelete = {
+            close()
+            // Once the page has slid away, so it isn't seen empty.
+            Store.scope.launch { delay(450); Store.undoable(L("Deleted your visit to %@", v.place.name)) { Store.deleteVisit(v) } }
+        },
+        dismiss = close)
+    else Column(Modifier.fillMaxSize().background(Theme.ground).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Text(L("This visit isn't here any more."), style = Typo.body, color = Ember.ink2, textAlign = TextAlign.Center)
+        QuietButton(L("Back"), Modifier.fillMaxWidth()) { close() }
+    }
+}
+
+/** Who came along, on a visit that isn't shared: a friend opens their page, any other name the times you went out together. */
+@Composable
+fun WentWith(visit: Visit) {
+    val pages = LocalPages.current
+    val people = Store.company(visit)
+    if (people.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(L("Went with"), Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
+        Column {
+            people.forEachIndexed { i, (k, name) ->
+                if (i > 0) Hairline()
+                val friend = Store.friends.firstOrNull { "u:" + it.id == k }
+                val n = Store.visits.count { v -> Store.company(v).any { it.first == k } }
+                LinkLine(name, if (n > 1) L("%lld outings together", n) else "", Modifier.rowPress(enabled = target(friend, name) != null) { target(friend, name)?.let(pages::push) }) {
+                    Avatar(friend ?: Friend(id = "contact-$name", name = name), 44.dp)
+                }
+            }
+        }
+    }
+}
+
+/** The times you went out with someone who isn't on Chili (Route.visitsWith); opens once that page is registered. */
+data class VisitsWith(val name: String) : com.adityavaidya.chili.kit.nav.Page
+private fun target(friend: Friend?, name: String): com.adityavaidya.chili.kit.nav.Page? =
+    friend?.let { Route.Person(it) } ?: VisitsWith(name).takeIf { com.adityavaidya.chili.kit.nav.Destinations.has(it) }
+
+/** On a place's page, under your last time there: the friends who came, each opening their page. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WhoCame(visit: Visit) {
+    val pages = LocalPages.current
+    val faces = companyFaces(visit, visit.outingId?.let { OutingStore.byId[it] })
+    val people = faces.mapNotNull { f -> Store.friends.firstOrNull { it.id == f.id } }
+    if (people.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        people.forEach { f ->
+            Row(Modifier.heightIn(min = 44.dp).clip(CircleShape).quiet(CircleShape).pressable { pages.push(Route.Person(f)) }.padding(start = 8.dp, end = 12.dp)
+                .semantics(mergeDescendants = true) { contentDescription = f.name }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Avatar(f, 32.dp)
+                Text(FirstName.of(f.name), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
+                EmberChevron()
+            }
+        }
+    }
+}
+
+/** A picture, a name, a line under it and an arrow: a row that opens something (LinkRow). */
+@Composable
+private fun LinkLine(title: String, line: String, modifier: Modifier = Modifier, picture: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        picture()
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Text(title, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
+            if (line.isNotEmpty()) Text(line, style = Typo.subheadline, color = Ember.ink2)
+        }
+        EmberChevron()
     }
 }
 
@@ -74,7 +162,11 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
     var opening by remember { mutableStateOf<Int?>(null) }
     var deleting by remember { mutableStateOf(false) }
     val media = remember(visit.photoFiles, visit.videoFiles) { MediaItem.of(visit) }
-    val heroHeight = if (large) 460 else 300
+    val pages = LocalPages.current
+    // Room for the name and the line under it at the largest text, clear of the buttons.
+    val heroHeight = if (large) 500 else 340
+    /** The time you went before this one. */
+    val before = Store.visits(visit.place).let { all -> all.indexOfFirst { it.id == visit.id }.takeIf { it >= 0 && it + 1 < all.size }?.let { all[it + 1] } }
     val scrolled = scroll.value > with(d) { ((if (media.isEmpty()) heroHeight - 40 else 420) - 80).dp.toPx() }
     val occasions = visit.vibes.filter(VibeWords::isOccasion); val vibes = visit.vibes.filterNot(VibeWords::isOccasion)
     val outing = visit.outingId?.let { OutingStore.byId[it] }
@@ -84,14 +176,20 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
 
     Box(Modifier.fillMaxSize().background(Theme.ground)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            if (media.isEmpty()) PlaceHero(visit.place, visit.place.name, kindLine, height = heroHeight.dp, topInset = if (large) 80.dp else 48.dp)
+            if (media.isEmpty()) Box(Modifier.pressable(shrink = false) { pages.push(Route.Place(visit.place)) }.semantics { contentDescription = L("Opens %@", visit.place.name) }) {
+                PlaceHero(visit.place, visit.place.name, kindLine, height = heroHeight.dp, topInset = if (large) 130.dp else 100.dp)
+            }
             else MediaCarousel(media, height = 420.dp) { opening = it }
             Column(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 20.dp, bottom = 48.dp).navigationBarsPadding()) {
                 // MARK: Heading
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (media.isNotEmpty()) {
-                        Text(visit.place.name, style = TypoStep.Title.style, color = Ember.ink, modifier = Modifier.semantics { heading() })
-                        Text(kindLine, style = Typo.secondary, color = Ember.ink2)
+                    if (media.isNotEmpty()) Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(visit.place)) }.padding(vertical = 4.dp)
+                        .semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                            Text(visit.place.name, style = TypoStep.Title.style, color = Ember.ink, modifier = Modifier.semantics { heading() })
+                            Text(kindLine, style = Typo.secondary, color = Ember.ink2)
+                        }
+                        EmberChevron()
                     }
                     // Side by side when both fit, else the day goes underneath.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -127,12 +225,21 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
                     // A shared visit: who else came, how they rated it, their photos and the split.
                     if (visit.outingId != null) TogetherSection(visit)
                     else if (!visit.isJustMe) {
+                        WentWith(visit)
                         // A friend who looks like they were there: one tap links it for both of you.
                         VisitParts.pastVisitLine(visit.id)
                         GuestLinksSection(visit)
                     }
                     // Friends' likes and comments on it, once there are any.
                     OwnVisitConversation(visit.id)
+                    before?.let { b ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(L("The time before"), Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
+                            LinkLine(b.dayAndMeal, b.rating.word, Modifier.rowPress { pages.push(VisitRoute(b.id)) }) {
+                                com.adityavaidya.chili.app.spots.VisitPhoto(b, Modifier.size(56.dp))
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         QuietButton(L("Share"), Modifier.weight(1f)) { onShare() }
                         QuietButton(L("Delete"), Modifier.weight(1f), tint = Ember.mark) { deleting = true }
@@ -145,8 +252,8 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
             AnimatedVisibility(scrolled, Modifier.matchParentSize(), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
                 Column(Modifier.fillMaxSize()) { Box(Modifier.weight(1f).fillMaxWidth().background(Theme.ground)); Hairline() }
             }
-            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 16.dp, bottom = 12.dp)) {
-                Box(Modifier.align(Alignment.CenterStart)) { IconCircle("xmark", L("Close"), size = 40.dp, overImagery = !scrolled) { dismiss() } }
+            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 4.dp, bottom = 8.dp)) {
+                Box(Modifier.align(Alignment.CenterStart)) { IconCircle("chevron.left", L("Back"), size = 44.dp, overImagery = !scrolled) { dismiss() } }
                 AnimatedVisibility(scrolled, Modifier.align(Alignment.Center), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
                     Text(visit.place.name, style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 2, textAlign = TextAlign.Center,
                         modifier = Modifier.widthIn(max = 170.dp).semantics { heading() })
@@ -166,12 +273,12 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
 @Composable
 private fun Facts(visit: Visit, outing: Outing?) {
     val billed = outing?.bill != null
-    val together = outing?.let { it.people.isNotEmpty() || it.guestNames.isNotEmpty() } ?: false
-    val company = Store.companyNames(visit)
+    // Who came is under Together on a shared visit, and has its own rows on any other, unless the shared part isn't here yet.
+    val company = if (visit.outingId != null && outing == null) Store.companyNames(visit) else emptyList()
     val cost = visit.answer("cost")?.let { Money.shown(it, visit.place.country) }
     val rows = buildList {
         if (!billed && cost != null) add(Triple("creditcard.fill", L("Paid"), cost))
-        if (!together && company.isNotEmpty()) add(Triple("person.2.fill", L("Went with"), Outing.list(company)))
+        if (company.isNotEmpty()) add(Triple("person.2.fill", L("Went with"), Outing.list(company)))
         visit.answers.filter { it.key !in hiddenAnswers && it.value.isNotBlank() }.toSortedMap().forEach { (k, v) -> add(Triple("text.quote", Experience.answerLabel(k), v)) }
     }
     if (rows.isEmpty()) return

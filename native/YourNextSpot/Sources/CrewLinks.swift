@@ -100,7 +100,7 @@ extension Crews {
             let words = (try? JSONDecoder().decode(Refused.self, from: data))?.error.map(loc) ?? String(localized: "That link has run out. Ask for a new one.")
             // The crew part is settled either way: what's left is a plain invite.
             InviteWaiting.clear(code: ask.code)
-            if !mine, status == 404 || status == 409 {
+            if !mine, status == 403 || status == 404 || status == 409 {
                 let plain = InviteAsk(code: ask.code, key: ask.key)
                 InviteWaiting.save(plain)
                 if await store.acceptInvite(plain.code, key: plain.key) {

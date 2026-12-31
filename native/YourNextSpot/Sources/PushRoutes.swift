@@ -22,7 +22,7 @@ enum PushRoutes {
             // Friends, then what they said.
             router.tab = "friends"
             guard let id = info["friendId"], !id.isEmpty else { return true }
-            router.openChat = Store.shared.friends.first { $0.id == id } ?? Friend(id: id, name: title)
+            router.openChat = Store.shared.friends.first { $0.id == id } ?? Friend(id: id, name: Chats.crewId(id) == nil ? title : info["crewName"] ?? title)
             return true
         case "joined":
             guard let id = info["userId"], !id.isEmpty else { router.tab = "friends"; return true }

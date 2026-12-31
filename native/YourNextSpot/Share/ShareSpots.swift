@@ -92,6 +92,8 @@ enum ShareServer {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(Bundle.main.preferredLocalizations.first ?? "en", forHTTPHeaderField: "Accept-Language")
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let s = feed.store { req.setValue(s, forHTTPHeaderField: "X-Store-Country") }
+        req.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Time-Zone")
         req.httpBody = data
         guard let (d, r) = try? await URLSession.shared.data(for: req), let h = r as? HTTPURLResponse, h.url?.host == home.host else { return nil }
         return (h.statusCode, d)

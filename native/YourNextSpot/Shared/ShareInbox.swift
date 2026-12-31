@@ -65,6 +65,8 @@ struct ShareCardFeed: Codable, Equatable {
     var wants: [String] = []
     /// Where to look first for a name: the city Home shows.
     var lat: Double?, lng: Double?
+    /// Which country's App Store this phone uses: chats aren't open in every one, and the server asks.
+    var store: String? = nil
     /// Tests only: made-up places, and nothing is sent.
     var demo: Bool? = nil
     /// Tests only: a server on this Mac. A build people get never reads it.

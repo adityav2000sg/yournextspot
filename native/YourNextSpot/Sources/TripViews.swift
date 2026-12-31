@@ -59,6 +59,10 @@ struct TripMakeView: View {
                 TripBuildView(maker: maker, scene: maker.scene, solid: there).transition(.opacity)
             } else {
                 ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn() }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        // Always in reach, however much there is above it.
+                        if maker.step == .ready { EmberButton(title: String(localized: "Build my trip")) { maker.build() }.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8).readableColumn().bottomGround() }
+                    }
                     .transition(.opacity)
             }
         }
@@ -113,7 +117,7 @@ struct TripMakeView: View {
             }
         case .which:
             ask(String(localized: "Which trip?"), String(localized: "Your calendar has more than one.")) {
-                rows(maker.choices.map { t in (t.cities.map(\.shown).formatted(.list(type: .and)), span(t.first, t.last), { await maker.choose(t) }) }
+                rows(maker.choices.map { t in (t.cities.map(\.shown).formatted(.list(type: .and)), TripWords.span(t.first, t.last), { await maker.choose(t) }) }
                      + [(String(localized: "Another one"), String(localized: "I'll pick the dates"), { await maker.choose(nil) })])
             }
         case .yours:
@@ -155,27 +159,7 @@ struct TripMakeView: View {
                 rows(maker.offers.map { c in (c.shown, nil, { await maker.answer(days.filter(picked.contains), c) }) } + [(String(localized: "Somewhere else"), nil, { picking = true })])
             }
         case .ready:
-            if let t = maker.found {
-                ask(maker.fromCalendar ? String(localized: "Here's your trip.") : String(localized: "Is this right?"), maker.fromCalendar ? String(localized: "From the calendar on your phone.") : nil) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(legs(t).enumerated()), id: \.offset) { _, l in line(l.city, span(l.from, l.to)) }
-                        ForEach(t.tables, id: \.id) { b in line(b.name, String(localized: "Already booked, \(TripDay(b.start, b.city?.zone ?? t.cities.first?.zone ?? .current).weekdayName)")) }
-                    }
-                    .accessibilityIdentifier("understood")
-                    let k = TripWords.taste(TripTaste.read(TripMaker.history(.shared), country: t.country), country: t.country)
-                    if let k {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(k.title).font(Typo.headline).foregroundStyle(Ember.ink)
-                            Text(k.line).font(Typo.body).foregroundStyle(Ember.ink2)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    VStack(spacing: 8) {
-                        EmberButton(title: String(localized: "Build my trip")) { maker.build() }
-                        TextLink(title: String(localized: "Change it"), chevron: false) { maker.change() }.frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                }
-            }
+            ask(maker.fromCalendar ? String(localized: "Here's your trip.") : String(localized: "Is this right?"), maker.fromCalendar ? String(localized: "From the calendar on your phone.") : nil) { TripReady(maker: maker) }
         }
     }
 
@@ -189,17 +173,6 @@ struct TripMakeView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    private func line(_ a: String, _ b: String) -> some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(a).font(Typo.headline).foregroundStyle(Ember.ink)
-                Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2)
-            }
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            Hairline()
-        }
-        .accessibilityElement(children: .combine)
     }
     private func rows(_ r: [(String, String?, () async -> Void)]) -> some View {
         VStack(spacing: 0) {
@@ -226,18 +199,6 @@ struct TripMakeView: View {
     private func where_(_ d: [TripDay]) -> String {
         guard d.count > 3, let a = d.first, let b = d.last else { return String(localized: "Where are you on \(d.map(\.weekdayName).formatted(.list(type: .and)))?") }
         return String(localized: "Where are you from \(a.short) to \(b.short)?")
-    }
-    private func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 <= a ? a.full : a.through($0) } ?? String(localized: "From \(a.short)") }
-    private func legs(_ t: TripFound) -> [(city: String, from: TripDay, to: TripDay)] {
-        var out: [(city: String, from: TripDay, to: TripDay)] = []
-        for d in t.nights.keys.sorted() {
-            guard let c = t.nights[d]?.shown else { continue }
-            if out.last?.city == c, out.last?.to == d { out[out.count - 1].to = d.adding(1) } else { out.append((c, d, d.adding(1))) }
-        }
-        // Flying home from a city they don't sleep in.
-        if let c = t.cities.last, let l = t.last, !out.contains(where: { $0.city == c.shown }) { out.append((c.shown, l, l)) }
-        if let l = t.last, let e = out.last, e.to > l { out[out.count - 1].to = l }
-        return out
     }
 }
 
@@ -292,8 +253,41 @@ enum TripWords {
         }
     }
     static func slot(_ s: TripSlot, _ kind: String?) -> String {
-        switch s { case .morning: String(localized: "Coffee"); case .lunch: String(localized: "Lunch"); case .evening: kind == "bar" ? String(localized: "Drinks") : String(localized: "Dinner") }
+        switch s {
+        case .morning, .afternoon: String(localized: "Coffee")
+        case .lunch: String(localized: "Lunch")
+        case .evening: kind == "bar" ? String(localized: "Drinks") : String(localized: "Dinner")
+        case .late: String(localized: "Drinks")
+        }
     }
+    static func time(_ d: Date, _ c: TripCity?) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c?.zone ?? .current; return d.formatted(f) }
+    /// "Coffee, 9:30 AM". Trips from before there were times say only what it is.
+    static func when(_ m: TripMeal) -> String {
+        let s = slot(m.slot, m.spot?.kind)
+        return m.at.map { "\(s), \(time($0, m.city))" } ?? s
+    }
+    static func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 <= a ? a.full : a.through($0) } ?? String(localized: "From \(a.short)") }
+    /// "4 min walk from Board dinner": why this place and not another.
+    static func near(_ n: TripNear?, _ fixed: [TripFixed]?) -> String? {
+        guard let n, let e = fixed?.first(where: { $0.id == n.event }) else { return nil }
+        if e.stay { return n.walk.map { String(localized: "\($0) min walk from your hotel") } ?? String(localized: "Close to your hotel") }
+        return n.walk.map { String(localized: "\($0) min walk from \(e.name)") } ?? String(localized: "Close to \(e.name)")
+    }
+    /// The best reason for a place, in one line.
+    static func why(_ s: TripSpot, _ dishes: [TripDish]) -> String { dish(s, dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "" }
+    /// "Open until 11 PM", on the day they'd be there. Nothing when its hours aren't known.
+    static func hours(_ raw: String?, _ at: Date?, _ c: TripCity) -> String? {
+        guard let at, let h = raw.flatMap(OpeningHours.init), let x = h.status(now: at, in: c.zone), x.open else { return nil }
+        return x.text
+    }
+    /// When something in the calendar is.
+    static func span(_ e: TripFixed, _ c: TripCity?) -> String {
+        e.days != nil ? String(localized: "All day, from your calendar") : String(localized: "\(time(e.start, c)) to \(time(e.end, c)), from your calendar")
+    }
+}
+
+extension TripPoint { var at: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) } }
+extension TripWords {
     static func dish(_ s: TripSpot, _ all: [TripDish]) -> String? {
         guard let d = s.dish else { return nil }
         guard let n = all.first(where: { $0.dish == d }), n.times > 1 else { return String(localized: "Great \(d.lowercased())") }
@@ -416,129 +410,4 @@ struct TripBuildView: View {
     }
 }
 
-/// The days, all of them open for everyone. What Pro adds is more trips and more changes (TripRules).
-struct TripDaysView: View {
-    private static var mapHeight: CGFloat { UIScreen.main.bounds.height < 700 ? 220 : 260 }
-    let trip: BuiltTrip
-    /// False while it takes the building map's place.
-    var solid = true
-    @ObservedObject private var pro = Pro.shared
-    @ObservedObject private var built = BuiltTrips.shared
-    @ObservedObject private var store = Store.shared
-    @State private var changing = false
-    @State private var sending = false
-    @ObservedObject private var chats = Chats.shared
-    @State private var change: String?
-    @Environment(\.dismiss) private var dismiss
-    private let today = TripDay(.now, .current)
-    /// As it is now: it may have been called off, or brought back, since this page opened.
-    private var now: BuiltTrip { built.all.first { $0.id == trip.id } ?? trip }
-    private var off: Bool { now.cancelled != nil }
-
-    var body: some View {
-        let went = Facts.went(now, store.visits)
-        ScrollViewReader { page in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                TripMap(trip: trip, went: went).frame(height: Self.mapHeight).clipShape(Corner.shape(Corner.card)).padding(.horizontal, Theme.margin)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
-                    if off { Text("You cancelled this trip.").font(Typo.body).foregroundStyle(Ember.ink2) }
-                    else if !went.isEmpty { Text("You went to \(went.count) of \(Facts.planned(trip)) places.").font(Typo.body).foregroundStyle(Ember.ink).accessibilityIdentifier("trip.went") }
-                    else if trip.isOver { Text("Been to any of these? Tap one to log it.").font(Typo.body).foregroundStyle(Ember.ink2) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Theme.margin)
-                if !off { TripTabRow(trip: now).padding(.horizontal, Theme.margin) }
-                if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
-                ForEach(trip.days) { d in
-                    day(d, went).id(d.id)
-                }
-                .padding(.horizontal, Theme.margin)
-                if !off { TripAddedByFriends(trip: now).padding(.horizontal, Theme.margin) }
-            }
-            .padding(.bottom, 48)
-            .readableColumn()
-        }
-        .task {
-            // Under way: it opens on today.
-            guard !off, trip.first < today, today <= trip.last, let d = trip.days.first(where: { $0.day == today }) else { return }
-            try? await Task.sleep(for: .seconds(0.4))
-            withAnimation(Weight.settle) { page.scrollTo(d.id, anchor: .top) }
-        }
-        }
-        .background(Theme.ground)
-        .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(solid ? .visible : .hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    MenuItems {
-                        if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
-                        if !off, Chats.isOn, !chats.partners.isEmpty { Button("Send it in a chat", systemImage: "bubble.left") { sending = true } }
-                        if !off { ShareLink(item: trip.words { _ in true }) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
-                        TripActions(trip: now) { dismiss() }
-                    }
-                } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
-                    .accessibilityLabel("More").accessibilityIdentifier("trip.more")
-            }
-        }
-        .sheet(isPresented: $sending) { SendTripSheet(trip: now) }
-        .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
-            TripChangeSheet { change = $0; changing = false }
-        }
-        // All of its days open: that's one Pro planned.
-        .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
-    }
-
-    private func head(_ d: TripDayPlan) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if d.day == today, !off { Text("Today").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.mark) }
-            Text(d.day.heading).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            if trip.cities.count > 1 { Text(d.cities.map(\.shown).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
-        }
-    }
-    private func day(_ d: TripDayPlan, _ went: [String: Visit]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            head(d)
-            if d.meals.isEmpty { Text("Nothing planned. You're travelling or busy.").font(Typo.body).foregroundStyle(Ember.ink2) }
-            ForEach(d.meals) { m in
-                switch m.what {
-                case .booked(_, let name, let at):
-                    row(m, name, String(localized: "Already booked, \(time(at, m.city))"), nil)
-                case .spot(let s):
-                    let v = went[s.id], p = v?.place ?? s.place(in: m.city)
-                    NavigationLink(value: Route.place(p)) {
-                        row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "", s, went: v != nil)
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { if d.day <= today { MenuItems { Button("Log a visit", systemImage: "square.and.pencil") { Trips.shared.logPlace = p } } } }
-                }
-            }
-        }
-    }
-    private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?, went: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            Group {
-                if let s { TripFace(spot: s).overlay(alignment: .bottomTrailing) { if went { tick } } }
-                else { Image(systemName: "checkmark").scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true) }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(TripWords.slot(m.slot, s?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
-                Text(name).font(Typo.headline).foregroundStyle(Ember.ink)
-                Text(why).font(Typo.secondary).foregroundStyle(Ember.ink2)
-            }
-            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: 72).contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-    private var tick: some View {
-        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)   // design-ok: a badge as big as its circle
-            .frame(width: 20, height: 20).background(Theme.primary, in: Circle()).overlay(Circle().stroke(Theme.ground, lineWidth: 2))
-            .offset(x: 4, y: 4).accessibilityHidden(true)
-    }
-    private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }
-}
 #endif

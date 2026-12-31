@@ -238,12 +238,12 @@ extension BuiltTrip {
     var dates: String {
         first < last ? first.through(last) : first.short + (last.y == TripDay(.now, .current).y ? "" : " \(String(last.y))")
     }
-    /// The plan as words, to send to whoever is coming along. Only the days that are open.
+    /// The plan as words, to send to whoever is coming along. What a table in their calendar is stays with them.
     func words(_ shows: (TripDayPlan) -> Bool) -> String {
         var out = ["\(title), \(dates)"]
         for d in days where shows(d) && !d.meals.isEmpty {
             out.append(([d.day.heading] + d.meals.map { m in
-                switch m.what { case .spot(let s): "\(TripWords.slot(m.slot, s.kind)): \(s.name)"; case .booked(_, let n, _): "\(TripWords.slot(m.slot, nil)): \(n)" }
+                switch m.what { case .spot(let s): "\(TripWords.slot(m.slot, s.kind)): \(s.name)"; case .booked: "\(TripWords.slot(m.slot, nil)): " + String(localized: "Already booked") }
             }).joined(separator: "\n"))
         }
         return (out + [String(localized: "Planned with Chili")]).joined(separator: "\n\n")
@@ -272,7 +272,7 @@ private struct TripDayAhead: View {
                             HStack(spacing: 16) {
                                 TripFace(spot: s)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(TripWords.slot(m.slot, s.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
+                                    Text(TripWords.when(m)).font(Typo.caption).foregroundStyle(Ember.ink2)
                                     Text(s.name).font(Typo.headline).foregroundStyle(Ember.ink)
                                 }
                                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

@@ -766,6 +766,9 @@ struct PlacePage: View {
         let found = await details
         withAnimation(Weight.settle) { info = found; loadingInfo = false }
         if place.experience != .coffee { bookLink = await TableBooking.find(place, site: item?.url ?? Self.site(found)) }
+        #if !APPCLIP
+        if tables.wanted == place.id { tables.wanted = nil; if Tables.isOn { openTable() } }
+        #endif
         let l = await seen
         withAnimation(Weight.fade) { loved = l }
         await menu

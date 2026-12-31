@@ -180,6 +180,26 @@ object Session {
         } finally { busy = false }
     }
 
+    @Serializable private data class EmailStart(val email: String)
+    @Serializable private data class EmailVerify(val email: String, val code: String, val age: AgeSaid)
+    @Serializable private data class GoogleBody(val idToken: String, val age: AgeSaid)
+
+    /**
+     * Android's way in where the iPhone has Sign in with Apple: a six-digit code by email (server: /auth/email/start and
+     * /verify). True when the code went out; otherwise [error] says why.
+     */
+    suspend fun startEmail(email: String): Boolean {
+        busy = true; error = null
+        return try { Api.empty("POST", "/auth/email/start", Api.body(EmailStart(email.trim()))); true }
+        catch (e: ApiError) { error = e.text; false }
+        catch (e: Exception) { error = ApiError.Decoding.text; false }
+        finally { busy = false }
+    }
+    suspend fun verifyEmail(email: String, code: String) =
+        run { Api.call<AuthResponse>("POST", "/auth/email/verify", Api.body(EmailVerify(email.trim(), code.trim(), Links.ageSaid()))) }
+    suspend fun signInWithGoogle(idToken: String) =
+        run { Api.call<AuthResponse>("POST", "/auth/google", Api.body(GoogleBody(idToken, Links.ageSaid()))) }
+
     fun save(new: MeUser?) {
         var u = new
         // Only GET /me counts these. The answer to a changed setting leaves them out: the ones we have stay.

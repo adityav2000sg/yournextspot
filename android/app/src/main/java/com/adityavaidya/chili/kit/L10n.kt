@@ -34,8 +34,9 @@ object L10n {
         language = lang
         locale = Locale.forLanguageTag(lang)
         plurals = PluralRules.forLocale(locale)
-        english = read(context, "Localizable", "en")
-        words = if (lang == "en") english else read(context, "Localizable", lang)
+        // Android.*.json: the few words only Android needs (its own sign-in), in the same five languages. Never synced over.
+        english = read(context, "Localizable", "en") + read(context, "Android", "en")
+        words = if (lang == "en") english else read(context, "Localizable", lang) + read(context, "Android", lang)
         cities = read(context, "Cities", lang)
     }
 

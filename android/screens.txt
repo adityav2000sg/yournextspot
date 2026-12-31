@@ -124,3 +124,8 @@ dark small verdicts 8 --es page verdicts
 light big verdicts 8 --es page verdicts
 light big years 8 --es page years
 dark small years 8 --es page years
+light small setup 8 --es tab home --es open setup
+dark big setup 8 --es tab home --es open setup
+light big signins 8 --es tab home --es open signins
+dark small notifications 8 --es tab home --es open notifications
+light big notifications 8 --es tab home --es open notifications

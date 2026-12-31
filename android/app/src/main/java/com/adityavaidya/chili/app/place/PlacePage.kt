@@ -165,6 +165,10 @@ object SpotsSetup {
             }
             put("sharedlist") { com.adityavaidya.chili.kit.nav.AppRouter.openSharedList = "demo" }
             put("showdown") { com.adityavaidya.chili.app.showdown.Showdown.open() }
+            // Profile's Get set up, Sign-in methods and Notifications pages.
+            put("setup") { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.app.profile.Sub("setup") { com.adityavaidya.chili.app.onboarding.SetupPage() }, "home") }
+            put("signins") { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.app.profile.Sub("signins") { com.adityavaidya.chili.app.onboarding.SignInMethodsPage() }, "home") }
+            put("notifications") { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.app.profile.Sub("notifications") { com.adityavaidya.chili.app.profile.SettingsPage(com.adityavaidya.chili.kit.L("Notifications")) { view { com.adityavaidya.chili.app.nudges.NotificationsPageBody() } } }, "home") }
             put("moment") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it, moment = true)) } }
         }
         com.adityavaidya.chili.app.map.MapHere.coordinate = { ask -> com.adityavaidya.chili.core.Here.coordinate(ask) }

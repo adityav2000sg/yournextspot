@@ -1493,7 +1493,7 @@ struct LogVisitView: View {
     @ViewBuilder private var closing: some View {
         if !verdictFirst { field(String(localized: "Add photos")) { photoRow } }
         field(String(localized: "Your notes")) {
-            TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
+            TextField("What to order, what to skip, where to sit", text: $note, prompt: Text("What to order, what to skip, where to sit").foregroundStyle(Ember.ink2), axis: .vertical)
                 .lineLimit(3...6)
                 .font(Typo.body)
                 .padding(16)

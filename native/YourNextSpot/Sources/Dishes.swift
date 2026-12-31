@@ -113,12 +113,18 @@ struct DishListEditor: View {
             ForEach($items) { $item in
                 // Each row hugs its text: a long dish wraps to three lines at most, never a tall empty box.
                 HStack(alignment: .center, spacing: 12) {
-                    TextField("Dish", text: $item.name, axis: .vertical)
-                        .lineLimit(1...3)
-                        .font(Typo.body).foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // The words set the height, not the field: a field is measured before it knows its width, so a saved
+                    // dish opened twice as tall, and the first tap on Add a dish only made it snap back.
+                    Text(item.name.isEmpty ? " " : item.name)
+                        .font(Typo.body).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .focused($focus, equals: item.id)
+                        .hidden().accessibilityHidden(true)
+                        .overlay(alignment: .leading) {
+                            TextField("Dish", text: $item.name, axis: .vertical)
+                                .lineLimit(1...3)
+                                .font(Typo.body).foregroundStyle(Theme.ink)
+                                .focused($focus, equals: item.id)
+                        }
                     starToggle($item)
                     qtyControl($item).fixedSize()
                 }

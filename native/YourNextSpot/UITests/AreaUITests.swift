@@ -52,8 +52,10 @@ final class AreaUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "Dishoom")
         XCTAssertTrue(any(app, "Dishoom").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "Shoreditch").waitForExistence(timeout: 10)); XCTAssertFalse(any(app, "Hackney").exists)
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "Naked")
+        XCTAssertTrue(any(app, "Naked for Satan").waitForExistence(timeout: 10)); XCTAssertFalse(any(app, "Nicholls Ward").exists)
         // Looked up on Apple Maps, one a second, after the others.
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "Kam's")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Kam's")
         XCTAssertTrue(any(app, "Roast Goose").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "Wan Chai").waitForExistence(timeout: 90), "Still the building"); XCTAssertFalse(any(app, "Po Wah").exists)
         shot("area-saved")
@@ -73,7 +75,8 @@ final class AreaUITests: XCTestCase {
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap(); field.typeText("Naked for Satan Melbourne")
         let found = any(app, "Naked for Satan", "Fitzroy").waitForExistence(timeout: 30); shot("area-melbourne")
-        XCTAssertTrue(found, "Naked for Satan isn't in Fitzroy")
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Naked'")).allElementsBoundByIndex.prefix(8).map(\.label)
+        XCTAssertTrue(found, "Naked for Satan isn't in Fitzroy: \(said)")
         XCTAssertFalse(any(app, " Ward").exists)
     }
 
@@ -95,7 +98,7 @@ final class AreaUITests: XCTestCase {
     /// The card over another app, which names places by itself.
     func testTheShareCardSaysTheNeighbourhood() {
         var said: [String] = []
-        for (typed, name, want) in [("Lune Lounge Dubai", "Lune Lounge", "Al Wasl"), ("Brat Restaurant Redchurch Street London", "Brat", "Shoreditch"), ("Naked for Satan Melbourne", "Naked for Satan", "")] {
+        for (typed, name, want) in [("Lune Lounge Dubai", "Lune Lounge", "Al Wasl"), ("Brat Restaurant Redchurch Street London", "Brat", "Shoreditch"), ("Naked for Satan Melbourne", "Naked for Satan", "Fitzroy")] {
             let app = go(["-shareCard", "ask"])
             ShareSheet.openChili(app)
             let box = app.textFields["share.name"].firstMatch

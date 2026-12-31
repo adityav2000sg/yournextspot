@@ -162,11 +162,14 @@ fun HomeView() {
                 HomeEmpty(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(16.dp))
                 FirstPicksLookup()
                 FirstPicksShelf(Modifier.gapAbove(32.dp))
+                NextUpCard(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp), listsAsked = true)
                 ListsShelf()
             } else {
                 HomeHero(top)
                 HomeActions(Modifier.padding(horizontal = 12.dp).padding(top = 24.dp))
                 com.adityavaidya.chili.app.pro.ProBanner(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
+                // One thing at a time after the first open; once those are answered or waved away, a new account's first three.
+                NextOrFirstThree(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Where you've been lately, as photos, then every visit as a strip of days.
                 if (Store.visits.isNotEmpty()) {
                     val pages = LocalPages.current

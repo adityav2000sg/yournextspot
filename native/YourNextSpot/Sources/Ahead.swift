@@ -17,7 +17,7 @@ struct Ahead: Identifiable, Equatable {
     /// Whose it is, above its name.
     var label: String { switch what { case .table: String(localized: "Your table"); case .plan(_, let f): String(localized: "Your plan with \(f.short)") } }
     /// "Friday 8 January, 20:00", or the day alone.
-    var when: String { minutes.map { "\(TableTalk.day(day)), \(TableTalk.clock($0))" } ?? TableTalk.day(day) }
+    @MainActor var when: String { minutes.map { "\(TableTalk.day(day)), \(TableTalk.clock($0))" } ?? TableTalk.day(day) }
     /// The moment, by the clock on the wall there. With no time picked, when people usually go to a place like that.
     func at(_ zone: TimeZone) -> Date {
         if case .table(let t) = what { return t.date }

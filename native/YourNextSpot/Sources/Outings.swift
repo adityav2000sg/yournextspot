@@ -561,8 +561,10 @@ final class OutingStore: ObservableObject {
         let two = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -2, to: .now)!)
         func place(_ id: String) -> String {
             let p = DemoSpots.place(id)
+            // A name with the tallest and deepest Arabic letters in it, to see that it keeps to its line.
+            let name = Launch.has("-arabicName") ? "محمخة شاي" : p.name
             return """
-            {"key":"\(p.id)","name":"\(p.name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
+            {"key":"\(p.id)","name":"\(name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
             """
         }
         let invite = """

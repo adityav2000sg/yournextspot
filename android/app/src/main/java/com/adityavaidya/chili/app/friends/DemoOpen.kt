@@ -25,6 +25,7 @@ object DemoOpen {
             "chat", "chatplan", "chatafter", "chattyping" -> { if (name != "chat") { Chats.demoFlags.add(name.removePrefix("chat")); Chats.demoAgain() }; f.firstOrNull { it.id == "f-priya" }?.let { push(Route.Chat(it)) } }
             "crewchat", "crewdoor" -> { if (name == "crewdoor") { Chats.demoFlags.add("door"); Chats.demoAgain() }; push(Route.Chat(crewFriend("demo-crew", "Thursday dinner lot"))) }
             "chatempty" -> f.firstOrNull { it.id == "f-arjun" }?.let { push(Route.Chat(it)) }
+            "money" -> push(com.adityavaidya.chili.app.money.MoneyPage)
             "send" -> com.adityavaidya.chili.app.chats.ChatStage.sending = Store.visits.firstOrNull()?.place
             "pending" -> WaitingInbox.seedDemo(5)
             else -> more[name]?.invoke()

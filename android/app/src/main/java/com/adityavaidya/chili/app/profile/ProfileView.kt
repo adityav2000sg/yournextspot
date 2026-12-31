@@ -51,6 +51,7 @@ object ProfileParts {
     var importLists: (@Composable () -> Unit)? = null
     /** Instagram (ReelInboxPage): its page, and how it stands. */
     var reels: (@Composable () -> Unit)? = null
+    var reelsOn: () -> Boolean = { false }
     var reelsNote: () -> String = { L("Send Reels to @chili.app") }
     /** Every way into this account (SignInMethodsPage). */
     var signIns: (@Composable () -> Unit)? = null
@@ -122,7 +123,7 @@ private fun You() {
             ))
             EmberSection(L("Your data"), rows = listOfNotNull(
                 row("square.and.arrow.up.on.square.fill", L("Export and sync"), L("Download your spots, or bring your lists"), "data") { DataPage() },
-                ProfileParts.reels?.let { r -> row("play.rectangle.fill", "Instagram", ProfileParts.reelsNote(), "reels") { r() } },
+                ProfileParts.reels?.takeIf { ProfileParts.reelsOn() }?.let { r -> row("play.rectangle.fill", "Instagram", ProfileParts.reelsNote(), "reels") { r() } },
                 ProfileParts.how?.let { { Box(Modifier.rowPress { how = true }) { EmberRowLabel("rectangle.stack.fill", L("How Chili works"), L("Eight quick cards")) } } },
                 // Google Play's own page for Chili, where the iPhone opens the App Store's.
                 { Box(Modifier.rowPress { Leave.app(c, "market://details?id=" + c.packageName) }) { EmberRowLabel("star.fill", L("Rate Chili"), L("Leave a review on Google Play")) } },

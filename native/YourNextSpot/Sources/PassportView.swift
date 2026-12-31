@@ -158,7 +158,7 @@ struct PassportView: View {
             .task(id: store.spotCount) { await types.load() }
             #if DEBUG
             // -demo -tab passport -habits: Year on year (add -pro for all of it).
-            .task { if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
+            .task { if Launch.once("-passportShare") { choosing = true }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
@@ -219,7 +219,7 @@ struct PassportView: View {
 
     static let section = Theme.section
     @State private var shareImage: UIImage?
-    @State private var choosing = Launch.once("-passportShare")
+    @State private var choosing = false
     @State private var guideNext: String?
     @EnvironmentObject var session: Session
 

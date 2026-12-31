@@ -115168,34 +115168,6 @@
         }
       }
     },
-    "Nothing from %@ to compare with.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay nada de %@ con lo que comparar."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak wizyt z %@ do porównania."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não há nada de %@ para comparar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não há nada de %@ para comparar."
-          }
-        }
-      }
-    },
     "Hold and slide along the bars, or tap one to keep it.": {
       "localizations": {
         "es": {

@@ -288,23 +288,31 @@ struct PlacePage: View {
     private var onStreet: Bool { !heroPhoto && enriched.hasStreet }
 
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto) {
-            // A photo belongs to a visit: your last one here, or the one you're about to log.
-            sheet = history.first.map { .edit($0) } ?? .log
-        }
+        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
         .frame(height: Self.heroHeight)
         .environment(\.stretchingHero, Self.heroHeight)
         .clipShape(OpenTop())
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// No photo of it here: the way to theirs, on their own site.
+    /// No photo of it here: add yours, or see theirs on their own site.
     @ViewBuilder private var theirPhotos: some View {
-        if !heroPhoto, let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
-            Button("See photos on their site") { sheet = .web(site) }
-                .buttonStyle(.textLink)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .transition(.opacity)
+        if !heroPhoto {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) { addPhoto; theirSite }
+                VStack(alignment: .leading, spacing: 0) { addPhoto; theirSite }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.opacity)
+        }
+    }
+    private var addPhoto: some View {
+        // A photo belongs to a visit: your last one here, or the one you're about to log.
+        Button("Add photo") { sheet = history.first.map { .edit($0) } ?? .log }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
+    }
+    @ViewBuilder private var theirSite: some View {
+        if let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+            Button("See photos on their site") { sheet = .web(site) }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
         }
     }
 
@@ -941,7 +949,7 @@ struct HeroBarLabel: View {
             .frame(width: 44, height: 44)
             .background {
                 if past { Circle().fill(Ember.wash) }
-                else if street { Circle().fill(Theme.card) }
+                else if street { Circle().fill(Theme.card).overlay { Circle().strokeBorder(Ember.ink.opacity(0.12)) } }
                 else if quiet { Circle().fill(.black.opacity(0.17)) }
                 else { GlassFill(shape: Circle(), dark: true, shadow: false).environment(\.colorScheme, .dark) }
             }

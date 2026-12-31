@@ -45,8 +45,9 @@ struct StreetMap: View {
                     Image(uiImage: shown.image).resizable().frame(width: size.width, height: size.height).transition(.opacity)
                 }
                 if topInset > 0 {
-                    LinearGradient(colors: [Theme.ground.opacity(0.8), Theme.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 64).frame(maxHeight: .infinity, alignment: .top)
+                    // Street names pass under the clock: gone by there, back by the buttons.
+                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0.94), location: 0.5), .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 84).frame(maxHeight: .infinity, alignment: .top)
                 }
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
             }
@@ -125,8 +126,9 @@ struct PinTile: View {
         // Moved up the street, so the spot sits lower than the middle. Where it really landed is asked of the picture.
         let far = max(280, min(520, size.height * 2)), tilt = 52.0, turn = 24.0
         let lean: Double = tilt * Double.pi / 180, half: Double = tan(15 * Double.pi / 180)
-        let point: Double = 2 * Double(far) * half / Double(size.height)   // metres in one point, straight on
-        let metres: Double = Double(foot - size.height / 2) * point / cos(lean)
+        // Ground nearer the camera is drawn bigger, so the way down the picture is worked out with that in it.
+        let down: Double = Double(foot - size.height / 2), lens: Double = Double(size.height) / 2 / half
+        let metres: Double = down * Double(far) / (lens * cos(lean) + down * sin(lean))
         for shift in [metres, 0] {
             let o = MKMapSnapshotter.Options()
             o.size = size

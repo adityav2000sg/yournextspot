@@ -132,7 +132,7 @@ struct PosterText: View {
     }
 }
 
-/// A spot with no photo, at any size: its street, its name at the foot, what and where it is, and Add photo at the right.
+/// A spot with no photo, at any size: its street, its name at the foot, and what and where it is.
 struct KindLightArt: View {
     let place: Place
     /// The line under the name: "Italian restaurant in Keong Saik". Nil leaves it out.
@@ -151,7 +151,6 @@ struct KindLightArt: View {
     var step: TypoStep? = nil
     /// Room kept at the right of the line under the name, for something that overlaps there.
     var clearing: CGFloat = 0
-    var onAddPhoto: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.noStreet) private var noStreet
@@ -177,7 +176,7 @@ struct KindLightArt: View {
                 let street = !pictured && !noStreet && place.hasStreet && g.size.height >= 160
                 let width = g.size.width - side * 2
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))
-                let below: CGFloat = (detail != nil || onAddPhoto != nil || (credit != nil && !many)) && !small
+                let below: CGFloat = (detail != nil || (credit != nil && !many)) && !small
                     ? (type.isAccessibilitySize ? max(48, min(160, g.size.height * 0.3)) : 48) : 0   // the line wraps in the largest text
                 // The map keeps at least this much, and its pin its place under the buttons.
                 let room = g.size.height - (street ? topInset + (topInset > 0 ? 40 : 84) : topInset) - foot - below - (small ? 12 : 16)
@@ -195,15 +194,6 @@ struct KindLightArt: View {
                             }
                             Spacer(minLength: clearing)
                             if !many { creditLine }
-                            if let onAddPhoto {
-                                Button(action: onAddPhoto) {
-                                    Label("Add photo", systemImage: "camera").font(.system(.subheadline, weight: .semibold))
-                                        .foregroundStyle(ink).lineLimit(1).fixedSize().frame(minHeight: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.pressable)
-                                .padding(.vertical, -12)
-                            }
                         }
                     }
                 }

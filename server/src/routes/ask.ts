@@ -5,7 +5,7 @@ import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { readTrip } from "../lib/askTrip.js";
 import { filtersSchema, understand, withoutBooking, withoutChat } from "../lib/askChili.js";
-import { choosable, choose, isQuick, notAgain } from "../lib/askPick.js";
+import { choosable, choose, isQuick, notAgain, suitsOccasion } from "../lib/askPick.js";
 import { KIND_OF, ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../lib/askPlaces.js";
 import { buildPlan, citiesNear, isStarred, type PlanInput } from "../lib/cityPlan.js";
 import { guideFor } from "../lib/guide.js";
@@ -195,8 +195,10 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
   /** Best first, without anywhere they disliked, or have been when they want somewhere new. */
   const rank = (inputs: PlanInput[], mine: { customName: string | null; verdict: number | null }[], near: { lat: number; lng: number } | null) => {
     // Starred tables lead only when they want somewhere special. Otherwise two at most lead, and none show when it should be cheap.
-    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" || f.occasion ? 6 : 2, f.price !== "special").filter((s) => {
+    const spots = buildPlan(inputs, [...mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), ...not], f.price === "special" || f.occasion ? 6 : 2, f.price !== "special").filter((s) => {
       if (again.has(brandKey(s.name))) return false;
+      // A dinner is never a café, whoever loves it and however many places have been turned down.
+      if (!suitsOccasion(f, s.kind)) return false;
       // Nobody takes an occasion to a takeaway counter, whoever loves it.
       if (f.occasion && !want && isQuick(s.name, google.get(brandKey(s.name))?.primaryType)) return false;
       if (f.price === "cheap" && isStarred(s)) return false;
@@ -207,8 +209,8 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
     });
     // Known to be the right price comes before a price nobody has written down.
     if (f.price !== "any") spots.sort((a, b) => Number(prices.get(brandKey(b.name)) === true) - Number(prices.get(brandKey(a.name)) === true));
-    // "Where should I eat?" names no kind, so somewhere to eat leads and bars come after.
-    return kind || want ? spots : [...spots.filter((s) => s.kind !== "bar"), ...spots.filter((s) => s.kind === "bar")];
+    // "Where should I eat?" names no kind, so restaurants lead, then cafés, and bars come last.
+    return kind || want ? spots : (["restaurant", "coffee", "bar"] as const).flatMap((k) => spots.filter((s) => s.kind === k));
   };
 
   const { inputs, mine } = await votesFor(city, country, near);

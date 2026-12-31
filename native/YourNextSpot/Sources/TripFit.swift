@@ -136,6 +136,20 @@ enum TripFit {
         return open(.afternoon, t) ? (.afternoon, t) : nil
     }
 
+    // MARK: A month of days
+
+    /// 1 Sunday … 7 Saturday, from the day their week starts on.
+    static func weekdays(_ first: Int) -> [Int] { (0..<7).map { (first - 1 + $0) % 7 + 1 } }
+    /// The first of the month, some months on.
+    static func month(_ d: TripDay, _ by: Int) -> TripDay { let n = d.y * 12 + d.m - 1 + by; return TripDay(n / 12, n % 12 + 1, 1) }
+    /// The month in weeks of seven, with nothing where another month's days would be.
+    static func weeks(_ d: TripDay, from first: Int) -> [[TripDay?]] {
+        let a = TripDay(d.y, d.m, 1), n = a.days(to: month(a, 1)), lead = (a.weekday - first + 7) % 7
+        let all: [TripDay?] = Array(repeating: nil, count: lead) + (0..<n).map { a.adding($0) }
+        let full = all + Array(repeating: nil, count: (7 - all.count % 7) % 7)
+        return stride(from: 0, to: full.count, by: 7).map { Array(full[$0..<($0 + 7)]) }
+    }
+
     // MARK: The calendar, after the trip was made
 
     /// A finished trip with the calendar as it is now laid over it.

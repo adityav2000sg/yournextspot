@@ -318,4 +318,14 @@ final class TripFitTests: XCTestCase {
         // In another city, on the phone's own days: not there.
         XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14, at: TripPoint(lat: 25.2, lng: 55.27))]), now: at(1, 9), home: dubai), [])
     }
+
+    func testAMonthInWeeks() {
+        let jan = TripFit.weeks(TripDay(2027, 1, 9), from: 2)   // 1 January 2027 is a Friday
+        XCTAssertEqual(jan.count, 5); XCTAssertTrue(jan.allSatisfy { $0.count == 7 })
+        XCTAssertEqual(jan[0], [nil, nil, nil, nil, TripDay(2027, 1, 1), TripDay(2027, 1, 2), TripDay(2027, 1, 3)])
+        XCTAssertEqual(jan[4][6], TripDay(2027, 1, 31))
+        XCTAssertEqual(TripFit.weeks(TripDay(2027, 2, 1), from: 2).count, 4); XCTAssertEqual(TripFit.weeks(TripDay(2027, 1, 1), from: 1).count, 6)
+        XCTAssertEqual(TripFit.weekdays(2), [2, 3, 4, 5, 6, 7, 1]); XCTAssertEqual(TripFit.weekdays(7).first, 7)
+        XCTAssertEqual(TripFit.month(TripDay(2027, 1, 1), -1), TripDay(2026, 12, 1)); XCTAssertEqual(TripFit.month(TripDay(2026, 12, 1), 1), TripDay(2027, 1, 1))
+    }
 }

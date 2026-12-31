@@ -11,6 +11,8 @@ extension TripDay {
     var short: String { say(.dateTime.day().month(.abbreviated)) }
     var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
+    /// "January 2027", standing alone.
+    var monthName: String { say(.dateTime.month(.wide).year()).lineStart }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
     /// "3–8 Mar", with the year when it isn't this one.
     func through(_ last: TripDay) -> String {

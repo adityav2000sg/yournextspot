@@ -21,6 +21,8 @@ struct SurprisePage: View {
     @State private var named = false
     /// Drawing Apple's map is slow enough to catch in the settling, so it waits for that.
     @State private var mapped = false
+    /// No photo, so the street is at the top already: under the words, only how far and how long.
+    @State private var street = false
     @State private var bar: CGFloat = 0
     @State private var words: CGFloat = 0
     @State private var dish: (name: String, line: String)?
@@ -36,7 +38,7 @@ struct SurprisePage: View {
             let room = g.size.height + top - bar
             // The picture is a little under half the screen, and gives way before the map does.
             let below = words + 16 + Self.leastMap + footer + 24
-            let hero = max(240, min(full * 0.45, room - below))
+            let hero = street ? max(240, room - words - 16 - footer - 24) : max(240, min(full * 0.45, room - below))
             let map = min(240, max(Self.leastMap, room - hero - words - 16 - footer - 24))
             ZStack(alignment: .top) {
                 if !(named && mapped) {
@@ -48,7 +50,7 @@ struct SurprisePage: View {
                             picture(hero, top: top)
                             VStack(alignment: .leading, spacing: 0) { rows }
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
-                            whereabouts(map).modifier(Rise(up: settled, place: 2)).padding(.top, 16).padding(.bottom, 24)
+                            if !street || footer > 0 { whereabouts(map).modifier(Rise(up: settled, place: 2)).padding(.top, 16).padding(.bottom, 24) } else { Color.clear.frame(height: 24) }
                         }
                         .padding(.horizontal, Theme.margin)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,6 +98,7 @@ struct SurprisePage: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(HeavyPressStyle(shrink: false))
+        .onPreferenceChange(StreetUp.self) { up in Task { @MainActor in withAnimation(Weight.fade) { street = up } } }
         .accessibilityHint("Opens the full page")
         .padding(.horizontal, -Theme.margin)
         .opacity(named ? 1 : 0)
@@ -146,6 +149,7 @@ struct SurprisePage: View {
     private func whereabouts(_ height: CGFloat) -> some View {
         Button(action: onGo) {
             VStack(spacing: 0) {
+                if !street {
                 ZStack {
                     Ember.nightCard
                     if mapped {
@@ -159,6 +163,7 @@ struct SurprisePage: View {
                 }
                 .frame(height: height)
                 .animation(Weight.fade, value: mapped)
+                }
                 if away != nil || hours != nil {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 16) { facts(spread: true) }

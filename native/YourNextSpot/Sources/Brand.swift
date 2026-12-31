@@ -121,7 +121,11 @@ struct RatingSlider: View {
     /// The first screen's one-at-a-time verdicts: a finger down, then the let-go that settles it.
     var onTouch: (() -> Void)? = nil
     var onSettle: (() -> Void)? = nil
+    /// Inside another card its corners are that card's, less the room between them.
+    var corner = Corner.hero
     @State private var drag: CGFloat? = nil
+    /// What it said before this slide.
+    @State private var before: Rating? = nil
     @State private var pulse = 0
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -136,17 +140,20 @@ struct RatingSlider: View {
         GeometryReader { g in
             let w = g.size.width - 40, thumb: CGFloat = 30
             let step = (w - thumb) / 4
-            Group {
+            // One view around both: the slide lives on it, and must outlast the question fading away under the finger.
+            ZStack {
                 if let rating { face(rating, x: drag ?? CGFloat(rating.rawValue - 1) * step, step: step, thumb: thumb) } else { asking(step: step, thumb: thumb) }
             }
             .contentShape(Rectangle())
             // Sideways moves the slider and a tap picks a spot on it. Up and down belongs to the page:
             // scrolling past the card must never change a verdict.
             .gesture(SlidePan { at in
-                if drag == nil { onTouch?() }
+                if drag == nil { before = rating; onTouch?() }
                 move(to: at, step: step, end: w - thumb)
-            } onEnd: {
-                withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?()
+            } onEnd: { letGo in
+                withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }
+                // A call or the Home Screen cut it short: that's no answer, so it says what it said before.
+                if letGo { onSettle?() } else { withAnimation(.easeInOut(duration: 0.35)) { rating = before } }
             })
             .onTapGesture(coordinateSpace: .local) { at in
                 onTouch?()
@@ -193,7 +200,7 @@ struct RatingSlider: View {
         .foregroundStyle(Ember.ink)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .quiet(Corner.shape(Corner.hero))
+        .quiet(Corner.shape(corner))
     }
 
     private func face(_ rating: Rating, x: CGFloat, step: CGFloat, thumb: CGFloat) -> some View {
@@ -258,7 +265,7 @@ struct RatingSlider: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(rating.color)
         )
     }
@@ -274,7 +281,8 @@ struct RatingSlider: View {
 /// A pan that only begins when the finger moves sideways, so the page underneath keeps its scroll.
 private struct SlidePan: UIGestureRecognizerRepresentable {
     var onMove: (CGFloat) -> Void
-    var onEnd: () -> Void
+    /// True when the finger let go, false when iOS cut it short.
+    var onEnd: (Bool) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let g = UIPanGestureRecognizer()
@@ -286,7 +294,9 @@ private struct SlidePan: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
         switch g.state {
         case .began, .changed: onMove(context.converter.localLocation.x)
-        case .ended, .cancelled: onEnd()
+        // Where the finger let go counts too: a quick slide's last stretch only comes with the lift.
+        case .ended: onMove(context.converter.localLocation.x); onEnd(true)
+        case .cancelled: onEnd(false)
         default: break
         }
     }

@@ -80,4 +80,12 @@ final class TripAskTests: XCTestCase {
         // The same spot five times is one spot.
         XCTAssertEqual(TripTaste.read((0..<5).flatMap { _ in had(1, "Italian", "Dubai") }, country: "IT").count, 1)
     }
+
+    func testStartingTonight() {
+        let today = TripDay(2026, 12, 30)   // a Wednesday
+        for (s, last) in [("Milan tonight for three days", TripDay(2027, 1, 1)), ("Milán esta noche, tres días", TripDay(2027, 1, 1)), ("Milan tonight until Sunday", TripDay(2027, 1, 3)), ("I'm in Rome right now, leaving Sunday", TripDay(2027, 1, 3))] {
+            let a = TripAsk.read(s, today: today)
+            XCTAssertEqual(a.first, today, s); XCTAssertEqual(a.last, last, s)
+        }
+    }
 }

@@ -14,10 +14,13 @@ final class QuickLogUITests: XCTestCase {
     func testTwoTapsAtTheTable() {
         launch(here: "cicheti")
         logIt()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8), "It didn't name the place by itself")
+        XCTAssertTrue(app.asksHowItWas(8), "It didn't name the place by itself")
         sleep(1); shot("1-ask")
-        for v in ["Never again", "Meh", "Solid", "Would go back", "Obsessed"] { XCTAssertNotNil(onScreen(v), "\(v) isn't on the first screen") }
-        verdict("Would go back").tap()
+        let slider = app.verdictSlider
+        XCTAssertNotNil(slider, "The slider isn't on the first screen")
+        XCTAssertLessThanOrEqual(slider?.frame.maxY ?? 9999, app.frame.height, "The slider runs off the first screen")
+        XCTAssertEqual(slider?.value as? String, "Not picked yet", "A verdict was picked for them")
+        app.say("Would go back")
         done("2-saved")
         XCTAssertTrue(app.buttons["Undo"].exists, "No way back on the finished card")
         app.buttons["Done"].firstMatch.tap()
@@ -25,14 +28,46 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("3-home")
     }
 
+    /// Slid and let go: that saves it, and the card says what it was let go on. Nothing is saved while the finger is down.
+    func testSlideAndLetGo() {
+        launch(here: "cicheti")
+        logIt()
+        XCTAssertTrue(app.asksHowItWas(8)); sleep(1)
+        app.verdictSpot("Never again").press(forDuration: 0.1, thenDragTo: app.verdictSpot("Obsessed"), withVelocity: .slow, thenHoldForDuration: 0.6)
+        done("slid")
+        XCTAssertTrue(app.staticTexts["Obsessed"].firstMatch.exists, "Not the one it was let go on")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.asksHowItWas(8)); sleep(1)
+        XCTAssertEqual(app.verdictSlider?.value as? String, "Not picked yet", "Undo kept the verdict")
+    }
+
+    /// The first slide on a card that's still asking, without a pause at the end: what's saved is where the finger let go, fast or slow.
+    func testEverySlideSavesWhereItLetGo() {
+        launch(here: "cicheti")
+        logIt()
+        let slow = XCUIGestureVelocity(90)   // the whole card in over two seconds
+        let slides: [(String, String, XCUIGestureVelocity)] = [
+            ("Never again", "Obsessed", slow), ("Meh", "Obsessed", .fast), ("Obsessed", "Never again", slow),
+            ("Would go back", "Never again", .fast), ("Never again", "Solid", slow), ("Obsessed", "Solid", .fast),
+        ]
+        for (from, to, speed) in slides {
+            XCTAssertTrue(app.asksHowItWas(8)); sleep(1)
+            XCTAssertEqual(app.verdictSlider?.value as? String, "Not picked yet")
+            app.verdictSpot(from).press(forDuration: 0, thenDragTo: app.verdictSpot(to), withVelocity: speed, thenHoldForDuration: 0)
+            done("slide-\(from)-\(to)")
+            XCTAssertTrue(app.staticTexts[to].firstMatch.exists, "Slid from \(from) to \(to), and something else was saved")
+            app.buttons["Undo"].firstMatch.tap()
+        }
+    }
+
     /// Two on one spot: it asks which, and takes the one you say.
     func testTwoPlacesOnOneSpot() {
         launch(here: "cicheti,kiln")
         logIt()
         XCTAssertTrue(app.staticTexts["Which one are you at?"].waitForExistence(timeout: 8), "It guessed")
-        XCTAssertNil(onScreen("Would go back"), "A verdict before there's a place"); sleep(1); shot("mall")
+        XCTAssertFalse(app.asksHowItWas(0), "A verdict before there's a place"); sleep(1); shot("mall")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kiln'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.asksHowItWas(5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Kiln.'")).firstMatch.exists, "Not the one that was tapped")
     }
 
@@ -42,7 +77,7 @@ final class QuickLogUITests: XCTestCase {
         logIt()
         XCTAssertTrue(app.staticTexts["Where were you?"].waitForExistence(timeout: 8)); sleep(1); shot("where")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Last night'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.asksHowItWas(5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Yesterday'")).firstMatch.exists, "Not on the day it was"); shot("where-ask")
     }
 
@@ -65,7 +100,7 @@ final class QuickLogUITests: XCTestCase {
         other.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5)); sleep(1); shot("another")
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 5), "Closing the search lost the question")
+        XCTAssertTrue(app.asksHowItWas(5), "Closing the search lost the question")
     }
 
     // MARK: After the verdict
@@ -74,12 +109,12 @@ final class QuickLogUITests: XCTestCase {
     func testUndoAsksAgain() {
         launch(here: "cicheti")
         logIt()
-        verdict("Never again").tap()
+        app.say("Never again")
         done(nil)
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8), "Undo didn't go back to the question")
+        XCTAssertTrue(app.asksHowItWas(8), "Undo didn't go back to the question")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You logged this today'")).firstMatch.exists, "It's still logged"); sleep(1); shot("undone")
-        verdict("Obsessed").tap()
+        app.say("Obsessed")
         done(nil)
         XCTAssertTrue(app.staticTexts["Obsessed"].firstMatch.exists)
     }
@@ -88,20 +123,20 @@ final class QuickLogUITests: XCTestCase {
     func testTwiceInOneDay() {
         launch(here: "cicheti")
         logIt()
-        verdict("Solid").tap()
+        app.say("Solid")
         done(nil); app.buttons["Done"].firstMatch.tap(); sleep(2)
         logIt()
         XCTAssertTrue(app.staticTexts["You logged this today. Add to that visit?"].waitForExistence(timeout: 8)); sleep(1); shot("twice")
-        XCTAssertNil(onScreen("Solid"), "It took a second verdict without asking")
+        XCTAssertFalse(app.asksHowItWas(0), "It took a second verdict without asking")
         app.buttons["Log separately"].tap()
-        XCTAssertTrue(verdict("Solid").exists)
+        XCTAssertTrue(app.asksHowItWas())
     }
 
     /// Everything a form would ask, from the card: a friend, a dish, the bill, a photo. All of it on the visit after.
     func testAddingOnTheCard() {
         launch(here: "cicheti")
         logIt()
-        verdict("Would go back").tap()
+        app.say("Would go back")
         done(nil)
         let face = app.buttons["Priya"].firstMatch
         show(face); face.tap()
@@ -138,12 +173,12 @@ final class QuickLogUITests: XCTestCase {
     func testSwipedAwaySavesNothing() {
         launch(here: "cicheti")
         logIt()
-        XCTAssertTrue(verdict("Solid").exists); sleep(1)
+        XCTAssertTrue(app.asksHowItWas()); sleep(1)
         let bar = app.navigationBars["Log it"].firstMatch
         bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForNonExistence(timeout: 5), "It didn't swipe away")
+        sleep(2); XCTAssertFalse(app.asksHowItWas(0), "It didn't swipe away")
         logIt()
-        XCTAssertTrue(verdict("Solid").exists, "Something was saved")
+        XCTAssertTrue(app.asksHowItWas(), "Something was saved")
         XCTAssertFalse(app.buttons["Log separately"].exists, "Something was saved")
     }
 
@@ -151,10 +186,10 @@ final class QuickLogUITests: XCTestCase {
     func testTappedTwiceIsOneVisit() {
         launch(here: "cicheti")
         logIt()
-        verdict("Solid").doubleTap()
+        app.verdictSpot("Solid").doubleTap()
         done(nil)
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.asksHowItWas(8))
         XCTAssertFalse(app.buttons["Log separately"].exists, "The second tap made a second visit")
     }
 
@@ -162,13 +197,13 @@ final class QuickLogUITests: XCTestCase {
     func testLeavingBetweenTheTaps() {
         launch(here: "cicheti")
         logIt()
-        XCTAssertTrue(verdict("Solid").exists)
+        XCTAssertTrue(app.asksHowItWas())
         XCUIDevice.shared.press(.home); sleep(2); app.activate()
-        verdict("Solid").tap()
+        app.say("Solid")
         XCUIDevice.shared.press(.home); sleep(2); app.activate()   // and straight after the verdict
         done(nil)
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.asksHowItWas(8))
         XCTAssertFalse(app.buttons["Log separately"].exists, "Leaving made a second visit")
     }
 
@@ -177,7 +212,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "nowhere", ["-offline"])
         logIt()
         XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("offline")
-        verdict("Would go back").tap()
+        app.say("Would go back")
         XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
         app.terminate()
         launch(here: "nowhere")
@@ -195,7 +230,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "nowhere", ["-deadLine"])
         logIt()
         XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("dead-line")
-        verdict("Would go back").tap()
+        app.say("Would go back")
         XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
         app.terminate()
         launch(here: "nowhere")
@@ -222,9 +257,9 @@ final class QuickLogUITests: XCTestCase {
     func testLargestText() {
         launch(here: "cicheti", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         logIt()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 8)); sleep(1); shot("large-ask")
+        XCTAssertTrue(app.asksHowItWas(8)); sleep(1); shot("large-ask")
         for _ in 0..<4 where onScreen("Would go back") == nil { app.swipeUp(velocity: .slow) }
-        verdict("Would go back").tap()
+        app.say("Would go back")
         done("large-saved")
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isHittable)
         for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("large-\(i)") }
@@ -248,11 +283,6 @@ final class QuickLogUITests: XCTestCase {
     /// The verdict in front: Home can have a question of its own behind the sheet, with the same five.
     private func onScreen(_ name: String) -> XCUIElement? {
         app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.last(where: \.isHittable)
-    }
-    private func verdict(_ name: String) -> XCUIElement {
-        for _ in 0..<20 { if let b = onScreen(name) { return b }; usleep(500_000) }
-        XCTFail("\(name) never came")
-        return app.buttons[name].firstMatch
     }
 
     /// The finished card is up, and Done can be tapped.

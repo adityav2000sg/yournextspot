@@ -4,8 +4,9 @@ import CoreHaptics
 // MARK: - The first open, as a film title
 //
 // Black. One ember lights where you are. Then a city, then another, faster and faster, until the whole night side of the
-// globe is lit; the lights draw together into the chili mark on one deep thump, and the line settles in under it.
-// About four seconds, once ever; a tap skips to the end. Reduce Motion: the mark and the line simply fade in.
+// globe is lit; the lights draw together into the chili mark on one deep thump. Then the mark steps up to the corner and the
+// lights fly back out of it to their cities, on a globe that stays: the first screen. The line settles in under it.
+// About five seconds, once ever; a tap skips to the end. Reduce Motion: straight to the last frame.
 
 /// The beats, in seconds from the first frame. The haptics and the picture read the same numbers.
 enum FilmBeat {
@@ -14,9 +15,10 @@ enum FilmBeat {
     static let lit = 2.5           // the last city is on
     static let gather = 2.6        // they start to draw in
     static let land = 3.3          // the mark, and the thump
-    static let line = 3.55         // the words
-    static let button = 3.95       // the way in
-    static let end = 4.3
+    static let leave = 3.75        // the mark sets off for the corner, the lights for home
+    static let line = 4.2          // the words
+    static let button = 4.6        // the way in
+    static let rest = 7.0          // the globe has turned to a stop: nothing moves after this
     /// Seen once: after that the first screen opens on its last frame.
     static let seenKey = "firstOpen.seen"
 }
@@ -150,7 +152,7 @@ struct SparkCanvas: View {
     /// 1 while they're loose, 0 once the shape has taken over.
     var strength: Double = 1
 
-    private static func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * c * (c * (c * 6 - 15) + 10) }
+    static func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * c * (c * (c * 6 - 15) + 10) }
 
     var body: some View {
         Canvas(rendersAsynchronously: false) { ctx, size in
@@ -202,33 +204,119 @@ struct SparkCanvas: View {
                 ctx.draw(s.warm > 0.6 || i == 0 ? hot : dot, in: CGRect(x: p.x - px / 2, y: p.y - px / 2, width: px, height: px))
             }
         } symbols: {
-            Self.glow(core: Ember.c(0xFFC09A), Ember.ember).tag(0)   // design-ok: a spark in the film
-            Self.glow(core: Ember.c(0xFFF1E2), Ember.c(0xFF8A4A)).tag(1)   // design-ok: a spark in the film
+            Self.glow(core: Ember.c(0xFFC09A), Ember.ember).tag(0)
+            Self.glow(core: Ember.c(0xFFF1E2), Ember.c(0xFF8A4A)).tag(1)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private static func glow(core: Color, _ c: Color) -> some View {
+    static func glow(core: Color, _ c: Color) -> some View {
         Circle().fill(RadialGradient(stops: [.init(color: core, location: 0), .init(color: c.opacity(0.9), location: 0.24), .init(color: c.opacity(0.22), location: 0.55),
                                              .init(color: c.opacity(0), location: 1)], center: .center, startRadius: 0, endRadius: 16))
             .frame(width: 32, height: 32)
     }
 }
 
-/// The whole title sequence behind the first screen's words. `done` once the button can rise (or at once when skipped).
+/// The globe the first screen keeps: the world in dots, and every city's light, flown back out of the mark.
+struct CityGlobe: View, Animatable {
+    let t: Double
+    /// Where the mark landed, and the corner it goes to: the lights leave from wherever it is.
+    let landed: CGRect, corner: CGRect
+    /// The foot of the logo's row, and the top of the words. It sits between them, whatever joins the words.
+    let top: CGFloat
+    var wordsTop: CGFloat
+    /// Light mode: chili dots on a cream globe.
+    let day: Bool
+    var animatableData: CGFloat {
+        get { wordsTop }
+        set { wordsTop = newValue }
+    }
+
+    var body: some View {
+        Canvas(rendersAsynchronously: false) { ctx, size in
+            guard let dot = ctx.resolveSymbol(id: 0), let hot = ctx.resolveSymbol(id: 1) else { return }
+            let gap: CGFloat = 20
+            let full = min(size.width * 0.6, (wordsTop - gap - top) / 2 * 1.05, 460)
+            // Hardly any room (a lot of words on a small phone): no globe rather than a ball.
+            guard full > 90 else { return }
+            let out = SparkCanvas.ease((t - FilmBeat.leave) / 0.95), shown = SparkCanvas.ease((t - FilmBeat.leave - 0.15) / 1)
+            let radius = full * CGFloat(0.92 + 0.08 * out)
+            let centre = CGPoint(x: size.width / 2, y: wordsTop - gap - full)
+            let sparks = SparkField.mark.sparks
+            // It turns on a little and comes to a stop with home in front.
+            let spin = SparkField.homeLng - 2 - 14 * exp(-(t - FilmBeat.leave + 0.25) * 1.3)
+            let lean = min(30, max(-20, (sparks.first?.lat ?? 25) * 0.8)) * .pi / 180
+            func place(_ lat: Double, _ lng: Double) -> (x: Double, y: Double, z: Double) {
+                let a = (lng - spin) * .pi / 180, b = lat * .pi / 180
+                let x = cos(b) * sin(a), y = sin(b), z = cos(b) * cos(a)
+                let up = y * cos(lean) - z * sin(lean)
+                return (Double(centre.x) + x * Double(radius), Double(centre.y) - up * Double(radius), y * sin(lean) + z * cos(lean))
+            }
+
+            // The ball, its edge brighter towards the foot, and the land.
+            ctx.opacity = shown
+            let ball = Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
+            let skin: [Gradient.Stop] = day ? [.init(color: Ember.c(0xFFFDF9), location: 0), .init(color: Ember.c(0xF6E4D2), location: 1)]
+                : [.init(color: Ember.c(0x241513), location: 0), .init(color: Ember.c(0x170E0C), location: 0.7), .init(color: Ember.c(0x1F1110), location: 1)]
+            ctx.fill(ball, with: .radialGradient(Gradient(stops: skin), center: CGPoint(x: centre.x - radius * 0.2, y: centre.y - radius * 0.35), startRadius: radius * 0.1, endRadius: radius * 1.3))
+            let edge = day ? Ember.emberLo : Ember.emberHi
+            ctx.stroke(ball, with: .linearGradient(Gradient(colors: [edge.opacity(day ? 0.05 : 0.12), edge.opacity(day ? 0.3 : 0.75)]),
+                                                   startPoint: CGPoint(x: centre.x, y: centre.y - radius), endPoint: CGPoint(x: centre.x, y: centre.y + radius)), lineWidth: 1.2)
+            // Five shades from the rim to the middle, each one path: three thousand dots, five fills.
+            var land = [Path](repeating: Path(), count: 5)
+            for d in LandDots.all {
+                let q = place(d.lat, d.lng)
+                guard q.z > 0.02 else { continue }
+                let r = 0.55 + 0.75 * q.z
+                land[min(4, Int(q.z * 5))].addEllipse(in: CGRect(x: q.x - r, y: q.y - r, width: r * 2, height: r * 2))
+            }
+            for (i, p) in land.enumerated() {
+                ctx.opacity = shown * (0.25 + 0.6 * (Double(i) + 0.5) / 5)
+                ctx.fill(p, with: .color(day ? Ember.c(0xC9A48C) : Ember.c(0x7A4038)))
+            }
+
+            // The lights, out of the mark and home.
+            if !day { ctx.blendMode = .plusLighter }
+            func between(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * CGFloat(out) }
+            for (i, s) in sparks.enumerated() {
+                let g = SparkCanvas.ease((t - FilmBeat.leave - 0.05 - s.lag * 2.5) / 0.95)
+                guard g > 0 else { continue }
+                let home = place(s.lat, s.lng)
+                guard home.z > 0.03 else { continue }
+                let x = Double(between(landed.minX, corner.minX) + s.target.x * between(landed.width, corner.width))
+                let y = Double(between(landed.minY, corner.minY) + s.target.y * between(landed.height, corner.height))
+                let dx = home.x - x, dy = home.y - y, d = max(1, hypot(dx, dy)), bend = sin(g * .pi) * 30 * (i % 2 == 0 ? 1 : -1)
+                let px = s.size * (i == 0 ? 22 : 11.2)
+                ctx.opacity = min(1, g * 3) * (0.35 + 0.65 * home.z)
+                ctx.draw(s.warm > 0.5 || i == 0 ? hot : dot, in: CGRect(x: x + dx * g - dy / d * bend - px / 2, y: y + dy * g + dx / d * bend - px / 2, width: px, height: px))
+            }
+        } symbols: {
+            SparkCanvas.glow(core: day ? Ember.emberLo : Ember.c(0xFFC09A), day ? Ember.emberLo : Ember.ember).tag(0)
+            SparkCanvas.glow(core: day ? Ember.emberLo : Ember.c(0xFFF1E2), day ? Ember.emberLo : Ember.c(0xFF8A4A)).tag(1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The whole title sequence, and the globe it leaves behind the first screen's words.
 struct FirstOpenFilm: View {
-    /// Skipped, already seen, or Reduce Motion: the last frame, faded in.
+    /// Skipped, already seen, or Reduce Motion: the last frame.
     let still: Bool
     let started: Date
     /// Everything has settled: nothing moves any more, so nothing is redrawn.
     var done = false
+    /// The look the screen ends in. The film itself is always night.
+    var day = false
     /// The launch screen's own colour, light or dark: the film opens by turning its lights down.
     private static let lobby: Color = Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
-    /// Where the mark sits, down the screen.
+    /// Where the mark lands, down the screen.
     var markY: CGFloat = 0.33
-    /// The top of the words, down the screen, once laid out. The mark always ends clear of it, whatever joins the words:
-    /// an invite, the paste row, large text or a longer language.
+    /// Where the mark ends up, in the corner beside Sign in.
+    var corner: CGRect? = nil
+    /// The top of the words, down the screen, once laid out. The mark lands clear of it and the globe stays above it, whatever
+    /// joins the words: an invite, the paste row, large text or a longer language.
     var wordsTop: CGFloat? = nil
 
     /// Where `markY` puts it, moved up and then made smaller only as far as the words need.
@@ -244,42 +332,56 @@ struct FirstOpenFilm: View {
     var body: some View {
         GeometryReader { g in
             let box = Self.markBox(in: g.size, markY: markY, wordsTop: wordsTop), side = box.width
-            TimelineView(.animation(paused: done)) { tl in
-                let t = still ? FilmBeat.end + max(0, tl.date.timeIntervalSince(started)) : max(0, tl.date.timeIntervalSince(started))
+            let corner = self.corner ?? CGRect(x: Theme.margin, y: 64, width: 40, height: 40)
+            TimelineView(.animation(paused: still || done)) { tl in
+                let t = still || done ? FilmBeat.rest : max(0, tl.date.timeIntervalSince(started))
                 let landed = min(1, max(0, (t - FilmBeat.land + 0.08) / 0.16))
                 let since = t - FilmBeat.land
                 let settled = { let q = min(1, max(0, since / 0.45)); return q * q * (3 - 2 * q) }()
+                // The mark to its corner, and the page's own colour coming up.
+                let away = SparkCanvas.ease((t - FilmBeat.leave) / 0.95), page = SparkCanvas.ease((t - FilmBeat.leave + 0.05) / 0.8)
+                let at = CGRect(x: box.minX + (corner.minX - box.minX) * away, y: box.minY + (corner.minY - box.minY) * away,
+                                width: box.width + (corner.width - box.width) * away, height: box.height + (corner.height - box.height) * away)
                 ZStack {
                     Color.black
                     // The mark's own ground: one flat colour, the app's night, reached as the flash dies away.
-                    Ember.char.opacity(still ? 1 : settled)
+                    Ember.night.opacity(settled)
+                    if day { Ember.paper.opacity(page) }
                     // The flash as it lands. It goes out completely: behind the mark there's no glow.
                     RadialGradient(colors: [Ember.glow.opacity(0.55), Ember.emberLo.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: max(1, side * 1.7))
                         .frame(width: side * 3.4, height: side * 3.4)
                         .position(x: box.midX, y: box.midY)
-                        .opacity(still ? 0 : landed * (1 - settled))
-                    if !still, since > 0, since < 0.45 {
+                        .opacity(landed * (1 - settled))
+                    if since > 0, since < 0.45 {
                         // One ring of heat off the thump.
                         let q = since / 0.45
                         Circle().strokeBorder(Ember.emberHi.opacity(0.5 * pow(1 - q, 2)), lineWidth: 2 + 10 * (1 - q)).blur(radius: 3 + 5 * q)
                             .frame(width: side * (0.9 + 2.6 * q), height: side * (0.9 + 2.6 * q))
                             .position(x: box.midX, y: box.midY)
                     }
-                    if !still, t < FilmBeat.land + 0.5 {
+                    if t < FilmBeat.land + 0.5 {
                         SparkCanvas(field: .mark, t: t, into: box, strength: 1 - min(1, max(0, since / 0.45)))
                     }
-                    Image("ChiliMark").renderingMode(.template).resizable().scaledToFit()
-                        .frame(width: side, height: side)
-                        .foregroundStyle(Ember.cream)
-                        .shadow(color: Ember.glow.opacity(still ? 0 : 0.6 * (1 - settled)), radius: 26)
-                        .position(x: box.midX, y: box.midY)
-                        .opacity(landed)
-                    if !still, t < 0.3 {
+                    if t > FilmBeat.leave, let wordsTop {
+                        CityGlobe(t: t, landed: box, corner: corner, top: corner.maxY, wordsTop: wordsTop, day: day)
+                    }
+                    ZStack {
+                        Image("ChiliMark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(Ember.cream)
+                        if day { Image("ChiliMark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(Ember.emberLo).opacity(page) }
+                    }
+                    .frame(width: at.width, height: at.height)
+                    .shadow(color: Ember.glow.opacity(0.6 * (1 - settled)), radius: 26)
+                    .position(x: at.midX, y: at.midY)
+                    .opacity(landed)
+                    if t < 0.3 {
                         ZStack { Self.lobby; Image("LaunchMark") }.opacity(pow(1 - t / 0.3, 2))
                     }
                 }
             }
+            // A skip fades from wherever the film was to its last frame.
+            .id(still).transition(.opacity)
         }
+        .background(Ember.night)
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }

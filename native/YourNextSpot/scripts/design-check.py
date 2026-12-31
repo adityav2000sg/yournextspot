@@ -54,7 +54,7 @@ EXEMPT = {
 }
 # Whole pages people read and tap, drawn over a picture or a film. Only their colours and light are let off: until 30 December 2026
 # everything was, and that is how "One dinner." went out with its own type sizes, gaps and button.
-ON_SCREEN = {"Wrapped.swift", "GoingPro.swift", "ProFilm.swift", "ProPromo.swift"}
+ON_SCREEN = {"Wrapped.swift", "GoingPro.swift", "ProFilm.swift", "ProPromo.swift", "FirstOpenFilm.swift"}
 # The Chili card's parts inside everyday files: fixed art too.
 EXEMPT_PARTS = {
     "PassportEmber.swift": ["struct MetalCard: View", "struct CardPrint: View", "struct CardLogo: View"],

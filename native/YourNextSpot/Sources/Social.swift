@@ -159,6 +159,7 @@ struct SocialHooks: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task { await ChatCountry.follow() }
+            .task { await ChatCountry.followClock() }
             .task {
                 try? await Task.sleep(for: .seconds(2))   // after the first sync
                 WalkPast.shared.sync(store)

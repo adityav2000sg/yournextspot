@@ -338,7 +338,7 @@ enum TotalSurprise {
     }
 
     /// One line for why: a friend's verdict leads, then where it's listed, then any other vote in its own words
-    /// (Google's crowd, people on Chili). "Priya's Obsessed, and it's on Asia's 50 Best Bars"; "On your hit list,
+    /// (Google's crowd, people on Chili). "Priya is Obsessed, and it's on Asia's 50 Best Bars"; "On your hit list,
     /// and in the MICHELIN Guide"; "4.7 on Google from 2,300 people".
     static func reason(_ votes: [Vote]) -> String {
         let friends = votes.filter { $0.kind == .friend }.sorted { ($0.rating?.rawValue ?? 0) > ($1.rating?.rawValue ?? 0) }
@@ -347,7 +347,7 @@ enum TotalSurprise {
             if friends.count > 1, let other = friends[1].who {
                 lead = friends.prefix(2).allSatisfy({ $0.rating == .obsessed }) ? String(localized: "\(who) and \(other) are Obsessed") : String(localized: "\(who) and \(other) would go back")
             } else {
-                lead = f.rating == .obsessed ? String(localized: "\(who)'s Obsessed") : String(localized: "\(who) would go back")
+                lead = f.rating == .obsessed ? String(localized: "\(who) is Obsessed") : String(localized: "\(who) would go back")
             }
         }
         // Where it's listed: a best-of list, then your own hit list.

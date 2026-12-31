@@ -66,7 +66,7 @@ struct NewsRelease {
     var also: String? = nil
 
     static let all: [NewsRelease] = [
-        NewsRelease(version: "1.3.6", features: [.ask, .trip, .street], also: String(localized: "Also new: city guides to send, and a freshly redrawn logo.")),
+        NewsRelease(version: "1.3.6", features: [.ask, .trip, .street], also: String(localized: "Also new: city guides to send, and a freshly redrawn logo.") + " " + String(localized: "We've updated our terms and privacy policy for chats.")),
     ]
 
     /// What to show someone who last opened `seen` (nil: a version from before Chili kept track).

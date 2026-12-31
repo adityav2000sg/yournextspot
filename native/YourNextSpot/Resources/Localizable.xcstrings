@@ -70130,35 +70130,6 @@
         }
       }
     },
-    "Start my list": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empezar mi lista"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar minha lista"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar a minha lista"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zacznij moją listę"
-          }
-        }
-      }
-    },
     "Start one": {
       "extractionState": "manual",
       "localizations": {
@@ -75179,35 +75150,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ludzie, z którymi zawsze kończysz przy stole. Macie wspólną listę, mapę waszych miejsc i sprawiedliwą kolejkę do wybierania."
-          }
-        }
-      }
-    },
-    "The restaurants, cafés and bars you loved, ranked by you, in every city you've been.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los restaurantes, cafés y bares que te encantaron, en tu orden, en cada ciudad donde has estado."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os restaurantes, cafés e bares que você amou, no seu ranking, em cada cidade por onde passou."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os restaurantes, cafés e bares que adoraste, pela tua ordem, em todas as cidades onde estiveste."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restauracje, kawiarnie i bary, które uwielbiasz, w twojej kolejności, w każdym mieście."
           }
         }
       }
@@ -137296,6 +137238,847 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notatki, Mapy Google lub Apple albo zrzut ekranu."
+          }
+        }
+      }
+    },
+    "Log my first place": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntar mi primer sitio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar meu primeiro lugar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registar o meu primeiro sítio"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz moje pierwsze miejsce"
+          }
+        }
+      }
+    },
+    "Take a look": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Echa un vistazo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dar uma olhada"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dar uma vista de olhos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz, co i jak"
+          }
+        }
+      }
+    },
+    "Start logging": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaczynam"
+          }
+        }
+      }
+    },
+    "Every restaurant, café and bar you've been to, and what you thought of each.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los restaurantes, cafés y bares donde has estado, y qué te parecieron."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os restaurantes, cafés e bares onde você já foi, e o que achou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os restaurantes, cafés e bares onde já foste, e o que achaste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje restauracje, kawiarnie i bary i to, co o nich myślisz."
+          }
+        }
+      }
+    },
+    "Find any place in the world.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encuentra cualquier sitio del mundo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ache qualquer lugar do mundo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontra qualquer sítio do mundo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajdź każde miejsce na świecie."
+          }
+        }
+      }
+    },
+    "Every restaurant, café and bar, in every city. Search a name, a city or a dish.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los restaurantes, cafés y bares, en todas las ciudades. Busca un nombre, una ciudad o un plato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os restaurantes, cafés e bares, em todas as cidades. Busque um nome, uma cidade ou um prato."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os restaurantes, cafés e bares, em todas as cidades. Procura um nome, uma cidade ou um prato."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każda restauracja, kawiarnia i bar, w każdym mieście. Szukaj po nazwie, mieście lub daniu."
+          }
+        }
+      }
+    },
+    "Slide to say how it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza para decir qué tal estuvo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para dizer como foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza para dizer como foi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń i powiedz, jak było."
+          }
+        }
+      }
+    },
+    "From Never again to Obsessed. Have a go, and Chili learns what you like.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Nunca más a Obsesión. Pruébalo: así aprende Chili lo que te gusta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Nunca mais a Obsessão. Experimente: é assim que o Chili aprende do que você gosta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Nunca mais a Obsessão. Experimenta: é assim que o Chili aprende do que gostas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Od „Nigdy więcej” do „Obsesja”. Spróbuj, a Chili pozna Twój gust."
+          }
+        }
+      }
+    },
+    "Keep the whole night.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda la noche entera."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde a noite inteira."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda a noite toda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowaj cały wieczór."
+          }
+        }
+      }
+    },
+    "Who came, what you spent, your photos. Add as much or as little as you like.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién vino, cuánto gastaste, tus fotos. Añade tanto o tan poco como quieras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi, quanto você gastou, suas fotos. Adicione tanto ou tão pouco quanto quiser."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi, quanto gastaste, as tuas fotos. Acrescenta tanto ou tão pouco quanto quiseres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kto był, ile wydano, Twoje zdjęcia. Dodaj tyle, ile chcesz."
+          }
+        }
+      }
+    },
+    "See where your friends go.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira adónde van tus amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veja aonde seus amigos vão."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vê aonde vão os teus amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz, dokąd chodzą znajomi."
+          }
+        }
+      }
+    },
+    "Add them by name or username. Once they say yes, their places show up here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añádelos por nombre o usuario. Cuando acepten, sus sitios aparecen aquí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione pelo nome ou nome de usuário. Quando aceitarem, os lugares deles aparecem aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adiciona-os pelo nome ou nome de utilizador. Quando aceitarem, os sítios deles aparecem aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj ich po imieniu lub nazwie użytkownika. Gdy się zgodzą, ich miejsca pojawią się tutaj."
+          }
+        }
+      }
+    },
+    "Who's been to the most?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quién ha ido a más sitios?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi a mais lugares?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi a mais sítios?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kto był w największej liczbie miejsc?"
+          }
+        }
+      }
+    },
+    "New places by month, year or all time. It gets competitive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios nuevos por mes, año o desde siempre. Se vuelve competitivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugares novos por mês, ano ou desde sempre. A disputa esquenta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sítios novos por mês, ano ou desde sempre. A competição aquece."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowe miejsca w miesiącu, roku albo od zawsze. Robi się gorąco."
+          }
+        }
+      }
+    },
+    "Ask where to go next.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta adónde ir después."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte aonde ir depois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta aonde ir a seguir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapytaj, dokąd teraz."
+          }
+        }
+      }
+    },
+    "In your own words. It only names places somebody rates highly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con tus palabras. Solo nombra sitios que alguien valora mucho."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com as suas palavras. Só cita lugares que alguém avalia muito bem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelas tuas palavras. Só refere sítios que alguém avalia muito bem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Własnymi słowami. Podaje tylko miejsca, które ktoś wysoko ocenia."
+          }
+        }
+      }
+    },
+    "Or let Chili pick.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O deja que elija Chili."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou deixe o Chili escolher."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou deixa o Chili escolher."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albo niech Chili wybierze."
+          }
+        }
+      }
+    },
+    "Tap Recommend on Home for one good place near you, and who's behind it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca Recomendar en Inicio: un buen sitio cerca de ti, y quién lo respalda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em Recomendar no Início: um bom lugar perto de você, e quem indica."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca em Recomendar no Início: um bom sítio perto de ti, e quem o recomenda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotknij Poleć na ekranie Start: jedno dobre miejsce blisko Ciebie i kto je poleca."
+          }
+        }
+      }
+    },
+    "Your Passport adds it up.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu Pasaporte lo suma todo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu Passaporte soma tudo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu Passaporte soma tudo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój Paszport to podsumuje."
+          }
+        }
+      }
+    },
+    "Every spot, visit and city, and what kind of eater they make you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada sitio, visita y ciudad, y qué tipo de comensal eres."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada lugar, visita e cidade, e que tipo de pessoa à mesa você é."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada sítio, visita e cidade, e que tipo de pessoa és à mesa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każde miejsce, wizyta i miasto oraz to, jakim typem smakosza jesteś."
+          }
+        }
+      }
+    },
+    "A spot, a city or a dish": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un sitio, una ciudad o un plato"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um lugar, uma cidade ou um prato"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um sítio, uma cidade ou um prato"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miejsce, miasto albo danie"
+          }
+        }
+      }
+    },
+    "Logged, tonight": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntado, esta noche"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrado, hoje à noite"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registado, esta noite"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisane, dziś wieczorem"
+          }
+        }
+      }
+    },
+    "Drinks, well spent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copas bien aprovechadas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drinques bem aproveitados."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copos bem aproveitados."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drinki warte wieczoru."
+          }
+        }
+      }
+    },
+    "“A proper negroni in Singapore”": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Un buen negroni en Singapur”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Um negroni de verdade em Singapura”"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Um negroni a sério em Singapura”"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Porządne negroni w Singapurze”"
+          }
+        }
+      }
+    },
+    "Priya had the negroni and loved it": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Priya pidió el negroni y le encantó"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Priya tomou o negroni e amou"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Priya bebeu o negroni e adorou"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni zachwyciło Priyę"
+          }
+        }
+      }
+    },
+    "Mei and Arjun, obsessed": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mei y Arjun, obsesionados"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mei e Arjun, obsessão total"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mei e Arjun, obsessão total"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mei i Arjun: obsesja"
+          }
+        }
+      }
+    },
+    "How Chili works": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo funciona Chili"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como o Chili funciona"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como funciona o Chili"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak działa Chili"
+          }
+        }
+      }
+    },
+    "Eight quick cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocho tarjetas rápidas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oito cartões rápidos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oito cartões rápidos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Osiem krótkich kart"
+          }
+        }
+      }
+    },
+    "Yakitori": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakitori"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakitori"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakitori"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakitori"
           }
         }
       }

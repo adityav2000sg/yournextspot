@@ -660,7 +660,7 @@ struct PlacePage: View {
             EmberTitle(title: String(localized: "Details"))
             Button { chooseMaps = .map } label: {
                 // The map itself takes no touches, so the button needs a shape of its own.
-                smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)).contentShape(Rectangle())
+                smallMap.contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .accessibilityElement(children: .ignore).accessibilityLabel("Directions").accessibilityAddTraits(.isButton)
@@ -713,10 +713,9 @@ struct PlacePage: View {
 
     private var smallMap: some View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))) {
-            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) { StandingPin(face: .been(place.experience), size: 36) }
+            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) { StandingPin(face: .been(place.experience)) }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .frame(height: 150)
+        .mapOnPage()
         .allowsHitTesting(false)
     }
 

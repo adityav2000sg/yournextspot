@@ -155,10 +155,10 @@
   "shrink": 3
  },
  "Wrapped.swift": {
-  "gap": 32,
+  "gap": 31,
   "second": 1,
   "shrink": 2,
-  "sum": 2,
+  "sum": 1,
   "text": 7,
   "title": 23,
   "tracking": 24

@@ -28,7 +28,7 @@ struct FriendsView: View {
             ScrollView {
                 TidyStack(spacing: 0) {
                     HStack(alignment: .center, spacing: 12) {
-                        Text("Friends").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
+                        Text("Friends").typo(.large).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if session.signedIn { ActivityButton() }
                         if session.signedIn {

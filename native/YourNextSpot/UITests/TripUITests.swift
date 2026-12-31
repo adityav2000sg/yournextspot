@@ -261,7 +261,7 @@ final class TripUITests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         }
         app.swipeLeft(); XCTAssertTrue(id("trip.map.all").waitForExistence(timeout: 5), "No way back to all of it"); shot("t64 moved")
-        id("trip.map.all").tap(); sleep(2); XCTAssertFalse(id("trip.map.all").exists, "Not back to all of it")
+        id("trip.map.all").tap(); XCTAssertTrue(id("trip.map.all").waitForNonExistence(timeout: 10), "Not back to all of it")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Close didn't land on the trip")
     }
     /// Several cities: from afar their names and the way between, a tap goes in, pinching in turns dots into pictures, and coming back from a place leaves the map where it was.
@@ -277,6 +277,8 @@ final class TripUITests: XCTestCase {
         id("trip.map.full").tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8)); sleep(3); shot("t66 full both")
         app.buttons.matching(identifier: "trip.map.day").element(boundBy: 1).tap(); sleep(2); shot("t66 one day"); XCTAssertGreaterThan(pins.count, 0); XCTAssertLessThan(pins.count, 5)
         app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.8)).doubleTap(); sleep(2); shot("t66 double tap"); XCTAssertTrue(id("trip.map.all").exists, "A double tap did nothing")
+        // The double tap can land where there's no pin: back to all of them.
+        id("trip.map.all").tap(); XCTAssertTrue(id("trip.map.all").waitForNonExistence(timeout: 10)); sleep(1)
         // Every one of them says its own name, however close they stand.
         for i in 0..<pins.count where pins.element(boundBy: i).isHittable {
             let p = pins.element(boundBy: i), name = p.label.components(separatedBy: ", ")[0]; if id("trip.map.label").exists, id("trip.map.label").label.contains(name) { continue }

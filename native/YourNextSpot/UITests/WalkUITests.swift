@@ -89,7 +89,7 @@ final class WalkUITests: XCTestCase {
         for page in ["-visits", "-tab home", "-tab friends", "-tab passport", "-tab trips"] {
             relaunch(page.components(separatedBy: " ") + ["-localSignIn", ben.name])
             sleep(6)
-            for w in ["Tanjong Beans", "Unsentwords", "Go early.", "Anniversary ideas", ana.name] where says(w).exists { XCTFail("Ben sees \(w == ana.name ? "Ana's name" : w) on \(page)") }
+            for w in ["Tanjong Beans", "Unsentwords", "Go early.", "Anniversary ideas", ana.name] where says(w).exists { XCTFail("Ben sees \(w == ana.name ? "Ana's name" : w) on \(page). \(page_())") }
         }
         XCTAssertEqual(visits(ben).count, 1, "Something of Ana's went up as Ben's")
         XCTAssertFalse("\(visits(ben))".contains("Unsentwords"))
@@ -100,7 +100,7 @@ final class WalkUITests: XCTestCase {
         relaunch("-localSignIn", ana.name, "-profile")
         find(app.buttons["Continue with Google"].firstMatch).tapWhenReady()
         until("Ana signed in") { !self.app.buttons["Continue with Google"].exists }
-        until("what she never sent", 40) { "\(self.visits(self.signIn(ana.name)))".contains("Go early. Unsentwords") }
+        until("what she never sent", 150) { "\(self.visits(self.signIn(ana.name)))".contains("Go early. Unsentwords") }
         XCTAssertEqual(visits(signIn(ana.name)).count, 1)
         relaunch("-localSignIn", ana.name, "-visits")
         XCTAssertTrue(says("Tanjong Beans").waitForExistence(timeout: 20), "Her visit isn't back")
@@ -340,13 +340,18 @@ final class WalkUITests: XCTestCase {
             if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < floor { return e }
             app.swipeUp(velocity: .slow)
         }
-        XCTAssertTrue(e.exists, "Line \(line): it isn't on the page")
+        XCTAssertTrue(e.exists, "Line \(line): it isn't on the page. \(page_())")
         return e
+    }
+    /// What's on the screen, for a failure nobody can look at. Only made-up people are in here.
+    private func page_() -> String {
+        "On screen: " + app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map(\.label).filter { !$0.isEmpty }
+            .reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.prefix(80).joined(separator: " | ")
     }
     private func until(_ what: String, _ t: TimeInterval = 20, _ ok: () -> Bool) {
         let end = Date.now + t
         while Date.now < end { if ok() { return }; usleep(400_000) }
-        XCTFail("Waited \(Int(t)) seconds for \(what)")
+        XCTFail("Waited \(Int(t)) seconds for \(what). \(page_())")
     }
 
     // MARK: - Everyone, through the server

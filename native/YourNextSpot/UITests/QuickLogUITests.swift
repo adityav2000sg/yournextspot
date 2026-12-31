@@ -27,7 +27,7 @@ final class QuickLogUITests: XCTestCase {
         app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-below"); app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-further")
         app.buttons["Done"].firstMatch.tap()
         shared("2-card")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
         XCTAssertTrue(app.buttons["Log it"].firstMatch.waitForExistence(timeout: 8)); sleep(1)
         XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("3-home")
     }
@@ -169,7 +169,9 @@ final class QuickLogUITests: XCTestCase {
         for _ in 0..<3 where app.keyboards.firstMatch.exists { app.swipeDown(velocity: .fast); sleep(1) }
         app.buttons["Done"].firstMatch.tap()
         shared("card")
-        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).firstMatch.exists, "The card to share still asks for something")
+        // The form behind the card has its own "Add photos": only what a person can reach counts.
+        let asks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertTrue(asks.isEmpty, "The card to share still asks for something: \(asks.map { "\($0.label) \($0.frame)" })")
         app.buttons["Done"].firstMatch.tap(); sleep(2)
 
         logIt()
@@ -364,7 +366,7 @@ final class QuickLogUITests: XCTestCase {
     private func shared(_ name: String?) {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
         sleep(4); if let name { shot(name) }
-        XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons.matching(identifier: "Done").allElementsBoundByIndex.contains(where: \.isHittable), "No Done to tap")
     }
 
     private func undo() {

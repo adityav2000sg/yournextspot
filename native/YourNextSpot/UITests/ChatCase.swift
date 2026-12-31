@@ -18,7 +18,7 @@ class ChatCase: XCTestCase {
 
     var extra: [String] { (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
     func demo(_ args: String...) {
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-tab", "friends"] + args + extra
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-tab", "friends"] + args + extra
         app.launch()
     }
     func open(_ p: Someone, _ args: String...) { open(p, args: args) }
@@ -43,7 +43,7 @@ class ChatCase: XCTestCase {
     func ready(_ e: XCUIElement, _ t: TimeInterval = 20, line: UInt = #line) {
         XCTAssertTrue(e.waitForExistence(timeout: t), "\(e) never came", line: line)
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: e)
-        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: 8), .completed, "\(e) can't be tapped", line: line)
+        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: 8), .completed, "\(e) can't be tapped. At \(e.frame). On screen: \(app.descendants(matching: .any).allElementsBoundByIndex.prefix(300).map(\.label).filter { !$0.isEmpty }.prefix(60).joined(separator: " | "))", line: line)
         sleep(1)
     }
     func swipeRight(_ e: XCUIElement) {

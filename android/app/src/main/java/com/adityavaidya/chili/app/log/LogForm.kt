@@ -107,9 +107,8 @@ class LogForm(
     var costIsTable by mutableStateOf(false)
     var tableSize by mutableIntStateOf(2)
     var costSymbol by mutableStateOf<String?>(null)
+    /** The table's total as a receipt had it, once one was scanned: "Just mine" then starts from your part of the bill. */
     var receiptTable by mutableStateOf<String?>(null)
-    var receiptPeople by mutableIntStateOf(1)
-    var receiptEven by mutableStateOf(false)
     var baseline by mutableStateOf<String?>(null)
     var typingDish by mutableStateOf(false)
     var quietly = false
@@ -221,10 +220,12 @@ class LogForm(
 
     private fun setAnswer(i: Int, v: String) { answers = answers.toMutableList().also { it[i] = v } }
 
-    /** What the whole table paid: the receipt's total, or what's typed in "What did it cost?". */
+    /**
+     * What the whole table paid: what "What did it cost?" says, typed or put there by the receipt. A scanned total was kept
+     * beside it once, and a total put right by hand afterwards was ignored: 1000 in the field, 1,225 saved.
+     */
     val tableTotal: Pair<String, Double>? get() {
         if (!costIsTable) return null
-        receiptTable?.let { t -> Money.parse(t)?.let { return it } }
         val i = costRow ?: return null
         return Money.parse(answers[i])
     }
@@ -242,10 +243,14 @@ class LogForm(
             OutingBill.Mode.Even -> {}
             OutingBill.Mode.Amount -> {
                 // By amount, the shares ARE the bill: the total follows whatever you type, and a blank share is nothing.
+                // Emptied by hand, there's no bill until it's typed again, or a share is.
                 if (totalLeads && total == null) return null
                 values = typed.map { it ?: 0.0 }
                 val sum = values.sumOf { it ?: 0.0 }
-                if (sum > 0) total = billSymbol to Math.round(sum * 100) / 100.0
+                // A total typed under what somebody's share already is stays as typed, and the split says it doesn't add up. The
+                // shares' own sum was saved over it without a word: 120.50 typed, and Owen still owed 852.17.
+                val near = if (splitDigits == 0) 1.0 else 0.01 * max(1, values.size)
+                if (sum > 0 && (!totalLeads || total?.let { abs(it.second - sum) <= near } != false)) total = billSymbol to Math.round(sum * 100) / 100.0
             }
             OutingBill.Mode.Percent -> {
                 // One share left blank takes whatever's left of 100%.
@@ -276,8 +281,7 @@ class LogForm(
         val b = currentBill ?: return
         tableTotal?.second?.let { if (sameMoney(it, b.total)) return }
         val text = Money.precise(b.currency, b.total)
-        if (receiptTable != null) { if (receiptTable != text) receiptTable = text }
-        else costRow?.let { i -> if (answers[i] != text) setAnswer(i, text) }
+        costRow?.let { i -> if (answers[i] != text) setAnswer(i, text) }
     }
 
     /** What stops saving: a split that doesn't add up. */
@@ -503,9 +507,9 @@ class LogForm(
             with = with, withIds = withIds, justMe = justMe, left = left, changingWho = changingWho,
             shownIds = shownIds.toList(), shownNames = shownNames.toList(), linked = linked.toList(),
             costIsTable = costIsTable, tableSize = tableSize, costSymbol = costSymbol,
-            receiptTable = receiptTable, receiptPeople = receiptPeople, receiptEven = receiptEven,
+            receiptTable = receiptTable,
             splitMode = splitMode, splitValues = splitValues, splitTyped = splitTyped, gaveWay = gaveWay.toList(),
-            splitWhole = splitWhole, splitNames = splitNames, notInBill = notInBill.map(FormDraft.Person::of), putIn = putIn.map(FormDraft.Person::of),
+            splitWhole = splitWhole, totalLeads = totalLeads, splitNames = splitNames, notInBill = notInBill.map(FormDraft.Person::of), putIn = putIn.map(FormDraft.Person::of),
             openedBill = openedBill, tableBill = tableBill, tableCost = tableCost, ownCost = ownCost, shareShown = shareShown, hadBill = hadBill,
         )
     }
@@ -548,7 +552,7 @@ class LogForm(
             justMe = d.justMe; left = d.left; changingWho = d.changingWho
             shownIds = shownIds + d.shownIds; shownNames = shownNames + d.shownNames; linked = d.linked.toSet()
             with = d.with; withIds = d.withIds
-            costSymbol = d.costSymbol; receiptTable = d.receiptTable; receiptPeople = d.receiptPeople; receiptEven = d.receiptEven
+            costSymbol = d.costSymbol; receiptTable = d.receiptTable
             notInBill = d.notInBill.map { it.person }; putIn = d.putIn.map { it.person }; hadBill = d.hadBill
             openedBill = d.openedBill; tableBill = d.tableBill; tableCost = d.tableCost; ownCost = d.ownCost; shareShown = d.shareShown
             costIsTable = d.costIsTable; tableSize = d.tableSize; splitNames = d.splitNames
@@ -564,7 +568,7 @@ class LogForm(
     }
 
     private fun putSplit(d: FormDraft) {
-        splitMode = d.splitMode; splitWhole = d.splitWhole
+        splitMode = d.splitMode; splitWhole = d.splitWhole; totalLeads = d.totalLeads ?: false
         splitTyped = d.splitTyped; gaveWay = d.gaveWay.toSet(); splitValues = d.splitValues
     }
 
@@ -574,7 +578,7 @@ class LogForm(
         val booked = date
         if (editing == null && booked != null) {
             visitDate = minOf(booked, Instant.now())
-            moment = spot.experience.moment(booked)
+            moment = com.adityavaidya.chili.app.past.CalendarWatch.moment(spot, booked) ?: spot.experience.moment(booked)
         }
         val v = editing
         val o = joining
@@ -653,7 +657,8 @@ class LogForm(
     fun justMine() {
         if (!costIsTable) return
         val i = costRow; val was = openedBill; val t = tableTotal
-        if (i != null && was != null && t != null && t.first == was.currency && sameMoney(t.second, was.total)) {
+        val asOpened = was != null && t != null && t.first == was.currency && sameMoney(t.second, was.total)
+        if (i != null && (receiptTable != null || asOpened)) {
             tableCost = answers[i]
             val share = costAnswers()["cost"] ?: ""
             shareShown = if (ownCost == null) share else null
@@ -775,13 +780,7 @@ class LogForm(
             val typed = answers[i].trim()
             if (typed.isEmpty()) return emptyMap()
             a["cost"] = typed
-            val t = receiptTable
-            if (t != null) {
-                a["costTable"] = t
-                // ...unless the table size changed after scanning: split the total again for the new number.
-                val m = Money.parse(t)
-                if (costIsTable && receiptEven && people != receiptPeople && m != null) a["cost"] = Money.precise(m.first, evenShare(m))
-            } else if (costIsTable) {
+            if (costIsTable) {
                 Money.parse(typed)?.let { m ->
                     // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
                     a["costTable"] = typed

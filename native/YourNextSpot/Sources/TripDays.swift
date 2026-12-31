@@ -295,6 +295,15 @@ extension TripDays {
             return some("restaurant", each / 2) + some("coffee", max(1, each / 4)) + some("bar", max(1, each / 4))
         }.map { var s = $0; s.votes = Array(s.votes.prefix(2)); return s }
     }
+    /// Planned again for some days only: every other day is as it was, with its own places.
+    static func only(_ new: [TripDayPlan], _ days: Set<TripDay>, else old: [TripDayPlan]) -> [TripDayPlan] {
+        new.map { d in days.contains(d.day) ? d : old.first { $0.day == d.day } ?? d }
+    }
+    /// The places those other days have: not to be picked a second time.
+    static func without(_ pool: [TripSpot], _ days: Set<TripDay>, _ old: [TripDayPlan]) -> [TripSpot] {
+        let had = old.filter { !days.contains($0.day) }.flatMap(\.meals).compactMap(\.spot), ids = Set(had.map(\.id))
+        return pool.filter { s in !ids.contains(s.id) && !had.contains { twins($0, s) } }
+    }
     /// Whether two plans send them to the same places. The clock moves, and a new time is not a new plan.
     static func same(_ a: [TripDayPlan], _ b: [TripDayPlan]) -> Bool {
         func places(_ p: [TripDayPlan]) -> [String] { p.flatMap { d in d.meals.compactMap { m in m.spot.map { "\(d.day)|\($0.id)" } } } }

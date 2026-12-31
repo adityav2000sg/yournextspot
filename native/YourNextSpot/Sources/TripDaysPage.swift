@@ -50,7 +50,7 @@ struct TripDaysView: View {
                 if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); TripConnectCard().padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
                 if !trip.days.isEmpty {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 24) {
                         GlassButton(title: hours ? String(localized: "Show as a list") : String(localized: "Show as a calendar"), icon: hours ? "list.bullet" : "calendar", wide: true) { turn(trip) }.accessibilityIdentifier("trip.view").padding(.horizontal, Theme.margin)
                         if trip.days.count > 1 { chips(trip) }
                     }

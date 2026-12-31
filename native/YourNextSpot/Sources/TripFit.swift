@@ -180,15 +180,15 @@ enum TripFit {
     }
     private static func point(_ c: TripCity?) -> TripPoint? { c.flatMap { c in c.lat.flatMap { a in c.lng.map { TripPoint(lat: a, lng: $0) } } } }
     /// What the plan doesn't have yet and would be different with: a table, or anything on top of a planned meal. Still to come.
-    static func news(_ days: [TripDayPlan], _ r: TripCalendar.Read, placed: [String: TripPoint] = [:], now: Date, home: TimeZone) -> [TripFixed] {
+    static func news(_ days: [TripDayPlan], _ r: TripCalendar.Read, placed: [String: TripPoint] = [:], now: Date, home: TimeZone) -> [(day: TripDay, event: TripFixed)] {
         guard let t = over(days, r, placed, home) else { return [] }
         let live = live(days, r, placed: placed, home: home)
-        var out: [TripFixed] = []
+        var out: [(day: TripDay, event: TripFixed)] = []
         for d in days {
-            for e in live[d.day] ?? [] where e.table && e.start > now && !(d.fixed ?? []).contains(where: { $0.id == e.id && $0.start == e.start }) { out.append(e) }
+            for e in live[d.day] ?? [] where e.table && e.start > now && !(d.fixed ?? []).contains(where: { $0.id == e.id && $0.start == e.start }) { out.append((d.day, e)) }
         }
-        for c in clashes(days, t, now: now, home: home) where !out.contains(where: { $0.id == c.event.id }) { out.append(c.event) }
-        return out.sorted { $0.start < $1.start }
+        for c in clashes(days, t, now: now, home: home) where !out.contains(where: { $0.event.id == c.event.id }) { out.append((c.day, c.event)) }
+        return out.sorted { $0.event.start < $1.event.start }
     }
 
     struct Clash: Hashable { var day: TripDay; var meal: String; var event: TripFixed }

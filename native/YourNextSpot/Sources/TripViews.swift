@@ -269,11 +269,11 @@ enum TripWords {
         return m.at.map { "\(s), \(time($0, m.city))" } ?? s
     }
     static func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 <= a ? a.full : a.through($0) } ?? String(localized: "From \(a.short)") }
-    /// "4 min walk from Board dinner": why this place and not another.
+    /// "4 min walk from Board dinner": why this place and not another. Too far to walk isn't close, so nothing says it is.
     static func near(_ n: TripNear?, _ fixed: [TripFixed]?) -> String? {
         guard let n, let e = fixed?.first(where: { $0.id == n.event }) else { return nil }
-        if e.stay { return n.walk.map { String(localized: "\($0) min walk from your hotel") } ?? String(localized: "Close to your hotel") }
-        return n.walk.map { String(localized: "\($0) min walk from \(e.name)") } ?? String(localized: "Close to \(e.name)")
+        if e.stay { return n.walk.map { String(localized: "\($0) min walk from your hotel") } }
+        return n.walk.map { String(localized: "\($0) min walk from \(e.name)") }
     }
     /// The best reason for a place, in one line.
     static func why(_ s: TripSpot, _ dishes: [TripDish]) -> String { dish(s, dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "" }

@@ -110,6 +110,8 @@ struct TripsView: View {
                     Text("Trips").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("trips.title")
                     if let t = next {
                         NextTripCard(trip: t)
+                        TripMonth().padding(.top, 12)
+                        TripConnectCard()
                         VStack(alignment: .leading, spacing: 12) {
                             EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
                             say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
@@ -126,8 +128,7 @@ struct TripsView: View {
                         say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))
                     }
                 }
-                TripMonth()
-                TripConnectCard()
+                if next == nil { TripMonth(); TripConnectCard() }
                 list
             }
             .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)

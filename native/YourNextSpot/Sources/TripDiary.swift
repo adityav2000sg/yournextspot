@@ -26,7 +26,7 @@ final class TripDiary: ObservableObject {
     /// What's in the calendar on each day of a trip.
     func on(_ t: BuiltTrip) -> [TripDay: [TripFixed]] { read.map { TripFit.live(t.days, $0, placed: TripPlaced.all, home: .current) } ?? [:] }
     /// What a trip doesn't know about yet: a table booked since, or something on top of a meal.
-    func news(_ t: BuiltTrip) -> [TripFixed] { t.cancelled != nil ? [] : read.map { TripFit.news(t.days, $0, placed: TripPlaced.all, now: .now, home: .current) } ?? [] }
+    func news(_ t: BuiltTrip) -> [(day: TripDay, event: TripFixed)] { t.cancelled != nil ? [] : read.map { TripFit.news(t.days, $0, placed: TripPlaced.all, now: .now, home: .current) } ?? [] }
 }
 
 extension View {
@@ -65,11 +65,12 @@ struct TripNewsCard: View {
     @ObservedObject private var diary = TripDiary.shared
     var body: some View {
         let news = diary.news(trip)
-        if let e = news.first {
+        if let n = news.first {
+            let name = n.event.name, day = n.day.weekdayName
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(news.count == 1 ? String(localized: "\(e.name) is in your calendar too.") : String(localized: "\(e.name) and \(news.count - 1) more are in your calendar too.")).font(Typo.headline).foregroundStyle(Ember.ink)
-                    Text("Chili can plan those days around it. This doesn't use up a change.").font(Typo.body).foregroundStyle(Ember.ink2)
+                    Text(news.count == 1 ? String(localized: "\(name) on \(day) is in your calendar too.") : String(localized: "\(name) on \(day) and \(news.count - 1) more are in your calendar too.")).font(Typo.headline).foregroundStyle(Ember.ink)
+                    Text(Set(news.map(\.day)).count == 1 ? "Chili can plan that day around it. The rest stays, and it doesn't use up a change." : "Chili can plan those days around them. The rest stays, and it doesn't use up a change.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 GlassButton(title: String(localized: "Plan around it"), wide: true) { TripDesk.shared.change(trip.id, "", around: true) }.accessibilityIdentifier("trip.around")

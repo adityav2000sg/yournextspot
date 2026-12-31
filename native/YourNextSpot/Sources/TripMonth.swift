@@ -53,11 +53,13 @@ struct TripMonth: View {
         }
     }
 
-    /// Days with something booked.
+    /// Days with something booked, or most of the day taken.
     private var marks: Set<TripDay> {
         var out = Set<TripDay>()
         if let r = diary.read {
             for t in r.tables { out.insert(TripDay(t.start, t.city?.zone ?? .current)) }
+            // A conference or a workshop, but not every half-hour call.
+            for b in r.busy where b.days != nil || b.end.timeIntervalSince(b.start) >= 3 * 3600 { for d in b.days ?? [TripDay(b.start, trips.first { t in let d = TripDay(b.start, .current); return t.first <= d && d <= t.last }?.cities.first?.zone ?? .current)] { out.insert(d) } }
             for x in r.rides where !x.maybeNotYours { out.insert(TripDay(x.leaves, x.timed ? (x.from?.zone ?? .current) : .current)) }
         }
         return out
@@ -78,7 +80,7 @@ struct TripMonth: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel([d.heading, trip?.title, booked ? String(localized: "Something booked") : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([d.heading, trip?.title, booked ? String(localized: "Something in your calendar") : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("trips.month.\(d)")
     }
 }

@@ -74,19 +74,19 @@ struct TripMap: View {
                 }
                 ForEach(near.filter { !heads.contains($0.id) }) { s in
                     Annotation("", coordinate: s.spot.at, anchor: .center) {
-                        mark(s) { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12).frame(width: 44, height: 44) }
+                        mark(s, g.size) { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12).frame(width: 44, height: 44) }
                     }
                 }
                 // Back to front, so a nearer head sits over a further one, and the tapped one over them all.
                 ForEach(near.filter { heads.contains($0.id) }.sorted { a, b in (a.id == picked) == (b.id == picked) ? a.spot.lat > b.spot.lat : b.id == picked }) { s in
                     Annotation("", coordinate: s.spot.at, anchor: .bottom) {
-                        mark(s) { TripPin(spot: s.spot, size: pin).scaleEffect(s.id == picked ? 1.2 : 1, anchor: .bottom).frame(minWidth: 44, minHeight: 44, alignment: .bottom) }
+                        mark(s, g.size) { TripPin(spot: s.spot, size: pin).scaleEffect(s.id == picked ? 1.2 : 1, anchor: .bottom).frame(minWidth: 44, minHeight: 44, alignment: .bottom) }
                     }
                 }
                 // Last, so over everything: it's what the others are planned around, and a place close to it stands aside as a dot.
                 ForEach(mine, id: \.e.id) { x in
                     Annotation("", coordinate: x.e.at!.at, anchor: .bottom) {
-                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
+                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id }; if picked != nil { clear(x.e.at!.at, g.size) } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
                             .buttonStyle(.plain).accessibilityLabel(x.e.name).accessibilityIdentifier("trip.map.event")
                     }
                 }
@@ -142,8 +142,8 @@ struct TripMap: View {
 
     // MARK: Parts
 
-    private func mark<V: View>(_ s: Stop, @ViewBuilder _ look: () -> V) -> some View {
-        Button { withAnimation(Weight.fade) { picked = picked == s.id ? nil : s.id }; onLabel = picked != nil } label: { look().contentShape(Rectangle()) }
+    private func mark<V: View>(_ s: Stop, _ size: CGSize, @ViewBuilder _ look: () -> V) -> some View {
+        Button { withAnimation(Weight.fade) { picked = picked == s.id ? nil : s.id }; onLabel = picked != nil; if picked != nil { clear(s.spot.at, size) } } label: { look().contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "\(s.spot.name), \(s.when)")).accessibilityIdentifier("trip.map.pin")
             .accessibilityAddTraits(picked == s.id ? .isSelected : [])
@@ -187,6 +187,14 @@ struct TripMap: View {
     private func once(_ s: [Stop]) -> [Stop] { var had = Set<String>(); return s.filter { had.insert($0.spot.id).inserted } }
 
     private func go(_ r: MKMapRect) { if still { camera = .rect(r) } else { withAnimation(.smooth(duration: 0.6)) { camera = .rect(r) } } }
+    /// On a small map the label has nowhere to go but over the pin it's about: the map moves down, and the label sits above it.
+    private func clear(_ at: CLLocationCoordinate2D, _ size: CGSize) {
+        guard !seen.isNull, seen.width > 0, size.width > 0 else { return }
+        let k = seen.width / size.width, y = (MKMapPoint(at).y - seen.minY) / k, tall = seen.height / k
+        let low = y > tall / 2, label: CGFloat = 112, head = StandingPin.height(pin) * 1.2
+        guard low ? y - head < label : y > tall - label - 24 else { return }
+        go(MKMapRect(x: seen.minX, y: MKMapPoint(at).y - min(tall - 24, label + head + 4) * k, width: seen.width, height: seen.height))
+    }
     /// All of it: the cities with the way between them, or one city's places.
     private func whole(_ shown: [Stop], _ cities: [TripCity], _ every: [Stop], _ size: CGSize) -> MKMapRect {
         let points = cities.compactMap { point($0, every) }

@@ -305,18 +305,18 @@ final class TripFitTests: XCTestCase {
 
     func testADinnerBookedLaterIsNews() {
         let days = plan(trip(5, 7), now: at(1, 9)), r = TripCalendar.Read(tables: [dinner(6, at: taj)])
-        XCTAssertEqual(TripFit.news(days, r, now: at(1, 9), home: dubai).map(\.id), ["dinner"])
+        XCTAssertEqual(TripFit.news(days, r, now: at(1, 9), home: dubai).map(\.event.id), ["dinner"])
         XCTAssertEqual(TripFit.live(days, r, home: dubai)[jan(6)]?.map(\.id), ["dinner"]); XCTAssertEqual(TripFit.live(days, r, home: dubai)[jan(5)], [])
         // Planned with it: nothing new. Over already: nothing to plan around.
-        XCTAssertEqual(TripFit.news(plan(trip(5, 7, tables: [dinner(6, at: taj)]), now: at(1, 9)), r, now: at(1, 9), home: dubai), [])
-        XCTAssertEqual(TripFit.news(days, r, now: at(6, 21), home: dubai), [])
+        XCTAssertEqual(TripFit.news(plan(trip(5, 7, tables: [dinner(6, at: taj)]), now: at(1, 9)), r, now: at(1, 9), home: dubai).map(\.event.id), [])
+        XCTAssertEqual(TripFit.news(days, r, now: at(6, 21), home: dubai).map(\.event.id), [])
     }
     func testAMeetingOverLunchIsNewsAndAnEarlyOneIsNot() {
         let days = plan(trip(5, 7), now: at(1, 9))
-        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14)]), now: at(1, 9), home: dubai).map(\.id), ["m"])
-        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 7, 7.5)]), now: at(1, 9), home: dubai), [])
+        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14)]), now: at(1, 9), home: dubai).map(\.event.id), ["m"])
+        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 7, 7.5)]), now: at(1, 9), home: dubai).map(\.event.id), [])
         // In another city, on the phone's own days: not there.
-        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14, at: TripPoint(lat: 25.2, lng: 55.27))]), now: at(1, 9), home: dubai), [])
+        XCTAssertEqual(TripFit.news(days, TripCalendar.Read(busy: [meeting(6, 12.5, 14, at: TripPoint(lat: 25.2, lng: 55.27))]), now: at(1, 9), home: dubai).map(\.event.id), [])
     }
 
     func testAMonthInWeeks() {
@@ -334,5 +334,15 @@ final class TripFitTests: XCTestCase {
         XCTAssertEqual(l([]), []); XCTAssertEqual(l([(9, 10), (10, 11), (13, 14)]), ["0/1", "0/1", "0/1"])
         XCTAssertEqual(l([(9, 17), (10, 11), (12, 13), (18, 19)]), ["0/2", "1/2", "1/2", "0/1"])
         XCTAssertEqual(l([(9, 12), (9, 12), (10, 11)]), ["0/3", "1/3", "2/3"])
+    }
+
+    func testOnlyTheDayWithTheNewDinnerChanges() {
+        let old = plan(trip(5, 8), now: at(1, 9)), t = trip(5, 8, tables: [dinner(6, at: taj)]), r = TripCalendar.Read(tables: [dinner(6, at: taj)])
+        let fresh = Set(TripFit.news(old, r, now: at(1, 9), home: dubai).map(\.day)); XCTAssertEqual(fresh, [jan(6)])
+        let new = TripDays.only(plan(t, now: at(1, 9), TripDays.without(pool, fresh, old)), fresh, else: old)
+        for (a, b) in zip(old, new) where a.day != jan(6) { XCTAssertEqual(a, b) }
+        XCTAssertTrue(new[1].meals.contains { if case .booked = $0.what { true } else { false } })
+        let ids = new.flatMap(\.meals).compactMap { $0.spot?.id }; XCTAssertEqual(ids.count, Set(ids).count, "Somewhere twice")
+        XCTAssertTrue(TripFit.news(new, r, now: at(1, 9), home: dubai).isEmpty, "Said again")
     }
 }

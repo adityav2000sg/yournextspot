@@ -196,6 +196,8 @@ final class TripMaker: ObservableObject {
     private var goes = false
     /// Planned again for something new in the calendar. It isn't one of the changes that are counted.
     private var around = false
+    /// The days it's for. The others stay as they are.
+    private var fresh = Set<TripDay>()
     /// A trip that moves to another month, until its days are chosen.
     private var moving: BuiltTrip?
     /// The problem is the place, not the line: trying again finds the same.
@@ -212,12 +214,13 @@ final class TripMaker: ObservableObject {
         // Before anything is read or asked.
         guard API.token != nil else { needsAccount = true; return }
         let sentence = o.sentence
-        goes = o.goes; around = o.around
+        goes = o.goes; around = o.around; fresh = []
         ask = TripAsk.read(sentence, today: today)
         let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
         slots = was?.wants.map(Set.init) ?? TripDays.usual(Self.outings(store))
         // Built without being asked: a trip has a dinner in it, unless they've said otherwise before.
         if goes, was?.wants == nil { slots.insert(.evening) }
+        if around, let was { fresh = Set(TripDiary.shared.news(was).map(\.day)) }
         if let was {
             // "In February instead": the days are asked for first, then the trip moves to them.
             if ask.around != nil, ask.first == nil { moving = was; ask.country = was.country; ask.length = ask.length ?? was.first.days(to: was.last) + 1 } else { carry(was) }
@@ -492,7 +495,7 @@ final class TripMaker: ObservableObject {
             cut = cut || (got.guide == nil ? got.spots.isEmpty : got.cut)
             for d in got.guide?.dishes ?? [] where !dishes.contains(where: { $0.dish == d.dish }) { dishes.append(TripDish(dish: d.dish, times: d.times, loved: d.loved)) }
             looked += got.spots.count
-            pools[c] = got.spots
+            pools[c] = fresh.isEmpty ? got.spots : TripDays.without(got.spots, fresh, old?.days ?? [])
             let so = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: now, home: home, here: here)
             if let h = got.hours { hours.append(h) }
             await scene.settle(c, chosen: so.flatMap(\.meals).compactMap { m in m.city == c ? m.spot : nil })
@@ -524,6 +527,7 @@ final class TripMaker: ObservableObject {
             return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }
         for i in days.indices { for k in days[i].meals.indices { if case .spot(var s) = days[i].meals[k].what { s.hours = open[s.id]; days[i].meals[k].what = .spot(s) } } }
+        if !fresh.isEmpty, let o = old { days = TripDays.only(days, fresh, else: o.days) }
         var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
         t.wants = slots.sorted(); t.others = TripDays.spare(pools, days)
         // Planned again while they're there: the days they've had stay as they were.

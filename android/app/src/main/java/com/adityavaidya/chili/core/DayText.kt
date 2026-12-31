@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Dates written the way your language writes them (Swift's `.formatted(.dateTime…)`), and the words for a day nearby. */
-object Days {
+object DayText {
     val locale: Locale get() = Locale.forLanguageTag(L10n.language)
     fun day(i: Instant): LocalDate = i.atZone(ZoneId.systemDefault()).toLocalDate()
     /** `skeleton`: the parts wanted, "EEEEdMMMM". Their order is the language's own. */

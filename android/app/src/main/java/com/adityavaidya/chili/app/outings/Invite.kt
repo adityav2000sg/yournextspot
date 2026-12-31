@@ -121,7 +121,7 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
     } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 32.dp).then(if (large && asking) Modifier else Modifier.navigationBarsPadding()), Arrangement.spacedBy(24.dp)) {
         val moment = o.moment?.let(::loc)?.takeIf { it.isNotEmpty() }
-        PlaceHero(o.place.place, o.place.name, listOfNotNull(Days.full(o.visitDate), moment).joinToString(", "), Modifier.clip(corner(Corner.hero)), if (large) 180.dp else 260.dp) { if (o.faces.isNotEmpty()) PeopleFaces(o.faces, 36.dp) }
+        PlaceHero(o.place.place, o.place.name, listOfNotNull(DayText.full(o.visitDate), moment).joinToString(", "), Modifier.clip(corner(Corner.hero)), if (large) 180.dp else 260.dp) { if (o.faces.isNotEmpty()) PeopleFaces(o.faces, 36.dp) }
         AnimatedContent(if (!o.invited && picked == null) 0 else if (saidYes || o.accepted) 2 else 1, transitionSpec = { fadeIn(Weight.settle()) togetherWith fadeOut(Weight.settle()) using SizeTransform(clip = false) { _, _ -> Weight.settle() } }, label = "ask") { step ->
             when (step) {
                 0 -> Text(L("It's in your Passport already."), style = Typo.body, color = Ember.ink2)

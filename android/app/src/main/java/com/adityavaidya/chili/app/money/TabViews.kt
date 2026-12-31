@@ -77,7 +77,7 @@ fun TabPage() {
 
 @Composable
 private fun TabPersonRow(p: TabPerson, pro: Boolean, tap: () -> Unit) {
-    val sub = if (p.claimed) (if (p.youOwe) L("You've said you've paid") else L("Says they've paid")) else p.settledAt?.let { L("Since %@", Days.dayMonth(it)) } ?: run {
+    val sub = if (p.claimed) (if (p.youOwe) L("You've said you've paid") else L("Says they've paid")) else p.settledAt?.let { L("Since %@", DayText.dayMonth(it)) } ?: run {
         val places = p.bills.filter { !it.settled }.map { it.place }.distinct()
         if (places.isEmpty()) "" else if (places.size == 1) places[0] else L("%@ and %lld more", places[0], places.size - 1)
     }
@@ -144,7 +144,7 @@ private fun TabBills(bills: List<TabPerson.Bill>, first: String, modifier: Modif
     val mixed = bills.any { it.amount > 0 } && bills.any { it.amount < 0 }
     Column(modifier.fillMaxWidth().plate(corner(Corner.card))) { bills.forEachIndexed { i, b ->
         Row(Modifier.fillMaxWidth().padding(16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(4.dp)) { Text(b.place, style = Typo.body, color = Ember.ink); val day = Days.dayMonth(b.visitDate); Text(if (b.youPaid) L("%@, you paid", day) else L("%@, %@ paid", day, first), style = Typo.subheadline, color = Ember.ink2) }
+            Column(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(4.dp)) { Text(b.place, style = Typo.body, color = Ember.ink); val day = DayText.dayMonth(b.visitDate); Text(if (b.youPaid) L("%@, you paid", day) else L("%@, %@ paid", day, first), style = Typo.subheadline, color = Ember.ink2) }
             Text(if (mixed) b.words else b.plain, Modifier.alignByBaseline(), style = Typo.headline, color = if (b.settled) Ember.ink2 else Ember.ink, maxLines = 1)
         }
         if (i < bills.size - 1) Hairline(Modifier.padding(start = 16.dp))

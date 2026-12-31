@@ -88,7 +88,7 @@ fun SpotTile(place: Place, modifier: Modifier = Modifier, line: String? = null, 
         val foot = with(d) { (tall - words).coerceAtLeast(0).toDp() }
         when {
             photo != null -> { AsyncImage(photo, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop); Box(Modifier.matchParentSize().background(photoShade(if (tall > 0) (tall - words) / tall.toFloat() else 0.6f))) }
-            place.hasStreet && words > 0 && tall > 0 -> Column(Modifier.matchParentSize()) { StreetMap(place, Modifier.fillMaxWidth().height(foot)); KindLight(place.experience, Modifier.fillMaxWidth().weight(1f)) }
+            place.hasStreet && com.adityavaidya.chili.kit.map.MapKitToken.on != false && words > 0 && tall > 0 -> Column(Modifier.matchParentSize()) { StreetMap(place, Modifier.fillMaxWidth().height(foot)); KindLight(place.experience, Modifier.fillMaxWidth().weight(1f)) }
             else -> KindLight(place.experience, Modifier.matchParentSize())
         }
         // A street needs some room over the words, a photo a little less.

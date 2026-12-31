@@ -22,6 +22,8 @@ struct TripDaysView: View {
     /// The days by the hour, one at a time, instead of the list.
     @State private var hours = false
     @State private var swapping: Swapping?
+    /// The hours that were missing have been asked for: what's still missing isn't known.
+    @State private var asked = false
     @State private var booking: Place?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
@@ -75,6 +77,16 @@ struct TripDaysView: View {
         }
         .background(Theme.ground)
         .readsCalendar()
+        // Hours that were slow to come while it was made: with time for them now, and said where nobody knows.
+        .task {
+            guard !off, !trip.isOver else { return }
+            for c in trip.cities {
+                let some = now.days.filter { $0.day >= today }.flatMap(\.meals).filter { $0.city == c }.compactMap(\.spot).filter { $0.hours == nil }
+                built.learn(trip.id, await TripMaker.hours(some, in: c, within: 8))
+                if Task.isCancelled { return }
+            }
+            withAnimation(Weight.fade) { asked = true }
+        }
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(solid ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             if !off {
@@ -252,6 +264,10 @@ struct TripDaysView: View {
                 if v == nil {
                     if let n = TripWords.near(m.near, d.fixed) { Text(n).font(Typo.secondary).foregroundStyle(Ember.ink) }
                     if let h = TripWords.hours(s.hours, m.at, m.city) { Text(h).font(Typo.secondary).foregroundStyle(Ember.ink2) }
+                    else if ahead(m, d) {
+                        if let h = s.hours { if TripMaker.shut(h, d.day, m) { Text("Closed at that time").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink) } }
+                        else if asked { Text("Opening hours unknown").font(Typo.secondary).foregroundStyle(Ember.ink2) }
+                    }
                 }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

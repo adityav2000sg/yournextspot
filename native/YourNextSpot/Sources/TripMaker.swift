@@ -89,6 +89,14 @@ final class BuiltTrips: ObservableObject {
         all[i].others = (all[i].others ?? []).filter { $0.id != s.id } + [was]
         changed(i); ChatTrips.changed(id)
     }
+    /// Opening hours that came after it was made. The plan is as it was, so it isn't a change.
+    func learn(_ id: String, _ hours: [String: String]) {
+        guard !hours.isEmpty, let i = all.firstIndex(where: { $0.id == id }) else { return }
+        for d in all[i].days.indices { for m in all[i].days[d].meals.indices {
+            if case .spot(var s) = all[i].days[d].meals[m].what, s.hours == nil, let h = hours[s.id] { s.hours = h; all[i].days[d].meals[m].what = .spot(s) }
+        } }
+        save()
+    }
     private func changed(_ i: Int) {
         if keeps { all[i].changed = .now; waiting.insert(all[i].id) }
         save(); Task { await sync() }
@@ -436,6 +444,11 @@ final class TripMaker: ObservableObject {
         if let g = found!.gaps.first { step = .nights(g); return }
         if !fromCalendar, let read { found = TripCalendar.attach(read, to: found!, home: home) }
         found!.placed.merge(TripPlaced.all) { a, _ in a }
+        // The flight says Delhi, the hotel New Delhi: one name for it, here and on the finished trip.
+        func at(_ c: TripCity) -> TripCity { c.lat != nil ? c : known.first { $0 == c && $0.lat != nil } ?? c }
+        for c in found!.cities where !found!.nights.values.contains(c) {
+            if let twin = found!.cities.first(where: { $0 != c && found!.nights.values.contains($0) && TripCities.twins(at($0), at(c)) }) { found = found!.calling(c, twin) }
+        }
         step = .ready
         // Said plainly, or answered just now: nothing to confirm. What the calendar said is shown first.
         // A city that isn't in it is said first, too.
@@ -570,6 +583,8 @@ final class TripMaker: ObservableObject {
             days = again
             if i < 2 { for c in order { open.merge(await self.hours(days, in: c, within: 1, but: Set(open.keys))) { a, _ in a } } }
         }
+        // Still shut at that time after all that, and nothing else to put there: left out. Known hours are never ignored.
+        for i in days.indices { days[i].meals.removeAll { m in m.spot.flatMap { s in open[s.id].map { Self.shut($0, days[i].day, m) } } ?? false } }
         guard !Task.isCancelled else { return }
         // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
         guard days.reduce(0, { $0 + $1.meals.count }) * 3 >= days.count, days.contains(where: { !$0.meals.isEmpty }) else {

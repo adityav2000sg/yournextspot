@@ -444,11 +444,10 @@ struct ListDetailView: View {
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
         .fullScreenCover(isPresented: $finding) { SearchAddView().environmentObject(store).chosenAppearance() }
         .sheet(isPresented: $editors) { ListEditorsSheet(listID: listID) }
-        // Nearest needs where you are; Open now needs hours, fetched for the spots that have none yet, nearest first.
-        .task(id: "\(openNow)|\(nearest)") {
-            if (openNow || nearest), here == nil { here = await Here.shared.coordinate() }
-            if openNow { await WantNow.loadHours(places, near: here) { hoursLoaded += 1 } }
-        }
+        // Nearest needs where you are, Open now needs hours: neither waits for the other. An answer to "may Chili see where
+        // you are?" can take as long as you like.
+        .task(id: nearest) { if nearest, here == nil { here = await Here.shared.coordinate() } }
+        .task(id: openNow) { if openNow { await WantNow.loadHours(places, near: here ?? Here.shared.last) { hoursLoaded += 1 } } }
         .sheet(item: $saving) { p in
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }

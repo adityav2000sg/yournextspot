@@ -78,7 +78,7 @@ data class MapRegion(val lat: Double, val lng: Double, val dLat: Double, val dLn
 data class ApplePlace(
     val id: String? = null, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0, val address: String = "",
     val city: String = "", val country: String = "", val category: String = "", val area: String = "",
-    val street: String = "", val region: String = "", val url: String = "",
+    val street: String = "", val region: String = "", val url: String = "", val phone: String = "", val postcode: String = "",
 )
 
 /** One of Apple's suggestions while typing. */
@@ -125,6 +125,13 @@ class AppleMapControl {
     /** Where a town or area is, to look round it. */
     suspend fun geocode(text: String): ApplePlace? =
         runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
+
+    /** One place by Apple's own id. */
+    suspend fun lookup(id: String): ApplePlace? {
+        val got = ask { n -> "chili.lookup($n,${q(id)})" } ?: return null
+        if (got == "null") return null
+        return runCatching { json.decodeFromString<ApplePlace>(got) }.getOrNull()
+    }
 
     companion object { internal val json = Json { ignoreUnknownKeys = true } }
 }

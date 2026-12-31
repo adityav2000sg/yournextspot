@@ -239,6 +239,7 @@ struct YearHabitsView: View {
                                 .foregroundStyle(month == m + 1 ? Ember.ink : Ember.ink2)
                         }
                         .frame(minHeight: tall + 56, alignment: .bottom)
+                        .accessibilityHidden(true)   // the button says the month and its number
                         .opacity(on ? 1 : 0.4)
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())

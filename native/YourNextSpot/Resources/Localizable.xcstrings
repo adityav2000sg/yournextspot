@@ -141971,7 +141971,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twoje restauracje, kawiarnie i bary i to, co o nich myślisz."
+            "value": "Twoje restauracje, kawiarnie i bary i to, co o nich myślisz."
           }
         }
       }
@@ -145007,6 +145007,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: obsesja"
+          }
+        }
+      }
+    },
+    "We've updated our terms and privacy policy for chats.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemos actualizado nuestras condiciones y la política de privacidad por los chats."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizamos nossos termos e a política de privacidade por causa das conversas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizámos os nossos termos e a política de privacidade por causa das conversas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z powodu czatów zaktualizowaliśmy regulamin i politykę prywatności."
           }
         }
       }

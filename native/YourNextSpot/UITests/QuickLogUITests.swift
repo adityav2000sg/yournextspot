@@ -41,6 +41,25 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertEqual(app.verdictSlider?.value as? String, "Not picked yet", "Undo kept the verdict")
     }
 
+    /// The first slide on a card that's still asking, without a pause at the end: what's saved is where the finger let go, fast or slow.
+    func testEverySlideSavesWhereItLetGo() {
+        launch(here: "cicheti")
+        logIt()
+        let slow = XCUIGestureVelocity(90)   // the whole card in over two seconds
+        let slides: [(String, String, XCUIGestureVelocity)] = [
+            ("Never again", "Obsessed", slow), ("Meh", "Obsessed", .fast), ("Obsessed", "Never again", slow),
+            ("Would go back", "Never again", .fast), ("Never again", "Solid", slow), ("Obsessed", "Solid", .fast),
+        ]
+        for (from, to, speed) in slides {
+            XCTAssertTrue(app.asksHowItWas(8)); sleep(1)
+            XCTAssertEqual(app.verdictSlider?.value as? String, "Not picked yet")
+            app.verdictSpot(from).press(forDuration: 0, thenDragTo: app.verdictSpot(to), withVelocity: speed, thenHoldForDuration: 0)
+            done("slide-\(from)-\(to)")
+            XCTAssertTrue(app.staticTexts[to].firstMatch.exists, "Slid from \(from) to \(to), and something else was saved")
+            app.buttons["Undo"].firstMatch.tap()
+        }
+    }
+
     /// Two on one spot: it asks which, and takes the one you say.
     func testTwoPlacesOnOneSpot() {
         launch(here: "cicheti,kiln")

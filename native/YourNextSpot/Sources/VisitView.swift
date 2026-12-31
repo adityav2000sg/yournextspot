@@ -326,7 +326,7 @@ struct VisitDetailView: View {
     private var media: [MediaItem] { MediaItem.of(visit) }
     private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
     private var vibes: [String] { visit.vibes.filter { !VibeWords.isOccasion($0) } }
-    private var cost: String? { visit.answer("cost") }
+    private var cost: String? { visit.answer("cost").map { Money.shown($0, country: visit.place.country) } }
     private var others: [(String, String)] {
         visit.answers.filter { !["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"].contains($0.key) }
             .filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }

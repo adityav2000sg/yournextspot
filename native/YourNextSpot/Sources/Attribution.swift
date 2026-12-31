@@ -59,6 +59,8 @@ enum Attribution {
             catch APIError.server(let m) where m != APIError.busy { ref = nil }   // not shared any more
             catch { return }                                                     // offline: the next launch tries again
         }
+        // The invite itself goes first (OnboardingView.signedIn): heard of this way round, the friend would be asked and then told.
+        if InviteWaiting.ask != nil || UserDefaults.standard.string(forKey: "outing.waiting") != nil { try? await Task.sleep(for: .seconds(5)) }
         guard let status = try? await API.send("POST", "/me/source", body: Body(source: source, ref: ref)) else { return }
         // Taken, ignored, or refused for good: either way it's done. Busy: the next launch tries again.
         if status < 500, status != 429 { UserDefaults.standard.set(true, forKey: sentKey(userID)) }

@@ -18,6 +18,8 @@ struct TripEvent {
     var shared = false
     /// Marked "free" in the calendar: it's a note, not somewhere to be.
     var free = false
+    /// Comes back every week or month.
+    var repeats = false
 }
 
 /// A flight or a train.
@@ -142,6 +144,8 @@ enum TripCalendar {
             guard !e.allDay, !e.free, e.end > e.start, e.end.timeIntervalSince(e.start) < 16 * 3600 else { continue }
             // Drinks and coffee leave the meal beside them open; dinner is dinner.
             if let name = tableName(e), !isDrinks(e.title) {
+                // "Lunch with Sam" every Friday, with no word of where: that's at home, and nobody has it in Lisbon.
+                if e.repeats, e.lat == nil, cityOf(e, also: also) == nil { continue }
                 r.tables.append(TripTable(id: e.id, name: name, start: e.start, end: e.end, city: cityOf(e, also: also), lat: e.lat, lng: e.lng))
             } else if !e.shared {
                 // The match on a fixtures calendar and a partner's dentist don't take up this person's lunch.

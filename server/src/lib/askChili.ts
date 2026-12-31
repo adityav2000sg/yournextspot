@@ -127,6 +127,8 @@ export function cleanFilters(raw: unknown, question: string, previous?: AskFilte
   // 31 February rolls over to March when parsed, so check it comes back the same.
   const real = (d: string) => { const t = new Date(`${d}T00:00:00Z`); return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; };
   for (const k of ["from", "to"] as const) if (f[k] && !real(f[k])) f[k] = "";
+  // One day ahead ("on Friday") is that day, whatever was put as its end.
+  if (f.from && f.to < f.from && (f.intent === "book" || f.intent === "places" || f.intent === "trip")) f.to = f.from;
   if (f.from && f.to && f.from > f.to) { f.from = ""; f.to = ""; }
   if (f.from || f.to) f.month = 0;
   if (f.intent !== "count") f.measure = "none";

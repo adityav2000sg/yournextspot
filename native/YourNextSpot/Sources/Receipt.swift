@@ -352,7 +352,8 @@ struct ReceiptButton: View {
     /// Everyone at the table, you included (1 when it's just your bill).
     var people: Int
     var shared: Bool
-    var onDone: (ReceiptResult) -> Void
+    /// Fills the form in, and says how many dishes were new there.
+    var onDone: (ReceiptResult) -> Int
     @State private var scanning = false
     @State private var choosing = false
     @State private var showPhotos = false
@@ -422,10 +423,10 @@ struct ReceiptButton: View {
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, draft: draft, people: people, shared: shared, tint: tint) { res in
                 read = nil
-                result = res.items.isEmpty
+                let added = onDone(res)
+                result = added == 0
                     ? String(localized: "Added \(Money.exact(res.currency, res.yourCost)) for you.")
-                    : String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
-                onDone(res)
+                    : String(localized: "Added \(added) items, \(Money.exact(res.currency, res.yourCost)) for you.")
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }

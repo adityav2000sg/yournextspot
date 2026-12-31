@@ -64,6 +64,8 @@ struct LogVisitView: View {
     @State private var shownIds: Set<String> = []
     @State private var shownNames: Set<String> = []
     @State private var openedBill: OutingBill?
+    /// Who paid the table's bill, as the tab knows them. Nil: nobody's said, so it's you. "": you each paid.
+    @State private var paidBy: String?
     /// The table's bill, when what you spent is an amount you typed yourself: the form opens on yours, and "Whole table" brings it in.
     @State private var tableBill: OutingBill?
     /// What the cost read on the other side of "Just mine" and "Whole table", so tapping between them loses nothing.
@@ -148,7 +150,7 @@ struct LogVisitView: View {
         [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(compared ? rank ?? -1 : -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
-         String(costIsTable), String(tableSize), splitMode.rawValue, splitValues.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ","), kind?.rawValue ?? "", justMe == true ? "me" : ""].joined(separator: "\u{2}")
+         String(costIsTable), String(tableSize), splitMode.rawValue, splitValues.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ","), kind?.rawValue ?? "", justMe == true ? "me" : "", paidBy ?? "-"].joined(separator: "\u{2}")
     }
     private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
 
@@ -189,6 +191,29 @@ struct LogVisitView: View {
         let here = Set(onVisit.map(\.id))
         return notInBill.contains { $0.id != "me" && !here.contains($0.id) && PastVisits.sameName($0.label, p.label) }
     }
+
+    /// Asked only about a bill friends will see, and that this log puts there. One that's on the visit already has its own
+    /// "Who paid?" on the visit's page.
+    private var asksWhoPaid: Bool {
+        guard costIsTable, justMe != true, !withIds.isEmpty || isShared || sentLink, seated.contains(where: { $0.id != "me" }) else { return false }
+        guard let id = joining?.id ?? editing?.outingId else { return true }
+        return openedBill == nil && (joining != nil || OutingStore.shared.byId[id] != nil) && OutingStore.shared.byId[id]?.bill == nil
+    }
+
+    private func payerKey(_ p: BillSplitEditor.Person) -> String {
+        p.id == "me" ? TabKey.me : p.id.hasPrefix("u:") ? p.id : TabKey.of(userId: nil, name: p.label)
+    }
+
+    /// Whoever's down as paying: you, until somebody else is picked, and again if they come off the bill.
+    private var payer: BillSplitEditor.Person? {
+        if paidBy == "" { return nil }
+        // Picked by name, and tagged as a friend since: still them.
+        if let k = paidBy, let p = seated.first(where: { payerKey($0) == k || k.hasPrefix("n:") && $0.id != "me" && PastVisits.sameName(String(k.dropFirst(2)), $0.label) }) { return p }
+        return seated.first { $0.id == "me" }
+    }
+
+    /// What's saved with the bill.
+    private var payerToSave: String? { payer.map(payerKey) ?? (paidBy == "" ? "" : nil) }
 
     /// One more in the split: somebody on the visit the bill leaves out, or a row for a name.
     private func addToSplit() {
@@ -453,7 +478,7 @@ struct LogVisitView: View {
 
     private var tagFingerprint: String {
         let b = (currentBill.flatMap { try? JSONEncoder().encode($0) }).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        return [withIds.sorted().joined(separator: ","), with.joined(separator: ","), b].joined(separator: "|")
+        return [withIds.sorted().joined(separator: ","), with.joined(separator: ","), b, paidBy ?? "-"].joined(separator: "|")
     }
 
     /// Who came, tidied so each person is there once: a typed name that's a friend becomes that friend (their full
@@ -700,7 +725,7 @@ struct LogVisitView: View {
         d.splitMode = splitMode; d.splitValues = splitValues; d.splitTyped = splitTyped; d.gaveWay = Array(gaveWay)
         d.splitWhole = splitWhole; d.totalLeads = totalLeads; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
         d.openedBill = openedBill; d.tableBill = tableBill; d.tableCost = tableCost; d.ownCost = ownCost
-        d.shareShown = shareShown; d.hadBill = hadBill
+        d.shareShown = shareShown; d.hadBill = hadBill; d.paidBy = paidBy
         return (d, photos)
     }
 
@@ -746,7 +771,7 @@ struct LogVisitView: View {
             shownIds.formUnion(d.shownIds); shownNames.formUnion(d.shownNames); linked = Set(d.linked)
             with = d.with; withIds = d.withIds
             costSymbol = d.costSymbol; receiptTable = d.receiptTable
-            notInBill = d.notInBill; putIn = d.putIn; hadBill = d.hadBill
+            notInBill = d.notInBill; putIn = d.putIn; hadBill = d.hadBill; paidBy = d.paidBy
             openedBill = d.openedBill; tableBill = d.tableBill; tableCost = d.tableCost; ownCost = d.ownCost; shareShown = d.shareShown
             costIsTable = d.costIsTable; tableSize = d.tableSize; splitNames = d.splitNames
             putSplit(d)
@@ -854,7 +879,7 @@ struct LogVisitView: View {
             tableBill = v.clearBill == true ? nil : bill ?? v.outingId.flatMap { OutingStore.shared.byId[$0]?.bill }
             bill = nil
         }
-        hadBill = bill != nil
+        hadBill = bill != nil; paidBy = v.paidBy
         if let bill { loadSplit(bill) }
     }
 
@@ -1048,7 +1073,7 @@ struct LogVisitView: View {
         normalizeWho()
         let picked = photos
         late.saving = true
-        let cost = costAnswers(), bill = currentBill
+        let cost = costAnswers(), bill = currentBill, paid = asksWhoPaid ? payerToSave : nil
         let names = with, ids = withIds
         Task {
             let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
@@ -1075,6 +1100,7 @@ struct LogVisitView: View {
                 let knew = merged.bill != nil || merged.outingId.flatMap({ OutingStore.shared.byId[$0]?.bill }) != nil
                 merged.bill = bill; merged.clearBill = nil
                 merged.newBill = !knew && merged.outingId != nil ? true : nil
+                if !knew { merged.paidBy = paid }
             }
             // Logged as Just me, so what's added here mustn't end up on a visit friends can see.
             if justMe == true { merged.justMe = true; merged.outingId = nil; merged.withIds = [] }
@@ -1189,6 +1215,7 @@ struct LogVisitView: View {
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill && billOnlyYours || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        if !alone, bill != nil { visit.paidBy = asksWhoPaid ? payerToSave : editing.flatMap { e in store.visits.first { $0.id == e.id }?.paidBy } }
         var unsent = false
         if !alone {
             // Said by name, so nobody else goes: a phone that hasn't heard of somebody doesn't take them off.
@@ -1260,6 +1287,9 @@ struct LogVisitView: View {
         }
     }
 
+    /// The visit's there already, just logged or opened to change: the same order for both.
+    private var verdictFirst: Bool { fresh != nil || isEdit }
+
     /// The top of the form: the place, who came, the verdict. In pieces, because the compiler gives up on the whole form as one.
     @ViewBuilder private func opening(_ proxy: ScrollViewProxy) -> some View {
         header.staggerIn(0)
@@ -1272,13 +1302,13 @@ struct LogVisitView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         // The verdict was the last thing you did, so it's still where you left it.
-        if fresh != nil { verdictCard(proxy) }
+        if verdictFirst { verdictCard(proxy) }
         if let joining, !changingWho, !joining.names.isEmpty {
             field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
         } else {
             field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
         }
-        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Add photos")) { photoRow } }
+        if verdictFirst { field(String(localized: "Add photos")) { photoRow } } else { verdictCard(proxy) }
     }
 
     /// When, what kind of outing, and the vibe.
@@ -1345,6 +1375,29 @@ struct LogVisitView: View {
         }
     }
 
+    /// Who paid, so the bill counts in who owes whom. It says you, and there's nothing to do when that's right.
+    private var whoPaid: some View {
+        Menu {
+            MenuItems {
+                ForEach(seated) { p in
+                    Button { paidBy = payerKey(p) } label: { if p.id == payer?.id { Label(p.label, systemImage: "checkmark") } else { Text(p.label) } }
+                }
+                Button { paidBy = "" } label: { if paidBy == "" { Label("We each paid", systemImage: "checkmark") } else { Text("We each paid") } }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text("Who paid?").font(Typo.body).foregroundStyle(Ember.ink)
+                Spacer(minLength: 8)
+                Text(payer?.label ?? (paidBy == "" ? String(localized: "We each paid") : String(localized: "Choose")))
+                    .font(Typo.body.weight(.semibold)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
+                Image(systemName: "chevron.up.chevron.down").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48).contentShape(Rectangle())
+        }
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+        .accessibilityIdentifier("log.payer")
+    }
+
     /// What it cost and who pays what.
     @ViewBuilder private func billFields(_ proxy: ScrollViewProxy) -> some View {
         field(String(localized: "The bill")) {
@@ -1363,6 +1416,7 @@ struct LogVisitView: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
                 .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                if asksWhoPaid { whoPaid }
             }
             ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
                 withAnimation(Weight.settle) {
@@ -1437,7 +1491,7 @@ struct LogVisitView: View {
 
     /// Photos, notes, who can see it, and the way to delete it.
     @ViewBuilder private var closing: some View {
-        if fresh == nil { field(String(localized: "Add photos")) { photoRow } }
+        if !verdictFirst { field(String(localized: "Add photos")) { photoRow } }
         field(String(localized: "Your notes")) {
             TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                 .lineLimit(3...6)

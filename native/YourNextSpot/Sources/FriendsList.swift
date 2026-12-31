@@ -57,7 +57,7 @@ struct AllFriendsView: View {
         }
         .pullToRefresh { await store.pullFriends(); await profiles.loadAll(store.friends) }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
-        .searchable(text: $query, prompt: "Find a friend")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a friend")
         .task(id: profiles.news) { await profiles.loadAll(store.friends) }
     }
 }

@@ -401,7 +401,8 @@ struct VisitDetailView: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? heroHeight - 40 : 420) - 80 } action: { _, s in
             withAnimation(Weight.fade) { scrolled = s }
         }
-        .solidTopEdge()
+        // No edge until the bar has a ground of its own: over the photo it drew a grey strip.
+        .solidTopEdge(scrolled)
         .lightClock(!scrolled && !onStreet, shade: !media.isEmpty || heroPhoto)
         .background(Theme.ground)
         .task { if visit.outingId == nil { await PastVisits.shared.load() } }
@@ -582,7 +583,8 @@ struct VisitDishes: View {
                 }
             }
         }
-        .task(id: store.visits.count) { had = Dictionary(BestDish.make(store.visits, store: store).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+        // Its own dishes too: one added in Edit opens straight away.
+        .task(id: "\(store.visits.count)|" + items.map(\.name).joined(separator: "|")) { had = Dictionary(BestDish.make(store.visits, store: store).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     private func row(_ d: OrderItem, _ mine: BestDish?) -> some View {

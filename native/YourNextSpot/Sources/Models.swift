@@ -2924,6 +2924,9 @@ enum Money {
         return join(symbol, grouped(String(format: "%.\(d)f", v)))
     }
 
+    /// What one visit cost, as its own page says it: 425.50 is never 426, and 45 stays 45.
+    static func paid(_ symbol: String, _ v: Double) -> String { v == v.rounded() ? format(symbol, v) : exact(symbol, v) }
+
     /// 21400 → 21,400. `parse` reads it back.
     private static func grouped(_ n: String) -> String {
         let whole = n.prefix { $0 != "." }, sign = whole.hasPrefix("-") ? "-" : "", figures = Array(whole.drop { $0 == "-" })
@@ -2945,8 +2948,10 @@ enum Money {
 
     private static func join(_ symbol: String, _ n: String) -> String {
         if symbol.isEmpty { return n }
-        return symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) ? "\(n) \(symbol)" : "\(symbol)\(n)"
+        return after(symbol) ? "\(n) \(symbol)" : "\(symbol)\(n)"
     }
+    /// "260.00 AED" but "$260.00": a currency's letters go behind the figure, also beside a field.
+    static func after(_ symbol: String) -> Bool { symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) }
 }
 
 struct Usual {
@@ -2979,4 +2984,12 @@ struct Usual {
         } else { spend = nil }
     }
     var isEmpty: Bool { topOrder == nil && spend == nil }
+}
+
+extension Date {
+    /// "Thursday 1 January", and "1 January 2026" once that could be taken for another year's.
+    var dayWords: String {
+        let near = Calendar.current.isDate(self, equalTo: .now, toGranularity: .year) || abs(timeIntervalSinceNow) < 180 * 86_400
+        return formatted(near ? .dateTime.weekday(.wide).day().month(.wide) : .dateTime.day().month(.wide).year())
+    }
 }

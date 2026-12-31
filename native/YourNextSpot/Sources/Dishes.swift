@@ -4,6 +4,17 @@ import SwiftUI
 // Stored as answers["dishes"] (JSON [{name, qty, star?}]; "star" only when true), with answers["order"] kept as a readable line for older builds
 // and the export: "Iced latte ×1, Chorizo, eggs and avo ×1".
 
+extension [OrderItem] {
+    /// The dishes with a bill's added: what's there stays, a dish that's there already isn't doubled, and an earlier
+    /// photo's own dishes make way for the new one, unless they were changed or starred since. Says which came from this bill.
+    func adding(bill names: [String], instead earlier: [OrderItem]) -> (all: [OrderItem], new: [OrderItem]) {
+        let kept = filter { !earlier.contains($0) }
+        let had = Set(kept.map { PlainQuery.fold($0.name.trimmingCharacters(in: .whitespaces)) })
+        let new = names.filter { !had.contains(PlainQuery.fold($0.trimmingCharacters(in: .whitespaces))) }.map { OrderItem(name: $0) }
+        return (kept + new, new)
+    }
+}
+
 struct OrderItem: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
@@ -113,12 +124,18 @@ struct DishListEditor: View {
             ForEach($items) { $item in
                 // Each row hugs its text: a long dish wraps to three lines at most, never a tall empty box.
                 HStack(alignment: .center, spacing: 12) {
-                    TextField("Dish", text: $item.name, axis: .vertical)
-                        .lineLimit(1...3)
-                        .font(Typo.body).foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // The words set the height, not the field: a field is measured before it knows its width, so a saved
+                    // dish opened twice as tall, and the first tap on Add a dish only made it snap back.
+                    Text(item.name.isEmpty ? " " : item.name)
+                        .font(Typo.body).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .focused($focus, equals: item.id)
+                        .hidden().accessibilityHidden(true)
+                        .overlay(alignment: .leading) {
+                            TextField("Dish", text: $item.name, axis: .vertical)
+                                .lineLimit(1...3)
+                                .font(Typo.body).foregroundStyle(Theme.ink)
+                                .focused($focus, equals: item.id)
+                        }
                     starToggle($item)
                     qtyControl($item).fixedSize()
                 }

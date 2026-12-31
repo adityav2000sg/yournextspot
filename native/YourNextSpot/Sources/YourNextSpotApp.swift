@@ -100,6 +100,8 @@ enum Route: Hashable {
     case visitsWith(String, Experience?)
     /// Every visit of one year.
     case visitsIn(Int)
+    /// The visits behind a number on Passport.
+    case visitsOf(SpotsScope)
     case map
     /// The full map, framed on a crowd of pins from Home.
     case mapAt(lat: Double, lng: Double, span: Double)
@@ -130,6 +132,8 @@ enum Route: Hashable {
     case crew(String)
     /// You and a friend, about places.
     case chat(Friend)
+    /// The chat, at one place's card: a plan on Trips.
+    case plan(Friend, String)
     /// Your verdicts beside the published best lists.
     case critics
     /// Trip mode: your trips, and one of them.
@@ -991,6 +995,7 @@ extension View {
                 case .money: MoneyView()
                 case .bothBeen(let f): BothBeenList(friend: f, rows: FriendProfiles.shared.summary(f, store: Store.shared).bothBeen)
                 case .visitsWith(let name, let e): MySpotsView(mode: .visits, kind: e, scope: SpotsScope(with: [name]))
+                case .visitsOf(let s): MySpotsView(mode: .visits, kind: s.kind, scope: s)
                 case .visitsIn(let y): MySpotsView(mode: .visits, scope: SpotsScope(year: y))
                 case .map: FullMapView()
                 case .mapAt(let lat, let lng, let span):
@@ -1028,6 +1033,7 @@ extension View {
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
                 case .chat(let f): ChatView(friend: f)
+                case .plan(let f, let card): ChatView(friend: f, at: card)
                 case .critics:
                     #if APPCLIP
                     EmptyView()

@@ -104,6 +104,7 @@ struct PlacePage: View {
                 roundActions.padding(.horizontal, Theme.margin).gapAbove(onStreet && !hasHours ? 12 : 24)
                 #if !APPCLIP
                 tableRow.padding(.horizontal, Theme.margin).gapAbove(12)
+                if !closedPlaces.isClosed(place) { PlanRow(place: enriched).padding(.horizontal, Theme.margin).gapAbove(12) }
                 #endif
                 if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(12).transition(.opacity) }
                 if let take { friendLead(take).padding(.horizontal, Theme.margin).gapAbove(32) }

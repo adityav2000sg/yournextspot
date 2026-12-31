@@ -49,6 +49,20 @@ enum Currency {
         return symbols.first { $0.value == t && !["CNY", "LKR", "NPR"].contains($0.key) }?.key
     }
 
+    /// How an amount paid in a country is written down, so it reads back as the same money. US dollars in Singapore go down as
+    /// "100 USD": as "$100" they came back as Singapore's, on the form, in Money and between friends.
+    static func written(_ c: String, in country: String) -> String {
+        let s = symbol(c)
+        return code(forSymbol: s, country: country) == c ? s : c
+    }
+
+    /// One way of writing each kind of money, for sums over many countries: Canada's "$" is C$, "USD" is "$", and yuan, which
+    /// share yen's sign, go by their code.
+    static func apart(_ s: String, country: String) -> String {
+        guard let c = s.isEmpty ? code(forCountry: country) : code(forSymbol: s, country: country) else { return s }
+        return ["CNY", "LKR", "NPR"].contains(c) ? c : symbol(c)
+    }
+
     /// The symbol for what a bill prints: "SGD" and Singapore's "$" are S$, India's "Rs." is ₹. Nothing printed, or a word
     /// that's no currency: the spot's own.
     static func printed(_ s: String, country: String) -> String {
@@ -61,7 +75,7 @@ enum Currency {
         default: break
         }
         guard let c = code(forSymbol: t, country: country), symbols[c] != nil || Locale.commonISOCurrencyCodes.contains(c) else { return own }
-        return symbol(c)
+        return written(c, in: country)
     }
 
     /// Money nobody pays in fractions of.
@@ -119,7 +133,7 @@ struct CostField: View {
 
     private var composed: String {
         guard let v = Double(amount), v > 0 else { return "" }
-        return Money.precise(Currency.symbol(code), v)
+        return Money.precise(Currency.written(code, in: country), v)
     }
 
     var body: some View {
@@ -159,7 +173,7 @@ struct CostField: View {
         .onChange(of: code) { _, c in
             amount = Self.clean(amount, decimals: Currency.digits(code: c))   // yen has no cents
             push()
-            onCurrency(Currency.symbol(c))
+            onCurrency(Currency.written(c, in: country))
         }
         // Something else filled it in (a receipt): show that.
         // Not what this box sent a moment ago: typing may already be past it, and it would come back over the newer number.

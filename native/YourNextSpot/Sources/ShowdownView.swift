@@ -705,14 +705,16 @@ struct SDSwipeCard: View {
     var hint: CGFloat = 0
     /// Cards waiting underneath show only their picture, so nothing peeks through or stacks up.
     var top = true
+    @State private var wordsHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottomLeading) {
                 Theme.inkOnLight   // solid, so the card underneath never shows through
-                PlaceThumb(place: card.place, size: Self.picture, corner: 0, hero: true, words: 0.5)
+                // With no photo the map goes down to the words: stopping halfway left a big black gap between the two.
+                PlaceThumb(place: card.place, size: Self.picture, corner: 0, hero: true, words: 0.5, street: SDFaceOff.street(wordsHeight, 40, g.size.height))
                 VStack(alignment: .leading, spacing: 8) {
-                    if !top { EmptyView() } else if !card.from.isEmpty {
+                    if !card.from.isEmpty {
                         Label(fromLine, systemImage: "bookmark.fill").scaledFont(15, .semibold)
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .glass(Capsule(), dark: true, shadow: false)
@@ -738,6 +740,7 @@ struct SDSwipeCard: View {
                 }
                 .foregroundStyle(.white)
                 .sameInBothModes()   // white words on the picture need the dark glass, in light mode too
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
                 .padding(20)
                 .opacity(top ? 1 : 0)
             }
@@ -930,6 +933,8 @@ struct SDFaceOff: View {
     let now: Double
     var vote: (String) -> Void
 
+    @State private var wordsHeight: [String: CGFloat] = [:]
+
     var body: some View {
         let total = max(1, match.endsAt - match.startsAt)
         let left = max(0, match.endsAt - now)
@@ -952,6 +957,11 @@ struct SDFaceOff: View {
         .sensoryFeedback(.impact(weight: .light), trigger: match.votesA + match.votesB)
     }
 
+    /// How far down a card its map goes: to the words, never less than two fifths. Nil until both are measured.
+    static func street(_ words: CGFloat, _ padding: CGFloat, _ height: CGFloat) -> CGFloat? {
+        words > 0 && height > 0 ? max(0.4, 1 - (words + padding) / height) : nil
+    }
+
     private func side(_ c: SDCard, votes: Int) -> some View {
         let mine = match.myVote == c.id
         let decided = match.winner != nil
@@ -960,12 +970,16 @@ struct SDFaceOff: View {
         let open = live && match.myVote == nil
         return Button { if open { vote(c.id) } } label: {
             ZStack(alignment: .bottomLeading) {
-                PlaceThumb(place: c.place, size: CGSize(width: 720, height: 480), corner: 0, hero: true, words: 0.4)
+                GeometryReader { g in
+                    // Room for the votes from the start, so the map doesn't move when the first one comes in.
+                    PlaceThumb(place: c.place, size: CGSize(width: 720, height: 480), corner: 0, hero: true, words: 0.4, street: Self.street(max(wordsHeight[c.id] ?? 0, 64), 32, g.size.height))
+                }
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         FullName(c.name, step: .title)
                         Text(c.line).font(Typo.secondary).lineLimit(2).opacity(0.85)
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight[c.id] = $0 }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 8) {
                         HStack(spacing: -8) {

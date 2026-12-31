@@ -337,7 +337,7 @@ struct PastVisitsSheet: View {
                 if past.loaded && rows.isEmpty {
                     EmberButton(title: String(localized: "Done"), icon: "checkmark") { dismiss() }
                 } else {
-                    EmberButton(title: String(localized: "Link all"), icon: "link") {
+                    EmberButton(title: rows.count == 1 ? String(localized: "Link this visit") : String(localized: "Link all"), icon: "link") {
                         let n = past.linkAll()
                         linked += n
                         if n > 0 { store.banner = n == 1 ? String(localized: "Linked. They'll see it too.") : String(localized: "Linked \(n) visits. They'll see them too.") }

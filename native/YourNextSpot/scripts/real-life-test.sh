@@ -40,6 +40,10 @@ bill("Mumbai, no paise", ["Butter Chicken  Rs. 650", "Dal Makhani  Rs. 425/-", "
 bill("Delhi, a big table", ["Tasting menu  ₹1,10,000.00", "Total  ₹1,25,000.00"], total: 125000, items: [110000], currency: "₹")
 bill("Dubai", ["Burrata  75.00", "Wagyu Ribeye  1,150.00", "Sub Total  1,225.00", "Total AED  1,225.00"], total: 1225, sub: 1225, items: [75, 1150], currency: "AED")
 bill("New York", ["Cacio e Pepe  $28.00", "Negroni  $18.00", "Subtotal  $46.00", "Sales Tax 8.875%  $4.08", "Total  $50.08"], total: 50.08, sub: 46, items: [28, 18], charges: [4.08], currency: "$")
+bill("Phnom Penh, US$", ["Amok  US$100.00", "Total  US$100.00"], total: 100, items: [100], currency: "USD")
+bill("Toronto, CA$", ["Poutine  CA$18.50", "Total  CA$18.50"], total: 18.5, items: [18.5], currency: "CAD")
+bill("Sydney, AU$ and a code", ["Flat white  AU$5.50", "Total AUD  5.50"], total: 5.5, items: [5.5], currency: "AUD")
+bill("Hong Kong", ["Goose  HK$180.00", "Total  HK$180.00"], total: 180, items: [180], currency: "HK$")
 bill("New York, over a thousand", ["Omakase  1,250.00", "Total  $1,360.94"], total: 1360.94, items: [1250], currency: "$")
 bill("Singapore", ["Chilli Crab  98.00", "Subtotal  98.00", "10% Service Charge  9.80", "9% GST  9.70", "TOTAL  S$117.50"], total: 117.5, sub: 98, items: [98], charges: [9.8, 9.7], currency: "S$")
 bill("Tokyo", ["Ramen  ¥1,200", "Gyoza  ¥450", "Total  ¥1,650"], total: 1650, items: [1200, 450], currency: "¥")
@@ -57,7 +61,13 @@ bill("Money off", ["Steak  1,200.00", "Discount  -200.00", "Voucher  (50.00)", "
 bill("Total with tax in it", ["Laksa  18.00", "Total incl. GST  18.00", "Total GST  1.49"], total: 18, items: [18])
 bill("Total, then its tax", ["Laksa  18.00", "Total  18.00", "Total includes GST  1.49"], total: 18, items: [18])
 bill("Clock", ["Opened 7.45 PM", "Latte  22.00", "Total  22.00"], total: 22, items: [22])
-for (p, c, w) in [("", "IN", "₹"), ("Rs.", "IN", "₹"), ("Rs", "PK", "Rs"), ("$", "SG", "S$"), ("SGD", "SG", "S$"), ("$", "US", "$"), ("Dhs", "AE", "AED"), ("", "AE", "AED"), ("¥", "JP", "¥"), ("TAX", "SG", "S$"), ("€", "ES", "€"), ("£", "SG", "£")] {
+for c in ["USD", "SGD", "HKD", "AUD", "CAD", "NZD", "TWD", "MXN", "BRL", "JPY", "CNY", "INR", "PKR", "LKR", "AED", "GBP", "EUR", "IDR"] { for land in ["SG", "US", "HK", "AU", "CA", "NZ", "TW", "MX", "BR", "JP", "CN", "IN", "PK", "LK", "AE", "GB", "ES", "ID", ""] {
+    check("\(c) paid in \(land) comes back", Currency.code(forSymbol: Currency.written(c, in: land), country: land) ?? "", c)
+} }
+for (t, c, w) in [("$", "US", "$"), ("USD", "SG", "$"), ("$", "CA", Currency.symbol("CAD")), ("¥", "JP", "¥"), ("¥", "CN", "CNY"), ("CNY", "JP", "CNY"), ("JPY", "SG", "¥"), ("Rs", "LK", "LKR"), ("SGD", "SG", "S$"), ("", "AE", "AED"), ("AED", "AE", "AED"), ("??", "SG", "??")] {
+    check("One sum \(t) in \(c)", Currency.apart(t, country: c), w)
+}
+for (p, c, w) in [("", "IN", "₹"), ("Rs.", "IN", "₹"), ("Rs", "PK", "Rs"), ("$", "SG", "S$"), ("SGD", "SG", "S$"), ("$", "US", "$"), ("USD", "KH", Currency.symbol("USD")), ("USD", "SG", "USD"), ("USD", "AE", "$"), ("SGD", "MY", "S$"), ("AUD", "AU", "A$"), ("CNY", "JP", "CNY"), ("CNY", "CN", "¥"), ("USD", "HK", "USD"), ("USD", "US", "$"), ("CAD", "CA", Currency.symbol("CAD")), ("Dhs", "AE", "AED"), ("", "AE", "AED"), ("¥", "JP", "¥"), ("TAX", "SG", "S$"), ("€", "ES", "€"), ("£", "SG", "£")] {
     check("Printed \(p) in \(c)", Currency.printed(p, country: c), w)
 }
 bill("Not money", ["Table 12", "Covers 4", "Tel 04 388 1234", "GSTIN 27AAACT2727Q1ZV", "Latte  22.00", "Croissant  18.00"], total: nil, items: [22, 18])

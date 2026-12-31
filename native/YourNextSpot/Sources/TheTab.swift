@@ -62,7 +62,8 @@ final class TabStore: ObservableObject {
     var sums: [TabPerson.Total] {
         var by: [String: TabPerson.Total] = [:]
         for t in people.flatMap(\.totals) {
-            let k = t.currency + (Currency.digits(t.currency, country: t.country ?? "") == 0 ? "0" : "2")
+            // By what the money is, not how it's written: "$" in New York and "USD" in Singapore are one sum, yen and yuan two.
+            let k = Currency.code(forSymbol: t.currency, country: t.country ?? "") ?? t.currency
             by[k] = .init(currency: t.currency, country: t.country, amount: (((by[k]?.amount ?? 0) + t.amount) * 100).rounded() / 100)
         }
         return by.values.filter { $0.amount != 0 }.sorted { abs($0.amount) > abs($1.amount) }
@@ -485,8 +486,11 @@ struct BillTabRows: View {
                     HStack(spacing: 12) {
                         // Who owes whom, over everything between you: under one bill, a bare amount read as that bill's.
                         if p.totals.count == 1, let t = p.totals.first {
-                            Text(t.amount > 0 ? "\(p.first) owes you \(t.words)" : "You owe \(p.first) \(t.words)").font(.system(.body)).monospacedDigit().foregroundStyle(Ember.ink)
-                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(t.amount > 0 ? "\(p.first) owes you \(t.words)" : "You owe \(p.first) \(t.words)").font(.system(.body)).monospacedDigit().foregroundStyle(Ember.ink)
+                                Text("All your bills together").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            }
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 8)
                         } else {
                             Text("Your tab with \(p.first)").font(.system(.body)).foregroundStyle(Ember.ink)

@@ -510,13 +510,14 @@ extension YearVideo {
 
 /// Passport's one row for the video.
 struct YearVideoRow: View {
+    var year = Facts.thisYear
     @State private var making = false
     var body: some View {
         VStack(spacing: 0) {
-            Button { making = true } label: { PlainRowLabel(title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories")) }
+            Button { making = true } label: { PlainRowLabel(title: year == Facts.thisYear ? String(localized: "My year on the map") : String(localized: "\(String(year)) on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories")) }
                 .buttonStyle(.row)
         }
-        .sheetClearOfPull(isPresented: $making) { YearVideoSheet().environmentObject(Store.shared).environmentObject(Session.shared) }
+        .sheetClearOfPull(isPresented: $making) { YearVideoSheet(year: year).environmentObject(Store.shared).environmentObject(Session.shared) }
     }
 }
 

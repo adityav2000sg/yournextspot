@@ -107,7 +107,7 @@ struct SearchWhenLong: ViewModifier {
     let on: Bool
     @Binding var query: String
     func body(content: Content) -> some View {
-        if on { content.searchable(text: $query, prompt: "Find a friend") } else { content }
+        if on { content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a friend") } else { content }
     }
 }
 

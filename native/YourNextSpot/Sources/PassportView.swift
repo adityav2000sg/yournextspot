@@ -79,7 +79,7 @@ struct PassportView: View {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // Dots with nothing to say about them wait at the foot, with what brings them.
-                            if d.peak != nil || (d.days.max() ?? 0) > 2 { EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.peak != nil || (d.days.max() ?? 0) > 2 { EmberHunger(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             let had = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
                                 ?? BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
                             if !had.isEmpty { EmberDishes(dishes: had, filter: filter, early: d.visits < 3).padding(.horizontal, Theme.margin).gapAbove(Self.section) }

@@ -174,13 +174,18 @@ struct EatingTypeView: View {
                             ForEach(Array(top.enumerated()), id: \.offset) { i, c in
                                 if i > 0 { Hairline() }
                                 let tied = crew.filter { $0.n == c.n }.count > 1
-                                HStack {
-                                    Avatar(friend: store.friends.first { "u:" + $0.id == c.key } ?? Friend(id: c.name, name: c.name), size: 32)
-                                    Text(c.name).font(Typo.body).foregroundStyle(Ember.ink)
-                                    Spacer()
-                                    Text(tied ? "\(c.n) (tied)" : "\(c.n)").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                                // The visits behind the number.
+                                NavigationLink(value: Route.visitsWith(c.name, nil)) {
+                                    HStack(spacing: 12) {
+                                        Avatar(friend: store.friends.first { "u:" + $0.id == c.key } ?? Friend(id: c.name, name: c.name), size: 32)
+                                        Text(c.name).font(Typo.body).foregroundStyle(Ember.ink)
+                                        Spacer()
+                                        Text(tied ? "\(c.n) (tied)" : "\(c.n)").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                                        EmberChevron()
+                                    }
+                                    .padding(.vertical, 8).frame(minHeight: 48).contentShape(Rectangle())
                                 }
-                                .padding(.vertical, 8)
+                                .buttonStyle(.row).accessibilityElement(children: .combine)
                             }
                         }
                     }

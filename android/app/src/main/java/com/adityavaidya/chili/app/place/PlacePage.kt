@@ -122,6 +122,7 @@ object SpotsSetup {
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
         // Home's Surprise and Find a spot's Surprise me.
         com.adityavaidya.chili.app.home.HomeDoors.surprise = { com.adityavaidya.chili.app.surprise.SurpriseDoors.open { com.adityavaidya.chili.app.home.HomeDoors.search(null) } }
+        com.adityavaidya.chili.app.home.HomeDoors.recommend = { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
         com.adityavaidya.chili.app.search.SearchDoors.surprise = { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
         // Test builds' pictures: `--es open logform|lognew|visitpage|moment`.
         if (com.adityavaidya.chili.core.AppConfig.demo) com.adityavaidya.chili.app.friends.DemoOpen.more.apply {
@@ -129,6 +130,7 @@ object SpotsSetup {
             put("logform") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) } }
             put("lognew") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place)) } }
             put("visitpage") { v()?.let { com.adityavaidya.chili.app.log.VisitDoors.open(it) } }
+            put("explore") { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
             put("surprise") { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
             put("moment") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it, moment = true)) } }
         }

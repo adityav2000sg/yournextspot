@@ -59,3 +59,6 @@ light small moment 12 --es tab home --es open moment
 dark big surprise-door 4 --es tab home --es open surprise
 dark big surprise 14 --es tab home --es open surprise
 light small surprise 14 --es tab home --es open surprise
+dark big explore 16 --es tab home --es open explore
+light big explore 16 --es tab home --es open explore
+light small explore 16 --es tab home --es open explore

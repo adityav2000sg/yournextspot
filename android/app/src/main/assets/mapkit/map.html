@@ -129,6 +129,13 @@ window.chili = {
     } catch (e) { bridge.results(ask, "null"); }
   }),
   // A town or area by name, for where to look (never shown on its own).
+  // The city and country at a point (CLGeocoder's reverse lookup on the iPhone).
+  reverse: (ask, lat, lng) => later(() => {
+    new mapkit.Geocoder({ language: bridge.language() }).reverseLookup(new mapkit.Coordinate(lat, lng), (err, data) => {
+      const r = !err && data.results && data.results[0];
+      bridge.results(ask, r ? JSON.stringify([{ name: r.name || "", lat: lat, lng: lng, city: r.locality || r.administrativeArea || "", country: r.countryCode || "", area: r.subLocality || "", region: r.administrativeArea || "" }]) : "[]");
+    });
+  }),
   geocode: (ask, text) => later(() => {
     new mapkit.Geocoder({ language: bridge.language() }).lookup(text, (err, data) => {
       const r = !err && data.results && data.results[0];

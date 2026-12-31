@@ -168,6 +168,7 @@ fun LogHost() {
     LogFormHost()
     VisitHost()
     com.adityavaidya.chili.app.surprise.SurpriseHost()
+    com.adityavaidya.chili.app.explore.ExploreHost()
     // Save to a list, from any page that offers it (PlaceDoors.lists).
     com.adityavaidya.chili.app.spots.SpotsParts.saving?.let { p -> com.adityavaidya.chili.app.spots.SaveToListSheet(p) { com.adityavaidya.chili.app.spots.SpotsParts.saving = null } }
 }

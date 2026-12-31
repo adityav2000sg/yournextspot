@@ -126,6 +126,10 @@ class AppleMapControl {
     suspend fun geocode(text: String): ApplePlace? =
         runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
 
+    /** What's at a point: its city, country, neighbourhood. Null when Apple didn't answer. */
+    suspend fun reverse(lat: Double, lng: Double): ApplePlace? =
+        runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.reverse($n,$lat,$lng)" } ?: "[]").firstOrNull() }.getOrNull()
+
     /** Minutes from one point to another, walking or driving. Null when Apple didn't answer. */
     suspend fun eta(lat: Double, lng: Double, toLat: Double, toLng: Double, walk: Boolean): Double? =
         ask { n -> "chili.eta($n,$lat,$lng,$toLat,$toLng,$walk)" }?.toDoubleOrNull()

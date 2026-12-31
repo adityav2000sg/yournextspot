@@ -174,7 +174,7 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
         until("what she's read") { ((self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["read"] as? String) != nil }
         // She keeps reading to herself: neither of them is told any more.
         app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Report or block"]); shot("live-menu"); XCTAssertFalse(says("Read receipts").exists)
-        app.terminate(); again(ana, "-profile")
+        app.terminate(); again(ana, "-profile", "-tab", "home")
         let privacy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Privacy'")).firstMatch
         XCTAssertTrue(privacy.waitForExistence(timeout: 20)); for _ in 0..<8 where !privacy.isHittable { app.swipeUp() }; ready(privacy); privacy.tap()
         let told = app.switches["Show when I've read a message"].firstMatch

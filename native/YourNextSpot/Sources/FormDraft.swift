@@ -60,6 +60,8 @@ struct FormDraft: Codable {
     var splitTyped: [String] = []
     var gaveWay: [String] = []
     var splitWhole: Double?
+    /// The total was typed last, over the shares.
+    var totalLeads: Bool?
     var splitNames: [String: String] = [:]
     var notInBill: [BillSplitEditor.Person] = []
     var putIn: [BillSplitEditor.Person] = []

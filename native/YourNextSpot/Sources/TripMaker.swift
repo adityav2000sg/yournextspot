@@ -518,7 +518,8 @@ final class TripMaker: ObservableObject {
             if i < 2 { for c in order { open.merge(await self.hours(days, in: c, within: 1, but: Set(open.keys))) { a, _ in a } } }
         }
         guard !Task.isCancelled else { return }
-        guard days.contains(where: { !$0.meals.isEmpty }) else {
+        // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
+        guard days.reduce(0, { $0 + $1.meals.count }) * 3 >= days.count, days.contains(where: { !$0.meals.isEmpty }) else {
             sparse = true
             return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
         }

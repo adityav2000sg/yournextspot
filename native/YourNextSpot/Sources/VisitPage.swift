@@ -68,6 +68,7 @@ struct VisitPage: View {
 /// One dish of yours, by its key: every place you had it.
 struct DishPage: View {
     let key: String
+    var kind: Experience? = nil
     @EnvironmentObject private var store: Store
     @State private var dish: BestDish?
     @State private var looked = false
@@ -79,7 +80,7 @@ struct DishPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
-        .task(id: store.visits.count) { dish = BestDish.make(store.visits, store: store).first { $0.id == key }; looked = true }
+        .task(id: store.visits.count) { dish = BestDish.make(store.visits.filter { kind == nil || $0.place.experience == kind }, store: store).first { $0.id == key }; looked = true }
     }
 }
 

@@ -88,6 +88,14 @@ enum Route: Hashable {
     case visit(String)
     /// A dish you've had, by its key (BestDish.key): every place you had it.
     case dish(String)
+    /// The same, counting one kind of place only (Passport, narrowed to it).
+    case dishIn(String, Experience)
+    /// Everything you've had, or only at one kind of place.
+    case dishes(Experience?)
+    /// What you've spent (Passport).
+    case money
+    /// Every place you and a friend have both been.
+    case bothBeen(Friend)
     /// Every visit with this person on it, or only the ones to one kind of place.
     case visitsWith(String, Experience?)
     /// Every visit of one year.
@@ -978,6 +986,10 @@ extension View {
                 case .place(let p): PlacePage(place: p)
                 case .visit(let id): VisitPage(id: id)
                 case .dish(let key): DishPage(key: key)
+                case .dishIn(let key, let e): DishPage(key: key, kind: e)
+                case .dishes(let e): DishesView(filter: e)
+                case .money: MoneyView()
+                case .bothBeen(let f): BothBeenList(friend: f, rows: FriendProfiles.shared.summary(f, store: Store.shared).bothBeen)
                 case .visitsWith(let name, let e): MySpotsView(mode: .visits, kind: e, scope: SpotsScope(with: [name]))
                 case .visitsIn(let y): MySpotsView(mode: .visits, scope: SpotsScope(year: y))
                 case .map: FullMapView()

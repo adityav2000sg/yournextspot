@@ -237,7 +237,18 @@ struct FollowButton: View {
             if now.youFollow == .none {
                 EmberButton(title: title, height: height, wide: wide) { follow() }
             } else {
-                Button { asking = true } label: { Text(title) }.buttonStyle(.glass(height: height, wide: wide))
+                // The arrow says there's something behind it, and nothing ends on the first tap.
+                Menu {
+                    MenuItems {
+                        Button(now.youFollow == .requested ? "Cancel request" : "Unfollow", systemImage: "person.badge.minus", role: .destructive) { asking = true }.tint(.red)
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(title)
+                        Image(systemName: "chevron.down").scaledFont(11, .bold, cap: 1.35).accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(.glass(height: height, wide: wide))
             }
         }
         .disabled(working)

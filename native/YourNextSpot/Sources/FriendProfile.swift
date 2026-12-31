@@ -144,7 +144,14 @@ struct FriendSummary {
     init(local friend: Friend, store: Store) {
         self.friend = friend
         sharing = true
-        let vs = store.friendVisits.filter { $0.friend.id == friend.id }.sorted { $0.visitDate > $1.visitDate }
+        let common = AppConfig.demo && friend.id == "f-priya" ? Self.demoCommon(store) : []
+        var vs = store.friendVisits.filter { $0.friend.id == friend.id }
+        // What she's been to with you is part of what she's been to.
+        for (i, b) in common.enumerated() where !vs.contains(where: { $0.place.id == b.place.place.id }) {
+            let day = Date.now.addingTimeInterval(-86400 * Double(5 + i * 4))
+            vs.append(FriendVisit(id: "fv-both-\(i)", friend: friend, place: b.place.place, visitDate: day, createdAt: day, rating: Rating(rawValue: b.theirs ?? 4) ?? .goBack, note: ""))
+        }
+        vs.sort { $0.visitDate > $1.visitDate }
         visits = vs
         spots = Set(vs.map { Outlet.key($0.place) }).count
         let groups = Dictionary(grouping: vs.filter { $0.place.cityKey != "Elsewhere" }, by: \.place.cityKey)
@@ -156,15 +163,8 @@ struct FriendSummary {
         type = AppConfig.demo ? Self.demoType[friend.id] : nil
         var seen = Set<String>()
         favourites = FriendVisit.stillLoved(vs).filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
-        #if DEBUG
-        // -demo -friend f-priya -bothBeen: places you've both logged, enough of them for the whole list and its search.
-        bothBeen = AppConfig.demo && Launch.has("-bothBeen") ? store.places.prefix(6).map {
-            .init(place: PlaceDTO($0), mine: store.latestVisit($0)?.rating.rawValue, theirs: Rating.goBack.rawValue, myVisits: 1, theirVisits: 1, lastAt: nil)
-        } : []
-        #else
-        bothBeen = []
-        #endif
-        taste = AppConfig.demo ? Self.demoTaste[friend.id] : nil
+        bothBeen = common
+        taste = AppConfig.demo ? (friend.id == "f-priya" ? Self.demoMatch(common) : Self.demoTaste[friend.id]) : nil
         // Demo: Priya's account is public, everyone else's private.
         publicProfile = AppConfig.demo && friend.id == "f-priya"
         friendCount = AppConfig.demo ? (friend.id == "f-priya" ? 6 : 14) : nil
@@ -183,13 +183,25 @@ extension FriendSummary {
                                       fact: "6 bars off the best-of lists, 4 from Asia's 50 Best Bars 2026.",
                                       quip: "You've started judging garnishes.", count: 6)]),
     ]
-    /// Demo: Priya with a number to show, Arjun one place short of one.
+    /// Demo: Arjun is one place short of a match.
     static let demoTaste: [String: FriendProfile.Taste] = [
-        "f-priya": .init(shared: 7, agreement: 82,
-                         bothLoved: ["cicheti", "kiln", "atlas-bar"].map { TasteTwin.Spot(name: DemoSpots.place($0).name, city: DemoSpots.place($0).city) },
-                         splits: [.init(name: "Bao Soho", city: "London", mine: 2, theirs: 5)]),
         "f-arjun": .init(shared: 2, agreement: nil, bothLoved: [.init(name: "Dishoom Shoreditch", city: "London")], splits: []),
     ]
+    /// Demo: the places you and Priya have both been, with what she thought and how often she went. Yours come from your own visits.
+    @MainActor static func demoCommon(_ store: Store) -> [FriendProfile.Both] {
+        let hers: [(String, Int, Int)] = [("cicheti", 5, 2), ("atlas-bar", 5, 1), ("kiln", 5, 1), ("jigger", 4, 1), ("atlas-coffee", 5, 7), ("bao", 5, 1), ("common-man", 5, 1), ("maxwell", 5, 1)]
+        return hers.compactMap { id, verdict, times in
+            let p = DemoSpots.place(id), mine = store.visits.filter { $0.place.id == p.id }.sorted { $0.visitDate > $1.visitDate }
+            guard let last = mine.first else { return nil }
+            return .init(place: PlaceDTO(p), mine: last.rating.rawValue, theirs: verdict, myVisits: mine.count, theirVisits: times, lastAt: last.visitDate)
+        }
+    }
+    /// The server's own sum (tasteTwin.ts), for the demo.
+    static func demoMatch(_ both: [FriendProfile.Both]) -> FriendProfile.Taste {
+        let gaps = both.map { 1 - Double(abs(($0.mine ?? 0) - ($0.theirs ?? 0))) / 4 }
+        return .init(shared: both.count, agreement: both.count < TasteMatch.threshold ? nil : Int((gaps.reduce(0, +) / Double(both.count) * 100).rounded()),
+                     bothLoved: both.filter { $0.mine == 5 && $0.theirs == 5 }.prefix(3).map { .init(name: $0.place.name, city: $0.place.city) }, splits: [])
+    }
 }
 
 @MainActor
@@ -268,6 +280,9 @@ struct FriendProfileView: View {
     @State private var showAll = false
     /// Their big name has gone under the bar: the bar says it from there.
     @State private var pastName = false
+    /// The type's art behind the name is dark or light: the words over it follow it.
+    @State private var artDark: Bool?
+    @Environment(\.colorScheme) private var scheme
     /// A city picked in the Cities row: Recent spots show only that city. nil is everywhere.
     @State private var city: String?
     private func inCity(_ p: Place) -> Bool { city.map { p.cityKey == $0 || p.city == $0 } ?? true }
@@ -290,12 +305,11 @@ struct FriendProfileView: View {
     var body: some View {
         let s = profiles.summary(friend, store: store)
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
                 header(s)
                 if Follows.on {
                     person(s)
                 } else if !store.friends.contains(where: { $0.id == friend.id }) && (!store.friends.isEmpty || store.friendsLoaded) {
-                    typeHero(s)
                     if store.incoming.contains(where: { $0.id == friend.id }) {
                         note(String(localized: "\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots."))
                         EmberButton(title: String(localized: "Accept"), icon: "checkmark") { Task { await store.acceptRequest(friend) } }
@@ -306,7 +320,6 @@ struct FriendProfileView: View {
                         note(String(localized: "You're not friends any more, so their spots are hidden."))
                     }
                 } else if !s.sharing {
-                    typeHero(s)
                     note(String(localized: "Keeps their visits to themselves."))
                 } else {
                     passport(s)
@@ -319,16 +332,12 @@ struct FriendProfileView: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 48 } action: { _, past in withAnimation(Weight.fade) { pastName = past } }
         .navigationTitle(pastName ? friend.name : "")
         .navigationBarTitleDisplayMode(.inline)
-        .groundBar()
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(pastName ? .visible : .hidden, for: .navigationBar)
+        .solidTopEdge(pastName)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if isFriend || page != nil {
-                if isFriend, Chats.isOn {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink(value: Route.chat(friend)) { Image(systemName: "bubble.left").foregroundStyle(Ember.ink) }
-                            .accessibilityLabel("Message \(TasteMatch.first(friend.name))")
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         MenuItems {
@@ -394,15 +403,19 @@ struct FriendProfileView: View {
                 FollowNumbers(owner: friend, spots: p.open ? nil : p.spots, followers: a, following: b, open: p.listsOpen)
             }
             if now.followsYou == .requested { asksYou }
-            FollowButton(person: friend, chosen: p.account != nil, last: p.relation, wide: true) { Task { await load() } }
+            HStack(spacing: 12) {
+                if isFriend { MessageButton(friend: friend) }
+                FollowButton(person: friend, chosen: p.account != nil, last: p.relation, height: 52, wide: true) { Task { await load() } }
+            }
             if isFriend || p.open {
-                if s.sharing { passport(s) } else { typeHero(s); note(String(localized: "Keeps their visits to themselves.")) }
+                if s.sharing { passport(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
             } else {
                 locked(p, now)
             }
         } else if isFriend {
             // Friends are kept on this phone, so there's something to show while it loads, or with no connection.
-            if s.sharing { passport(s) } else { typeHero(s); note(String(localized: "Keeps their visits to themselves.")) }
+            MessageButton(friend: friend)
+            if s.sharing { passport(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
         } else if failed {
             LoadFailedRow { await load() }
         } else {
@@ -419,8 +432,6 @@ struct FriendProfileView: View {
                 .accessibilityHint("Hides the request. They aren't told.")
             YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { answer(true) }
         }
-        .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
     private func answer(_ yes: Bool) { Task { await follows.answer(friend, yes: yes); await load() } }
 
@@ -439,18 +450,32 @@ struct FriendProfileView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Why you match, then where they go. Somebody you're only looking at: where they go first, and the match once there is one.
     @ViewBuilder private func passport(_ s: FriendSummary) -> some View {
         let match = taste(s)
-        if isFriend, let match { TasteMatchHero(friend: friend, taste: match, onShare: { shareMatch(match) }) }
-        stats(s)
-        // What they've been up to comes first; their map, what you share and their type follow.
-        if s.cityRows.count > 1 { citiesRow(s) }
-        recent(s)
-        // Somebody you're only looking at: Follow is the one red thing up there, and a match shows once there is one.
-        if !isFriend, let match, shareCard(match) != nil { TasteMatchHero(friend: friend, taste: match, onShare: { shareMatch(match) }) }
-        if !s.visits.isEmpty { mapCard(s) }
-        if !s.bothBeen.isEmpty { bothBeen(s) }
-        typeHero(s)
+        if isFriend, let match { matchPart(match, s) }
+        places(s)
+        if !isFriend, let match, shareCard(match) != nil { matchPart(match, s) }
+    }
+
+    private func matchPart(_ t: FriendProfile.Taste, _ s: FriendSummary) -> some View {
+        TasteMatchPart(friend: friend, taste: t, both: s.bothBeen, onShare: { shareMatch(t) }).padding(.top, 8)   // 24 and 8: a part of its own
+    }
+
+    /// Their numbers, their cities, the map and their latest, as one part.
+    private func places(_ s: FriendSummary) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Where \(first) goes").typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            if s.visits.isEmpty {
+                Text("Nothing logged yet.").font(.system(.body)).foregroundStyle(Ember.ink2)
+            } else {
+                stats(s)
+                mapCard(s)
+                if s.cityRows.count > 1 { citiesRow(s) }
+                recent(s)
+            }
+        }
+        .padding(.top, 8)
     }
 
     // MARK: Taste match
@@ -482,22 +507,40 @@ struct FriendProfileView: View {
                           title: String(localized: "Our taste match"), counts: .taste)
     }
 
+    /// Who they are: their face, their name, and their eating type with its own art behind it, as on your Passport.
     private func header(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 16) {
-                Avatar(friend: friend, size: 72)
+            Avatar(friend: friend, size: 88)
+            VStack(alignment: .leading, spacing: 4) {
+                FullName(friend.name, step: .large).foregroundStyle(Ember.ink)
+                if let u = page?.person.username ?? friend.username { Text(verbatim: "@" + u).font(.system(.body)).foregroundStyle(Ember.ink2) }
+            }
+            if let t = s.type {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(friend.name).typo(.title).lineLimit(2).minimumScaleFactor(0.7)
-                    if let u = page?.person.username ?? friend.username { Text(verbatim: "@" + u).font(Typo.secondary).foregroundStyle(Ember.ink2) }
-                    if let since = s.since, !s.partial {
-                        Text("On Chili since \(since.formatted(Self.monthYear))").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                    }
-                    if let k = page?.followedBy, let line = Self.followedBy(k) { Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
-                    if page?.account == nil, let n = s.friendCount, isFriend { friendsStat(n, open: s.publicProfile) }
+                    Text(t.name).typo(.group).foregroundStyle(Ember.ink)
+                    // Their top cred, the same quiet way as yours.
+                    Text(Cred.also(t.creds, max: 1) ?? String(localized: "\(first)'s eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if let since = s.since, !s.partial { Text("On Chili since \(since.formatted(Self.monthYear))") }
+                if let k = page?.followedBy, let line = Self.followedBy(k) { Text(line).fixedSize(horizontal: false, vertical: true) }
+                if page?.account == nil, let n = s.friendCount, isFriend { friendsStat(n, open: s.publicProfile) }
+            }
+            .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 8)
+        .environment(\.colorScheme, s.type == nil ? scheme : artDark.map { $0 ? .dark : .light } ?? scheme)
+        .background(alignment: .top) {
+            if let t = s.type {
+                // From behind the status bar, edge to edge: nothing cuts the art but the screen.
+                TypeBackdrop(key: t.key, card: t.card, height: 460, artDark: $artDark)
+                    .padding(.horizontal, -Theme.margin).offset(y: -130)
             }
         }
-        .padding(.top, 8)
     }
 
     /// The server sends the first of the month to people who aren't friends, so it's read where the server is.
@@ -538,41 +581,25 @@ struct FriendProfileView: View {
         }
     }
 
-    /// Their type the way yours leads your Passport: its art in its own colour, fading into the page.
-    @ViewBuilder private func typeHero(_ s: FriendSummary) -> some View {
-        if let t = s.type {
-            // Their top cred, the same quiet way as yours: one line of plain text, nothing more next to the taste match.
-            let also = Cred.also(t.creds, max: 1)
-            TypeHero(key: t.key, title: t.name, card: t.card,
-                     eyebrow: String(localized: "\(FirstName.of(friend.name))'s eating type"),
-                     also: also, height: 420, oneLine: true, textTop: 176)
-                // Edge to edge, like yours on Passport: nothing cuts the art but the screen.
-                .padding(.horizontal, -Theme.margin)
-        }
-    }
-
     private func stats(_ s: FriendSummary) -> some View {
-        HStack(spacing: 0) {
-            stat(s.spots, countLabel(String(localized: "\(s.spots) spots")))
-            Divider().frame(height: 34)
-            stat(s.cities, countLabel(String(localized: "\(s.cities) cities")))
-            Divider().frame(height: 34)
-            stat(s.monthSpots, String(localized: "this month"))
-        }
-        .padding(.vertical, 16)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .padding(.bottom, s.partial ? 36 : 0)   // design-ok: its line, and 32 before what's next
-        .overlay(alignment: .bottomLeading) {
-            if s.partial { Text("From their latest posts").font(.footnote).foregroundStyle(Ember.ink2).padding(.bottom, 12) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                stat(s.spots, countLabel(String(localized: "\(s.spots) spots")))
+                Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                stat(s.cities, countLabel(String(localized: "\(s.cities) cities"))).padding(.leading, 16)
+                Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                stat(s.monthSpots, String(localized: "this month")).padding(.leading, 16)
+            }
+            if s.partial { Text("From their latest posts").font(.footnote).foregroundStyle(Ember.ink2) }
         }
     }
 
     private func stat(_ n: Int, _ label: String) -> some View {
-        VStack(spacing: 4) {
-            Text(n.formatted()).typo(.section).foregroundStyle(Theme.ink)
-            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(n.formatted()).typo(.title).foregroundStyle(Ember.ink)
+            Text(label).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -625,8 +652,6 @@ struct FriendProfileView: View {
     }
 
     private func citiesRow(_ s: FriendSummary) -> some View {
-        VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: String(localized: "Cities"))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(s.cityRows, id: \.self) { c in
@@ -635,14 +660,12 @@ struct FriendProfileView: View {
                             withAnimation(Weight.settle) { city = on ? nil : c.name; showAll = false }
                         } label: {
                             HStack(spacing: 4) {
-                                let flag = City.flag(c.country ?? "")
-                                if !flag.isEmpty { Text(flag) }
                                 Text(locCity(c.name)).font(.system(.subheadline, weight: .semibold))
-                                Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Ember.selectedText.opacity(0.8) : .secondary)
+                                Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Ember.selectedText.opacity(0.8) : Ember.ink2)
                             }
                             .foregroundStyle(on ? Ember.selectedText : Theme.ink)
-                            .padding(.horizontal, 12).frame(minHeight: 36)
-                            .background(on ? Ember.selectedFill : Ember.solidGlass, in: Capsule())
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .background(on ? Ember.selectedFill : Ember.wash, in: Capsule())
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -651,49 +674,24 @@ struct FriendProfileView: View {
                 }
             }
             .scrollClipDisabled()
-        }
-    }
-
-    private func bothBeen(_ s: FriendSummary) -> some View {
-        let total = max(s.bothBeen.count, profiles.bothCount(friend) ?? 0)
-        return VStack(alignment: .leading, spacing: Theme.inside) {
-            HStack {
-                SectionHeader(title: String(localized: "You've both been"))
-                Spacer()
-                if total > 3 {
-                    NavigationLink {
-                        BothBeenList(friend: friend, rows: s.bothBeen)
-                    } label: {
-                        Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
-                    }
-                }
-            }
-            VStack(spacing: 0) {
-                ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Hairline().padding(.leading, 16) }
-                    ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
-                }
-            }
-            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        }
     }
 
     private func recent(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             let visits = s.visits.filter { inCity($0.place) }
-            SectionHeader(title: city.map { String(localized: "Recent in \(locCity($0))") } ?? String(localized: "Recent spots"))
+            Text(city.map { String(localized: "Recent in \(locCity($0))") } ?? String(localized: "Recent spots")).typo(.group).foregroundStyle(Ember.ink)
+                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             if visits.isEmpty {
                 Text(city == nil ? "Nothing logged yet." : "Nothing in \(locCity(city ?? "")) yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             } else {
                 VStack(spacing: 0) {
                     let shown = showAll ? visits : Array(visits.prefix(8))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
-                        ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
+                        ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.row)
                             .lineAbove(i > 0)
                             .swipeRow("profile-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
                 }
-                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 if visits.count > 8 && !showAll {
                     Button("Show all \(visits.count)") { withAnimation(Weight.settle) { showAll = true } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
@@ -703,9 +701,8 @@ struct FriendProfileView: View {
     }
 
     private func note(_ t: String) -> some View {
-        Text(t).font(Typo.body).foregroundStyle(Ember.ink2)
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        Text(t).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -740,7 +737,7 @@ struct CompactVisitRow: View {
             .words()
             Text(shortWhen).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }
@@ -778,31 +775,34 @@ struct FeedVisitRow: View {
     }
 }
 
-/// One place you've both been: both verdicts, and how often when it's more than once.
+/// One place you've both been: whose verdict is which, each beside its mark, and how often when it's more than once.
 struct BothBeenRow: View {
     let friend: Friend
     let both: FriendProfile.Both
-    private var first: String { FirstName.of(friend.name) }
-    private var line: String {
-        func part(_ who: String, _ v: Int?, _ n: Int?) -> String? {
-            guard let v, let r = Rating(rawValue: v) else { return nil }
-            return "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")
-        }
-        return [part(String(localized: "You"), both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: ", ")
-    }
     var body: some View {
-        HStack(spacing: 12) {
-            PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
+        HStack(spacing: 16) {
+            PlaceThumb(place: both.place.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
-                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                // Both verdicts in full, on two lines when they need it: the friend's was the one cut off.
-                Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink)
+                verdict(String(localized: "You"), both.mine, both.myVisits)
+                verdict(FirstName.of(friend.name), both.theirs, both.theirVisits)
             }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .words()
+            EmberChevron()
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+    @ViewBuilder private func verdict(_ who: String, _ v: Int?, _ n: Int?) -> some View {
+        if let v, let r = Rating(rawValue: v) {
+            HStack(spacing: 8) {
+                RatingMark(rating: r, size: 18)
+                Text(verbatim: "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+        }
     }
 }
 
@@ -825,15 +825,14 @@ struct BothBeenList: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
-                            if i > 0 { Hairline().padding(.leading, 16) }
-                            ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+                            ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.row)
+                                .lineBelow(i < shown.count - 1)
                         }
                     }
-                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(16)
+            .padding(.horizontal, Theme.margin).padding(.vertical, 12)
         }
         .background(Theme.ground)
         .searchable(text: $query, prompt: "Search places")

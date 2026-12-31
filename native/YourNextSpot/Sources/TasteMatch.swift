@@ -1,8 +1,7 @@
 import SwiftUI
 
 // MARK: - Taste match on a friend's profile: the flagship moment.
-// A short ember band: both of you, the match counting up, a named verdict and a share button. Short on purpose, so their
-// latest spots are on the first screen.
+// The number and why: which places you both love, where you disagree. TasteTalk.swift works the lines out.
 
 enum TasteMatch {
     /// Shared places it takes before there's a number (the server's threshold too).
@@ -55,118 +54,179 @@ enum TasteMatch {
     #endif
 }
 
-/// A press that gives a little and taps, for tiles and the number.
-struct TastePressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .weightedPress(configuration.isPressed, feel: PressFeel.secondary)
-    }
-}
-
-struct TasteMatchHero: View {
+/// Why you match, straight on the page: the number, what it counts, the places you both love, where you disagree, and at most
+/// two things the count shows about the two of you. Under three places in common, the ones there are and how many it takes.
+struct TasteMatchPart: View {
     let friend: Friend
     let taste: FriendProfile.Taste
+    /// Every place you've both been, loved first. Empty from an older server: then it's only what `taste` says.
+    let both: [FriendProfile.Both]
     var onShare: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Int
     @State private var landed = 0
 
-    init(friend: Friend, taste: FriendProfile.Taste, onShare: @escaping () -> Void) {
+    init(friend: Friend, taste: FriendProfile.Taste, both: [FriendProfile.Both], onShare: @escaping () -> Void) {
         self.friend = friend; self.taste = taste; self.onShare = onShare
-        let a = taste.agreement ?? 0
+        let rated = both.filter { $0.mine != nil && $0.theirs != nil }
+        // The number and the lines under it always count the same places, or the lines stay away.
+        self.both = rated.count == taste.shared ? rated : []
         let counts = !UIAccessibility.isReduceMotionEnabled && !TasteMatch.hasCounted(friend.id)
-        _shown = State(initialValue: counts ? 0 : a)
+        _shown = State(initialValue: counts ? 0 : taste.agreement ?? 0)
     }
 
     private var them: String { TasteMatch.first(friend.name) }
     private var agreement: Int? { taste.shared >= TasteMatch.threshold ? taste.agreement : nil }
-    private let cream = Ember.cream
+    private var talk: TasteTalk {
+        TasteTalk(rows: both.map { .init(name: $0.place.name, kind: $0.place.experience.rawValue, mine: $0.mine ?? 0, theirs: $0.theirs ?? 0,
+                                         myVisits: $0.myVisits ?? 1, theirVisits: $0.theirVisits ?? 1) })
+    }
 
     var body: some View {
-        Group {
-            if let a = agreement { score(a) } else { locked }
+        VStack(alignment: .leading, spacing: 24) {
+            if let a = agreement { match(a) } else { soon }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.colorScheme, .dark)
-        .background(Ember.yes, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .sensoryFeedback(.impact(weight: .medium), trigger: landed)
-        .task(id: taste.agreement) { await countUp(force: false) }
+        .task(id: taste.agreement) { await countUp() }
     }
 
-    // MARK: Parts
+    // MARK: Three or more places in common
 
-    private var faces: some View {
-        HStack(spacing: -12) {
-            MyFace(size: 38).overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
-            Avatar(friend: friend, size: 38).overlay(Circle().strokeBorder(Ember.cream, lineWidth: 2))
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func score(_ a: Int) -> some View {
-        let v = TasteMatch.verdict(a)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                faces
-                Text("You and \(them)").font(.system(.headline)).foregroundStyle(cream).lineLimit(1)
-                Spacer(minLength: 0)
-                Button(action: onShare) { IconCircleLabel(icon: "square.and.arrow.up", size: 38) }
-                    .buttonStyle(.circle(.light))
-                    .accessibilityLabel("Share your match")
+    @ViewBuilder private func match(_ a: Int) -> some View {
+        let v = TasteMatch.verdict(a), t = talk
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                Text("You and \(them)").typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                IconCircle(icon: "square.and.arrow.up", label: String(localized: "Share your match"), size: 44, action: onShare)
             }
             HStack(alignment: .center, spacing: 16) {
                 number(a)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(v.name).typo(.group).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
-                    Text("Taste match, from \(taste.shared) places you've both been").font(Typo.secondary).foregroundStyle(.white.opacity(0.78))
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(v.name).typo(.group).foregroundStyle(Ember.ink)
+                    Text(both.isEmpty ? String(localized: "Taste match, from \(taste.shared) places you've both been")
+                         : t.same == taste.shared ? String(localized: "Same verdict at all \(taste.shared) places you've both been")
+                         : String(localized: "Same verdict at \(t.same) of the \(taste.shared) places you've both been"))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)   // no Spacer: its gap cost the words a third line on a small iPhone
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Taste match \(a) percent. \(v.name). From \(taste.shared) places you've both been")
         }
-    }
-
-    @ViewBuilder private func number(_ a: Int) -> some View {
-        let text = ZStack(alignment: .leading) {
-            // The final width holds the space, so the line doesn't jump while it counts.
-            Text("\(a)%").hidden()
-            Text("\(shown)%")
-        }
-        .typo(.hero).monospacedDigit()
-        .foregroundStyle(cream)
-        .lineLimit(1).minimumScaleFactor(0.5)
-        #if DEBUG
-        // DEBUG: tap the number to watch it count again.
-        Button { Task { await countUp(force: true) } } label: { text }.buttonStyle(TastePressStyle())
-        #else
-        text
-        #endif
-    }
-
-    private var locked: some View {
-        let short = max(1, TasteMatch.threshold - taste.shared)
-        return HStack(spacing: 12) {
-            faces
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Taste match").font(.system(.headline)).foregroundStyle(cream)
-                Text("\(short) more places in common unlocks it").font(.system(.subheadline)).foregroundStyle(.white.opacity(0.82))
-                    .fixedSize(horizontal: false, vertical: true)
+        let loved = t.loved.prefix(4).map { Shared(id: $0, both: both[$0]) }
+        if !loved.isEmpty {
+            part(t.bothObsessed ? String(localized: "You both love") : String(localized: "You'd both go back to")) {
+                Pairs(items: loved) { s in
+                    ZoomLink(value: Route.place(s.both.place.place)) {
+                        SpotTile(place: s.both.place.place, line: s.both.place.city.map { locCity($0) }, height: 180, step: .group)
+                            .frame(maxHeight: .infinity)
+                    }
+                    .buttonStyle(.pressable)
+                }
             }
-            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        let apart = t.apart.prefix(3).map { Shared(id: $0, both: both[$0]) }
+        if !apart.isEmpty {
+            part(String(localized: "Where you disagree")) {
+                VStack(spacing: 0) {
+                    ForEach(apart) { s in
+                        ZoomLink(value: Route.place(s.both.place.place)) { BothBeenRow(friend: friend, both: s.both) }.buttonStyle(.row)
+                            .lineBelow(s.id != apart.last?.id)
+                    }
+                }
+            }
+        }
+        ForEach(Array(t.lines.enumerated()), id: \.offset) { _, l in
+            let w = words(l)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(w.title).typo(.group).foregroundStyle(Ember.ink)
+                Text(w.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
+        if both.count > loved.count + apart.count { all }
+    }
+
+    private struct Shared: Identifiable { let id: Int; let both: FriendProfile.Both }
+
+    private func part<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    private var all: some View {
+        NavigationLink { BothBeenList(friend: friend, rows: both) } label: {
+            LinkLabel(title: String(localized: "All \(both.count) places you've both been"))
+        }
+        .buttonStyle(.textLink)
+    }
+
+    private func words(_ l: TasteTalk.Line) -> (title: String, detail: String) {
+        switch l {
+        case .harder(let me, let n, let of):
+            return (me ? String(localized: "You're harder to please") : String(localized: "\(them) is harder to please"),
+                    n == of ? (me ? String(localized: "Every time your verdicts differ, yours is the lower one.") : String(localized: "Every time your verdicts differ, \(them)'s is the lower one."))
+                    : me ? String(localized: "Your verdict is the lower one at \(n) of the \(of) places where they differ.")
+                    : String(localized: "\(them)'s verdict is the lower one at \(n) of the \(of) places where they differ."))
+        case .kinds(let best, let same, let of, let worst, let worstSame, let worstOf):
+            let a = Experience(rawValue: best) ?? .restaurant, b = Experience(rawValue: worst) ?? .restaurant
+            let title = switch a {
+            case .restaurant: String(localized: "You agree most on restaurants")
+            case .coffee: String(localized: "You agree most on cafés")
+            case .bar: String(localized: "You agree most on bars")
+            }
+            return (title, String(localized: "\(a.name): same verdict at \(same) of \(of). \(b.name): \(worstSame) of \(worstOf)."))
+        case .regular(let name, let theirs, let mine):
+            return (String(localized: "\(them) goes to \(name) a lot"), String(localized: "\(theirs) visits to your \(mine)."))
+        }
+    }
+
+    private func number(_ a: Int) -> some View {
+        ZStack(alignment: .leading) {
+            // The final width holds the space, so the line doesn't jump while it counts.
+            Text(verbatim: "\(a)%").hidden()
+            Text(verbatim: "\(shown)%")
+        }
+        .typo(.poster).monospacedDigit()
+        .foregroundStyle(Ember.ember)
+        .lineLimit(1).fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    // MARK: Fewer
+
+    private var soon: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("You and \(them)").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            if taste.shared == 0 {
+                Text("No places in common yet.").font(.system(.body)).foregroundStyle(Ember.ink)
+            }
+            if !both.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(both.indices, id: \.self) { i in
+                        ZoomLink(value: Route.place(both[i].place.place)) { BothBeenRow(friend: friend, both: both[i]) }.buttonStyle(.row)
+                            .lineBelow(i < both.count - 1)
+                    }
+                }
+            }
+            Text("After \(TasteMatch.threshold) places in common, you see how alike your taste is.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Count-up
 
-    private func countUp(force: Bool) async {
+    private func countUp() async {
         guard let a = agreement else { return }
-        if reduceMotion { shown = a; return }
-        if !force && TasteMatch.hasCounted(friend.id) { shown = a; return }
+        if reduceMotion || TasteMatch.hasCounted(friend.id) { shown = a; return }
         TasteMatch.markCounted(friend.id)
         shown = 0
         try? await Task.sleep(for: .milliseconds(250))

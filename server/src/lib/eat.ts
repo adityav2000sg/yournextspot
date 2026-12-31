@@ -3,8 +3,8 @@ import { addDays, sgDay } from "./growthDays.js";
 import { cityKey, guideCities, guideFor } from "./guide.js";
 
 /**
- * The page behind the code on the hoodie, which reads "The best coffee in this city is at". Coffee where we have a real
- * list of cafés, food where we don't, and never bars, so it suits anyone who scans.
+ * The page behind the codes on the two hoodies, "The best coffee I've had is at" and "The best food I've had is at".
+ * Coffee needs a real list of cafés, so a city without one gets food. Never bars, so it suits anyone who scans.
  */
 export type EatPlace = { name: string; line: string };
 export type EatKind = "coffee" | "food";
@@ -12,19 +12,19 @@ export type EatCity = { kind: EatKind; places: EatPlace[] };
 const SHOWN = 14, CAFES = 3, TABLES = 5;
 
 const byCity = new Map<string, EatCity>();
-export function eatCity(city: string): EatCity {
-  const key = cityKey(city);
-  const had = byCity.get(key);
+export function eatCity(city: string, want: EatKind = "coffee"): EatCity {
+  const key = cityKey(city), id = `${want}|${key}`;
+  const had = byCity.get(id);
   if (had) return had;
   // Names in Latin letters only, because the page is in English and the name is the whole screen.
   const all = guideFor(key).filter((p) => /\p{Script=Latin}/u.test(p.name));
   // The strongest vote first for coffee, because the hoodie says "best". Everyday tables first for food: somebody hungry
   // wants tonight's dinner, not a table in three months.
   const coffee = all.filter((p) => p.kind === "coffee"), food = all.filter((p) => p.kind === "restaurant");
-  const kind: EatKind = coffee.length >= CAFES ? "coffee" : "food";
+  const kind: EatKind = want === "coffee" ? (coffee.length >= CAFES ? "coffee" : "food") : food.length >= TABLES ? "food" : "coffee";
   const picked = kind === "coffee" ? coffee : [...food.filter((p) => p.everyday), ...food.filter((p) => !p.everyday)];
   const out = { kind, places: picked.slice(0, SHOWN).map((p) => ({ name: p.name, line: p.line })) };
-  if (guideCities().includes(key)) byCity.set(key, out);
+  if (guideCities().includes(key)) byCity.set(id, out);
   return out;
 }
 

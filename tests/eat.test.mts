@@ -16,12 +16,14 @@ test("a phone's time zone finds the city, asks when it could be several, or find
 test("every city has enough places, coffee where we have a list of cafés, and none twice", () => {
   assert.ok(eatCities().length > 60);
   for (const c of eatCities()) {
-    const { kind, places: p } = eatCity(c);
+    for (const { kind, places: p } of [eatCity(c), eatCity(c, "food")]) {
     assert.ok(p.length >= (kind === "coffee" ? 3 : 5) && p.length <= 14, c);
     assert.equal(new Set(p.map((x) => x.name)).size, p.length, c);
     assert.ok(p.every((x) => x.name && x.line), c);
+    }
   }
   for (const c of ["dubai", "new delhi", "mumbai", "bengaluru", "singapore", "london"]) assert.equal(eatCity(c).kind, "coffee", c);
+  for (const c of ["dubai", "new delhi", "mumbai", "bengaluru", "singapore", "london", "new york"]) assert.equal(eatCity(c, "food").kind, "food", c);
   assert.equal(eatCity("kolkata").kind, "food");
   assert.deepEqual(eatCity("nowhere at all").places, []);
 });
@@ -34,6 +36,9 @@ test("the printed address always answers, and the page is safe with whatever is 
   try {
     const w = await get("/w");
     assert.equal(w.status, 302); assert.equal(w.headers.get("location"), "/eat?f=h"); assert.equal(w.headers.get("cache-control"), "no-store");
+    const f = await get("/W/F");
+    assert.equal(f.status, 302); assert.equal(f.headers.get("location"), "/eat?f=h&k=food");
+    assert.match(await (await get("/eat?f=h&k=food")).text(), /Chili's pick for food/);
     const store = await get("/eat/get?f=h");
     assert.match(store.headers.get("location") ?? "", /^https:\/\/apps\.apple\.com\/.*ct=hoodie/);
     const sent = await (await get(`/eat?f=s&c=dubai&p=${encodeURIComponent("Alica Bakery")}`)).text();

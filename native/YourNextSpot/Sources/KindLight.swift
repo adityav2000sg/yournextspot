@@ -235,7 +235,10 @@ extension EnvironmentValues {
 
 private struct AddPhotoButton: View {
     let action: () -> Void
+    /// Scrolled up to the page's round buttons: it's gone before it slides under them.
+    @State private var under = false
     var body: some View {
+        let bar: CGFloat = UIScreen.main.bounds.height < 700 ? 84 : 126
         Button(action: action) {
             Label("Add photo", systemImage: "camera.fill")
                 .scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ink).lineLimit(1)
@@ -244,6 +247,9 @@ private struct AddPhotoButton: View {
                 .tapTarget()
         }
         .buttonStyle(.pressable)
+        .opacity(under ? 0 : 1).allowsHitTesting(!under).accessibilityHidden(under)
+        .animation(Weight.fade, value: under)
+        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < bar } action: { under = $0 }
     }
 }
 

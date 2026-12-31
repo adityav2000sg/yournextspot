@@ -158,6 +158,8 @@ fun HomeView() {
             if (empty) {
                 HomeTopBar(L("Your spots"), LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag(L10n.language))),
                     Modifier.padding(horizontal = Theme.margin.dp).padding(top = top + 8.dp))
+                // A newer Chili in the store.
+                AppNewsCards(Modifier.padding(horizontal = Theme.margin.dp))
                 HomeDoors.onYourPlate(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 HomeEmpty(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(16.dp))
                 FirstPicksLookup()
@@ -166,6 +168,8 @@ fun HomeView() {
                 ListsShelf()
             } else {
                 HomeHero(top)
+                // A newer Chili in the store.
+                AppNewsCards(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Somewhere none of your spots are: say so, rather than quietly showing another city.
                 AwayCard(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 HomeActions(Modifier.padding(horizontal = 12.dp).padding(top = 24.dp))
@@ -190,7 +194,10 @@ fun HomeView() {
                     }
                 }
                 // Just starting, with nobody here yet: three vouched places near you.
-                if (Store.justStarted && Store.friends.isEmpty()) FirstPicksShelf(Modifier.padding(top = SECTION))
+                if (Store.justStarted && Store.friends.isEmpty()) {
+                    FirstPicksShelf(Modifier.padding(top = SECTION))
+                    com.adityavaidya.chili.app.past.CriticsRow(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 24.dp))
+                }
                 // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
                 HomeDoors.onYourPlate(Modifier.padding(horizontal = Theme.margin.dp).padding(top = SECTION))
                 if (Store.visits.isNotEmpty() && !Store.justStarted) BestOfCard(Modifier.padding(top = SECTION))

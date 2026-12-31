@@ -704,10 +704,10 @@ struct ReceiptSheet: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
             // Once the keyboard has settled, the total is in sight, while typing and after Done.
             .onChange(of: onTotal) { _, on in
-                Task { try? await Task.sleep(for: .milliseconds(350)); guard on || !typing else { return }; withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
+                Task { try? await Task.sleep(for: .milliseconds(on ? 350 : 600)); guard on || !typing else { return }; withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
-            // A higher total brings in "Service, tax and the rest" above it, which pushed the field under the keyboard.
-            .onChange(of: leftover > 0.01) { _, _ in
+            // Any figure can bring in a row or a notice above it, which pushed the field under the keyboard.
+            .onChange(of: draft.totalText) { _, _ in
                 guard onTotal else { return }
                 Task { try? await Task.sleep(for: .milliseconds(100)); withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
@@ -755,7 +755,10 @@ struct ReceiptSheet: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Doesn't add up", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
-                    Text("The lines come to \(Money.exact(cur, have)), more than the \(Money.exact(cur, want)) printed. A price was probably misread. Check the highlighted ones.")
+                    // Points at highlighted lines only when there are some.
+                    Text(items.contains(where: \.unsure) || charges.contains(where: \.unsure)
+                         ? "The lines come to \(Money.exact(cur, have)), more than the \(Money.exact(cur, want)) printed. A price was probably misread. Check the highlighted ones."
+                         : "The lines come to \(Money.exact(cur, have)), more than the total of \(Money.exact(cur, want)). Check the prices and the total.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 .padding(.vertical, 4)

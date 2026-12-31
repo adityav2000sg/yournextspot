@@ -21,7 +21,7 @@ log="$RUNNER_TEMP/test.log"
 xcodebuild test-without-building -xctestrun "$run" -destination "id=$SIM" $only \
   -retry-tests-on-failure -test-iterations 2 > "$log" 2>&1 &
 pid=$!
-tail -n +1 -F "$log" 2>/dev/null | grep --line-buffered -E "^STREET |^Test Case .*(passed|failed|skipped)|error: -\[|Testing failed|xcodebuild: error" | sed -l "s#$PWD/##" &
+tail -n +1 -F "$log" 2>/dev/null | grep --line-buffered -E "^(STREET|CUT|EDGE|READ) |^Test Case .*(passed|failed|skipped)|error: -\[|Testing failed|xcodebuild: error" | sed -l "s#$PWD/##" &
 t=$!
 wait $pid; code=$?
 sleep 2; kill $t 2>/dev/null

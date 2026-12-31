@@ -212,6 +212,16 @@ final class Chats: ObservableObject {
     @Published var refused: Refused?
     struct Refused: Equatable { let friendId: String; let text: String; let why: String }
 
+    /// "Make a plan" was tapped: the place waits above the box in that chat, and goes when you send it.
+    @Published var ready: [String: Place] = [:]
+    /// Opens the chat with a friend about a place. One they've already got in there isn't offered again.
+    func plan(_ p: Place, with f: Friend) {
+        let there = rooms[f.id]?.cards.values.contains { $0.place.id == p.id && !ChatDay.over($0) } ?? false
+        ready[f.id] = there ? nil : p
+        AppRouter.shared.tab = "friends"
+        AppRouter.shared.openChat = f
+    }
+
     /// The friend whose chat is on screen: their alerts stay quiet, because you're reading them.
     var onScreen: String?
 
@@ -244,7 +254,7 @@ final class Chats: ObservableObject {
             if !mine.isEmpty { Parked.putBit(mine, "chat.outbox", for: id) }
             if !drafts.isEmpty { Parked.putBit(drafts, "chat.drafts", for: id) }
         }
-        rows = [:]; canChat = nil; rooms = [:]; crews = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
+        rows = [:]; canChat = nil; ready = [:]; rooms = [:]; crews = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
         seen = [:]; receipts = true; readUpTo = [:]; typedAt = [:]
         drafts = [:]
         UserDefaults.standard.removeObject(forKey: Self.boxKey)
@@ -412,7 +422,7 @@ final class Chats: ObservableObject {
             for t in room.trips.values { if t.mine, let id = t.tripId { ChatTrips.wasSent(id) } }
             #endif
             // A crew's plan is only yours when you're going.
-            for c in room.cards.values where Self.crewId(friendId) == nil || c.wants.contains(me) { ChatPlans.remind(c) }
+            for c in room.cards.values where Self.crewId(friendId) == nil || c.wants.contains(me) { ChatPlans.remind(c, in: friendId) }
             if onScreen == friendId { await read(friendId) }
             return true
         } catch {
@@ -669,7 +679,7 @@ final class Chats: ObservableObject {
         ChatPlans.forget(card)
         await change(card, to: new, friend: friend, note: at == nil ? nil : .day) { let _: API.Empty = try await API.call("PUT", "/chats/places/\(card.id)/day", body: body) }
         // What's kept, not what was asked for: if it didn't save, the old day stands.
-        if let c = rooms[friend.id]?.cards[card.id] { ChatPlans.remind(c) }
+        if let c = rooms[friend.id]?.cards[card.id] { ChatPlans.remind(c, in: friend.id) }
     }
 
     private func change(_ old: ChatCard, to new: ChatCard, friend: Friend, note: ChatMessage.Kind?, _ work: @escaping @MainActor () async throws -> Void) async {
@@ -903,10 +913,10 @@ final class Chats: ObservableObject {
 @MainActor
 enum ChatPlans {
     /// "How was X last night?" the next morning, the same alert a calendar booking gets. Logging the place takes it back.
-    static func remind(_ c: ChatCard) {
+    static func remind(_ c: ChatCard, in chat: String) {
         guard !AppConfig.demo, let day = c.day, let at = ChatDay.date(day, c.time, kind: c.place.experience), at > .now, visit(c) == nil,
               let json = try? JSONEncoder().encode(c.place) else { return }
-        MorningAfter.schedule(place: c.place, json: json, booked: at, ended: at, booking: "chat-" + c.id)
+        MorningAfter.schedule(place: c.place, json: json, booked: at, ended: at, booking: "chat-" + c.id, chat: chat)
     }
     static func forget(_ c: ChatCard) {
         guard c.day != nil, !AppConfig.demo else { return }
@@ -918,6 +928,10 @@ enum ChatPlans {
         guard let day = c.day, let at = ChatDay.date(day, nil, kind: c.place.experience) else { return false }
         let k = ChatDay.key(d)
         return k >= day && k <= ChatDay.key(at.addingTimeInterval(2 * 86_400))
+    }
+    /// The chat where a day was picked for this place around then. Its card asks how it was, with whoever went on it already.
+    static func chat(for place: Place, on date: Date) -> String? {
+        Chats.shared.rooms.first { $0.value.cards.values.contains { $0.place.id == place.id && fits(date, $0) && visit($0) == nil } }?.key
     }
     /// Your visit from that plan.
     static func visit(_ c: ChatCard) -> Visit? { Store.shared.visits(at: c.place).first { fits($0.visitDate, c) } }

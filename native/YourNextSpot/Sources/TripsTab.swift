@@ -99,6 +99,7 @@ struct TripsView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Trips").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("trips.title")
+                    ComingTables()
                     let offer = diary.offers.first
                     if next == nil, let offer { TripOfferCard(trip: offer) }
                     if let t = next {
@@ -351,6 +352,46 @@ struct SentLine: View {
 }
 
 /// The trip to come: its own map, and how long to go.
+/// The tables they've booked, soonest first. Each opens its place, where the table can be changed or cancelled.
+private struct ComingTables: View {
+    @ObservedObject private var tables = Tables.shared
+    var body: some View {
+        let soon = Tables.isOn ? tables.all.filter { $0.ends > .now } : []
+        if !soon.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your tables").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                ForEach(soon.prefix(3)) { t in
+                    NavigationLink(value: Route.place(t.place)) { TableRow(table: t) }.buttonStyle(.plain)
+                }
+            }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("trips.tables")
+        }
+    }
+}
+
+/// One booked table: its picture, when, and the name.
+struct TableRow: View {
+    let table: BookedTable
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                PlaceThumb(place: table.place, size: CGSize(width: 150, height: 150), corner: 12).frame(width: 52, height: 52).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(TableTalk.when(table)).font(Typo.caption).foregroundStyle(Ember.ink2)
+                    Text(table.place.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                EmberChevron()
+            }
+            .frame(minHeight: 76)
+            HStack(spacing: 16) { Color.clear.frame(width: 52, height: 0); Hairline() }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct NextTripCard: View {
     let trip: BuiltTrip
     @StateObject private var scene = TripSceneModel()

@@ -199,7 +199,15 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         }
         // A calendar booking logs on the booking's date, so it clears from "From your calendar".
         let date = kind == "calendar" ? (info["date"] as? Double).map { Date(timeIntervalSince1970: $0) } : nil
-        await MainActor.run { self.logDate = date; self.logPlace = place }
+        let from = info["chat"] as? String
+        await MainActor.run {
+            // Planned in a chat: the question is there, with who went already on it.
+            if Chats.isOn, let id = from ?? date.flatMap({ ChatPlans.chat(for: place, on: $0) }), let f = Chats.shared.partner(id) ?? Store.shared.friends.first(where: { $0.id == id }) {
+                AppRouter.shared.tab = "friends"; AppRouter.shared.openChat = f
+                return
+            }
+            self.logDate = date; self.logPlace = place
+        }
     }
 
     /// Logs a visit with only its verdict, then says so with a way back in to add photos and dishes.

@@ -54,6 +54,37 @@ final class AskUITests: XCTestCase {
         ask("What should I order at Cicheti?"); found(); XCTAssertTrue(has("Tiramisu")); sleep(1); shot("a17 to order")
     }
 
+    /// Word for word what was typed on 31 December 2026, when the same three places came back every time.
+    func testAConversation() {
+        diary(); company(); open(["-pro"]); sleep(4)
+        ask("Hi"); found(); XCTAssertTrue(has("Hello. What do you feel like tonight?")); XCTAssertFalse(id("ask.pick.0").exists); shot("v1 hello")
+        ask("I need a place to go for New Years dinner"); found(for: 50); XCTAssertTrue(id("ask.pick.0").waitForExistence(timeout: 5)); sleep(1); shot("v2 new year")
+        XCTAssertFalse(has("birthday"), "Nobody said birthday"); var seen = picked(); XCTAssertFalse(seen.isEmpty)
+        for q in ["with my wife", "Cheaper", "Thanks", "Somewhere new", "Something else"] {
+            if q == "Cheaper" || q == "Something else" { let b = app.buttons[q].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 5)); XCTAssertGreaterThanOrEqual(b.frame.height, 39.5); if !b.isHittable { app.scrollViews.containing(.button, identifier: q).firstMatch.swipeLeft() }; b.tap() } else { ask(q) }
+            found(for: 50); XCTAssertEqual(id("ask.question").label, q); shot("v3 \(q)")
+            let now = picked(); XCTAssertTrue(seen.isDisjoint(with: now), "Suggested again after \(q): \(seen.intersection(now))"); seen.formUnion(now)
+        }
+        // Everything said is still there.
+        app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); XCTAssertTrue(app.staticTexts["Hi"].firstMatch.exists); shot("v4 scrolled back")
+        ask("How many cafés this year?"); found(); XCTAssertTrue(id("ask.answer").label.hasSuffix("cafés")); XCTAssertTrue(id("ask.row.0").exists && id("ask.row.1").exists, "It doesn't say which cafés"); sleep(1); shot("v5 cafés")
+        // All of them when there are many, five first.
+        ask("Where have I been in Singapore?"); found(); XCTAssertTrue(id("ask.row.4").exists); XCTAssertFalse(id("ask.row.5").exists); shot("v6 many")
+        let all = id("ask.rows.all"); for _ in 0..<4 where !all.isHittable { app.swipeUp(velocity: .slow) }; all.tap(); XCTAssertTrue(id("ask.row.8").waitForExistence(timeout: 4)); shot("v7 all of them")
+        id("ask.row.1").tap(); XCTAssertTrue(id("ask.field").waitForNonExistence(timeout: 6) || !id("ask.field").isHittable, "A row didn't open"); shot("v8 opened")
+    }
+    private func picked() -> Set<String> { Set((0..<3).map { id("ask.pick.\($0)") }.filter(\.exists).map { String($0.label.split(separator: ",").first ?? "") }) }
+    /// The shape is where it belongs from the first moment it can be seen: it came in from the side once.
+    func testOpeningAskNothingJumps() {
+        diary(); launch([], tab: "home"); sleep(6)
+        for _ in 0..<3 {
+            app.tabBars.buttons["Ask"].tap()
+            let title = id("ask.title"); XCTAssertTrue(title.waitForExistence(timeout: 5)); let first = title.frame, box = id("ask.field").frame
+            sleep(1); XCTAssertEqual(title.frame.minX, first.minX, accuracy: 0.5); XCTAssertEqual(id("ask.field").frame.minX, box.minX, accuracy: 0.5)
+            app.tabBars.buttons["Home"].tap(); sleep(1)
+        }
+    }
+
     // MARK: Friends and picks
 
     func testFriendsAnswer() {

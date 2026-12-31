@@ -1,6 +1,8 @@
 // Ask's own-visit answers, tested without an iPhone. From native/YourNextSpot:
-//   mkdir -p /tmp/ask && cp scripts/ask-answers-test.swift /tmp/ask/main.swift && swiftc -swift-version 5 -o /tmp/ask/t Sources/AskAnswers.swift /tmp/ask/main.swift && /tmp/ask/t
+//   mkdir -p /tmp/ask && cp scripts/ask-answers-test.swift /tmp/ask/main.swift && swiftc -swift-version 5 -o /tmp/ask/t Sources/AskAnswers.swift Sources/Trip{Ask,Cities,Calendar,Days,Fit}.swift /tmp/ask/main.swift && /tmp/ask/t
 import Foundation
+
+func locCity(_ s: String) -> String { s }
 
 var failed = 0, ran = 0
 func check(_ what: String, _ ok: Bool, _ got: Any = "") { ran += 1; if !ok { failed += 1; print("FAILED", what, got) } }
@@ -60,19 +62,23 @@ check("a birthday nobody tagged is missing", ask { $0.vibes = ["birthday"] } == 
 check("date night, tagged", names(ask { $0.vibes = ["date"] }) == ["Atlas"])
 check("nothing logged", AskDiary(visits: []).answer(AskFilters()) == .nothingLogged)
 
+check("where have I been: every place, not three", { if case .several(let l, let total) = ask({ $0.where = "Singapore" }) { return l.count == total && total == 7 }; return false }())
+check("hello is hello, and a question with hi in it isn't", AskGuess.intent("Hi") == .chat && AskGuess.intent("Thanks!") == .chat && AskGuess.intent("hi where should I eat") == .places)
+
 // Counting
 func count(_ edit: (inout AskFilters) -> Void) -> AskCount { if case .count(let c) = ask({ $0.intent = .count; edit(&$0) }) { return c }; return AskCount() }
 var c = count { $0.dishes = ["coffee"]; $0.measure = .visits; $0.from = "2026-01-01"; $0.to = "2026-12-29" }
 check("coffees this year: two flat whites are two", c.number == 4, c)
 check("and one café visit didn't say", c.unsaid == 1, c)
+check("and each place it comes from, most first", c.list.map(\.visit.name) == ["Nylon Coffee", "Apartment"] && c.list.map(\.count) == [3, 1] && c.places == 2, c.list)
 check("Nylon leads", c.top == "Nylon Coffee" && c.topCount == 3, c)
 c = count { $0.dishes = ["cocktail"]; $0.measure = .visits }
 check("cocktails: two negronis and a martini", c.number == 3 && c.unsaid == 0, c)
-c = count { $0.measure = .cities }; check("cities", c.number == 4, c)
+c = count { $0.measure = .cities }; check("cities", c.number == 4 && c.list.count == 4 && c.list[0].count == 9, c)
 c = count { $0.measure = .countries }; check("countries", c.number == 4, c)
 c = count { $0.measure = .places; $0.where = "Singapore" }; check("places in Singapore", c.number == 7, c)
 c = count { $0.measure = .money }
-check("money: never added across currencies", c.money == [.init(symbol: "S$", amount: 260), .init(symbol: "¥", amount: 1400)] && c.priced == 4 && c.visits == 13, c)
+check("money: never added across currencies", c.money == [.init(symbol: "S$", amount: 260), .init(symbol: "¥", amount: 1400)] && c.priced == 4 && c.visits == 13 && c.list.map { $0.paid?.amount } == [120, 80, 60], c)
 c = count { $0.dishes = ["goulash"]; $0.measure = .visits }; check("none is none", c.number == 0 && c.top == nil, c)
 
 // What to order

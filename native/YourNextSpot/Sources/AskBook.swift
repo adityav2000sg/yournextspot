@@ -64,7 +64,7 @@ extension AskTalk {
         }
         if f.place.isEmpty {
             // "Book it": the one thing on screen, or which of them.
-            if f.dishes.isEmpty, f.cuisines.isEmpty, f.where.isEmpty, f.vibes.isEmpty, f.kind == "any", let was = onScreen {
+            if meansThose(f) || f.dishes.isEmpty && f.cuisines.isEmpty && f.where.isEmpty && f.vibes.isEmpty && f.kind == "any", let was = onScreen {
                 if let v = was.visit, was.choices.isEmpty { return await start(v.place, note) }
                 let there = was.picks.filter(\.onMaps).map(\.place)
                 if there.count == 1 { return await start(there[0], note) }

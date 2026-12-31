@@ -68,6 +68,8 @@ object Links {
     var hitSince: (List<String>, Boolean) -> Unit = { _, _ -> }
     /** WantReasons.shared.set(id, friend: nil). */
     var wantReasonClear: (String) -> Unit = {}
+    /** WantReasons.shared.set(id, friend:): whose visit a Hit list spot came from. */
+    var wantReason: (id: String, friend: String) -> Unit = { _, _ -> }
     /** SavedLists.add(id): a list saved from someone else's. */
     var savedListAdded: (String) -> Unit = {}
 
@@ -100,6 +102,15 @@ object Account {
 
 /** Why a report was sent, said back as thanks (ReportReason in ChatView.swift). */
 object ReportReason {
+    const val showsMe = "shows-me"
+    /** A person, or something they posted: what it says, and the word the server knows it by. */
+    val all: List<Pair<String, String>> get() = listOf(
+        L("Inappropriate") to "inappropriate", L("Spam") to "spam", L("Harassment") to "harassment", L("Misleading") to "misleading",
+        L("Shows me without my permission") to showsMe, L("They're under 16") to "under16", L("This is illegal") to "illegal",
+        L("A child is being harmed") to "child", L("Something else") to "other")
+    /** A comment or a message. */
+    val forWords get() = all.filter { it.second != "misleading" && it.second != showsMe }
+    /** Said once it's sent. */
     fun thanks(reason: String): String =
         if (reason == "child") L("Thank you. We look at these first. If a child is in danger now, call the police.")
         else L("Thanks. We'll look at it within 24 to 48 hours.")

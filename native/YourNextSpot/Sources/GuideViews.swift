@@ -344,7 +344,7 @@ struct GuideEditor: View {
                     Toggle("Your notes", isOn: $c.notes)
                 }
                 .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).tint(Ember.yes)
-                Text(waiting(all) ?? (c.notes || (c.photos && whole) ? String(localized: "Turn these off to keep them private.") : String(localized: "Your photos and notes are private. Turn these on to show them."))).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(waiting(all) ?? String(localized: "People with the link see only what you turn on.")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

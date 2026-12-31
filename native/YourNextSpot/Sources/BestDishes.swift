@@ -127,9 +127,9 @@ struct EmberDishes: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             EmberTitle(title: early ? String(localized: "What you've had") : String(localized: "What you order")).padding(.bottom, 8)
-            DishRows(dishes: Array(dishes.prefix(Self.shown)), lead: !early && (dishes.first?.times ?? 0) > 1)
+            DishRows(dishes: Array(dishes.prefix(Self.shown)), filter: filter, lead: !early && (dishes.first?.times ?? 0) > 1)
             if dishes.count > Self.shown {
-                NavigationLink { DishesView(filter: filter) } label: { LinkLabel(title: String(localized: "See all \(dishes.count)")) }
+                NavigationLink(value: Route.dishes(filter)) { LinkLabel(title: String(localized: "See all \(dishes.count)")) }
                     .buttonStyle(.textLink)
             }
         }
@@ -139,12 +139,14 @@ struct EmberDishes: View {
 /// Dishes under each other with a line between them. The one you have most can lead, in larger type.
 struct DishRows: View {
     let dishes: [BestDish]
+    var filter: Experience? = nil
     var lead = false
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                 if i > 0 { Hairline() }
-                NavigationLink { BestDishPlacesView(dish: d) } label: { DishRow(dish: d, large: lead && i == 0) }
+                // By value, like every page from here: a place opened from a page pushed without one lands underneath it.
+                NavigationLink(value: filter.map { Route.dishIn(d.id, $0) } ?? Route.dish(d.id)) { DishRow(dish: d, large: lead && i == 0) }
                     .buttonStyle(.row)
             }
         }
@@ -216,7 +218,7 @@ struct DishesView: View {
                 } else {
                     Text("What you have most comes first. Between two you've had as often, the one you starred.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
-                    DishRows(dishes: shown, lead: query.isEmpty && (shown.first?.times ?? 0) > 1)
+                    DishRows(dishes: shown, filter: filter, lead: query.isEmpty && (shown.first?.times ?? 0) > 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

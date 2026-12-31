@@ -159,7 +159,7 @@ struct MoneyEntryCard: View {
                             .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)
-                    NavigationLink { MoneyView() } label: {
+                    NavigationLink(value: Route.money) {
                         LinkLabel(title: String(localized: "See all"))
                     }
                     .buttonStyle(.textLink).accessibilityIdentifier("money.all")

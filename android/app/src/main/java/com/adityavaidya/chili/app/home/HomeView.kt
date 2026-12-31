@@ -144,6 +144,7 @@ private val SECTION = Theme.section.dp
 /** Home (HomeView.swift): the map with search and filters on glass, four round actions, then each section its own shape. */
 @Composable
 fun HomeView() {
+    val pages = LocalPages.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val empty = Store.visits.isEmpty() && Store.wantToGo.isEmpty()
     val scroll = rememberScrollState()
@@ -175,6 +176,8 @@ fun HomeView() {
                 AwayCard(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 HomeActions(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 24.dp))
                 com.adityavaidya.chili.app.pro.ProBanner(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
+                // "27 in 2027": how the year's new places are going.
+                if (!Store.justStarted) com.adityavaidya.chili.app.year.YearGoalCard(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp)) { y -> pages.push(Route.YearGoal(y)) }
                 // Spots near you that friends have logged and you haven't: one tap on a verdict.
                 BeenThereCard(Modifier.padding(top = SECTION))
                 // One thing at a time after the first open; once those are answered or waved away, a new account's first three.

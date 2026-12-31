@@ -229,7 +229,7 @@ struct TripPlanView: View {
                     .accessibilityLabel("Read about \(g.name)")
             }
         }
-        .frame(minHeight: 60).padding(.vertical, 4)
+        .padding(.vertical, 12).frame(minHeight: 60)
     }
     private func find(_ g: TripPlan.Guide, _ c: HereCity) async {
         guard finding == nil else { return }

@@ -98,8 +98,9 @@ struct YearHabitsView: View {
     var body: some View {
         let d = made?.d
         ScrollView {
-            VStack(alignment: .leading, spacing: 48) {
-                VStack(alignment: .leading, spacing: 12) {
+            // 32 above every part with a heading; the note, the years and the numbers are one part.
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 24) {
                     if let d, d.alone {
                         Text("Nothing from \(last) to compare with.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -108,9 +109,9 @@ struct YearHabitsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     years
+                    if let d { facts(d) }
                 }
                 if let d {
-                    facts(d)
                     if pro.works { rest(d) } else { locked }
                 }
             }

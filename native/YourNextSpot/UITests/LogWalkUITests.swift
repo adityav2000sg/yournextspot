@@ -19,8 +19,13 @@ final class LogWalkUITests: XCTestCase {
         guard ["localhost", "127.0.0.1"].contains(URL(string: Self.api)?.host() ?? ""), raw("GET", "/config", nil).0 != 0 else { throw XCTSkip("No Chili server on this Mac") }
         ana = person("Ana"); ben = person("Ben"); cat = person("Cat"); dan = person("Dan")
         friends(ana, ben); friends(ana, cat); friends(ben, dan)
+        // Home has Log it once there's a visit. Never counted below.
+        let day = Date.now.addingTimeInterval(-8 * 86_400)
+        api(ana, "PUT", "/visits/\(UUID().uuidString.lowercased())", ["place": ["key": Self.before, "name": "Duxton Cellar", "experience": "bar", "cuisine": "Bar", "area": "Duxton", "city": "Singapore", "country": "SG",
+            "lat": 1.2790, "lng": 103.8430, "applePlaceId": Self.before], "visitDate": day.ISO8601Format(), "verdict": 4, "moment": "Drinks", "vibes": [String](), "answers": ["_day": day.formatted(.iso8601.year().month().day())], "withNames": [String]()])
         signal("on")
     }
+    private static let before = "test-bar"
     override func tearDown() { signal("on") }
 
     // MARK: All of it, once
@@ -222,7 +227,7 @@ final class LogWalkUITests: XCTestCase {
         sleep(8)
         saved(verdict: 3, dish: nil, note: "", total: nil, with: nil, photos: 0)
         XCTAssertEqual(outings(ana).count, 0, "It's still shared")
-        asksBenNothing()
+        asksBenNothing(visitGone: false)
     }
 
     // MARK: - What the server has
@@ -260,10 +265,10 @@ final class LogWalkUITests: XCTestCase {
         XCTAssertEqual(outings(p).count, 1, "\(p.first) couldn't join")
     }
     /// Nothing on the server for Ben, and nothing on his phone.
-    private func asksBenNothing() {
+    private func asksBenNothing(visitGone: Bool = true) {
         XCTAssertEqual(invites(ben).count + outings(ben).count, 0, "Ben has it")
         open(ben); sleep(6)
-        XCTAssertFalse(app.staticTexts["Were you there?"].exists || app.staticTexts["Waiting on you"].exists || says(ana.first).firstMatch.exists, "Ben's phone still has it: \(words())")
+        XCTAssertFalse(app.staticTexts["Were you there?"].exists || app.buttons["I was there"].exists || visitGone && (says("Cicheti").firstMatch.exists || says("Via Carota").firstMatch.exists), "Ben's phone still has it: \(words())")
     }
 
     // MARK: - The phone
@@ -431,7 +436,7 @@ final class LogWalkUITests: XCTestCase {
         return Someone(id: (d?["user"] as? [String: Any])?["id"] as? String ?? "", name: name, token: d?["token"] as? String ?? "")
     }
     private func friends(_ a: Someone, _ b: Someone) { api(a, "POST", "/friends/\(b.id)/request", [:]); api(b, "POST", "/friends/\(a.id)/accept", [:]) }
-    private func visits(_ p: Someone) -> [[String: Any]] { list(p, "/visits", "visits") }
+    private func visits(_ p: Someone) -> [[String: Any]] { list(p, "/visits", "visits").filter { ($0["place"] as? [String: Any])?["key"] as? String != Self.before } }
     private func photos(_ p: Someone) -> [[String: Any]] { list(p, "/photos", "photos") }
     private func invites(_ p: Someone) -> [[String: Any]] { list(p, "/outings", "invites") }
     private func outings(_ p: Someone) -> [[String: Any]] { list(p, "/outings", "outings") }

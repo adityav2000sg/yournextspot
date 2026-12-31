@@ -15,7 +15,7 @@ final class DishesUITests: XCTestCase {
     func testMostOftenFirstAndAllOfThem() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(en)", "-tab", "passport"]
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(en)", "-tab", "passport", "-freshStart"]
         app.launch()
         let head = app.staticTexts["What you order"].firstMatch
         XCTAssertTrue(app.tabBars.buttons["Passport"].waitForExistence(timeout: 20))

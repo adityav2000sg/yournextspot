@@ -113,7 +113,7 @@ struct ProfileView: View {
                         }
                     }
                     // Three groups, not a title over every row.
-                    EmberSection(title: String(localized: "Choose your card and icon")) {
+                    EmberSection(title: String(localized: "Preferences")) {
                         #if !APPCLIP
                         ProProfileRow()
                         #endif

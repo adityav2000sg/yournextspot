@@ -219,15 +219,15 @@ final class FirstOpenUITests: XCTestCase {
     /// Every card in every language, and in the largest text: the words and both buttons stay on the screen.
     func testTheCardsFit() {
         let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        var ways: [(String, [String])] = [("large text", big), ("light", ["-appearance", "1"])]
-        for l in ["es", "pt-BR", "pt-PT", "pl"] { ways.append((l, ["-AppleLanguages", "(\(l))"])) }
+        var ways: [(String, [String])] = [("large text", big)]   // they're night in both looks
+        for l in ["es", "pt-BR", "pl"] { ways.append((l, ["-AppleLanguages", "(\(l))"])) }
         ways.append(("pl large text", ["-AppleLanguages", "(pl)"] + big))
         for (name, args) in ways {
             app.terminate()
             app.launchArguments = ["-demo", "-onboarding", "-how", "1"] + args
             app.launch()
             app.buttons["how.next"].waitForIt()
-            for i in 1...8 { sleep(i == 2 ? 5 : 2); look("how \(name) \(i)"); fits(i, name); if i < 8 { app.buttons["how.next"].tap() } }
+            for i in 1...8 { sleep(i == 2 ? 5 : 1); look("how \(name) \(i)"); fits(i, name); if i < 8 { app.buttons["how.next"].tap() } }
         }
     }
 

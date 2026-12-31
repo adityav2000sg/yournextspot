@@ -67,8 +67,9 @@ struct TripMonth: View {
     }
     private func cell(_ d: TripDay, _ trip: BuiltTrip?, _ booked: Bool, first: Bool, last: Bool) -> some View {
         let on = d == picked, r: CGFloat = 22, starts = trip?.first == d || first, ends = trip?.last == d || last
+        let ink: Color = on ? Ember.selectedText : d < today ? Ember.ink2 : Ember.ink
         return Button { withAnimation(Weight.fade) { tapped = d; turned = month } } label: {
-            Text("\(d.d)").font(Typo.body.weight(d == today ? .bold : .regular)).monospacedDigit().foregroundStyle(on ? Ember.selectedText : d < today ? Ember.ink2 : Ember.ink)
+            Text("\(d.d)").font(Typo.body.weight(d == today ? .bold : .regular)).monospacedDigit().foregroundStyle(ink)
                 .frame(maxWidth: .infinity).frame(height: 44)
                 .overlay(alignment: .bottom) { if booked { Circle().fill(on ? Ember.selectedText : Ember.ember).frame(width: 4, height: 4).padding(.bottom, 4) } }
                 .background { if on { Circle().fill(Ember.selectedFill) } else if d == today { Circle().strokeBorder(Ember.ink2, lineWidth: 1.5) } }

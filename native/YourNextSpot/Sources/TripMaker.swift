@@ -857,6 +857,10 @@ enum TripMadeUp {
         case "fits":
             func at(_ x: TripEvent, _ la: Double, _ lo: Double) -> TripEvent { var x = x; x.lat = la; x.lng = lo; return x }
             return [e("Dinner with Ana", d0.at(20, rome), d0.at(22, rome)), at(e("Board dinner", d0.adding(1).at(20, rome), d0.adding(1).at(22, rome)), 45.4675, 9.1905), at(e("Design summit", d0.adding(2).at(9, rome), d0.adding(2).at(17, rome)), 45.4800, 9.2050)]
+        // A dinner in the middle of the trip that -tripsMade one has already.
+        case "during":
+            var x = e("Board dinner", d0.adding(5).at(20, rome), d0.adding(5).at(22, rome)); x.lat = 45.4675; x.lng = 9.1905
+            return [x]
         case "oneway": return [out]
         case "india":
             let delhi = TimeZone(identifier: "Asia/Kolkata")!

@@ -150,6 +150,19 @@ enum TripFit {
         return stride(from: 0, to: full.count, by: 7).map { Array(full[$0..<($0 + 7)]) }
     }
 
+    /// Where each of these stands when some are at the same time: side by side, in as many lanes as that needs. In order of their start.
+    static func lanes(_ all: [(Double, Double)]) -> [(lane: Int, of: Int)] {
+        var out = Array(repeating: (lane: 0, of: 1), count: all.count), ends: [Double] = [], run: [Int] = []
+        func close() { for i in run { out[i].of = ends.count }; ends = []; run = [] }
+        for (i, x) in all.enumerated() {
+            if ends.allSatisfy({ $0 <= x.0 }) { close() }
+            if let l = ends.firstIndex(where: { $0 <= x.0 }) { out[i].lane = l; ends[l] = x.1 } else { out[i].lane = ends.count; ends.append(x.1) }
+            run.append(i)
+        }
+        close()
+        return out
+    }
+
     // MARK: The calendar, after the trip was made
 
     /// A finished trip with the calendar as it is now laid over it.

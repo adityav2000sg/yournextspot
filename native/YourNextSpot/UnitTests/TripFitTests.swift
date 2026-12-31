@@ -328,4 +328,11 @@ final class TripFitTests: XCTestCase {
         XCTAssertEqual(TripFit.weekdays(2), [2, 3, 4, 5, 6, 7, 1]); XCTAssertEqual(TripFit.weekdays(7).first, 7)
         XCTAssertEqual(TripFit.month(TripDay(2027, 1, 1), -1), TripDay(2026, 12, 1)); XCTAssertEqual(TripFit.month(TripDay(2026, 12, 1), 1), TripDay(2027, 1, 1))
     }
+
+    func testThingsAtTheSameTimeStandSideBySide() {
+        func l(_ a: [(Double, Double)]) -> [String] { TripFit.lanes(a).map { "\($0.lane)/\($0.of)" } }
+        XCTAssertEqual(l([]), []); XCTAssertEqual(l([(9, 10), (10, 11), (13, 14)]), ["0/1", "0/1", "0/1"])
+        XCTAssertEqual(l([(9, 17), (10, 11), (12, 13), (18, 19)]), ["0/2", "1/2", "1/2", "0/1"])
+        XCTAssertEqual(l([(9, 12), (9, 12), (10, 11)]), ["0/3", "1/3", "2/3"])
+    }
 }

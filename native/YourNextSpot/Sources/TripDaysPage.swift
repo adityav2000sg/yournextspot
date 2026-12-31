@@ -19,6 +19,8 @@ struct TripDaysView: View {
     @State private var change: String?
     /// One day alone, on the page and on its map. Nil: all of them.
     @State private var only: TripDay?
+    /// The days by the hour, one at a time, instead of the list.
+    @State private var hours = false
     @State private var swapping: Swapping?
     @State private var booking: Place?
     @Environment(\.dismiss) private var dismiss
@@ -47,11 +49,18 @@ struct TripDaysView: View {
                 if !off { TripTabRow(trip: trip).padding(.horizontal, Theme.margin) }
                 if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); TripConnectCard().padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
-                if trip.days.count > 1 { chips(trip) }
-                ForEach(trip.days.filter { only == nil || $0.day == only }) { d in
-                    day(trip, d, went, next).id(d.id)
+                if !trip.days.isEmpty {
+                    VStack(alignment: .leading, spacing: 16) {
+                        GlassButton(title: hours ? String(localized: "Show as a list") : String(localized: "Show as a calendar"), icon: hours ? "list.bullet" : "calendar", wide: true) { turn(trip) }.accessibilityIdentifier("trip.view").padding(.horizontal, Theme.margin)
+                        if trip.days.count > 1 { chips(trip) }
+                    }
                 }
-                .padding(.horizontal, Theme.margin)
+                if hours, let d = trip.days.first(where: { $0.day == only }) ?? trip.days.first { TripHours(trip: trip, day: d, went: went).padding(.horizontal, Theme.margin) } else {
+                    ForEach(trip.days.filter { only == nil || $0.day == only }) { d in
+                        day(trip, d, went, next).id(d.id)
+                    }
+                    .padding(.horizontal, Theme.margin)
+                }
                 if !off, only == nil { TripAddedByFriends(trip: trip).padding(.horizontal, Theme.margin) }
             }
             .padding(.bottom, 48)
@@ -97,12 +106,19 @@ struct TripDaysView: View {
         .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
     }
 
+    private func turn(_ trip: BuiltTrip) {
+        withAnimation(Weight.fade) {
+            hours.toggle()
+            // One day at a time by the hour: today, or the first with something in it.
+            if hours, only == nil { only = trip.upNext?.day ?? trip.days.first?.day } else if !hours { only = nil }
+        }
+    }
     private func chips(_ trip: BuiltTrip) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(Weight.fade) { only = nil } } label: { Chip(text: String(localized: "All"), selected: only == nil) }.accessibilityIdentifier("trip.day.all")
+                if !hours { Button { withAnimation(Weight.fade) { only = nil } } label: { Chip(text: String(localized: "All"), selected: only == nil) }.accessibilityIdentifier("trip.day.all") }
                 ForEach(trip.days) { d in
-                    Button { withAnimation(Weight.fade) { only = only == d.day ? nil : d.day } } label: { Chip(text: d.day == today ? String(localized: "Today") : d.day.chip, selected: only == d.day) }
+                    Button { withAnimation(Weight.fade) { only = only == d.day && !hours ? nil : d.day } } label: { Chip(text: d.day == today ? String(localized: "Today") : d.day.chip, selected: only == d.day) }
                         .accessibilityLabel(d.day.heading).accessibilityIdentifier("trip.day")
                 }
             }

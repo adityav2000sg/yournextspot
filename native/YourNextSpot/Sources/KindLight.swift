@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - A spot with no photo
 //
-// It shows one of Chili's own pictures for its kind (KindPhoto), or in the App Clip the street it's on (StreetMap). Where
-// neither can be (a picture that's saved and sent), it wears its kind's colour, lit from the top right, all inside one hue.
+// It shows the street it's on (StreetMap). Where that can't be (no coordinates, too low for a map with words over it, or a
+// picture that's saved and sent), it wears its kind's colour, lit from the top right, all inside one hue.
 // The light always ends before the words begin: `KindLight` pulls it in until the name and the line under it read 4.5:1
 // or better, whatever the size of the picture. Thumbnails too small for a name get the flat colour and the kind's mark.
 
@@ -132,7 +132,7 @@ struct PosterText: View {
     }
 }
 
-/// A spot with no photo, at any size: a picture for its kind, its name at the foot, and what and where it is.
+/// A spot with no photo, at any size: its street, its name at the foot, and what and where it is.
 struct KindLightArt: View {
     let place: Place
     /// The line under the name: "Italian restaurant in Keong Saik". Nil leaves it out.
@@ -168,11 +168,10 @@ struct KindLightArt: View {
         GeometryReader { g in
             let small = g.size.width < 220, thumb = min(g.size.width, g.size.height) < 88
             let side: CGFloat = small ? 12 : 20
-            let many = (album?.pages.count ?? 0) > 1, ours = photo == nil && album == nil && !noStreet ? KindPhoto.image(place, small: small) : nil
-            let pictured = photo != nil || album != nil || ours != nil
+            let many = (album?.pages.count ?? 0) > 1, pictured = photo != nil || album != nil
             let foot: CGFloat = (small ? 12 : many ? 32 : 20) + bottomInset
             if thumb {
-                if let shown = photo ?? (noStreet ? nil : KindPhoto.image(place, small: true)) { Image(uiImage: shown).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { PinTile(kind: place.experience) }
+                if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped() } else { PinTile(kind: place.experience) }
             } else {
                 let street = !pictured && !noStreet && place.hasStreet && g.size.height >= 160
                 let width = g.size.width - side * 2
@@ -207,7 +206,7 @@ struct KindLightArt: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .background { if topInset == 0 { Theme.card } }
                     } else {
-                        NameOnLight(kind: place.experience, photo: photo ?? ours, album: album, whole: credit != nil, side: side, foot: foot) { words }
+                        NameOnLight(kind: place.experience, photo: photo, album: album, whole: credit != nil, side: side, foot: foot) { words }
                     }
                 }
                 // Whose photo it is comes and goes as you swipe. Beside the dots it has a line of its own, so the name never moves.

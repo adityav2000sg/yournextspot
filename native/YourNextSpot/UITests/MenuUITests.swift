@@ -88,19 +88,7 @@ final class MenuUITests: XCTestCase {
         }
     }
 
-    /// No photo: Chili's own picture for its kind, with the name exactly where it is over a photo. The map is further down.
-    func testAPictureForItsKind() {
-        var foot: CGFloat = 0
-        for (n, args) in [("photo", ["-heroPhotos", "1"]), ("light", ["-appearance", "1"]), ("dark", ["-appearance", "2"])] {
-            launch(args)
-            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(1); shot("kind-\(n)"); fits()
-            XCTAssertFalse(app.staticTexts["street"].exists)
-            let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
-            if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1, "The name isn't where it is over a photo") }
-        }
-    }
-
-    /// The street, when Chili's own pictures are off (as in the App Clip). No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
+    /// No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
     /// is where it is once a photo comes.
     func testTheStreetWithoutAPhoto() {
         var foot: CGFloat = 0
@@ -128,23 +116,6 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(1); shot("street-photo")
         let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
         XCTAssertEqual(name.frame.maxY, foot, accuracy: 1, "The name moves when a photo comes")
-    }
-
-    /// Apple's own card of a real place, opened inside Chili: what's in it, photos above all, is for a person to see.
-    func testApplesCard() throws {
-        try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
-        var opened = 0
-        for (n, p) in ["Candlenut|1.3042|103.8087|Singapore|SG", "At.mosphere|25.1972|55.2744|Dubai|AE", "Lune Lounge|25.2028826|55.2505697|Dubai|AE",
-                       "Arabian Tea House|25.2636|55.3003|Dubai|AE", "Zuma|25.2115|55.2795|Dubai|AE", "Dishoom Shoreditch|51.5245|-0.0767|London|GB"].enumerated() {
-            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-spotAt", p]
-            app.launch()
-            let b = app.buttons["Photos in Apple Maps"], found = b.waitForExistence(timeout: 20); shot("apple-\(n)-page")
-            guard found else { print("CARD", p, "not found by Apple"); continue }
-            b.tap(); sleep(8); shot("apple-\(n)-card"); opened += 1
-            print("CARD", p, app.images.allElementsBoundByIndex.prefix(40).map { "\($0.label) \($0.frame)" })
-            app.swipeUp(); sleep(3); shot("apple-\(n)-card-2")
-        }
-        XCTAssertGreaterThan(opened, 0)
     }
 
     /// Only to look at: Home, the lists and search, where most spots have no photo.

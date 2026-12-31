@@ -143,7 +143,7 @@ struct PlacePage: View {
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
         .toolbarColorScheme(pastHero || onStreet ? nil : .dark, for: .navigationBar)
         // Under a sheet the picture still shows at the top, so the clock stays light.
-        .lightClock(!pastHero && !onStreet, shade: heroPhoto || KindPhoto.on)
+        .lightClock(!pastHero && !onStreet, shade: heroPhoto)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden()
         .background(SwipeBack())
@@ -280,9 +280,9 @@ struct PlacePage: View {
     private var ownPhotos: [String] { history.flatMap(\.photoFiles).filter(Photos.has) }
 
     /// On the light the buttons sit on a quiet dark wash; glass there comes out brighter than the name.
-    private var quietBar: Bool { !heroPhoto && !KindPhoto.on && !pastHero }
+    private var quietBar: Bool { !heroPhoto && !pastHero }
     /// The picture is the map of its street, in the page's own light or dark.
-    private var onStreet: Bool { !heroPhoto && !KindPhoto.on && enriched.hasStreet }
+    private var onStreet: Bool { !heroPhoto && enriched.hasStreet }
 
     private var hero: some View {
         SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
@@ -308,10 +308,7 @@ struct PlacePage: View {
         Button("Add photo") { sheet = history.first.map { .edit($0) } ?? .log }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
     }
     @ViewBuilder private var theirSite: some View {
-        // Apple gives apps none of the photos in Maps, but its own card of a place opens right here, with whatever it has.
-        if let item {
-            Button("Photos in Apple Maps") { placeCard = item }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
-        } else if let site = Self.site(info), SitePhotos.isTheirs(site) {
+        if let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
             Button("See photos on their site") { sheet = .web(site) }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
         }
     }

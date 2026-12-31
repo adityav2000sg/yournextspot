@@ -102539,34 +102539,6 @@
         }
       }
     },
-    "You've had a taste of %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ya has probado algo: %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você já provou um pouco: %@."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Já provaste um pouco: %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masz już za sobą pierwszy kęs: %@."
-          }
-        }
-      }
-    },
     "You loved the %@.": {
       "localizations": {
         "es": {
@@ -102619,34 +102591,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warto zamówić: %@"
-          }
-        }
-      }
-    },
-    "Great %@. You've loved it all %lld times you had it.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hay que pedir: %1$@. Te ha encantado las %2$lld veces."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vale pedir: %1$@. Você amou todas as %2$lld vezes."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vale a pena pedir: %1$@. Adoraste todas as %2$lld vezes."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warto zamówić: %1$@. Smakowało ci za każdym razem (%2$lld)."
           }
         }
       }
@@ -138300,6 +138244,90 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "You've eaten %@ before.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya has probado la cocina %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuchnia %@ nie jest ci zupełnie obca."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já provou a cozinha %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já provaste a cozinha %@."
+          }
+        }
+      }
+    },
+    "You've eaten this before.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya has probado esta cocina."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta kuchnia nie jest ci zupełnie obca."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já provou esta cozinha."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já provaste esta cozinha."
+          }
+        }
+      }
+    },
+    "Great %@. You've loved it every time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay que pedir: %@. Siempre te ha encantado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warto zamówić: %@. Zawsze ci smakowało."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale pedir: %@. Você amou todas as vezes."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale a pena pedir: %@. Adoraste sempre."
           }
         }
       }

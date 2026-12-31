@@ -57,8 +57,8 @@ struct TripMap: View {
             let k = scale > 0 ? scale : home.width / max(1, g.size.width)
             // A city too small on the map for its pins is its name.
             let far = cities.count < 2 ? [] : cities.filter { width(of: $0, every) / k < 72 }
-            let near = shown.filter { !far.contains($0.city) }, heads = pictured(near, k)
-            let mine = events.filter { x in !far.contains { c in c.lat.map { TripCalendar.km(x.e.at!.lat, x.e.at!.lng, $0, c.lng ?? 0) < 25 } ?? false } }
+            let near = shown.filter { !far.contains($0.city) }, mine = events.filter { x in !far.contains { c in c.lat.map { TripCalendar.km(x.e.at!.lat, x.e.at!.lng, $0, c.lng ?? 0) < 25 } ?? false } }
+            let heads = pictured(near, k, mine.compactMap { $0.e.at.map { MKMapPoint($0.at) } })
             let points = cities.compactMap { c in point(c, every).map { (c, $0) } }
             Map(position: $camera, interactionModes: full ? [.pan, .zoom] : .zoom) {
                 if !far.isEmpty {
@@ -77,16 +77,17 @@ struct TripMap: View {
                         mark(s) { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12).frame(width: 44, height: 44) }
                     }
                 }
-                ForEach(mine, id: \.e.id) { x in
-                    Annotation("", coordinate: x.e.at!.at, anchor: .bottom) {
-                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
-                            .buttonStyle(.plain).accessibilityLabel(x.e.name).accessibilityIdentifier("trip.map.event")
-                    }
-                }
                 // Back to front, so a nearer head sits over a further one, and the tapped one over them all.
                 ForEach(near.filter { heads.contains($0.id) }.sorted { a, b in (a.id == picked) == (b.id == picked) ? a.spot.lat > b.spot.lat : b.id == picked }) { s in
                     Annotation("", coordinate: s.spot.at, anchor: .bottom) {
                         mark(s) { TripPin(spot: s.spot, size: pin).scaleEffect(s.id == picked ? 1.2 : 1, anchor: .bottom).frame(minWidth: 44, minHeight: 44, alignment: .bottom) }
+                    }
+                }
+                // Last, so over everything: it's what the others are planned around, and a place close to it stands aside as a dot.
+                ForEach(mine, id: \.e.id) { x in
+                    Annotation("", coordinate: x.e.at!.at, anchor: .bottom) {
+                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel(x.e.name).accessibilityIdentifier("trip.map.event")
                     }
                 }
             }
@@ -99,6 +100,8 @@ struct TripMap: View {
                 let off = abs(now / then - 1) > 0.15 || abs(c.rect.midX - home.midX) > home.width * 0.12 || abs(c.rect.midY - home.midY) > home.height * 0.12
                 seen = c.rect
                 if !settled { if off { settled = true; camera = .rect(home); return }; settled = true }
+                // Moved away from what was tapped: its label goes too.
+                if let p = shown.first(where: { $0.id == picked })?.spot.at ?? mine.first(where: { "e-" + $0.e.id == picked })?.e.at?.at, !c.rect.contains(MKMapPoint(p)) { withAnimation(Weight.fade) { picked = nil } }
                 if off != strayed { withAnimation(Weight.fade) { strayed = off } }
             }
             .onChange(of: g.size, initial: true) { _, size in
@@ -193,10 +196,10 @@ struct TripMap: View {
         return PinFrame.rect(way, in: size, clear: CGRect(x: 60, y: 28, width: max(80, size.width - 120), height: max(40, size.height - 28 - 64)))
     }
     private func frame(_ s: [Stop], _ centre: MKMapPoint?, _ size: CGSize) -> MKMapRect {
-        let top = StandingPin.height(pin) + 12, side = pin / 2 + 16
+        let top = StandingPin.height(pin) + 12, side = pin / 2 + 16, buttons: CGFloat = 12 + 44 + pin / 2 + 4   // clear of the round buttons on the right
         // With what they're close to, so the map shows why they're there.
         let at = s.isEmpty ? centre.map { [$0.coordinate] } ?? [] : s.map(\.spot.at) + events.compactMap { x in x.e.at.flatMap { p in s.contains { TripCalendar.km(p.lat, p.lng, $0.spot.lat, $0.spot.lng) < 8 } ? p.at : nil } }
-        return PinFrame.rect(at, in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side * 2), height: max(40, size.height - top - 32)))
+        return PinFrame.rect(at, in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side - buttons), height: max(40, size.height - top - 32)))
     }
     private func box(_ c: TripCity, _ every: [Stop]) -> MKMapRect {
         every.filter { $0.city == c }.map { MKMapRect(origin: MKMapPoint($0.spot.at), size: MKMapSize(width: 0, height: 0)) }.reduce(.null) { $0.union($1) }
@@ -212,11 +215,11 @@ struct TripMap: View {
         return b.isNull ? least : max(b.width, b.height, least)
     }
     /// The ones with room for their picture at this distance, the tapped one first, then in the order of the trip.
-    private func pictured(_ s: [Stop], _ k: Double) -> Set<String> {
-        var taken: [MKMapPoint] = [], ids: Set<String> = []
+    private func pictured(_ s: [Stop], _ k: Double, _ events: [MKMapPoint]) -> Set<String> {
+        var taken = events, ids: Set<String> = []
         for x in s.filter({ $0.id == picked }) + s.filter({ $0.id != picked }) {
             let p = MKMapPoint(x.spot.at)
-            if taken.contains(where: { abs($0.x - p.x) < pin * k && abs($0.y - p.y) < StandingPin.height(pin) * 0.9 * k }) { continue }
+            if x.id != picked, taken.contains(where: { abs($0.x - p.x) < pin * k && abs($0.y - p.y) < StandingPin.height(pin) * 0.9 * k }) { continue }
             taken.append(p); ids.insert(x.id)
         }
         return ids

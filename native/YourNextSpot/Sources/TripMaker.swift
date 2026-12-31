@@ -455,7 +455,7 @@ final class TripMaker: ObservableObject {
         if early, problem == nil, scene.country == found.country { scene.meet(order) } else { scene.begin(country: found.country, cities: order) }
         early = false
         let taste = TripTaste.read(Self.history(store), country: found.country)
-        let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store), slots: slots), now = self.now
+        let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store), slots: slots), now = TripFit.there(self.now, home: home, city: found.cities.first?.zone, lands: found.lands)
         // Where they are, only if the phone knows already: this never asks.
         let here = found.first == today ? Here.shared.last.map { TripPoint(lat: $0.latitude, lng: $0.longitude) } : nil
         var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false, cut = false
@@ -583,7 +583,9 @@ final class TripMaker: ObservableObject {
         for (p, v) in mine.values where v >= 4 { add(p, kind: p.experience.rawValue, votes: [.init(kind: "you", line: v >= 5 ? String(localized: "You're obsessed with it") : String(localized: "You'd go back"))], score: 6, dish: nil) }
         // Enough of each kind to choose from, and no more searches than that.
         let meals = wants.slots.intersection([.lunch, .evening]).count, coffee = wants.slots.contains(.morning)
-        let want = ["restaurant": days * meals + 3, "coffee": coffee ? days + 2 : 1, "bar": wants.slots.contains(.late) ? days + 2 : max(2, days / 2)]
+        // Something of their own to be close to: more cafés to choose from. Where it is never goes into a search.
+        let busy = found?.fixed.contains { $0.at != nil && ($0.table || TripFit.long($0) || $0.days != nil && !$0.stay) } ?? false
+        let want = ["restaurant": days * meals + 3, "coffee": coffee ? days + 2 + (busy ? 4 : 0) : 1, "bar": wants.slots.contains(.late) ? days + 2 : max(2, days / 2)]
         var asked: [String: Int] = [:], stars = 0
         // In the server's own order, which already weighs friends, guides and the crowd. A few starred tables are plenty.
         let todo = Array(spots.filter { s in
@@ -600,7 +602,7 @@ final class TripMaker: ObservableObject {
             out = own
             for i in got.keys.sorted() {
                 let p = got[i]!, s = todo[i], votes = s.votes.map { TripSpot.Vote(kind: $0.kind, line: $0.line, source: $0.source, url: $0.url) }
-                if let j = out.firstIndex(where: { $0.id == p.id || PlaceSearch.sameName($0.name, p.name) }) { out[j].votes = votes + out[j].votes; out[j].score = max(out[j].score, place[s.name] ?? 0); out[j].dish = out[j].dish ?? s.dish }
+                if let j = out.firstIndex(where: { $0.id == p.id || PlaceSearch.sameName($0.name, p.name) || TripDays.twins($0.name, $0.lat, $0.lng, p.name, p.lat, p.lng) }) { out[j].votes = votes + out[j].votes; out[j].score = max(out[j].score, place[s.name] ?? 0); out[j].dish = out[j].dish ?? s.dish }
                 else { add(p, kind: s.kind ?? p.experience.rawValue, votes: votes, score: place[s.name] ?? 0, dish: s.dish, starred: s.hasStar) }
             }
             // One they'd never go back to isn't counted as a candidate or shown.

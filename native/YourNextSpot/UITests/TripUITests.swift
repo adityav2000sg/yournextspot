@@ -99,6 +99,8 @@ final class TripUITests: XCTestCase {
     }
     /// Made at five in the afternoon: tonight's dinner first, and no lunch that's over.
     func testMadeAtFiveItStartsTonight() {
+        // A phone that's there: on Milan's clock, whatever this Mac's is.
+        app.launchEnvironment["TZ"] = "Europe/Rome"
         open("none", "Milan tonight for three days", also: ["-tripNow", "17"]); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(2)
         let first = app.buttons.matching(identifier: "trip.day").firstMatch; scrollTo(first); first.tap(); sleep(2); shot("t73 tonight")

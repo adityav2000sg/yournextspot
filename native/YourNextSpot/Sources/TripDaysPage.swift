@@ -130,6 +130,11 @@ struct TripDaysView: View {
     /// Minutes on foot from the stop before, when that's how anyone would go.
     private func walk(_ a: Line?, _ b: Line, _ d: TripDayPlan) -> Int? {
         guard let a, let p = point(a, d), let q = point(b, d) else { return nil }
+        // The place already says how far it is from the event beside it.
+        func event(_ l: Line) -> String? { switch l { case .event(let e): e.id; case .meal(let m): if case .booked(let id, _, _) = m.what { id } else { nil } } }
+        func near(_ l: Line) -> String? { if case .meal(let m) = l { m.near?.event } else { nil } }
+        if let e = event(a), near(b) == e { return nil }
+        if let e = event(b), near(a) == e { return nil }
         let n = Int((TripCalendar.km(p.lat, p.lng, q.lat, q.lng) * 1.3 / 4.8 * 60).rounded())
         return n <= 30 ? max(1, n) : nil
     }
@@ -170,7 +175,7 @@ struct TripDaysView: View {
     @ViewBuilder private func meal(_ trip: BuiltTrip, _ d: TripDayPlan, _ m: TripMeal, _ went: [String: Visit], _ first: Bool) -> some View {
         switch m.what {
         case .booked(_, let name, let at):
-            event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "checkmark", over: TripWords.slot(m.slot, nil))
+            event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "calendar", over: TripWords.slot(m.slot, nil))
         case .spot(let s):
             let v = went[s.id], p = v?.place ?? s.place(in: m.city), swaps = v == nil && ahead(m, d) && !(trip.others ?? []).isEmpty
             VStack(alignment: .leading, spacing: 12) {

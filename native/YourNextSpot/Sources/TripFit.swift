@@ -37,6 +37,8 @@ struct TripNear: Codable, Hashable {
 
 enum TripFit {
     static let walkable = 1.5
+    /// "Close to that": ten or fifteen minutes on foot. Looked for first.
+    static let close = 1.0
     /// Past this, a place isn't "near" the event and nothing says it is.
     static let near = 4.0
     /// An event further than this from the city isn't in it: the office at home, on a trip.
@@ -55,6 +57,14 @@ enum TripFit {
     }
     /// Dinner before a show: earlier, and quicker.
     static let early = Window(from: 17, to: 18.5, likes: 18, length: 1)
+
+    /// The soonest they could be there. A phone still on another city's clock isn't in this one yet, and nothing in the calendar
+    /// says when they land: about as long as the way takes, by the hours between the two.
+    static func there(_ now: Date, home: TimeZone, city: TimeZone?, lands: Date?) -> Date {
+        guard lands == nil, let city else { return now }
+        let apart = abs(Double(city.secondsFromGMT(for: now) - home.secondsFromGMT(for: now))) / 3600
+        return apart == 0 ? now : now.addingTimeInterval((3 + min(apart, 24 - apart)) * 3600)
+    }
 
     /// Up to the next quarter of an hour: nobody plans to eat at 5:34.
     static func quarter(_ d: Date) -> Date { Date(timeIntervalSince1970: (d.timeIntervalSince1970 / 900).rounded(.up) * 900) }

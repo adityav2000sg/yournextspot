@@ -249,7 +249,7 @@ enum TripWords {
         case .some:
             return (food.map { String(localized: "You know your \($0) food.") } ?? String(localized: "You know this food."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You love the \(dishes).")))
         case .taste:
-            return (String(localized: "You've had a taste of \(country(c))."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You loved the \(dishes).")))
+            return (food.map { String(localized: "You've eaten \($0) before.") } ?? String(localized: "You've eaten this before."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You loved the \(dishes).")))
         }
     }
     static func slot(_ s: TripSlot, _ kind: String?) -> String {
@@ -291,7 +291,7 @@ extension TripWords {
     static func dish(_ s: TripSpot, _ all: [TripDish]) -> String? {
         guard let d = s.dish else { return nil }
         guard let n = all.first(where: { $0.dish == d }), n.times > 1 else { return String(localized: "Great \(d.lowercased())") }
-        if n.loved == n.times { return String(localized: "Great \(d.lowercased()). You've loved it all \(n.times) times you had it.") }
+        if n.loved == n.times { return String(localized: "Great \(d.lowercased()). You've loved it every time.") }
         return String(localized: "Great \(d.lowercased()). You've loved it \(n.loved) of the \(n.times) times you had it.")
     }
 }

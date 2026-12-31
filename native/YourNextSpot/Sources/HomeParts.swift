@@ -24,11 +24,14 @@ struct HomeHero: View {
     @State private var picked = false
     /// What the map is showing, by name. Not observed here: a new name must never draw the map again.
     @State private var named = MapName()
-    /// The small line over the search bar that says where the map is, and the room it takes. The map is about that much taller.
-    static let nameHeight: CGFloat = 20
-    static let nameLine: CGFloat = nameHeight + 8
+    /// Between the heading, the search bar and the filters: one gap for all three.
+    static var gap: CGFloat { short ? 8 : 12 }
+    /// The heading over the search bar, and the room it takes with the gap under it. `foot` is what its font keeps free under the
+    /// letters: taken off, so the gap is from the letters to the bar.
+    static let nameHeight: CGFloat = 28, foot: CGFloat = 6
+    static var nameLine: CGFloat { nameHeight - foot + gap }
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
-    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + (short ? 20 : nameLine) }
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + (short ? 24 : nameLine) }
 
     static var short: Bool { UIScreen.main.bounds.height < 700 }
 
@@ -191,11 +194,11 @@ struct HomeHero: View {
                 }
             }
 
-            VStack(spacing: Self.short ? 8 : 12) {
-                // One small line, lined up with what's inside the bar under it. Nothing to tap: a touch goes through to the map.
-                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), id: "home.place")
+            VStack(spacing: Self.gap) {
+                // A heading, on the same left edge as the bar and the filters. Nothing to tap: a touch goes through to the map.
+                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), id: "home.place", step: .section)
                     .frame(maxWidth: .infinity, minHeight: Self.nameHeight, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.bottom, Self.short ? 0 : -4)
+                    .padding(.bottom, -Self.foot)
                     .allowsHitTesting(false)
                 HStack(spacing: 12) {
                     Button { showSearch = true } label: {
@@ -230,7 +233,7 @@ struct HomeHero: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.top, top + 4)
+            .padding(.top, top + 6)
             .padding(.horizontal, Theme.margin)
 
             // Not yet when it could only hand back one of the few you've just named.

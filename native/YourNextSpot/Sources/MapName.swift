@@ -153,23 +153,22 @@ final class MapName: ObservableObject {
     private func say(_ n: MapWords?) { if let n, n != name { name = n } }
 }
 
-/// The name over a map: one small line of plain words in the clock's own ink, the place in bold and what it's in after it. Never a
-/// plate, fade, halo or shadow under it (Boss turned down each of them), and never bigger: it's there to be found, not to be read first.
+/// The name over a map: a heading in one size and one weight, "Al Wasl, Dubai", in the clock's own ink. Never a plate, fade, halo or
+/// shadow under it, and never two sizes on the line (Boss turned down each of them).
 /// Observed in here, so a new name draws these words again and never the map or its pins.
 struct MapTitle: View {
     @ObservedObject var named: MapName
     /// Until the map has settled once.
     let before: String
-    let id: String
+    let id: String, step: TypoStep
     var body: some View {
         if let n = named.name ?? MapWords(before) {
+            // All of it, a step smaller, or the place alone: never cut off.
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    title(n)
-                    if let u = n.under { Text(u).font(.system(.subheadline)) }
-                }
-                .fixedSize()
-                title(n).minimumScaleFactor(0.87)
+                Text(n.said).typo(step).fixedSize()
+                Text(n.said).typo(.group).fixedSize()
+                Text(n.title).typo(step).fixedSize()
+                Text(n.title).typo(.group).minimumScaleFactor(0.8)
             }
             .lineLimit(1).foregroundStyle(Ember.ink)
             .contentTransition(.opacity).animation(Weight.fade, value: n)
@@ -177,5 +176,4 @@ struct MapTitle: View {
             .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(id)
         }
     }
-    private func title(_ n: MapWords) -> some View { Text(n.title).font(.system(.subheadline, weight: .semibold)) }
 }

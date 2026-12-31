@@ -119,9 +119,12 @@ final class SmallFixesUITests: XCTestCase {
         let name = app.staticTexts["home.place"], search = app.buttons["Search and add"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.label)")
         XCTAssertTrue(name.label.contains("Singapore"), "It says \(name.label)")
-        XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 48)
-        // Words and not a button, lined up with what's inside the search bar.
-        XCTAssertEqual(name.frame.minX, search.frame.minX + 20, accuracy: 2); XCTAssertFalse(app.buttons["home.place"].exists); XCTAssertLessThan(name.frame.height, 26)
+        XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1, "The heading touches the bar"); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 48)
+        // Words and not a button, on the same left edge as the search bar and the filters, and the same gap apart.
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All '")).firstMatch
+        XCTAssertEqual(name.frame.minX, search.frame.minX, accuracy: 1.5); XCTAssertEqual(all.frame.minX, search.frame.minX, accuracy: 1.5); XCTAssertFalse(app.buttons["home.place"].exists)
+        print("GAPS \(search.frame.minY - name.frame.maxY + 6) and \(all.frame.minY - search.frame.maxY)")
+        XCTAssertEqual(search.frame.minY - name.frame.maxY + 6, all.frame.minY - search.frame.maxY, accuracy: 2)
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
     }
 

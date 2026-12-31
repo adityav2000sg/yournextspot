@@ -763,7 +763,7 @@ struct FullMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                MapTitle(named: named, before: title, id: "map.name")
+                MapTitle(named: named, before: title, id: "map.name", step: .group)
                     .padding(.horizontal, 56)   // design-ok: clear of the round buttons
                 HStack {
                     Button { taps += 1; dismiss() } label: {

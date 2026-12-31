@@ -14,7 +14,7 @@ const RUNGS: Record<Other, Record<string, Rung[]>> = {
       ["Primeros pasos en la barra", "El resto de la lista ya está sobre aviso."],
       ["Ojo crítico para los cócteles", "Has empezado a juzgar la decoración de las copas."],
       ["Esnob de bares con diploma", "En la barra ya te saludan con lo de siempre."],
-      ["Beber a nivel profesional, sin sueldo", "Tu hígado querría hablar contigo."],
+      ["Guía de bares con patas", "Podrías escribir la lista tú."],
     ],
     tables: [
       ["Turista del menú degustación", "Le hiciste una foto al pan. Lo vimos."],
@@ -42,7 +42,7 @@ const RUNGS: Record<Other, Record<string, Rung[]>> = {
       ["Primeiros passos no balcão", "O resto da lista já foi avisado."],
       ["Olhar crítico para coquetéis", "Você começou a julgar a decoração dos drinques."],
       ["Esnobe de bar com diploma", "No balcão, já cumprimentam você com o de sempre."],
-      ["Beber em nível profissional, sem salário", "Seu fígado quer ter uma conversa."],
+      ["Guia de bares ambulante", "Você podia escrever a lista."],
     ],
     tables: [
       ["Turista de menu degustação", "Você tirou foto do pão. A gente viu."],
@@ -70,7 +70,7 @@ const RUNGS: Record<Other, Record<string, Rung[]>> = {
       ["Primeiros passos ao balcão", "O resto da lista já foi avisado."],
       ["Olhar crítico para cocktails", "Já começaste a julgar a decoração dos copos."],
       ["Snobe de bares com diploma", "Ao balcão, já te cumprimentam com o do costume."],
-      ["Beber a nível profissional, sem ordenado", "O teu fígado quer ter uma conversa."],
+      ["Guia de bares ambulante", "Podias escrever a lista."],
     ],
     tables: [
       ["Turista do menu de degustação", "Tiraste uma fotografia ao pão. Nós vimos."],
@@ -98,7 +98,7 @@ const RUNGS: Record<Other, Record<string, Rung[]>> = {
       ["Barowa ciekawość", "Reszta listy już wie, że nadchodzisz."],
       ["Krytyczne oko do koktajli", "Zaczynasz oceniać dekoracje w kieliszkach."],
       ["Barowe snobstwo z dyplomem", "Za barem witają cię tym, co zwykle."],
-      ["Picie na poziomie zawodowym, bez pensji", "Twoja wątroba prosi o rozmowę."],
+      ["Chodzący przewodnik po barach", "Tę listę można pisać z tobą."],
     ],
     tables: [
       ["Turystyka degustacyjna", "Zdjęcie chleba też było. Widzieliśmy."],

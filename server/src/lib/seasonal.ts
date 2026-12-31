@@ -63,13 +63,22 @@ export function newYearAlert(l: Lang, year: number, best: Loved, timeZone?: stri
   return t[l];
 }
 
-export function momentAlert(id: Exclude<MomentId, "newyear">, year: number): Alert {
-  switch (id) {
-    case "hottakes-ready":
-      return { title: `Your ${year} Hot Takes are ready`, body: "Your year in restaurants, cafés and bars, served hot. Open it before it's gone on 31 December." };
-    case "hottakes-last":
-      return { title: "Three days left on your Hot Takes", body: `Your ${year} goes cold on 31 December. Share it while it's still hot.` };
-  }
+export function momentAlert(id: Exclude<MomentId, "newyear">, year: number, l: Lang = "en"): Alert {
+  const ready: Record<Lang, Alert> = {
+    en: { title: `Your ${year} Hot Takes are ready`, body: "See your year in restaurants, cafés and bars. You can open it until 31 December." },
+    es: { title: `Tus Hot Takes de ${year} están listos`, body: "Mira tu año en restaurantes, cafeterías y bares. Puedes abrirlo hasta el 31 de diciembre." },
+    "pt-BR": { title: `Seu Hot Takes de ${year} está pronto`, body: "Veja seu ano em restaurantes, cafés e bares. Dá para abrir até 31 de dezembro." },
+    "pt-PT": { title: `O teu Hot Takes de ${year} está pronto`, body: "Vê o teu ano em restaurantes, cafés e bares. Podes abri-lo até 31 de dezembro." },
+    pl: { title: `Twoje Hot Takes ${year} są gotowe`, body: "Zobacz swój rok w restauracjach, kawiarniach i barach. Dostępne do 31 grudnia." },
+  };
+  const last: Record<Lang, Alert> = {
+    en: { title: `Your ${year} Hot Takes are up until 31 December`, body: "You can still open them and share the card." },
+    es: { title: `Tus Hot Takes de ${year}, hasta el 31 de diciembre`, body: "Aún puedes abrirlos y compartir la tarjeta." },
+    "pt-BR": { title: `Seu Hot Takes de ${year} fica até 31 de dezembro`, body: "Ainda dá para abrir e compartilhar o cartão." },
+    "pt-PT": { title: `O teu Hot Takes de ${year} fica até 31 de dezembro`, body: "Ainda o podes abrir e partilhar o cartão." },
+    pl: { title: `Twoje Hot Takes ${year} są dostępne do 31 grudnia`, body: "Możesz je jeszcze otworzyć i udostępnić kartę." },
+  };
+  return (id === "hottakes-ready" ? ready : last)[l];
 }
 
 export async function runMoments(now = new Date()): Promise<number> {
@@ -104,7 +113,7 @@ export async function runMoments(now = new Date()): Promise<number> {
       const visits = await prisma.visitEntry.count({ where: { userId: p.id, visitDate: { gte: since } } });
       if (visits < MIN_VISITS_FOR_HOT_TAKES) continue;
       if (m.id === "hottakes-last" && (await prisma.hotTakesShare.findUnique({ where: { userId_year: { userId: p.id, year: m.year } } }))) continue;
-      alert = momentAlert(m.id, m.year);
+      alert = momentAlert(m.id, m.year, asLang(p.pushTokens[0]?.locale));
     }
     await prisma.aiUsage.upsert({ where: { day_kind: { day, kind } }, create: { day, kind, count: 1 }, update: { count: { increment: 1 } } });
     const kindTag = m.id === "newyear" ? "newyear" : "hottakes";

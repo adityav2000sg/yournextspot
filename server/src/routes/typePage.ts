@@ -80,7 +80,7 @@ function askPage(base: string, counted: boolean) {
   return `${STYLE}
 <div id="v0" class="view">
 <h1>Name three places you <span class="hot">love</span></h1>
-<p>A restaurant, a café, a bar. Anywhere in the world. Chili will tell you what they say about you.</p>
+<p>A restaurant, a café, a bar. Anywhere in the world. Chili will show you your eating type.</p>
 <form id="names" autocomplete="off">
 ${["The one you take everyone to", "The one you go to alone", "The one you still think about"].map((hint, i) =>
     `<div class="f" id="f${i}"><label for="p${i}">${["First", "Second", "Third"][i]}</label><input id="p${i}" maxlength="80" placeholder="${hint}" enterkeyhint="search" autocapitalize="words" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="s${i}" aria-autocomplete="list">
@@ -93,7 +93,7 @@ ${["The one you take everyone to", "The one you go to alone", "The one you still
 <div class="step" id="step"></div>
 <h1>What keeps you going back to <span class="hot" id="place"></span>?</h1>
 <div class="kinds" role="group" aria-label="What kind of place it is">${WEB_KINDS.map((k) => `<button type="button" value="${k.key}" aria-pressed="false">${esc(k.label)}</button>`).join("")}</div>
-<p class="ask">Pick the truest one.</p>
+<p class="ask">Choose the one that fits best.</p>
 <div class="whys">${WEB_WHYS.map((w) => `<button type="button" value="${w.key}">${esc(w.label)}</button>`).join("")}</div>
 <p class="oops" role="alert"></p>
 <button class="link" type="button" id="back">Back</button>
@@ -248,9 +248,9 @@ function mount(base: string, on: () => boolean, counted: boolean) {
     if (!gate(res)) return;
     const o = origin(req);
     res.set("Cache-Control", "no-store").type("html").send(brandPage("What's your eating type?", askPage(base, counted), `
-<meta name="description" content="Name three places you love. Chili tells you what they say about you.">
+<meta name="description" content="Name three places you love. Chili shows you your eating type.">
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="What's your eating type?">
-<meta property="og:description" content="Name three places you love. Chili tells you what they say about you.">
+<meta property="og:description" content="Name three places you love. Chili shows you your eating type.">
 <meta property="og:image" content="${o}${base}/card/ask.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
 <meta property="og:type" content="website"><meta property="og:url" content="${o}${base}"><meta name="twitter:card" content="summary_large_image">${robots}`));
   });

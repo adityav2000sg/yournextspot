@@ -146,16 +146,19 @@ struct CrewChatPeople: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(all.filter(\.in) + all.filter { !$0.in }) { p in
-                        HStack(spacing: 16) {
-                            Avatar(friend: p.friend, size: 40)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                if !p.in { Text("Not in the chat").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                        NavigationLink(value: Route.friend(p.friend)) {
+                            HStack(spacing: 16) {
+                                Avatar(friend: p.friend, size: 40)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                    if !p.in { Text("Not in the chat").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                }
+                                Spacer(minLength: 0)
+                                EmberChevron()
                             }
-                            Spacer(minLength: 0)
+                            .padding(.vertical, 12).lineBelow().contentShape(Rectangle())
                         }
-                        .padding(.vertical, 12).lineBelow()
-                        .accessibilityElement(children: .combine)
+                        .buttonStyle(.row).accessibilityElement(children: .combine)
                     }
                     if all.contains(where: { !$0.in }) {
                         Text("Someone who isn't in the chat hasn't joined it, or can't: their Chili may need an update, or chats aren't open in their country yet.")
@@ -167,6 +170,7 @@ struct CrewChatPeople: View {
             .background(Theme.ground)
             .navigationTitle("Who's in the chat").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .appDestinations()
         }
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
     }

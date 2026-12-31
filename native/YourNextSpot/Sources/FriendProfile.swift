@@ -649,7 +649,7 @@ struct FriendProfileView: View {
             }
         }
         .mapOnPage()
-        .allowsHitTesting(false)
+        .opensWhole(String(localized: "Where \(first) goes"), all.map { WholePin(place: $0.place, line: [$0.rating.word, $0.when].filter { !$0.isEmpty }.joined(separator: ", "), route: .friendVisit($0)) }, framing(s))
     }
 
     private func citiesRow(_ s: FriendSummary) -> some View {

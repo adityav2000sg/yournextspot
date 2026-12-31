@@ -170,6 +170,8 @@ fun LogHost() {
     com.adityavaidya.chili.app.surprise.SurpriseHost()
     com.adityavaidya.chili.app.explore.ExploreHost()
     com.adityavaidya.chili.app.showdown.ShowdownHost()
+    com.adityavaidya.chili.app.spots.ListSheetsHost()
+    com.adityavaidya.chili.app.search.AddPlaceHost()
     // Save to a list, from any page that offers it (PlaceDoors.lists).
     com.adityavaidya.chili.app.spots.SpotsParts.saving?.let { p -> com.adityavaidya.chili.app.spots.SaveToListSheet(p) { com.adityavaidya.chili.app.spots.SpotsParts.saving = null } }
 }
@@ -223,7 +225,7 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
         place = p
         val kind = p.filed(Store.visits(at = p).firstOrNull()?.place?.experience ?: p.experience).experience
         date = minOf(Instant.now(), on ?: WhereYouAre.day(Instant.now(), there, kind != com.adityavaidya.chili.core.Experience.Coffee))
-        if (!momentTouched || moment !in kind.moments) moment = kind.moment(date)
+        if (!momentTouched || moment !in kind.moments) moment = on?.let { com.adityavaidya.chili.app.past.CalendarWatch.moment(p, it) } ?: kind.moment(date)
         separate = false; picked = null; now = null; before = null
         step = Step.Ask
     }

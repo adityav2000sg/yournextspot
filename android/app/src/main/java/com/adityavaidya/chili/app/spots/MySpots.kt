@@ -371,7 +371,7 @@ fun MySpotsView(
                     } else {
                         if (visitsAll.isNotEmpty()) item("header") { Header(summary(visits.size), mode) { mode = it; ticked = emptySet() }; Spacer(Modifier.height(16.dp)) }
                         if (visits.isEmpty()) item("empty") { Empty(query, filter, { adding = true }, { query = "" }) }
-                        else visitList(visits, visitOrder, selecting, ticked, ::toggle) { pages.push(Route.Place(it.place)) }
+                        else visitList(visits, visitOrder, selecting, ticked, ::toggle) { pages.push(com.adityavaidya.chili.app.log.VisitRoute(it.id)) }
                     }
                 }
             }

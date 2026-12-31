@@ -48,6 +48,8 @@ data class MeUser(
     val account: String? = null,
     /** Following is on. Null or false: friends only, as before. */
     val follows: Boolean? = null,
+    /** Setup ends by sharing the places you named (ShareThree). The server switches it off by itself. */
+    val shareThree: Boolean? = null,
     val followerCount: Int? = null,
     val followingCount: Int? = null,
     val shareCompany: Boolean? = null,
@@ -304,6 +306,7 @@ object Session {
         com.adityavaidya.chili.app.log.FormDrafts.reset(keepFor = if (keepUnsynced) id else null)
         com.adityavaidya.chili.app.home.FirstPicks.reset()
         com.adityavaidya.chili.app.home.BeenThere.reset()
+        com.adityavaidya.chili.app.place.MenuStore.reset()
     }
 
     /** The server says this sign-in is over. Only if it's still the one in use. */
@@ -332,6 +335,7 @@ object Session {
         (user?.id ?: Store.owner)?.let { id -> Store.discardParked(id); Parked.discard(id) }
         Photos.deleteAll()
         Videos.deleteAll()
+        PhotoSync.reset()
         signOut(keepUnsynced = false, cancel = false)
         true
     } catch (e: ApiError) { error = e.text; false }

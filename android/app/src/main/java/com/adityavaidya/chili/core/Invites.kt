@@ -79,7 +79,7 @@ suspend fun inviterName(code: String): String? {
  * device id; each screen is sent once per install and never waits, retries or shows an error.
  */
 object SetupSteps {
-    enum class Step(val raw: String) { Opening("opening"), Places("places"), Verdicts("verdicts"), Reveal("reveal"), Keep("keep"), Username("username"), Done("done") }
+    enum class Step(val raw: String) { Opening("opening"), Places("places"), Verdicts("verdicts"), Reveal("reveal"), Keep("keep"), Username("username"), Share("share"), Shared("shared"), Done("done") }
     private const val KEY = "firstOpen.counted"
     @Serializable private data class Body(val flow: String, val step: String)
 

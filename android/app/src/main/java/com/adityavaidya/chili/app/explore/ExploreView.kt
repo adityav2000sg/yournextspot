@@ -118,6 +118,10 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
     var typing by remember { mutableStateOf(false) }
+    /** Surprise me, over this page: closing it comes back here. */
+    var surprising by remember { mutableStateOf(false) }
+    /** The free pick this page has just counted, while nothing has been done with it. */
+    var passing by remember { mutableStateOf<Place?>(null) }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, Weight.fade(), label = "shown")
     val finder = remember { PlaceSearch(control) }
     var findAsked by remember { mutableStateOf(false) }
@@ -138,7 +142,7 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
     val top = if (locked) null else lead
 
     fun leave() { shown = false; scope.launch { delay(200); close() } }
-    fun openPlace(p: Place) { typing = false; focus.clearFocus(); open(p) }
+    fun openPlace(p: Place) { if (passing?.id == p.id) passing = null; typing = false; focus.clearFocus(); open(p) }
     fun frame() {
         programmatic = true; moved = false
         val far = if (m.loading) emptyList() else shownSpots.map { metres(it.place.lat, it.place.lng, m.center.first, m.center.second) }.sorted()
@@ -154,10 +158,16 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
         val t = top ?: return@LaunchedEffect
         if (m.loading || !t.vouched) return@LaunchedEffect
         delay(1200)
-        if (m.counted != m.look && Pro.canPick) { m.counted = m.look; Pro.usedPick(t.place) }
+        if (!surprising && m.counted != m.look && Pro.canPick) {
+            m.counted = m.look
+            val before = PickCount.used
+            Pro.usedPick(t.place)
+            passing = if (PickCount.used > before) t.place else null
+        }
     }
     BackHandler(typing) { typing = false; m.type(""); focus.clearFocus() }
     BackHandler(!typing) { leave() }
+    if (surprising) com.adityavaidya.chili.app.surprise.SurpriseReveal(onOpen = { p -> openPlace(p) }, onSearch = { typing = true }, close = { surprising = false })
 
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Theme.ground)) {
         val full = maxHeight
@@ -191,12 +201,25 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
             val list = rememberLazyListState()
             LaunchedEffect(Pro.active) { if (Pro.active) { delay(500); list.animateScrollToItem(0) } }
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = Theme.margin.dp, end = Theme.margin.dp, bottom = bottomGap + 40.dp)) {
+                // The two other ways to settle it: Chili picks one, or everybody swipes.
+                item {
+                    Ways(Modifier.padding(top = 16.dp), surprise = {
+                        // One look at this page and one surprise are one pick, whichever came first.
+                        passing?.let { passing = null; PickCount.giveBack(it) }
+                        if (!locked) m.counted = m.look
+                        surprising = true
+                    }, showdown = {
+                        leave()
+                        // It opens over the whole app, so this page has to be gone first.
+                        Store.scope.launch { delay(700); com.adityavaidya.chili.app.showdown.Showdown.open() }
+                    })
+                }
                 if (Store.friends.isNotEmpty()) item { WithFriends(m, Modifier.padding(top = 16.dp)) }
                 m.note?.let { n -> item { Text(n, Modifier.padding(top = 16.dp), style = Typo.secondary, color = Ember.ink2) } }
                 when {
                     top != null -> item(key = "top." + top.id) {
                         ExploreTopPick(top, m.distanceOrigin, m.ranking, !Pro.canPick, turns, { turns++ }, onOpen = { openPlace(top.place) },
-                            onAnother = { m.note = null; m.another(top, shownSpots) }, onNotForMe = { why -> m.notForMe(top, why, shownSpots) }, modifier = Modifier.padding(top = 16.dp))
+                            onAnother = { passing = null; m.note = null; m.another(top, shownSpots) }, onNotForMe = { why -> m.notForMe(top, why, shownSpots) }, modifier = Modifier.padding(top = 16.dp))
                     }
                     locked -> item { Box(Modifier.padding(top = 16.dp)) { MorePicksRow { offering = true } } }
                     m.loading || (m.ranking && shownSpots.any { it.vouched }) -> item { Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(210.dp).clip(RoundedCornerShape(Corner.card.dp)).background(Ember.wash).semantics { contentDescription = L("Finding the pick") }) }
@@ -258,8 +281,11 @@ private fun Bar(m: ExploreModel, typing: Boolean, setTyping: (Boolean) -> Unit, 
     val f = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     Column(modifier.fillMaxWidth().background(Theme.ground).windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = Theme.margin.dp).padding(top = 8.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+        if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconCircle("xmark", L("Close"), size = 44.dp, action = onClose)
+            Text(L("Find a spot"), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!typing) IconCircle("xmark", L("Close"), size = 44.dp, action = onClose)
             Row(Modifier.weight(1f).heightIn(min = 44.dp).quiet(CircleShape).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Icon(sf("magnifyingglass"), null, Modifier.size(18.dp), tint = Ember.ink2)
                 Box(Modifier.weight(1f)) {
@@ -328,9 +354,9 @@ private fun Suggestions(m: ExploreModel, finder: PlaceSearch, asked: Boolean, re
         }
         if (m.query.isNotBlank()) {
             when {
-                !asked -> SuggestionRow("fork.knife", L("Find a spot"), "\u201C${m.query}\u201D", action = find)
+                !asked -> SuggestionRow("fork.knife", L("Search"), "\u201C${m.query}\u201D", action = find)
                 finder.loading -> Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), Alignment.Center) { Spinner() }
-                finder.items.isEmpty() -> SuggestionRow("fork.knife", L("Nothing called that. Yet."), "") {}
+                finder.items.isEmpty() -> SuggestionRow("fork.knife", L("We couldn't find a place with that name."), "") {}
                 else -> for (p in finder.items.take(8)) { SuggestionRow("fork.knife", p.name, p.subtitle) { openFound(p) }; Hairline() }
             }
             if (asked && !finder.loading) SuggestionRow("mappin.and.ellipse", L("Can't find it?"), L("Put it on the map yourself.")) {
@@ -353,6 +379,17 @@ private fun SuggestionRow(icon: String, title: String, subtitle: String, modifie
 }
 
 /** Tap who's coming: their spots and tastes go into the picks. */
+/** "Pick for me" and "Pick with friends": side by side when both fit, else one under the other. */
+@Composable
+private fun Ways(modifier: Modifier, surprise: () -> Unit, showdown: () -> Unit) {
+    val feel = com.adityavaidya.chili.kit.nav.rememberFeel()
+    val stacked = LocalDensity.current.fontScale >= 1.6f
+    val a = @Composable { m: Modifier -> QuietButton(L("Pick for me"), m, icon = "dice", height = 44.dp) { feel(Feel.Selection); surprise() } }
+    val b = @Composable { m: Modifier -> QuietButton(L("Pick with friends"), m, icon = "person.2", height = 44.dp) { feel(Feel.Selection); showdown() } }
+    if (stacked) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) }
+    else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) }
+}
+
 @Composable
 private fun WithFriends(m: ExploreModel, modifier: Modifier) {
     val sharing = Store.friends.filter { FriendProfiles.summary(it).sharing }

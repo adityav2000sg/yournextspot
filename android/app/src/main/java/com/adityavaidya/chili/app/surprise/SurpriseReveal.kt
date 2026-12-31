@@ -272,6 +272,6 @@ private fun NothingView(seenSome: Boolean, nearest: Surprise.Nearest?, onRound: 
             Icon(sf("arrow.clockwise"), null, Modifier.size(18.dp), tint = cream); Spacer(Modifier.width(6.dp))
             Text(L("Go round again"), style = Typo.headline, color = cream)
         }
-        EmberButton(if (nearest == null) L("Find a spot") else L("Show me"), icon = if (nearest == null) "magnifyingglass" else "arrow.right", height = 54.dp, action = onMain)
+        EmberButton(if (nearest == null) L("Search") else L("Show me"), icon = if (nearest == null) "magnifyingglass" else "arrow.right", height = 54.dp, action = onMain)
     }
 }

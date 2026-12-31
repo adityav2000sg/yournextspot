@@ -250,7 +250,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
             val j = f.joining
             if (j != null && !f.changingWho && j.names.isNotEmpty()) Field(L("Who came")) { AlreadyThere(j) { f.changingWho = true } }
             else Field(L("Who came along?")) { WithRow(f, tint) { picking = true } }
-            if (fresh == null) verdict() else Field(L("Pics or it didn't happen")) { PhotoRow(f, tint, ::pickMedia) }
+            if (fresh == null) verdict() else Field(L("Add photos")) { PhotoRow(f, tint, ::pickMedia) }
 
             // MARK: Day and kind
             Field(L("When'd you go?")) {
@@ -294,7 +294,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                 }
             }
             // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
-            Field(if (VibeWords.low(f.rating)) L("What let it down?") else L("The vibe")) {
+            Field(if (VibeWords.low(f.rating)) L("What wasn't good?") else L("The vibe")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val offered = VibeWords.vibes(e, f.rating)
                     // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
@@ -314,8 +314,8 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                 Field(L("The bill")) {
                     // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigOption(L("Just mine"), "person.fill", !f.costIsTable, Modifier.weight(1f)) { f.justMine(); f.receiptTable = null }
-                        BigOption(L("Whole table"), "person.3.fill", f.costIsTable, Modifier.weight(1f)) { f.wholeTable(); f.receiptTable = null }
+                        BigOption(L("Just mine"), "person.fill", !f.costIsTable, Modifier.weight(1f)) { f.justMine() }
+                        BigOption(L("Whole table"), "person.3.fill", f.costIsTable, Modifier.weight(1f)) { f.wholeTable() }
                     }
                     if (f.billStays) Text(L("Only what you spent changes. The bill stays for everyone else."), style = Typo.secondary, color = Ember.ink2)
                     if (f.costIsTable) Stepper(L("Split between %lld people", f.people), f.people, f.fewest, 20,
@@ -326,14 +326,14 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                         // In the currency's own decimals: a third of ¥1,000 is ¥333.
                         val unit = if (Currency.digits(r.currency, spot.country) == 0) 1.0 else 100.0
                         val yours = Math.round(r.yourCost * unit) / unit
-                        f.costRow?.let { i -> f.answers = f.answers.toMutableList().also { it[i] = Money.precise(r.currency, yours) } }
+                        // The whole table's bill, when that's what's being filled in: your part of it is in the split below.
+                        f.costRow?.let { i -> f.answers = f.answers.toMutableList().also { it[i] = Money.precise(r.currency, r.tableTotal ?: yours) } }
                         f.receiptTable = r.tableTotal?.let { Money.precise(r.currency, it) }
-                        f.receiptPeople = f.people
-                        f.receiptEven = r.tableTotal?.let { abs(it / max(1, f.people) - r.yourCost) < 0.01 } ?: false
+                        val even = r.tableTotal?.let { abs(it / max(1, f.people) - r.yourCost) < 0.01 } ?: false
                         // What you picked goes on the shared bill too, or everyone else (and the tab) saw an even split.
                         val t = r.tableTotal
                         if (t != null && f.costIsTable && f.splitPeople.any { it.id == "me" }) {
-                            if (f.receiptEven) { if (f.splitMode != OutingBill.Mode.Even) f.chooseSplitMode(OutingBill.Mode.Even) }
+                            if (even) { if (f.splitMode != OutingBill.Mode.Even) f.chooseSplitMode(OutingBill.Mode.Even) }
                             else { f.chooseSplitMode(OutingBill.Mode.Amount); f.splitWhole = t; f.editShare("me", String.format(Locale.US, if (unit == 1.0) "%.0f" else "%.2f", yours)) }
                         }
                         f.totalChanged(f.tableTotal?.second)
@@ -369,7 +369,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                         LogFormParts.pickFromMenu(spot, f.dishes, { f.dishes = it }) { sum, code ->
                             f.costRow?.let { c -> f.answers = f.answers.toMutableList().also { it[c] = Money.precise(Currency.symbol(code), sum) } }
                         }
-                        DishListEditor(f.dishes, { f.dishes = it }, if (VibeWords.low(f.rating)) L("So nobody orders it again") else q.placeholder, Ember.ember,
+                        DishListEditor(f.dishes, { f.dishes = it }, if (VibeWords.low(f.rating)) L("What you wouldn't order again") else q.placeholder, Ember.ember,
                             onTyping = { val some = it.isNotBlank(); if (f.typingDish != some) f.typingDish = some })
                     } else {
                         QuietField(f.answers[i], { v -> f.answers = f.answers.toMutableList().also { it[i] = v } }, q.placeholder)
@@ -378,8 +378,8 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
             }
 
             // MARK: Closing
-            if (fresh == null) Field(L("Pics or it didn't happen")) { PhotoRow(f, tint, ::pickMedia) }
-            Field(L("Notes to future you")) {
+            if (fresh == null) Field(L("Add photos")) { PhotoRow(f, tint, ::pickMedia) }
+            Field(L("Your notes")) {
                 QuietField(f.note, { f.note = it }, L("What to order, what to skip, where to sit"), lines = 3)
             }
             // Only worth asking when friends could see it at all (or it's already yours alone).
@@ -530,7 +530,7 @@ private fun AlreadyThere(o: Outing, change: () -> Unit) {
     }
 }
 
-/** Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove), then other names, then the + to add more. */
+/** Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove), then other names. The + to add anyone else comes before them all. */
 @Composable
 private fun WithRow(f: LogForm, tint: Color, add: () -> Unit) {
     val large = LocalDensity.current.fontScale >= 1.6f
@@ -538,6 +538,13 @@ private fun WithRow(f: LogForm, tint: Color, add: () -> Unit) {
         val rowFriends = Store.friends.filter { it.id in f.firstInRow } + Store.friends.filter { it.id !in f.firstInRow }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            // The + to add anyone else comes before them all.
+            Column(Modifier.widthIn(min = 62.dp, max = if (large) 400.dp else 62.dp).pressable { add() }.semantics(mergeDescendants = true) { contentDescription = L("Add a friend") },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(52.dp).clip(CircleShape).quiet(CircleShape), contentAlignment = Alignment.Center) { Icon(sf("plus"), null, tint = Ember.ink, modifier = Modifier.size(18.dp)) }
+                // On two lines, never cut to "Add a fri…": room for the longest word ("znajomego"), a little past the column.
+                Text(L("Add a friend"), Modifier.then(if (large) Modifier else Modifier.requiredWidth(72.dp)), style = Typo.caption, color = Ember.ink2, textAlign = TextAlign.Center)
+            }
             rowFriends.forEach { fr ->
                 val on = fr.id in f.withIds || fr.name in f.with
                 Face(fr, fr.name, on, f, tint, large) {
@@ -553,11 +560,6 @@ private fun WithRow(f: LogForm, tint: Color, add: () -> Unit) {
                     f.with = stays(f, f.with.filter { it != name })
                     if (m != null && m.id !in hasItToo(f)) f.withIds = f.withIds.filter { it != m.id }
                 }
-            }
-            Column(Modifier.widthIn(min = 62.dp, max = if (large) 400.dp else 62.dp).pressable { add() }.semantics(mergeDescendants = true) { contentDescription = L("Add someone who came") },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(52.dp).clip(CircleShape).quiet(CircleShape), contentAlignment = Alignment.Center) { Icon(sf("plus"), null, tint = Ember.ink, modifier = Modifier.size(18.dp)) }
-                Text(L("Add"), style = Typo.caption, color = Ember.ink2, maxLines = 1)
             }
         }
         // Friends newly tagged hear about it, and can add their own rating.

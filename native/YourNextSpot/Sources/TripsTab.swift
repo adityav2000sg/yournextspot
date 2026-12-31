@@ -130,6 +130,9 @@ struct TripsView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .readsCalendar()
+        .task(id: session.user?.id) { desk.recall() }
+        // Another line of words pushes the button down: it stays in sight.
+        .onChange(of: desk.draft) { if typing { page.scrollTo("trips.go", anchor: .bottom) } }
         // Once the keyboard is up, the button under the field stands clear of it.
         .task(id: typing) {
             guard typing else { return }

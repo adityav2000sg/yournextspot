@@ -81,7 +81,7 @@ struct PassportView: View {
                         } else if WrappedData.teaser, store.visits.count >= 3 {
                             HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(Self.section)
                         }
-                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
+                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
@@ -158,7 +158,9 @@ struct PassportView: View {
             .task(id: store.spotCount) { await types.load() }
             #if DEBUG
             // -demo -tab passport -habits: Year on year (add -pro for all of it).
-            .task { if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
+            // Asked for here: a task on the card itself never ran, because the card is nothing until there's a twin.
+            .task(id: session.user?.id) { if session.user != nil { await TasteTwins.shared.load() } }
+            .task { if Launch.once("-passportShare") { choosing = true }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
@@ -203,22 +205,12 @@ struct PassportView: View {
                 #else
                 let cities = GuideStore.cities()
                 #endif
-                Group {
-                    if cities.isEmpty {
-                        Button { sharePassport(shareImage) } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
-                    } else {
-                        Menu {
-                            MenuItems {
-                                Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
-                                #if !APPCLIP
-                                ForEach(cities.prefix(5), id: \.self) { c in
-                                    Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
-                                }
-                                #endif
-                            }
-                        } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
-                    }
+                Button { if cities.isEmpty { sharePassport(shareImage) } else { choosing = true } } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                #if !APPCLIP
+                .sheet(isPresented: $choosing, onDismiss: { if let c = guideNext { guideNext = nil; AppRouter.shared.makeGuide = GuideRef(id: c) } }) {
+                    PassportShareSheet(cities: Array(cities.prefix(6)), share: { sharePassport(shareImage) }) { guideNext = $0; choosing = false }
                 }
+                #endif
                 .buttonStyle(.circle)
                 .accessibilityLabel("Share your Passport")
             }
@@ -229,6 +221,8 @@ struct PassportView: View {
 
     static let section = Theme.section
     @State private var shareImage: UIImage?
+    @State private var choosing = false
+    @State private var guideNext: String?
     @EnvironmentObject var session: Session
 
     /// The metal card as a picture, for the share button.

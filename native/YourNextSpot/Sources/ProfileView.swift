@@ -443,22 +443,6 @@ private struct SettingsToggleStyle: ToggleStyle {
     }
 }
 
-struct SetupPage: View {
-    @State private var sheet: SetupSheet?
-    var body: some View {
-        SettingsPage(String(localized: "Get set up")) {
-            SetupSection(sheet: $sheet)
-        }
-        .sheet(item: $sheet) { which in
-            switch which {
-            case .lists: ImportHistoryView()
-            case .phone: PhoneVerifyView()
-            case .calendar: CalendarInboxView()
-            }
-        }
-    }
-}
-
 struct PrivacyPage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session

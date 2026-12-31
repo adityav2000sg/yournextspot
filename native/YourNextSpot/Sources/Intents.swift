@@ -69,7 +69,7 @@ struct RateLastVisitIntent: AppIntent {
     static var openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
         if let b = CalendarWatch.shared.unlogged.max(by: { $0.date < $1.date }) {
-            Trips.shared.logDate = b.date
+            Trips.shared.logDate = b.when
             Trips.shared.logPlace = b.place
         } else {
             AppRouter.shared.logNearest()

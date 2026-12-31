@@ -116,6 +116,8 @@ struct VerdictButtons: View {
     var picked: Rating?
     /// What they've said before, somewhere else: filled in, still to be tapped.
     var said: Rating? = nil
+    /// The question a page is about: each verdict wears its own colour, always with its word under it.
+    var lit = false
     var pick: (Rating) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -140,11 +142,13 @@ struct VerdictButtons: View {
         let on = (picked ?? said) == r
         let layout = tall ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
+            if lit { RatingMark(rating: r, size: 48) } else {
             Image(systemName: on ? r.symbol : r.symbol.replacingOccurrences(of: ".fill", with: ""))
                 .scaledFont(22, on ? .semibold : .regular, cap: 1.35)
                 .foregroundStyle(Ember.ink)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 34, height: 28)
+            }
             // Bold keeps its room, so the row never shifts when you pick.
             Text(r.short).scaledFont(tall ? 17 : 13, .bold, cap: tall ? 1.4 : 1.2).opacity(0)
                 .overlay { Text(r.short).scaledFont(tall ? 17 : 13, on ? .bold : .medium, cap: tall ? 1.4 : 1.2).foregroundStyle(Ember.ink) }

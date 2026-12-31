@@ -244,13 +244,13 @@ struct TypePageView: View {
     /// Room for the words on the art, more of it with larger text.
     @ScaledMetric(relativeTo: .body) private var heroText: CGFloat = 200
     @State private var openList: GuideProgress.Book?
+    @State private var allOpen = Launch.once("-allTypes")
 
     var body: some View {
         ScrollView {
             if let a = types.current {
                 VStack(alignment: .leading, spacing: 0) {
-                    TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 240 + min(max(heroText, 200), 360),
-                             oneLine: true, textTop: 240, hugs: true)
+                    TypeHero(key: a.key, title: a.title, card: a.card, height: 240 + min(max(heroText, 200), 360), oneLine: true, textTop: 240, hugs: true)
                     // One gap between sections, all the way down, and the same one under the words on the art.
                     VStack(alignment: .leading, spacing: 32) {
                         why(a)
@@ -280,156 +280,108 @@ struct TypePageView: View {
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         .solidTopEdge(pastHero)
         .navigationDestination(item: $openList) { GuideBookView(book: $0) }
+        .navigationDestination(isPresented: $allOpen) { AllTypesView() }
         .task {
             await types.load()
             if card.pass == nil, session.user != nil { await card.load() }
         }
     }
 
-    private func name(_ a: ArchetypeStore.Archetype) -> String { a.title.replacingOccurrences(of: "The ", with: "") }
-
-    /// One card, read top to bottom: how much, what kind, then when and where. Every part has the same padding.
+    /// The reason first, counted from your own visits, then where, then what kind.
     private func why(_ a: ArchetypeStore.Archetype) -> some View {
-        let areas = store.stamps.count, mixed = Facts.mix(store.visits)
-        let rows: [(String, String)] = [(String(localized: "Usually out"), Facts.peak(store.visits)?.label ?? ""), (String(localized: "Go-to"), store.goTo?.name ?? ""),
-                                        (String(localized: "Your usual"), a.usual ?? "")].filter { !$0.1.isEmpty }
-        return section(takesAn(name(a)) ? Text("Why you're an \(name(a))") : Text("Why you're a \(name(a))")) {
-            panel {
-                HStack(spacing: 0) {
-                    stat(store.spotCount, countLabel(String(localized: "\(store.spotCount) spots")))
-                    Divider().frame(height: 34)
-                    stat(store.cityCount, countLabel(String(localized: "\(store.cityCount) cities")))
-                    if areas > 0 {
-                        Divider().frame(height: 34)
-                        stat(areas, countLabel(String(localized: "\(areas) areas")))
-                    }
-                }
-                .padding(.vertical, 16)
-                if !store.visits.isEmpty {
-                    line
-                    mix(mixed).padding(.vertical, 16)
-                }
-                ForEach(rows, id: \.0) { title, value in
-                    line
-                    fact(title, value)
-                }
-                line
-                ZoomLink(value: Route.eatingType) {
-                    HStack(spacing: 12) {
-                        Text("Your mix, your week and who you go with").font(.system(.body)).foregroundStyle(Ember.ink)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        EmberChevron()
-                    }
-                    .padding(.vertical, 16)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.row)
+        let went = store.visits.map(\.went), n = TypeFit.count(a.key, went)
+        let areas = store.stamps.sorted { $0.visits != $1.visits ? $0.visits > $1.visits : $0.last > $1.last }.map(\.area)
+        let cities = Facts.most(store.visits.filter { $0.place.cityKey != Facts.nowhere }.map { ($0.place.cityKey, $0) }).map { locCity($0.key) }
+        return VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(n.flatMap { TypeWords.reason(a.key, $0.n, $0.of) } ?? CardFinish.types[a.key]?.earns ?? "").typo(.section).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                if let n { CountStrip(n: n.n, of: n.of, tint: TypeWords.tint(a.key)) }
             }
+            HStack(alignment: .top, spacing: 20) {
+                if !areas.isEmpty { amount(areas.count, countLabel(String(localized: "\(areas.count) areas")), areas) }
+                if !cities.isEmpty { amount(cities.count, countLabel(String(localized: "\(cities.count) cities")), cities) }
+            }
+            if !store.visits.isEmpty { mix(Facts.mix(store.visits)) }
         }
     }
 
     /// Every section of this page: the same title, the same gap under it.
     private func section<C: View>(_ title: Text, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             title.typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func panel<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(spacing: 0) { content() }
-            .padding(.horizontal, 16)
-            .plate(Corner.shape(Corner.card))
-    }
-
-    private var line: some View { Rectangle().fill(Ember.line).frame(height: 1) }
-
-    /// As on a friend's page: the number over its word, in the middle of its third.
-    private func stat(_ n: Int, _ label: String) -> some View {
-        VStack(spacing: 4) {
-            Text(n.formatted()).typo(.section).foregroundStyle(Ember.ink)
-            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2)
+    /// A big number, its word, and the first few by name.
+    private func amount(_ n: Int, _ label: String, _ names: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(n.formatted()).typo(.hero).foregroundStyle(Ember.ink)
+            Text(label).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+            Text(names.count > 4 ? String(localized: "\(names.prefix(3).joined(separator: ", ")) and \(names.count - 3) more") : names.joined(separator: ", "))
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
-    /// Restaurants, cafés and bars as one bar, with what each part is underneath.
+    /// Restaurants, cafés and bars as wide as their share of your visits, each in its colour.
     private func mix(_ m: [(kind: Experience, visits: Int)]) -> some View {
         let parts = zip(m, Facts.percents(m.map(\.visits))).filter { $0.0.visits > 0 }.map { (kind: $0.0.kind, share: $0.1) }
-        let key = ForEach(parts, id: \.kind) { e, share in
-            HStack(spacing: 8) {
-                Circle().fill(e.flat).frame(width: 8, height: 8)
-                Text("\(e.name) \(share)%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    .lineLimit(1)
-            }
-        }
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Share of your visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-            GeometryReader { g in
-                let room = g.size.width - 3 * CGFloat(parts.count - 1)
-                HStack(spacing: 4) {
-                    ForEach(parts, id: \.kind) { e, share in
-                        Capsule().fill(e.flat).frame(width: max(6, room * Double(share) / 100))
+        return section(Text("Restaurants, cafés and bars")) {
+            VStack(alignment: .leading, spacing: 12) {
+                GeometryReader { g in
+                    let room = g.size.width - 4 * CGFloat(parts.count - 1)
+                    HStack(spacing: 4) {
+                        ForEach(parts, id: \.kind) { e, share in
+                            KindLight(kind: e).frame(width: max(12, room * Double(share) / 100)).clipShape(Corner.shape(Corner.small))
+                        }
                     }
                 }
-            }
-            .frame(height: 10)
-            .clipShape(Capsule())
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { key }
-                VStack(alignment: .leading, spacing: 4) { key }
+                .frame(height: 56).clipped().accessibilityHidden(true)
+                FlowLayout(spacing: 16) {
+                    ForEach(parts, id: \.kind) { e, share in
+                        HStack(spacing: 8) {
+                            Circle().fill(e.flat).frame(width: 8, height: 8)
+                            Text("\(e.name) \(share)%").font(.system(.subheadline)).foregroundStyle(Ember.ink)
+                        }
+                    }
+                }
+                ZoomLink(value: Route.eatingType) { LinkLabel(title: String(localized: "Your week and who you go with")) }.buttonStyle(.textLink)
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
-    /// What it is on the left, the answer on the right; one above the other when they don't fit.
-    private func fact(_ title: String, _ value: String) -> some View {
-        let label = Text(title).font(.system(.body)).foregroundStyle(Ember.ink2)
-        let answer = Text(value).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                label.lineLimit(1)
-                Spacer(minLength: 0)
-                answer.lineLimit(1)
-            }
-            VStack(alignment: .leading, spacing: 4) { label; answer }
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, 16)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// What the best-of lists say about you: the title, what's true, the joke. A row opens the list behind it
-    /// (its strongest), titled with the list's own name.
+    /// What the best-of lists say about you, each in the colour of what it's about. A tap opens the list behind it.
     private func credRows(_ creds: [Cred]) -> some View {
         section(Text("From the best-of lists")) {
-            panel {
-                ForEach(Array(creds.enumerated()), id: \.element.id) { i, c in
-                    let list = c.lists.first
-                    if i > 0 { line }
+            VStack(spacing: 12) {
+                ForEach(creds) { c in
+                    let list = c.lists.first, kind: Experience = c.key == "coffee" ? .coffee : c.key == "bars" ? .bar : .restaurant
                     Button {
                         guard let list else { return }
                         openList = GuideProgress.shared.book(for: list)
                     } label: {
-                        HStack(alignment: .center, spacing: 12) {
+                        HStack(alignment: .bottom, spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(c.title.unbroken).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                if !c.fact.isEmpty { Text(c.fact).font(.system(.subheadline)).foregroundStyle(Ember.ink) }
-                                if !c.quip.isEmpty { Text(c.quip).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                Text(c.title.unbroken).typo(.section)
+                                if !c.fact.isEmpty { Text(c.fact).font(.system(.subheadline)).opacity(0.92) }
                             }
-                            .multilineTextAlignment(.leading)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            if list != nil { EmberChevron() }
+                            if list != nil {
+                                Image(systemName: "chevron.right").scaledFont(17, .bold, cap: 1.2).foregroundStyle(Theme.inkOnLight)
+                                    .frame(width: 44, height: 44).background(Ember.paper, in: Circle()).accessibilityHidden(true)
+                            }
                         }
-                        .padding(.vertical, 16)
-                        .contentShape(Rectangle())
+                        .foregroundStyle(Ember.paper).padding(16)
+                        .frame(maxWidth: .infinity, minHeight: 128, alignment: .bottom)
+                        .background { KindLight(kind: kind) }
+                        .clipShape(Corner.shape(Corner.card))
                     }
-                    .buttonStyle(.row)
+                    .buttonStyle(.pressable)
                     .disabled(list == nil)
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(list.map { "Opens \($0.title)" } ?? "")
@@ -446,21 +398,19 @@ struct TypePageView: View {
         .frame(width: 220, height: 44)
     }
 
-    private func takesAn(_ name: String) -> Bool { "aeiou".contains(name.lowercased().first ?? "x") }
-
     private func yourCard(_ a: ArchetypeStore.Archetype) -> some View {
         let finish = CardWear.worn(finishKey, own: a.key), first = finish == CardWear.first
         return section(Text("Your Chili card")) {
             VStack(spacing: 16) {
-            // The card itself, big, lit by its own colour: the thing you'd show someone.
+            // As wide as the page on a phone, lit by its own colour.
             MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount)
-                .frame(width: 260)
+                .frame(maxWidth: 362)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .padding(.bottom, 8)
             VStack(spacing: 8) {
                 Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).typo(.group).foregroundStyle(Ember.ink)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Text(first ? String(localized: "You were here at the start.")
+                Text(first ? String(localized: "For the first people on Chili.")
                      : finish != a.key ? String(localized: "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.")
                      : String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
@@ -493,54 +443,206 @@ struct TypePageView: View {
         }
     }
 
-    /// Every type as its own little card: its finish, its name, and what earns it. Yours is marked and comes into
-    /// view first.
+    /// The types as cards, yours first, and the way to all of them.
     private func allTypes(_ a: ArchetypeStore.Archetype) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("15 types, one is you").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            Text("Your type moves as you eat and drink. The strongest fit wins.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(CardFinish.typeKeys, id: \.self) { k in typeCard(k, mine: k == a.key).id(k) }
-                    }
-                    .padding(.horizontal, Theme.margin)
-                    .padding(.vertical, 8)
-                }
-                .padding(.horizontal, -Theme.margin)
-                .onAppear { proxy.scrollTo(a.key, anchor: .center) }
+        let near = TypeFit.all(store.visits.map(\.went)).map(\.key).filter { $0 != a.key }.prefix(3)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("All eating types").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { allOpen = true } label: { LinkLabel(title: String(localized: "See all")) }.buttonStyle(.textLink).accessibilityIdentifier("types.all")
             }
+            ScrollView(.horizontal) {
+                HStack(spacing: 12) {
+                    ForEach([a.key] + near, id: \.self) { k in
+                        Button { allOpen = true } label: { TypeCardTile(key: k, mine: k == a.key).frame(width: 152) }.buttonStyle(.pressable)
+                    }
+                }
+                .padding(.horizontal, Theme.margin)
+            }
+            .scrollIndicators(.hidden).padding(.horizontal, -Theme.margin)
+        }
+    }
+}
+
+// MARK: - All fifteen
+
+/// Every type: yours, the ones you're closest to with how far along you are, then the others.
+struct AllTypesView: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var types = ArchetypeStore.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let mine = types.current?.key ?? "", fits = TypeFit.all(store.visits.map(\.went))
+        let near = Array(fits.filter { $0.key != mine }.prefix(4)), shown = Set(near.map(\.key) + [mine])
+        let rest = CardFinish.typeKeys.filter { !shown.contains($0) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                Text("All eating types").typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                if CardFinish.types[mine] != nil { yours(mine, fits.first { $0.key == mine }) }
+                if !near.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            EmberTitle(title: String(localized: "Closest to you"))
+                            Text("The line on each bar is what that type needs.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        }
+                        VStack(spacing: 24) { ForEach(near, id: \.key) { row($0) } }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    EmberTitle(title: String(localized: "Other types"))
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 24) {
+                        ForEach(rest, id: \.self) { k in
+                            VStack(alignment: .leading, spacing: 8) {
+                                TypeCardTile(key: k)
+                                Text(CardFinish.types[k]?.earns ?? "").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationBarTitleDisplayMode(.inline).groundBar()
+        .toolbar(.hidden, for: .tabBar)
+    }
+
+    private func yours(_ key: String, _ fit: TypeFit.Fit?) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return layout {
+            TypeCardTile(key: key, mine: true, named: false).frame(width: 152)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(CardFinish.types[key]?.title ?? "").typo(.section).foregroundStyle(Ember.ink)
+                Text(CardFinish.types[key]?.earns ?? "").font(.system(.body)).foregroundStyle(Ember.ink2)
+                if let fit { Text(TypeWords.figure(fit)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ f: TypeFit.Fit) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            TypeCardTile(key: f.key, named: false).frame(width: 72)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(CardFinish.types[f.key]?.title ?? "").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text(CardFinish.types[f.key]?.earns ?? "").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text(TypeWords.figure(f)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                FitBar(strength: f.strength, tint: TypeWords.tint(f.key)).padding(.top, 8)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A type's card, small: the C on its own colour, with its name at the foot.
+struct TypeCardTile: View {
+    let key: String
+    var mine = false
+    var named = true
+    var body: some View {
+        let f = CardFinish.of(key), title = CardFinish.types[key]?.title ?? key.capitalized
+        Color.clear.aspectRatio(MetalCard.ratio, contentMode: .fit)
+            .overlay { CardArt(key: key, finish: f, solid: false) }
+            .overlay(alignment: .bottomLeading) {
+                if named { Text(title).typo(.group).foregroundStyle(f.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(12) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if mine {
+                    Text("You").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.inkOnLight)
+                        .padding(.horizontal, 12).padding(.vertical, 4).background(Ember.paper, in: Capsule()).padding(8)
+                }
+            }
+            .clipShape(Corner.shape(Corner.small))
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(mine ? "\(title), \(String(localized: "You"))" : title)
+    }
+}
+
+/// One mark for each visit, the ones that count in colour. Too many to tell apart become one bar.
+private struct CountStrip: View {
+    let n: Int, of: Int
+    let tint: Color
+    var body: some View {
+        Group {
+            if of <= 50 {
+                HStack(spacing: 4) {
+                    ForEach(0..<of, id: \.self) { i in Capsule().fill(i < n ? tint : Ember.ink.opacity(0.14)) }
+                }
+            } else {
+                GeometryReader { g in
+                    HStack(spacing: 4) {
+                        Capsule().fill(tint).frame(width: max(8, (g.size.width - 4) * Double(n) / Double(of)))
+                        Capsule().fill(Ember.ink.opacity(0.14))
+                    }
+                }
+            }
+        }
+        .frame(height: 44).accessibilityHidden(true)
+    }
+}
+
+/// How far along, with a line where the type starts.
+private struct FitBar: View {
+    let strength: Double
+    let tint: Color
+    var body: some View {
+        let top = max(1.35, strength)
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Ember.ink.opacity(0.14)).frame(height: 8)
+                Capsule().fill(tint).frame(width: max(8, g.size.width * strength / top), height: 8)
+                Rectangle().fill(Ember.ink).frame(width: 2, height: 20).offset(x: g.size.width / top - 1)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 20).accessibilityHidden(true)
+    }
+}
+
+/// The types in words.
+enum TypeWords {
+    static func tint(_ key: String) -> Color { CardFinish.dot(key).mix(with: .black, by: 0.3) }
+
+    static func reason(_ key: String, _ n: Int, _ of: Int) -> String? {
+        switch key {
+        case "night": String(localized: "\(n) of your \(of) visits were late at night, or to a bar in the evening")
+        case "brunch": String(localized: "\(n) of your \(of) visits were for breakfast or brunch")
+        case "ritual": String(localized: "\(n) of your \(of) visits were in the morning")
+        case "cafe": String(localized: "\(n) of your \(of) visits were to cafés")
+        case "cocktail": String(localized: "\(n) of your \(of) visits were to bars")
+        case "explorer": String(localized: "\(n) of your \(of) visits were to a new place")
+        case "loyalist": String(localized: "\(n) of your \(of) visits were to a place you'd been before")
+        case "critic": String(localized: "\(n) of your \(of) ratings are Solid or lower")
+        case "enthusiast": String(localized: "\(n) of your \(of) ratings are Obsessed")
+        default: nil
         }
     }
 
-    private func typeCard(_ key: String, mine: Bool) -> some View {
-        let f = CardFinish.of(key)
-        let info = CardFinish.types[key]
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(info?.finish ?? "").font(.system(.caption, weight: .semibold)).foregroundStyle(f.sub).lineLimit(1)
-                Spacer(minLength: 4)
-                if mine {
-                    Text("You").font(.system(.caption, weight: .bold)).foregroundStyle(f.base)
-                        .padding(.horizontal, 9).padding(.vertical, 3)
-                        .background(f.ink, in: Capsule())
-                }
-            }
-            Spacer(minLength: 0)
-            Text(info?.title ?? key.capitalized).font(Typo.display(21)).tracking(-0.5).foregroundStyle(f.ink)
-                .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-            Text(info?.earns ?? "").font(.system(.footnote)).foregroundStyle(f.ink.opacity(0.78))
-                .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+    /// Your own number for a type.
+    static func figure(_ f: TypeFit.Fit) -> String {
+        let one = f.figure.formatted(.number.precision(.fractionLength(0...1)))
+        return switch f.unit {
+        case .percent: String(localized: "You're at \(Int(f.figure.rounded()))%")
+        case .areas: String(localized: "Your areas: \(Int(f.figure))")
+        case .cities: String(localized: "Your cities: \(Int(f.figure))")
+        case .perPlace: String(localized: "Your visits per place: \(one)")
+        case .rating: String(localized: "Your average rating: \(one) out of 5")
         }
-        .padding(14)
-        .frame(width: 172, height: 232, alignment: .topLeading)
-        .background(f.background(endRadius: 200))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(mine ? Ember.ink : Color.white.opacity(0.1), lineWidth: mine ? 2 : 1))
-        .shadow(color: .black.opacity(mine ? 0.16 : 0.06), radius: mine ? 14 : 6, y: mine ? 8 : 3)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(mine ? "\(info?.title ?? key), you. \(info?.finish ?? "") finish. \(info?.earns ?? "")"
-                                 : "\(info?.title ?? key). \(info?.finish ?? "") finish. \(info?.earns ?? "")")
+    }
+}
+
+private extension Visit {
+    var went: TypeFit.Went {
+        .init(kind: place.experience.rawValue, moment: moment, verdict: rating.rawValue, city: place.cityKey == Facts.nowhere ? "" : place.cityKey,
+              area: place.areaName ?? "", place: Outlet.key(place))
     }
 }

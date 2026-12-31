@@ -235,8 +235,8 @@ struct TasteTwinCard: View {
     }
     @ObservedObject private var twins = TasteTwins.shared
     var body: some View {
-        // A stack, not a Group: an empty Group isn't there, so its task never ran and this never loaded by itself.
-        VStack(alignment: .leading, spacing: 0) {
+        // Nothing at all without a twin, so it leaves no gap: Passport asks for the twin, not this.
+        Group {
             if let t = twins.twin {
                 let first = FirstName.of(t.friend.name)
                 VStack(alignment: .leading, spacing: 16) {
@@ -266,6 +266,5 @@ struct TasteTwinCard: View {
                 }
             }
         }
-        .task(id: session.user?.id) { if session.user != nil { await twins.load() } }
     }
 }

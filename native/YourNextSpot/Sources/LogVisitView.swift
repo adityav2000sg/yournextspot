@@ -771,7 +771,7 @@ struct LogVisitView: View {
         let booked = date ?? CalendarWatch.shared.checkingDate(for: spot)
         if editing == nil, let booked {
             visitDate = min(booked, .now)
-            moment = spot.experience.moment(at: booked)
+            moment = CalendarWatch.shared.moment(for: spot, on: booked) ?? spot.experience.moment(at: booked)
         }
         if let v = editing {
             visitDate = v.visitDate

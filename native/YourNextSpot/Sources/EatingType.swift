@@ -117,50 +117,13 @@ struct EatingTypeView: View {
             let days = Facts.days(visits)
             section(String(localized: "When you go")) {
                 VStack(alignment: .leading, spacing: 16) {
-                    strip(Self.slots, bySlot)
-                    strip(cal.veryShortWeekdaySymbols.indices.map { cal.shortWeekdaySymbols[($0 + 1) % 7] }, days)
-                    if let p = Facts.peak(visits) {
-                        Text("Most often: \(p.label), \(p.visits) of your \(visits.count) visits.")
-                            .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true)
-                    }
+                    let peak = Facts.peak(visits), most = bySlot.max() ?? 0
+                    CountBars(counts: days, names: days.indices.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
+                              full: days.indices.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { peak?.weekdays.contains($0) == true }, height: 120)
+                    CountBars(counts: bySlot, names: Self.slots, label: String(localized: "Visits by time of day"), on: { bySlot[$0] == most }, height: 120)
                 }
             }
         }
-    }
-
-    private func strip(_ labels: [String], _ counts: [Int]) -> some View {
-        let top = max(1, counts.max() ?? 1)
-        return HStack(spacing: 8) {
-            ForEach(labels.indices, id: \.self) { i in
-                let tile = heat(counts[i] == 0 ? nil : Double(counts[i]) / Double(top))
-                VStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(tile.fill)
-                        .frame(height: 34)
-                        .overlay(Text("\(counts[i])").font(.system(.footnote, weight: .semibold)).monospacedDigit().foregroundStyle(tile.ink))
-                    Text(labels[i]).font(.system(.caption2, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(labels[i]): \(counts[i])")
-            }
-        }
-    }
-
-    /// A heat tile: the more you went, the deeper the red. The number takes whichever of white or ink reads
-    /// better on that exact red, so it never sits dark on a dark tile.
-    private func heat(_ t: Double?) -> (fill: Color, ink: Color) {
-        guard let t else { return (Ember.ink.opacity(0.06), Ember.ink3) }
-        let stops: [(Double, Double, Double)] = scheme == .dark
-            ? [(0x3A, 0x1C, 0x16), (0xA3, 0x17, 0x2B), (0xE0, 0x31, 0x2E)]
-            : [(0xFF, 0xE4, 0xD0), (0xFF, 0x8A, 0x5C), (0xC2, 0x1E, 0x2B)]
-        let x = max(0, min(1, t)) * 2, i = min(1, Int(x)), f = x - Double(i)
-        let a = stops[i], b = stops[i + 1]
-        let rgb = [a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f].map { $0 / 255 }
-        func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
-        let lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
-        let onWhite = 1.05 / (lum + 0.05), onInk = (lum + 0.05) / 0.061   // ink is #1E1A16
-        return (Color(red: rgb[0], green: rgb[1], blue: rgb[2]), onWhite >= onInk ? .white : Theme.inkOnLight)   // design-ok: a step on the heat map's scale
     }
 
     // MARK: What you go for

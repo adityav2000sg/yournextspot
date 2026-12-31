@@ -557,7 +557,7 @@ struct QuickLogView: View {
         place = p
         let kind = (spot ?? p).experience
         date = min(.now, day ?? start.unnamed?.date ?? WhereYouAre.day(now: .now, there: there, evenings: kind != .coffee))
-        if !momentTouched || !kind.moments.contains(moment) { moment = kind.moment(at: date) }
+        if !momentTouched || !kind.moments.contains(moment) { moment = day.flatMap { CalendarWatch.shared.moment(for: p, on: $0) } ?? kind.moment(at: date) }
         separate = false; picked = nil; before = nil
         // Said already, with no signal: a name was all it needed.
         if let u = start.unnamed, let spot, sameDay(spot) == nil { log(u.rating); return }

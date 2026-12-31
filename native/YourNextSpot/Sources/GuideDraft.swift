@@ -117,3 +117,30 @@ enum GuideDraft {
         }
     }
 }
+
+/// How a guide is set out: the first three big, then two by two. A place with something said about it gets the whole width.
+enum GuideLayout {
+    static let first = 3
+    enum Row: Equatable { case wide(GuidePlace), pair(GuidePlace, GuidePlace) }
+    static func rows(_ places: [GuidePlace]) -> [Row] {
+        var out: [Row] = [], wait: GuidePlace?
+        for p in places {
+            let wide = p.note != nil
+            if let w = wait {
+                if wide { out += [.wide(w), .wide(p)]; wait = nil } else { out.append(.pair(w, p)); wait = nil }
+            } else if wide { out.append(.wide(p)) } else { wait = p }
+        }
+        if let w = wait { out.append(.wide(w)) }
+        return out
+    }
+
+    /// The places the map is framed on. One a long way out of town would shrink the whole city to a dot, so it's left out of
+    /// the frame (never off the guide): further than 15 km from the middle, and more than four times as far as most.
+    static func framed(_ all: [(lat: Double, lng: Double)]) -> [Int] {
+        guard all.count > 3 else { return Array(all.indices) }
+        func middle(_ v: [Double]) -> Double { v.sorted()[v.count / 2] }
+        let c = (middle(all.map(\.lat)), middle(all.map(\.lng)))
+        let far = all.map { PastRules.metres(c, ($0.lat, $0.lng)) }, limit = max(15_000, middle(far) * 4)
+        return all.indices.filter { far[$0] <= limit }
+    }
+}

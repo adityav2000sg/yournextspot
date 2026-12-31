@@ -546,6 +546,10 @@ struct ImportHistoryView: View {
     @ObservedObject private var queue = RateQueue.shared
     /// A Timeline, Swarm or list file shared to Chili or opened in it: straight into matching.
     var file: URL? = nil
+    /// From Get set up: what they said they have, so the page opens on it.
+    var from: Start? = nil
+    enum Start { case screenshots, file }
+    @State private var picking = false
     @State private var beliHelp = false
     #if !APPCLIP
     @ObservedObject private var past = PastFinds.shared
@@ -641,7 +645,16 @@ struct ImportHistoryView: View {
                 load(url)
             }
             // Shared from Files, Mail or Google Maps, or opened in Chili.
-            .task { if let file { load(file) } }
+            .task {
+                if let file { load(file) }
+                guard let from, step == .source, text.isEmpty else { return }
+                try? await Task.sleep(for: .milliseconds(500))   // once the page is up
+                switch from {
+                case .screenshots: picking = true
+                case .file: importingFile = true
+                }
+            }
+            .photosPicker(isPresented: $picking, selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots)
             .onChange(of: beliItems) { _, items in
                 guard !items.isEmpty else { return }
                 fromBeli = true

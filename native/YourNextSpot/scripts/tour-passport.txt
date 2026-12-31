@@ -1,0 +1,20 @@
+# The pages redrawn on 31 December 2026: name | launch arguments | seconds | most pictures | taps
+passport | -whatsnew.seen 9 -tab passport -pro | 6 | 8
+share | -whatsnew.seen 9 -tab passport -passportShare | 7 | 1
+hot-takes | -whatsnew.seen 9 -tab passport -hotTakesShelf | 7 | 3
+year | -whatsnew.seen 9 -tab passport -habits -pro | 7 | 5
+year-free | -whatsnew.seen 9 -tab passport -habits | 7 | 3
+type | -whatsnew.seen 9 -tab passport | 6 | 5 | What makes you one
+types | -whatsnew.seen 9 -tab passport -allTypes | 6 | 4 | What makes you one
+past | -whatsnew.seen 9 -tab passport -yourPast -pro | 7 | 3
+past-free | -whatsnew.seen 9 -tab passport -yourPast | 7 | 3
+past-finds | -whatsnew.seen 9 -tab passport -yourPast -pastFinds | 7 | 3
+past-walk | -whatsnew.seen 9 -tab passport -yourPast -pastFinds | 7 | 1 | past.walk
+past-verdict | -whatsnew.seen 9 -tab passport -yourPast -pastFinds | 7 | 1 | past.walk; at:0.72,0.93
+past-list | -whatsnew.seen 9 -tab passport -yourPast -pastFinds | 7 | 2 | past.walk; walk.list
+waiting | -whatsnew.seen 9 -tab home -pending 9 | 8 | 4 | See all
+setup | -whatsnew.seen 9 -profile -pending 9 | 6 | 2 | Get set up
+import-notes | -whatsnew.seen 9 -profile -pending 9 | 6 | 1 | Get set up; Apple Notes
+guide-singapore | -whatsnew.seen 9 -tab passport -guide Singapore -guidePhotos -pro | 9 | 5
+guide-seen | -whatsnew.seen 9 -tab passport -guide Singapore -guidePhotos -pro | 9 | 5 | See what people will see
+past-reading | -whatsnew.seen 9 -tab passport -yourPast -scanDemo | 6 | 1

@@ -130,6 +130,18 @@ fun TripMakeView(order: TripOrder) {
     }
 }
 
+/** No city found in what they wrote: their own words, ready to put right, and a list to choose from. */
+@Composable
+private fun TripPlaceQuestion(said: String, go: (String) -> Unit, pick: () -> Unit) {
+    var sentence by remember { mutableStateOf(said) }; val focus = remember { androidx.compose.ui.focus.FocusRequester() }; val manager = androidx.compose.ui.platform.LocalFocusManager.current
+    fun plan() { val s = sentence.trim(); if (s.isEmpty()) focus.requestFocus() else { manager.clearFocus(); go(s) } }
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
+        TripHead(L("Which city?"), L("Chili couldn't tell from what you wrote. Change it here, or pick the city."))
+        TripField(L("I'm going to Italy next week. Make me a food trip."), sentence, { sentence = it }, focus) { plan() }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { EmberButton(L("Plan my trip")) { plan() }; GlassButton(L("Pick a city"), wide = true) { pick() } }
+    }
+}
+
 @Composable
 private fun Ask(title: String, line: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) { TripHead(title, line); content() }
 
@@ -148,7 +160,7 @@ private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapContro
                 }
             }
         }
-        TripMaker.Step.Place -> Ask(L("Where are you going?")) { EmberButton(L("Pick a city")) { choose() } }
+        TripMaker.Step.Place -> TripPlaceQuestion(maker.said?.sentence ?: "", { maker.again(it) }) { choose() }
         TripMaker.Step.Which -> Ask(L("Which trip?"), L("Your calendar has more than one.")) {
             Rows(maker.choices.map { t -> Choice(Facts.andList(t.cities.map { it.shown }), TripWords.span(t.first, t.last)) { scope.launch { maker.choose(t) } } } +
                 Choice(L("Another one"), L("I'll pick the dates")) { scope.launch { maker.choose(null) } })

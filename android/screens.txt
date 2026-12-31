@@ -8,6 +8,9 @@ light big trip 8 --es tab trips --es tripsMade now --es tripAccess yes --es page
 dark small trip 8 --es tab trips --es tripsMade done --es page trip
 dark big make 8 --es tab trips --es make Italy
 light small make 8 --es tab trips --es make Milan
+dark big trips-offer 9 --es tab trips --es tripAccess yes --es tripCalendar invite
+light small trips-offer 9 --es tab trips --es tripAccess yes --es tripCalendar invite
+light big make-lost 9 --es tab trips --es make somewhere
 dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy
 dark big you 8 --es page you
 light small you 8 --es page you

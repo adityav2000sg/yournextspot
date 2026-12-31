@@ -47,6 +47,8 @@ data class TripEvent(
     val shared: Boolean = false,
     /** Marked "free" in the calendar: it's a note, not somewhere to be. */
     val free: Boolean = false,
+    /** Comes back every week or month. */
+    val repeats: Boolean = false,
 )
 
 /** A flight or a train. */
@@ -174,7 +176,11 @@ object TripCalendar {
             if (e.allDay || e.free || e.end <= e.start || e.end.since(e.start) >= 16 * 3600) continue
             // Drinks and coffee leave the meal beside them open; dinner is dinner.
             val name = tableName(e)
-            if (name != null && !isDrinks(e.title)) tables += TripTable(e.id, name, e.start, e.end, cityOf(e, also), e.lat, e.lng)
+            if (name != null && !isDrinks(e.title)) {
+                // "Lunch with Sam" every Friday, with no word of where: that's at home, and nobody has it in Lisbon.
+                if (e.repeats && e.lat == null && cityOf(e, also) == null) continue
+                tables += TripTable(e.id, name, e.start, e.end, cityOf(e, also), e.lat, e.lng)
+            }
             // The match on a fixtures calendar and a partner's dentist don't take up this person's lunch.
             else if (!e.shared) busy += TripBusy(e.id, e.start, e.end, name ?: e.title.trim(), e.lat, e.lng)
         }
@@ -331,6 +337,18 @@ object TripCalendar {
 
     // MARK: Putting a trip together
 
+    /** Trips the calendar has a flight or a train for, soonest first: to somewhere they don't live. Flying home isn't a trip. */
+    fun ahead(r: Read, now: Instant, home: ZoneId): List<TripFound> {
+        val today = TripDay.of(now, home); val rides = r.rides.sortedBy { it.leaves }
+        // Where the phone's own clock is.
+        val here = rides.flatMap { listOfNotNull(it.from, it.to) }.filter { it.zone?.id == home.id }.map { it.country }.toSet()
+        // They flew here lately: they live where that flight left from, and going back there isn't a trip either.
+        val from = rides.lastOrNull { it.leaves <= now && it.to.country in here && it.from != null && it.from.country !in here }?.from?.country
+        val lives = here + listOfNotNull(from)
+        return (rides.filter { it.leaves > now }.map { it.to.country }.toSet() - lives).flatMap { c ->
+            trips(r, c, now = now, home = home).filter { t -> t.first >= today && t.rides.any { it.to.country == c && it.from?.country != c } }
+        }.sortedBy { it.first }
+    }
     /** Every trip to a country (or to one city of it) that isn't over, soonest first. Two of them means asking which. */
     fun trips(r: Read, country: String, city: TripCity? = null, now: Instant, home: ZoneId): List<TripFound> {
         val rides = r.rides.filter { it.to.country == country || it.from?.country == country }.sortedBy { it.leaves }
@@ -445,6 +463,10 @@ object TripCalendar {
             val between = (0 until max(0, a.day.days(b.day))).map { a.day.adding(it) }
             if (between.all { nights[it] == null }) for (d in between) nights[d] = a.city
         }
+        // The last thing it says is that they get somewhere, and no hotel says otherwise: that's where they are from then on.
+        marks.lastOrNull()?.let { l -> if (l.arrives && t.last != null && t.stays.none { it.city != null && it.checkIn >= l.day.adding(-1) }) {
+            var x = l.day; while (x < end) { if (nights[x] == null) nights[x] = l.city; x = x.adding(1) }
+        } }
         var run = mutableListOf<TripDay>(); var d = t.first
         while (d < end) {
             if (nights[d] == null) run += d else if (run.isNotEmpty()) { gaps += run; run = mutableListOf() }

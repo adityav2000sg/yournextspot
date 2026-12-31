@@ -67,7 +67,10 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
     /// Somebody you've never written to: a place is offered, and the box is there too.
     func testANewChatStartsWithAPlace() {
         demo("-chat", "f-mei")
-        ready(app.buttons["chat.start"]); shot("chat-empty")
+        let who = app.buttons["chat.start"]; ready(who); shot("chat-empty")
+        // What you owe her is there before anybody has written, and she isn't half under it.
+        let owed = app.buttons["chat.tab"]; XCTAssertTrue(owed.waitForExistence(timeout: 8), "Nothing about the bill")
+        XCTAssertGreaterThanOrEqual(who.frame.minY, owed.frame.maxY - 1, "It opens scrolled down")
         XCTAssertTrue(app.descendants(matching: .any)["chat.box"].exists)
         XCTAssertTrue(app.buttons["Choose another place"].exists)
         let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send ' AND label CONTAINS ' to Mei'")).firstMatch

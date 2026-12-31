@@ -126,8 +126,10 @@ struct PlacePage: View {
                 OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
             }
             .padding(.bottom, 24)
+            .environment(\.titleStep, .group)
             .readableColumn()
             .staysPut()
+            .background(OnePull())
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
@@ -349,19 +351,22 @@ struct PlacePage: View {
         .transition(.opacity)
     }
 
-    /// "Obsessed. Been twice.": where you stand with it, then the last time in a sentence.
+    /// "Obsessed", then how often and the last time in a sentence.
     @ViewBuilder private var standing: some View {
         let fits = diet.fitsClearly(enriched)
         if !history.isEmpty || fits {
             VStack(alignment: .leading, spacing: 12) {
                 if let v = history.first {
+                    // The one big line under the name; every other heading on the page is smaller.
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        RatingMark(rating: v.rating, size: 24).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }
-                        Text(history.count == 1 ? "\(v.rating.word). Been once." : "\(v.rating.word). Been \(history.count) times.")
-                            .typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                        RatingMark(rating: v.rating, size: 28).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+                        Text(v.rating.word).typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                    Text(lastTime(v)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(history.count == 1 ? String(localized: "Been once") : String(localized: "Been \(history.count) times")).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Text(lastTime(v)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
                 if fits { FitsYouChip().transition(.opacity) }
@@ -406,7 +411,7 @@ struct PlacePage: View {
                 HStack(spacing: 12) {
                     Avatar(friend: v.friend, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(line).typo(.section).foregroundStyle(Ember.ink)
+                        Text(line).typo(history.isEmpty ? .title : .section).foregroundStyle(Ember.ink)
                         Text("Went \(Self.long(v.visitDate))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     .fixedSize(horizontal: false, vertical: true)

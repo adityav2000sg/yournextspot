@@ -24,6 +24,9 @@ One exception, and only this one. **The spot count** at the top of Passport is s
 its digits run from the top of the tallest letter on the first line ("spots,") to the baseline of the last ("of opinions."),
 drawn from the 76 cut (`BlockNumber` in PassportEmber.swift). Where the words don't fit beside it, it stacks at `Typo.poster`.
 
+**A page has one lead line.** On a spot's page: the name at 40, your verdict (or the friend's, before you've been) at 30, and every other
+heading at 20 (`.environment(\.titleStep, .group)`). Then 17 for what you read and 15 for the line under it. Nothing in between.
+
 All six follow the reader's text size. Two sizes never sit next to each other with less than one step between them.
 
 ## Text: SF, four sizes

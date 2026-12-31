@@ -104,6 +104,48 @@ final class MenuUITests: XCTestCase {
         return (14..<h).flatMap { y in px[(y * w)..<(y * w + 94)] }
     }
 
+    /// Out of a row or a tile: a pull down from the top closes the page every time, and a pull further down only scrolls.
+    func testAPullFromTheTopCloses() {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-dayTwo", "-hitlist"]
+        app.launch()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Odette'")).firstMatch, page = app.buttons["Directions"]
+        func pull(_ v: XCUIGestureVelocity) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)), withVelocity: v, thenHoldForDuration: 0)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 25))
+        for (n, v) in [("slow", XCUIGestureVelocity.slow), ("usual", .default), ("fast", .fast)] {
+            row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3); shot("close-\(n)-open")
+            pull(v); sleep(2); shot("close-\(n)-after")
+            XCTAssertTrue(page.waitForNonExistence(timeout: 5) && row.isHittable, "A \(n) pull from the top didn't close it")
+        }
+        row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3)
+        for _ in 0..<3 { down() }
+        pull(.default); sleep(2); shot("close-scrolled")
+        XCTAssertFalse(row.isHittable, "A pull halfway down the page closed it")
+    }
+
+    /// Open now keeps the spots whose hours we don't have, apart; Nearest first changes only itself.
+    func testOpenNowHidesNoSpotWithoutHours() {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-hitlist"]
+        app.launch()
+        let open = app.buttons["Open now"], near = app.buttons["Nearest first"]
+        XCTAssertTrue(open.waitForExistence(timeout: 25)); XCTAssertFalse(app.buttons["Where now?"].exists)
+        near.tap(); XCTAssertTrue(near.isSelected); XCTAssertFalse(open.isSelected, "Nearest first turned Open now on")
+        open.tap(); sleep(8); shot("hitlist-open")
+        XCTAssertTrue(open.isSelected && near.isSelected)
+        near.tap(); XCTAssertTrue(open.isSelected && !near.isSelected, "Nearest first turned Open now off")
+    }
+
+    /// Only to look at: the page's order of sizes, on a spot you've been to and one you haven't, with a photo and without.
+    func testLookAtTheOrderOfSizes() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
+        for (n, args, place) in [("been", ["-appearance", "1"], "cicheti"), ("been-photo", ["-appearance", "1", "-heroPhotos", "2"], "cicheti"), ("new", ["-appearance", "1"], "odette"), ("been-dark", ["-appearance", "2"], "cicheti")] {
+            launch(args, place: place)
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(8); shot("order-\(n)"); fits()
+            for i in 1...3 { down(); down(); shot("order-\(n)-\(i)") }
+        }
+    }
+
     /// No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
     /// is where it is once a photo comes.
     func testTheStreetWithoutAPhoto() {

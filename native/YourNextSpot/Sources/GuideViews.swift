@@ -183,13 +183,14 @@ private struct SmallTile: View {
         Color.clear.frame(height: Self.map)
         VStack(alignment: .leading, spacing: 4) {
             FullName(place.name, step: .section)
-            Text(place.whereLine).font(.system(.subheadline)).opacity(0.88)
-            if let g = place.getLine { Text(g).font(.system(.subheadline, weight: .semibold)) }
+            Text(place.whereLine).font(.system(.subheadline)).opacity(0.88).fixedSize(horizontal: false, vertical: true)
+            if let g = place.getLine { Text(g).font(.system(.subheadline, weight: .semibold)).fixedSize(horizontal: false, vertical: true) }
+            Spacer(minLength: 0)   // the verdicts of two side by side are on one line
             if let r = Rating(rawValue: place.verdict) {
                 HStack(spacing: 8) { RatingMark(rating: r, size: 26); Text(r.short).font(.system(.subheadline, weight: .semibold)) }.padding(.top, 8)
             }
         }
-        .foregroundStyle(Ember.paper).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(Ember.paper).multilineTextAlignment(.leading)
         .padding(16)
         }
         .frame(maxWidth: .infinity, minHeight: 208, maxHeight: .infinity, alignment: .topLeading)

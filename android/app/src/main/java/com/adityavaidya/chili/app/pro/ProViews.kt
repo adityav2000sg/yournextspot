@@ -203,10 +203,10 @@ private fun OfferPhoto(wide: Dp, tallHere: Dp, top: Dp) {
     if (tallHere <= 96.dp) return
     // It comes with the prices: before them its height isn't known yet.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (Pro.plans.isEmpty() && Pro.loadingPlans) 0f else 1f, Weight.fade(), label = "photo")
-    // The fade is a pixel larger than the picture: a height between two pixels would leave a bright line under it.
     Canvas(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = -top).size(wide, tall).graphicsLayer { alpha = shown; compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
         val lift = min(max(0f, whole.toPx() * 0.36f - size.height * 0.45f), max(0f, whole.toPx() - size.height))
-        clipRect { drawImage(art, dstOffset = IntOffset(0, -lift.toInt()), dstSize = IntSize(size.width.toInt(), whole.toPx().toInt()), filterQuality = FilterQuality.High) }
+        // Kept off the last row: a height between two pixels leaves that one half outside the fade, and it shines as a line.
+        clipRect(bottom = kotlin.math.floor(size.height) - 1f) { drawImage(art, dstOffset = IntOffset(0, -lift.toInt()), dstSize = IntSize(size.width.toInt(), whole.toPx().toInt()), filterQuality = FilterQuality.High) }
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent), 0f, size.height / 2))
         drawRect(Brush.verticalGradient(0.45f to Color.Black, 0.84f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn)
     }

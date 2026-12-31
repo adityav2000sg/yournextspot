@@ -287,7 +287,7 @@ enum TimelineImport {
         var there = Calendar(identifier: .gregorian)
         there.timeZone = tz
         let parts = there.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        return Calendar.current.date(from: parts) ?? date
+        return Facts.calendar.date(from: parts) ?? date
     }
 }
 

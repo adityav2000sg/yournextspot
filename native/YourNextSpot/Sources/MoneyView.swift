@@ -238,7 +238,7 @@ struct MoneyView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.cardPad).frame(maxWidth: .infinity, alignment: .leading)
         .plate(Corner.shape(Corner.card))
         .animation(Weight.settle, value: sum)
     }
@@ -252,8 +252,8 @@ struct MoneyView: View {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(v == 0 ? Ember.line : on ? Ember.yes : Ember.yes.opacity(0.4))
                     .frame(height: v == 0 ? 4 : max(8, 96 * v / top))
-                Text(PeriodWords.short(part, in: p)).scaledFont(11, on && v > 0 ? .semibold : .regular, cap: 1.3)
-                    .foregroundStyle(on && v > 0 ? Ember.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.6)
+                Text(PeriodWords.short(part, in: p)).scaledFont(13, on && v > 0 ? .semibold : .regular, cap: 1.2)
+                    .foregroundStyle(on && v > 0 ? Ember.ink : Ember.ink2).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 128, alignment: .bottom).contentShape(Rectangle())
         }
@@ -298,7 +298,7 @@ struct MoneyView: View {
     // MARK: Under it
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) { EmberTitle(title: title); content() }.padding(.top, 16)
+        VStack(alignment: .leading, spacing: 0) { EmberTitle(title: title); content() }.padding(.top, 16)
     }
 
     /// A handful: each visit. More than that: the spots that took the most.
@@ -352,13 +352,13 @@ struct MoneyView: View {
                     let avg = s.isEmpty ? 0 : s.map(\.value).reduce(0, +) / Double(s.count)
                     VStack(spacing: 4) {
                         Text(s.isEmpty ? "–" : Money.format(pot.symbol, avg)).typo(.section).foregroundStyle(s.isEmpty ? Ember.ink2 : Ember.ink)
-                            .lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(value: avg))
-                        Text(e.name).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.6)
+                            .lineLimit(1).minimumScaleFactor(0.55).contentTransition(.numericText(value: avg))
+                        Text(e.name).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, 12)
         }
     }
 
@@ -415,7 +415,7 @@ struct MoneyView: View {
         // One spot isn't a comparison.
         if best.count > 1 {
             section(String(localized: "Best value")) {
-                Text("Obsessed, and the least it cost you.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text("Obsessed, and the least it cost you.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(best.enumerated()), id: \.element.place.id) { i, r in
                         row(r.place, nil, Money.format(pot.symbol, r.avg)).lineBelow(i < best.count - 1)
@@ -528,7 +528,7 @@ struct DatesSheet: View {
         let names = Facts.calendar.shortStandaloneWeekdaySymbols
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
             ForEach(0..<7, id: \.self) { i in
-                Text(names[(i + 1) % 7]).scaledFont(13, cap: 1.2).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.6).accessibilityHidden(true)
+                Text(names[(i + 1) % 7]).scaledFont(13, cap: 1.2).foregroundStyle(Ember.ink2).fixedSize().accessibilityHidden(true)
             }
             // Always six weeks tall, so the button under it never jumps.
             ForEach(0..<42, id: \.self) { i in

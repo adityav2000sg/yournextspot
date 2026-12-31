@@ -355,7 +355,7 @@ struct YearGoalView: View {
                             Color.clear.overlay(VisitPhoto(visit: v, corner: 0, words: 0.4)).clipped()
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").typo(.group).monospacedDigit()
-                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)
+                                Text(v.place.name).scaledFont(15, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.87)
                             }
                             .foregroundStyle(.white).padding(12)
                         }
@@ -432,7 +432,7 @@ struct YearGoalSheet: View {
                                 .multilineTextAlignment(.center).keyboardType(.numberPad).focused($typing)
                                 .minimumScaleFactor(0.5).frame(maxWidth: .infinity)
                                 .onChange(of: typed) { _, t in
-                                    let digits = String(t.filter(\.isNumber).prefix(3))
+                                    let digits = String(t.figures.filter(\.isNumber).prefix(3))
                                     if digits != t { typed = digits }
                                 }
                             nudge("plus", String(localized: "One more"), 1)
@@ -478,7 +478,7 @@ struct YearGoalSheet: View {
         let next = (Int(typed) ?? 0) + by
         return Button { typing = false; typed = "\(next)" } label: {
             Image(systemName: icon).scaledFont(20, .semibold, cap: 1.3).foregroundStyle(Ember.ink)
-                .frame(width: 60, height: 60).quiet(Circle()).contentShape(Circle())
+                .frame(width: 52, height: 52).quiet(Circle()).contentShape(Circle())
         }
         .buttonStyle(.pressable).buttonRepeatBehavior(.enabled)
         .disabled(!YearGoal.range.contains(next)).accessibilityLabel(label)

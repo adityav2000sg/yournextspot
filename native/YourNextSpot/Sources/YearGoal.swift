@@ -107,7 +107,7 @@ extension Store {
             YearGoal.demoHad = had
             let ids = Set(had.map(\.id))
             // The demo hasn't 27 places, so they go round again.
-            let made = had.isEmpty ? [] : (0..<n).map { i in
+            let made: [Visit] = had.isEmpty ? [] : (0..<n).map { i in
                 let v = had[i % had.count]
                 return i < had.count ? v : Visit(id: "goal-\(i)", place: v.place, visitDate: v.visitDate, moment: "", rating: v.rating, vibes: [], answers: [:], note: "", with: [], day: v.day)
             }

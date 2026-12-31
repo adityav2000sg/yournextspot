@@ -775,7 +775,7 @@ struct WaitingAllView: View {
     private static func part(_ i: WaitingItem) -> Part {
         switch i.kind {
         case .invite, .friend, .who: .people
-        case .rate, .unnamed: .week
+        case .rate, .unnamed, .unfinished: .week
         case .past, .imports: .past
         case .trip: .around
         }

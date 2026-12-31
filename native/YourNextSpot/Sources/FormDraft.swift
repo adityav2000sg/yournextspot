@@ -32,6 +32,8 @@ struct FormDraft: Codable {
     /// By question, so a change of kind can't put one answer under another's.
     var answers: [String: String] = [:]
     var dishes: [OrderItem] = []
+    /// Which of them the last photographed bill put there. By place: a dish gets a new id when it's read back.
+    var billDishes: [Int]?
     /// Still in the field, no Return yet.
     var typing = ""
     var note = ""

@@ -425,7 +425,7 @@ final class AskTalk: ObservableObject {
             guard let first = c.money.first else {
                 return AskReply(pose: .holding(.ring), title: String(localized: "You haven't written down any prices."), lines: [String(localized: "Add what a visit cost and I'll keep the total.")])
             }
-            var lines = c.money.count > 1 ? [String(localized: "And \(c.money.dropFirst().prefix(3).map { Money.format($0.symbol, $0.amount) }.formatted(.list(type: .and))).")] : []
+            var lines = c.money.count > 1 ? [String(localized: "And \(c.money.dropFirst().map { Money.format($0.symbol, $0.amount) }.formatted(.list(type: .and))).")] : []
             // Never pass a part off as the whole.
             if c.priced < c.visits { lines.append(String(localized: "From the \(c.priced) of \(c.visits) visits where you wrote the price.")) }
             return AskReply(pose: .holding(.fork), title: Money.format(first.symbol, first.amount), lines: lines, rows: listed(c, f), counts: true)
@@ -739,7 +739,7 @@ extension AskVisit {
                   cuisine: v.place.realCuisine ?? "", area: v.place.area, city: v.place.cityKey, country: v.place.country, day: v.day ?? Visit.dayKey(v.visitDate),
                   rating: v.rating.rawValue, dishes: v.orderItems.map { .init(name: $0.name, count: $0.qty, isStandout: $0.star) }, peopleIds: ids, note: v.note,
                   people: v.with + names, vibes: v.vibes + v.vibes.map(loc), moment: v.moment, hasPhoto: !v.photoFiles.isEmpty,
-                  paid: v.answer("cost").flatMap(Money.parse).map { .init(symbol: $0.symbol, amount: $0.value) })
+                  paid: v.answer("cost").flatMap(Money.parse).map { .init(symbol: Currency.apart($0.symbol, country: v.place.country), amount: $0.value) })
     }
 }
 #endif

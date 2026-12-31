@@ -56,6 +56,13 @@ enum Currency {
         return code(forSymbol: s, country: country) == c ? s : c
     }
 
+    /// One way of writing each kind of money, for sums over many countries: Canada's "$" is C$, "USD" is "$", and yuan, which
+    /// share yen's sign, go by their code.
+    static func apart(_ s: String, country: String) -> String {
+        guard let c = s.isEmpty ? code(forCountry: country) : code(forSymbol: s, country: country) else { return s }
+        return ["CNY", "LKR", "NPR"].contains(c) ? c : symbol(c)
+    }
+
     /// The symbol for what a bill prints: "SGD" and Singapore's "$" are S$, India's "Rs." is ₹. Nothing printed, or a word
     /// that's no currency: the spot's own.
     static func printed(_ s: String, country: String) -> String {

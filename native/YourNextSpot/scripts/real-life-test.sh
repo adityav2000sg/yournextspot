@@ -64,6 +64,9 @@ bill("Clock", ["Opened 7.45 PM", "Latte  22.00", "Total  22.00"], total: 22, ite
 for c in ["USD", "SGD", "HKD", "AUD", "CAD", "NZD", "TWD", "MXN", "BRL", "JPY", "CNY", "INR", "PKR", "LKR", "AED", "GBP", "EUR", "IDR"] { for land in ["SG", "US", "HK", "AU", "CA", "NZ", "TW", "MX", "BR", "JP", "CN", "IN", "PK", "LK", "AE", "GB", "ES", "ID", ""] {
     check("\(c) paid in \(land) comes back", Currency.code(forSymbol: Currency.written(c, in: land), country: land) ?? "", c)
 } }
+for (t, c, w) in [("$", "US", "$"), ("USD", "SG", "$"), ("$", "CA", Currency.symbol("CAD")), ("¥", "JP", "¥"), ("¥", "CN", "CNY"), ("CNY", "JP", "CNY"), ("JPY", "SG", "¥"), ("Rs", "LK", "LKR"), ("SGD", "SG", "S$"), ("", "AE", "AED"), ("AED", "AE", "AED"), ("??", "SG", "??")] {
+    check("One sum \(t) in \(c)", Currency.apart(t, country: c), w)
+}
 for (p, c, w) in [("", "IN", "₹"), ("Rs.", "IN", "₹"), ("Rs", "PK", "Rs"), ("$", "SG", "S$"), ("SGD", "SG", "S$"), ("$", "US", "$"), ("USD", "KH", Currency.symbol("USD")), ("USD", "SG", "USD"), ("USD", "AE", "$"), ("SGD", "MY", "S$"), ("AUD", "AU", "A$"), ("CNY", "JP", "CNY"), ("CNY", "CN", "¥"), ("USD", "HK", "USD"), ("USD", "US", "$"), ("CAD", "CA", Currency.symbol("CAD")), ("Dhs", "AE", "AED"), ("", "AE", "AED"), ("¥", "JP", "¥"), ("TAX", "SG", "S$"), ("€", "ES", "€"), ("£", "SG", "£")] {
     check("Printed \(p) in \(c)", Currency.printed(p, country: c), w)
 }

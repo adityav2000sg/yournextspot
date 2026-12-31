@@ -217,7 +217,7 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
     if (!from) return;
     // Requests and chats still waiting for them: the icon's red number while the app is closed.
     const waiting = await waitingFor(toUserId);
-    // Someone new, and a visit of yours with a name that could be theirs ("Aunty"): only you can say.
+    // Someone new, and a visit of yours with their username typed on it: only you can say.
     const place = ev === "request" ? null : await unsurePlace(toUserId, fromUserId).catch(() => null);
     await pushToUser(toUserId, (l) => {
       const who = firstOf(from.displayName, l, someoneFor(l));

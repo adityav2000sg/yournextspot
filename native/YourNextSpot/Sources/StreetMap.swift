@@ -140,22 +140,33 @@ struct PinTile: View {
         let far: CGFloat = near * whole.height / size.height
         // Ground nearer the camera is drawn bigger, so the way down the picture is worked out with that in it.
         let down: Double = Double(foot + whole.height - size.height - whole.height / 2), lens: Double = Double(whole.height) / 2 / half
-        let metres: Double = down * Double(far) / (lens * cos(lean) + down * sin(lean))
-        let aside: Double = Double(whole.width - size.width) / 2 * (Double(far) - metres * sin(lean)) / lens
-        for (shift, sideways, drawn) in whole == size ? [(metres, aside, whole), (0, 0, size)] : [(metres, aside, whole)] {
+        var ahead: Double = down * Double(far) / (lens * cos(lean) + down * sin(lean))
+        var aside: Double = Double(whole.width - size.width) / 2 * (Double(far) - ahead * sin(lean)) / lens
+        for go in 0..<3 {
+            // Twice where it's wanted, the second time put right by how far off the first one was. Then straight at the spot.
+            let straight = go == 2, drawn = straight ? size : whole
+            if straight && whole != size { break }
             let o = MKMapSnapshotter.Options()
             o.size = drawn
             o.traitCollection = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.displayScale = min(3, scale) }
             let look = MKStandardMapConfiguration(elevationStyle: .realistic)
             look.pointOfInterestFilter = .excludingAll
             o.preferredConfiguration = look
-            o.camera = MKMapCamera(lookingAtCenter: Self.moved(Self.moved(p.coordinate, by: shift, towards: turn), by: sideways, towards: turn + 90), fromDistance: Double(drawn == size ? near : far), pitch: tilt, heading: turn)
+            let centre = straight ? p.coordinate : Self.moved(Self.moved(p.coordinate, by: ahead, towards: turn), by: aside, towards: turn + 90)
+            o.camera = MKMapCamera(lookingAtCenter: centre, fromDistance: Double(straight ? near : far), pitch: tilt, heading: turn)
             guard let s = try? await MKMapSnapshotter(options: o).start() else { return nil }
-            var at = s.point(for: p.coordinate)
-            at.y -= drawn.height - size.height
+            let landed = s.point(for: p.coordinate)
+            let at = CGPoint(x: landed.x, y: landed.y - (drawn.height - size.height))
             let fits = at.x > pin * 0.5 && at.x < size.width - pin * 0.5 && at.y > pin && at.y < size.height - 16
-            guard fits || (shift == 0 && sideways == 0) else { continue }
-            let made = Picture(image: Self.corner(s.image, size), pin: fits ? CGPoint(x: at.x / size.width, y: at.y / size.height) : CGPoint(x: 0.5, y: 0.5))
+            // On a low card a pin a little out of place is better than no street, as long as it's on it.
+            let close = go == 1 && whole != size && at.x > 0 && at.x < size.width && at.y > pin * 0.6 && at.y < size.height - 8
+            guard fits || close || straight else {
+                let low = Double(landed.y - whole.height / 2), left = Double(whole.width / 2 - landed.x)
+                if down > 1, low > 1 { ahead *= min(2, max(0.3, down / low)) }
+                if aside > 1, left > 1 { aside *= min(2, max(0.3, Double(whole.width - size.width) / 2 / left)) }
+                continue
+            }
+            let made = Picture(image: Self.corner(s.image, size), pin: fits || close ? CGPoint(x: at.x / size.width, y: at.y / size.height) : CGPoint(x: 0.5, y: 0.5))
             kept.setObject(made, forKey: key, cost: Int(size.width * size.height * scale * scale * 4))
             return made
         }

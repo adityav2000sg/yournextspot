@@ -1212,6 +1212,8 @@ struct BillSplitEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Room for "100.00" and more, growing with the text: at a fixed width large text read "3…".
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = 84
+    /// As wide as the longest share asks for ("1,250,000" in rupiah), the same on every line so the figures stay in one column.
+    private var wide: CGFloat { box * min(1.75, max(1, CGFloat(people.map { (values[$0.id] ?? "").count }.max() ?? 0) / 8)) }
 
     /// In the largest text each thing gets a line of its own.
     private func line(_ spacing: CGFloat) -> AnyLayout {
@@ -1252,7 +1254,7 @@ struct BillSplitEditor: View {
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
-                                    .frame(minWidth: typeSize.isAccessibilitySize ? 0 : box, maxWidth: typeSize.isAccessibilitySize ? .infinity : box)
+                                    .frame(minWidth: typeSize.isAccessibilitySize ? 0 : wide, maxWidth: typeSize.isAccessibilitySize ? .infinity : wide)
                                     .focused($typing, equals: p.id)
                                     .accessibilityIdentifier("share." + p.label)
                                 if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }

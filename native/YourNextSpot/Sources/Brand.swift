@@ -124,6 +124,8 @@ struct RatingSlider: View {
     /// Inside another card its corners are that card's, less the room between them.
     var corner = Corner.hero
     @State private var drag: CGFloat? = nil
+    /// What it said before this slide.
+    @State private var before: Rating? = nil
     @State private var pulse = 0
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -138,17 +140,20 @@ struct RatingSlider: View {
         GeometryReader { g in
             let w = g.size.width - 40, thumb: CGFloat = 30
             let step = (w - thumb) / 4
-            Group {
+            // One view around both: the slide lives on it, and must outlast the question fading away under the finger.
+            ZStack {
                 if let rating { face(rating, x: drag ?? CGFloat(rating.rawValue - 1) * step, step: step, thumb: thumb) } else { asking(step: step, thumb: thumb) }
             }
             .contentShape(Rectangle())
             // Sideways moves the slider and a tap picks a spot on it. Up and down belongs to the page:
             // scrolling past the card must never change a verdict.
             .gesture(SlidePan { at in
-                if drag == nil { onTouch?() }
+                if drag == nil { before = rating; onTouch?() }
                 move(to: at, step: step, end: w - thumb)
-            } onEnd: {
-                withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?()
+            } onEnd: { letGo in
+                withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }
+                // A call or the Home Screen cut it short: that's no answer, so it says what it said before.
+                if letGo { onSettle?() } else { withAnimation(.easeInOut(duration: 0.35)) { rating = before } }
             })
             .onTapGesture(coordinateSpace: .local) { at in
                 onTouch?()
@@ -203,7 +208,7 @@ struct RatingSlider: View {
             HStack(spacing: 8) {
                 // The chili warms with the verdict and gives a little jump at the top.
                 ChiliWarmth(rating: rating, jump: rating == .obsessed ? pulse : 0, still: still)
-                Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).opacity(0.8)
+                Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).lineLimit(1).minimumScaleFactor(0.87).opacity(0.8)
                 Spacer()
                 // The heat meter: one more flame per level.
                 HStack(spacing: 4) {
@@ -235,7 +240,10 @@ struct RatingSlider: View {
                 }
             }
             }
-            Text(rating.line).scaledFont(17, cap: 1.8).opacity(0.85)
+            // The longest languages (Polish, Portuguese) give a little on a small iPhone, instead of ending in dots.
+            Text(rating.line).scaledFont(17, cap: 1.8).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.77)
+                .fixedSize(horizontal: false, vertical: true)   // only for width: a short card mustn't make it small
+                .opacity(0.85)
                 .id("line-\(rating.rawValue)")
                 .transition(.opacity)
             Spacer(minLength: 16)
@@ -276,7 +284,8 @@ struct RatingSlider: View {
 /// A pan that only begins when the finger moves sideways, so the page underneath keeps its scroll.
 private struct SlidePan: UIGestureRecognizerRepresentable {
     var onMove: (CGFloat) -> Void
-    var onEnd: () -> Void
+    /// True when the finger let go, false when iOS cut it short.
+    var onEnd: (Bool) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let g = UIPanGestureRecognizer()
@@ -289,8 +298,8 @@ private struct SlidePan: UIGestureRecognizerRepresentable {
         switch g.state {
         case .began, .changed: onMove(context.converter.localLocation.x)
         // Where the finger let go counts too: a quick slide's last stretch only comes with the lift.
-        case .ended: onMove(context.converter.localLocation.x); onEnd()
-        case .cancelled: onEnd()
+        case .ended: onMove(context.converter.localLocation.x); onEnd(true)
+        case .cancelled: onEnd(false)
         default: break
         }
     }

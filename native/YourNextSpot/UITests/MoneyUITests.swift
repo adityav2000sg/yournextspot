@@ -73,10 +73,10 @@ final class MoneyUITests: XCTestCase {
         XCTAssertTrue(pick.exists, "Home doesn't ask"); shot("goal ask"); pick.tap()
         let field = app.textFields["Your number"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5)); shot("goal sheet")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'One a week'")).firstMatch.tap()
-        XCTAssertEqual(field.value as? String, "52")
-        app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "51")
-        app.buttons["Go for 51"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'of 51'")).firstMatch.waitForExistence(timeout: 5), "Home doesn't show 51"); shot("goal set")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Two a month'")).firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "24")
+        app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "23")
+        app.buttons["Go for 23"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'of 23'")).firstMatch.waitForExistence(timeout: 5), "Home doesn't show 23"); shot("goal set")
     }
 }

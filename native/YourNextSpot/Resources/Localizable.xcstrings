@@ -39879,35 +39879,6 @@
         }
       }
     },
-    "Friday dinner": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cena de viernes"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jantar de sexta"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jantar de sexta"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Piątkowa kolacja"
-          }
-        }
-      }
-    },
     "Friend alerts are off": {
       "extractionState": "manual",
       "localizations": {
@@ -53267,35 +53238,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie zalogowano"
-          }
-        }
-      }
-    },
-    "Not sure yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no lo sé"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda na dúvida"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não sei"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeszcze nie wiem"
           }
         }
       }
@@ -68445,7 +68387,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entonces, ¿qué tal estuvo?"
+            "value": "¿Qué tal estuvo?"
           }
         },
         "pt-BR": {
@@ -72295,7 +72237,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conte para todo mundo. Ou para ninguém."
+            "value": "Conte a todos. Ou a ninguém."
           }
         },
         "pt-PT": {
@@ -142778,6 +142720,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: obsesja"
+          }
+        }
+      }
+    },
+    "We've updated our terms and privacy policy for chats.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemos actualizado nuestras condiciones y la política de privacidad por los chats."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizamos nossos termos e a política de privacidade por causa das conversas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizámos os nossos termos e a política de privacidade por causa das conversas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z powodu czatów zaktualizowaliśmy regulamin i politykę prywatności."
+          }
+        }
+      }
+    },
+    "Your busiest day, with %lld of your %lld visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu día con más visitas: %lld de %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu dia com mais visitas: %lld de %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu dia com mais visitas: %lld de %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój dzień z największą liczbą wizyt: %lld z %lld."
+          }
+        }
+      }
+    },
+    "Your busiest days, with %lld of your %lld visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días con más visitas: %lld de %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus dias com mais visitas: %lld de %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus dias com mais visitas: %lld de %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje dni z największą liczbą wizyt: %lld z %lld."
+          }
+        }
+      }
+    },
+    "Next is %@, on %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después va %@, con %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois vem %@, com %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois vem %@, com %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dalej jest %@, wynik: %lld."
           }
         }
       }

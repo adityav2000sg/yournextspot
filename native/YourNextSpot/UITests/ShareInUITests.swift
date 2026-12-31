@@ -36,10 +36,9 @@ final class ShareInUITests: XCTestCase {
         launch(["-shareIn", "one"])
         XCTAssertTrue(app.buttons["I've been"].waitForExistence(timeout: 20))
         app.buttons["I've been"].tap()
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 10), "No log card"); sleep(1); shot("sharein-log")
+        XCTAssertTrue(app.asksHowItWas(10), "No log card"); sleep(1); shot("sharein-log")
         XCTAssertTrue(text("Burnt Ends").exists)
-        let verdict = app.buttons["Would go back"].firstMatch
-        XCTAssertTrue(verdict.isHittable); verdict.tap()
+        app.say("Would go back")
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 10), "The verdict didn't save it"); sleep(3); shot("sharein-logged")
         done.tap(); sleep(3); shot("sharein-after")

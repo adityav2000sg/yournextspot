@@ -20,8 +20,10 @@ test("a place or a person nobody typed is dropped", () => {
 test("bad shapes and impossible dates don't get through", () => {
   assert.equal(cleanFilters({ intent: "places" }, "x"), null);
   assert.equal(cleanFilters("no", "x"), null);
-  const f = cleanFilters({ ...base, from: "2026-12-31", to: "2026-01-01", measure: "money" }, "x")!;
+  const f = cleanFilters({ ...base, intent: "memory", from: "2026-12-31", to: "2026-01-01", measure: "money" }, "x")!;
   assert.deepEqual([f.from, f.to, f.measure], ["", "", "none"]);
+  const friday = cleanFilters({ ...base, intent: "book", from: "2027-01-01", to: "2026-12-29" }, "a table on Friday")!;
+  assert.deepEqual([friday.from, friday.to], ["2027-01-01", "2027-01-01"], "the day they want is kept");
   assert.equal(cleanFilters({ ...base, from: "2026-02-31" }, "x")!.from, "");
 });
 

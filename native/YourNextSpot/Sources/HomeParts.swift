@@ -475,27 +475,27 @@ enum RightNow {
         if case .opensAt(let m) = t {
             let at = OpeningHours.clock(m)
             switch p.experience {
-            case .coffee: return String(localized: "Opens at \(at). Café run, sorted.")
-            case .bar: return String(localized: "Opens at \(at). First round, sorted.")
-            case .restaurant: return m < 15 * 60 ? String(localized: "Opens at \(at). Lunch, sorted.") : String(localized: "Opens at \(at). Dinner, sorted.")
+            case .coffee: return String(localized: "A café that opens at \(at)")
+            case .bar: return String(localized: "A bar that opens at \(at)")
+            case .restaurant: return m < 15 * 60 ? String(localized: "Opens at \(at) for lunch") : String(localized: "Opens at \(at) for dinner")
             }
         }
-        if w?.raining == true { return String(localized: "Raining out. Stay dry somewhere good.") }
-        if w?.cold == true, p.experience != .bar { return String(localized: "Cold out. Something warm, then.") }
+        if w?.raining == true { return String(localized: "Somewhere to go while it's raining") }
+        if w?.cold == true, p.experience != .bar { return String(localized: "Somewhere to go on a cold day") }
         switch (slot(h), p.experience) {
-        case (.morning, .coffee): return String(localized: "Good morning. Café first.")
-        case (.morning, .restaurant): return t == .open ? String(localized: "Morning. Breakfast's on.") : String(localized: "Lunch plans, sorted early.")
-        case (.lunch, .coffee): return String(localized: "Café after lunch?")
-        case (.lunch, _): return String(localized: "Lunch plans?")
-        case (.afternoon, .coffee): return String(localized: "Afternoon slump? Fix it.")
-        case (.afternoon, .bar): return String(localized: "Early drinks? Go on.")
-        case (.afternoon, _): return String(localized: "Dinner, sorted early.")
-        case (.evening, .bar): return String(localized: "One drink. Maybe two.")
+        case (.morning, .coffee): return String(localized: "A café for this morning")
+        case (.morning, .restaurant): return t == .open ? String(localized: "A place for breakfast") : String(localized: "A place for lunch today")
+        case (.lunch, .coffee): return String(localized: "A café for after lunch")
+        case (.lunch, _): return String(localized: "A place for lunch today")
+        case (.afternoon, .coffee): return String(localized: "A café for this afternoon")
+        case (.afternoon, .bar): return String(localized: "A bar for this afternoon")
+        case (.afternoon, _): return String(localized: "A place for dinner tonight")
+        case (.evening, .bar): return String(localized: "A bar for tonight")
         case (.evening, .restaurant): return String(localized: "Where's dinner tonight?")
-        case (.late, .bar): return String(localized: "Still up? So are they.")
-        case (.late, .restaurant): return t == .open ? String(localized: "Still open. Late bite?") : String(localized: "Tomorrow's lunch, sorted.")
-        case (_, .coffee): return String(localized: "Tomorrow's café run, sorted.")
-        case (_, .bar): return String(localized: "Tonight, sorted early.")
+        case (.late, .bar): return String(localized: "A bar that's still open")
+        case (.late, .restaurant): return t == .open ? String(localized: "Still open now") : String(localized: "A place for lunch tomorrow")
+        case (_, .coffee): return String(localized: "A café for tomorrow morning")
+        case (_, .bar): return String(localized: "A bar for tonight")
         }
     }
 }

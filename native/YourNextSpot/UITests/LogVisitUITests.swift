@@ -33,7 +33,7 @@ final class LogVisitUITests: XCTestCase {
         sleep(1); shot("3-verdict")
 
         // Which one wins? Ours, as often as it asks.
-        for _ in 0..<4 where app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        for _ in 0..<4 where app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add photos or videos'")).firstMatch
         for _ in 0..<12 where !(add.exists && add.isHittable) { app.swipeUp(velocity: .slow) }
         add.tap()
@@ -51,7 +51,7 @@ final class LogVisitUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.9, dy: level.frame.midY)).tap()
         XCTAssertTrue(app.buttons["Remove photo"].firstMatch.waitForExistence(timeout: 20), "The photo never came in")
         save.tap()
-        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20), "No finished card")
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No finished card")
         sleep(4); shot("5-photo")
 
         XCTAssertFalse(app.buttons["Undo"].exists, "Undo sits over the headline")

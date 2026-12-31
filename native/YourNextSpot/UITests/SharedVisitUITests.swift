@@ -830,7 +830,7 @@ final class SharedVisitUITests: XCTestCase {
         find(app.buttons["Whole table"]).tapWhenReady()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch).tapWhenReady()
         XCTAssertTrue(app.navigationBars["Your receipt"].waitForExistence(timeout: 30), "The bill wasn't read"); sleep(1)
-        XCTAssertTrue(app.staticTexts["Adds up. Nice clean receipt."].exists, "It says it doesn't add up"); shot("read, \(name)")
+        XCTAssertTrue(app.staticTexts["The receipt adds up."].exists, "It says it doesn't add up"); shot("read, \(name)")
         let read = find(app.textFields["receipt.total"]).value as? String ?? ""
         XCTAssertEqual(Double(read.replacingOccurrences(of: ",", with: "")), total, "The total")
         app.buttons["Next: your share"].tapWhenReady()
@@ -959,12 +959,12 @@ final class SharedVisitUITests: XCTestCase {
         open(as: ben)
         find(app.buttons["Rate"].firstMatch).tapWhenReady()
         reach(app.buttons.matching(identifier: "Obsessed")).tapWhenReady()
-        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        reveal(["You: Obsessed", "Ana: Never again"], "You rated it differently.")
         // The same two places, now that he's said his own.
         openFeed(as: ben)
         find(says("Never again").firstMatch).tapWhenReady()
         // Her visit's page, with both of them side by side.
-        XCTAssertTrue(app.staticTexts["Split decision."].firstMatch.waitForExistence(timeout: 10), "Her visit doesn't have both verdicts")
+        XCTAssertTrue(app.staticTexts["You rated it differently."].firstMatch.waitForExistence(timeout: 10), "Her visit doesn't have both verdicts")
         XCTAssertTrue(says("You: Obsessed").firstMatch.exists); XCTAssertTrue(says("Ana: Never again").firstMatch.exists)
         shot("both on her visit's page")
         openProfile(ana, as: ben)
@@ -977,7 +977,7 @@ final class SharedVisitUITests: XCTestCase {
         log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])
         open(as: ben)
         rateOnTheInvite("Obsessed")
-        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        reveal(["You: Obsessed", "Ana: Never again"], "You rated it differently.")
         until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
         noReveal("after it was closed")
         app.terminate()
@@ -1127,7 +1127,7 @@ final class SharedVisitUITests: XCTestCase {
         shot("starts from the web rating")
         reach(app.buttons.matching(identifier: "Obsessed")).tapWhenReady()
         until("Cleo's visit") { self.visits(cleo).first?["verdict"] as? Int == 5 }
-        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        reveal(["You: Obsessed", "Ana: Never again"], "You rated it differently.")
         openVisit(as: ana, "Tanjong Beans")
         onceEach([cleo.first]); nobodyCalled("Zed", "once Cleo has rated")
     }
@@ -1387,7 +1387,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["I've been! Log it"].tapWhenReady()
         app.say("Would go back")
         app.buttons["Done"].firstMatch.tapWhenReady()
-        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
         app.buttons["Done"].firstMatch.tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
         open(as: ana)

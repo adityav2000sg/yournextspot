@@ -1278,7 +1278,7 @@ struct LogVisitView: View {
         } else {
             field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
         }
-        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Pics or it didn't happen")) { photoRow } }
+        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Add photos")) { photoRow } }
     }
 
     /// When, what kind of outing, and the vibe.
@@ -1328,7 +1328,7 @@ struct LogVisitView: View {
         }
         .staggerIn(3)
         // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
-        field(VibeWords.low(rating) ? String(localized: "What let it down?") : String(localized: "The vibe")) {
+        field(VibeWords.low(rating) ? String(localized: "What wasn't good?") : String(localized: "The vibe")) {
             FlowLayout(spacing: 8) {
                 ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                 // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
@@ -1418,7 +1418,7 @@ struct LogVisitView: View {
                     PickFromMenu(place: spot, dishes: $dishes) { sum, code in
                         if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
                     }
-                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
+                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, tint: Ember.ember,
                                    onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
                                    onTyping: {
                                                    keeper.typing = $0; keeper.soon(draftKey, snap)
@@ -1426,7 +1426,7 @@ struct LogVisitView: View {
                                                    if typingDish != some { typingDish = some }
                                                })
                 } else {
-                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
+                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, text: $answers[i])
                         .font(Typo.body)
                         .padding(16)
                         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
@@ -1437,8 +1437,8 @@ struct LogVisitView: View {
 
     /// Photos, notes, who can see it, and the way to delete it.
     @ViewBuilder private var closing: some View {
-        if fresh == nil { field(String(localized: "Pics or it didn't happen")) { photoRow } }
-        field(String(localized: "Notes to future you")) {
+        if fresh == nil { field(String(localized: "Add photos")) { photoRow } }
+        field(String(localized: "Your notes")) {
             TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                 .lineLimit(3...6)
                 .font(Typo.body)

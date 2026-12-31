@@ -41,7 +41,7 @@ enum PublicList {
         guard let s = l.shareUrl, let url = URL(string: s) else { return }
         let n = l.places.count
         RichShare.present(image: nil, url: url,
-                          text: String(localized: "My list on Chili: \(l.name). \(n) spots worth stealing."),
+                          text: String(localized: "My list on Chili: \(l.name). It has \(n) spots."),
                           title: String(localized: "\(l.name) on Chili"))
     }
 }
@@ -130,7 +130,7 @@ struct SharedListView: View {
                 Text(name).typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("\(places.count) spots worth stealing.")
+                Text("\(places.count) spots on this list.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2)
             }
             if !places.isEmpty { saveAll }

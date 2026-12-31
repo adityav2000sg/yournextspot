@@ -465,7 +465,7 @@ struct HomeEmpty: View {
         VStack(alignment: .leading, spacing: 16) {
             EmptyMapHero().staggerIn(0)
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your map's looking hungry.").typo(.title).fixedSize(horizontal: false, vertical: true)
+                Text("Log your first place").typo(.title).fixedSize(horizontal: false, vertical: true)
                 Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
                     .font(Typo.body).foregroundStyle(Ember.ink2)
             }

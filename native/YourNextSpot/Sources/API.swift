@@ -74,7 +74,7 @@ final class Connectivity: ObservableObject {
 enum APIError: LocalizedError {
     case offline, unauthorized, server(String), decoding
     /// What a 5xx says: worth trying again, unlike a refusal with the server's own reason.
-    static let busy = String(localized: "Chili's servers are having a moment. Try again shortly.")
+    static let busy = String(localized: "Something went wrong on our side. Please try again in a few minutes.")
     /// Trying the same thing again might work: no connection, the server busy, or an answer we couldn't read.
     var retryable: Bool {
         switch self {

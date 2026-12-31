@@ -146,7 +146,7 @@ struct CriticsView: View {
     private var title: String {
         guard let visit, let say = critics.say(visit) else { return String(localized: "You against the critics") }
         return switch say {
-        case .wrong: String(localized: "The critics are wrong.")
+        case .wrong: String(localized: "You liked it less than the critics did.")
         case .agree: String(localized: "You and the critics agree.")
         case .close: String(localized: "The critics like it more.")
         case .first: String(localized: "The critics missed one.")
@@ -157,7 +157,7 @@ struct CriticsView: View {
         guard let visit else { return String(localized: "Your verdicts beside the published best lists.") }
         let day = visit.visitDate.formatted(.dateTime.day().month(.wide)), m = loc(visit.moment)
         let at = m.isEmpty ? "\(visit.place.name), \(day)." : String(localized: "\(m) at \(visit.place.name), \(day).", comment: "Lunch at Marlow, 29 December.")
-        return critics.say(visit) == .wrong ? String(localized: "Or you are. \(at)") : at
+        return at
     }
 
     private func versus(_ v: Visit, _ a: Critics.Answer) -> some View {
@@ -205,7 +205,7 @@ struct CriticsView: View {
     static func rows(_ s: CriticsScore) -> [(String, String)] {
         var out: [(String, String)] = []
         if s.been > 0 {
-            out.append((s.loved == 0 ? s.been == 1 ? String(localized: "The one you tried didn't win you over") : String(localized: "You loved none of their \(s.been)") : String(localized: "You loved \(s.loved) of their \(s.been)"),
+            out.append((s.loved == 0 ? s.been == 1 ? String(localized: "You didn't like the one you tried") : String(localized: "You loved none of their \(s.been)") : String(localized: "You loved \(s.loved) of their \(s.been)"),
                         String(localized: "Places on a best list that you've been to")))
         }
         if let t = s.toughest {
@@ -262,7 +262,7 @@ struct CriticsCard: View {
     var body: some View {
         let rows = CriticsView.rows(CriticsScore(critics.spots(store)))
         VStack(alignment: .leading, spacing: 8) {
-            Text("Nobody here to argue with? Take on the critics.").typo(.title).foregroundStyle(Ember.ink)
+            Text("No friends here yet. Compare your ratings with the critics.").typo(.title).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             Text(store.visits.isEmpty ? "Log somewhere you've been. If a guide has it too, you'll see who's right." : "Your verdicts beside the published best lists.")
                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

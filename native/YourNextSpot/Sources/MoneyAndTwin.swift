@@ -155,7 +155,7 @@ struct MoneyEntryCard: View {
                 .frame(height: 110, alignment: .bottom)
                 HStack(alignment: .firstTextBaseline) {
                     if months[peak] > 0 {
-                        Text("\(cal.standaloneMonthSymbols[peak]) did the damage: \(Money.format(sym, months[peak])).")
+                        Text("You spent the most in \(cal.standaloneMonthSymbols[peak]): \(Money.format(sym, months[peak])).")
                             .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)

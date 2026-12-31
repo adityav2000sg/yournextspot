@@ -37,7 +37,7 @@ final class BecauseUITests: XCTestCase {
         save.tap()
         // Only while nothing is saved: the form stays underneath the finished card, and a tap meant for it lands on the card.
         let done = app.buttons["Done"]
-        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
         if !done.exists && save.exists && save.isHittable { save.tap() }
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 12), "No finished card")
         sleep(3)
@@ -84,7 +84,7 @@ final class BecauseUITests: XCTestCase {
     private func passport(_ times: String) -> XCUIElement {
         launch(["-tab", "passport", "-led", times])
         XCTAssertTrue(app.tabBars.buttons["Passport"].waitForExistence(timeout: 15))
-        let line = element("Good taste travels")
+        let line = element("Friends liked your spots")
         for _ in 0..<14 where !(line.exists && line.isHittable) { app.swipeUp() }
         return line
     }

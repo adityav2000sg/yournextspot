@@ -294,7 +294,7 @@ struct EmberHeroNumbers: View {
         return d.spots
     }
     private var words: String {
-        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))),\nand a lot\nof opinions.")
+        spots == 1 ? String(localized: "1 spot on your map") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))) on your map")
     }
     private var opinions: some View {
         Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
@@ -342,7 +342,7 @@ struct HotTakesBand: View {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(WrappedData.title(year)).typo(.section).foregroundStyle(Ember.paper)
-                    Text(ready ? String(localized: "Your year, ranked and roasted.") : String(localized: "Served 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
+                    Text(ready ? String(localized: "A look back at everywhere you went this year.") : String(localized: "Ready on 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
                         .font(.system(.subheadline)).foregroundStyle(Ember.paper.opacity(0.88))
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -732,7 +732,7 @@ struct LedToLine: View {
     let times: Int
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: String(localized: "Good taste travels"))
+            EmberTitle(title: String(localized: "Friends liked your spots"))
             Text("Friends have loved spots they first saw on yours \(times) times.")
                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }

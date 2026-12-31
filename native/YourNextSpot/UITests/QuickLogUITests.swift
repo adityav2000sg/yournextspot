@@ -23,7 +23,7 @@ final class QuickLogUITests: XCTestCase {
         app.say("Would go back")
         saved("2-saved")
         XCTAssertTrue(app.buttons["Undo"].exists, "No way back after the verdict")
-        XCTAssertFalse(app.buttons["Show it off"].exists, "The card to share came up before Done")
+        XCTAssertFalse(app.buttons["Share your card"].exists, "The card to share came up before Done")
         app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-below"); app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-further")
         app.buttons["Done"].firstMatch.tap()
         shared("2-card")
@@ -192,7 +192,7 @@ final class QuickLogUITests: XCTestCase {
         saved(nil)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "No way back once it's closed"); shot("closed")
-        XCTAssertFalse(app.buttons["Show it off"].exists, "A card nobody asked for")
+        XCTAssertFalse(app.buttons["Share your card"].exists, "A card nobody asked for")
         XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForNonExistence(timeout: 12)); logIt()
         XCTAssertTrue(app.buttons["Add to that visit"].waitForExistence(timeout: 8), "Closing it lost the visit")
     }
@@ -221,7 +221,7 @@ final class QuickLogUITests: XCTestCase {
         app.navigationBars["Logged"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
         asksToKeep("keep-pulled"); app.buttons["Keep"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Logged"].waitForNonExistence(timeout: 8), "Keep didn't close it"); sleep(1); shot("kept")
-        XCTAssertFalse(app.buttons["Show it off"].exists, "A card nobody asked for")
+        XCTAssertFalse(app.buttons["Share your card"].exists, "A card nobody asked for")
         sleep(6); logIt(); addToIt()
         XCTAssertTrue(face.isSelected, "Keep lost Priya")
     }
@@ -279,9 +279,9 @@ final class QuickLogUITests: XCTestCase {
     func testNoSignal() {
         launch(here: "nowhere", ["-offline"])
         logIt()
-        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("offline")
+        XCTAssertTrue(app.staticTexts["You're offline, but you can still log"].waitForExistence(timeout: 8)); sleep(1); shot("offline")
         app.say("Would go back")
-        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
+        XCTAssertTrue(app.staticTexts["You're offline, but you can still log"].waitForNonExistence(timeout: 5), "It didn't close")
         app.terminate()
         launch(here: "nowhere")
         let ask = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Which place was it?'")).firstMatch
@@ -297,9 +297,9 @@ final class QuickLogUITests: XCTestCase {
     func testBarsButNothingGetsThrough() {
         launch(here: "nowhere", ["-deadLine"])
         logIt()
-        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForExistence(timeout: 8)); sleep(1); shot("dead-line")
+        XCTAssertTrue(app.staticTexts["You're offline, but you can still log"].waitForExistence(timeout: 8)); sleep(1); shot("dead-line")
         app.say("Would go back")
-        XCTAssertTrue(app.staticTexts["No signal, no problem"].waitForNonExistence(timeout: 5), "It didn't close")
+        XCTAssertTrue(app.staticTexts["You're offline, but you can still log"].waitForNonExistence(timeout: 5), "It didn't close")
         app.terminate()
         launch(here: "nowhere")
         let ask = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Which place was it?'")).firstMatch
@@ -316,7 +316,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "nowhere", ["-deadLine", "-search", "-q", "Qwistleby"])
         XCTAssertTrue(app.staticTexts["Can't find it?"].waitForExistence(timeout: 30)); shot("dead-search-slow")
         XCTAssertTrue(app.staticTexts["You're offline"].waitForExistence(timeout: 60)); shot("dead-search")
-        XCTAssertFalse(app.staticTexts["Nothing called that. Yet."].exists)
+        XCTAssertFalse(app.staticTexts["We couldn't find a place with that name."].exists)
     }
 
     // MARK: Large text
@@ -362,7 +362,7 @@ final class QuickLogUITests: XCTestCase {
 
     /// The card to share, after Done.
     private func shared(_ name: String?) {
-        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
         sleep(4); if let name { shot(name) }
         XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
     }

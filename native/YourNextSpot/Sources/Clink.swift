@@ -261,7 +261,7 @@ struct ClinkView: View {
     }
 
     private var subline: String {
-        if theirName != nil { return link.canMeasure ? String(localized: "Top to top, like a toast.") : String(localized: "Tap to make it official.") }
+        if theirName != nil { return link.canMeasure ? String(localized: "Hold the tops of your phones together.") : String(localized: "Tap to add each other as friends.") }
         return String(localized: "They open Clink on their Chili too. Top edges together, and you're friends.")
     }
 
@@ -298,8 +298,8 @@ struct ClinkView: View {
                 Text(TasteMatch.verdict(match).line).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, 32)
             } else {
                 Text("You and \(TasteMatch.first(f.name))").typo(.large).multilineTextAlignment(.center)
-                Text(both.map { $0 > 0 ? String(localized: "Friends now. You've both been to \($0) of the same spots.") : String(localized: "Friends now. Your first shared spot starts tonight.") }
-                     ?? String(localized: "Friends now. Your first shared spot starts tonight."))
+                Text(both.map { $0 > 0 ? String(localized: "Friends now. You've both been to \($0) of the same spots.") : String(localized: "You're friends now. You can log a spot together.") }
+                     ?? String(localized: "You're friends now. You can log a spot together."))
                     .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, 32)
             }
             EmberButton(title: String(localized: "Done")) { dismiss() }

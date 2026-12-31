@@ -792,7 +792,7 @@ struct ImportHistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your whole map, on day one.").typo(.title).foregroundStyle(Theme.ink)
+                    Text("Bring in the places you've already saved").typo(.title).foregroundStyle(Theme.ink)
                     Text("Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
@@ -1506,7 +1506,7 @@ struct ImportSuggestion: View {
                     Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                         .frame(width: 38, height: 38).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
+                        Text("Bring in your old visits").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)

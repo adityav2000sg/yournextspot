@@ -308,7 +308,7 @@ struct QuickLogView: View {
         if start.unnamed == nil, fix != nil, near.isEmpty || !net.online || unanswered {
             // No signal: how it was can't wait, its name can.
             VStack(alignment: .leading, spacing: 8) {
-                Text("No signal, no problem").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text("You're offline, but you can still log").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                 Text("Say how it was. Once you're back online, Chili asks which place.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2)
             }

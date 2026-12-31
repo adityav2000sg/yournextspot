@@ -75,10 +75,10 @@ struct ShareCardContent: Identifiable {
 
     var kicker: String {
         switch rating {
-        case .obsessed: String(localized: "Officially obsessed with")
+        case .obsessed: String(localized: "I love")
         case .goBack: String(localized: "Would go back to")
-        case .solid: String(localized: "Solid spot alert")
-        case .meh: String(localized: "Honest review: meh")
+        case .solid: String(localized: "A good spot")
+        case .meh: String(localized: "I thought it was okay")
         case .never: String(localized: "Never again")
         case nil: String(localized: "Next on my list")
         }
@@ -423,7 +423,7 @@ struct ShareComposer: View {
                 .padding(.vertical, 12)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle("Show it off")
+            .navigationTitle("Share your card")
             .ownClock()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }

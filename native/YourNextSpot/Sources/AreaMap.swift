@@ -53,7 +53,7 @@ struct AreaMap: View {
         look.pointOfInterestFilter = .excludingAll
         o.preferredConfiguration = look
         var r = GuideMap.region(GuideLayout.framed(at.map { ($0.latitude, $0.longitude) }).map { at[$0] })
-        let least = city ? 0.14 : 0.02
+        let least = city ? 0.14 : 0.012
         r.span = .init(latitudeDelta: max(least, r.span.latitudeDelta), longitudeDelta: max(least, r.span.longitudeDelta))
         o.region = r
         return try? await MKMapSnapshotter(options: o).start().image

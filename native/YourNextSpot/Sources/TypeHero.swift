@@ -455,7 +455,7 @@ struct TypePageView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     ForEach([a.key] + near, id: \.self) { k in
-                        Button { allOpen = true } label: { TypeCardTile(key: k, mine: k == a.key).frame(width: 144) }.buttonStyle(.pressable)
+                        Button { allOpen = true } label: { TypeCardTile(key: k, mine: k == a.key).frame(width: 152) }.buttonStyle(.pressable)
                     }
                 }
                 .padding(.horizontal, Theme.margin)

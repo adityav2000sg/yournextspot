@@ -280,10 +280,8 @@ struct YearHabitsView: View {
                     Text(verbatim: "\(d.now.count(first.name, in: \.areas))").typo(.large).monospacedDigit()
                 }
                 Pairs(items: Array(all.dropFirst())) { a in
-                    MapTile(id: "\(a.city)|\(a.name)", at: a.visits.points, title: a.name, line: under(a, \.areas, d), step: .section, map: 112, narrow: true) {
-                        Text(verbatim: "\(d.now.count(a.name, in: \.areas))").typo(.group).monospacedDigit().foregroundStyle(Theme.inkOnLight)
-                            .padding(.horizontal, 12).frame(minWidth: 36, minHeight: 36).background(Ember.paper, in: Capsule())
-                    }
+                    MapTile(id: "\(a.city)|\(a.name)", at: a.visits.points, title: a.name, line: ([String(localized: "\(d.now.count(a.name, in: \.areas)) visits")] + (d.before.visits > 0 ? ["\(last): \(d.before.count(a.name, in: \.areas))"] : [])).joined(separator: ", "),
+                            step: .section, map: 112, narrow: true) { EmptyView() }
                 }
             }
         }

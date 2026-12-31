@@ -62,7 +62,9 @@ struct HotTakesShelf: View {
                         EmberTitle(title: String(localized: "Cities"))
                         button(first) { MapTile(id: first.id, at: points(first), title: first.name, line: visits(first), pro: !free(first), city: true) { PlayDisc() } }
                         Pairs(items: Array(cities.dropFirst())) { p in
-                            button(p) { MapTile(id: p.id, at: points(p), title: p.name, line: visits(p), step: .section, map: 112, pro: !free(p), city: true, narrow: true) { PlayDisc(side: 36, onMap: true) } }
+                            // One left over has the whole width: it's laid out like the first.
+                            let whole = cities.count % 2 == 0 && p.id == cities.last?.id
+                            button(p) { MapTile(id: p.id, at: points(p), title: p.name, line: visits(p), step: .section, map: 112, pro: !free(p), city: true, narrow: !whole) { PlayDisc(side: whole ? 44 : 36, onMap: !whole) } }
                         }
                     }
                 }

@@ -81,7 +81,7 @@ struct PassportView: View {
                         } else if WrappedData.teaser, store.visits.count >= 3 {
                             HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(Self.section)
                         }
-                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
+                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }

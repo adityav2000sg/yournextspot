@@ -176,10 +176,11 @@ private struct SmallTile: View {
     let given: TilePhoto
     let city: String
     @State private var photo: UIImage?
-    @State private var words: CGFloat = 0
+    /// The same on every one, so that two side by side line up. The colour under it takes the words.
+    private static var map: CGFloat { 96 }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-        Color.clear.frame(minHeight: 92)
+        Color.clear.frame(height: Self.map)
         VStack(alignment: .leading, spacing: 4) {
             FullName(place.name, step: .section)
             Text(place.whereLine).font(.system(.subheadline)).opacity(0.88)
@@ -190,17 +191,15 @@ private struct SmallTile: View {
         }
         .foregroundStyle(Ember.paper).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         .padding(16)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
         }
-        .frame(maxWidth: .infinity, minHeight: 208, maxHeight: .infinity, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, minHeight: 208, maxHeight: .infinity, alignment: .topLeading)
         .background {
             GeometryReader { g in
-                let foot = max(0, g.size.height - words)
                 if let photo {
-                    Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).overlay { PhotoShade(from: foot / max(1, g.size.height)) }
-                } else if place.coordinate != nil, words > 0, g.size.width >= 160 {   // narrower, Apple leaves its name off
+                    Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).overlay { PhotoShade(from: Self.map / max(1, g.size.height)) }
+                } else if place.coordinate != nil, g.size.width >= 160 {   // narrower, Apple leaves its name off
                     VStack(spacing: 0) {
-                        StreetMap(place: place.place(city: city, country: nil)).frame(height: foot)
+                        StreetMap(place: place.place(city: city, country: nil)).frame(height: Self.map)
                         KindLight(kind: place.experience)
                     }
                 } else { KindLight(kind: place.experience) }
@@ -344,7 +343,7 @@ struct GuideEditor: View {
                     Toggle("Your notes", isOn: $c.notes)
                 }
                 .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).tint(Ember.yes)
-                Text(waiting(all) ?? String(localized: "Turn these off to keep them private.")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(waiting(all) ?? (c.notes || (c.photos && whole) ? String(localized: "Turn these off to keep them private.") : String(localized: "Your photos and notes are private. Turn these on to show them."))).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

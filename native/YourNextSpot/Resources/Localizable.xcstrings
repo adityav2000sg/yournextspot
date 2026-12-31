@@ -148738,6 +148738,35 @@
           }
         }
       }
+    },
+    "Your photos and notes are private. Turn these on to show them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus fotos y notas son privadas. Actívalas para mostrarlas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas fotos e notas são privadas. Ative para mostrar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas fotos e notas são privadas. Ativa-as para as mostrar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje zdjęcia i notatki są prywatne. Włącz, żeby je pokazać."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

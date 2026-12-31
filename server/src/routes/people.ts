@@ -14,6 +14,7 @@ import { refreshPro } from "../lib/pro.js";
 import { isObjectionable } from "../lib/wordFilter.js";
 import { pushToUser } from "../lib/push.js";
 import { pushText } from "../lib/pushText.js";
+import { visibleVisit } from "./visitsSocial.js";
 import { ledCount, ledList } from "../lib/ledTo.js";
 import { visitPlace } from "../lib/friendStats.js";
 
@@ -71,7 +72,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
     by: ["visitId"], where: { userId, visit: { userId: { not: userId } } }, _min: { createdAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 200,
   });
 
-  const [likes, comments, replies, requests, notes, outings] = await Promise.all([
+  const [likes, comments, allReplies, requests, notes, outings] = await Promise.all([
     prisma.visitChili.findMany({
       where: { visit: { userId }, userId: { not: userId }, ...(at ? { createdAt: at } : {}) },
       include: { user: { select: userSelect }, visit: { select: { id: true, customName: true } } },
@@ -104,6 +105,9 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
     }),
   ]);
 
+  // Only on visits you can still see: unfriended, removed as a follower or gone private since, the talk goes on without you.
+  const open = new Set((await Promise.all([...new Set(allReplies.map((c) => c.visitId))].map((id) => visibleVisit(userId, id)))).flatMap((v) => (v ? [v.id] : [])));
+  const replies = allReplies.filter((c) => open.has(c.visitId));
   // "Because of you", for apps that know it (older ones would count it as new and show nothing).
   const led = req.query.because === "1" ? await ledList(userId, PAGE, before ?? undefined) : [];
   const asks = follows ? await prisma.follow.findMany({

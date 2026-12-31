@@ -70,11 +70,11 @@ struct YearPage: View {
             let c = CGPoint(x: o.x + cell * (CGFloat(i % 7) + 0.5), y: o.y + Self.head + cell * (CGFloat(i / 7) + 0.5))
             let there = readTo.map { r in (cal.date(byAdding: .day, value: d - 1, to: first) ?? first) >= cal.startOfDay(for: r) } ?? true
             if let k = kinds[d], there {
-                let r = cell * 0.62
+                let r = cell * 0.48   // two days side by side touch, and never overlap
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(k.flat))
-                ctx.draw(Text(verbatim: "\(d)").font(.system(size: cell * 0.62, weight: .bold)).foregroundStyle(Ember.paper), at: c)   // design-ok: a picture of a year, read out as its lit days
+                ctx.draw(Text(verbatim: "\(d)").font(.system(size: cell * 0.58, weight: .bold)).foregroundStyle(Ember.paper), at: c)   // design-ok: a picture of a year, read out as its lit days
             } else {
-                ctx.draw(Text(verbatim: "\(d)").font(.system(size: cell * 0.56, weight: .medium)).foregroundStyle(there ? Ember.ink : faint), at: c)   // design-ok: a picture of a year, read out as its lit days
+                ctx.draw(Text(verbatim: "\(d)").font(.system(size: cell * 0.62, weight: .medium)).foregroundStyle(there ? Ember.ink : faint), at: c)   // design-ok: a picture of a year, read out as its lit days
             }
         }
     }
@@ -90,6 +90,22 @@ struct YearPage: View {
             return CGPoint(x: CGFloat((m - 1) % 3) * (w + Self.gap) + cell * (CGFloat(i % 7) + 0.5), y: CGFloat((m - 1) / 3) * h + Self.head + cell * (CGFloat(i / 7) + 0.5))
         }
         return mine.min { hypot(at($0).x - p.x, at($0).y - p.y) < hypot(at($1).x - p.x, at($1).y - p.y) }
+    }
+}
+
+/// What the colours on the year mean: only the kinds that are on it.
+struct YearKey: View {
+    let kinds: [Experience]
+    var body: some View {
+        FlowLayout(spacing: 16) {
+            ForEach(kinds, id: \.self) { k in
+                HStack(spacing: 8) {
+                    Circle().fill(k.flat).frame(width: 12, height: 12)
+                    Text(k.name).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -13,7 +13,7 @@ struct SpotTile<Lead: View>: View {
     var step: TypoStep = .large
     /// Only this photo, or none: a page other people see never picks one of yours by itself.
     var given: TilePhoto? = nil
-    /// On the top left corner: a verdict.
+    /// Over the name: a verdict. On the picture it would cover the pin.
     @ViewBuilder var lead: Lead
     @State private var photo: UIImage?
     @State private var words: CGFloat = 0
@@ -31,6 +31,7 @@ struct SpotTile<Lead: View>: View {
         // A street needs some room over the words, a photo a little less.
         Color.clear.frame(height: 96)
         VStack(alignment: .leading, spacing: 4) {
+            lead.padding(.bottom, 4)
             FullName(place.name, step: step)
             if let line { Text(line).font(.system(.subheadline)).opacity(0.88) }
             if let strong { Text(strong).font(.system(.body, weight: .semibold)) }
@@ -57,7 +58,6 @@ struct SpotTile<Lead: View>: View {
                 }
             }
         }
-        .overlay(alignment: .topLeading) { lead.padding(12) }
         .clipShape(Corner.shape(Corner.hero))
         .contentShape(Corner.shape(Corner.hero))
         .accessibilityElement(children: .combine)

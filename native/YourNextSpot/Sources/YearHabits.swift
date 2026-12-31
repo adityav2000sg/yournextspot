@@ -200,7 +200,10 @@ struct YearHabitsView: View {
         if !d.now.favourites.isEmpty || !d.before.favourites.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 EmberTitle(title: String(localized: "Favourites"))
-                ForEach(d.now.favourites.prefix(5)) { f in favourite(f) }
+                if let f = d.now.favourites.first {
+                    ZoomLink(value: Route.place(f.place)) { SpotTile(place: f.place, line: said(f), height: 224) }.buttonStyle(.pressable).padding(.top, 8)
+                }
+                ForEach(d.now.favourites.dropFirst().prefix(4)) { f in favourite(f) }
                 if !d.before.favourites.isEmpty {
                     let names = d.before.favourites.prefix(3).map(\.place.name).formatted(.list(type: .and))
                     Text("In \(last): \(names).").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -267,7 +270,7 @@ struct YearHabitsView: View {
         return Array((now.isEmpty ? d.before[keyPath: path] : now).prefix(5))
     }
 
-    /// The area you went to most on its map, then the others, each with a place you went to there.
+    /// The area you went to most on its map, then the others two by two.
     @ViewBuilder private func areas(_ d: HabitCompare) -> some View {
         let all = shown(\.areas, d)
         if let first = all.first {
@@ -276,20 +279,10 @@ struct YearHabitsView: View {
                 MapTile(id: "\(first.city)|\(first.name)", at: first.visits.points, title: first.name, line: under(first, \.areas, d)) {
                     Text(verbatim: "\(d.now.count(first.name, in: \.areas))").typo(.large).monospacedDigit()
                 }
-                VStack(spacing: 0) {
-                    ForEach(all.dropFirst()) { a in
-                        HStack(spacing: 16) {
-                            if let p = a.visits.first?.place { PlaceThumb(place: p, size: CGSize(width: 180, height: 180), corner: Corner.small).frame(width: 60, height: 60) }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(a.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                if let line = under(a, \.areas, d) { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
-                            }
-                            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(verbatim: "\(d.now.count(a.name, in: \.areas))").typo(.section).monospacedDigit().foregroundStyle(Ember.ink)
-                        }
-                        .padding(.vertical, 12)
-                        .accessibilityElement(children: .combine)
-                        if a.id != all.last?.id { Hairline() }
+                Pairs(items: Array(all.dropFirst())) { a in
+                    MapTile(id: "\(a.city)|\(a.name)", at: a.visits.points, title: a.name, line: under(a, \.areas, d), step: .section, map: 112, narrow: true) {
+                        Text(verbatim: "\(d.now.count(a.name, in: \.areas))").typo(.group).monospacedDigit().foregroundStyle(Theme.inkOnLight)
+                            .padding(.horizontal, 12).frame(minWidth: 36, minHeight: 36).background(Ember.paper, in: Capsule())
                     }
                 }
             }
@@ -317,7 +310,7 @@ struct YearHabitsView: View {
                                 if let line = under(c, \.cuisines, d) { Text(line).font(.system(.subheadline).monospacedDigit()).foregroundStyle(Ember.ink2) }
                                 Text(verbatim: "\(n)").font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink)
                             }
-                            GeometryReader { g in Capsule().fill(n == 0 ? Ember.ink.opacity(0.16) : Ember.yes).frame(width: max(8, g.size.width * CGFloat(n) / CGFloat(top))) }
+                            GeometryReader { g in Capsule().fill(Ember.wash).overlay(alignment: .leading) { if n > 0 { Capsule().fill(Ember.yes).frame(width: max(8, g.size.width * CGFloat(n) / CGFloat(top))) } } }
                                 .frame(height: 8).accessibilityHidden(true)
                         }
                         .accessibilityElement(children: .combine)
@@ -327,6 +320,7 @@ struct YearHabitsView: View {
         }
     }
 
+    private func said(_ f: HabitSpan.Favourite) -> String { [f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: ", ") }
     private func favourite(_ f: HabitSpan.Favourite) -> some View {
         ZoomLink(value: Route.place(f.place)) {
             VStack(spacing: 0) {
@@ -334,7 +328,7 @@ struct YearHabitsView: View {
                     PlaceThumb(place: f.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                        Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        Text(said(f)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 0)
                     EmberChevron()

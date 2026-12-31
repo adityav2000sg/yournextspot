@@ -60,9 +60,9 @@ struct HotTakesShelf: View {
                 if let first = cities.first {
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Cities"))
-                        button(first) { MapTile(id: first.id, at: points(first), title: first.name, line: visits(first), pro: !free(first)) { PlayDisc() } }
+                        button(first) { MapTile(id: first.id, at: points(first), title: first.name, line: visits(first), pro: !free(first), city: true) { PlayDisc() } }
                         Pairs(items: Array(cities.dropFirst())) { p in
-                            button(p) { MapTile(id: p.id, at: points(p), title: p.name, line: visits(p), step: .section, map: 112, pro: !free(p), narrow: true) { PlayDisc(side: 36) } }
+                            button(p) { MapTile(id: p.id, at: points(p), title: p.name, line: visits(p), step: .section, map: 112, pro: !free(p), city: true, narrow: true) { PlayDisc(side: 36, onMap: true) } }
                         }
                     }
                 }

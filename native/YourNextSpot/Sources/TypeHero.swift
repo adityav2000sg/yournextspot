@@ -320,7 +320,7 @@ struct TypePageView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(n.formatted()).typo(.hero).foregroundStyle(Ember.ink)
             Text(label).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-            Text(names.count > 4 ? names.prefix(4).joined(separator: ", ") + "…" : names.joined(separator: ", "))
+            Text(names.count > 4 ? String(localized: "\(names.prefix(3).joined(separator: ", ")) and \(names.count - 3) more") : names.joined(separator: ", "))
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -455,7 +455,7 @@ struct TypePageView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     ForEach([a.key] + near, id: \.self) { k in
-                        Button { allOpen = true } label: { TypeCardTile(key: k, mine: k == a.key).frame(width: 168) }.buttonStyle(.pressable)
+                        Button { allOpen = true } label: { TypeCardTile(key: k, mine: k == a.key).frame(width: 144) }.buttonStyle(.pressable)
                     }
                 }
                 .padding(.horizontal, Theme.margin)
@@ -643,6 +643,6 @@ enum TypeWords {
 private extension Visit {
     var went: TypeFit.Went {
         .init(kind: place.experience.rawValue, moment: moment, verdict: rating.rawValue, city: place.cityKey == Facts.nowhere ? "" : place.cityKey,
-              area: place.area, place: Outlet.key(place))
+              area: place.areaName ?? "", place: Outlet.key(place))
     }
 }

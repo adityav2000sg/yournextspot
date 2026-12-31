@@ -103,7 +103,7 @@ struct GuidePage<Head: View, Foot: View>: View {
                                     case .wide(let p): entry(p) { wide(p, small: true) }
                                     case .pair(let a, let b):
                                         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-                                        layout { entry(a) { SmallTile(place: a, given: given(a)) }; entry(b) { SmallTile(place: b, given: given(b)) } }
+                                        layout { entry(a) { SmallTile(place: a, given: given(a), city: shown.city) }; entry(b) { SmallTile(place: b, given: given(b), city: shown.city) } }
                                             .fixedSize(horizontal: false, vertical: true)   // two side by side are the same height
                                     }
                                 }
@@ -135,10 +135,7 @@ struct GuidePage<Head: View, Foot: View>: View {
     private func wide(_ p: GuidePlace, small: Bool = false) -> some View {
         SpotTile(place: p.place(city: shown.city, country: nil), line: p.whereLine, strong: p.getLine, quote: p.note, height: small ? 208 : 252, step: small ? .title : .large, given: given(p)) {
             if let r = Rating(rawValue: p.verdict) {
-                HStack(spacing: 0) {
-                    VerdictPill(rating: r, more: p.vibe.map { loc($0).localizedLowercase })
-                    if edit != nil { Color.clear.frame(width: 52, height: 1) }   // clear of the pencil
-                }
+                VerdictPill(rating: r, more: p.vibe.map { loc($0).localizedLowercase })
             }
         }
     }
@@ -173,14 +170,17 @@ extension GuidePage where Head == EmptyView, Foot == EmptyView {
     init(shown: GuideShown) { self.init(shown: shown) { EmptyView() } foot: { EmptyView() } }
 }
 
-/// Half as wide: its photo or its kind's colour, with its name, what to get and the verdict.
+/// Half as wide: its photo or its street, with its name, what to get and the verdict.
 private struct SmallTile: View {
     let place: GuidePlace
     let given: TilePhoto
+    let city: String
     @State private var photo: UIImage?
+    @State private var words: CGFloat = 0
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+        Color.clear.frame(minHeight: 92)
         VStack(alignment: .leading, spacing: 4) {
-            Color.clear.frame(minHeight: 48)
             FullName(place.name, step: .section)
             Text(place.whereLine).font(.system(.subheadline)).opacity(0.88)
             if let g = place.getLine { Text(g).font(.system(.subheadline, weight: .semibold)) }
@@ -188,11 +188,23 @@ private struct SmallTile: View {
                 HStack(spacing: 8) { RatingMark(rating: r, size: 26); Text(r.short).font(.system(.subheadline, weight: .semibold)) }.padding(.top, 8)
             }
         }
-        .foregroundStyle(Ember.paper).multilineTextAlignment(.leading)
+        .foregroundStyle(Ember.paper).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 196, maxHeight: .infinity, alignment: .bottomLeading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
+        }
+        .frame(maxWidth: .infinity, minHeight: 208, maxHeight: .infinity, alignment: .bottomLeading)
         .background {
-            if let photo { Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).overlay { PhotoShade(from: 0.4) } } else { KindLight(kind: place.experience) }
+            GeometryReader { g in
+                let foot = max(0, g.size.height - words)
+                if let photo {
+                    Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).overlay { PhotoShade(from: foot / max(1, g.size.height)) }
+                } else if place.coordinate != nil, words > 0, g.size.width >= 160 {   // narrower, Apple leaves its name off
+                    VStack(spacing: 0) {
+                        StreetMap(place: place.place(city: city, country: nil)).frame(height: foot)
+                        KindLight(kind: place.experience)
+                    }
+                } else { KindLight(kind: place.experience) }
+            }
         }
         .clipShape(Corner.shape(Corner.tile)).contentShape(Corner.shape(Corner.tile))
         .accessibilityElement(children: .combine)
@@ -327,8 +339,7 @@ struct GuideEditor: View {
             }
             .padding(16).background(Ember.wash, in: Corner.shape(Corner.tile))
             VStack(alignment: .leading, spacing: 8) {
-                let layout = typeSize > .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 24))
-                layout {
+                VStack(spacing: 12) {
                     Toggle("Your photos", isOn: Binding(get: { c.photos && whole }, set: { on in if on && !whole { offering = true } else { c.photos = on } }))
                     Toggle("Your notes", isOn: $c.notes)
                 }

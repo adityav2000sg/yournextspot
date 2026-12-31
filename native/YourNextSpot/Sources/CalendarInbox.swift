@@ -325,7 +325,7 @@ struct PastFindsList: View {
         let years = Dictionary(grouping: all) { cal.component(.year, from: $0.latest.when) }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(all.isEmpty ? String(localized: "All caught up") : String(localized: "All \(all.count)")).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text(all.isEmpty ? String(localized: "All caught up") : String(localized: "\(all.count) places to check")).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                 ForEach(years.keys.sorted(by: >), id: \.self) { y in
                     EmberTitle(title: String(y)).padding(.top, 32).padding(.bottom, 4)
                     ForEach(years[y] ?? []) { f in row(f).lineBelow(f.id != years[y]?.last?.id) }

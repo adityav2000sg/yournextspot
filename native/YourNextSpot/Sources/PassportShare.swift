@@ -36,7 +36,7 @@ struct PassportShareSheet: View {
                     EmberTitle(title: String(localized: "Your city guides"))
                     Pairs(items: cities.map(City.init)) { c in
                         Button { guide(c.id) } label: {
-                            MapTile(id: c.id, at: store.visits.filter { $0.place.cityKey == c.id }.points, title: locCity(c.id), step: .group, map: 112) {
+                            MapTile(id: c.id, at: store.visits.filter { $0.place.cityKey == c.id }.points, title: locCity(c.id), step: .group, map: 112, city: true) {
                                 Image(systemName: "chevron.right").scaledFont(15, .bold, cap: 1.2).accessibilityHidden(true)
                             }
                         }

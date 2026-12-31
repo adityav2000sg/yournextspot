@@ -60,12 +60,18 @@ struct YourPastView: View {
                             Text("Your past").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                             chips(years, year, days: Set(lit.filter { cal.component(.year, from: $0.day) == year }.map(\.day)).count)
                         }
-                        YearPage(year: year, lit: lit) { open($0) }
+                        VStack(alignment: .leading, spacing: 12) {
+                            YearPage(year: year, lit: lit) { open($0) }
+                            let on = Set(lit.filter { cal.component(.year, from: $0.day) == year }.map(\.kind))
+                            if !on.isEmpty { YearKey(kinds: Experience.allCases.filter(on.contains)) }
+                        }
                     }
                 }
-                VStack(alignment: .leading, spacing: 24) {
-                    if let f = finds.first { lead(finds.count, f) }
-                    if !allowed { ways(first: true) }
+                if !finds.isEmpty || !allowed {
+                    VStack(alignment: .leading, spacing: 24) {
+                        if let f = finds.first { lead(finds.count, f) }
+                        if !allowed { ways(first: true) }
+                    }
                 }
                 ways(first: false)
             }
@@ -75,7 +81,7 @@ struct YourPastView: View {
         }
         .background(Theme.ground)
         .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline).groundBar()
         .toolbar(.hidden, for: .tabBar)
         .task { await watch.scan(store: store) }
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }

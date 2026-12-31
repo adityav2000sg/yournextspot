@@ -213,40 +213,41 @@ fun TripTabRow(title: String, ids: List<String>) {
     Sheet(showing, { showing = false }) { TripTabView(title, ids) }
 }
 
+private class TripWho(val key: String, val userId: String?, val name: String?, val avatar: Long?) {
+    val me = key == TabKey.me; val shown = if (me) L("You") else if (userId == null) name?.let(::loc) ?: L("Someone") else FirstName.of(name ?: ""); val friend = Friend(userId ?: "contact-$name", name ?: "", avatar) }
+private class TripPay(val from: TripWho, val to: TripWho, currency: String, country: String?, amount: Double) {
+    val words = Money.exact(currency, amount, country ?: "")
+    // Each way round is a sentence of its own, so other languages can say it right.
+    val line = if (from.me) L("You pay %@", to.shown) else if (to.me) L("%@ pays you", from.shown) else L("%@ pays %@", from.shown, to.shown)
+    /** For everyone: "you" is nobody in particular there. */
+    fun sent(my: String) = L("%@ pays %@", if (from.me) my else from.shown, if (to.me) my else to.shown) + ": " + words
+}
+private class TripGot(val bills: Int, val batch: String?, val payments: List<TripPay>)
+
 @Composable
 private fun ColumnScope.TripTabView(title: String, ids: List<String>) {
-    class Who(val key: String, val userId: String?, val name: String?, val avatar: Long?) {
-        val me = key == TabKey.me; val shown = if (me) L("You") else if (userId == null) name?.let(::loc) ?: L("Someone") else FirstName.of(name ?: ""); val friend = Friend(userId ?: "contact-$name", name ?: "", avatar) }
-    class Pay(val from: Who, val to: Who, currency: String, country: String?, amount: Double) {
-        val words = Money.exact(currency, amount, country ?: "")
-        // Each way round is a sentence of its own, so other languages can say it right.
-        val line = if (from.me) L("You pay %@", to.shown) else if (to.me) L("%@ pays you", from.shown) else L("%@ pays %@", from.shown, to.shown)
-        /** For everyone: "you" is nobody in particular there. */
-        fun sent(my: String) = L("%@ pays %@", if (from.me) my else from.shown, if (to.me) my else to.shown) + ": " + words
-    }
-    class Got(val bills: Int, val batch: String?, val payments: List<Pay>)
     val c = LocalContext.current; val scope = rememberCoroutineScope()
-    var got by remember { mutableStateOf<Got?>(null) }; var failed by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var undo by remember { mutableStateOf<String?>(null) }
-    suspend fun load(settle: Boolean = false) {
+    var got by remember { mutableStateOf<TripGot?>(null) }; var failed by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var undo by remember { mutableStateOf<String?>(null) }
+    suspend fun load(settle: Boolean) {
         if (AppConfig.demo) {
-            val me = Who(TabKey.me, "me", "You", null); val arjun = Who("u:f-arjun", "f-arjun", "Arjun", null); val mei = Who("u:f-mei", "f-mei", "Mei", null)
-            got = Got(ids.size, null, if (settle) emptyList() else listOf(Pay(mei, me, "¥", "JP", 21_400.0), Pay(arjun, mei, "¥", "JP", 6_250.0))); return
+            val me = TripWho(TabKey.me, "me", "You", null); val arjun = TripWho("u:f-arjun", "f-arjun", "Arjun", null); val mei = TripWho("u:f-mei", "f-mei", "Mei", null)
+            got = TripGot(ids.size, null, if (settle) emptyList() else listOf(TripPay(mei, me, "¥", "JP", 21_400.0), TripPay(arjun, mei, "¥", "JP", 6_250.0))); return
         }
         failed = false
         val r = quiet { Api.call<JsonElement>("POST", "/tab/trip", buildJsonObject { putJsonArray("outingIds") { ids.take(120).forEach { add(it) } }; put("settle", settle) }) }
         if (r == null) { failed = got == null; if (settle) TabStore.problem = L("That didn't go through. Try again."); return }
         fun num(e: JsonElement?) = (e as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0
-        fun who(e: JsonElement?) = Who(e?.str("key") ?: "", e?.str("userId"), e?.str("name"), (e?.field("avatarVersion") as? JsonPrimitive)?.longOrNull)
-        got = Got(num(r.field("bills")).toInt(), r.str("batch"), (r.field("payments") as? JsonArray ?: JsonArray(emptyList())).map { Pay(who(it.field("from")), who(it.field("to")), it.str("currency") ?: "", it.str("country"), num(it.field("amount"))) })
+        fun who(e: JsonElement?) = TripWho(e?.str("key") ?: "", e?.str("userId"), e?.str("name"), (e?.field("avatarVersion") as? JsonPrimitive)?.longOrNull)
+        got = TripGot(num(r.field("bills")).toInt(), r.str("batch"), (r.field("payments") as? JsonArray ?: JsonArray(emptyList())).map { TripPay(who(it.field("from")), who(it.field("to")), it.str("currency") ?: "", it.str("country"), num(it.field("amount"))) })
         if (settle) { Haptics.verdictSaved(c); undo = r.str("batch"); TabStore.load() }
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { load(false) }
     LaunchedEffect(undo) { if (undo != null) { delay(8000); undo = null } }
     SheetBar(title)
     Box(Modifier.weight(1f)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 16.dp, bottom = 48.dp), Arrangement.spacedBy(24.dp)) {
             val r = got
-            if (r == null) { if (failed) LoadFailedRow(title = L("Couldn't add it up.")) { load() } else WaitingHere(Modifier.padding(top = 64.dp)); return@Column }
+            if (r == null) { if (failed) LoadFailedRow(title = L("Couldn't add it up.")) { load(false) } else WaitingHere(Modifier.padding(top = 64.dp)) } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (r.payments.isEmpty()) L("Everyone's square.") else if (r.payments.size == 1) L("One payment and it's settled.") else L("%lld payments and it's settled.", r.payments.size), style = TypoStep.Title.style, color = Ember.ink)
                 if (r.bills < ids.size) Text(L("Bills that don't say who paid aren't in it."), style = Typo.body, color = Ember.ink2)
@@ -259,8 +260,9 @@ private fun ColumnScope.TripTabView(title: String, ids: List<String>) {
                 EmberButton(L("Send it to everyone")) { val my = FirstName.of(Session.user?.displayName ?: ""); Leave.share(c, (listOf(title) + r.payments.map { it.sent(my) }).joinToString("\n")) }
                 QuietButton(L("Everyone has paid"), enabled = !busy) { busy = true; scope.launch { load(settle = true); busy = false } }
             }
+            }
         }
-        TickedOff(undo, Modifier.align(Alignment.BottomCenter)) { b -> undo = null; scope.launch { if (TabStore.undo(b)) load() else undo = b } }
+        TickedOff(undo, Modifier.align(Alignment.BottomCenter)) { b -> undo = null; scope.launch { if (TabStore.undo(b)) load(false) else undo = b } }
     }
     TabProblem()
 }

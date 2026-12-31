@@ -167,7 +167,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
             // A draft still being kept holds on to its photos; one that's done with lets them go.
             if (!FormDrafts.exists(f.draftKey) || f.savedVisit != null || f.over) f.discardMedia()
             // Closed without Done: it's saved all the same, and the way back is offered on the page behind.
-            if (fresh != null && !f.over && f.savedVisit == null) Store.releaseUndo()
+            if (fresh != null && !f.over && f.savedVisit == null) { Store.releaseUndo(); com.adityavaidya.chili.app.past.PastLinks.logScreenClosed() }
         }
     }
     // A different day isn't the same visit: the question goes, and Log it asks again if it needs to.
@@ -204,7 +204,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
 
     val saved = f.savedVisit
     if (saved != null) {
-        LogFormParts.moment(saved, f.result ?: LogResult(Store.spotCount, false, true, 1), f.loadingPhotos) { f.over = true; f.savedVisit = null; dismiss() }
+        LogFormParts.moment(saved, f.result ?: LogResult(Store.spotCount, false, true, 1), f.loadingPhotos) { f.over = true; f.savedVisit = null; dismiss(); com.adityavaidya.chili.app.past.PastLinks.logScreenClosed() }
         return
     }
 

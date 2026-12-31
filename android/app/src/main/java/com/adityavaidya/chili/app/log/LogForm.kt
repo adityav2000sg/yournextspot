@@ -947,10 +947,13 @@ class LogForm(
         // On the phone before the next screen is drawn.
         Store.saveNow()
         joining?.let { OutingStore.joined(it.id) }
+        // Tagged a friend: offer to link the older visits with them too, once this screen closes.
+        val newlyTagged = tagged.filter { it !in (editing?.withIds ?: emptyList()) }
+        if (newlyTagged.isNotEmpty()) com.adityavaidya.chili.app.past.PastLinks.offerAfterTagging(newlyTagged)
         // Logged somewhere today in another city: you're there, so Home follows you.
         if (!isEdit && day(visitDate) == LocalDate.now() && Store.city.id != spot.cityKey) Store.cityID = spot.cityKey
         saving = false
-        if (isEdit && f == null) close()
+        if (isEdit && f == null) { close(); com.adityavaidya.chili.app.past.PastLinks.logScreenClosed() }
         else if (quietly) close() else savedVisit = visit
     }
 

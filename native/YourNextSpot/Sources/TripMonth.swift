@@ -106,7 +106,7 @@ private struct TripMonthDay: View {
             case .spot(let s):
                 // That place is booked now, or that meal is somewhere else: the table takes the plan's row.
                 let at = m.at ?? day.at(TripFit.window(m.slot).likes, zone)
-                if mine.contains(where: { AskDiary.sameName($0.place.name, s.name) || abs($0.date.timeIntervalSince(at)) < 2 * 3600 }) { continue }
+                if mine.contains(where: { $0.takes(s.name, at: at) }) { continue }
                 out.append(Item(id: m.id, at: at, what: .meal(m, s)))
             case .booked(let id, let name, let at): ids.insert(id); out.append(Item(id: id, at: at, what: .event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "calendar")))
             }

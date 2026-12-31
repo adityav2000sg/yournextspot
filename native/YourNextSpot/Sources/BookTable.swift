@@ -21,6 +21,8 @@ struct BookedTable: Codable, Identifiable, Equatable {
     var date: Date { want.date(tz) ?? .distantPast }
     /// Most tables are given two hours.
     var ends: Date { date.addingTimeInterval(2 * 3600) }
+    /// It stands in for a meal of a trip: the same place, or that meal's time is spent here.
+    @MainActor func takes(_ name: String, at: Date) -> Bool { AskDiary.sameName(place.name, name) || abs(date.timeIntervalSince(at)) < 2 * 3600 }
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.want == b.want && a.place.id == b.place.id }
 }
 

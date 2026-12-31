@@ -61,6 +61,19 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["place.table"].waitForExistence(timeout: 10) || app.descendants(matching: .any)["place.table"].exists, "It didn't open its place"); look(app, "its place")
     }
 
+    /// The trip they're on shows it too, in the list and by the hour, and it opens its place.
+    func testATableIsOnTheTripsPage() {
+        let app = open("-tab", "trips", "-tripsMade", "now", "-outBooked", "-outTable", "5400")
+        XCTAssertTrue(app.descendants(matching: .any)["trips.tables"].waitForExistence(timeout: 20), "The table isn't on Trips")
+        let trip = app.descendants(matching: .any)["trips.next"].firstMatch
+        for _ in 0..<4 where !(trip.exists && trip.isHittable) { app.swipeUp(velocity: .slow) }
+        trip.tap()
+        let table = app.buttons["trip.table"].firstMatch
+        for _ in 0..<10 where !(table.exists && table.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(table.exists, "The table isn't on the trip"); look(app, "table on the trip"); table.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["place.table"].waitForExistence(timeout: 10), "It didn't open its place")
+    }
+
     /// Passport's one row for the past opens Your years, and a year opens its visits.
     func testYourYears() {
         let app = open("-tab", "passport")

@@ -16,6 +16,7 @@ struct TripDaysView: View {
     @State private var changing = false
     @State private var sending = false
     @ObservedObject private var chats = Chats.shared
+    @ObservedObject private var tables = Tables.shared
     @State private var change: String?
     /// One day alone, on the page and on its map. Nil: all of them.
     @State private var only: TripDay?
@@ -34,7 +35,7 @@ struct TripDaysView: View {
     private var off: Bool { now.cancelled != nil }
 
     var body: some View {
-        let trip = now, went = Facts.went(trip, store.visits), next = off ? nil : nextStop(trip)
+        let trip = now, went = Facts.went(trip, store.visits), next = off ? nil : nextStop(trip, went)
         ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
@@ -150,21 +151,32 @@ struct TripDaysView: View {
 
     /// A stop, or something from their calendar, in the order of the day.
     private enum Line: Identifiable {
-        case meal(TripMeal), event(TripFixed)
-        var id: String { switch self { case .meal(let m): m.id; case .event(let e): "e-" + e.id } }
+        case meal(TripMeal), event(TripFixed), table(BookedTable)
+        var id: String { switch self { case .meal(let m): m.id; case .event(let e): "e-" + e.id; case .table(let t): "t-" + t.id.uuidString } }
     }
     private func time(_ m: TripMeal, _ d: TripDay) -> Date {
         if case .booked(_, _, let at) = m.what { return at }
         return m.at ?? d.at(TripFit.window(m.slot).likes, m.city.zone ?? .current)
     }
-    private func lines(_ d: TripDayPlan) -> [Line] {
+    /// Booked through Chili for that day.
+    private func booked(_ d: TripDayPlan) -> [BookedTable] { off || !Tables.isOn ? [] : tables.all.filter { $0.want.day == d.day } }
+    /// That meal is at a table they've booked, so the table is on the page and the meal isn't. Somewhere they've been stays.
+    private func taken(_ m: TripMeal, _ d: TripDayPlan, _ went: [String: Visit]) -> Bool {
+        let at = time(m, d.day), name: String
+        switch m.what { case .booked(_, let n, _): name = n; case .spot(let s): if went[s.id] != nil { return false }; name = s.name }
+        return booked(d).contains { t in if case .booked = m.what { AskDiary.sameName(t.place.name, name) } else { t.takes(name, at: at) } }
+    }
+    private func lines(_ d: TripDayPlan, _ went: [String: Visit]) -> [Line] {
         let events = (d.fixed ?? []).filter { !$0.table && !$0.stay }
-        let timed = d.meals.map { (time($0, d.day), Line.meal($0)) } + events.filter { $0.days == nil }.map { ($0.start, Line.event($0)) }
+        var timed: [(Date, Line)] = d.meals.filter { !taken($0, d, went) }.map { (time($0, d.day), Line.meal($0)) }
+        timed += events.filter { $0.days == nil }.map { ($0.start, Line.event($0)) }
+        timed += booked(d).map { ($0.date, Line.table($0)) }
         return events.filter { $0.days != nil }.map(Line.event) + timed.enumerated().sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }.map(\.element.1)
     }
     private func point(_ l: Line, _ d: TripDayPlan) -> TripPoint? {
         switch l {
         case .event(let e): e.days == nil ? e.at : nil
+        case .table(let t): t.place.lat == 0 && t.place.lng == 0 ? nil : TripPoint(lat: t.place.lat, lng: t.place.lng)
         case .meal(let m): if case .booked(let id, _, _) = m.what { d.fixed?.first { $0.id == id }?.at } else { m.spot.map { TripPoint(lat: $0.lat, lng: $0.lng) } }
         }
     }
@@ -172,7 +184,7 @@ struct TripDaysView: View {
     private func walk(_ a: Line?, _ b: Line, _ d: TripDayPlan) -> Int? {
         guard let a, let p = point(a, d), let q = point(b, d) else { return nil }
         // The place already says how far it is from the event beside it.
-        func event(_ l: Line) -> String? { switch l { case .event(let e): e.id; case .meal(let m): if case .booked(let id, _, _) = m.what { id } else { nil } } }
+        func event(_ l: Line) -> String? { switch l { case .event(let e): e.id; case .meal(let m): if case .booked(let id, _, _) = m.what { id } else { nil }; case .table: nil } }
         func near(_ l: Line) -> String? { if case .meal(let m) = l { m.near?.event } else { nil } }
         if let e = event(a), near(b) == e { return nil }
         if let e = event(b), near(a) == e { return nil }
@@ -180,8 +192,8 @@ struct TripDaysView: View {
         return n <= 30 ? max(1, n) : nil
     }
     /// The first place still ahead of them: that one can be booked or swapped right there.
-    private func nextStop(_ trip: BuiltTrip) -> String? {
-        for d in trip.days where d.day >= today { for m in d.meals where m.spot != nil && ahead(m, d) { return "\(d.id)|\(m.id)" } }
+    private func nextStop(_ trip: BuiltTrip, _ went: [String: Visit]) -> String? {
+        for d in trip.days where d.day >= today { for m in d.meals where m.spot != nil && ahead(m, d) && !taken(m, d, went) { return "\(d.id)|\(m.id)" } }
         return nil
     }
     private func ahead(_ m: TripMeal, _ d: TripDayPlan) -> Bool { !off && (m.at.map { $0 > .now } ?? (d.day >= today)) }
@@ -194,7 +206,7 @@ struct TripDaysView: View {
         }
     }
     private func day(_ trip: BuiltTrip, _ d: TripDayPlan, _ went: [String: Visit], _ next: String?) -> some View {
-        let all = lines(d)
+        let all = lines(d, went)
         return VStack(alignment: .leading, spacing: 8) {
             head(trip, d)
             if all.isEmpty { Text("Nothing planned. You're travelling or busy.").font(Typo.body).foregroundStyle(Ember.ink2) }
@@ -208,6 +220,7 @@ struct TripDaysView: View {
                 }
                 switch l {
                 case .event(let e): event(e.name, TripWords.span(e, d.cities.first), "calendar")
+                case .table(let t): NavigationLink(value: Route.place(t.place)) { table(t) }.buttonStyle(.plain).accessibilityIdentifier("trip.table")
                 case .meal(let m): meal(trip, d, m, went, next == "\(d.id)|\(m.id)")
                 }
             }
@@ -282,6 +295,22 @@ struct TripDaysView: View {
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+        }
+        .frame(minHeight: 72).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+    /// Their own table, booked in Chili: it opens the place, where it can be changed or cancelled.
+    private func table(_ t: BookedTable) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            PlaceThumb(place: t.place, size: CGSize(width: 150, height: 150), corner: 12).frame(width: 52, height: 52).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your table").font(Typo.caption).foregroundStyle(Ember.ink2)
+                Text(t.place.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(TableTalk.when(t)).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            EmberChevron()
         }
         .frame(minHeight: 72).contentShape(Rectangle())
         .accessibilityElement(children: .combine)

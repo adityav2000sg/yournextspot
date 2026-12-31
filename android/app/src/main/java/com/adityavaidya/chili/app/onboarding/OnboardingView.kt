@@ -258,7 +258,7 @@ fun OnboardingView(onFinish: (Boolean) -> Unit) {
         scope.launch {
             val ask = InviteWaiting.ask
             if (ask != null && prefs.getBoolean(SAID_YES, false)) {
-                if (ask.crew == null && Store.acceptInvite(ask.code, ask.key)) Links.openTab("friends")
+                if (ask.crew == null && Store.acceptInvite(ask.code, ask.key)) com.adityavaidya.chili.kit.nav.AppRouter.tab = "friends"
             }
             prefs.edit().remove(SAID_YES).apply()
             leave()

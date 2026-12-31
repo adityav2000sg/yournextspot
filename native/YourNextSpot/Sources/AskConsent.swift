@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Whether Claude, made by Anthropic, may read this person's questions. Kept on this phone for each account. Until there's a
-/// yes, AskTalk.understand sends nothing, and it's the only thing that sends a question anywhere.
+/// yes, AskTalk.understand and TripMaker.online send nothing, and they're the only things that send a sentence anywhere.
 @MainActor
 final class AskConsent: ObservableObject {
     static let shared = AskConsent()
@@ -36,7 +36,7 @@ struct AskConsentWords: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Before we start").typo(.title).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.consent")
-            Text("To understand you and choose well, Chili sends what you type here, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.")
+            Text("To understand you and choose well, Chili sends what you type here and when you plan a trip, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.")
                 .font(Typo.body).foregroundStyle(Ember.ink.opacity(0.85)).padding(.top, 8)
             Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) {
                 Text("Privacy policy").font(Typo.secondary).foregroundStyle(Ember.link).frame(minHeight: 44).contentShape(Rectangle())
@@ -60,7 +60,7 @@ struct AskConsentRow: View {
             Toggle("Let Claude read my questions", isOn: Binding(get: { consent.isYes }, set: { consent.say($0) }))
                 .tint(Ember.ember).accessibilityIdentifier("askClaude")
         } header: { Text("Ask") } footer: {
-            if consent.isYes { Text("Chili sends what you type in Ask, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.") }
+            if consent.isYes { Text("Chili sends what you type in Ask and when you plan a trip, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.") }
             else { Text("Off, Ask matches your words on your phone.") }
         }
     }

@@ -147185,35 +147185,6 @@
         }
       }
     },
-    "Chili sends what you type in Ask, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili envía a Claude, una IA de Anthropic, lo que escribes en Pregunta, la fecha de hoy, la ciudad por la que preguntas y los sitios que podría sugerirte. Nunca tus visitas, tus fotos, tu nombre ni tu ubicación exacta."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili envia ao Claude, uma IA da Anthropic, o que você escreve em Pergunte, a data de hoje, a cidade sobre a qual pergunta e os lugares que pode sugerir. Nunca suas visitas, suas fotos, seu nome ou sua localização exata."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili envia ao Claude, uma IA da Anthropic, o que escreves em Pergunta, a data de hoje, a cidade sobre a qual perguntas e os sítios que pode sugerir. Nunca as tuas visitas, as tuas fotos, o teu nome ou a tua localização exata."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili wysyła do Claude, sztucznej inteligencji firmy Anthropic, to, co piszesz w zakładce Zapytaj, dzisiejszą datę, miasto, o które pytasz, i miejsca, które może polecić. Nigdy Twoich wizyt, zdjęć, imienia ani dokładnej lokalizacji."
-          }
-        }
-      }
-    },
     "Hello. What do you feel like?": {
       "extractionState": "manual",
       "localizations": {
@@ -147268,35 +147239,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "To wszystkie, za które ręczę."
-          }
-        }
-      }
-    },
-    "To understand you and choose well, Chili sends what you type here, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para entenderte y elegir bien, Chili envía a Claude, una IA de Anthropic, lo que escribes aquí, la fecha de hoy, la ciudad por la que preguntas y los sitios que podría sugerirte. Nunca tus visitas, tus fotos, tu nombre ni tu ubicación exacta."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para entender você e escolher bem, o Chili envia ao Claude, uma IA da Anthropic, o que você escreve aqui, a data de hoje, a cidade sobre a qual pergunta e os lugares que pode sugerir. Nunca suas visitas, suas fotos, seu nome ou sua localização exata."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para te entender e escolher bem, o Chili envia ao Claude, uma IA da Anthropic, o que escreves aqui, a data de hoje, a cidade sobre a qual perguntas e os sítios que pode sugerir. Nunca as tuas visitas, as tuas fotos, o teu nome ou a tua localização exata."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Żeby Cię zrozumieć i dobrze wybrać, Chili wysyła do Claude, sztucznej inteligencji firmy Anthropic, to, co tu piszesz, dzisiejszą datę, miasto, o które pytasz, i miejsca, które może polecić. Nigdy Twoich wizyt, zdjęć, imienia ani dokładnej lokalizacji."
           }
         }
       }
@@ -148868,6 +148810,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nowe miejsca w tym roku: %lld. Ta karta jest Twoja."
+          }
+        }
+      }
+    },
+    "To understand you and choose well, Chili sends what you type here and when you plan a trip, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entenderte y elegir bien, Chili envía a Claude, una IA de Anthropic, lo que escribes aquí y al planear un viaje, la fecha de hoy, la ciudad por la que preguntas y los sitios que podría sugerirte. Nunca tus visitas, tus fotos, tu nombre ni tu ubicación exacta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entender você e escolher bem, o Chili envia ao Claude, uma IA da Anthropic, o que você escreve aqui e ao planejar uma viagem, a data de hoje, a cidade sobre a qual pergunta e os lugares que pode sugerir. Nunca suas visitas, suas fotos, seu nome ou sua localização exata."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para te entender e escolher bem, o Chili envia ao Claude, uma IA da Anthropic, o que escreves aqui e ao planear uma viagem, a data de hoje, a cidade sobre a qual perguntas e os sítios que pode sugerir. Nunca as tuas visitas, as tuas fotos, o teu nome ou a tua localização exata."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby Cię zrozumieć i dobrze wybrać, Chili wysyła do Claude, sztucznej inteligencji firmy Anthropic, to, co piszesz tutaj i przy planowaniu podróży, dzisiejszą datę, miasto, o które pytasz, i miejsca, które może polecić. Nigdy Twoich wizyt, zdjęć, imienia ani dokładnej lokalizacji."
+          }
+        }
+      }
+    },
+    "Chili sends what you type in Ask and when you plan a trip, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili envía a Claude, una IA de Anthropic, lo que escribes en Pregunta y al planear un viaje, la fecha de hoy, la ciudad por la que preguntas y los sitios que podría sugerirte. Nunca tus visitas, tus fotos, tu nombre ni tu ubicación exacta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia ao Claude, uma IA da Anthropic, o que você escreve em Pergunte e ao planejar uma viagem, a data de hoje, a cidade sobre a qual pergunta e os lugares que pode sugerir. Nunca suas visitas, suas fotos, seu nome ou sua localização exata."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia ao Claude, uma IA da Anthropic, o que escreves em Pergunta e ao planear uma viagem, a data de hoje, a cidade sobre a qual perguntas e os sítios que pode sugerir. Nunca as tuas visitas, as tuas fotos, o teu nome ou a tua localização exata."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili wysyła do Claude, sztucznej inteligencji firmy Anthropic, to, co piszesz w zakładce Zapytaj i przy planowaniu podróży, dzisiejszą datę, miasto, o które pytasz, i miejsca, które może polecić. Nigdy Twoich wizyt, zdjęć, imienia ani dokładnej lokalizacji."
           }
         }
       }

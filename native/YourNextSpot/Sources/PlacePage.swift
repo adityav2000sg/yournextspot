@@ -101,9 +101,9 @@ struct PlacePage: View {
             // visit: who loved it, what to order, what it costs. After one: what you had and what to try next.
             TidyStack(spacing: 0) {
                 hero
-                status.padding(.horizontal, Theme.margin).gapAbove(12)
-                theirPhotos.padding(.horizontal, Theme.margin)
-                roundActions.padding(.horizontal, Theme.margin).gapAbove(24)
+                status.padding(.horizontal, Theme.margin).gapAbove(onStreet ? 0 : 12)
+                // The words under the map already have room below them.
+                roundActions.padding(.horizontal, Theme.margin).gapAbove(onStreet && !hasHours ? 12 : 24)
                 #if !APPCLIP
                 tableRow.padding(.horizontal, Theme.margin).gapAbove(12)
                 #endif
@@ -286,41 +286,26 @@ struct PlacePage: View {
     private var onStreet: Bool { !heroPhoto && enriched.hasStreet }
 
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
+        SpotHero(place: enriched, item: item, detail: facts, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
+        // A photo belongs to a visit: your last one here, or the one you're about to log.
+        .environment(\.addsPhoto) { sheet = history.first.map { .edit($0) } ?? .log }
         .frame(height: Self.heroHeight)
         .clipped()
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// No photo of it here: add yours, or see theirs on their own site.
-    @ViewBuilder private var theirPhotos: some View {
-        if !heroPhoto {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) { addPhoto; theirSite }
-                VStack(alignment: .leading, spacing: 0) { addPhoto; theirSite }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .transition(.opacity)
-        }
-    }
-    private var addPhoto: some View {
-        // A photo belongs to a visit: your last one here, or the one you're about to log.
-        Button("Add photo") { sheet = history.first.map { .edit($0) } ?? .log }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
-    }
-    @ViewBuilder private var theirSite: some View {
-        if let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
-            Button("See photos on their site") { sheet = .web(site) }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
-        }
+    /// "Café in City Walk · 400 m away": the plain facts, together under the name.
+    private var facts: String {
+        guard let c = Here.shared.last else { return enriched.kindLine }
+        let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+        let far = String(localized: "\(Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) away")
+        return enriched.kindLine + " · " + far
     }
 
-    /// Open until when, and how far: one line under the name. Tap it for the week.
+    /// Open until when. Tap it for the week.
     private var status: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 16) { hoursButton; if hasHours { Spacer(minLength: 0) }; distance }
-                VStack(alignment: .leading, spacing: 4) { hoursButton; distance }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            hoursButton.frame(maxWidth: .infinity, alignment: .leading)
             if showWeek, let h = hours { week(h) }
         }
         .task(id: place.id) { clock = await CityClock.known(place) }
@@ -342,13 +327,6 @@ struct PlacePage: View {
             .accessibilityHint("Shows the week")
         } else if let raw = info?.hours {
             Text(raw.replacingOccurrences(of: "; ", with: "\n")).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    @ViewBuilder private var distance: some View {
-        if let c = Here.shared.last {
-            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
-            Text("\(Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) away").font(.system(.body)).foregroundStyle(Ember.ink2)
         }
     }
 
@@ -702,6 +680,10 @@ struct PlacePage: View {
                 if let site = item?.url {
                     Hairline()
                     InfoRow(icon: "globe", label: siteLabel, value: (site.host() ?? site.absoluteString).replacingOccurrences(of: "www.", with: ""), chevron: true) { UIApplication.shared.open(site) }
+                }
+                if !heroPhoto, let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+                    Hairline()
+                    InfoRow(icon: "photo", label: String(localized: "Photos"), value: String(localized: "See photos on their site"), chevron: true) { sheet = .web(site) }
                 }
                 if let ig = info?.instagram, siteLabel != "Instagram" {
                     Hairline()

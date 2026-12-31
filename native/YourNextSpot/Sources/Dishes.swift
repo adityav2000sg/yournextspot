@@ -9,8 +9,8 @@ extension [OrderItem] {
     /// photo's own dishes make way for the new one, unless they were changed or starred since. Says which came from this bill.
     func adding(bill names: [String], instead earlier: [OrderItem]) -> (all: [OrderItem], new: [OrderItem]) {
         let kept = filter { !earlier.contains($0) }
-        let had = Set(kept.map { HistorySearch.fold($0.name.trimmingCharacters(in: .whitespaces)) })
-        let new = names.filter { !had.contains(HistorySearch.fold($0.trimmingCharacters(in: .whitespaces))) }.map { OrderItem(name: $0) }
+        let had = Set(kept.map { PlainQuery.fold($0.name.trimmingCharacters(in: .whitespaces)) })
+        let new = names.filter { !had.contains(PlainQuery.fold($0.trimmingCharacters(in: .whitespaces))) }.map { OrderItem(name: $0) }
         return (kept + new, new)
     }
 }

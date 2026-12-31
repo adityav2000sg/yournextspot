@@ -1428,9 +1428,10 @@ struct LogVisitView: View {
                 if asksWhoPaid { whoPaid }
             }
             ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
+                // Beside what's there: with one dish typed, the bill's were left out while the form said "Added 2 items".
+                let bill = dishes.adding(bill: r.items, instead: r.items.isEmpty ? [] : billDishes)
                 withAnimation(Weight.settle) {
-                    // Beside what's there: with one dish typed, the bill's were left out while the form said "Added 2 items".
-                    if !r.items.isEmpty { (dishes, billDishes) = dishes.adding(bill: r.items, instead: billDishes) }
+                    if !r.items.isEmpty { (dishes, billDishes) = bill }
                     // In the currency's own decimals: a third of ¥1,000 is ¥333.
                     let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
                     let yours = (r.yourCost * unit).rounded() / unit
@@ -1444,6 +1445,7 @@ struct LogVisitView: View {
                         else { setSplitMode(.amount); splitWhole = t; editShare("me", String(format: unit == 1 ? "%.0f" : "%.2f", yours)) }
                     }
                 }
+                return bill.new.count
             }
             // What it cost sits with the bill and the receipt, not further down the page.
             if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {

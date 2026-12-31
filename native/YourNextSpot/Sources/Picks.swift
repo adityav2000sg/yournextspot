@@ -25,9 +25,9 @@ extension Pro {
     /// Asking Chili shares the same three. The same question again the same day is the same one.
     func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
     func usedAsk(_ q: String) { if active { ProTally.asked(q) } else if !notSold { PickCount.shared.use(asking: q) } }
-    /// The one that will use up the last of them, for a page that's made ready before it's on screen.
+    /// The one that will use up the last of them, for a page that's made ready before it's on screen. Offline nothing is used.
     func willBeLastFree(_ p: Place) -> Bool {
-        !works && canBuy && !notSold && !PickCount.off && PickCount.shared.used == Self.freePicks - 1 && !PickCount.shared.had(p)
+        !works && canBuy && !notSold && !PickCount.off && PickCount.counts && PickCount.shared.used == Self.freePicks - 1 && !PickCount.shared.had(p)
     }
     /// The one that used up the last of them: say so on it.
     func wasLastFree(_ p: Place) -> Bool { !works && !canPick && PickCount.shared.isLast(p) }
@@ -50,6 +50,9 @@ final class PickCount: ObservableObject {
         return AppConfig.demo && !Launch.has("-picks")
         #endif
     }()
+
+    /// Not while you're offline.
+    static var counts: Bool { Connectivity.shared.online && !Launch.has("-offline") }
 
     private init() {
         kept = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
@@ -103,7 +106,7 @@ final class PickCount: ObservableObject {
     }
     fileprivate func use(asking q: String) { use(Self.keys(q), had(asking: q)) }
     private func use(_ keys: [String], _ had: Bool) {
-        guard !Self.off, Connectivity.shared.online, !Launch.has("-offline"), !had, used < Pro.freePicks else { return }
+        guard !Self.off, Self.counts, !had, used < Pro.freePicks else { return }
         if newMonth { kept.used = 0; kept.last = [] }
         kept.month = max(kept.month ?? 0, Self.month)
         if kept.day != Self.day { kept.day = Self.day; kept.today = [] }

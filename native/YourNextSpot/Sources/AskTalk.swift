@@ -425,7 +425,7 @@ final class AskTalk: ObservableObject {
             guard let first = c.money.first else {
                 return AskReply(pose: .holding(.ring), title: String(localized: "You haven't written down any prices."), lines: [String(localized: "Add what a visit cost and I'll keep the total.")])
             }
-            var lines = c.money.count > 1 ? [String(localized: "And \(c.money.dropFirst().prefix(3).map { Money.format($0.symbol, $0.amount) }.formatted(.list(type: .and))).")] : []
+            var lines = c.money.count > 1 ? [String(localized: "And \(c.money.dropFirst().map { Money.format($0.symbol, $0.amount) }.formatted(.list(type: .and))).")] : []
             // Never pass a part off as the whole.
             if c.priced < c.visits { lines.append(String(localized: "From the \(c.priced) of \(c.visits) visits where you wrote the price.")) }
             return AskReply(pose: .holding(.fork), title: Money.format(first.symbol, first.amount), lines: lines, rows: listed(c, f), counts: true)

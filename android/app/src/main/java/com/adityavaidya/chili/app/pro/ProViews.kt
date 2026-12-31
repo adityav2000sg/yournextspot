@@ -235,7 +235,7 @@ private fun PlanTile(p: Pro.Plan, on: Boolean, short: Boolean, enabled: Boolean,
     Column(modifier.pressable(enabled) { pick() }.semantics(mergeDescendants = true) { selected = on }.background(Ember.ink.copy(alpha = 0.055f), shape).border(if (on) 2.5.dp else 1.dp, if (on) Ember.cream else Ember.line, shape)
         .padding(horizontal = 16.dp, vertical = if (short) 8.dp else 12.dp), Arrangement.spacedBy(if (short) 0.dp else 4.dp)) {
         Text(if (p.lifetime) L("For good") else L("Monthly"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink.copy(alpha = 0.85f))
-        FitText(p.price, TypoStep.Section.style, color = Ember.ink, minScale = 0.6f)
+        FullName(p.price, step = TypoStep.Section)
         Text(if (p.lifetime) L("pay once") else if (p.trial) p.free.note else L("every month"), style = Typo.footnote, color = Ember.ink2)
     }
 }

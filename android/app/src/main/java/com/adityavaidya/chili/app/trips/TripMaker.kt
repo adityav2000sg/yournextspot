@@ -7,6 +7,7 @@ import com.adityavaidya.chili.ChiliApp
 import com.adityavaidya.chili.app.pro.Pro
 import com.adityavaidya.chili.app.year.CalendarReader
 import com.adityavaidya.chili.core.Api
+import com.adityavaidya.chili.core.AppConfig
 import com.adityavaidya.chili.core.Dietary
 import com.adityavaidya.chili.core.Experience
 import com.adityavaidya.chili.core.Here
@@ -139,7 +140,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
     fun start(o: TripOrder) {
         started = true; said = o; moving = null
         // Before anything is read or asked.
-        if (Api.token == null) { needsAccount = true; return }
+        if (Api.token == null && !AppConfig.demo) { needsAccount = true; return }
         goes = o.goes; around = o.around; fresh = emptySet()
         ask = TripAsk.read(o.sentence, today)
         o.offer?.let { ask.country = it.country; ask.first = it.first; ask.last = it.last }
@@ -362,7 +363,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         problem = null; sparse = false
         to(Step.Building)
         val before = work
-        needsAccount = Api.token == null
+        needsAccount = Api.token == null && !AppConfig.demo
         if (needsAccount) { early = false; scene.pause(); before?.cancel(); return }
         work = scope.launch { run(t, last) }
         before?.cancel()

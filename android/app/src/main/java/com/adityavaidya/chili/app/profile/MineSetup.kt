@@ -48,6 +48,7 @@ import com.adityavaidya.chili.app.log.MomentParts
 import com.adityavaidya.chili.app.log.VisitParts
 import com.adityavaidya.chili.app.place.PlaceDoors
 import com.adityavaidya.chili.core.WaitingInbox
+import kotlinx.coroutines.launch
 import java.time.Instant
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -180,7 +181,7 @@ object MineSetup {
         i.getStringExtra("tripCalendar")?.let { c -> CalendarReader.testEvents = { TripMadeUp.events(c) } }
         i.getStringExtra("tripHour")?.toDoubleOrNull()?.let { TripMaker.testHour = it }
         i.getStringExtra("tripsMade")?.let { BuiltTrips.pretend(TripMadeUp.trips(it)) }
-        if (i.getBooleanExtra("proDemo", false)) Pro.demoShop = true
+        if (i.getBooleanExtra("proDemo", false)) { Pro.demoShop = true; Store.scope.launch { Pro.loadPlans() } }
         i.getStringExtra("proTally")?.let { ProTally.test = it }
         i.getStringExtra("proNudge")?.let { ProNudge.test = it }
         i.getStringExtra("goingPro")?.let { GoingPro.test(it) }

@@ -1,3 +1,10 @@
+light big banner 6 --es page banner --ez proDemo true --ei friendsOffer 2
+light small offer 8 --es page offer --ez proDemo true
+dark big offer 8 --es page offer --ez proDemo true
+dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy
+light big make-lost 9 --es tab trips --es make somewhere
+light small make 8 --es tab trips --es make Milan
+dark big make 8 --es tab trips --es make Italy
 light big ask 25 --es tab ask
 dark small ask 25 --es tab ask
 dark big ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --ez askConsent true

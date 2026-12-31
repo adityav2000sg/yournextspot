@@ -23,7 +23,7 @@ const created = new Map<string, number[]>();
 function limitCreate(ip: string) {
   const now = Date.now();
   const recent = (created.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
-  if (recent.length >= 30) throw new ShowdownError(429, "Easy there. Try again in a few minutes.");
+  if (recent.length >= 30) throw new ShowdownError(429, "You've tried too many times. Please wait a few minutes.");
   recent.push(now);
   created.set(ip, recent);
 }

@@ -921,7 +921,7 @@ recsRouter.post("/recs/word", requireAuth, async (req, res) => {
   const w = parsed.data;
   const userId = me(req).userId;
   if (!env.geminiApiKey) return res.status(503).json({ error: "Not available right now." });
-  if (!(await spend(`word:${userId}`, env.wordPerPersonDaily))) return res.status(429).json({ error: "That's today's lot. More tomorrow." });
+  if (!(await spend(`word:${userId}`, env.wordPerPersonDaily))) return res.status(429).json({ error: "You've reached today's limit. Please try again tomorrow." });
   if (!(await spend("word", env.wordAiDailyCap))) return res.status(429).json({ error: "Busy today. Try again tomorrow." });
   const where = [w.area, w.city].filter(Boolean).join(", ");
   const kind = w.kind === "coffee" ? "café" : w.kind === "bar" ? "bar" : "restaurant";

@@ -60,16 +60,15 @@ object MapKitToken {
     }
 }
 
-/** A pin as Kotlin draws it: the page only places it. [sig] changes when anything about its look changes. */
-@Serializable
+/** A pin as the app draws it (PinArt): the page only places it, foot on the spot. [size] is the head, in points. */
 data class MapPin(
-    val id: String, val lat: Double, val lng: Double, val colour: String, val label: String = "",
+    val id: String, val lat: Double, val lng: Double, val face: com.adityavaidya.chili.kit.art.PinFace, val size: Float = 30f,
     val title: String = "", val on: Boolean = false, val cluster: Boolean = true,
-) { val sig: String get() = "$colour|$label|$on|$lat|$lng" }
+)
 
 @Serializable private data class PinOut(
-    val id: String, val lat: Double, val lng: Double, val colour: String, val label: String, val title: String,
-    val on: Boolean, val cluster: Boolean, val sig: String,
+    val id: String, val lat: Double, val lng: Double, val art: String, val w: Float, val h: Float, val below: Float,
+    val title: String, val on: Boolean, val cluster: Boolean, val sig: String,
 )
 
 data class MapRegion(val lat: Double, val lng: Double, val dLat: Double, val dLng: Double)
@@ -79,6 +78,7 @@ data class MapRegion(val lat: Double, val lng: Double, val dLat: Double, val dLn
 data class ApplePlace(
     val id: String? = null, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0, val address: String = "",
     val city: String = "", val country: String = "", val category: String = "", val area: String = "",
+    val street: String = "", val region: String = "", val url: String = "",
 )
 
 /** One of Apple's suggestions while typing. */
@@ -103,19 +103,28 @@ class AppleMapControl {
     fun show(region: MapRegion, animated: Boolean = true) =
         run("chili.region(${region.lat},${region.lng},${region.dLat},${region.dLng},$animated)")
 
-    private suspend fun ask(kind: String, text: String, near: MapRegion): String {
+    private suspend fun ask(js: (Int) -> String): String? {
         val n = next.getAndIncrement()
         val d = CompletableDeferred<String>()
         asks[n] = d
-        run("chili.$kind($n,${Json.encodeToString(String.serializer(), text)},${near.lat},${near.lng})")
-        return withTimeoutOrNull(12_000) { d.await() }.also { asks.remove(n) } ?: "[]"
+        run(js(n))
+        return withTimeoutOrNull(12_000) { d.await() }.also { asks.remove(n) }
+    }
+    private fun q(s: String) = Json.encodeToString(String.serializer(), s)
+
+    /** Apple's places for some words, around [near] ([span] degrees; 0 means anywhere). Null when Apple didn't answer. */
+    suspend fun search(text: String, near: MapRegion, span: Double = 0.0, food: Boolean = true): List<ApplePlace>? {
+        val got = ask { n -> "chili.search($n,${q(text)},${near.lat},${near.lng},$span,$food)" } ?: return null
+        if (got == "null") return null
+        return runCatching { json.decodeFromString<List<ApplePlace>>(got) }.getOrNull()
     }
 
-    suspend fun search(text: String, near: MapRegion): List<ApplePlace> =
-        runCatching { json.decodeFromString<List<ApplePlace>>(ask("search", text, near)) }.getOrDefault(emptyList())
-
     suspend fun complete(text: String, near: MapRegion): List<AppleSuggestion> =
-        runCatching { json.decodeFromString<List<AppleSuggestion>>(ask("complete", text, near)) }.getOrDefault(emptyList())
+        runCatching { json.decodeFromString<List<AppleSuggestion>>(ask { n -> "chili.complete($n,${q(text)},${near.lat},${near.lng})" } ?: "[]") }.getOrDefault(emptyList())
+
+    /** Where a town or area is, to look round it. */
+    suspend fun geocode(text: String): ApplePlace? =
+        runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
 
     companion object { internal val json = Json { ignoreUnknownKeys = true } }
 }
@@ -134,6 +143,8 @@ fun AppleMap(
     onHold: (Double, Double) -> Unit = { _, _ -> },
     onRegion: (MapRegion) -> Unit = {},
     onFailed: () -> Unit = {},
+    /** A picture of the street, not a map to move: no touches, no other places on it. */
+    still: Boolean = false,
 ) {
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
@@ -150,6 +161,7 @@ fun AppleMap(
                 .build()
             WebView(context).apply {
                 setBackgroundColor(Color.TRANSPARENT)
+                if (still) { isClickable = false; isFocusable = false; setOnTouchListener { _, _ -> true } }
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = false
@@ -192,9 +204,15 @@ fun AppleMap(
     LaunchedEffect(dark, topInset, bottomInset) {
         control.run("chili.look($dark,${topInset.value},${bottomInset.value})")
     }
+    LaunchedEffect(still) { if (still) control.run("chili.still()") }
     LaunchedEffect(start) { start?.let { control.show(it, animated = false) } }
-    LaunchedEffect(pins) {
-        val out = pins.map { PinOut(it.id, it.lat, it.lng, it.colour, it.label, it.title, it.on, it.cluster, it.sig) }
+    LaunchedEffect(pins, dark) {
+        val out = pins.map {
+            val art = com.adityavaidya.chili.kit.art.PinArt.dataUrl(it.face, it.size, dark)
+            val a = com.adityavaidya.chili.kit.art.PinArt
+            PinOut(it.id, it.lat, it.lng, art, it.size * 2, a.height(it.size) + a.ABOVE + a.BELOW, a.BELOW, it.title, it.on, it.cluster,
+                "${it.face}|${it.size}|$dark|${it.on}|${it.lat}|${it.lng}")
+        }
         control.run("chili.pins(${AppleMapControl.json.encodeToString(ListSerializer(PinOut.serializer()), out)})")
     }
 }

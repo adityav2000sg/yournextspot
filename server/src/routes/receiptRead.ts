@@ -76,7 +76,7 @@ receiptReadRouter.post("/receipt/read", requireAuth, async (req, res) => {
   if (!env.geminiApiKey) return res.status(503).json({ error: "Backup reader is off." });
   const body = z.object({ jpeg: z.string().min(100).max(4_000_000) }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "That photo didn't come through." });
-  if (!(await spend(me(req).userId))) return res.status(429).json({ error: "The backup reader is resting for today." });
+  if (!(await spend(me(req).userId))) return res.status(429).json({ error: "We can't read any more receipts today. Type it in, or try again tomorrow." });
 
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.receiptAiModel}:generateContent`, {

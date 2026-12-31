@@ -54,8 +54,8 @@ struct EatingTypeView: View {
                             let (e, n) = c
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(n)").typo(.section).foregroundStyle(e.textColor)
-                                Text(e.name).font(Typo.caption).foregroundStyle(Ember.ink2)
-                                Text("\(shares[i])%").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink)
+                                Text(e.name).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                                Text("\(shares[i])%").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }

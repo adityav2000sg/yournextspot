@@ -326,7 +326,7 @@ struct EmberHeroNumbers: View {
         let label = counted.trimmingCharacters(in: CharacterSet.letters.inverted)
         return VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
-            Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+            Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -434,7 +434,7 @@ struct EmberHunger: View {
                             .frame(height: 46)
                             .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
                         Text(label(i)).scaledFont(13, i == d.peak?.weekday ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(i == d.peak?.weekday ? Ember.link : Ember.ink2)
+                            .foregroundStyle(i == d.peak?.weekday ? Ember.mark : Ember.ink2)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -485,11 +485,11 @@ struct EmberCrave: View {
                         VStack(alignment: .leading, spacing: 4) {
                             FullName(x.name, step: .section).foregroundStyle(Ember.ink)
                             if !x.topPlace.isEmpty {
-                                Text(x.places > 1 && x.tied ? "\(x.places) spots" : x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13, cap: 1.5).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Text(x.places > 1 && x.tied ? "\(x.places) spots" : x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         Spacer(minLength: 8)
-                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.link).monospacedDigit() }
+                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.mark).monospacedDigit() }
                     }
                     .padding(.vertical, 12)
                 }
@@ -557,11 +557,11 @@ struct EmberCities: View {
                     .buttonStyle(.row)
                     .task { await store.loadIndex(for: r.city) }
                 }
+                ZoomLink(value: Route.coverage) {
+                    LinkLabel(title: String(localized: "By country, and by kind"))
+                }
+                .buttonStyle(.textLink).frame(maxWidth: .infinity, alignment: .leading)
             }
-            ZoomLink(value: Route.coverage) {
-                LinkLabel(title: String(localized: "By country, and by kind"))
-            }
-            .buttonStyle(.textLink)
         }
     }
 }
@@ -617,9 +617,9 @@ struct EmberAreas: View {
                     }
                     .buttonStyle(.row).accessibilityIdentifier("area.row")
                 }
-            }
-            if ranked.count > Self.shown {
-                TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }
+                if ranked.count > Self.shown {
+                    TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }.frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
         .sheetClearOfPull(isPresented: $showAll) { AllAreasSheet(stamps: ranked.map(\.stamp), filter: filter) }
@@ -651,7 +651,7 @@ struct EmberBests: View {
                                     Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                                     // One size for all four, small enough for a two-word name; a longer one takes a second line.
                                     FullName(cells[i].1, step: .group).foregroundStyle(Ember.ink)
-                                    Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                                    Text(cells[i].2).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityElement(children: .combine)

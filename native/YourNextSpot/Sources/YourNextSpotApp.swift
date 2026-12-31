@@ -45,7 +45,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
-                .tint(Theme.primaryText)
+                .tint(Ember.link)
                 .modifier(Appearance(chosen: appearance))
         }
     }
@@ -149,6 +149,7 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
     @State private var pendingInvite: InviteAsk?
+    @State private var claiming = false
     @State private var askPhotos = false
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
@@ -281,7 +282,7 @@ struct RootView: View {
         .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
         .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView(from: .setup) }
         #endif
-        .tint(Theme.primary)
+        .tint(Ember.link)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
@@ -291,19 +292,19 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "map", value: "home") { HomeView() }
+            Tab("Home", systemImage: "map", value: "home") { HomeView().tint(Ember.link) }
             #if !APPCLIP
-            Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask") }
-            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
+            Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask").tint(Ember.link) }
+            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips").tint(Ember.link) }
             #endif
-            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
+            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView().tint(Ember.link) }
                 .badge(store.incoming.count + store.chatsWaiting)
-            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
+            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView().tint(Ember.link) }
         }
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
         .padSidebar()
-        // Ember: the system tab bar (Liquid Glass on iOS 26), selected tab in the link colour.
-        .tint(Ember.link)
+        // Ember: the system tab bar (Liquid Glass on iOS 26), the selected tab in chili red. The pages in it have a tint of their own.
+        .tint(Ember.mark)
         .environment(\.zoomSpace, zoomSpace)
         .environment(\.zoomSources, zoomSources)
         // Banners sit in a window of their own, above any sheet.
@@ -311,7 +312,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $onboarding) {
             OnboardingView { _ in onboarded = true; onboarding = false }
                 .environmentObject(store).environmentObject(session)
-                .tint(Theme.primary)
+                .tint(Ember.link)
         }
         .fullScreenCover(isPresented: Binding(get: {
             guard let min = session.user?.minVersion else { return false }
@@ -341,6 +342,21 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
                 if API.token != nil { await store.pullFriends(); await Chats.shared.load(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
+            }
+        }
+        // And within seconds when something about your people changed: a new friend, a tag, their visit.
+        .task(id: phase) {
+            guard phase == .active, !AppConfig.demo else { return }
+            while !Task.isCancelled {
+                let b = await Pulse.beat()
+                if b.changed || store.friendsLoadFailed, !Task.isCancelled {
+                    await store.pullFriends()
+                    FriendProfiles.shared.changed()
+                    await openNewOutingInvite()
+                }
+                // A visit's link opened with no signal: it goes up as soon as there is one.
+                if Connectivity.shared.online, !onboarding, !firstRun, let token = UserDefaults.standard.string(forKey: "outing.waiting") { claimGuest(token, again: true) }
+                try? await Task.sleep(for: .seconds(b.wait))
             }
         }
         // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).
@@ -392,7 +408,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()
                 .environmentObject(store).environmentObject(session).environmentObject(showdown)
-                .tint(Theme.primaryText)
+                .tint(Ember.link)
                 .zoomFrom("showdown")
                 .environment(\.zoomSpace, zoomSpace).environment(\.zoomSources, zoomSources)
         }
@@ -763,9 +779,21 @@ struct RootView: View {
     private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }
 
     /// Claims a guest link, then opens its shared visit to add your rating. The server's words when it can't.
-    private func claimGuest(_ token: String) {
+    /// Kept until the server has answered: with no signal it goes up by itself later (`again`), and says so only the first time.
+    private func claimGuest(_ token: String, again: Bool = false) {
+        guard API.token != nil || AppConfig.demo, !claiming else { return }
+        claiming = true
+        if !AppConfig.demo { UserDefaults.standard.set(token, forKey: "outing.waiting") }
         Task {
             let r = await OutingStore.shared.claim(token)
+            claiming = false
+            if r.unsent {
+                if !again, let e = r.error { store.fail(e) }
+                return
+            }
+            if UserDefaults.standard.string(forKey: "outing.waiting") == token { UserDefaults.standard.removeObject(forKey: "outing.waiting") }
+            // Come up by itself while you're in the middle of something: it's in Waiting on you.
+            if again, Self.somethingOpen { await store.pullFriends(); return }
             if let id = r.outingId {
                 await store.pullFriends()
                 router.openOuting = OutingRef(id: id)
@@ -781,7 +809,6 @@ struct RootView: View {
         if !onboarding, let token = GuideLink.takeWaiting() { router.openGuide = GuideRef(id: token) }
         #endif
         if API.token != nil, !onboarding, let guest = UserDefaults.standard.string(forKey: "outing.waiting") {
-            UserDefaults.standard.removeObject(forKey: "outing.waiting")
             claimGuest(guest)
         }
         guard API.token != nil, !onboarding, pendingInvite == nil,
@@ -856,7 +883,7 @@ struct Toast: View {
     let text: String
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Theme.primaryText)
+            Image(systemName: icon).foregroundStyle(Ember.link)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

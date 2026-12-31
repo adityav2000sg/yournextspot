@@ -46,6 +46,58 @@ final class MenuUITests: XCTestCase {
         }
     }
 
+    /// The top picture: your photos, then the spot's own with whose it is. The name stays where it is.
+    func testSwipeThroughYourPhotos() {
+        launch(["-heroPhotos", "3", "-heroTheirs"])
+        let photos = app.descendants(matching: .any)["spot-photos"].firstMatch, names = app.staticTexts.matching(identifier: "Bar Cicheti")
+        XCTAssertTrue(photos.waitForExistence(timeout: 15)); XCTAssertTrue(names.firstMatch.waitForExistence(timeout: 5))
+        // The bar at the top carries the name too, unseen until you scroll: the one on the picture is the lower one.
+        let all = names.allElementsBoundByIndex, name = all.max { $0.frame.minY < $1.frame.minY }!
+        print("NAMES", all.map(\.frame), "of", app.frame)
+        XCTAssertGreaterThan(name.frame.minY, 150)
+        XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 1 of 4", timeout: 5), photos.label); shot("p1")
+        let was = name.frame
+        func swipe(_ from: CGFloat, _ to: CGFloat, y: CGFloat = 0.2) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: y)).press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: y)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        XCTAssertFalse(has("Photo from").exists, "The spot's credit is under your own photo")
+        swipe(0.8, 0.2); XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 2 of 4", timeout: 5), photos.label)
+        // A swipe that starts on the name works too.
+        let y = name.frame.midY / app.frame.height
+        swipe(0.6, 0.1, y: y); XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 3 of 4", timeout: 5), photos.label); shot("p3")
+        XCTAssertFalse(has("Photo from").exists)
+        swipe(0.8, 0.2); XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 4 of 4", timeout: 5), photos.label)
+        XCTAssertTrue(has("Photo from example.com").waitForExistence(timeout: 5), "The spot's photo doesn't say whose it is"); shot("p4-theirs")
+        XCTAssertEqual(name.frame.minX, was.minX, accuracy: 1); XCTAssertEqual(name.frame.width, was.width, accuracy: 1); XCTAssertEqual(name.frame.maxY, was.maxY, accuracy: 1)
+        swipe(0.2, 0.8); XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 3 of 4", timeout: 5), photos.label)
+        XCTAssertTrue(app.buttons["Directions"].exists, "A swipe back through the photos left the page")
+    }
+
+    /// Pulled down, only the picture grows. The pictures are taken while the finger is still down.
+    func testPullingDownLeavesTheWordsAlone() {
+        for (n, args) in [("photo", ["-heroPhotos", "2"]), ("plain", [])] {
+            launch(args)
+            let name = app.staticTexts["Bar Cicheti"].firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout: 15)); XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+            sleep(1); shot("pull-\(n)-rest")
+            let was = name.frame
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.shot("pull-\(n)-held") }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 3)
+            XCTAssertTrue(name.waitForExistence(timeout: 5)); sleep(1)
+            XCTAssertEqual(name.frame.height, was.height, accuracy: 1); XCTAssertEqual(name.frame.minY, was.minY, accuracy: 1)
+        }
+    }
+
+    func testOneAndManyPhotos() {
+        launch(["-heroPhotos", "1"])
+        XCTAssertTrue(app.staticTexts["Bar Cicheti"].firstMatch.waitForExistence(timeout: 15)); sleep(1); shot("one")
+        XCTAssertFalse(app.descendants(matching: .any)["spot-photos"].exists, "Nothing to swipe with one photo")
+        launch(["-heroPhotos", "12"])
+        let photos = app.descendants(matching: .any)["spot-photos"].firstMatch
+        XCTAssertTrue(photos.waitForExistence(timeout: 15)); XCTAssertTrue(photos.wait(for: \.label, toEqual: "Photo 1 of 12", timeout: 5), photos.label)
+        XCTAssertTrue(has("1 of 12").exists); shot("twelve")
+    }
+
     func testThePageAfterAVisit() {
         launch([])
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15))

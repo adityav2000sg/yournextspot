@@ -92,7 +92,7 @@ struct CameraLogView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("No spot by that name nearby.").typo(.group).foregroundStyle(Ember.ink)
                 Text("Get a little closer to the name, or search by typing it.").font(.subheadline).foregroundStyle(Ember.ink2)
-                GlassButton(title: String(localized: "Try again"), height: 48, wide: true) { reset() }
+                GlassButton(title: String(localized: "Try again"), height: 52, wide: true) { reset() }
             }
             .transition(.opacity)
         }

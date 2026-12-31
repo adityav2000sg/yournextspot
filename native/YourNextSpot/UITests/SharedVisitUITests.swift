@@ -904,17 +904,21 @@ final class SharedVisitUITests: XCTestCase {
     }
 
     /// Undo brings a deleted visit back, here and on the server. Left alone, it goes, and the page takes taps again.
+    /// The visit's own page is behind the form, with a Delete of its own: the question's is the one on top.
+    private func answerDelete() {
+        let asked = app.buttons.matching(identifier: "Delete"), end = Date().addingTimeInterval(12)
+        var top: XCUIElement?
+        repeat { top = asked.allElementsBoundByIndex.last { $0.exists && $0.isHittable } } while top == nil && Date() < end
+        XCTAssertNotNil(top, "Nothing asked before deleting"); top?.tapWhenReady()
+    }
+
     func testADeletedVisitComesBackWithUndo() {
         log(ana, Self.cafe, with: [], tag: [])
         openVisit(as: ana, "Tanjong Beans")
         func delete() {
             app.buttons["Edit"].firstMatch.tapWhenReady()
             find(app.buttons["Delete this visit"]).tapWhenReady()
-            // The visit's own page is behind the form now, with a Delete of its own: the question's is the one on top.
-            let asked = app.buttons.matching(identifier: "Delete"), end = Date().addingTimeInterval(12)
-            var top: XCUIElement?
-            repeat { top = asked.allElementsBoundByIndex.last { $0.exists && $0.isHittable } } while top == nil && Date() < end
-            XCTAssertNotNil(top, "Nothing asked before deleting"); top?.tapWhenReady()
+            answerDelete()
         }
         delete()
         let undo = app.buttons["Undo"].firstMatch
@@ -1334,7 +1338,7 @@ final class SharedVisitUITests: XCTestCase {
         openVisit(as: ana, "Tanjong Beans")
         app.buttons["Edit"].firstMatch.tapWhenReady()
         find(app.buttons["Delete this visit"]).tapWhenReady()
-        app.buttons["Delete"].firstMatch.tapWhenReady()
+        answerDelete()
         until("Ana's gone") { self.visits(self.ana).isEmpty }
         XCTAssertEqual(visits(ben).count, 1, "Ben lost his")
         openVisit(as: ben, "Tanjong Beans")
@@ -1404,7 +1408,7 @@ final class SharedVisitUITests: XCTestCase {
         openVisit(as: ana, "Tanjong Beans", moment: nil)
         app.buttons["Edit"].firstMatch.tapWhenReady()
         find(app.buttons["Delete this visit"]).tapWhenReady()
-        app.buttons["Delete"].firstMatch.tapWhenReady()
+        answerDelete()
         until("the visit gone") { self.visits(self.ana).isEmpty }
         open(as: ana)
         let back = find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hit list'")).firstMatch)

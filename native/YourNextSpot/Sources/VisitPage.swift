@@ -11,6 +11,12 @@ struct VisitPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editing: Visit?
     @State private var sharing: ShareCardContent?
+    /// It was here while this page was open, so when it goes, it was deleted from its form (or on your other phone).
+    @State private var seen = false
+    @State private var leaving = false
+    /// Nothing is open over it. Gone while another page is on top, it closes when you come back to it, not under you.
+    @State private var front = false
+    private var here: Bool { store.visits.contains { $0.id == id } }
 
     var body: some View {
         Group {
@@ -18,12 +24,15 @@ struct VisitPage: View {
                 VisitDetailView(visit: v, onEdit: { editing = v },
                                 onShare: { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
                                 onDelete: {
+                                    leaving = true
                                     dismiss()
                                     // Once the page has slid away, so it isn't seen empty.
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                                         withAnimation { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } }
                                     }
                                 })
+            } else if seen {
+                Theme.ground.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 20) {
                     Text("This visit isn't here any more.").font(.system(.body)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
@@ -34,6 +43,9 @@ struct VisitPage: View {
                 .background(Theme.ground)
             }
         }
+        .onAppear { front = true; if here { seen = true } else { leave() } }
+        .onDisappear { front = false }
+        .onChange(of: here) { _, now in if now { seen = true } else { leave() } }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .background(SwipeBack())
@@ -41,6 +53,15 @@ struct VisitPage: View {
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// Once the form has slid away: a page can't close under a sheet.
+    private func leave() {
+        guard seen, !leaving else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            guard !here, !leaving, front else { return }
+            leaving = true; dismiss()
+        }
     }
 }
 

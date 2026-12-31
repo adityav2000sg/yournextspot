@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// Your hit list is yours: it counts for you, never for a friend. The lists people made themselves count for both.
+// What a friend may know of your lists: the ones you shared with a link or put them on. Never your hit list, never one you kept to yourself.
 const skip = !process.env.DATABASE_URL;
 type Json = Record<string, any>;
 const spot = (n: string) => ({ placeKey: n, place: { key: n, name: `Place ${n}`, experience: "restaurant", cuisine: "Thai", city: "Dubai", country: "AE", lat: 25.2 + n.length / 100, lng: 55.25, applePlaceId: n } });
 
-test("a friend's hit list counts for nobody else", { skip }, async () => {
+test("a friend's list counts only when it's shared or you're on it", { skip }, async () => {
   const { prisma } = await import("../server/src/prisma.ts");
   const { nativeRouter } = await import("../server/src/routes/native.ts");
   const { friendMatchesRouter } = await import("../server/src/routes/friendMatches.ts");
@@ -22,7 +22,8 @@ test("a friend's hit list counts for nobody else", { skip }, async () => {
       const r = await fetch(base + path, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
       assert.ok(r.ok, `${method} ${path}: ${r.status}`); return r.json();
     };
-    return { id: user.id, call, list: (key: string, ...items: string[]) => call("PUT", `/lists/${key}`, { name: key, items: items.map(spot) }) };
+    return { id: user.id, call, list: (key: string, ...items: string[]) => call("PUT", `/lists/${key}`, { name: key, items: items.map(spot) }),
+      open: (key: string, how: Json, ...items: string[]) => call("PUT", `/lists/${key}`, { name: key, items: items.map(spot), ...how }) };
   };
   try {
     const a = await join("Ann"), b = await join("Ben");
@@ -37,8 +38,21 @@ test("a friend's hit list counts for nobody else", { skip }, async () => {
     assert.deepEqual(mine.map((p) => [p.place.name, p.wants]), [["Place one", ["me"]]]);
     assert.ok(!mine[0].why.includes("Ben"), mine[0].why);
 
-    // A list Ben made: Ann's hit list meets it, and Ben is told nothing of Ann's.
+    // A list Ben made and showed nobody says nothing to Ann.
     await b.list("date-night", "one");
+    assert.deepEqual([await wants(a), await wants(b)], [[], []]);
+    assert.deepEqual((await together(a, b)).find((p) => p.place.name === "Place one")!.wants, ["me"]);
+
+    // Shared with a link, or with Ann on it: Ann's hit list meets it, and Ben is still told nothing of Ann's.
+    const c = await join("Cat");
+    await prisma.friendship.create({ data: { requesterId: c.id, addresseeId: b.id, status: "accepted" } });
+    await c.list("hit-list", "one");
+    await b.open("date-night", { shared: false, collaboratorIds: [a.id] }, "one");
+    assert.deepEqual([await wants(a), await wants(b), await wants(c)], [["Place one"], [], []], "Only the friend who's on it");
+    await b.open("date-night", { shared: false, collaboratorIds: [] }, "one");
+    assert.deepEqual([await wants(a), await wants(c)], [[], []], "Taken off it again");
+    await b.open("date-night", { shared: true }, "one");
+    assert.deepEqual(await wants(c), ["Place one"], "The link is on");
     assert.deepEqual([await wants(a), await wants(b)], [["Place one"], []]);
     assert.deepEqual((await together(a, b)).find((p) => p.place.name === "Place one")!.wants.sort(), [b.id, "me"].sort());
     assert.deepEqual((await b.call("GET", "/lists")).lists.length, 2, "Nobody's own lists change");

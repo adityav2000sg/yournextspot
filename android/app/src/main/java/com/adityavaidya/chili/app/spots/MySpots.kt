@@ -92,6 +92,8 @@ object SpotsPages {
         com.adityavaidya.chili.kit.nav.Destinations.show<Route.Spots> { MySpotsView() }
         com.adityavaidya.chili.kit.nav.Destinations.show<Route.Visits> { MySpotsView(startMode = SpotsMode.Visits) }
         com.adityavaidya.chili.kit.nav.Destinations.show<Route.Ranking> { MySpotsView(startOrder = SpotsOrder.Ranked, startKind = it.kind) }
+        com.adityavaidya.chili.kit.nav.Destinations.show<Route.ListOf> { ListDetailView(it.id) }
+        com.adityavaidya.chili.kit.nav.Destinations.show<ListWhereNow> { ListDetailView(it.id, whereNow = true) }
         com.adityavaidya.chili.kit.nav.Destinations.show<SpotsIn> { MySpotsView(startKind = it.scope.kind, scope = it.scope, cuisine = it.cuisine) }
     }
 }
@@ -507,7 +509,7 @@ private fun LazyListScope.spotList(
             if (selecting) SelectableRow(r.id in ticked, { toggle(r.id) }) { SpotRowView(r, if (numbered) i + 1 else null, gutter) }
             else SwipeRow("spot-${r.id}", listOf(
                 SwipeAction.share { PlaceDoors.share(r.place, Store.visits(r.place).firstOrNull()) },
-                SwipeAction.addToList { PlaceDoors.lists(r.place) },
+                SwipeAction.addToList { SpotsParts.saving = r.place },
             )) {
                 // A spot is every visit to it, so there's no delete here: that lives on each visit.
                 Box(Modifier.rowPress { open(r.place) }) { SpotRowView(r, if (numbered) i + 1 else null, gutter) }
@@ -560,7 +562,7 @@ private fun LazyListScope.visitList(visits: List<Visit>, order: VisitOrder, sele
                 if (selecting) SelectableRow(v.id in ticked, { toggle(v.id) }) { VisitRowView(v, title.isEmpty()) }
                 else SwipeRow("visit-${v.id}", listOf(
                     SwipeAction.share { PlaceDoors.share(v.place, v) },
-                    SwipeAction.addToList { PlaceDoors.lists(v.place) },
+                    SwipeAction.addToList { SpotsParts.saving = v.place },
                     SwipeAction.delete { Store.undoable(L("Deleted your visit to %@", v.place.name)) { Store.deleteVisit(v) } },
                 )) { Box(Modifier.rowPress { open(v) }) { VisitRowView(v, title.isEmpty()) } }
             }
@@ -596,6 +598,8 @@ private fun VisitRowView(v: Visit, dated: Boolean) {
 object SpotsParts {
     /** Who was there, as faces (VisitFaces). */
     var faces: @Composable (Visit) -> Unit = {}
+    /** The spot a swipe is putting on a list. */
+    var saving by mutableStateOf<Place?>(null)
 }
 
 /** Your own photo of a visit, or the spot's picture. */

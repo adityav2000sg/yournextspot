@@ -105,7 +105,7 @@ object PlaceDoors {
     var log: (Place) -> Unit = { com.adityavaidya.chili.app.log.LogDoors.open(com.adityavaidya.chili.app.log.QuickLogStart(it)) }
     var visit: (Visit) -> Unit = {}
     var edit: (Visit) -> Unit = {}
-    var lists: (Place) -> Unit = {}
+    var lists: (Place) -> Unit = { com.adityavaidya.chili.app.spots.SpotsParts.saving = it }
     var send: (Place) -> Unit = {}
     var share: (Place, Visit?) -> Unit = { _, _ -> }
 }

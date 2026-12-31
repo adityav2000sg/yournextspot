@@ -819,7 +819,7 @@ struct ChatPlaceCard: View {
                 if isCrew { faces(going) }
                 if isCrew, !iWant { EmberButton(title: String(localized: "I'll come")) { Task { await Chats.shared.want(card, true, with: friend) } } }
                 pair {
-                    if card.place.experience != .coffee { Button("Book a table", action: onBook).buttonStyle(.cream) }
+                    if card.place.experience != .coffee { Button(action: onBook) { Text("Book a table").frame(maxWidth: .infinity) }.buttonStyle(CreamButtonStyle(height: 52)) }
                     Button("Add to calendar", action: onCalendar).buttonStyle(.quiet)
                 }
             }

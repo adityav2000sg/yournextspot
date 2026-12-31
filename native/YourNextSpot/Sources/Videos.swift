@@ -105,6 +105,9 @@ enum VideoPrep {
         mutable.renderSize = render
         session.videoComposition = mutable
         session.shouldOptimizeForNetworkUse = true
+        // Where and when it was filmed stays on this phone: without these the camera's own notes go along in the new file.
+        session.metadata = []
+        session.metadataItemFilter = .forSharing()
         session.fileLengthLimit = Int64(Videos.maxBytes - 1_000_000)
         if duration.seconds > Videos.maxSeconds {
             session.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: Videos.maxSeconds, preferredTimescale: 600))

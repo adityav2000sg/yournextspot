@@ -6,16 +6,18 @@ import SwiftUI
 /// name inside it, the words grew too.
 private struct Stretch: ViewModifier {
     let height: CGFloat?
+    let from: UnitPoint
     @Environment(\.accessibilityReduceMotion) private var still
     func body(content: Content) -> some View {
         if let height, !still {
-            content.visualEffect { c, proxy in c.scaleEffect(1 + max(0, proxy.frame(in: .scrollView).minY) / height, anchor: .bottom) }
+            content.visualEffect { c, proxy in c.scaleEffect(1 + max(0, proxy.frame(in: .scrollView).minY) / height, anchor: from) }
         } else { content }
     }
 }
 
 extension View {
-    func stretches(height: CGFloat?) -> some View { modifier(Stretch(height: height)) }
+    /// `from` is the point that stays where it is.
+    func stretches(height: CGFloat?, from: UnitPoint = .bottom) -> some View { modifier(Stretch(height: height, from: from)) }
 }
 
 extension EnvironmentValues {

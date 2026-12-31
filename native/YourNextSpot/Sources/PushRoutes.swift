@@ -10,7 +10,11 @@ enum PushRoutes {
         switch kind {
         case "chili", "comment":
             guard let id = info["visitId"], !id.isEmpty else { router.tab = "friends"; return true }
-            Task { await openVisit(id) }
+            // Someone you follow who isn't a friend: this phone doesn't keep their visits, so the push says whose it is.
+            if Follows.on, let owner = info["ownerId"], !owner.isEmpty, owner != Session.shared.user?.id {
+                router.tab = "friends"
+                Task { await openFriendsVisit(id, owner: owner) }
+            } else { Task { await openVisit(id) } }
             return true
         case "because", "visit":
             // A friend loved a spot they first saw on yours, or went somewhere you'd care about: their visit there.
@@ -28,6 +32,21 @@ enum PushRoutes {
             guard let id = info["userId"], !id.isEmpty else { router.tab = "friends"; return true }
             router.tab = "friends"
             router.openJoined = JoinedRef(id: id, name: info["name"] ?? joinedName(title))
+            return true
+        case "friends" where info["event"] == "followRequest":
+            router.tab = "friends"
+            router.openRequests = true
+            Task { await Follows.shared.loadRequests() }
+            return true
+        case "friends" where info["event"] == "followed" || info["event"] == "followYes":
+            router.tab = "friends"
+            // The push says who by id: their name and face come with their page.
+            if let id = info["userId"], !id.isEmpty {
+                Task {
+                    _ = await FriendProfiles.shared.loadPage(Friend(id: id, name: ""))
+                    if let p = FriendProfiles.shared.pages[id]?.person { router.openPerson = p } else { router.openActivity = true }
+                }
+            }
             return true
         case "friends" where info["event"] == "request" || title.localizedCaseInsensitiveContains("wants to be friends"):
             router.tab = "friends"
@@ -104,14 +123,17 @@ enum PushRoutes {
     static func openFriendsVisit(_ id: String, owner: String) async {
         if openFriends(id) { return }
         struct R: Decodable {
-            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date; let note: String?; let withYou: Bool?; let outingId: String?; let sealed: Bool? }
-            let friend: Friend; let visit: V
+            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date?; let month: String?; let note: String?; let withYou: Bool?; let outingId: String?; let sealed: Bool? }
+            let friend: Friend?; let person: Friend?; let visit: V
         }
         do {
-            let r: R = try await API.call("GET", "/friends/\(owner)/visits/\(id)")
+            let friends = !Follows.on || Store.shared.friends.contains { $0.id == owner }
+            let r: R = try await API.call("GET", "/\(friends ? "friends" : "people")/\(owner)/visits/\(id)")
             let v = r.visit
-            AppRouter.shared.openFriendVisit = FriendVisit(id: v.visitId, friend: r.friend, place: v.place.place, visitDate: v.visitDate, createdAt: v.visitDate,
-                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId, sealed: v.sealed)
+            guard let who = r.friend ?? r.person else { throw APIError.decoding }
+            let day = v.visitDate ?? v.month.flatMap(VisitMonth.date) ?? .now
+            AppRouter.shared.openFriendVisit = FriendVisit(id: v.visitId, friend: who, place: v.place.place, visitDate: day, createdAt: day,
+                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId, sealed: v.sealed, month: v.visitDate == nil ? v.month : nil)
         } catch let e as APIError where e.retryable {
             Store.shared.banner = e.localizedDescription
         } catch {
@@ -178,7 +200,7 @@ struct JoinedSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(person.name) just joined Chili").typo(.title).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("They're in your contacts. Add them and see where they've been eating.")
+                Text(Follows.on ? "They're in your contacts. Follow them and see where they've been eating." : "They're in your contacts. Add them and see where they've been eating.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Group {
@@ -188,11 +210,14 @@ struct JoinedSheet: View {
                         RequestedButton(friend: person) { withAnimation(Weight.fade) { state = nil } }
                         Text("They get your request and say yes.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
+                case "following":
+                    Label("You follow them now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .frame(minHeight: 50)
                 case "friends":
                     Label("You're friends now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         .frame(minHeight: 50)
                 default:
-                    EmberButton(title: sending ? String(localized: "Adding…") : String(localized: "Add \(person.name)")) { Task { await add() } }
+                    EmberButton(title: sending ? String(localized: "Adding…") : Follows.on ? String(localized: "Follow \(person.name)") : String(localized: "Add \(person.name)")) { Task { await add() } }
                         .disabled(sending)
                 }
             }
@@ -208,6 +233,10 @@ struct JoinedSheet: View {
         sending = true
         defer { sending = false }
         if AppConfig.demo { state = "requested"; return }
+        if Follows.on {
+            if let r = await Follows.shared.follow(person) { withAnimation(Weight.fade) { state = r.friends ? "friends" : r.youFollow == .following ? "following" : "requested" } }
+            return
+        }
         let id = ref.id
         await store.saving(String(localized: "Couldn't send the request.")) {
             let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())

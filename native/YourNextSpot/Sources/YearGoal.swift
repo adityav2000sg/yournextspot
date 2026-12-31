@@ -50,8 +50,8 @@ final class YearGoal: ObservableObject {
     private func noKey(_ year: Int) -> String { "yeargoal.no.\(account).\(year)" }
 
     func goal(_ year: Int) -> Int? {
-        if AppConfig.demo, let n = Launch.value("-goal").flatMap(Int.init), demoGoal == nil { return n }
-        if AppConfig.demo { return demoGoal.flatMap { $0 > 0 ? $0 : nil } }
+        if AppConfig.demo, let n = Launch.value("-goal").flatMap(Int.init), demoGoals[year] == nil { return n }
+        if AppConfig.demo { return demoGoals[year].flatMap { $0 > 0 ? $0 : nil } }
         // Set before signing in: it's this account's from then on.
         if account != "local", d.object(forKey: key(year, account)) == nil, let early = d.object(forKey: key(year, "local")) as? Int {
             d.set(early, forKey: key(year, account))
@@ -61,11 +61,11 @@ final class YearGoal: ObservableObject {
         return n > 0 ? n : nil
     }
     /// Demo goals live for one launch. 0: taken off.
-    private var demoGoal: Int?
+    private var demoGoals: [Int: Int] = [:]
 
     func set(_ n: Int?, for year: Int) {
         let n = n.map { min(max($0, Self.range.lowerBound), Self.range.upperBound) }
-        if AppConfig.demo { demoGoal = n ?? 0 }
+        if AppConfig.demo { demoGoals[year] = n ?? 0 }
         else if let n { d.set(n, forKey: key(year, account)) }
         else {
             d.removeObject(forKey: key(year, account))
@@ -311,7 +311,7 @@ struct YearGoalView: View {
                 // The last week of December: next year's is open too.
                 if let ahead = YearGoal.open(), ahead > year {
                     Button { next = ahead } label: {
-                        EmberRowLabel(icon: "calendar", title: goals.goal(ahead).map { goalName($0, ahead) } ?? String(localized: "New places in \(String(ahead))"), subtitle: String(localized: "Starts 1 January"))
+                        EmberRowLabel(icon: "calendar", title: goals.goal(ahead).map { goalName($0, ahead) } ?? String(localized: "New spots in \(String(ahead))"), subtitle: String(localized: "Starts 1 January"))
                     }
                     .buttonStyle(.row)
                 }
@@ -320,7 +320,7 @@ struct YearGoalView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle(goal.map { goalName($0, year) } ?? String(localized: "New places in \(String(year))"))
+        .navigationTitle(goal.map { goalName($0, year) } ?? String(localized: "New spots in \(String(year))"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -395,6 +395,9 @@ struct YearGoalSheet: View {
     /// How many you found the year before.
     private let found: Int
     @State private var typed: String
+    /// The number that was there when you tapped it, back if you type nothing.
+    @State private var was = ""
+    @State private var tall: CGFloat = 360
     @FocusState private var typing: Bool
 
     init(year: Int) {
@@ -427,13 +430,18 @@ struct YearGoalSheet: View {
                     VStack(spacing: 8) {
                         HStack(spacing: 12) {
                             nudge("minus", String(localized: "One fewer"), -1)
-                            TextField("Your number", text: $typed)
+                            TextField("Your number", text: $typed, prompt: Text(verbatim: was))
+                                .accessibilityLabel("Your number")
                                 .typo(.poster).monospacedDigit().foregroundStyle(Ember.ember).tint(Ember.ember)
                                 .multilineTextAlignment(.center).keyboardType(.numberPad).focused($typing)
                                 .minimumScaleFactor(0.5).frame(maxWidth: .infinity)
                                 .onChange(of: typed) { _, t in
                                     let digits = String(t.figures.filter(\.isNumber).prefix(3))
                                     if digits != t { typed = digits }
+                                }
+                                // Tapping it starts afresh: the cursor lands between two digits otherwise, and 12 became 512.
+                                .onChange(of: typing) { _, on in
+                                    if on { was = typed; typed = "" } else if typed.isEmpty { typed = was }
                                 }
                             nudge("plus", String(localized: "One more"), 1)
                         }
@@ -451,10 +459,11 @@ struct YearGoalSheet: View {
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 24)
                 .readableColumn()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { tall = $0 }
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.ground)
-            .navigationTitle("New places in \(String(year))")
+            .navigationTitle("New spots in \(String(year))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -470,12 +479,13 @@ struct YearGoalSheet: View {
                 .bottomGround()
             }
         }
+        .asTallAs(tall)
         .presentationBackground(Theme.ground)
         .sensoryFeedback(.selection, trigger: picked)
     }
 
     private func nudge(_ icon: String, _ label: String, _ by: Int) -> some View {
-        let next = (Int(typed) ?? 0) + by
+        let next = (Int(typed.isEmpty ? was : typed) ?? 0) + by
         return Button { typing = false; typed = "\(next)" } label: {
             Image(systemName: icon).scaledFont(20, .semibold, cap: 1.3).foregroundStyle(Ember.ink)
                 .frame(width: 52, height: 52).quiet(Circle()).contentShape(Circle())

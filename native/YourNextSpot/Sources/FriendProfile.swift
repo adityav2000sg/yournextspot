@@ -28,8 +28,10 @@ struct FriendProfile: Decodable {
         let place: PlaceDTO
         let verdict: Int
         let note: String?
-        let visitDate: Date
-        let createdAt: Date
+        let visitDate: Date?
+        let createdAt: Date?
+        /// In place of both dates for anyone who isn't a friend.
+        let month: String?
         /// You were there and haven't rated it: not shown until you have.
         let sealed: Bool?
     }
@@ -75,11 +77,11 @@ struct FriendProfile: Decodable {
     let friendCount: Int?
 
     enum CodingKeys: String, CodingKey {
-        case friend, sharing, stats, cities, type, favourites, visits, bothBeenCount, bothBeen, taste, publicProfile, friendCount
+        case friend, person, sharing, stats, cities, type, favourites, visits, bothBeenCount, bothBeen, taste, publicProfile, friendCount
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
-        friend = try c.decode(Friend.self, forKey: .friend)
+        friend = try c.decodeIfPresent(Friend.self, forKey: .friend) ?? c.decode(Friend.self, forKey: .person)   // /people/:id says person
         sharing = try c.decode(Bool.self, forKey: .sharing)
         stats = try c.decodeIfPresent(Stats.self, forKey: .stats)
         cities = try c.decodeIfPresent([CityRow].self, forKey: .cities)
@@ -97,8 +99,9 @@ struct FriendProfile: Decodable {
     /// The visits as the app's own type.
     func friendVisits() -> [FriendVisit] {
         (visits ?? []).filter { $0.sealed != true }.map {
-            FriendVisit(id: $0.visitId, friend: friend, place: $0.place.place, visitDate: $0.visitDate, createdAt: $0.createdAt,
-                        rating: Rating(rawValue: $0.verdict) ?? .solid, note: $0.note ?? "")
+            let day = $0.visitDate ?? $0.month.flatMap(VisitMonth.date) ?? .now
+            return FriendVisit(id: $0.visitId, friend: friend, place: $0.place.place, visitDate: day, createdAt: $0.createdAt ?? day,
+                               rating: Rating(rawValue: $0.verdict) ?? .solid, note: $0.note ?? "", month: $0.visitDate == nil ? $0.month : nil)
         }
     }
 }
@@ -128,7 +131,9 @@ struct FriendSummary {
         cityRows = (p.cities ?? []).sorted { $0.spots > $1.spots }
         type = p.type
         favourites = (p.favourites ?? []).map(\.place)
-        visits = p.friendVisits().sorted { $0.visitDate > $1.visitDate }
+        // Told only the month, the server's order is all there is to go by.
+        let theirs = p.friendVisits()
+        visits = theirs.contains { $0.month != nil } ? theirs : theirs.sorted { $0.visitDate > $1.visitDate }
         bothBeen = p.bothBeen ?? []
         taste = p.taste
         publicProfile = p.publicProfile ?? false; friendCount = p.friendCount
@@ -198,7 +203,35 @@ final class FriendProfiles: ObservableObject {
     func summary(_ f: Friend, store: Store) -> FriendSummary { loaded[f.id] ?? FriendSummary(local: f, store: store) }
 
     /// Sign-out: these were the last person's friends.
-    func reset() { loaded = [:]; fetchedAt = [:] }
+    func reset() { loaded = [:]; fetchedAt = [:]; pages = [:]; gone = [] }
+
+    /// Anyone's page: who they are to you and their numbers, beside the summary above.
+    @Published private(set) var pages: [String: PersonPage] = [:]
+    /// The server says there's nobody there: deleted, or one of you blocked the other.
+    @Published private(set) var gone: Set<String> = []
+    func forget(_ id: String) { loaded[id] = nil; fetchedAt[id] = nil }
+
+    /// The same for anyone, friend or not (GET /people/:id). Says whether it worked.
+    func loadPage(_ f: Friend) async -> Bool {
+        guard API.token != nil else { return false }
+        struct Whole: Decodable {
+            let page: PersonPage, profile: FriendProfile?
+            init(from d: Decoder) throws { page = try PersonPage(from: d); profile = try? FriendProfile(from: d) }
+        }
+        do {
+            let who = Store.shared.owner
+            let (status, data) = try await API.sendReading("GET", "/people/\(f.id)", query: ["tz": TimeZone.current.identifier])
+            guard Store.shared.owner == who, API.token != nil else { return false }
+            if status == 404 { gone.insert(f.id); return true }
+            guard (200..<300).contains(status), let w = try? JSONDecoder.api.decode(Whole.self, from: data) else { return false }
+            Follows.shared.learn(f.id, w.page.relation)
+            gone.remove(f.id)
+            pages[f.id] = w.page
+            if let p = w.profile, w.page.open { loaded[f.id] = FriendSummary(p); bothCounts[f.id] = p.bothBeenCount } else { loaded[f.id] = nil }
+            fetchedAt[f.id] = .now
+            return true
+        } catch { return false }
+    }
 
     /// Something about your friends changed on the server: whatever is on screen is asked for again, the rest when it's opened.
     @Published private(set) var news = 0
@@ -242,6 +275,13 @@ struct FriendProfileView: View {
     @State private var blocking = false
     @State private var camera: MapCameraPosition?
     @EnvironmentObject var session: Session
+    @ObservedObject private var follows = Follows.shared
+    /// Their page couldn't be loaded, and nothing is known about them yet.
+    @State private var failed = false
+    @State private var removing = false
+    private var isFriend: Bool { store.friends.contains { $0.id == friend.id } }
+    private var page: PersonPage? { Follows.on ? profiles.pages[friend.id] : nil }
+    private var first: String { TasteMatch.first(friend.name) }
     #if DEBUG
     struct PreviewCard: Identifiable { let id = UUID(); let card: TasteShareCard }
     @State private var sharePreview: PreviewCard?
@@ -252,7 +292,9 @@ struct FriendProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header(s)
-                if !store.friends.contains(where: { $0.id == friend.id }) && (!store.friends.isEmpty || store.friendsLoaded) {
+                if Follows.on {
+                    person(s)
+                } else if !store.friends.contains(where: { $0.id == friend.id }) && (!store.friends.isEmpty || store.friendsLoaded) {
                     typeHero(s)
                     if store.incoming.contains(where: { $0.id == friend.id }) {
                         note(String(localized: "\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots."))
@@ -267,16 +309,7 @@ struct FriendProfileView: View {
                     typeHero(s)
                     note(String(localized: "Keeps their visits to themselves."))
                 } else {
-                    if let t = taste(s) {
-                        TasteMatchHero(friend: friend, taste: t, onShare: { shareMatch(t) })
-                    }
-                    stats(s)
-                    // What they've been up to comes first; their map, what you share and their type follow.
-                    if s.cityRows.count > 1 { citiesRow(s) }
-                    recent(s)
-                    if !s.visits.isEmpty { mapCard(s) }
-                    if !s.bothBeen.isEmpty { bothBeen(s) }
-                    typeHero(s)
+                    passport(s)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 32)
@@ -289,8 +322,8 @@ struct FriendProfileView: View {
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            if store.friends.contains(where: { $0.id == friend.id }) {
-                if Chats.isOn {
+            if isFriend || page != nil {
+                if isFriend, Chats.isOn {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink(value: Route.chat(friend)) { Image(systemName: "bubble.left").foregroundStyle(Ember.ink) }
                             .accessibilityLabel("Message \(TasteMatch.first(friend.name))")
@@ -299,7 +332,16 @@ struct FriendProfileView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         MenuItems {
-                            MuteButton(friend: friend)
+                            if let page, !isFriend {
+                                if page.relation.youFollow == .following {
+                                    Button(page.muted == true ? "Unmute" : "Mute", systemImage: page.muted == true ? "bell" : "bell.slash") {
+                                        Task { await store.setMuted(friend, page.muted != true); await load() }
+                                    }
+                                }
+                            } else { MuteButton(friend: friend) }
+                            if Follows.on, follows.relation(friend.id)?.followsYou == .following {
+                                Button("Remove follower", systemImage: "person.badge.minus") { removing = true }
+                            }
                             Button("Report", systemImage: "flag") { reporting = true }
                             Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
                         }
@@ -310,14 +352,17 @@ struct FriendProfileView: View {
                             Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
                         }
                     }
-                    .confirmationDialog("Block \(friend.name)? You'll stop being friends and won't see each other's visits.", isPresented: $blocking, titleVisibility: .visible) {
+                    .confirmationDialog(isFriend ? "Block \(friend.name)? You'll stop being friends and won't see each other's visits." : "Block \(friend.name)? You won't see each other on Chili.", isPresented: $blocking, titleVisibility: .visible) {
                         Button("Block", role: .destructive) { Task { await store.block(friend); dismiss() } }
                     }
+                    .confirmationDialog("Remove \(first) as a follower?", isPresented: $removing, titleVisibility: .visible) {
+                        Button("Remove", role: .destructive) { Task { await follows.remove(friend, account: page?.account); await load() } }
+                    } message: { Text(isFriend ? "You'll stop being friends. They aren't told." : "They aren't told.") }
                 }
             }
         }
-        .task(id: profiles.news) { await profiles.load(friend) }
-        .pullToRefresh { await profiles.load(friend, force: true) }
+        .task(id: profiles.news) { await load() }
+        .pullToRefresh { await load(force: true) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in
             TasteSharePreview(card: c.card) { present(c.card) }.environmentObject(store).environmentObject(session)
@@ -330,6 +375,82 @@ struct FriendProfileView: View {
             }
         }
         #endif
+    }
+
+    private func load(force: Bool = false) async {
+        guard Follows.on else { await profiles.load(friend, force: force); return }
+        failed = !(await profiles.loadPage(friend))
+    }
+
+    // MARK: Following
+
+    /// Everything under their name, for anyone at all: friend, follower, or somebody you've just found.
+    @ViewBuilder private func person(_ s: FriendSummary) -> some View {
+        if profiles.gone.contains(friend.id) {
+            note(String(localized: "This person isn't on Chili any more."))
+        } else if let p = page {
+            let now = follows.relation(friend.id) ?? p.relation
+            if p.account != nil, let a = p.followerCount, let b = p.followingCount {
+                FollowNumbers(owner: friend, spots: p.open ? nil : p.spots, followers: a, following: b, open: p.listsOpen)
+            }
+            if now.followsYou == .requested { asksYou }
+            FollowButton(person: friend, chosen: p.account != nil, last: p.relation, wide: true) { Task { await load() } }
+            if isFriend || p.open {
+                if s.sharing { passport(s) } else { typeHero(s); note(String(localized: "Keeps their visits to themselves.")) }
+            } else {
+                locked(p, now)
+            }
+        } else if isFriend {
+            // Friends are kept on this phone, so there's something to show while it loads, or with no connection.
+            if s.sharing { passport(s) } else { typeHero(s); note(String(localized: "Keeps their visits to themselves.")) }
+        } else if failed {
+            LoadFailedRow { await load() }
+        } else {
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
+        }
+    }
+
+    /// They want to follow you: the same cross and tick as in Requests, right where you decide who they are.
+    private var asksYou: some View {
+        HStack(spacing: 12) {
+            Text("\(first) wants to follow you").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            YesNoButton(yes: false, label: String(localized: "Not now, \(friend.name)")) { answer(false) }
+                .accessibilityHint("Hides the request. They aren't told.")
+            YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { answer(true) }
+        }
+        .padding(16)
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+    }
+    private func answer(_ yes: Bool) { Task { await follows.answer(friend, yes: yes); await load() } }
+
+    /// Nothing to see until they say yes: what's closed, and what opens it.
+    private func locked(_ p: PersonPage, _ now: Relation) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: "lock.fill").scaledFont(22, .semibold, cap: 1.35).foregroundStyle(Ember.ink).padding(.bottom, 4)
+            Text(p.account == nil ? "Only friends see their spots" : "This account is private").typo(.group).foregroundStyle(Ember.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(now.youFollow == .requested ? "You've asked. Their spots show up here when they say yes."
+                 : p.account == nil ? "Add them. When they say yes, you see each other's spots." : "Follow them to see their spots and verdicts.")
+                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func passport(_ s: FriendSummary) -> some View {
+        let match = taste(s)
+        if isFriend, let match { TasteMatchHero(friend: friend, taste: match, onShare: { shareMatch(match) }) }
+        stats(s)
+        // What they've been up to comes first; their map, what you share and their type follow.
+        if s.cityRows.count > 1 { citiesRow(s) }
+        recent(s)
+        // Somebody you're only looking at: Follow is the one red thing up there, and a match shows once there is one.
+        if !isFriend, let match, shareCard(match) != nil { TasteMatchHero(friend: friend, taste: match, onShare: { shareMatch(match) }) }
+        if !s.visits.isEmpty { mapCard(s) }
+        if !s.bothBeen.isEmpty { bothBeen(s) }
+        typeHero(s)
     }
 
     // MARK: Taste match
@@ -367,14 +488,31 @@ struct FriendProfileView: View {
                 Avatar(friend: friend, size: 72)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(friend.name).typo(.title).lineLimit(2).minimumScaleFactor(0.7)
+                    if let u = page?.person.username ?? friend.username { Text(verbatim: "@" + u).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                     if let since = s.since, !s.partial {
-                        Text("On Chili since \(since.formatted(.dateTime.month(.wide).year()))").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text("On Chili since \(since.formatted(Self.monthYear))").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
-                    if let n = s.friendCount, store.friends.contains(where: { $0.id == friend.id }) { friendsStat(n, open: s.publicProfile) }
+                    if let k = page?.followedBy, let line = Self.followedBy(k) { Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+                    if page?.account == nil, let n = s.friendCount, isFriend { friendsStat(n, open: s.publicProfile) }
                 }
             }
         }
         .padding(.top, 8)
+    }
+
+    /// The server sends the first of the month to people who aren't friends, so it's read where the server is.
+    private static var monthYear: Date.FormatStyle {
+        var f = Date.FormatStyle.dateTime.month(.wide).year()
+        f.timeZone = .gmt
+        return f
+    }
+
+    /// "Followed by Priya and Arjun": people you follow who follow them.
+    static func followedBy(_ k: PersonPage.Known) -> String? {
+        let names = k.people.map { TasteMatch.first($0.name) }, more = k.count - names.count
+        guard let a = names.first else { return nil }
+        guard names.count > 1 else { return String(localized: "Followed by \(a)") }
+        return more > 0 ? String(localized: "Followed by \(a), \(names[1]) and \(more) more") : String(localized: "Followed by \(a) and \(names[1])")
     }
 
     /// "12 friends": opens their list when their account is public. Private: the number, and a lock saying why not.
@@ -575,6 +713,7 @@ struct FriendProfileView: View {
 struct CompactVisitRow: View {
     let visit: FriendVisit
     private var shortWhen: String {
+        if visit.month != nil { return visit.when }
         let s = Date.now.timeIntervalSince(visit.createdAt)
         if s < 60 { return String(localized: "Now") }
         if s < 3600 { return String(localized: "\(Int(s / 60))m") }
@@ -610,6 +749,7 @@ struct CompactVisitRow: View {
 struct FeedVisitRow: View {
     let visit: FriendVisit
     private var who: String {
+        if visit.month != nil { return "\(TasteMatch.first(visit.friend.name)), \(visit.when)" }
         let cal = Calendar.current, d = visit.visitDate
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
         let day = days < 2 ? MySpotsView.dayTitle(d) : days < 7 ? d.formatted(.dateTime.weekday(.wide)) : MySpotsView.shortDay(d)

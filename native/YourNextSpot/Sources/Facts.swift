@@ -441,15 +441,15 @@ extension Facts {
         if regular(tie)?.place.name != "Liked" { failed.insert("a tie goes to the one you still like") }
         if regular(tie + [v(off, "2026-02-03", "Dinner", .meh)])?.place.name != "Gone off" { failed.insert("more visits still win") }
         // The busiest day: what its circle shows, whatever the meal.
-        func day(_ d: Int, _ moments: [String]) -> [Visit] { moments.enumerated().map { v(liked, String(format: "2026-06-%02d", $0.offset * 7 + d), $0.element, .solid) } }
-        let fri = day(5, ["Dinner", "Dinner"])   // 5 June 2026 is a Friday
+        func on(_ d: Int, _ moments: [String]) -> [Visit] { moments.enumerated().map { v(liked, String(format: "2026-06-%02d", $0.offset * 7 + d), $0.element, .solid) } }
+        let fri = on(5, ["Dinner", "Dinner"])   // 5 June 2026 is a Friday
         if peak(fri) != nil { failed.insert("two Fridays aren't a habit") }
-        if peak(day(5, ["Dinner", "Lunch", "Dinner"])) != Peak(weekdays: [4], visits: 3) { failed.insert("three Fridays name the day") }
-        let sunday = day(7, ["Dinner", "Dinner", "Dinner"]), thursday = day(4, ["Lunch", "Dinner", "Lunch", "Late night"])
+        if peak(on(5, ["Dinner", "Lunch", "Dinner"])) != Peak(weekdays: [4], visits: 3) { failed.insert("three Fridays name the day") }
+        let sunday = on(7, ["Dinner", "Dinner", "Dinner"]), thursday = on(4, ["Lunch", "Dinner", "Lunch", "Late night"])
         if peak(sunday + thursday) != Peak(weekdays: [3], visits: 4) { failed.insert("three Sunday dinners don't beat four Thursdays") }
-        if peak(sunday + day(4, ["Lunch", "Dinner", "Lunch"])) != Peak(weekdays: [3, 6], visits: 6) { failed.insert("two level days share it") }
-        if peak(sunday + day(4, ["Lunch", "Dinner", "Lunch"]) + day(1, ["Lunch", "Lunch", "Lunch"])) != nil { failed.insert("three level days name none") }
-        if person(day(4, ["Lunch", "Lunch", "Dinner", "Dinner"])) != nil { failed.insert("lunch and dinner level is neither's person") }
+        if peak(sunday + on(4, ["Lunch", "Dinner", "Lunch"])) != Peak(weekdays: [3, 6], visits: 6) { failed.insert("two level days share it") }
+        if peak(sunday + on(4, ["Lunch", "Dinner", "Lunch"]) + on(1, ["Lunch", "Lunch", "Lunch"])) != nil { failed.insert("three level days name none") }
+        if person(on(4, ["Lunch", "Lunch", "Dinner", "Dinner"])) != nil { failed.insert("lunch and dinner level is neither's person") }
         // Most obsessed with: the latest verdict, in a row, and level with Home's order.
         func most(_ name: String, _ vs: [Visit], order: [String] = [], _ right: String) {
             let at = Dictionary(uniqueKeysWithValues: spots(vs).map { ($0.key, order.firstIndex(of: $0.place.name) ?? 99) })

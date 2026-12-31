@@ -20,13 +20,13 @@ export const WEB_KINDS: { key: Kind; label: string }[] = [
 ];
 
 export const WEB_WHYS = [
-  { key: "food", label: "The food" },
-  { key: "room", label: "The room" },
+  { key: "food", label: "The food or drinks" },
+  { key: "room", label: "How it looks" },
   { key: "back", label: "I always go back" },
-  { key: "secret", label: "Nobody knows it" },
+  { key: "secret", label: "Not many people know it" },
   { key: "late", label: "It's open late" },
-  { key: "cheap", label: "Cheap and perfect" },
-  { key: "mornings", label: "Weekend mornings" },
+  { key: "cheap", label: "It's cheap and good" },
+  { key: "mornings", label: "Weekend breakfast" },
   { key: "trip", label: "Found it on a trip" },
 ] as const;
 export type WebWhy = (typeof WEB_WHYS)[number]["key"];
@@ -121,7 +121,7 @@ export function typePreview(key: string): Buffer | null {
 }
 
 /** The picture for the page's own link, before anyone has a type. */
-export const askPreview = () => preview("ask", "street", "Name three places you love", ["What's your", "eating type?"], "No download needed");
+export const askPreview = () => preview("ask", "street", "Search for three places you love", ["What's your", "eating type?"], "No app needed");
 
 function preview(id: string, art: string, top: string, lines: string[], bottom: string): Buffer | null {
   const had = previews.get(id);

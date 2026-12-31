@@ -404,10 +404,7 @@ struct FriendProfileView: View {
             }
             if now.followsYou == .requested { asksYou }
             HStack(spacing: 12) {
-                if isFriend, Chats.isOn {
-                    NavigationLink(value: Route.chat(friend)) { Text("Message") }.buttonStyle(.ember(height: 52, wide: true))
-                        .accessibilityLabel("Message \(first)")
-                }
+                if isFriend { MessageButton(friend: friend) }
                 FollowButton(person: friend, chosen: p.account != nil, last: p.relation, height: 52, wide: true) { Task { await load() } }
             }
             if isFriend || p.open {
@@ -417,9 +414,7 @@ struct FriendProfileView: View {
             }
         } else if isFriend {
             // Friends are kept on this phone, so there's something to show while it loads, or with no connection.
-            if Chats.isOn {
-                NavigationLink(value: Route.chat(friend)) { Text("Message") }.buttonStyle(.ember(height: 52, wide: true)).accessibilityLabel("Message \(first)")
-            }
+            MessageButton(friend: friend)
             if s.sharing { passport(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
         } else if failed {
             LoadFailedRow { await load() }

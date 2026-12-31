@@ -27,6 +27,8 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(send.waitForExistence(timeout: 8), "The place isn't in the chat"); look(app, "ready to send")
         send.tap()
         XCTAssertTrue(send.waitForNonExistence(timeout: 5)); sleep(2); look(app, "sent")
+        // Friends said you both want to go, so the day is next, without asking them again.
+        XCTAssertTrue(app.buttons["Pick a day"].waitForExistence(timeout: 5), "It waits for them to say it again")
     }
 
     /// Any place's page starts a plan: you say who with, and the chat opens with the place ready. Back is the place again.

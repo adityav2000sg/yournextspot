@@ -241,7 +241,8 @@ struct MomentView: View {
         let had = visit.orderItems.map(\.label)
         if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
-        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(Money.shown(c, country: visit.place.country)))) }
+        // With company it's your part of the bill: who paid at the table is something else, and may not be said yet.
+        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: store.companyNames(visit).isEmpty ? String(localized: "You paid") : String(localized: "Your share"), kind: .value(Money.shown(c, country: visit.place.country)))) }
         // The headline has already said who, when it could name them all.
         let came = store.companyNames(visit)
         if !came.isEmpty, !(news.kind == .night && came.count <= 2) {

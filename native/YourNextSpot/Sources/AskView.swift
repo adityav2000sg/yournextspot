@@ -27,6 +27,8 @@ struct AskView: View {
     @FocusState private var writing: Bool
     @State private var text = ""
     @State private var typed = 0
+    /// Goes up with each message: a fresh box, one line tall. Emptied, the old one kept the height of what was in it.
+    @State private var sent = 0
     /// Friends picked from the bubbles for this question.
     @State private var named: [Friend] = []
     @State private var path = NavigationPath()
@@ -63,6 +65,8 @@ struct AskView: View {
     @State private var placed = false
     /// The room the conversation has, so the newest question can always sit at the top of it.
     @State private var room: CGFloat = 0
+    /// When they last asked something.
+    @State private var asking = Date.distantPast
 
     /// Part-way through a friend's name: they're offered above the field, in the place of what to ask next.
     private var naming: Bool { writing && !FriendBubbles.fitting(text, store).isEmpty }
@@ -134,7 +138,7 @@ struct AskView: View {
                     Group { if naming && !resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } else { followUps } }
                         .animation(Weight.fade, value: naming)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if resting { bottom = $0 } }
-                    field
+                    Group { if case .consent = talk.stage { AskConsentButtons { yes in Task { await talk.consent(yes) } } } else { field } }
                         // At rest the names float over the foot of the shape, which stays exactly as it was.
                         .overlay(alignment: .top) {
                             VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } }
@@ -192,9 +196,10 @@ struct AskView: View {
             }
             .scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in room = h }
-            .onChange(of: talk.turns.last?.id) { withAnimation(still ? Weight.fade : Weight.settle) { to.scrollTo("now", anchor: .top) } }
+            .onChange(of: talk.turns.last?.id) { asking = .now; withAnimation(still ? Weight.fade : Weight.settle) { to.scrollTo("now", anchor: .top) } }
             // The keyboard going away makes the room taller, and what is said last stays in it.
-            .onChange(of: room) { to.scrollTo("now", anchor: .top) }
+            // Only right after asking: back from a place's page, they're still where they had read to.
+            .onChange(of: room) { if -asking.timeIntervalSinceNow < 2 { to.scrollTo("now", anchor: .top) } }
         }
         .transition(.opacity)
     }
@@ -249,7 +254,9 @@ struct AskView: View {
         let there = (from + to) / 2 - origin - size.height / 2 - middle * k
         let seen = room > 84, known = width > 1 && (!resting || top != nil && bottom != nil)
         return ZStack(alignment: .topLeading) {
-            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen && known, spoken: spoken)
+            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen && known && !(landed && picture != nil), spoken: spoken)
+                // The real picture is up: nothing of the metal under it shows past its edges.
+                .opacity(landed && picture != nil ? 0 : 1)
                 // A tap beside the words puts the keyboard away.
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
             // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
@@ -322,7 +329,7 @@ struct AskView: View {
         Group {
             switch talk.stage {
             case .resting: EmptyView()
-            case .consent: AskConsentWords { yes in Task { await talk.consent(yes) } }.modifier(Rise())
+            case .consent: AskConsentWords().modifier(Rise())
             case .looking(let steps): AskSteps(steps: steps).id(steps)
             case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
@@ -523,7 +530,7 @@ struct AskView: View {
         // It grows with a long question, so all of it can be read, up to four lines.
         return HStack(alignment: .bottom, spacing: 8) {
             // Named here, before its hint: in very large text the hint answered to the name too.
-            TextField("", text: $text, axis: .vertical).accessibilityIdentifier("ask.field")
+            TextField("", text: $text, axis: .vertical).id(sent).accessibilityIdentifier("ask.field")
                 .hint("Ask Chili a question", empty: text.isEmpty, short: "Ask")
                 .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .lineLimit(1...4).focused($writing).submitLabel(.send)
@@ -571,7 +578,7 @@ struct AskView: View {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         // One whose name was typed away again isn't meant any more.
         let who = named.filter { FriendTyping.fold(q).contains(FriendTyping.fold($0.name)) }
-        writing = false; text = ""; landed = false; picture = nil; named = []
+        writing = false; text = ""; sent += 1; landed = false; picture = nil; named = []
         Task { await talk.ask(q, who) }
     }
 

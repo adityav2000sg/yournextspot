@@ -24,7 +24,14 @@ final class TripDesk: ObservableObject {
     /// The one being made. Back takes it away, and that stops the build.
     @Published var order: TripOrder?
     /// What's in the field on Trips. It's there until a trip has been made of it: going back never loses it.
-    @Published var draft = ""
+    @Published var draft = "" { didSet { if draft != oldValue { UserDefaults.standard.set(draft, forKey: Self.draftKey) } } }
+    private static let kept = "trip.draft."
+    private static var draftKey: String { kept + (Session.shared.user?.id ?? "-") }
+    /// Still there after iOS has closed Chili, for whoever is signed in.
+    func recall() { if draft.isEmpty, let s = UserDefaults.standard.string(forKey: Self.draftKey), !s.isEmpty { draft = s } }
+    /// "Not now" to the calendar: said once while planning. Trips itself still has the way to it.
+    private static var noKey: String { kept + "noCalendar." + (Session.shared.user?.id ?? "-") }
+    var noCalendar: Bool { get { UserDefaults.standard.bool(forKey: Self.noKey) } set { UserDefaults.standard.set(newValue, forKey: Self.noKey) } }
     /// The same for "What's changing?", by trip.
     var changes: [String: String] = [:]
     /// The trip is there, so what it was made of can go.
@@ -32,7 +39,11 @@ final class TripDesk: ObservableObject {
         if draft.trimmingCharacters(in: .whitespacesAndNewlines) == o.sentence { draft = "" }
         if let id = o.changes { changes[id] = nil }
     }
-    func reset() { draft = ""; changes = [:] }
+    /// Signed out: none of it stays on the phone.
+    func reset() {
+        draft = ""; changes = [:]
+        for k in UserDefaults.standard.dictionaryRepresentation().keys where k.hasPrefix(Self.kept) { UserDefaults.standard.removeObject(forKey: k) }
+    }
 
     /// Goes up when Ask hands one over: Trips opens out of the shape that fell into its tab.
     @Published private(set) var arrivals = 0

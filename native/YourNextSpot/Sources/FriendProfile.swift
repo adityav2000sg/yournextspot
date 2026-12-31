@@ -322,6 +322,7 @@ struct FriendProfileView: View {
                 } else if !s.sharing {
                     note(String(localized: "Keeps their visits to themselves."))
                 } else {
+                    MessageButton(friend: friend)
                     passport(s)
                 }
             }

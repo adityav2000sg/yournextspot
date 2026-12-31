@@ -167,6 +167,15 @@ final class MenuUITests: XCTestCase {
             let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
             if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1) }
             print("NAME", n, name.frame, "of", app.frame)
+            // Scrolled a little: Add photo is gone before it slides under the round buttons.
+            let add = app.buttons["Add photo"], share = app.buttons["Share and more"].firstMatch
+            XCTAssertTrue(add.isHittable, "No way to add a photo")
+            for k in 0..<6 where add.exists && add.isHittable {
+                XCTAssertGreaterThan(add.frame.minY, share.frame.maxY, "Add photo is under the round buttons")
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -45)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(1)
+                shot("street-\(n)-up-\(k)")
+            }
             for _ in 0..<3 { down() }
             shot("street-\(n)-below")
         }

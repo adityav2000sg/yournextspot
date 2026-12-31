@@ -7,7 +7,7 @@ final class FriendPageUITests: XCTestCase {
 
     private func open(_ id: String) {
         app = XCUIApplication()
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(en)", "-AppleLocale", "en_SG", "-tab", "friends", "-friend", id]
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(en)", "-AppleLocale", "en_SG", "-tab", "friends", "-friend", id, "-store", "SGP", "-freshStart"]
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
     }

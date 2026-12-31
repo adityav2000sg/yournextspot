@@ -31,7 +31,6 @@ final class AskConsent: ObservableObject {
 
 /// Before the first question goes anywhere: what is sent, to whom, and a yes or a no.
 struct AskConsentWords: View {
-    var done: (Bool) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Before we start").typo(.title).foregroundStyle(Ember.ink)
@@ -42,13 +41,24 @@ struct AskConsentWords: View {
                 Text("Privacy policy").font(Typo.secondary).foregroundStyle(Ember.link).frame(minHeight: 44).contentShape(Rectangle())
             }
             .accessibilityIdentifier("ask.consent.policy")
-            EmberButton(title: String(localized: "Sounds good")) { done(true) }.padding(.top, 8).accessibilityIdentifier("ask.consent.yes")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The yes and the no, at the foot of the page in the text box's place: both in sight whatever the size of the words above.
+struct AskConsentButtons: View {
+    var done: (Bool) -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            EmberButton(title: String(localized: "Sounds good")) { done(true) }.accessibilityIdentifier("ask.consent.yes")
             Button { done(false) } label: {
                 Text("Not now").font(Typo.body).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.pressable).padding(.top, 8).accessibilityIdentifier("ask.consent.no")
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+        .background(AskShapeView.ground)
     }
 }
 

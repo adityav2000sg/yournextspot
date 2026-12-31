@@ -113,11 +113,22 @@ final class AskTalk: ObservableObject {
     private var lastSuggested: [String] { turns.dropLast().suffix(3).reversed().map { Self.suggested($0.reply) }.first { !$0.isEmpty } ?? [] }
     private var suggested: [String] { Array(turns.flatMap { Self.suggested($0.reply) }.suffix(60)) }
 
+    /// Every place suggested in this conversation that they got to see and that suits what they're after now.
+    private var shown: [AskReply.Pick] {
+        var all: [AskReply.Pick] = []
+        for t in turns where t.isOpen {
+            for p in t.reply?.picks ?? [] where p.spot.vote.kind != "own" && asked?.suits(p.spot.kind) != false && !all.contains(where: { $0.id == p.id }) { all.append(p) }
+        }
+        return all
+    }
+    static var those: String { String(localized: "Show those again") }
+    static var anyPrice: String { String(localized: "Any price") }
+
     /// Goes up when an answer lands.
     @Published var turn = 0
     private var last: AskFilters?
     /// What the answer on screen was asked with, understood or guessed.
-    private var asked: AskFilters?
+    var asked: AskFilters?
     var run = 0
     /// A booking that asked "which place?" or "which one?": what it already knows.
     var halfTable: BookingNote?
@@ -142,31 +153,51 @@ final class AskTalk: ObservableObject {
     func ask(_ raw: String, _ friends: [Friend] = []) async {
         let q = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
         guard !q.isEmpty else { return }
+        // "Try again" under an answer that didn't come: the same message, not a new one.
+        if q == Self.again, case .answered(let r) = stage, r.more.contains(Self.again), let t = turns.last { turns.removeLast(); stage = .resting; return await ask(t.question, chosen) }
         run += 1
         let me = run, store = Store.shared, started = Date.now
         // Kept through the yes to Claude: asking again right after must not lose it.
-        if case .answered(let r) = stage { if !r.isTalk { before = r } } else if case .resting = stage { before = nil }
+        if case .answered(let r) = stage { if !r.isTalk, !r.more.contains(Self.again) { before = r } } else if case .resting = stage, turns.isEmpty { before = nil }
         question = q; chosen = friends
         begin(q)
         // Offline there's nothing to send, so nothing to ask about yet.
         if AskConsent.shared.said == nil, Self.canSend { stage = .consent; return }
+        // The two ways on when a list has run out. Chili wrote these words, so there's nothing to work out.
+        if q == Self.those, !shown.isEmpty {
+            stage = .answered(AskReply(pose: .holding(.pin), title: q, before: String(localized: "Here's everything I suggested, first to last."), picks: shown))
+            turn += 1
+            return
+        }
         stage = .looking([String(localized: "Reading that")])
-        let understood = await Self.understand(q, last, said: said(besidesLast: true), shown: lastSuggested)
+        let understood: AskFilters?
+        if q == Self.anyPrice, var was = asked, was.intent == .places { was.price = "any"; was.isNew = false; understood = was }
+        else { understood = await Self.understand(q, last, said: said(besidesLast: true), shown: lastSuggested) }
         guard me == run else { return }
         var f = understood ?? AskFilters()
+        // A day, an hour or a number they plainly said is never lost, whoever read the rest.
+        if understood?.intent == .book, f.booking != "show", let b = BookingAsk.read(q, today: TripDay(.now, .current)) {
+            if f.from.isEmpty, let d = b.want.day { f.from = d.description; f.to = f.from }
+            if f.time?.isEmpty != false { f.time = b.want.clock }
+            if f.party == 0 { f.party = b.want.party }
+        }
         if understood == nil {
             f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q)
             // An allergy wins over everything, a booking over the rest.
             if f.intent != .safety, Tables.isOn, let b = BookingAsk.read(q, today: TripDay(.now, .current)) { f = Self.filters(b, AskGuess.places(q)) }
             if f.intent == .places { f = AskGuess.places(q) }
             if f.intent == .friends { f.where = AskGuess.city(q) }
-            // The two offered under picks mean the ones on screen.
+            // The ones offered under picks mean the ones on screen, tapped or typed, and so does "with my wife".
+            func says(_ s: String) -> Bool { AskDiary.fold(q) == AskDiary.fold(s) }
             if let was = asked, was.intent == .places {
-                if q == String(localized: "Cheaper") { f = was; f.price = "cheap" }
-                else if q == String(localized: "Somewhere new") { f = was; f.isNew = true }
-                else if q == String(localized: "Something else") { f = was }
+                if says(String(localized: "Cheaper")) { f = was; f.price = "cheap" }
+                else if says(String(localized: "Somewhere new")) { f = was; f.isNew = true }
+                else if says(String(localized: "Something else")) { f = was }
+                else if AskGuess.isCompany(q), f.intent == .memory { f = was; f.party = AskGuess.party(q) }
             }
         }
+        // "Dinner with Priya" is a visit when there's one that fits, and otherwise somewhere to go.
+        if understood == nil, f.intent == .memory, AskGuess.isOuting(q), HistorySearch.find(q, in: store).isEmpty { f = AskGuess.places(q) }
         // "On my own" is read here: it's about them, so the answer starts from their own places.
         if AskSolo.asks(q) {
             if f.intent == .places { f.party = 1 }
@@ -193,7 +224,8 @@ final class AskTalk: ObservableObject {
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
         // A hello or a thank you in between changes nothing: "cheaper" after it still means the places before it.
-        if !reply.isTalk { last = named ? f : understood ?? (f.intent == .book ? f : nil); asked = f }
+        // Nor does one that couldn't be read: the dinner they were planning is still the dinner.
+        if !reply.isTalk { last = named ? f : understood ?? (f.intent == .book || f.intent == .places ? f : last); if understood != nil || f.intent != .memory { asked = f } }
         stage = .answered(reply)
         turn += 1
     }
@@ -315,6 +347,7 @@ final class AskTalk: ObservableObject {
             let hits = HistorySearch.find(q, in: s).map(\.visit)
                 .filter { v in chosen.isEmpty || { let there = AskVisit(v, friends: s.friends).peopleIds; return chosen.allSatisfy { there.contains($0.id) } }() }
                 .filter { seen.insert($0.place.id).inserted }
+            if hits.isEmpty, !AskGuess.remembers(q) { return unread() }
             return hits.isEmpty ? missing(f, diary) : hits.count == 1 ? one(hits[0], mayDiffer: false) : several(hits, total: hits.count, sure: true)
         }
         // A count can't be guessed from loose words.
@@ -548,17 +581,23 @@ final class AskTalk: ObservableObject {
         body.not = suggested; body.said = said(besidesLast: false); body.today = Visit.dayKey(.now)
         guard let out: PlacesOut = try? await API.call("POST", "/ask/places", body: body, timeout: 20) else { return theirs() ?? trouble() }
         let mine = alone ? Self.mine(f, q, body, s) : nil
-        var picks = [mine].compactMap { $0 }
+        var picks = [mine].compactMap { $0 }, lost: [AskReply.Pick] = []
         // In order, and only until there are three: each one has to be a real place on the map.
-        for spot in out.spots where picks.count < 3 && !spot.votes.isEmpty {
+        for spot in out.spots where picks.count < 3 && !spot.votes.isEmpty && f.suits(spot.kind) {
             // One Apple Maps doesn't have keeps its name and its city, and no pin. It's never swapped for another.
             let p = await Self.find(spot, body) ?? Place(id: "listed|\(spot.name)|\(body.city)", name: spot.name, experience: Experience(rawValue: spot.kind) ?? .restaurant, cuisine: "", area: "", lat: 0, lng: 0, city: body.city, country: body.country ?? "")
-            if !picks.contains(where: { $0.place.id == p.id || Outlet.same($0.place, p) }) { picks.append(.init(spot: spot, place: p)) }
+            guard !picks.contains(where: { $0.place.id == p.id || Outlet.same($0.place, p) }) else { continue }
+            let one = AskReply.Pick(spot: spot, place: p)
+            if one.onMaps { picks.append(one) } else { lost.append(one) }
         }
+        // One that can't be opened only when there aren't three that can.
+        picks += lost.prefix(max(0, 3 - picks.count))
         let there = f.where.ifEmpty(body.city)
         guard let best = picks.first else {
-            if !body.not.isEmpty, out.spots.isEmpty {
-                return AskReply(pose: .holding(.ring), title: String(localized: "Those were all I'd vouch for."), lines: [String(localized: "Anything else would be a guess. Try another dish, another area or another city.")])
+            if !body.not.isEmpty, !out.spots.contains(where: { f.suits($0.kind) }) {
+                return AskReply(pose: .holding(.ring), title: String(localized: "Those were all I'd vouch for."), lines: [String(localized: "Anything else would be a guess. Try another dish, another area or another city.")],
+                                action: out.nearby.map { (.tryCity($0.city, $0.country), String(localized: "Try \($0.city)")) },
+                                more: (f.price == "any" ? [] : [Self.anyPrice]) + (shown.isEmpty ? [] : [Self.those]))
             }
             return AskReply(pose: .holding(.ring), title: String(localized: "No votes in \(there)."),
                             lines: [f.dishes.first.map { String(localized: "Nobody I'd trust has vouched for \($0) there, so I won't guess.") } ?? String(localized: "Nobody I'd trust has been yet, so I won't guess.")],
@@ -574,7 +613,7 @@ final class AskTalk: ObservableObject {
         else if picks.count < 3, say == nil { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
-        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: say ?? (mine == nil ? Self.whose(out.spots, picks, there, body, s) : Self.rest(picks)), picks: picks,
+        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: say ?? (mine == nil ? Self.whose(out.spots, picks, there, body, s, friendsSaid: turns.contains { $0.reply?.picks.contains { $0.spot.votes.contains { $0.kind == "friend" } } == true }) : Self.rest(picks)), picks: picks,
                         more: [String(localized: "Something else")] + (f.price == "cheap" ? [] : [String(localized: "Cheaper")]) + (f.isNew ? [] : [String(localized: "Somewhere new")]) + (Tables.isOn && picks.contains(where: \.onMaps) ? [String(localized: "Book a table")] : []) + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true, cautious: !out.unproven.isEmpty)
     }
 
@@ -620,7 +659,7 @@ final class AskTalk: ObservableObject {
 
     /// Somewhere new to them, friends who have or haven't, or no friends at all: said plainly. "Logged", never "been",
     /// because that's all Chili knows, and nothing here can give away a friend who keeps visits private.
-    private static func whose(_ spots: [AskSpot], _ picks: [AskReply.Pick], _ city: String, _ b: PlacesBody, _ s: Store) -> String? {
+    private static func whose(_ spots: [AskSpot], _ picks: [AskReply.Pick], _ city: String, _ b: PlacesBody, _ s: Store, friendsSaid: Bool) -> String? {
         if spots.contains(where: { $0.votes.contains { $0.kind == "friend" } }) {
             guard let lat = b.lat, let lng = b.lng else { return nil }
             let at = CLLocation(latitude: lat, longitude: lng)
@@ -631,7 +670,8 @@ final class AskTalk: ObservableObject {
         let who = [("chili", String(localized: "people on Chili")), ("guide", String(localized: "the big lists")), ("crowd", String(localized: "people on Google"))].filter { kinds.contains($0.0) }.map(\.1)
         guard !who.isEmpty else { return nil }
         let from = who.formatted(.list(type: .and))
-        return s.friends.isEmpty ? String(localized: "These come from \(from).") : String(localized: "No friend has a favourite in \(city) yet. These come from \(from).")
+        // A friend's favourite was among the ones already suggested: saying nobody has one wouldn't be true.
+        return s.friends.isEmpty || friendsSaid ? String(localized: "These come from \(from).") : String(localized: "No friend has a favourite in \(city) yet. These come from \(from).")
     }
 
     private static func find(_ s: AskSpot, _ b: PlacesBody) async -> Place? {
@@ -654,11 +694,19 @@ final class AskTalk: ObservableObject {
         return p
     }
 
+    static var again: String { String(localized: "Try again") }
+    /// Only the words were matched, and nothing logged has them. That's all it knows, so that's all it says.
+    private func unread() -> AskReply {
+        if !Connectivity.shared.online {
+            return AskReply(pose: .declining(.drop), title: String(localized: "You're offline."), lines: [String(localized: "I looked for those words in your visits and found nothing. Ask me again when you have a signal.")], more: [Self.again])
+        }
+        return AskReply(pose: .declining(.question), title: String(localized: "I couldn't read that one."), lines: [String(localized: "Tell me a dish, a place or a person you remember, or ask me where to eat.")], more: AskConsent.shared.isYes ? [Self.again] : [String(localized: "Where should I eat now?")])
+    }
     func offline() -> AskReply {
-        AskReply(pose: .declining(.drop), title: String(localized: "You're offline."), lines: [String(localized: "Picks need a signal. Everything you've logged is on your phone, so ask me about that.")])
+        AskReply(pose: .declining(.drop), title: String(localized: "You're offline."), lines: [String(localized: "Picks need a signal. Everything you've logged is on your phone, so ask me about that.")], more: [Self.again])
     }
     func trouble() -> AskReply {
-        AskReply(pose: .declining(.drop), title: String(localized: "That didn't come through."), lines: [String(localized: "Ask me again in a moment. This one didn't count.")])
+        AskReply(pose: .declining(.drop), title: String(localized: "That didn't come through."), lines: [String(localized: "Ask me again in a moment. This one didn't count.")], more: [Self.again])
     }
 
     /// Questions to start with, made from what's really logged so tapping one always finds something.

@@ -72,13 +72,23 @@ object Follows {
     /** Everyone waiting for your yes to follow you. Friend requests from before are in Store.incoming. */
     var asking by mutableStateOf(listOf<PersonCard>()); private set
 
-    fun reset() { known = emptyMap(); asking = emptyList() }
+    /** The ones you said yes to while looking. The server no longer lists them, but their row stays, so Follow back can't vanish under your thumb. They go when you leave. */
+    private var answered = setOf<String>()
+    private var looking = setOf<String>()
+
+    fun reset() { known = emptyMap(); asking = emptyList(); answered = emptySet() }
+    /** Friends' card and the requests page both show these rows. Going from one to the other isn't leaving. */
+    fun opened(page: String) { looking = looking + page }
+    fun left(page: String) {
+        looking = looking - page; if (looking.isNotEmpty() || answered.isEmpty()) return
+        asking = asking.filter { it.id !in answered }; answered = emptySet()
+    }
 
     /** Friends are known best by the friends list; anyone else as last heard. */
     fun relation(id: String): Relation? = if (Store.friends.any { it.id == id }) Relation.friend else known[id]
     fun learn(id: String, r: Relation?) { if (r != null && known[id] != r) known = known + (id to r) }
     fun learn(people: List<PersonCard>) { for (p in people) learn(p.id, p.relation) }
-    fun drop(id: String) { known = known - id; asking = asking.filter { it.id != id } }
+    fun drop(id: String) { known = known - id; answered = answered - id; asking = asking.filter { it.id != id } }
 
     /** Still waiting for an answer. One just answered stays in `asking`, so its row can offer Follow back. */
     val waiting: List<PersonCard> get() = asking.filter { relation(it.id)?.followsYou == Relation.Step.Requested }
@@ -95,10 +105,13 @@ object Follows {
         }
         val r = got ?: return
         if (Store.owner != who) return
-        val people = lossyList<PersonCard>(r.field("people"))
+        // An answer that left the server before your yes reached it still calls them waiting: your yes is newer.
+        val people = lossyList<PersonCard>(r.field("people")).filter { it.id !in answered }
         val old = Store.incoming.map { it.id }.toSet(); val gone = Store.hiddenPeople
         learn(people)
-        asking = people.filter { it.id !in old && it.id !in gone }
+        val now = people.filter { it.id !in old && it.id !in gone }.toMutableList()
+        asking.forEachIndexed { i, p -> if (p.id in answered && p.id !in gone) now.add(minOf(i, now.size), p) }
+        asking = now
     }
 
     /** Follow, or ask to. Says where that left the two of you, null when it didn't go through. */
@@ -148,6 +161,7 @@ object Follows {
     suspend fun answer(p: Friend, yes: Boolean) {
         val was = known[p.id] ?: Relation(followsYou = Relation.Step.Requested)
         known = known + (p.id to was.copy(followsYou = if (yes) Relation.Step.Following else Relation.Step.None))
+        if (yes && looking.isNotEmpty()) answered = answered + p.id
         val ok = Store.saving(L("That didn't go through.")) {
             if (yes) {
                 val r = Api.call<StatusSaid>("POST", "/followers/${p.id}/accept", noBody)
@@ -158,7 +172,7 @@ object Follows {
             }
             Session.refresh()
         }
-        if (!ok) known = known + (p.id to was)
+        if (!ok) { known = known + (p.id to was); answered = answered - p.id }
     }
 
     /** "Your 2 waiting requests will be accepted." Going public says yes to everyone waiting. Empty when nobody is. */

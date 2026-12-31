@@ -85,6 +85,7 @@ fun OutingsHost(resumed: Boolean) {
     val r = AppRouter
     OutingInviteSheet(r.openOuting) { r.openOuting = null }
     RevealSheet(r.reveal) { r.reveal = null }
+    com.adityavaidya.chili.app.friends.InviteAskHost()
     com.adityavaidya.chili.app.chats.ShareInSheet()
     com.adityavaidya.chili.app.chats.SendPlaceSheet(ChatStage.sending) { ChatStage.sending = null }
     // Chats: whether they're open where you are, and what's new, while Chili is on screen.

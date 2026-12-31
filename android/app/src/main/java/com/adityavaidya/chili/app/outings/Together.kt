@@ -99,7 +99,7 @@ fun FirstThatFits(modifier: Modifier = Modifier, vararg options: @Composable () 
 }
 
 @Composable
-private fun GuestFace(g: String) = Box(Modifier.size(40.dp).background(Ember.ink.copy(alpha = 0.07f), CircleShape), Alignment.Center) { Text(g.take(1).uppercase(), style = Typo.headline, color = Ember.ink2) }
+internal fun GuestFace(g: String) = Box(Modifier.size(40.dp).background(Ember.ink.copy(alpha = 0.07f), CircleShape), Alignment.Center) { Text(g.take(1).uppercase(), style = Typo.headline, color = Ember.ink2) }
 
 @Composable
 private fun GuestRow(g: String, o: Outing, v: Visit) {

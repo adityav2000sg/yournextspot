@@ -215,6 +215,7 @@ fun RequestRow(friend: Friend, onAccepted: (Friend) -> Unit) {
 @Composable
 fun RequestsCard(modifier: Modifier = Modifier, onAccepted: (Friend) -> Unit) {
     val pages = LocalPages.current
+    androidx.compose.runtime.DisposableEffect(Unit) { Follows.opened("card"); onDispose { Follows.left("card") } }
     // Asking to follow you, then asking to be friends (an older app, or before you chose an account).
     val asks = Follows.asking.take(2); val friends = Store.incoming.take(2 - asks.size)
     val n = Store.incoming.size + Follows.asking.size; val waiting = Store.incoming.size + Follows.waiting.size; val all = n > 2 || Store.outgoing.isNotEmpty()
@@ -265,6 +266,7 @@ fun RequestsView() {
     var adding by remember { mutableStateOf(false) }
     val accepted: (Friend) -> Unit = { pages.push(Route.Person(it)) }
     LaunchedEffect(Unit) { Store.pullFriends() }
+    androidx.compose.runtime.DisposableEffect(Unit) { Follows.opened("page"); onDispose { Follows.left("page") } }
     val asking = Follows.asking; val incoming = Store.incoming; val outgoing = Store.outgoing
     ListPage(L("Requests"), hidesTabBar = false, refresh = { Store.pullFriends() }, top = 12.dp) {
         if (asking.isNotEmpty()) {

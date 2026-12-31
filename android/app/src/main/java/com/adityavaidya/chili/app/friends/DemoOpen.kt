@@ -15,7 +15,8 @@ object DemoOpen {
         delay(1500); OutingStore.load(); TabStore.load(); delay(300)
         val f = Store.friends; val push = { p: Page -> AppRouter.open(p) }; val r = AppRouter
         when (name) {
-            "friend" -> f.firstOrNull()?.let { push(Route.Person(it)) }
+            "friend" -> f.firstOrNull()?.let { push(Route.Person(it)) }; "friendsoon" -> f.firstOrNull { it.id == "f-arjun" }?.let { push(Route.Person(it)) }
+            "bothbeen" -> f.firstOrNull { it.id == "f-priya" }?.let { push(BothBeenPage(it, FriendProfiles.summary(it).bothBeen)) }
             "activity" -> push(ActivityPage); "requests" -> push(RequestsPage); "feed" -> push(FriendFeedPage); "all" -> push(AllFriendsPage)
             "followers" -> push(Route.Follows(null, true)); "crew" -> push(Route.Crew("demo-crew"))
             "visit" -> Store.friendVisits.firstOrNull()?.let { push(Route.TheirVisit(it)) }
@@ -26,6 +27,7 @@ object DemoOpen {
             "crewchat", "crewdoor" -> { if (name == "crewdoor") { Chats.demoFlags.add("door"); Chats.demoAgain() }; push(Route.Chat(crewFriend("demo-crew", "Thursday dinner lot"))) }
             "chats", "chatsold", "chatold" -> { if (name != "chats") { Chats.demoFlags.add("old"); Chats.demoAgain() }; if (name == "chatold") f.firstOrNull { it.id == "f-mei" }?.let { push(Route.Chat(it)) } else push(com.adityavaidya.chili.app.chats.ChatsPage) }
             "chatempty" -> f.firstOrNull { it.id == "f-arjun" }?.let { push(Route.Chat(it)) }
+            "crewask" -> InviteWaiting.save(InviteAsk("DEMO", null, "demodemodemodemo")); "invite" -> InviteWaiting.save(InviteAsk("PRIYA1"))
             "money" -> push(com.adityavaidya.chili.app.money.MoneyPage)
             "sharein", "shareone" -> com.adityavaidya.chili.app.chats.ShareIn.seedDemo(name == "shareone")
             "send" -> com.adityavaidya.chili.app.chats.ChatStage.sending = Store.visits.firstOrNull()?.place

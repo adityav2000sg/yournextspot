@@ -63,5 +63,5 @@ object AppRouter {
     data class Joined(val id: String, val name: String)
     data class Best(val kind: Experience? = null, val cuisine: String? = null)
     /** A visit to finish on the full card: one of yours, or a shared visit you're adding yours to. */
-    data class FullCard(val visitId: String? = null, val outingId: String? = null)
+    data class FullCard(val visitId: String? = null, val outingId: String? = null, val place: com.adityavaidya.chili.core.Place? = null, val date: java.time.Instant? = null)
 }

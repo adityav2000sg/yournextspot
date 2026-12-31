@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
@@ -321,6 +322,7 @@ object Sf {
         "menucard" to Icons.Rounded.MenuBook,
         "message" to Icons.Rounded.Sms,
         "minus" to Icons.Rounded.Remove,
+        "largecircle.fill.circle" to Icons.Filled.RadioButtonChecked,
         "minus.circle" to Icons.Outlined.RemoveCircleOutline,
         "moon.stars.fill" to Icons.Filled.NightsStay,
         "nosign" to Icons.Rounded.Block,

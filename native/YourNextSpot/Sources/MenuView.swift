@@ -148,13 +148,14 @@ struct HadDish: Identifiable, Hashable {
         var out: [HadDish] = []
         for v in history {
             var seen = Set<String>()
-            for item in v.orderItems {
-                let n = item.name, k = MenuReading.key(n)
+            // "Negroni, Tiramisu" typed as one line is two dishes, as on their own pages (BestDish).
+            for (n, star) in v.orderItems.flatMap({ item in BestDish.split(item.name).map { ($0, item.star) } }) {
+                let k = MenuReading.key(n)
                 guard !k.isEmpty else { continue }
                 if let i = out.firstIndex(where: { $0.id == k }) {
                     if seen.insert(k).inserted { out[i].times += 1 }
-                    out[i].star = out[i].star || item.star
-                } else { seen.insert(k); out.append(HadDish(name: n, times: 1, star: item.star)) }
+                    out[i].star = out[i].star || star
+                } else { seen.insert(k); out.append(HadDish(name: n, times: 1, star: star)) }
             }
         }
         return out.enumerated().sorted { a, b in

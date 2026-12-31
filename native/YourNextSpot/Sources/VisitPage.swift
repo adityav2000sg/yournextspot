@@ -49,13 +49,16 @@ struct DishPage: View {
     let key: String
     @EnvironmentObject private var store: Store
     @State private var dish: BestDish?
+    @State private var looked = false
     var body: some View {
         VStack(spacing: 0) {
-            if let dish { BestDishPlacesView(dish: dish) } else { Theme.ground }
+            if let dish { BestDishPlacesView(dish: dish) } else if looked {
+                Text("None of your visits have this dish any more.").font(.system(.body)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center).padding(.horizontal, Theme.margin)
+            } else { Theme.ground }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
-        .task(id: store.visits.count) { dish = BestDish.make(store.visits, store: store).first { $0.id == key } }
+        .task(id: store.visits.count) { dish = BestDish.make(store.visits, store: store).first { $0.id == key }; looked = true }
     }
 }
 

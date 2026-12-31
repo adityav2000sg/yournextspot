@@ -462,7 +462,7 @@ struct PlacePage: View {
                         NavigationLink(value: Route.dish(BestDish.key(d.name))) {
                             MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "", opens: true)
                         }
-                        .buttonStyle(.row)
+                        .buttonStyle(.row).accessibilityIdentifier("place.dish")
                     }
                 }
                 if had.count > shown.count {

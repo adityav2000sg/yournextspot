@@ -87629,6 +87629,35 @@
         }
       }
     },
+    "Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus fotos tienen copia en tu cuenta. Solo las ves tú y los amigos con los que compartes una visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas fotos têm backup na sua conta. Só você e os amigos de uma visita compartilhada podem ver."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas fotos estão guardadas na tua conta. Só tu e os amigos de uma visita partilhada as podem ver."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopia zdjęć jest na twoim koncie. Widzisz je tylko ty i znajomi ze wspólnej wizyty."
+          }
+        }
+      }
+    },
     "Your photos are backed up to your account and only you can see them.": {
       "extractionState": "manual",
       "localizations": {

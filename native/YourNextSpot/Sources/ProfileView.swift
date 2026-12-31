@@ -537,6 +537,8 @@ struct PrivacyPage: View {
                       : session.user?.shareVisits != false && session.user?.account == "private" ? "Your photos are backed up to your account. Your followers can see them on your visits."
                       : session.user?.photosShown == true && session.user?.shareVisits != false
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
+                      : session.user?.shareVisits != false && session.user?.account == nil
+                      ? "Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink)
                 Label("We store your photos and videos securely, never sell them or use them for ads, and you can delete them at any time.", systemImage: "checkmark.shield.fill")

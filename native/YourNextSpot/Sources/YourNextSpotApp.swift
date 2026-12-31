@@ -354,6 +354,8 @@ struct RootView: View {
             guard phase == .active, !AppConfig.demo else { return }
             while !Task.isCancelled {
                 let b = await Pulse.beat()
+                // Just opened: Chili's own first load goes ahead, and nothing opens over the launch.
+                if b.first { try? await Task.sleep(for: .seconds(3)) }
                 if b.changed || store.friendsLoadFailed, !Task.isCancelled {
                     await store.pullFriends()
                     FriendProfiles.shared.changed()

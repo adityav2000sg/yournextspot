@@ -15,7 +15,7 @@ import { CARD_COLOURS } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
 import { guestLinkExpired, guestsBesides, shares, type Bill } from "../lib/outings.js";
 import { debtsOf, nameKey, shareKey, showMoney, toCents, userKey } from "../lib/tab.js";
-import { APPLE_LICENCE, termsBody, termsFrom } from "../lib/terms.js";
+import { APPLE_LICENCE, TERMS_UPDATED, termsBody, termsFrom } from "../lib/terms.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -211,9 +211,10 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>If a friend sends you a link to a visit you shared, its page shows who sent it, the place, the day, how many of you were there, whether your friend has rated it and added photos (never what they said, or the photos), and your part of the bill if there is one, so keep the link to yourself. It works for one person, and stops after 60 days. Until 30 December 2026 you could also rate the visit on that page. If you did, we keep that verdict with the name your friend typed for you, and your friend and the others who were there can see it. It's deleted with the visit, or when your friend takes your name off it.</p>
 <h2>Likes, comments, crews and shared lists</h2>
 <p>Likes and comments you leave on a visit are seen by the person whose visit it is and by everyone who can see that visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed. Whoever at Chili deals with a report can see who sent it. The person it's about is never told.</p>
-<h2>Messages between friends</h2>
+<h2>Messages between friends and in crews</h2>
 <p>In versions of Chili with chats, you can write to a friend and send them places. Only the two of you see that chat, and only while you're friends. We keep what you send (your words, the place, any link with it, your reactions, who wants to go and the day you pick) on our servers so it's on both phones. We also keep how far each of you has got in the chat, so you can see that a message has arrived or been read. You can switch off read in Chili, and then neither of you sees it. Messages are encrypted on their way to us, but they aren't end-to-end encrypted: if someone reports one, an editor reads that message to deal with it, and a word filter checks messages as they're sent. We don't read your chats otherwise, and nothing in them is used for ads. Alerts about a message pass through Apple and can show its words; you can switch them off.</p>
 <p>Take back a message and it goes from both phones. If you delete your account, your chats go with it. A message someone reported stays on the report. Our nightly backups are deleted after 30 days, so a copy can last that long there.</p>
+<p>A crew can have a chat too. A crew can include people who aren't your friends, and being in one doesn't put you in its chat: you choose to join it. Everybody in the chat sees your name, your photo and what you write there, except somebody you've blocked or who has blocked you, and people only see what's written after they joined. We keep the places, votes and trips sent in it like any other message. A trip goes with its days and places, and with nothing from your calendar. If you leave, what you wrote stays for the people who were there, and you can take it back before you go. If somebody reports a crew, its name, who is in it and its latest messages go to the person who deals with reports.</p>
 <h2>Links you share with Chili</h2>
 <p>Share a TikTok or a web page with Chili and our server reads its title and caption to look for the place. We don't keep them, unless you send the place to a friend, when the link goes with it. For Instagram we don't open the page: you tell Chili which place it is, or share a screenshot, which your phone reads itself.</p>
 <p>When you say which place a post is about, we keep the post's address and that place, so the next person who shares the same post doesn't have to look for it. Nobody is told it was you. Delete your account and your answers go with it.</p>${inboxOn() ? `
@@ -237,7 +238,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 });
 
 pagesRouter.get("/terms", (_req, res) => {
-  const from = termsFrom();
+  const from = termsFrom() && TERMS_UPDATED;
   res.set("Cache-Control", "no-cache");
   if (!from) return res.redirect(302, APPLE_LICENCE);
   res.type("html").send(page("Terms", `
@@ -264,7 +265,7 @@ pagesRouter.get("/parents", (_req, res) => {
 </ul>
 <p>Apple's own guide: <a class="inline" href="https://support.apple.com/108806">Use Screen Time on your iPhone and iPad</a>.</p>
 <h2>If something is wrong</h2>
-<p>Any post, comment, message or person can be reported in the app, and one reason is "A child is being harmed". We look at those before anything else. They can also block somebody, who then can't see them or write to them.</p>
+<p>Any post, comment, message or person can be reported in the app, and one reason is "A child is being harmed". We look at those before anything else. They can also block somebody, who then can't see them or write to them. In some countries a crew has a chat, and a crew can include people your child isn't friends with. Your child is only in that chat if they choose to join it, and can leave it at any time.</p>
 <p>If a child is in danger now, call the police first. In the UAE, that's 999, and the Ministry of Interior's child protection line is 116111.</p>
 <h2>If it's getting too much</h2>
 <p>Alerts can be turned off one kind at a time in Profile, then Notifications. An account can be deleted in Profile at any time, straight away.</p>

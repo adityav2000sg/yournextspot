@@ -104,7 +104,7 @@ fun WentWith(visit: Visit) {
                 if (i > 0) Hairline()
                 val friend = Store.friends.firstOrNull { "u:" + it.id == k }
                 val n = Store.visits.count { v -> Store.company(v).any { it.first == k } }
-                LinkLine(name, if (n > 1) L("%lld outings together", n) else "", Modifier.rowPress(enabled = target(friend, name) != null) { target(friend, name)?.let(pages::push) }) {
+                com.adityavaidya.chili.kit.LinkRow(name, if (n > 1) L("%lld outings together", n) else "", Modifier.rowPress(enabled = target(friend, name) != null) { target(friend, name)?.let(pages::push) }) {
                     Avatar(friend ?: Friend(id = "contact-$name", name = name), 44.dp)
                 }
             }
@@ -112,10 +112,9 @@ fun WentWith(visit: Visit) {
     }
 }
 
-/** The times you went out with someone who isn't on Chili (Route.visitsWith); opens once that page is registered. */
-data class VisitsWith(val name: String) : com.adityavaidya.chili.kit.nav.Page
+/** A friend's page, or every time you went out with someone who isn't on Chili. */
 private fun target(friend: Friend?, name: String): com.adityavaidya.chili.kit.nav.Page? =
-    friend?.let { Route.Person(it) } ?: VisitsWith(name).takeIf { com.adityavaidya.chili.kit.nav.Destinations.has(it) }
+    friend?.let { Route.Person(it) } ?: Route.VisitsWith(name, null).takeIf { com.adityavaidya.chili.kit.nav.Destinations.has(it) }
 
 /** On a place's page, under your last time there: the friends who came, each opening their page. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -134,19 +133,6 @@ fun WhoCame(visit: Visit) {
                 EmberChevron()
             }
         }
-    }
-}
-
-/** A picture, a name, a line under it and an arrow: a row that opens something (LinkRow). */
-@Composable
-private fun LinkLine(title: String, line: String, modifier: Modifier = Modifier, picture: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        picture()
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            Text(title, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
-            if (line.isNotEmpty()) Text(line, style = Typo.subheadline, color = Ember.ink2)
-        }
-        EmberChevron()
     }
 }
 
@@ -235,7 +221,7 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
                     before?.let { b ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(L("The time before"), Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
-                            LinkLine(b.dayAndMeal, b.rating.word, Modifier.rowPress { pages.push(VisitRoute(b.id)) }) {
+                            com.adityavaidya.chili.kit.LinkRow(b.dayAndMeal, b.rating.word, Modifier.rowPress { pages.push(VisitRoute(b.id)) }) {
                                 com.adityavaidya.chili.app.spots.VisitPhoto(b, Modifier.size(56.dp))
                             }
                         }

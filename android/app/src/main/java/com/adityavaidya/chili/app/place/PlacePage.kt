@@ -490,10 +490,15 @@ private fun HadSection(place: Place, history: List<Visit>, modifier: Modifier = 
     val shown = if (all) had else had.take(5)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         EmberTitle(L("What you've had here"))
+        val pages = LocalPages.current
+        val dishes = remember(Store.visits) { com.adityavaidya.chili.app.passport.BestDish.make(Store.visits) }
         Column {
             shown.forEachIndexed { i, d ->
                 if (i > 0) Hairline()
-                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "")
+                // Every place you've had it.
+                val page = dishes.firstOrNull { it.id == com.adityavaidya.chili.app.passport.BestDish.key(d.name) }
+                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "", opens = page != null,
+                    modifier = Modifier.rowPress(enabled = page != null) { page?.let { pages.push(com.adityavaidya.chili.app.passport.DishPage(it)) } })
             }
         }
         if (had.size > shown.size) TextLink(L("See all %lld", had.size)) { all = true }

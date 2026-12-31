@@ -18,7 +18,7 @@ struct TripReady: View {
                     // Three names side by side is what fits, and only nights they gave themselves can move.
                     if !maker.fromCalendar, (2...3).contains(nights.count), nights.contains(where: { $0.nights > 1 }), !size.isAccessibilitySize { TripNightsBar(legs: nights) { maker.move(after: $0, by: $1) } }
                     ForEach(Array(legs(t).enumerated()), id: \.offset) { _, l in
-                        TripCityCard(city: l.city, dates: TripWords.span(l.from, l.to), events: told.filter { e in e.at.map { near($0, l.city, 25) } ?? false })
+                        TripCityCard(city: l.city, dates: TripWords.span(l.from, l.to), events: told.filter { e in e.at.map { near($0, l.city, 25) } ?? false }, small: nights.count > 1 && !size.isAccessibilitySize)
                     }
                 }
                 .accessibilityElement(children: .contain).accessibilityIdentifier("understood")
@@ -141,6 +141,8 @@ private struct TripCityCard: View {
     let city: TripCity
     let dates: String
     let events: [TripFixed]
+    /// One of several: its map stands beside the words, so what they're after isn't pushed off the page.
+    var small = false
     @ObservedObject private var store = Store.shared
 
     private func near(_ p: Place, _ km: Double) -> Bool { p.lat != 0 && city.lat.map { TripCalendar.km(p.lat, p.lng, $0, city.lng ?? 0) < km } ?? false }
@@ -151,8 +153,8 @@ private struct TripCityCard: View {
 
     var body: some View {
         let hits = store.wantToGo.filter { near($0, 25) }, friends = self.friends
-        VStack(alignment: .leading, spacing: 0) {
-            if let a = city.lat, let b = city.lng { map(.init(latitude: a, longitude: b), hits.filter { near($0, 12) }).frame(height: 132).accessibilityHidden(true) }
+        (small ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))) {
+            if let a = city.lat, let b = city.lng { map(.init(latitude: a, longitude: b), hits.filter { near($0, 12) }).frame(width: small ? 112 : nil, height: small ? nil : 132).frame(minHeight: 96, maxHeight: small ? .infinity : nil).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(city.shown).typo(.group).foregroundStyle(Ember.ink)
                 Text(dates).font(Typo.secondary).foregroundStyle(Ember.ink2)
@@ -171,6 +173,7 @@ private struct TripCityCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
         }
+        .fixedSize(horizontal: false, vertical: true)   // the map as tall as the words beside it
         .clipShape(Corner.shape(Corner.card))
         .plate(Corner.shape(Corner.card))
         .accessibilityElement(children: .combine)
@@ -180,7 +183,7 @@ private struct TripCityCard: View {
         GeometryReader { g in
             let pins = Array(hits.prefix(12)), at = pins.map(\.coordinate) + events.compactMap { $0.at?.at }
             let r = at.isEmpty ? PinFrame.rect(MKCoordinateRegion(center: centre, latitudinalMeters: 5_000, longitudinalMeters: 9_000))
-                : PinFrame.rect(at, in: g.size, clear: CGRect(x: 32, y: 48, width: max(40, g.size.width - 64), height: max(20, g.size.height - 72)))
+                : PinFrame.rect(at, in: g.size, clear: CGRect(x: small ? 24 : 32, y: 48, width: max(40, g.size.width - (small ? 48 : 64)), height: max(20, g.size.height - 72)))
             Map(initialPosition: .rect(r), interactionModes: []) {
                 ForEach(pins) { p in Annotation("", coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .want(p.experience), size: 30) } }
                 ForEach(events) { e in if let p = e.at { Annotation("", coordinate: p.at, anchor: .bottom) { TripEventPin(event: e, size: 32) } } }

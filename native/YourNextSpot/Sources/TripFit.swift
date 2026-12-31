@@ -37,6 +37,8 @@ struct TripNear: Codable, Hashable {
 
 enum TripFit {
     static let walkable = 1.5
+    /// "Close to that": ten or fifteen minutes on foot. Looked for first.
+    static let close = 1.0
     /// Past this, a place isn't "near" the event and nothing says it is.
     static let near = 4.0
     /// An event further than this from the city isn't in it: the office at home, on a trip.
@@ -55,6 +57,14 @@ enum TripFit {
     }
     /// Dinner before a show: earlier, and quicker.
     static let early = Window(from: 17, to: 18.5, likes: 18, length: 1)
+
+    /// The soonest they could be there. A phone still on another city's clock isn't in this one yet, and nothing in the calendar
+    /// says when they land: about as long as the way takes, by the hours between the two.
+    static func there(_ now: Date, home: TimeZone, city: TimeZone?, lands: Date?) -> Date {
+        guard lands == nil, let city else { return now }
+        let apart = abs(Double(city.secondsFromGMT(for: now) - home.secondsFromGMT(for: now))) / 3600
+        return apart == 0 ? now : now.addingTimeInterval((3 + min(apart, 24 - apart)) * 3600)
+    }
 
     /// Up to the next quarter of an hour: nobody plans to eat at 5:34.
     static func quarter(_ d: Date) -> Date { Date(timeIntervalSince1970: (d.timeIntervalSince1970 / 900).rounded(.up) * 900) }
@@ -126,7 +136,60 @@ enum TripFit {
         return open(.afternoon, t) ? (.afternoon, t) : nil
     }
 
+    // MARK: A month of days
+
+    /// 1 Sunday … 7 Saturday, from the day their week starts on.
+    static func weekdays(_ first: Int) -> [Int] { (0..<7).map { (first - 1 + $0) % 7 + 1 } }
+    /// The first of the month, some months on.
+    static func month(_ d: TripDay, _ by: Int) -> TripDay { let n = d.y * 12 + d.m - 1 + by; return TripDay(n / 12, n % 12 + 1, 1) }
+    /// The month in weeks of seven, with nothing where another month's days would be.
+    static func weeks(_ d: TripDay, from first: Int) -> [[TripDay?]] {
+        let a = TripDay(d.y, d.m, 1), n = a.days(to: month(a, 1)), lead = (a.weekday - first + 7) % 7
+        let all: [TripDay?] = Array(repeating: nil, count: lead) + (0..<n).map { a.adding($0) }
+        let full = all + Array(repeating: nil, count: (7 - all.count % 7) % 7)
+        return stride(from: 0, to: full.count, by: 7).map { Array(full[$0..<($0 + 7)]) }
+    }
+
+    /// Where each of these stands when some are at the same time: side by side, in as many lanes as that needs. In order of their start.
+    static func lanes(_ all: [(Double, Double)]) -> [(lane: Int, of: Int)] {
+        var out = Array(repeating: (lane: 0, of: 1), count: all.count), ends: [Double] = [], run: [Int] = []
+        func close() { for i in run { out[i].of = ends.count }; ends = []; run = [] }
+        for (i, x) in all.enumerated() {
+            if ends.allSatisfy({ $0 <= x.0 }) { close() }
+            if let l = ends.firstIndex(where: { $0 <= x.0 }) { out[i].lane = l; ends[l] = x.1 } else { out[i].lane = ends.count; ends.append(x.1) }
+            run.append(i)
+        }
+        close()
+        return out
+    }
+
     // MARK: The calendar, after the trip was made
+
+    /// A finished trip with the calendar as it is now laid over it.
+    private static func over(_ days: [TripDayPlan], _ r: TripCalendar.Read, _ placed: [String: TripPoint], _ home: TimeZone) -> TripFound? {
+        guard let a = days.first, let b = days.last, let country = a.cities.first?.country ?? days.flatMap(\.cities).first?.country else { return nil }
+        var t = TripFound(country: country, first: a.day, last: b.day)
+        for d in days { if let c = d.cities.last { t.nights[d.day] = c; if !t.cities.contains(c) { t.cities.append(c) } } }
+        t = TripCalendar.attach(r, to: t, home: home); t.placed = placed
+        return t
+    }
+    /// Everything the calendar has on each of its days, by the clock of the city they're in.
+    static func live(_ days: [TripDayPlan], _ r: TripCalendar.Read, placed: [String: TripPoint] = [:], home: TimeZone) -> [TripDay: [TripFixed]] {
+        guard let t = over(days, r, placed, home) else { return [:] }
+        return Dictionary(days.map { d in (d.day, on(t, d.day, d.cities.last?.zone ?? home, city: point(d.cities.last))) }, uniquingKeysWith: { a, _ in a })
+    }
+    private static func point(_ c: TripCity?) -> TripPoint? { c.flatMap { c in c.lat.flatMap { a in c.lng.map { TripPoint(lat: a, lng: $0) } } } }
+    /// What the plan doesn't have yet and would be different with: a table, or anything on top of a planned meal. Still to come.
+    static func news(_ days: [TripDayPlan], _ r: TripCalendar.Read, placed: [String: TripPoint] = [:], now: Date, home: TimeZone) -> [(day: TripDay, event: TripFixed)] {
+        guard let t = over(days, r, placed, home) else { return [] }
+        let live = live(days, r, placed: placed, home: home)
+        var out: [(day: TripDay, event: TripFixed)] = []
+        for d in days {
+            for e in live[d.day] ?? [] where e.table && e.start > now && !(d.fixed ?? []).contains(where: { $0.id == e.id && $0.start == e.start }) { out.append((d.day, e)) }
+        }
+        for c in clashes(days, t, now: now, home: home) where !out.contains(where: { $0.event.id == c.event.id }) { out.append((c.day, c.event)) }
+        return out.sorted { $0.event.start < $1.event.start }
+    }
 
     struct Clash: Hashable { var day: TripDay; var meal: String; var event: TripFixed }
     /// Planned meals that something new in the calendar now sits on top of. Only days still to come, and only events the plan

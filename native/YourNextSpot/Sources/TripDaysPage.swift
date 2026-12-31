@@ -19,6 +19,8 @@ struct TripDaysView: View {
     @State private var change: String?
     /// One day alone, on the page and on its map. Nil: all of them.
     @State private var only: TripDay?
+    /// The days by the hour, one at a time, instead of the list.
+    @State private var hours = false
     @State private var swapping: Swapping?
     @State private var booking: Place?
     @Environment(\.dismiss) private var dismiss
@@ -45,12 +47,20 @@ struct TripDaysView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
                 if !off { TripTabRow(trip: trip).padding(.horizontal, Theme.margin) }
+                if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); TripConnectCard().padding(.horizontal, Theme.margin) }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
-                if trip.days.count > 1 { chips(trip) }
-                ForEach(trip.days.filter { only == nil || $0.day == only }) { d in
-                    day(trip, d, went, next).id(d.id)
+                if !trip.days.isEmpty {
+                    VStack(alignment: .leading, spacing: 24) {
+                        GlassButton(title: hours ? String(localized: "Show as a list") : String(localized: "Show as a calendar"), icon: hours ? "list.bullet" : "calendar", wide: true) { turn(trip) }.accessibilityIdentifier("trip.view").padding(.horizontal, Theme.margin)
+                        if trip.days.count > 1 { chips(trip) }
+                    }
                 }
-                .padding(.horizontal, Theme.margin)
+                if hours, let d = trip.days.first(where: { $0.day == only }) ?? trip.days.first { TripHours(trip: trip, day: d, went: went).padding(.horizontal, Theme.margin) } else {
+                    ForEach(trip.days.filter { only == nil || $0.day == only }) { d in
+                        day(trip, d, went, next).id(d.id)
+                    }
+                    .padding(.horizontal, Theme.margin)
+                }
                 if !off, only == nil { TripAddedByFriends(trip: trip).padding(.horizontal, Theme.margin) }
             }
             .padding(.bottom, 48)
@@ -64,6 +74,7 @@ struct TripDaysView: View {
         }
         }
         .background(Theme.ground)
+        .readsCalendar()
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(solid ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             if !off {
@@ -95,17 +106,28 @@ struct TripDaysView: View {
         .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
     }
 
+    private func turn(_ trip: BuiltTrip) {
+        withAnimation(Weight.fade) {
+            hours.toggle()
+            // One day at a time by the hour: today, or the first with something in it.
+            if hours, only == nil { only = trip.upNext?.day ?? trip.days.first?.day } else if !hours { only = nil }
+        }
+    }
     private func chips(_ trip: BuiltTrip) -> some View {
+        ScrollViewReader { row in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(Weight.fade) { only = nil } } label: { Chip(text: String(localized: "All"), selected: only == nil) }.accessibilityIdentifier("trip.day.all")
+                if !hours { Button { withAnimation(Weight.fade) { only = nil } } label: { Chip(text: String(localized: "All"), selected: only == nil) }.accessibilityIdentifier("trip.day.all") }
                 ForEach(trip.days) { d in
-                    Button { withAnimation(Weight.fade) { only = only == d.day ? nil : d.day } } label: { Chip(text: d.day == today ? String(localized: "Today") : d.day.chip, selected: only == d.day) }
-                        .accessibilityLabel(d.day.heading).accessibilityIdentifier("trip.day")
+                    Button { withAnimation(Weight.fade) { only = only == d.day && !hours ? nil : d.day } } label: { Chip(text: d.day == today ? String(localized: "Today") : d.day.chip, selected: only == d.day) }
+                        .accessibilityLabel(d.day.heading).accessibilityIdentifier("trip.day").id(d.day)
                 }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.margin)
+        }
+        // The day picked is whole on the screen, also at the end of the row.
+        .onChange(of: only) { _, d in if let d { withAnimation(Weight.fade) { row.scrollTo(d, anchor: .center) } } }
         }
         .padding(.vertical, -8)
     }
@@ -135,6 +157,11 @@ struct TripDaysView: View {
     /// Minutes on foot from the stop before, when that's how anyone would go.
     private func walk(_ a: Line?, _ b: Line, _ d: TripDayPlan) -> Int? {
         guard let a, let p = point(a, d), let q = point(b, d) else { return nil }
+        // The place already says how far it is from the event beside it.
+        func event(_ l: Line) -> String? { switch l { case .event(let e): e.id; case .meal(let m): if case .booked(let id, _, _) = m.what { id } else { nil } } }
+        func near(_ l: Line) -> String? { if case .meal(let m) = l { m.near?.event } else { nil } }
+        if let e = event(a), near(b) == e { return nil }
+        if let e = event(b), near(a) == e { return nil }
         let n = Int((TripCalendar.km(p.lat, p.lng, q.lat, q.lng) * 1.3 / 4.8 * 60).rounded())
         return n <= 30 ? max(1, n) : nil
     }
@@ -175,7 +202,7 @@ struct TripDaysView: View {
     @ViewBuilder private func meal(_ trip: BuiltTrip, _ d: TripDayPlan, _ m: TripMeal, _ went: [String: Visit], _ first: Bool) -> some View {
         switch m.what {
         case .booked(_, let name, let at):
-            event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "checkmark", over: TripWords.slot(m.slot, nil))
+            event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "calendar", over: TripWords.slot(m.slot, nil))
         case .spot(let s):
             let v = went[s.id], p = v?.place ?? s.place(in: m.city), swaps = v == nil && ahead(m, d) && !(trip.others ?? []).isEmpty
             VStack(alignment: .leading, spacing: 12) {

@@ -57,8 +57,8 @@ struct TripMap: View {
             let k = scale > 0 ? scale : home.width / max(1, g.size.width)
             // A city too small on the map for its pins is its name.
             let far = cities.count < 2 ? [] : cities.filter { width(of: $0, every) / k < 72 }
-            let near = shown.filter { !far.contains($0.city) }, heads = pictured(near, k)
-            let mine = events.filter { x in !far.contains { c in c.lat.map { TripCalendar.km(x.e.at!.lat, x.e.at!.lng, $0, c.lng ?? 0) < 25 } ?? false } }
+            let near = shown.filter { !far.contains($0.city) }, mine = events.filter { x in !far.contains { c in c.lat.map { TripCalendar.km(x.e.at!.lat, x.e.at!.lng, $0, c.lng ?? 0) < 25 } ?? false } }
+            let heads = pictured(near, k, mine.compactMap { $0.e.at.map { MKMapPoint($0.at) } })
             let points = cities.compactMap { c in point(c, every).map { (c, $0) } }
             Map(position: $camera, interactionModes: full ? [.pan, .zoom] : .zoom) {
                 if !far.isEmpty {
@@ -74,19 +74,20 @@ struct TripMap: View {
                 }
                 ForEach(near.filter { !heads.contains($0.id) }) { s in
                     Annotation("", coordinate: s.spot.at, anchor: .center) {
-                        mark(s) { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12).frame(width: 44, height: 44) }
-                    }
-                }
-                ForEach(mine, id: \.e.id) { x in
-                    Annotation("", coordinate: x.e.at!.at, anchor: .bottom) {
-                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
-                            .buttonStyle(.plain).accessibilityLabel(x.e.name).accessibilityIdentifier("trip.map.event")
+                        mark(s, g.size) { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12).frame(width: 44, height: 44) }
                     }
                 }
                 // Back to front, so a nearer head sits over a further one, and the tapped one over them all.
                 ForEach(near.filter { heads.contains($0.id) }.sorted { a, b in (a.id == picked) == (b.id == picked) ? a.spot.lat > b.spot.lat : b.id == picked }) { s in
                     Annotation("", coordinate: s.spot.at, anchor: .bottom) {
-                        mark(s) { TripPin(spot: s.spot, size: pin).scaleEffect(s.id == picked ? 1.2 : 1, anchor: .bottom).frame(minWidth: 44, minHeight: 44, alignment: .bottom) }
+                        mark(s, g.size) { TripPin(spot: s.spot, size: pin).scaleEffect(s.id == picked ? 1.2 : 1, anchor: .bottom).frame(minWidth: 44, minHeight: 44, alignment: .bottom) }
+                    }
+                }
+                // Last, so over everything: it's what the others are planned around, and a place close to it stands aside as a dot.
+                ForEach(mine, id: \.e.id) { x in
+                    Annotation("", coordinate: x.e.at!.at, anchor: .bottom) {
+                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id }; if picked != nil { clear(x.e.at!.at, g.size) } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel(x.e.name).accessibilityIdentifier("trip.map.event")
                     }
                 }
             }
@@ -99,6 +100,8 @@ struct TripMap: View {
                 let off = abs(now / then - 1) > 0.15 || abs(c.rect.midX - home.midX) > home.width * 0.12 || abs(c.rect.midY - home.midY) > home.height * 0.12
                 seen = c.rect
                 if !settled { if off { settled = true; camera = .rect(home); return }; settled = true }
+                // Moved away from what was tapped: its label goes too.
+                if let p = shown.first(where: { $0.id == picked })?.spot.at ?? mine.first(where: { "e-" + $0.e.id == picked })?.e.at?.at, !c.rect.contains(MKMapPoint(p)) { withAnimation(Weight.fade) { picked = nil } }
                 if off != strayed { withAnimation(Weight.fade) { strayed = off } }
             }
             .onChange(of: g.size, initial: true) { _, size in
@@ -139,8 +142,8 @@ struct TripMap: View {
 
     // MARK: Parts
 
-    private func mark<V: View>(_ s: Stop, @ViewBuilder _ look: () -> V) -> some View {
-        Button { withAnimation(Weight.fade) { picked = picked == s.id ? nil : s.id }; onLabel = picked != nil } label: { look().contentShape(Rectangle()) }
+    private func mark<V: View>(_ s: Stop, _ size: CGSize, @ViewBuilder _ look: () -> V) -> some View {
+        Button { withAnimation(Weight.fade) { picked = picked == s.id ? nil : s.id }; onLabel = picked != nil; if picked != nil { clear(s.spot.at, size) } } label: { look().contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "\(s.spot.name), \(s.when)")).accessibilityIdentifier("trip.map.pin")
             .accessibilityAddTraits(picked == s.id ? .isSelected : [])
@@ -167,13 +170,16 @@ struct TripMap: View {
         .multilineTextAlignment(.leading)
     }
     private var chips: some View {
+        ScrollViewReader { row in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { own = nil } label: { Chip(text: String(localized: "All"), selected: day == nil) }
-                ForEach(days, id: \.self) { d in Button { own = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day") }
+                ForEach(days, id: \.self) { d in Button { own = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day").id(d) }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+        }
+        .onChange(of: day) { _, d in if let d { withAnimation(Weight.fade) { row.scrollTo(d, anchor: .center) } } }
         }
         .background(Theme.ground)
     }
@@ -184,6 +190,14 @@ struct TripMap: View {
     private func once(_ s: [Stop]) -> [Stop] { var had = Set<String>(); return s.filter { had.insert($0.spot.id).inserted } }
 
     private func go(_ r: MKMapRect) { if still { camera = .rect(r) } else { withAnimation(.smooth(duration: 0.6)) { camera = .rect(r) } } }
+    /// On a small map the label has nowhere to go but over the pin it's about: the map moves down, and the label sits above it.
+    private func clear(_ at: CLLocationCoordinate2D, _ size: CGSize) {
+        guard !seen.isNull, seen.width > 0, size.width > 0 else { return }
+        let k = seen.width / size.width, y = (MKMapPoint(at).y - seen.minY) / k, tall = seen.height / k
+        let low = y > tall / 2, label: CGFloat = 112, head = StandingPin.height(pin) * 1.2
+        guard low ? y - head < label : y > tall - label - 24 else { return }
+        go(MKMapRect(x: seen.minX, y: MKMapPoint(at).y - min(tall - 24, label + head + 4) * k, width: seen.width, height: seen.height))
+    }
     /// All of it: the cities with the way between them, or one city's places.
     private func whole(_ shown: [Stop], _ cities: [TripCity], _ every: [Stop], _ size: CGSize) -> MKMapRect {
         let points = cities.compactMap { point($0, every) }
@@ -193,10 +207,10 @@ struct TripMap: View {
         return PinFrame.rect(way, in: size, clear: CGRect(x: 60, y: 28, width: max(80, size.width - 120), height: max(40, size.height - 28 - 64)))
     }
     private func frame(_ s: [Stop], _ centre: MKMapPoint?, _ size: CGSize) -> MKMapRect {
-        let top = StandingPin.height(pin) + 12, side = pin / 2 + 16
+        let top = StandingPin.height(pin) + 12, side = pin / 2 + 16, buttons: CGFloat = 12 + 44 + pin / 2 + 4   // clear of the round buttons on the right
         // With what they're close to, so the map shows why they're there.
         let at = s.isEmpty ? centre.map { [$0.coordinate] } ?? [] : s.map(\.spot.at) + events.compactMap { x in x.e.at.flatMap { p in s.contains { TripCalendar.km(p.lat, p.lng, $0.spot.lat, $0.spot.lng) < 8 } ? p.at : nil } }
-        return PinFrame.rect(at, in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side * 2), height: max(40, size.height - top - 32)))
+        return PinFrame.rect(at, in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side - buttons), height: max(40, size.height - top - 32)))
     }
     private func box(_ c: TripCity, _ every: [Stop]) -> MKMapRect {
         every.filter { $0.city == c }.map { MKMapRect(origin: MKMapPoint($0.spot.at), size: MKMapSize(width: 0, height: 0)) }.reduce(.null) { $0.union($1) }
@@ -212,11 +226,11 @@ struct TripMap: View {
         return b.isNull ? least : max(b.width, b.height, least)
     }
     /// The ones with room for their picture at this distance, the tapped one first, then in the order of the trip.
-    private func pictured(_ s: [Stop], _ k: Double) -> Set<String> {
-        var taken: [MKMapPoint] = [], ids: Set<String> = []
+    private func pictured(_ s: [Stop], _ k: Double, _ events: [MKMapPoint]) -> Set<String> {
+        var taken = events, ids: Set<String> = []
         for x in s.filter({ $0.id == picked }) + s.filter({ $0.id != picked }) {
             let p = MKMapPoint(x.spot.at)
-            if taken.contains(where: { abs($0.x - p.x) < pin * k && abs($0.y - p.y) < StandingPin.height(pin) * 0.9 * k }) { continue }
+            if x.id != picked, taken.contains(where: { abs($0.x - p.x) < pin * k && abs($0.y - p.y) < StandingPin.height(pin) * 0.9 * k }) { continue }
             taken.append(p); ids.insert(x.id)
         }
         return ids

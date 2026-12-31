@@ -99,6 +99,8 @@ final class TripUITests: XCTestCase {
     }
     /// Made at five in the afternoon: tonight's dinner first, and no lunch that's over.
     func testMadeAtFiveItStartsTonight() {
+        // A phone that's there: on Milan's clock, whatever this Mac's is.
+        app.launchEnvironment["TZ"] = "Europe/Rome"
         open("none", "Milan tonight for three days", also: ["-tripNow", "17"]); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(2)
         let first = app.buttons.matching(identifier: "trip.day").firstMatch; scrollTo(first); first.tap(); sleep(2); shot("t73 tonight")
@@ -120,6 +122,37 @@ final class TripUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND (label BEGINSWITH 'Coffee' OR label BEGINSWITH 'Lunch' OR label BEGINSWITH 'Dinner' OR label BEGINSWITH 'Drinks')", name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "\(name) isn't in the trip"); shot("t75 after")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); id("trips.next").tap(); XCTAssertTrue(row.waitForExistence(timeout: 8), "Gone again")
+    }
+    /// Never asked before: the calendar is offered on Trips itself, with a trip there already. What's in it that the trip doesn't know is said, and the trip fits itself to it.
+    func testTheCalendarIsOfferedOnTrips() {
+        open("fits", nil, access: "ask", also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20))
+        let c = id("trips.connect"); scrollTo(c); XCTAssertTrue(c.isHittable, "The calendar isn't offered"); XCTAssertEqual(c.label, "Use my calendar"); shot("t80 connect"); c.tap()
+        XCTAssertTrue(c.waitForNonExistence(timeout: 8), "Still asking")
+    }
+    func testSaidNoBeforeThereIsAWayToSettings() {
+        open(nil, nil, access: "no", also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20))
+        let c = id("trips.connect"); scrollTo(c); XCTAssertTrue(c.isHittable); XCTAssertEqual(c.label, "Allow it in Settings"); shot("t81 settings")
+        for _ in 0..<6 { app.swipeDown() }
+        id("trips.next").tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8)); let d = id("trips.connect"); scrollTo(d); XCTAssertTrue(d.isHittable, "Not on the trip"); shot("t81 on the trip")
+    }
+    /// A dinner booked after the trip was made: said on the trip, and the trip fits itself to it without using up a change.
+    func testATripFitsItselfToANewDinner() {
+        open("during", nil, also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20)); id("trips.next").tap()
+        let around = id("trip.around"); XCTAssertTrue(around.waitForExistence(timeout: 10), "The dinner isn't said"); scrollTo(around); shot("t85 new dinner"); around.tap()
+        XCTAssertTrue(around.waitForNonExistence(timeout: 15)); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(2); shot("t85 fitted")
+        XCTAssertFalse(around.exists, "Said again")
+        let table = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Board dinner' AND label CONTAINS 'Already booked'")).firstMatch; scrollTo(table); XCTAssertTrue(table.exists, "The dinner isn't in the trip")
+    }
+    /// The month on Trips, and a trip's days by the hour.
+    func testTheMonthAndTheHours() {
+        open("fits", nil, also: ["-tripsMade", "one"]); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 20))
+        let month = id("trips.month"); scrollTo(month); XCTAssertTrue(month.exists, "No month"); app.swipeUp(velocity: .slow); shot("t82 month")
+        let was = month.label; let on = id("trips.month.on"); for _ in 0..<4 where !on.isHittable { app.swipeDown(velocity: .slow) }
+        on.tap(); sleep(1); XCTAssertNotEqual(month.label, was, "The month didn't turn"); id("trips.month.back").tap(); sleep(1); XCTAssertEqual(month.label, was)
+        for _ in 0..<8 where !id("trips.next").isHittable { app.swipeDown() }
+        id("trips.next").tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8))
+        let hours = id("trip.view"); scrollTo(hours); shot("t83 the list"); hours.tap(); XCTAssertTrue(id("trip.hours").waitForExistence(timeout: 5)); sleep(1); app.swipeUp(velocity: .slow); shot("t84 by the hour")
+        let spot = app.buttons.matching(identifier: "trip.hours.spot").firstMatch; scrollTo(spot); XCTAssertTrue(spot.isHittable, "No place by the hour"); app.swipeUp(velocity: .slow); shot("t84 the evening")
     }
     /// Book, from the trip: the place's page opens with its table already asked for.
     func testBookingFromATrip() {

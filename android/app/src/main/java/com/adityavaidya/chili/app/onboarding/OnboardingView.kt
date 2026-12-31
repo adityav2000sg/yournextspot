@@ -409,7 +409,7 @@ private fun HookStep(start: () -> Unit, signIn: () -> Unit) {
                 Row(Modifier.alpha(wayAlpha).glass(CircleShape).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     InviterFace(inviter, 40.dp)
-                    Text(inviter?.let { L("%@ saved you a seat", it) } ?: L("A friend saved you a seat"), style = Typo.headline, color = Ember.ink)
+                    Text(inviter?.let { L("%@ invited you to Chili", it) } ?: L("A friend invited you to Chili"), style = Typo.headline, color = Ember.ink)
                 }
             }
             Column(Modifier.alpha(wordsAlpha).offset(y = wordsY), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -677,7 +677,7 @@ private fun RateStep(pool: List<Place>, ratings: MutableMap<String, Rating>, nex
             }
             RatingSlider(ratings[place.id], { r -> if (r == null) ratings.remove(place.id) else ratings[place.id] = r },
                 onTouch = { moving?.cancel() }, onSettle = { settled(place) })
-            Text(L("Slide it, then let go."), style = Typo.secondary, color = Ember.ink2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+            Text(L("Slide to choose a rating."), style = Typo.secondary, color = Ember.ink2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
         }
     }
 }
@@ -687,12 +687,12 @@ private fun RateStep(pool: List<Place>, ratings: MutableMap<String, Rating>, nex
 private fun earlyType(places: List<Place>): Pair<String, String> {
     val n = max(1, places.size).toDouble()
     fun share(e: Experience) = places.count { it.experience == e } / n
-    if (places.size >= 2 && share(Experience.Bar) >= 0.5) return L("The Night Owl") to L("Always knows where the second round is.")
-    if (places.size >= 2 && share(Experience.Coffee) >= 0.5) return L("The Café Regular") to L("On first-name terms with a barista or three.")
-    if (share(Experience.Restaurant) >= 0.7) return L("The Table Hunter") to L("Has the booking before anyone asks.")
+    if (places.size >= 2 && share(Experience.Bar) >= 0.5) return L("The Night Owl") to L("You mostly go to bars.")
+    if (places.size >= 2 && share(Experience.Coffee) >= 0.5) return L("The Café Regular") to L("You mostly go to cafés.")
+    if (share(Experience.Restaurant) >= 0.7) return L("The Table Hunter") to L("You mostly go to restaurants.")
     // The line only claims what you named: no nightcap for someone who said no bar.
     val every = share(Experience.Bar) > 0 && share(Experience.Coffee) > 0 && share(Experience.Restaurant) > 0
-    return L("The All-Rounder") to (if (every) L("Coffee at nine, a table at eight, a nightcap after.") else L("A bit of everything, and all of it good."))
+    return L("The All-Rounder") to (if (every) L("You like cafés, restaurants and bars.") else if (places.size < 2) L("This is a first guess, from one place.") else L("You like more than one kind of place."))
 }
 
 /** The metal card's colour for the early read, from the server's own palette. */

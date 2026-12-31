@@ -15,7 +15,7 @@ final class WalkBackUITests: XCTestCase {
 
     func testTheCalendarIsReadBack() {
         go(["-tab", "passport", "-yourPast", "-scanDemo"])
-        XCTAssertTrue(app.staticTexts["Reading back through your calendar"].waitForExistence(timeout: 20)); shot("reading")
+        XCTAssertTrue(app.staticTexts["Reading your calendar"].waitForExistence(timeout: 20)); shot("reading")
         XCTAssertTrue(app.staticTexts["Found just now"].waitForExistence(timeout: 20)); shot("reading, a find")
         XCTAssertTrue(app.buttons["past.walk"].waitForExistence(timeout: 60)); shot("your past")
     }

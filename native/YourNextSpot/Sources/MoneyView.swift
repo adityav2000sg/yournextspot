@@ -311,7 +311,7 @@ struct MoneyView: View {
             section(part.map { PeriodWords.full($0, in: p) } ?? String(localized: "Every visit")) {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, s in
-                        row(s.visit.place, PeriodWords.day(s.visit.ownDay), Money.paid(pot.symbol, s.value)).lineBelow(i < rows.count - 1)
+                        row(s.visit.place, PeriodWords.day(s.visit.ownDay), Money.paid(pot.symbol, s.value), to: .visit(s.visit.id)).lineBelow(i < rows.count - 1)
                     }
                 }
             }
@@ -344,8 +344,9 @@ struct MoneyView: View {
         return Array(by.values)
     }
 
-    private func row(_ place: Place, _ line: String?, _ much: String) -> some View {
-        NavigationLink(value: Route.place(place)) {
+    /// Opens the place, or the one visit it's about.
+    private func row(_ place: Place, _ line: String?, _ much: String, to: Route? = nil) -> some View {
+        NavigationLink(value: to ?? .place(place)) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(place.name).font(.system(.body)).foregroundStyle(Ember.ink)

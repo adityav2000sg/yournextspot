@@ -4,7 +4,7 @@ set -x
 APP=com.adityavaidya.chili
 mkdir -p shots
 # Whatever happens (a hang, the job's time limit), zip what we have so far.
-finish() { adb logcat -d -b crash > shots/crash-log.txt 2>/dev/null || true; (cd shots && zip -q -u ../screens.zip * 2>/dev/null) || true; }
+finish() { timeout 30 adb logcat -d -b crash > shots/crash-log.txt 2>/dev/null || true; (cd shots && zip -q -u ../screens.zip * 2>/dev/null) || true; }
 trap finish EXIT
 A() { timeout 40 adb "$@"; }
 adb install -r app/build/outputs/apk/release/app-release.apk
@@ -45,15 +45,33 @@ scrolled() {
 LIST=""
 [ "$GITHUB_REF_NAME" = claude/project-thread-m6ld3z ] && LIST=shots-friends.txt
 if [ -n "$LIST" ] && [ -f "$LIST" ]; then
+  # The emulator itself can die on one screen (its software graphics, not the app). Start it again and carry on.
+  alive() { [ "$(timeout 15 adb shell echo ok 2>/dev/null | tr -d '\r')" = ok ]; }
+  revive() {
+    alive && return 0
+    echo "$(date +%T) the emulator died at $1" >> shots/progress.txt
+    pkill -9 -f qemu-system || true; sleep 3
+    ("$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > /dev/null 2>&1 3<&- &)
+    for i in $(seq 1 60); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+    sleep 5
+    timeout 90 adb install -r app/build/outputs/apk/release/app-release.apk || true
+    A shell settings put global hide_error_dialogs 1; A shell settings put secure anr_show_background 0
+    for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
+    A shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION; A shell pm grant $APP android.permission.ACCESS_FINE_LOCATION
+  }
+  snap() { A exec-out screencap -p > "shots/$1.png"; [ -s "shots/$1.png" ] || rm -f "shots/$1.png"; }
   while read -r name look tab open swipes size <&3; do
     [ -z "$name" ] && continue
+    echo "$(date +%T) $name" >> shots/progress.txt
     if [ "$size" = small ]; then A shell wm size 1080x1920; A shell wm density 480; else A shell wm size reset; A shell wm density reset; fi
     A shell am force-stop $APP
     A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open"
     sleep 9; clear_dialogs
-    A exec-out screencap -p > "shots/$name.png"
-    read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
-    for i in $(seq 1 ${swipes:-0}); do A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600; sleep 2; A exec-out screencap -p > "shots/$name-$i.png"; done
+    snap "$name"
+    read W H < <(timeout 20 adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
+    if [ -n "$H" ]; then for i in $(seq 1 ${swipes:-0}); do A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600; sleep 2; snap "$name-$i"; done; fi
+    revive "$name"
+    (cd shots && zip -q -u ../screens.zip *.png progress.txt) || true
   done 3< "$LIST"
   A logcat -d '*:E' | tail -400 > shots/errors-log.txt || true
   exit 0

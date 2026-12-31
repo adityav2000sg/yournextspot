@@ -75,7 +75,7 @@ struct VisitTile<Words: View>: View {
             if pictured {
                 Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, words: from)).clipped()
             } else {
-                Theme.card
+                Theme.ground.overlay(Ember.wash)
                 if mark {
                     ExperienceIcon(experience: visit.place.experience, color: Ember.ink2).frame(width: 20, height: 20)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(16)
@@ -250,7 +250,7 @@ private struct ListCover: View {
     }
 
     private var names: some View {
-        Theme.card
+        Theme.ground.overlay(Ember.wash)
             .overlay(alignment: .bottomLeading) {
                 ViewThatFits(in: .vertical) {
                     ForEach([3, 2, 1], id: \.self) { n in

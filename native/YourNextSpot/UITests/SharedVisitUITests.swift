@@ -1096,7 +1096,7 @@ final class SharedVisitUITests: XCTestCase {
         // The whole message, as it's copied from WhatsApp.
         UIPasteboard.general.string = "I logged Tanjong Beans with you on Chili. Add your own rating here: " + url
         app = XCUIApplication()
-        app.launchArguments = ["-freshStart", "-localSignIn", zed, "-api", Self.api, "-whatsnew.seen", "9", "-asked.sharePhotos", "YES"] + extra
+        app.launchArguments = ["-freshStart", "-localSignIn", zed, "-api", Self.api, "-whatsnew.seen", "9", "-asked.sharePhotos", "YES", "-asked.account", "YES"] + extra
         app.launch()
         let offer = app.staticTexts["Got an invite link?"]
         XCTAssertTrue(offer.waitForExistence(timeout: 25), "Paste isn't offered (or the clipboard didn't reach the app)")
@@ -1335,7 +1335,7 @@ final class SharedVisitUITests: XCTestCase {
     private func open(as p: Someone, _ more: String...) {
         app?.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20) || !more.isEmpty)
     }

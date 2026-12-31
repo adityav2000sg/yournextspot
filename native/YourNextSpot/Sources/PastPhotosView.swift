@@ -205,6 +205,10 @@ struct PastPhotosView: View {
 
     private var photoLine: String {
         guard keepPhotos else { return String(localized: "Off, nothing leaves this phone but the visit.") }
+        if let a = Session.shared.user?.account, Session.shared.user?.shareVisits != false {
+            return a == "public" ? String(localized: "On, it's backed up to your account and anyone on Chili can see it on your visit.")
+                : String(localized: "On, it's backed up to your account and your followers can see it on your visit.")
+        }
         return Session.shared.user?.photosShown == true && Session.shared.user?.shareVisits != false
             ? String(localized: "On, it's backed up to your account and friends can see it on your visit.")
             : String(localized: "On, it's backed up to your account and only you can see it.")

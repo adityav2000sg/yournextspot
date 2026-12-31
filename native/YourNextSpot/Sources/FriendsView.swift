@@ -6,6 +6,9 @@ struct FriendsView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var router = AppRouter.shared
+    @ObservedObject private var follows = Follows.shared
+    /// People you follow who don't follow you: they're in the feed though they aren't friends.
+    private var followsMore: Bool { Follows.on && (session.user?.followingCount ?? 0) > store.friends.count }
     #if !APPCLIP
     @ObservedObject private var tab = TabStore.shared
     #endif
@@ -40,13 +43,13 @@ struct FriendsView: View {
                     .padding(.top, 8)
 
                     if !session.signedIn {
-                        FriendsEmpty(title: String(localized: "Eating's better with friends"), text: String(localized: "Sign in to swap spots with friends. Your visits stay private until you add someone."),
+                        FriendsEmpty(title: String(localized: "Eating's better with friends"), text: String(localized: "Sign in to swap spots with friends."),
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
-                        if !store.incoming.isEmpty || !store.outgoing.isEmpty {
+                        if !store.incoming.isEmpty || !store.outgoing.isEmpty || !follows.asking.isEmpty {
                             RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
                         }
@@ -67,6 +70,7 @@ struct FriendsView: View {
                             FriendsEmpty(title: String(localized: "Know someone already?"), text: String(localized: "Send them your invite link and swap spots."),
                                          share: "invite", step: .section)
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
+                            if followsMore { feedRow.padding(.horizontal, Theme.margin).gapAbove(32) }
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
                             clinkCard.gapAbove(24)
@@ -79,20 +83,15 @@ struct FriendsView: View {
                                 // Only while there's something left to link (nothing skipped or linked comes back).
                                 if !past.open.isEmpty {
                                     PastVisitsRow().transition(.opacity)
-                                    if !store.friendVisits.isEmpty { Hairline() }
+                                    if feedShows { Hairline() }
                                 }
                                 #if !APPCLIP
                                 if tab.shows {
                                     TabRow()
-                                    if !store.friendVisits.isEmpty { Hairline() }
+                                    if feedShows { Hairline() }
                                 }
                                 #endif
-                                if !store.friendVisits.isEmpty {
-                                    NavigationLink(value: FriendFeedPage()) {
-                                        PlainRowLabel(title: String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))
-                                    }
-                                    .buttonStyle(.row)
-                                }
+                                if feedShows { feedRow }
                             }
                             .padding(.horizontal, Theme.margin).gapAbove(12)
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
@@ -206,6 +205,16 @@ struct FriendsView: View {
                 path.append(Route.tab)
             }
             #endif
+            .onReceive(router.$openPerson) { p in
+                guard let p else { return }
+                router.openPerson = nil
+                path.append(Route.friend(store.friends.first { $0.id == p.id } ?? p))
+            }
+            .onReceive(router.$openActivity) { on in
+                guard on else { return }
+                router.openActivity = false
+                path.append(ActivityPage())
+            }
             .onReceive(router.$openRequests) { on in
                 guard on else { return }
                 router.openRequests = false
@@ -228,6 +237,15 @@ struct FriendsView: View {
         }
     }
 
+    private var feedShows: Bool { !store.friendVisits.isEmpty || followsMore }
+    private var feedRow: some View {
+        NavigationLink(value: FriendFeedPage()) {
+            PlainRowLabel(title: Follows.on ? String(localized: "Everyone you follow") : String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))
+        }
+        .buttonStyle(.row)
+        .accessibilityIdentifier("feed")
+    }
+
     private func first(_ name: String) -> String { FirstName.of(name) }
 
     private var clinkCard: some View {
@@ -243,7 +261,7 @@ struct FriendsView: View {
         }
         MuteButton(friend: f)
         Button("Report", systemImage: "flag") { reportingFriend = f }
-        Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) { removing = f }.tint(.red)
+        Button(Follows.on ? "Unfollow" : "Remove friend", systemImage: "person.badge.minus", role: .destructive) { removing = f }.tint(.red)
         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }.tint(.red)
     }
 }

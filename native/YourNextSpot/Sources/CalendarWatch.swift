@@ -37,7 +37,8 @@ final class CalendarWatch: ObservableObject {
         /// Where Chili found it, in words.
         var source: String {
             if id.hasPrefix("table-") { return String(localized: "You booked it in Chili") }
-            if let c = calendar { return String(localized: "From your calendar “\(c)”") }
+            // One that's simply called Calendar says nothing twice.
+            if let c = calendar, c.caseInsensitiveCompare("Calendar") != .orderedSame { return String(localized: "From your calendar “\(c)”") }
             return String(localized: "From your calendar")
         }
         /// The day and time it was there, on this phone's clock. What's shown and logged; `date` is the instant.
@@ -641,6 +642,7 @@ final class CalendarWatch: ObservableObject {
     static func sources(_ all: [Booking]) -> String? {
         let names = Set(all.compactMap(\.calendar)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
         if names.isEmpty { return nil }
+        if names.count == 1, names[0].caseInsensitiveCompare("Calendar") == .orderedSame { return String(localized: "From your calendar") }
         if names.count == 1 { return String(localized: "From your calendar “\(names[0])”") }
         if names.count > 3 { return String(localized: "From \(names.count) of your calendars") }
         return String(localized: "From your calendars \(names.map { "“\($0)”" }.formatted(.list(type: .and)))")
@@ -695,11 +697,12 @@ final class CalendarWatch: ObservableObject {
     private func notify(_ b: [Booking]) async {
         // Still in onboarding: the finds are on screen as they come, and notifications are asked after the first log.
         guard let first = b.first, NudgeBook.may(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        // With Chili open they're on the page already, and the question about notifications has its own moment, after a log.
+        guard UIApplication.shared.applicationState != .active else { return }
         let c = UNMutableNotificationContent()
         c.title = b.count == 1 ? String(localized: "You went to \(first.place.name)") : String(localized: "\(b.count) spots from your calendar")
         let second = b[min(1, b.count - 1)].place.name
-        c.body = b.count == 1 ? String(localized: "On \(first.when.formatted(.dateTime.weekday(.wide).day().month())). How was it? Add it to your map.")
+        c.body = b.count == 1 ? String(localized: "On \(first.when.dayWords). How was it? Add it to your map.")
                               : b.count > 2 ? String(localized: "\(first.place.name) and \(second) and more are waiting to go on your map.")
                               : String(localized: "\(first.place.name) and \(second) are waiting to go on your map.")
         c.threadIdentifier = "calendar"
@@ -844,7 +847,7 @@ struct CalendarFindsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground.ignoresSafeArea())
-            .searchable(text: $query, prompt: "Search places, dates, event names")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search places, dates, event names")
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()

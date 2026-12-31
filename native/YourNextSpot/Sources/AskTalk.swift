@@ -291,7 +291,7 @@ final class AskTalk: ObservableObject {
         switch f.intent {
         case .memory, .count, .order: return places == 0 ? [String(localized: "Nothing logged yet")] : [String(localized: "Looking through \(places) places")]
         case .opinion, .friends: return s.friends.isEmpty ? [String(localized: "No friends on Chili yet")] : [String(localized: "Checking your \(s.friends.count) friends' spots")]
-        case .places: return [f.where.isEmpty ? String(localized: "What you love, near you") : String(localized: "Looking for votes in \(f.where)")]
+        case .places: return [f.where.isEmpty ? String(localized: "What you love, near you") : String(localized: "Looking for recommended places in \(f.where)")]
         case .trip: return [String(localized: "Reading your dates")]
         case .book: return f.booking == "show" || f.booking == "cancel" ? [String(localized: "Looking at your tables")] : [String(localized: "Finding how they take bookings")]
         case .safety, .vague, .offtopic, .chat: return [String(localized: "Reading that")]
@@ -329,7 +329,7 @@ final class AskTalk: ObservableObject {
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where to?"), lines: [String(localized: "Say the city or the country, and when you're going.")])
             }
             return AskReply(pose: .holding(.suitcase), title: String(localized: "A trip to \(place)"),
-                            lines: [String(localized: "I'll plan where to eat and drink each day, with a vote behind every place.")], action: (.plan(q), String(localized: "Plan the trip")))
+                            lines: [String(localized: "I'll plan where to eat and drink each day, only in places somebody recommends.")], action: (.plan(q), String(localized: "Plan the trip")))
         case .places: return await places(f, q, s, guessed: guessed)
         case .friends: return await friends(f, s)
         case .book: return await book(f, q, guessed: guessed, s)
@@ -354,7 +354,7 @@ final class AskTalk: ObservableObject {
         }
         // A count can't be guessed from loose words.
         if guessed, f.intent == .count {
-            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [AskConsent.shared.said == false ? String(localized: "Claude has to read your question for that. You can let it in Profile, under Privacy.") : String(localized: "Ask me again when you have a signal.")])
+            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [AskConsent.shared.said == false ? String(localized: "Claude has to read your question for that. You can let it in Profile, under Privacy.") : Connectivity.shared.online ? String(localized: "Ask me again in a moment.") : String(localized: "Ask me again when you have a signal.")])
         }
         switch diary.answer(f, question: q) {
         case .nothingLogged:
@@ -575,7 +575,7 @@ final class AskTalk: ObservableObject {
             let m = await TripMaker.within(8) { await Self.town(named) }
             // A country has many cities, and one is never picked for them.
             if country == nil, let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
-                return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for votes there.")])
+                return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for recommended places there.")])
             }
             body = PlacesBody(filters: f, city: f.where, country: country ?? m?.isoCountryCode, lat: m?.location?.coordinate.latitude, lng: m?.location?.coordinate.longitude)
         }
@@ -601,7 +601,7 @@ final class AskTalk: ObservableObject {
                                 action: out.nearby.map { (.tryCity($0.city, $0.country), String(localized: "Try \($0.city)")) },
                                 more: (f.price == "any" ? [] : [Self.anyPrice]) + (shown.isEmpty ? [] : [Self.those]))
             }
-            return AskReply(pose: .holding(.ring), title: String(localized: "No votes in \(there)."),
+            return AskReply(pose: .holding(.ring), title: String(localized: "No recommended places in \(there)."),
                             lines: [f.dishes.first.map { String(localized: "Nobody I'd trust has vouched for \($0) there, so I won't guess.") } ?? String(localized: "Nobody I'd trust has been yet, so I won't guess.")],
                             action: out.nearby.map { (.tryCity($0.city, $0.country), String(localized: "Try \($0.city)")) },
                             more: f.dishes.isEmpty ? [] : [String(localized: "Where should I eat in \(there)?")])

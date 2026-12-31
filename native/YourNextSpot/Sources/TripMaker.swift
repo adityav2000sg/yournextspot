@@ -589,7 +589,7 @@ final class TripMaker: ObservableObject {
         // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
         guard days.reduce(0, { $0 + $1.meals.count }) * 3 >= days.count, days.contains(where: { !$0.meals.isEmpty }) else {
             sparse = true
-            return fail(String(localized: "There aren't enough places with a vote behind them there yet."))
+            return fail(String(localized: "There aren't enough recommended places there yet."))
         }
         for i in days.indices { for k in days[i].meals.indices { if case .spot(var s) = days[i].meals[k].what { s.hours = open[s.id]; days[i].meals[k].what = .spot(s) } } }
         if !fresh.isEmpty, let o = old { days = TripDays.only(days, fresh, else: o.days) }

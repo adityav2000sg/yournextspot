@@ -472,7 +472,7 @@ struct QuickLogView: View {
 
     /// Logged here that day already: before a verdict, so nobody rates it twice by accident.
     private func again(_ v: Visit) -> some View {
-        let on = v.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let on = v.visitDate.dayWords
         let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
             : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
             : String(localized: "You logged this on \(on). Add to that visit?")

@@ -118,7 +118,7 @@ final class AskUITests: XCTestCase {
     }
     func testNoFriends() { diary(); open(); ask("Who knows ramen in Tokyo?"); found(); XCTAssertTrue(has("No friends on Chili yet.")); sleep(1); shot("a23 no friends") }
     func testNoVotesAndAWholeCountry() {
-        diary(); open(); ask("Where to eat in Hallstatt"); found(for: 40); XCTAssertTrue(has("No votes in Hallstatt.")); sleep(1); shot("a24 no votes")
+        diary(); open(); ask("Where to eat in Hallstatt"); found(for: 40); XCTAssertTrue(has("No recommended places in Hallstatt.")); sleep(1); shot("a24 no votes")
         // The nearest city that has an answer, one tap away, and the question says so.
         let go = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try '")).firstMatch
         XCTAssertTrue(go.waitForExistence(timeout: 5)); let city = String(go.label.dropFirst(4)); go.tap(); found(for: 40)

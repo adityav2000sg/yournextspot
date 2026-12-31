@@ -302,26 +302,29 @@ struct EmberHeroNumbers: View {
         Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
     }
     var body: some View {
-        ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
-            VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
+            ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
                 // Side by side the number is exactly as tall as the words; when they don't fit beside it, it stands on its own line.
                 ViewThatFits(in: .horizontal) {
                     BlockNumber(value: spots, words: words) { opinions.fixedSize() }
                     VStack(alignment: .leading, spacing: 8) { number; opinions }
                 }
-                HStack(spacing: 0) {
-                    fact(d.visits, String(localized: "\(d.visits) visits"))
-                    Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                    fact(d.cityCount, String(localized: "\(d.cityCount) cities")).padding(.leading, 16)
-                    Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                    fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            .buttonStyle(.pressable)
+            .accessibilityHint("Shows every spot")
+            // Each number opens what it counts.
+            HStack(spacing: 0) {
+                NavigationLink(value: Route.visitsOf(SpotsScope(kind: filter))) { fact(d.visits, String(localized: "\(d.visits) visits")) }.accessibilityIdentifier("passport.visits")
+                Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                // The cities page counts every kind of place.
+                NavigationLink(value: filter == nil ? Route.coverage : .spotsIn(SpotsScope(kind: filter))) { fact(d.cityCount, String(localized: "\(d.cityCount) cities")).padding(.leading, 16) }
+                Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter))) { fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16) }
+            }
+            .buttonStyle(.pressable)
         }
-        .buttonStyle(.pressable)
-        .accessibilityHint("Shows every spot")
     }
     /// The number big, its word under it: `counted` is the whole "3 visits", so the word always agrees with the number.
     private func fact(_ n: Int, _ counted: String) -> some View {
@@ -330,7 +333,7 @@ struct EmberHeroNumbers: View {
             Text("\(n)").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
             Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 }
 
@@ -388,15 +391,24 @@ struct VerdictBar: View {
 /// the number is its visits. When no day stands out, none is picked out.
 struct EmberHunger: View {
     let d: PassportData
+    var filter: Experience? = nil
     private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
     var body: some View {
         let order = order, cal = Calendar.current, total = d.days.reduce(0, +)
         VStack(alignment: .leading, spacing: 24) {
             if let p = d.peak {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Text("\(p.visits) of your \(total) visits").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                NavigationLink(value: Route.visitsOf(SpotsScope(kind: filter, days: Set(p.weekdays)))) {
+                    HStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                            Text("\(p.visits) of your \(total) visits").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        EmberChevron()
+                    }
+                    .padding(.vertical, 12).contentShape(Rectangle()).padding(.vertical, -12)
                 }
+                .buttonStyle(.pressable).accessibilityIdentifier("passport.busiest")
             } else { EmberTitle(title: String(localized: "Visits by day")) }
             CountBars(counts: order.map { d.days[$0] }, names: order.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
                       full: order.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { d.peak?.weekdays.contains(order[$0]) == true })

@@ -80,10 +80,13 @@ struct HabitCompare {
 
 /// Passport's way in.
 struct YearHabitsRow: View {
+    /// Visits from before this year, so there is something to compare it with.
+    var both = true
     @ObservedObject private var pro = Pro.shared
     var body: some View {
         ZoomLink(value: Route.yearHabits) {
-            PlainRowLabel(title: String(localized: "This year and last year"), subtitle: String(localized: "What changed in how you eat and drink"), pro: !pro.works)
+            PlainRowLabel(title: both ? String(localized: "This year and last year") : String(localized: "Your habits this year"),
+                          subtitle: both ? String(localized: "What changed in how you eat and drink") : nil, pro: !pro.works)
         }
         .buttonStyle(.row)
     }

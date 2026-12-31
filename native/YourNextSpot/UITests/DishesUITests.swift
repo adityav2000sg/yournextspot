@@ -31,4 +31,22 @@ final class DishesUITests: XCTestCase {
         XCTAssertEqual(counts, counts.sorted(by: >), "Not most often first")
         app.terminate()
     }
+
+    /// A dish on Passport, then the place: it opened underneath the dish, and the tap looked dead (31 December 2026).
+    func testAPlaceOpensFromADish() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(en)", "-tab", "passport", "-freshStart"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Passport"].waitForExistence(timeout: 20))
+        let dish = app.buttons.matching(NSPredicate(format: "label MATCHES '.*[0-9]+ times at .*'")).firstMatch
+        for _ in 0..<14 where !(dish.exists && dish.isHittable) { app.swipeUp() }
+        XCTAssertTrue(dish.isHittable, "No dish on Passport"); dish.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch.waitForExistence(timeout: 8), "The dish didn't open"); sleep(1)
+        let rows = app.scrollViews.firstMatch.buttons
+        let place = rows.allElementsBoundByIndex.first { $0.isHittable && !$0.label.isEmpty }
+        XCTAssertNotNil(place, "No place on the dish's page"); place?.tap(); sleep(2)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch.isHittable, "The place opened underneath")
+        app.terminate()
+    }
 }

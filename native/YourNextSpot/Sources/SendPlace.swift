@@ -75,6 +75,75 @@ struct SendRow: View {
     }
 }
 
+#if !APPCLIP
+/// On a spot's page: go there with somebody. Opens your chat with them, with the place ready to send. Once there's a day, says which.
+struct PlanRow: View {
+    let place: Place
+    @ObservedObject private var chats = Chats.shared
+    @State private var choosing = false
+    @State private var chosen: Friend?
+    @State private var chat: Friend?
+    /// The plan's own card, when there is one.
+    @State private var card: String?
+
+    var body: some View {
+        if Chats.isOn, !chats.partners.isEmpty {
+            let plan = chats.planned(place)
+            Button {
+                if let plan { card = plan.card.id; chat = plan.chat } else { choosing = true }
+            } label: {
+                if let plan {
+                    PlainRowLabel(title: String(localized: "Your plan with \(plan.chat.short)"), subtitle: plan.card.day.map { ChatDay.words($0, plan.card.time, kind: place.experience) })
+                } else {
+                    PlainRowLabel(title: String(localized: "Make a plan with a friend"))
+                }
+            }
+            .buttonStyle(.row).accessibilityIdentifier("place.plan")
+            // The chat opens once the question is out of the way.
+            .sheet(isPresented: $choosing, onDismiss: { if let f = chosen { chosen = nil; card = nil; chats.offer(place, to: f); chat = f } }) {
+                PlanWithSheet(place: place) { chosen = $0; choosing = false }
+            }
+            .navigationDestination(item: $chat) { ChatView(friend: $0, at: card) }
+        }
+    }
+}
+
+/// Who to go with: whoever you talk to most lately first, crews among them.
+private struct PlanWithSheet: View {
+    let place: Place
+    var pick: (Friend) -> Void
+    @ObservedObject private var chats = Chats.shared
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(chats.partners) { f in
+                        Button { pick(f) } label: {
+                            HStack(spacing: 16) {
+                                ChatFace(chat: f, size: 44).accessibilityHidden(true)
+                                Text(f.name).font(Typo.headline).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                EmberChevron()
+                            }
+                            .padding(.vertical, 12).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.row)
+                        .lineBelow(f.id != chats.partners.last?.id)
+                    }
+                }
+                .padding(.horizontal, Theme.margin).padding(.bottom, 24)
+                .readableColumn()
+            }
+            .background(Theme.ground)
+            .navigationTitle("Who's going with you?").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+    }
+}
+#endif
+
 /// From a spot's page: who to send it to.
 struct SendPlaceSheet: View {
     let place: Place

@@ -7,6 +7,8 @@ import EventKitUI
 
 struct ChatView: View {
     let friend: Friend
+    /// A place's card to open at, instead of the newest.
+    var at: String?
     @EnvironmentObject var store: Store
     /// The room between the bar and the box, so a chat with one thing in it fills the page.
     @State private var tall: CGFloat = 0
@@ -52,6 +54,7 @@ struct ChatView: View {
     @State private var going = false
     @State private var edges = Edges()
     @State private var opened = Date.now
+    @State private var openedAt = false
     @State private var sentToEnd = Date.distantPast
     private static let bottom = "chat.bottom"
     @FocusState private var typing: Bool
@@ -88,6 +91,7 @@ struct ChatView: View {
             .onDisappear { if chats.onScreen == friend.id { chats.onScreen = nil } }
             .task(id: phase) { await watch() }
             .task { await bills() }
+            .task { if let at, !openedAt { openedAt = true; await open(at: at) } }
             .modifier(GoesWithTheAccount())
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
@@ -156,6 +160,22 @@ struct ChatView: View {
             try? await Task.sleep(for: .milliseconds(600))
             going = false
         }
+    }
+    /// Opened for one place: its card, wherever it is in the chat. Not there any more: the newest, as always.
+    private func open(at card: String) async {
+        going = true; following = false
+        // The chat itself may still be on its way.
+        for _ in 0..<40 where room == nil { try? await Task.sleep(for: .milliseconds(250)) }
+        func here() -> Bool { entries.contains { $0.id == "card-" + card } }
+        for _ in 0..<40 where !here() { guard await chats.older(friend.id) else { break } }
+        guard here() else { going = false; toEnd(gliding: false); return }
+        for wait in [150, 450] {
+            try? await Task.sleep(for: .milliseconds(wait))
+            guard going else { return }
+            jump = "card-" + card
+        }
+        try? await Task.sleep(for: .milliseconds(600))
+        going = false
     }
     /// Where a message is on the page: a place's own line, or its card when that's where it shows.
     private func spot(_ id: String) -> String {
@@ -345,7 +365,7 @@ struct ChatView: View {
     private var entries: [Entry] {
         guard let room else { return [] }
         var latest: [String: String] = [:], tripAt: [String: String] = [:]
-        for m in room.messages where m.what == .place || m.what == .day { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
+        for m in room.messages where m.what == .place || m.what == .day || m.what == .off { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
         for m in room.messages where m.what == .trip || m.what == .tripnew { if let t = m.tripId, room.trips[t] != nil { tripAt[t] = m.id } }
         // Whose words or card came last, so a name isn't said twice in a row.
         var before: String?
@@ -373,9 +393,9 @@ struct ChatView: View {
             let card = m.cardId.flatMap { room.cards[$0] }
             switch m.what {
             case .text: out.append(Entry(id: m.id, what: .bubble(m), from: from(m)))
-            case .place, .day:
+            case .place, .day, .off:
                 guard let card else { continue }
-                if m.what == .day || latest[card.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, card.place.name)))); before = nil }
+                if m.what != .place || latest[card.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, card.place.name)))); before = nil }
                 if latest[card.id] == m.id { out.append(Entry(id: "card-" + card.id, what: .card(card), from: m.what == .place ? from(m) : nil)) }
             case .want:
                 if let card { out.append(Entry(id: m.id, what: .note(note(m, card.place.name)))); before = nil }
@@ -406,7 +426,12 @@ struct ChatView: View {
         return out
     }
 
-    private func note(_ m: ChatMessage, _ at: String) -> String { m.what.map { Chats.happened($0, mine: m.mine, who: name(m.by), at: at) } ?? "" }
+    private func note(_ m: ChatMessage, _ at: String) -> String { m.what.map { Chats.happened($0, mine: m.mine, who: name(m.by), at: at, coming: coming(m)) } ?? "" }
+    /// A yes to a day that stood already. A day picked after it has its line further down.
+    private func coming(_ m: ChatMessage) -> Bool {
+        guard m.what == .want, let c = m.cardId, room?.cards[c]?.day != nil else { return false }
+        return room?.messages.contains { $0.what == .day && $0.cardId == c && $0.createdAt > m.createdAt } == false
+    }
 
     /// Nights that have been and gone, still waiting for your verdict.
     private var asks: [ChatCard] {
@@ -590,6 +615,8 @@ struct ChatView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(mine ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.wash), in: Corner.shape(Corner.tile))
+            // Held, it's lifted off the page: without the page's colour under it, the chat behind shows through the words.
+            .background(Theme.ground, in: Corner.shape(Corner.tile))
             .overlay { Corner.shape(Corner.tile).strokeBorder(Ember.mark, lineWidth: 2).opacity(lit ? 1 : 0) }
             .contentShape(.contextMenuPreview, Corner.shape(Corner.tile))
             if !mine { Spacer(minLength: 48) }
@@ -745,14 +772,17 @@ struct ChatPlaceCard: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var outings = OutingStore.shared
+    @ObservedObject private var social = Social.shared
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var callingOff = false
 
     private var me: String { session.user?.id ?? "me" }
     private var iWant: Bool { card.wants.contains(me) }
     private var isCrew: Bool { friend.crewId != nil }
     /// Everyone else who wants to go.
     private var others: [Friend] { ChatPlans.company(card, friend).filter { card.wants.contains($0.id) } }
-    private var theyWant: Bool { !others.isEmpty }
+    /// They've said so here, or Friends says already that you both want to: nobody has to say it twice before there's a day.
+    private var theyWant: Bool { !others.isEmpty || (!isCrew && iWant && social.bothWant.contains { $0.place.place.id == card.place.id && $0.friends.contains { $0.id == friend.id } }) }
     private var mine: Rating? { ChatPlans.visit(card)?.rating }
     private var over: Bool { ChatDay.over(card) }
 
@@ -777,11 +807,24 @@ struct ChatPlaceCard: View {
         .contextMenu {
             MenuItems {
                 Button("Open in Maps", systemImage: "map") { UIApplication.shared.open(PlaceLink.url(card.place, nil)) }
-                if card.day != nil, !over { Button("Change the day", systemImage: "calendar", action: onDay) }
+                if card.day != nil, !over { changes }
                 if iWant, card.day == nil { Button("I don't want to go", systemImage: "minus.circle") { Task { await Chats.shared.want(card, false, with: friend) } } }
-                if let onUnsend { Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive, action: onUnsend).tint(.red) }
+                // With a day picked it's a plan, and that's called off, so that the other one hears about it.
+                if let onUnsend, card.day == nil || over { Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive, action: onUnsend).tint(.red) }
             }
         }
+        .confirmationDialog(Text("Call off \(card.place.name)?"), isPresented: $callingOff, titleVisibility: .visible) {
+            Button("Call it off", role: .destructive) { Task { await Chats.shared.pick(card, at: nil, timed: false, with: friend) } }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text(isCrew ? "Everyone who's going will be told." : "\(FirstName.of(friend.name)) will be told.")
+        }
+    }
+
+    /// What either of you can do to a day that's been picked.
+    @ViewBuilder private var changes: some View {
+        Button("Change the day", systemImage: "calendar", action: onDay)
+        Button("Call it off", systemImage: "xmark.circle", role: .destructive) { callingOff = true }.tint(.red)
     }
 
     /// Its photo. With a Reel or a TikTok behind it, a play mark opens that.
@@ -816,16 +859,22 @@ struct ChatPlaceCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(ChatDay.words(day, card.time, kind: card.place.experience)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                if isCrew { faces(going) }
-                if isCrew, !iWant { EmberButton(title: String(localized: "I'll come")) { Task { await Chats.shared.want(card, true, with: friend) } } }
+                if isCrew { faces(going) } else if iWant, others.isEmpty {
+                    Text("\(FirstName.of(friend.name)) hasn't answered yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+                // Also between two: the day can be picked before you've said yes here, and only a yes puts it on your Trips.
+                if !iWant { EmberButton(title: String(localized: "I'll come")) { Task { await Chats.shared.want(card, true, with: friend) } } }
                 pair {
                     if card.place.experience != .coffee { Button(action: onBook) { Text("Book a table").frame(maxWidth: .infinity) }.buttonStyle(CreamButtonStyle(height: 52)) }
                     Button("Add to calendar", action: onCalendar).buttonStyle(.quiet)
                 }
+                Menu { MenuItems { changes } } label: { Text("Change or call off") }
+                    .menuStyle(.button).buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("chat.plan.change")
             }
         } else if iWant, theyWant {
             VStack(alignment: .leading, spacing: 16) {
-                faces(isCrew ? "\(everyone) want to go" : "You both want to go")
+                faces(isCrew ? everyone : "You both want to go")
                 CreamButton(title: String(localized: "Pick a day"), action: onDay)
             }
         } else if iWant {
@@ -838,7 +887,10 @@ struct ChatPlaceCard: View {
         }
     }
 
-    private var everyone: String { Outing.list(others.map { FirstName.of($0.name) } + [String(localized: "you")]) }
+    private var everyone: LocalizedStringKey {
+        let names = Outing.list(others.map { FirstName.of($0.name) })
+        return others.count == 1 ? "You and \(names) want to go" : "You, \(names) want to go"
+    }
     private var wanted: LocalizedStringKey {
         let names = Outing.list(others.map { FirstName.of($0.name) })
         if others.count > 1 { return "\(names) want to go" }
@@ -846,7 +898,7 @@ struct ChatPlaceCard: View {
         return isCrew ? "Who's in?" : "\(FirstName.of(friend.name)) says go"
     }
     private var going: LocalizedStringKey {
-        let names = others.map { FirstName.of($0.name) } + (iWant ? [String(localized: "you")] : [])
+        let names = (iWant ? [String(localized: "you")] : []) + others.map { FirstName.of($0.name) }
         return names.isEmpty ? "Nobody has said they're coming yet" : names.count == 1 && !iWant ? "\(names[0]) is going" : "Going: \(Outing.list(names))"
     }
 

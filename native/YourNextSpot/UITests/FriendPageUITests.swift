@@ -21,6 +21,20 @@ final class FriendPageUITests: XCTestCase {
         XCTAssertTrue(says(s).exists && says(s).isHittable, "\(s) can't be reached"); XCTAssertLessThanOrEqual(says(s).frame.maxX, app.frame.width, "\(s) runs off the side")
     }
 
+    /// The map of where they go fills the screen, and a pin opens your friend's visit.
+    func testTheirMapOpens() {
+        open("f-priya")
+        XCTAssertTrue(says("You and Priya").waitForExistence(timeout: 25))
+        let map = app.descendants(matching: .any)["map.whole"].firstMatch
+        for _ in 0..<12 where !(map.exists && map.isHittable && map.frame.maxY < app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
+        map.tap()
+        let pin = app.buttons["map.whole.pin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 12), "No pins to tap"); sleep(2); shot("whole map"); pin.tap()
+        let row = app.descendants(matching: .any)["map.whole.open"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 6), "Nothing came up"); sleep(1); shot("pin tapped"); row.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 8), "The visit didn't open"); sleep(1); shot("the visit")
+    }
+
     func testWhyYouMatch() {
         open("f-priya")
         XCTAssertTrue(says("You and Priya").waitForExistence(timeout: 25)); sleep(3); shot("friend page")

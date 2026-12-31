@@ -33,7 +33,8 @@ struct ChatsRow: View {
 
     private func line(_ f: Friend?) -> String {
         guard let f, let words = chats.line(f.id, since: nil, always: true)?.words else { return String(localized: "Message a friend or a crew") }
-        return "\(f.short): \(words)"
+        // Your own words say "You" already, and a crew's say who.
+        return f.crewId != nil || chats.rows[f.id]?.last.mine == true ? words : "\(f.short): \(words)"
     }
 }
 

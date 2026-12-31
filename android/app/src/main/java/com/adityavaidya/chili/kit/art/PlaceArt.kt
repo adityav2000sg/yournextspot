@@ -104,7 +104,7 @@ fun PinTile(kind: Experience, modifier: Modifier = Modifier) {
 }
 
 /** Your own photo of the place, from your latest visit with one. */
-private fun ownPhotoFile(p: Place): String? =
+internal fun ownPhotoFile(p: Place): String? =
     Store.visits.firstOrNull { it.place.id == p.id && it.photoFiles.isNotEmpty() }?.photoFiles?.firstOrNull()
 
 private object OwnPhotos {

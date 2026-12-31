@@ -503,6 +503,7 @@ struct PrivacyPage: View {
                         Text(me.follows == true ? "These are for friends only, people you follow back. They're off unless you turn them on." : "Friends always see your verdict, what it was, what you ordered and your note. These add more, and they're off unless you turn them on.")
                     }
                     .tint(Ember.ember)
+                    if session.user?.asksMatches == true {
                     Section {
                         Toggle("Tell friends when you both want to try a place", isOn: Binding(
                             get: { session.user?.tellMatches ?? false },
@@ -510,6 +511,7 @@ struct PrivacyPage: View {
                             .tint(Ember.ember)
                     } header: { Text("Your lists") } footer: {
                         Text(TellMatchesQuestion.detail + " " + String(localized: "When it's off, friends only hear about places on a list you've shared."))
+                    }
                     }
                     Section {
                         Toggle("Show me on friends' leaderboards", isOn: Binding(

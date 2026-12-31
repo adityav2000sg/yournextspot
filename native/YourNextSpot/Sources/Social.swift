@@ -231,7 +231,7 @@ struct TellMatchesQuestion: View {
         if AppConfig.demo { return Launch.has("-askMatches") && session.user?.tellMatches == nil }
         guard let me = session.user else { return false }
         // Nothing saved yet, nothing to ask about.
-        return me.tellMatches == nil && me.shareVisits && (!store.wantToGo.isEmpty || store.lists.contains { !$0.places.isEmpty })
+        return me.asksMatches == true && me.tellMatches == nil && me.shareVisits && (!store.wantToGo.isEmpty || store.lists.contains { !$0.places.isEmpty })
     }
     var body: some View {
         if due {

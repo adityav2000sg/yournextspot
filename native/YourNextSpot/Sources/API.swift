@@ -265,6 +265,8 @@ struct MeUser: Codable, Equatable {
     var shareSpend: Bool?
     /// "Tell friends when you both want to try a place?" nil: not asked yet, so lists stay private.
     var tellMatches: Bool?
+    /// The server has that setting. nil from an older one: then nobody is asked.
+    var asksMatches: Bool?
     /// On friends' leaderboards (counts only). nil from a server that doesn't have boards yet: treated as on.
     var leaderboards: Bool?
     /// The server's AI extras (Gemini) are on. Off unless it says so: then the app hides what only they can do.

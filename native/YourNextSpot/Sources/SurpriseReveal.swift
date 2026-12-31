@@ -527,7 +527,7 @@ struct SurpriseReveal: View {
                     .transition(.opacity)
             }
         }
-        .overlay(alignment: .topLeading) {
+        .overlay { GeometryReader { g in
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
@@ -536,7 +536,9 @@ struct SurpriseReveal: View {
             .buttonStyle(HeavyPressStyle())
             .accessibilityLabel("Close")
             .padding(.horizontal, Theme.margin).padding(.top, 8)
-        }
+            // The clock is away while the door is up. On an iPhone with a flat top that frees its 20 points: the X stays where it is.
+            .offset(y: max(0, 20 - g.safeAreaInsets.top))
+        } }
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
         .alwaysDarkScreen()

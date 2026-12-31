@@ -737,6 +737,37 @@ final class SharedVisitUITests: XCTestCase {
                 picks: "Lobster", total: 1403.38, hers: 453.76, his: 949.62, sign: "S$")
     }
 
+    /// The total a receipt put in the field is put right by hand: that's the bill. 1000 was typed over it, and 1,225 saved.
+    func testAScannedTotalPutRightByHandIsTheBill() {
+        log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        open(as: ana, "-visits", "-receiptBill", "Steak|880.00;Lobster|345.00;Total|S$1,225.00")
+        toVisit("Tanjong Beans", moment: "Dinner")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Whole table"]).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch).tapWhenReady()
+        XCTAssertTrue(app.navigationBars["Your receipt"].waitForExistence(timeout: 30), "The bill wasn't read"); sleep(1)
+        app.buttons["Next: your share"].tapWhenReady()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick what I had'")).firstMatch.tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lobster'")).firstMatch).tapWhenReady(); sleep(1)
+        app.buttons["Save"].firstMatch.tapWhenReady()
+        let cost = find(app.textFields["cost"])
+        func figure() -> Double? { Double((cost.value as? String ?? "").filter { $0.isNumber || $0 == "." }) }
+        XCTAssertEqual(figure(), 1225, "Whole table shows your share as the bill"); shot("scanned")
+        find(app.buttons["Just mine"]).tapWhenReady(); sleep(1)
+        XCTAssertEqual(figure(), 345, "Just mine isn't your part")
+        find(app.buttons["Whole table"]).tapWhenReady(); sleep(1)
+        XCTAssertEqual(figure(), 1225, "Whole table lost the bill")
+        type("1000", into: app.textFields["cost"])
+        find(app.textFields["share.You"])
+        XCTAssertEqual(share("You").flatMap(Double.init), 345); XCTAssertEqual(share(ben.name).flatMap(Double.init), 655)
+        shot("put right by hand")
+        app.buttons["Save changes"].tapWhenReady()
+        until("the bill") { self.outings(self.ben).first?["bill"] is [String: Any] }
+        for p in [ana!, ben!] { XCTAssertEqual((outings(p).first?["bill"] as? [String: Any])?["total"] as? Double, 1000, "\(p.first)'s copy") }
+    }
+
     /// Rupees with no sign on the bill, and a dish with "table" in its name.
     func testARupeeBillIsTheSameForBoth() {
         receipt(Self.mumbai, "Vegetable Biryani|640.00;Mutton Rogan Josh|1,250.00;Sub Total|1,890.00;CGST 2.5%|47.25;SGST 2.5%|47.25;Grand Total|1,984.50",

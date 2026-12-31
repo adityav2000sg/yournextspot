@@ -179,7 +179,10 @@ class ExploreModel(val map: AppleMapControl) {
             if (!AppConfig.demo) { unplaced = true; note = L("Turn on location for spots near you, or search an area.") }
         }
         framing++
+        // Something may have been chosen already, while this waited for your location.
+        val before = chose
         reload()
+        chose = before
     }
     private fun fallbackCentre(): Pair<Double, Double> { val c = Store.city; return if (c.id.isEmpty()) center else c.lat to c.lng }
 
@@ -306,6 +309,7 @@ class ExploreModel(val map: AppleMapControl) {
     // MARK: Loading
 
     fun reload() {
+        chose = true
         task?.cancel()
         generation++
         val gen = generation
@@ -532,6 +536,39 @@ class ExploreModel(val map: AppleMapControl) {
     }
 
     // MARK: The top pick
+
+    // MARK: Pick for me
+
+    /** A kind, an area, a distance, a search or who's coming was picked here, not only what the page opens with. */
+    private var chose = false
+    val narrowed: Boolean get() = chose || openNow || hitListOnly || friendsOnly || maxPrice != null
+
+    /** Pick for me, out of what this page shows: any of its best five you haven't been to, with a vote or on your hit list. */
+    suspend fun pick(skipping: Set<String>, shown: () -> List<ExploreSpot>): TotalSurprise.Outcome {
+        val by = System.currentTimeMillis() + 6000
+        while ((loading || ranking) && System.currentTimeMillis() < by) kotlinx.coroutines.delay(100)
+        val all = shown()
+        val voted = candidates(all).map { it.id }.toSet()
+        var open = all.filter { s ->
+            val saved = s.vouches.any { it.kind == ExploreVouch.Kind.HitList } && s.id !in skipped && !ClosedPlaces.isClosed(s.place)
+            (saved || s.id in voted) && s.vouches.isNotEmpty() && s.id !in skipping && !Store.visited(s.place)
+        }
+        open = if (withFriends.isEmpty()) open.sortedBy { it.rank ?: 99 } else open.sortedByDescending { it.group + it.strength }
+        val s = open.take(5).randomOrNull()
+        val v = s?.vouches?.maxByOrNull { it.strength }
+        if (s == null || v == null) return TotalSurprise.Outcome.Nothing(nearest?.takeIf { it.pick.place.id !in skipping })
+        val kind = when (v.kind) {
+            ExploreVouch.Kind.Friend -> "friend"
+            ExploreVouch.Kind.Mine, ExploreVouch.Kind.HitList -> "favourite"
+            ExploreVouch.Kind.Guide -> "guide"
+            ExploreVouch.Kind.Press -> "press"
+            else -> "chili"
+        }
+        val r = s.ranked
+        val pick = Surprise.Pick(s.place, v.line, r?.rating, r?.ratingCount, r?.tags, r?.signature, r?.buzz, r?.google?.mapsUri, r?.google?.priceLevel,
+            SmartPicks.Vouch(kind, v.line, v.source, v.url), familiar = s.friends.isNotEmpty() || Store.wantToGo.contains(s.place))
+        return TotalSurprise.Outcome.Found(pick, emptyList())
+    }
 
     /** The pick: the ranking's favourite that has a vote behind it, else the strongest vote. Never one without a vote. */
     fun top(shown: List<ExploreSpot>): ExploreSpot? {

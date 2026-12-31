@@ -14,8 +14,8 @@ import { pickTogether, type TogetherPerson } from "../lib/together.js";
 /**
  * Friend matches and travel lists.
  *
- * - GET /native/friends/matches: "You and Priya both want to try Burnt Ends" (both saved it to a list and
- *   neither has been) and "You've both been to Candlenut" (both logged it).
+ * - GET /native/friends/matches: "You and Priya both want to try Burnt Ends" (both saved it to a list,
+ *   theirs is one you may see, and neither has been) and "You've both been to Candlenut" (both logged it).
  * - GET /native/friends/city?city=London&country=GB: friends' favourites in a city, for when you land there.
  *
  * Only accepted friends who have "Let friends see my visits" on, and never anyone blocked either way.
@@ -28,8 +28,8 @@ function me(req: Request) {
 }
 
 
-/** A friend's hit list is theirs alone: Chili adds to it too. The lists they made themselves still count. */
-const NOT_HIT_LIST = { clientKey: { not: "hit-list" } } as const;
+/** What this person may know of friends' lists: the ones shared with a link, and the ones they're on. Never a hit list, and never a list kept to oneself. */
+const openTo = (viewer: string) => ({ clientKey: { not: "hit-list" }, OR: [{ shared: true }, { members: { some: { userId: viewer } } }] });
 
 type Person = { id: string; name: string; avatarVersion: number | null };
 
@@ -111,7 +111,7 @@ friendMatchesRouter.get("/friends/matches", requireAuth, async (req, res) => {
     prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 3000 }),
     prisma.placeListItem.findMany({ where: { list: { userId } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { name: true } } }, take: 3000 }),
     prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 6000 }),
-    prisma.placeListItem.findMany({ where: { list: { userId: { in: ids }, ...NOT_HIT_LIST } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { userId: true } } }, take: 6000 }),
+    prisma.placeListItem.findMany({ where: { list: { userId: { in: ids }, ...openTo(userId) } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { userId: true } } }, take: 6000 }),
   ]);
 
   // Everything goes into one index, so the same venue lines up across people however it was saved.
@@ -304,7 +304,7 @@ friendMatchesRouter.post("/friends/together", requireAuth, async (req, res) => {
   const all = [userId, ...ids];
   const [visits, items, self] = await Promise.all([
     prisma.visitEntry.findMany({ where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: ids }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) }] }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 20_000 }),
-    prisma.placeListItem.findMany({ where: { list: { OR: [{ userId }, { userId: { in: ids }, ...NOT_HIT_LIST }] } }, select: { placeKey: true, place: true, list: { select: { userId: true } } }, take: 10_000 }),
+    prisma.placeListItem.findMany({ where: { list: { OR: [{ userId }, { userId: { in: ids }, ...openTo(userId) }] } }, select: { placeKey: true, place: true, list: { select: { userId: true } } }, take: 10_000 }),
     prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
   ]);
   const people: TogetherPerson[] = all.map((id) => ({

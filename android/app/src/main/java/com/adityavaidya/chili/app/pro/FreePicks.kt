@@ -42,7 +42,7 @@ fun Pro.usedPick(p: Place) { if (active) PickCount.tally.picked(p) else if (!not
 fun Pro.canAsk(q: String): Boolean = canPick || PickCount.had(asking = q)
 fun Pro.usedAsk(q: String) { if (active) PickCount.tally.asked(q) else if (!notSold) PickCount.use(asking = q) }
 /** The one that will use up the last of them, for a page that's made ready before it's on screen. */
-fun Pro.willBeLastFree(p: Place): Boolean = !works && canBuy && !notSold && !PickCount.off && PickCount.used == freePicks - 1 && !PickCount.had(p)
+fun Pro.willBeLastFree(p: Place): Boolean = !works && canBuy && !notSold && !PickCount.off && PickCount.counts && PickCount.used == freePicks - 1 && !PickCount.had(p)
 /** The one that used up the last of them: say so on it. */
 fun Pro.wasLastFree(p: Place): Boolean = !works && !canPick && PickCount.isLast(p)
 
@@ -88,10 +88,12 @@ object PickCount {
         d.edit().putString(key, Api.json.encodeToString(Kept.serializer(), k)).apply()
     }
 
+    /** Not while you're offline. */
+    val counts: Boolean get() = Connectivity.online
     internal fun use(p: Place) = use(keys(p), had(p))
     internal fun use(asking: String) = use(keys(asking), had(asking = asking))
     private fun use(keys: List<String>, had: Boolean) {
-        if (off || !Connectivity.online || had || used >= freePicks) return
+        if (off || !counts || had || used >= freePicks) return
         var k = kept
         if (newMonth) k = k.copy(used = 0, last = emptyList())
         k = k.copy(month = maxOf(k.month ?: 0, month))

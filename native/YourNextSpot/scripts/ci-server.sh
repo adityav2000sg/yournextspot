@@ -14,6 +14,14 @@ export ADMIN_EMAILS=apple-dev-chilieditor@users.chili.invalid
 mkdir -p "$UPLOAD_DIR"
 here="${0:A:h}"
 cd "$1"
+# Photos go to a store on this runner, in memory (photo-store-stub.mjs), so one a friend should see really travels. Only this
+# copy of the server is pointed at it, and the keys are made up.
+export R2_ACCOUNT_ID=test R2_ACCESS_KEY_ID=test R2_SECRET_ACCESS_KEY=test
+sed -i '' 's|endpoint: `https://${env.r2AccountId}.r2.cloudflarestorage.com`|endpoint: "http://localhost:8097", forcePathStyle: true|' server/src/lib/r2.ts
+grep -q 'localhost:8097' server/src/lib/r2.ts || { echo "The photo store isn't wired in"; exit 1; }
+nohup node "$here/photo-store-stub.mjs" 8097 > "$RUNNER_TEMP/photos.log" 2>&1 &
+# The same server through a line a test can cut (signal-stub.mjs).
+nohup node "$here/signal-stub.mjs" 8096 > "$RUNNER_TEMP/signal.log" 2>&1 &
 npm ci --no-audit --no-fund --loglevel=error >/dev/null
 cd server
 npx prisma generate >/dev/null

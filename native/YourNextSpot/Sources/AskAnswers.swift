@@ -438,6 +438,7 @@ enum AskGuess {
         let w = AskDiary.fold(q).split(separator: " ").map(String.init)
         return w.count <= 6 && ["with", "for", "con", "para", "com", "z", "ze", "dla"].contains(w.first ?? "") && !remembers(q)
     }
+    static let newYear = "New Year's Eve dinner"
     static func party(_ q: String) -> Int { names(q, partner) ? 2 : 0 }
 
     /// "Hi", "thanks" and the like: the whole message, not a word in it.
@@ -463,7 +464,7 @@ enum AskGuess {
         f.party = party(question)
         // What it's for, as far as the words say: enough that a dinner never gets a café.
         let isDinner = names(question, dinner), isNewYear = names(question, ["new year", "new years", "nochevieja", "ano novo", "reveillon", "passagem de ano", "sylwester", "sylwestra"])
-        if isNewYear { f.occasion = "New Year's Eve dinner" }
+        if isNewYear { f.occasion = newYear }
         else if names(question, ["birthday", "cumpleanos", "urodziny"]) { f.occasion = "birthday" }
         else if names(question, ["anniversary", "rocznica", "rocznice"]) { f.occasion = "anniversary" }
         let words = TripCities.fold(question).split(separator: " ").map(String.init)
